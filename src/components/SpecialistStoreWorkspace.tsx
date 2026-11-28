@@ -7,6 +7,7 @@ type Seller={id:string;display_name:string;description:string|null;country_code:
 type Category={id:string;code:string;name_fa:string;market_section:string};
 type Product={id:string;name:string;description:string|null;category_id:string;status:string;pricing_model:string;price:number|string|null;currency:string;unit_label:string;minimum_order_qty:number|string;stock_qty:number|string|null;image_urls:unknown;created_at:string};
 type Order={id:string;order_number:string;status:string;payment_status:string;fulfillment_status:string;total_amount:number|string;currency:string;placed_at:string};
+type QuoteRequest={id:string;buyer_user_id:string;product_id:string|null;quantity:number|string|null;unit_label:string|null;message:string;status:string;seller_response:string|null;created_at:string;updated_at:string};
 
 const db=supabase as any;
 const currencyLabels:Record<string,string>={IRR:"ریال",USD:"دلار",EUR:"یورو",AED:"درهم",TRY:"لیر",AZN:"منات"};
@@ -17,6 +18,9 @@ export default function SpecialistStoreWorkspace({userId,enabled,sellerType="spe
  const [categories,setCategories]=useState<Category[]>([]);
  const [products,setProducts]=useState<Product[]>([]);
  const [orders,setOrders]=useState<Order[]>([]);
+ const [quoteRequests,setQuoteRequests]=useState<QuoteRequest[]>([]);
+ const [quoteProducts,setQuoteProducts]=useState<Record<string,string>>({});
+ const [quoteDrafts,setQuoteDrafts]=useState<Record<string,string>>({});
  const [loading,setLoading]=useState(true);
  const [busy,setBusy]=useState(false);
  const [error,setError]=useState("");
@@ -40,13 +44,18 @@ export default function SpecialistStoreWorkspace({userId,enabled,sellerType="spe
    setCategories((cats.data||[]) as Category[]);
    if(own.data){
     setSellerForm({display_name:own.data.display_name||"",description:own.data.description||"",country_code:own.data.country_code||"",region:own.data.region||"",city:own.data.city||"",contact_email:own.data.contact_email||"",contact_phone:own.data.contact_phone||""});
-    const [p,o]=await Promise.all([
+    const [p,o,q]=await Promise.all([
      db.from("marketplace_products").select("id,name,description,category_id,status,pricing_model,price,currency,unit_label,minimum_order_qty,stock_qty,image_urls,created_at").eq("seller_id",own.data.id).order("created_at",{ascending:false}).limit(100),
-     db.from("marketplace_orders").select("id,order_number,status,payment_status,fulfillment_status,total_amount,currency,placed_at").eq("seller_id",own.data.id).order("placed_at",{ascending:false}).limit(50)
+     db.from("marketplace_orders").select("id,order_number,status,payment_status,fulfillment_status,total_amount,currency,placed_at").eq("seller_id",own.data.id).order("placed_at",{ascending:false}).limit(50),
+     db.from("marketplace_quote_requests").select("id,buyer_user_id,product_id,quantity,unit_label,message,status,seller_response,created_at,updated_at").eq("seller_id",own.data.id).order("created_at",{ascending:false}).limit(100)
     ]);
-    if(p.error)throw p.error;if(o.error)throw o.error;
-    setProducts((p.data||[]) as Product[]);setOrders((o.data||[]) as Order[]);
-   }else{setProducts([]);setOrders([]);}
+    if(p.error)throw p.error;if(o.error)throw o.error;if(q.error)throw q.error;
+    const nextQuotes=(q.data||[]) as QuoteRequest[];
+    const quoteProductIds=[...new Set(nextQuotes.map(item=>item.product_id).filter((id):id is string=>Boolean(id)))];
+    let nextQuoteProducts:Record<string,string>={};
+    if(quoteProductIds.length){const qp=await db.from("marketplace_products").select("id,name").in("id",quoteProductIds);if(qp.error)throw qp.error;nextQuoteProducts=Object.fromEntries((qp.data||[]).map((item:any)=>[item.id,item.name]));}
+    setProducts((p.data||[]) as Product[]);setOrders((o.data||[]) as Order[]);setQuoteRequests(nextQuotes);setQuoteProducts(nextQuoteProducts);
+   }else{setProducts([]);setOrders([]);setQuoteRequests([]);setQuoteProducts({});}
   }catch(e){setError(e instanceof Error?e.message:"دریافت اطلاعات فروشگاه انجام نشد.");}
   finally{setLoading(false);}
  },[userId,sellerType,organizationId]);
@@ -91,6 +100,23 @@ export default function SpecialistStoreWorkspace({userId,enabled,sellerType="spe
   const image=Array.isArray(product.image_urls)?product.image_urls.find(x=>typeof x==="string") as string|undefined:"";
   setEditingProductId(product.id);setProductForm({name:product.name,description:product.description||"",category_id:product.category_id,pricing_model:product.pricing_model,price:product.price===null?"":String(product.price),currency:product.currency,unit_label:product.unit_label,minimum_order_qty:String(product.minimum_order_qty),stock_qty:product.stock_qty===null?"":String(product.stock_qty),image_url:image||""});setShowProductForm(true);
  }
+ async function respondToQuote(quote:QuoteRequest,nextStatus:"responded"|"declined"|"closed"){
+  if(!supabase||!seller)return;
+  const response=(quoteDrafts[quote.id]??quote.seller_response??"").trim();
+  if(nextStatus!=="closed"&&response.length<3){setError("برای پاسخ یا رد درخواست، دست‌کم سه نویسه توضیح وارد کنید.");return;}
+  setBusy(true);setError("");setNotice("");
+  try{
+   const patch:Record<string,string>={status:nextStatus};
+   if(nextStatus==="responded"||nextStatus==="declined")patch.seller_response=response;
+   const {error}=await db.from("marketplace_quote_requests").update(patch).eq("id",quote.id).eq("seller_id",seller.id);
+   if(error)throw error;
+   setNotice(nextStatus==="responded"?"پاسخ شما برای خریدار ثبت شد.":nextStatus==="declined"?"درخواست قیمت رد شد و توضیح شما برای خریدار نمایش داده می‌شود.":"درخواست استعلام بسته شد.");
+   setQuoteDrafts(old=>{const next={...old};delete next[quote.id];return next;});
+   await load();
+  }catch(e){setError(e instanceof Error?e.message:"ثبت پاسخ استعلام انجام نشد.");}
+  finally{setBusy(false);}
+ }
+
  async function updateProductStatus(product:Product,status:"published"|"draft"){
   if(!supabase||!seller)return;
   setBusy(true);setError("");setNotice("");
@@ -131,6 +157,8 @@ export default function SpecialistStoreWorkspace({userId,enabled,sellerType="spe
     <button type="submit" disabled={busy||!categories.length}>{busy?"در حال ذخیره...":editingProductId?"ذخیره تغییرات":"ذخیره پیش‌نویس محصول"}</button>
    </form>}
    <div className="specialist-store-list">{products.map(p=><article key={p.id}><div><strong>{p.name}</strong><p>{p.description||"بدون توضیحات"} · {p.pricing_model==="request_quote"?"قیمت با استعلام":Number(p.price||0).toLocaleString("fa-IR")+" "+(currencyLabels[p.currency]||p.currency)} / {p.unit_label}</p><small>{statusLabels[p.status]||p.status} · {new Date(p.created_at).toLocaleDateString("fa-IR")}</small></div><div className="specialist-store-row-actions"><button type="button" disabled={busy} onClick={()=>editProduct(p)}>ویرایش</button>{p.status==="published"?<button type="button" disabled={busy} onClick={()=>void updateProductStatus(p,"draft")}>بازگردانی به پیش‌نویس</button>:<button type="button" disabled={busy||!verified} title={!verified?"انتشار پس از تأیید فروشنده فعال می‌شود":""} onClick={()=>void updateProductStatus(p,"published")}>انتشار در بازارگاه</button>}</div></article>)}{products.length===0&&<div className="specialist-store-empty">هنوز محصولی ثبت نشده است. می‌توانید اولین محصول را به‌صورت پیش‌نویس اضافه کنید.</div>}</div>
+   <div className="specialist-store-actions"><div><h3>درخواست‌های استعلام قیمت</h3><p>درخواست‌های ثبت‌شده برای محصولات فروشگاه شما؛ پاسخ شما مستقیماً در کارتابل خریدار نمایش داده می‌شود.</p></div><button type="button" disabled={busy||loading} onClick={()=>void load()}><RefreshCw size={15}/> به‌روزرسانی</button></div>
+   <div className="specialist-store-list specialist-quote-inbox">{quoteRequests.map(q=><article key={q.id} className="specialist-quote-card"><div className="specialist-quote-copy"><strong>{q.product_id?(quoteProducts[q.product_id]||"محصول ثبت‌شده"):"درخواست عمومی قیمت"}</strong><p>{q.message}</p><small>مقدار: {q.quantity===null?"اعلام نشده":Number(q.quantity).toLocaleString("fa-IR")} {q.unit_label||""} · {new Date(q.created_at).toLocaleDateString("fa-IR")} · {q.status==="open"?"در انتظار پاسخ":q.status==="responded"?"پاسخ داده‌شده":q.status==="declined"?"ردشده":q.status==="accepted"?"پذیرفته‌شده":"بسته‌شده"}</small>{q.seller_response&&<blockquote>{q.seller_response}</blockquote>}</div><div className="specialist-quote-actions">{q.status==="open"?<><label>پاسخ شما<textarea rows={3} minLength={3} maxLength={2000} value={quoteDrafts[q.id]??q.seller_response??""} onChange={e=>setQuoteDrafts(old=>({...old,[q.id]:e.target.value}))} placeholder="قیمت، شرایط تأمین و زمان تحویل را توضیح دهید."/></label><div><button type="button" disabled={busy} onClick={()=>void respondToQuote(q,"responded")}>ارسال پاسخ</button><button type="button" className="secondary" disabled={busy} onClick={()=>void respondToQuote(q,"declined")}>رد درخواست</button></div></>:q.status==="responded"||q.status==="declined"?<button type="button" className="secondary" disabled={busy} onClick={()=>void respondToQuote(q,"closed")}>بستن درخواست</button>:null}</div></article>)}{quoteRequests.length===0&&<div className="specialist-store-empty">هنوز درخواست استعلام قیمتی برای این فروشگاه ثبت نشده است.</div>}</div>
    <div className="specialist-store-actions"><div><h3><Truck size={18}/> سفارش‌های دریافتی</h3><p>سفارش‌های مربوط به فروشگاه شما پس از ثبت توسط خریداران در این بخش دیده می‌شوند.</p></div></div>
    <div className="specialist-store-list">{orders.map(o=><article key={o.id}><div><strong>سفارش {o.order_number}</strong><p>{Number(o.total_amount).toLocaleString("fa-IR")} {currencyLabels[o.currency]||o.currency}</p><small>{statusLabels[o.status]||o.status} · پرداخت: {statusLabels[o.payment_status]||o.payment_status} · {new Date(o.placed_at).toLocaleDateString("fa-IR")}</small></div></article>)}{orders.length===0&&<div className="specialist-store-empty">هنوز سفارشی برای این فروشگاه ثبت نشده است.</div>}</div>
   </>}
