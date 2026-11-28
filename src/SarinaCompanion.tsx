@@ -11,7 +11,7 @@ import "./components/sarina-communication-center.css";
 type ChatMessage={id:string|number;role:"farmer"|"sarina";text:string;internalText?:string;audioUrl?:string;created_at?:string};
 type NavTarget="learning"|"experts"|"expert-chat"|"admin-organizations";
 type SarinaRole="admin"|"expert"|"farmer"|"organization"|"livestock_keeper";
-type SarinaCompanionProps={isAdmin?:boolean;role?:SarinaRole;onNavigate?:(destination:NavTarget)=>void};
+type SarinaCompanionProps={isAdmin?:boolean;role?:SarinaRole;unreadCount?:number;onNavigate?:(destination:NavTarget)=>void};
 type VoicePayload={audio:Blob;mimeType:string};
 
 const guideItems=[
@@ -20,7 +20,7 @@ const guideItems=[
  {title:"پرسش‌های متداول",description:"پاسخ به سؤال‌های رایج کاربران",icon:CircleHelp,target:"learning" as NavTarget}
 ];
 
-export default function SarinaCompanion({isAdmin=false,role="farmer",onNavigate}:SarinaCompanionProps){
+export default function SarinaCompanion({isAdmin=false,role="farmer",unreadCount=0,onNavigate}:SarinaCompanionProps){
  const[open,setOpen]=useState(false);
  const[drawerOpen,setDrawerOpen]=useState(true);
  const[draft,setDraft]=useState("");
@@ -160,7 +160,7 @@ export default function SarinaCompanion({isAdmin=false,role="farmer",onNavigate}
   <div className="sarina-launcher-wrap">
    <button type="button" className="sarina-launcher-copy" onClick={()=>setOpen(value=>!value)} aria-expanded={open}><span className="sarina-launcher-title">Add to Chat</span><span className="sarina-launcher-subtitle">{isAdmin?"دستیار مدیر":"ارتباط و راهنمایی"}</span></button>
    <button type="button" className={"sarina-launcher-avatar"+(open?" is-open":"")} onClick={()=>setOpen(value=>!value)} aria-label={open?"بستن مرکز ارتباط":"بازکردن مرکز ارتباط SARINA"} aria-expanded={open}><SarinaCharacter className="sarina-avatar" large/><span className="sarina-online-dot"/></button>
-   <span className="sarina-launcher-chevron">{open?<ChevronDown size={15}/>:<MessageCircle size={15}/>}</span>
+   <span className="sarina-launcher-chevron">{open?<ChevronDown size={15}/>:<MessageCircle size={15}/>}</span>{unreadCount>0&&<span className="sarina-unread-badge" role="status" aria-label={`${unreadCount} پیام خوانده‌نشده`}>{unreadCount>99?"99+":unreadCount.toLocaleString("fa-IR")}</span>}
   </div>
  </div>;
 }
