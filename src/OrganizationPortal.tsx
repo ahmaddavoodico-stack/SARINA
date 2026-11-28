@@ -7,6 +7,7 @@ import {ArrowLeft,Building2,CheckCircle2,Save,ShieldCheck,Store,UploadCloud} fro
 import {supabase} from "./lib/supabase";
 import JihadServiceLayerWorkspace from "./components/JihadServiceLayerWorkspace";
 import CompanyStoreWorkspace from "./components/CompanyStoreWorkspace";
+import InstitutionalMessagingWorkspace from "./components/InstitutionalMessagingWorkspace";
 
 type Profile = {
   legal_name:string; display_name:string; organization_type:string; registration_number:string;
@@ -43,8 +44,8 @@ function toPayload(f:Profile){
   legal_documents:lines(f.legal_documents).map(x=>{const [document_type,title,storage_path]=x.split("|").map(y=>y.trim());return {document_type:document_type||"other",title:title||document_type,storage_path:storage_path||null};})
  };
 }
-export default function OrganizationPortal({session,onLogout}:{session:Session;onLogout:()=>void}){
- const [form,setForm]=useState<Profile>(empty),[percent,setPercent]=useState(0),[status,setStatus]=useState("draft"),[application,setApplication]=useState<any>(null),[busy,setBusy]=useState(false),[uploading,setUploading]=useState(false),[loading,setLoading]=useState(true),[message,setMessage]=useState(""),[showRegionalWorkspace,setShowRegionalWorkspace]=useState(false),[showCompanyStore,setShowCompanyStore]=useState(false);
+export default function OrganizationPortal({session,onLogout,openMessagesRequest=0,openStoreRequest=0}:{session:Session;onLogout:()=>void;openMessagesRequest?:number;openStoreRequest?:number}){
+ const [form,setForm]=useState<Profile>(empty),[percent,setPercent]=useState(0),[status,setStatus]=useState("draft"),[application,setApplication]=useState<any>(null),[busy,setBusy]=useState(false),[uploading,setUploading]=useState(false),[loading,setLoading]=useState(true),[message,setMessage]=useState(""),[showRegionalWorkspace,setShowRegionalWorkspace]=useState(false),[showCompanyStore,setShowCompanyStore]=useState(false),[showInstitutionalMessages,setShowInstitutionalMessages]=useState(false);
  const locked=["under_review","verified","suspended"].includes(status);
  const statusText:Record<string,string>={draft:"پیش‌نویس؛ قابل تکمیل",needs_correction:"نیازمند اصلاح",under_review:"در حال بررسی سارینا",verified:"تأییدشده",suspended:"تعلیق‌شده"};
  async function refresh(){
@@ -54,6 +55,8 @@ export default function OrganizationPortal({session,onLogout}:{session:Session;o
   const latest=data.applications?.[0]??null;setForm(toForm(data.draft?.profile_data??null));setPercent(data.draft?.completion_percent??0);setApplication(latest);setStatus(data.draft?.status??(latest&&["pending","under_review"].includes(latest.status)?"under_review":"draft"));
  }
  useEffect(()=>{let live=true;(async()=>{try{await refresh();}catch(e){if(live)setMessage(e instanceof Error?e.message:"خطا در دریافت اطلاعات");}finally{if(live)setLoading(false);}})();return()=>{live=false;};},[]);
+ useEffect(()=>{if(openMessagesRequest>0){setShowInstitutionalMessages(true);setShowCompanyStore(false);}},[openMessagesRequest]);
+ useEffect(()=>{if(openStoreRequest>0){setShowCompanyStore(true);setShowInstitutionalMessages(false);}},[openStoreRequest]);
  const update=(key:keyof Profile,value:string)=>setForm(old=>({...old,[key]:value}));
  async function save(){
   if(!supabase)return;
@@ -108,6 +111,8 @@ export default function OrganizationPortal({session,onLogout}:{session:Session;o
    {showRegionalWorkspace&&<div style={{marginBottom:18}}><JihadServiceLayerWorkspace mode="organization"/></div>}
    <button type="button" onClick={()=>setShowCompanyStore(v=>!v)} style={{display:"flex",alignItems:"center",gap:9,border:"1px solid #dce9dc",background:"#f4f8f2",color:"#315b3c",borderRadius:12,padding:"11px 14px",font:"inherit",fontSize:13,fontWeight:700,cursor:"pointer",marginBottom:14}}><Store size={17}/>{showCompanyStore?"بستن فروشگاه سازمانی":"مدیریت فروشگاه و عرضه محصولات"} <ArrowLeft size={15}/></button>
    {showCompanyStore&&<div style={{marginBottom:18}}><CompanyStoreWorkspace session={session}/></div>}
+   <button type="button" onClick={()=>setShowInstitutionalMessages(v=>!v)} style={{display:"flex",alignItems:"center",gap:9,border:"1px solid #dce9dc",background:"#f4f8f2",color:"#315b3c",borderRadius:12,padding:"11px 14px",font:"inherit",fontSize:13,fontWeight:700,cursor:"pointer",marginBottom:14}}><Building2 size={17}/>{showInstitutionalMessages?"بستن پیام‌های رسمی سازمان":"پیام‌رسانی رسمی سازمان"} <ArrowLeft size={15}/></button>
+   {showInstitutionalMessages&&<InstitutionalMessagingWorkspace session={session}/>}
    <section className="org-progress"><div><strong>تکمیل پروفایل شرکت</strong><b>{percent.toLocaleString("fa-IR")}٪</b></div><div className="org-track"><span style={{width:percent+"%"}}/></div><small>پیشرفت ذخیره می‌شود و می‌توانید بعداً از همین‌جا ادامه دهید.</small></section>
    {message&&<div className="notice">{message}</div>}
    {application&&<div className="org-application"><CheckCircle2/><div><b>درخواست بررسی ثبت شده</b><small>وضعیت: {application.status==="pending"?"در صف بررسی":application.status}</small></div></div>}
