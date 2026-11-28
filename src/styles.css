@@ -1743,3 +1743,17 @@
 .main-area{height:100vh;height:100dvh;min-height:0;overflow:hidden}
 .topbar,.app-footer{flex:0 0 auto}
 .page-content{min-height:0;flex:1 1 auto;overflow-y:auto;overflow-x:hidden;overscroll-behavior-y:contain;-webkit-overflow-scrolling:touch}
+
+/* Marketplace seller quote request inbox */
+.specialist-quote-inbox{margin:10px 0 22px}
+.specialist-store-list article.specialist-quote-card{display:grid;grid-template-columns:minmax(0,1fr) minmax(240px,.8fr);align-items:start;gap:16px}
+.specialist-quote-copy{min-width:0}
+.specialist-quote-copy blockquote{margin:9px 0 0;padding:9px 11px;border-right:3px solid #79a982;border-radius:8px;background:#f4f8f2;color:#48634e;font-size:12px;line-height:1.8}
+.specialist-quote-actions{display:grid;gap:9px;min-width:0}
+.specialist-quote-actions label{display:grid;gap:6px;color:#506354;font-size:11px;font-weight:700}
+.specialist-quote-actions textarea{width:100%;min-width:0;resize:vertical;padding:10px 11px;border:1px solid #dce5dc;border-radius:10px;background:#fbfdfb;color:#263b2e;font:inherit;font-size:12px;line-height:1.8}
+.specialist-quote-actions>div{display:flex;flex-wrap:wrap;gap:7px}
+.specialist-quote-actions button{min-height:34px;padding:7px 11px;background:#28643e;color:#fff;border:1px solid #28643e;border-radius:9px;font-size:11px}
+.specialist-quote-actions button.secondary{background:#fff;color:#8b5b50;border-color:#eadbd6}
+.specialist-quote-actions>button.secondary{justify-self:start;background:#f7faf6;color:#506b56;border-color:#dce7dc}
+@media(max-width:700px){.specialist-store-list article.specialist-quote-card{grid-template-columns:1fr}.specialist-quote-actions{width:100%}}
