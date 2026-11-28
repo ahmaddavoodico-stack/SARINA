@@ -16,7 +16,7 @@ import SpecialistCaseDetail from "./SpecialistCaseDetail";
 import JihadServiceLayerWorkspace from "./JihadServiceLayerWorkspace";
 import SpecialistStoreWorkspace from "./SpecialistStoreWorkspace";
 
-type Props={session:Session;sarinaUserId:string;onLogout:()=>void};
+type Props={session:Session;sarinaUserId:string;onLogout:()=>void;conversationNavigationRequest?:number};
 type Profile={id:string;user_id:string;public_name:string;biography:string|null;verification_status:string;years_experience:number|null;profile_visibility:string;avatar_path:string|null};
 type Signal={id:string;title:string;message:string;evidence_summary:Record<string,unknown>;attribution_confidence:string;signal_status:string;generated_at:string;created_at:string;impact_record_id:string|null};
 type Impact={id:string;record_kind:string;title:string;summary:string;status:string;innovation_details:Record<string,unknown>;submitted_at:string|null;created_at:string};
@@ -38,12 +38,13 @@ function credentialMime(file:File):string{
 }
 function Tag({children,tone="muted"}:{children:ReactNode;tone?:string}){return <span className={`expert-tag ${tone}`}>{children}</span>}
 function SectionTitle({eyebrow,title,description}:{eyebrow:string;title:string;description:string}){return <div className="expert-section-title"><span>{eyebrow}</span><h2>{title}</h2><p>{description}</p></div>}
-export default function ExpertDashboard({session,sarinaUserId,onLogout}:Props){
+export default function ExpertDashboard({session,sarinaUserId,onLogout,conversationNavigationRequest=0}:Props){
  const [mobileMenuOpen,setMobileMenuOpen]=useState(false),[profile,setProfile]=useState<Profile|null>(null),[loading,setLoading]=useState(true),[error,setError]=useState(""),[tab,setTab]=useState("overview"),[tabHistory,setTabHistory]=useState<string[]>([]),[signals,setSignals]=useState<Signal[]>([]),[impacts,setImpacts]=useState<Impact[]>([]),[assignments,setAssignments]=useState<Assignment[]>([]),[awards,setAwards]=useState<Award[]>([]),[credentials,setCredentials]=useState<Credential[]>([]),[applications,setApplications]=useState<IpApplication[]>([]),[recognitionRequests,setRecognitionRequests]=useState<RecognitionRequest[]>([]),[settlements,setSettlements]=useState<Settlement[]>([]),[contracts,setContracts]=useState<Contract[]>([]),[selectedRequest,setSelectedRequest]=useState<string|null>(null),[consultationId,setConsultationId]=useState<string|null>(null),[messages,setMessages]=useState<any[]>([]),[caseNotifications,setCaseNotifications]=useState<any[]>([]),[credentialFile,setCredentialFile]=useState<File|null>(null),[pendingProfileId,setPendingProfileId]=useState<string|null>(null),[avatarFile,setAvatarFile]=useState<File|null>(null),[report,setReport]=useState({summary:"",recommendations:"",limitations:""}),[reportPreview,setReportPreview]=useState(false),[busy,setBusy]=useState(false),[notice,setNotice]=useState(""),[profileSubmitted,setProfileSubmitted]=useState(false),[shopQuestionPending,setShopQuestionPending]=useState(false),[welcomeVisible,setWelcomeVisible]=useState(true),[hasShop,setHasShop]=useState<boolean|null>(null);
  const [profileForm,setProfileForm]=useState({public_name:session.user.user_metadata?.full_name||"",biography:"",years_experience:""});
  const [credentialForm,setCredentialForm]=useState({credential_type:"degree",issuing_body:"",credential_ref:""});
  const [ipForm,setIpForm]=useState({impact_record_id:"",application_type:"patent",title:"",novelty_summary:"",legal_jurisdiction:""});
  const goToTab=(next:string)=>{if(next===tab)return;setTabHistory(history=>[...history.slice(-19),tab]);setTab(next);};
+ useEffect(()=>{if(conversationNavigationRequest>0){setTab("conversations");setMobileMenuOpen(false);}},[conversationNavigationRequest]);
  const goBackTab=()=>{const previous=tabHistory[tabHistory.length-1];setTab(previous??"overview");setTabHistory(history=>history.slice(0,-1));};
  const refresh=useCallback(async()=>{
   if(!supabase)return;setLoading(true);setError("");
