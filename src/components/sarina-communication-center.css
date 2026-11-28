@@ -74,3 +74,6 @@
 
 .sarina-launcher-wrap{position:relative!important}
 .sarina-unread-badge{position:absolute;top:-8px;right:8px;z-index:3;min-width:21px;height:21px;padding:0 6px;display:flex;align-items:center;justify-content:center;border:2px solid #fff;border-radius:999px;background:#d92f38;color:#fff;font-size:10px;font-weight:800;line-height:1;box-shadow:0 2px 7px #7f172b45}
+
+.sarina-guide-contact button.sarina-contact-pending{opacity:.72;cursor:not-allowed!important;background:#f8faf7!important;border-style:dashed!important}
+.sarina-guide-contact button.sarina-contact-pending i{margin-right:auto;font-size:9px;font-style:normal;font-weight:800;color:#7b887c;background:#edf1eb;border-radius:20px;padding:4px 8px}
