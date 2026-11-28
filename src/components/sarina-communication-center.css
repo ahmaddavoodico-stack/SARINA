@@ -67,3 +67,7 @@
  .sarina-chat-panel,.sarina-chat-panel.farmer-mode{width:calc(100vw - 10px)!important;height:calc(100svh - 82px)!important}
 }
 @media(prefers-reduced-motion:reduce){.sarina-chat-panel{animation:none}}
+
+.sarina-guide-contact button.sarina-contact-active{background:#edf6e9!important;border-color:#dcebd6!important}
+.sarina-guide-contact button.sarina-contact-active i{margin-right:auto;font-size:9px;font-style:normal;font-weight:800;color:#43814d;background:#e0efda;border-radius:20px;padding:4px 8px}
+.sarina-contact-note{font-size:10px;line-height:1.9;color:#718577;background:#f7f9f5;border:1px dashed #dfe8db;border-radius:11px;padding:10px}
