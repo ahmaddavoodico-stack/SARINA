@@ -1,7 +1,7 @@
 import {useCallback,useEffect,useMemo,useState} from "react";
 import type {FormEvent} from "react";
 import type {Session} from "@supabase/supabase-js";
-import {Building2,MessageCircle,RefreshCw,Send,ShieldCheck} from "lucide-react";
+import {MessageCircle,RefreshCw,Send,ShieldCheck} from "lucide-react";
 import {supabase} from "../lib/supabase";
 
 type AuthorityOrganization={id:string;display_name:string;canSend:boolean};
