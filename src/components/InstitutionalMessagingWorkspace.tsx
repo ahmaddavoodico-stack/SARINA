@@ -47,7 +47,7 @@ export default function InstitutionalMessagingWorkspace({session}:{session:Sessi
    if(capError)throw capError;
    const capMap=new Map<string,Set<string>>();
    for(const cap of caps??[]){const set=capMap.get(cap.organization_id)??new Set<string>();set.add(cap.capability_code);capMap.set(cap.organization_id,set);}
-   const allowed=(orgRows??[]).filter((x:any)=>capMap.get(x.id)?.has("communications.read")).map((x:any)=>({id:x.id,display_name:x.display_name,canSend:capMap.get(x.id)?.has("communications.send")??false}));
+   const allowed:AuthorityOrganization[]=(orgRows??[]).filter((x:any)=>capMap.get(x.id)?.has("communications.read")).map((x:any)=>({id:String(x.id),display_name:String(x.display_name??""),canSend:capMap.get(x.id)?.has("communications.send")??false}));
    setOrganizations(allowed);
    const ids=allowed.map(x=>x.id);
    if(!ids.length){setThreads([]);setThreadId("");setMessages([]);setOrganizationId("");return;}
