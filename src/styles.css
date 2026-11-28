@@ -1737,3 +1737,9 @@
 .myfarm-map-progress-note{font-size:9px;line-height:1.9;color:#7e9082;margin:10px 1px 0}
 @media(max-width:760px){.myfarm-map-progress{padding:11px 10px}.myfarm-map-stages{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}.myfarm-map-stage{padding:7px 6px}.myfarm-map-stage b{font-size:9px}.myfarm-map-stage small{font-size:8px}.myfarm-map-progress-head span{max-width:190px;line-height:1.7}}
 @media(max-width:370px){.myfarm-map-stages{grid-template-columns:1fr 1fr}}
+
+
+/* Keep the farmer dashboard content independently scrollable on mobile and desktop. */
+.main-area{height:100vh;height:100dvh;min-height:0;overflow:hidden}
+.topbar,.app-footer{flex:0 0 auto}
+.page-content{min-height:0;flex:1 1 auto;overflow-y:auto;overflow-x:hidden;overscroll-behavior-y:contain;-webkit-overflow-scrolling:touch}
