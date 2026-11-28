@@ -77,3 +77,4 @@
 
 .sarina-guide-contact button.sarina-contact-pending{opacity:.72;cursor:not-allowed!important;background:#f8faf7!important;border-style:dashed!important}
 .sarina-guide-contact button.sarina-contact-pending i{margin-right:auto;font-size:9px;font-style:normal;font-weight:800;color:#7b887c;background:#edf1eb;border-radius:20px;padding:4px 8px}
+.sarina-guide-contact button .sarina-contact-unread{margin-right:auto;min-width:20px;text-align:center;font-size:9px;font-style:normal;font-weight:800;color:#fff;background:#d92f38;border-radius:20px;padding:4px 7px}
