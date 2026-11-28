@@ -1713,3 +1713,27 @@
 .myfarm-asset-list button{display:grid;place-items:center;width:30px;height:30px;border:1px solid #e3ebe3;border-radius:8px;background:#fff;color:#5c8067}
 .myfarm-asset-list button:disabled{opacity:.4}
 @media(max-width:420px){.myfarm-assets{padding:10px}.myfarm-assets-head{align-items:flex-start}.myfarm-assets-head>button{font-size:9px;padding:7px}.myfarm-asset-location>div button{flex:1}}
+
+
+/* Progressive, data-backed completion of the farmer's isometric map */
+.myfarm-map-progress{margin-top:10px;padding:13px 14px 11px;border:1px solid #e1ebe1;border-radius:15px;background:linear-gradient(145deg,#fbfef9,#f2f7ef)}
+.myfarm-map-progress-head{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.myfarm-map-progress-head>div{display:grid;gap:3px}
+.myfarm-map-progress-head b{font-size:12px;color:#28543d}
+.myfarm-map-progress-head span{font-size:9px;color:#84948a}
+.myfarm-map-progress-head strong{font-size:10px;color:#39724d;white-space:nowrap}
+.myfarm-map-progress-track{height:6px;margin:11px 0 12px;border-radius:99px;background:#e2ebe0;overflow:hidden}
+.myfarm-map-progress-track span{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#8bbd79,#2f7952);transition:width .35s ease}
+.myfarm-map-stages{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:7px}
+.myfarm-map-stage{display:flex;align-items:flex-start;gap:6px;min-width:0;padding:8px 7px;border:1px solid #e8eee6;border-radius:10px;background:#fff}
+.myfarm-map-stage-number{display:grid;place-items:center;flex:none;width:19px;height:19px;border-radius:50%;background:#f0f3ef;color:#89968e;font-size:9px;font-weight:800}
+.myfarm-map-stage>div{min-width:0;display:grid;gap:3px}
+.myfarm-map-stage b{font-size:9px;color:#65766a;line-height:1.6}
+.myfarm-map-stage small{font-size:8px;color:#9aa69d;line-height:1.6}
+.myfarm-map-stage.is-complete{border-color:#d5e7d4;background:#f7fcf5}
+.myfarm-map-stage.is-complete .myfarm-map-stage-number{background:#2f7952;color:#fff}
+.myfarm-map-stage.is-complete b{color:#2c6344}
+.myfarm-map-stage.is-complete small{color:#72927a}
+.myfarm-map-progress-note{font-size:9px;line-height:1.9;color:#7e9082;margin:10px 1px 0}
+@media(max-width:760px){.myfarm-map-progress{padding:11px 10px}.myfarm-map-stages{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}.myfarm-map-stage{padding:7px 6px}.myfarm-map-stage b{font-size:9px}.myfarm-map-stage small{font-size:8px}.myfarm-map-progress-head span{max-width:190px;line-height:1.7}}
+@media(max-width:370px){.myfarm-map-stages{grid-template-columns:1fr 1fr}}
