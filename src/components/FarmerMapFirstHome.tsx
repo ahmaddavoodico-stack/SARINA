@@ -3,7 +3,7 @@ import type {Session} from "@supabase/supabase-js";
 import {CalendarDays,ChevronLeft,ChevronRight,MapPin,Plus,Sprout,LocateFixed,Save,X,Pencil,Trash2} from "lucide-react";
 import {supabase} from "../lib/supabase";
 
-type Farm={id:string;farm_name:string;total_area:number|null;area_unit:string};
+type Farm={id:string;farm_name:string;total_area:number|null;area_unit:string;water_structures:any;irrigation_systems:any};
 type Field={id:string;farm_id:string;field_name:string;area:number|null;area_unit:string;boundary:any};
 type Recommendation={id:string;request_id:string;farm_id:string;title:string;instructions:string;priority:string;starts_on:string;due_on:string|null;status:string;expert_profile_id:string;farmer_note:string|null;field_id?:string|null};
 type AIRecommendation={id:string;farm_id:string;field_id:string|null;title:string;recommendation_text:string;recommendation_type:string;confidence_level:string|null;risk_level:string;status:string;valid_until:string|null;requires_expert_review:boolean};
@@ -61,7 +61,7 @@ export default function FarmerMapFirstHome({session,onOpenFarms}:{session:Sessio
  const[assets,setAssets]=useState<FarmAsset[]>([]),[assetTableReady,setAssetTableReady]=useState<boolean|null>(null),[assetBusy,setAssetBusy]=useState(false),[assetError,setAssetError]=useState(""),[assetFormOpen,setAssetFormOpen]=useState(false),[placingAsset,setPlacingAsset]=useState(false),[assetType,setAssetType]=useState<FarmAssetType>("tree"),[assetName,setAssetName]=useState(""),[assetFieldId,setAssetFieldId]=useState(""),[assetNotes,setAssetNotes]=useState(""),[assetPoint,setAssetPoint]=useState<AssetPoint|null>(null),[editingAsset,setEditingAsset]=useState<string|null>(null);
  const touchStart=useRef<number|null>(null);
  useEffect(()=>{let active=true;async function load(){if(!db){setLoading(false);return;}setLoading(true);setError("");try{
-  const fr=await db.from("farms").select("id,farm_name,total_area,area_unit").order("created_at",{ascending:false}).limit(50);if(fr.error)throw fr.error;const rows=(fr.data??[]) as Farm[];if(!active)return;setFarms(rows);
+  const fr=await db.from("farms").select("id,farm_name,total_area,area_unit,water_structures,irrigation_systems").order("created_at",{ascending:false}).limit(50);if(fr.error)throw fr.error;const rows=(fr.data??[]) as Farm[];if(!active)return;setFarms(rows);
   if(!rows.length){setFields([]);setRecommendations([]);setAiRecommendations([]);setCrops([]);setIrrigation([]);setActions([]);setPlans([]);setBaseline(null);setMeasurements([]);return;}
   const ids=rows.map(x=>x.id);
   const [fieldResult,recResult,planResult,aiResult,cropResult,waterResult]=await Promise.all([
@@ -93,6 +93,17 @@ export default function FarmerMapFirstHome({session,onOpenFarms}:{session:Sessio
  useEffect(()=>{setMapSelection(null);setExpandedRecommendation(null);resetAssetForm();},[selected]);
  useEffect(()=>{let active=true;async function loadProductivity(){if(!farm?.id||!db){setBaseline(null);setMeasurements([]);return;}const [base,meas]=await Promise.all([db.from("farm_productivity_baselines").select("baseline_date,metrics_snapshot").eq("farm_id",farm.id).eq("status","confirmed").order("baseline_date",{ascending:false}).limit(1).maybeSingle(),db.from("farm_productivity_measurements").select("metric_code,metric_value,unit_code,observed_at").eq("farm_id",farm.id).eq("metric_code","marketable_yield").order("observed_at",{ascending:false}).limit(10)]);if(!active)return;setBaseline(base.error?null:base.data as Baseline|null);setMeasurements(meas.error?[]:(meas.data??[]) as Measurement[]);}void loadProductivity();return()=>{active=false;};},[farm?.id]);
  const farmFields=useMemo(()=>fields.filter(x=>x.farm_id===farm?.id),[fields,farm?.id]),farmRecommendations=useMemo(()=>recommendations.filter(x=>x.farm_id===farm?.id),[recommendations,farm?.id]),farmAIRecommendations=useMemo(()=>aiRecommendations.filter(x=>x.farm_id===farm?.id&&(!x.valid_until||new Date(x.valid_until).getTime()>Date.now())),[aiRecommendations,farm?.id]),farmCrops=useMemo(()=>crops.filter(x=>x.farm_id===farm?.id),[crops,farm?.id]),farmIrrigation=useMemo(()=>irrigation.filter(x=>x.farm_id===farm?.id),[irrigation,farm?.id]),farmPlans=useMemo(()=>plans.filter(x=>x.farm_id===farm?.id),[plans,farm?.id]),farmActions=useMemo(()=>actions.filter(a=>farmPlans.some(p=>p.id===a.plan_id)),[actions,farmPlans]);
+ const mapBoundaryReady=farmFields.some(f=>boundaryRings(f.boundary).length>0);
+ const waterStructureCount=Array.isArray(farm?.water_structures)?farm.water_structures.length:0;
+ const irrigationSystemCount=Array.isArray(farm?.irrigation_systems)?farm.irrigation_systems.length:0;
+ const farmMapStages=[
+  {key:"boundary",title:"حدود و شکل زمین",detail:"مرز تأییدشده قطعه",done:mapBoundaryReady,count:farmFields.filter(f=>boundaryRings(f.boundary).length>0).length},
+  {key:"crop",title:"محصول و کشت",detail:"نمایش نوع کشت ثبت‌شده",done:farmCrops.length>0,count:farmCrops.length},
+  {key:"water",title:"آب و آبیاری",detail:"اطلاعات سامانه و رویدادهای آبیاری",done:farmIrrigation.length>0||waterStructureCount>0||irrigationSystemCount>0,count:farmIrrigation.length+waterStructureCount+irrigationSystemCount},
+  {key:"assets",title:"درختان و تجهیزات",detail:"فقط موقعیت‌های تأییدشده روی نقشه",done:assets.some(a=>a.status==="active"&&a.is_location_confirmed),count:assets.filter(a=>a.status==="active"&&a.is_location_confirmed).length},
+  {key:"actions",title:"برنامه رسیدگی",detail:"اقدام‌ها و توصیه‌های مرتبط با قطعه",done:farmRecommendations.length>0||farmAIRecommendations.length>0||farmActions.length>0,count:farmRecommendations.length+farmAIRecommendations.length+farmActions.length}
+ ];
+ const completedMapStages=farmMapStages.filter(stage=>stage.done).length;
  const baselineYield=baseline?.metrics_snapshot?.marketable_yield,currentYield=measurements.find(x=>x.observed_at&&(!baseline?.baseline_date||x.observed_at.slice(0,10)>=baseline.baseline_date));
  const comparable=baselineYield&&typeof baselineYield.value==="number"&&baselineYield.value>0&&currentYield&&baselineYield.unit===currentYield.unit_code;
  const change=comparable?Math.round((currentYield.metric_value-baselineYield.value)/baselineYield.value*100):null;
@@ -102,6 +113,14 @@ export default function FarmerMapFirstHome({session,onOpenFarms}:{session:Sessio
   {loading?<div className="empty-state">در حال دریافت مزارع شما…</div>:error?<div className="notice warning" role="alert">{error}</div>:!farm?<div className="myfarm-empty"><Sprout size={34}/><h3>هنوز مزرعه‌ای ثبت نکرده‌ای</h3><p>اولین مزرعه‌ات را روی نقشه مشخص کن تا فضای اختصاصی آن ساخته شود.</p><button type="button" onClick={onOpenFarms}><Plus size={16}/> ثبت مزرعه روی نقشه</button></div>:<article className="myfarm-card" onTouchStart={e=>{if(!(e.target as HTMLElement).closest(".myfarm-map-wrap,.myfarm-iso-stage,.myfarm-assets"))touchStart.current=e.touches[0]?.clientX??null;}} onTouchEnd={e=>{if(touchStart.current===null)return;const delta=e.changedTouches[0]?.clientX-touchStart.current;touchStart.current=null;if(Math.abs(delta)>65)shift(delta<0?1:-1);}}>
   <div className="myfarm-card-top"><div><b>{farm.farm_name}</b><span>{farm.total_area===null?"مساحت ثبت نشده":n(Number(farm.total_area))+" "+(farm.area_unit==="hectare"?"هکتار":farm.area_unit)}</span></div><button type="button" onClick={onOpenFarms}>ویرایش اطلاعات مزرعه</button></div>
   <IsoFarmMap fields={farmFields} crops={farmCrops} irrigation={farmIrrigation} recommendations={farmRecommendations} aiRecommendations={farmAIRecommendations} assets={assets} selection={mapSelection} onSelect={setMapSelection} placing={placingAsset} onPlacePoint={p=>{const containing=findContainingField(farmFields,p.lat,p.lng);if(!containing){setAssetError("لطفاً نقطه را داخل محدوده یکی از قطعات ثبت‌شده انتخاب کن.");return;}if(assetFieldId&&assetFieldId!==containing.id){setAssetError("نقطه انتخاب‌شده داخل قطعه انتخابی نیست؛ قطعه را اصلاح کن یا نقطه دیگری بزن.");return;}setAssetPoint(p);if(!assetFieldId)setAssetFieldId(containing.id);setPlacingAsset(false);setAssetError("");}}/>
+  <div className="myfarm-map-progress" aria-label="مراحل تکمیل نقشه مزرعه">
+   <div className="myfarm-map-progress-head"><div><b>نقشه زنده مزرعه</b><span>با ثبت هر بخش، لایه مرتبط به نقشه اضافه می‌شود</span></div><strong>{n(completedMapStages)} از {n(farmMapStages.length)} مرحله</strong></div>
+   <div className="myfarm-map-progress-track"><span style={{width:(completedMapStages/farmMapStages.length*100)+"%"}}/></div>
+   <div className="myfarm-map-stages">{farmMapStages.map((stage,index)=><div className={"myfarm-map-stage"+(stage.done?" is-complete":"")} key={stage.key}>
+    <span className="myfarm-map-stage-number">{stage.done?"✓":n(index+1)}</span><div><b>{stage.title}</b><small>{stage.done?stage.detail+" · "+n(stage.count)+" مورد":"در انتظار ثبت اطلاعات"}</small></div>
+   </div>)}</div>
+   <p className="myfarm-map-progress-note">{completedMapStages===farmMapStages.length?"لایه‌های اصلی ثبت‌شده در نقشه نمایش داده شده‌اند. با ثبت اطلاعات دقیق‌تر، جزئیات نقشه نیز کامل‌تر می‌شود.":"نقشه از مرز واقعی قطعه آغاز شده است؛ بخش‌های بعدی فقط پس از ثبت اطلاعات معتبر به آن اضافه می‌شوند."}</p>
+  </div>
   <section className="myfarm-assets" aria-label="مدیریت درختان و تجهیزات مزرعه">
    <div className="myfarm-assets-head"><div><b>درختان و تجهیزات مزرعه</b><small>موقعیت فقط پس از تأیید شما روی نقشه ثبت می‌شود.</small></div><button type="button" disabled={assetTableReady===false} onClick={()=>{setAssetFormOpen(true);setEditingAsset(null);setAssetPoint(null);setAssetName("");setAssetNotes("");setAssetFieldId("");setAssetType("tree");setAssetError("");}}><Plus size={15}/> افزودن موقعیت</button></div>
    {assetTableReady===false?<p className="myfarm-assets-hint">زیرساخت ثبت موقعیت در انتظار انتشار و فعال‌سازی Migration است؛ هنوز هیچ مختصاتی ذخیره نمی‌شود.</p>:assetTableReady===null?<p className="myfarm-assets-hint">در حال بررسی موقعیت‌های ثبت‌شده…</p>:null}
