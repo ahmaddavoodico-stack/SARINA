@@ -73,6 +73,7 @@ export default function InstitutionalMessagingWorkspace({session}:{session:Sessi
 
  useEffect(()=>{void refresh();},[refresh]);
  useEffect(()=>{if(threadId)void loadMessages(threadId);else setMessages([]);},[threadId,loadMessages]);
+ useEffect(()=>{if(selectedThread){setRecipientCode(selectedThread.recipient_code);setSubject(selectedThread.subject);}},[selectedThread?.id]);
 
  function selectThread(thread:InstitutionalThread){
   setThreadId(thread.id);setOrganizationId(thread.organization_id);setRecipientCode(thread.recipient_code);setSubject(thread.subject);setNotice("");setError("");
