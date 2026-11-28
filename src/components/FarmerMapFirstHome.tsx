@@ -5,7 +5,7 @@ import {supabase} from "../lib/supabase";
 
 type Farm={id:string;farm_name:string;total_area:number|null;area_unit:string;water_structures:any;irrigation_systems:any};
 type Field={id:string;farm_id:string;field_name:string;area:number|null;area_unit:string;boundary:any};
-type Recommendation={id:string;request_id:string;farm_id:string;title:string;instructions:string;priority:string;starts_on:string;due_on:string|null;status:string;expert_profile_id:string;farmer_note:string|null;field_id?:string|null};
+type Recommendation={id:string;request_id:string;farm_id:string;title:string;instructions:string;priority:string;starts_on:string;due_on:string|null;status:string;farmer_note:string|null;field_id?:string|null};
 type AIRecommendation={id:string;farm_id:string;field_id:string|null;title:string;recommendation_text:string;recommendation_type:string;confidence_level:string|null;risk_level:string;status:string;valid_until:string|null;requires_expert_review:boolean};
 type CropCycle={id:string;farm_id:string;field_id:string|null;crop_label:string|null;variety_label:string|null;crop_role:string;tree_age_years:number|null;status:string};
 type IrrigationEvent={id:string;farm_id:string;field_id:string|null;irrigation_method:string;water_source:string|null;started_at:string;notes:string|null};
@@ -66,7 +66,7 @@ export default function FarmerMapFirstHome({session,onOpenFarms}:{session:Sessio
   const ids=rows.map(x=>x.id);
   const [fieldResult,recResult,planResult,aiResult,cropResult,waterResult]=await Promise.all([
    db.from("farm_fields").select("id,farm_id,field_name,area,area_unit,boundary").in("farm_id",ids).limit(500),
-   db.from("expert_recommendation_actions").select("id,request_id,farm_id,title,instructions,priority,starts_on,due_on,status,expert_profile_id,farmer_note").in("farm_id",ids).in("status",["approved","in_progress","completed","needs_review"]).limit(200),
+   db.from("expert_recommendation_actions").select("id,request_id,farm_id,title,instructions,priority,starts_on,due_on,status,farmer_note").in("farm_id",ids).in("status",["approved","in_progress","completed","needs_review"]).limit(200),
    db.from("farm_improvement_plans").select("id,farm_id,title,status,origin").in("farm_id",ids).eq("origin","farmer").eq("status","active").limit(100),
    db.from("farm_recommendations").select("id,farm_id,field_id,title,recommendation_text,recommendation_type,confidence_level,risk_level,status,valid_until,requires_expert_review").in("farm_id",ids).eq("requires_expert_review",false).in("status",["suggested","accepted","in_progress"]).limit(200),
    db.from("crop_cycles").select("id,farm_id,field_id,crop_label,variety_label,crop_role,tree_age_years,status").in("farm_id",ids).in("status",["active","planned"]).limit(300),
