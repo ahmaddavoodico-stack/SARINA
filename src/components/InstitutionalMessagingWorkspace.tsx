@@ -93,7 +93,7 @@ export default function InstitutionalMessagingWorkspace({session}:{session:Sessi
  }
 
  if(loading)return <section className="institutional-messaging" dir="rtl"><p>در حال بررسی مجوزهای ارتباطی سازمان...</p></section>;
- if(!organizations.length)return <section className="institutional-messaging" dir="rtl"><style>{workspaceCss}</style><div className="im-head"><ShieldCheck/><div><b>پیام‌رسانی رسمی سازمان</b><small>این بخش فقط برای نهاد رسمی تأییدشده با عضویت فعال و مجوز ارتباطات نمایش داده می‌شود.</small></div></div><p className="im-empty">برای این حساب، سازمان رسمیِ دارای مجوز «communications.read» پیدا نشد. شرکت‌های تجاری از مسیر فروشگاه و درخواست‌های بازارگاه استفاده می‌کنند.</p></section>;
+ if(!organizations.length)return <section className="institutional-messaging" dir="rtl"><style>{workspaceCss}</style><div className="im-head"><ShieldCheck/><div><b>پیام‌رسانی رسمی سازمان</b><small>این بخش فقط برای نهاد رسمی تأییدشده با عضویت فعال و مجوز ارتباطات نمایش داده می‌شود.</small></div></div><p className="im-empty">برای این حساب، سازمان رسمیِ دارای مجوز «communications.read» پیدا نشد. شرکت‌های تجاری از مسیر فروشگاه سازمانی استفاده می‌کنند؛ گفت‌وگوی عمومی شرکت هنوز متصل نشده است.</p></section>;
 
  return <section className="institutional-messaging" dir="rtl">
   <style>{workspaceCss}</style>
