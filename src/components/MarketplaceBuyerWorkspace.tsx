@@ -10,6 +10,7 @@ type Quote={id:string;seller_id:string;product_id:string|null;quantity:number|st
 
 const db=supabase as any;
 const currencies:Record<string,string>={IRR:"ریال",USD:"دلار",EUR:"یورو",AED:"درهم",TRY:"لیر",AZN:"منات"};
+const quoteStatus:Record<string,string>={open:"در انتظار پاسخ فروشنده",responded:"پاسخ دریافت شد",accepted:"پذیرفته‌شده",declined:"ردشده",closed:"بسته‌شده"};
 const orderStatus:Record<string,string>={awaiting_payment:"در انتظار پرداخت",confirmed:"تأیید سفارش",processing:"در حال آماده‌سازی",shipped:"ارسال‌شده",delivered:"تحویل‌شده",cancelled:"لغوشده",disputed:"در حال رسیدگی"};
 const paymentStatus:Record<string,string>={unpaid:"پرداخت‌نشده",pending:"در انتظار تأیید",paid:"پرداخت تأییدشده",failed:"پرداخت ناموفق",partially_refunded:"بازپرداخت جزئی",refunded:"بازپرداخت‌شده"};
 const fulfillmentStatus:Record<string,string>={not_arranged:"هماهنگ نشده",preparing:"در حال آماده‌سازی",shipped:"ارسال‌شده",delivered:"تحویل‌شده",returned:"مرجوع‌شده"};
@@ -143,7 +144,7 @@ export default function MarketplaceBuyerWorkspace({userId}:{userId:string}){
     </article>;
    })}
    <h3>درخواست‌های استعلام قیمت</h3>
-   {quotes.length===0?<div className="marketplace-empty"><ClipboardList size={26}/><strong>هنوز درخواست قیمتی ثبت نشده است</strong></div>:<div className="marketplace-quote-list">{quotes.map(q=><article key={q.id}><div><strong>{sellers[q.seller_id]?.display_name||"فروشنده"}</strong><small>{new Date(q.created_at).toLocaleDateString("fa-IR")}</small></div><p>{q.message}</p><span>{q.status==="open"?"در انتظار پاسخ":q.status==="responded"?"پاسخ دریافت شد":q.status==="declined"?"ردشده":"بسته‌شده"}</span>{q.seller_response&&<blockquote>{q.seller_response}</blockquote>}</article>)}</div>}
+   {quotes.length===0?<div className="marketplace-empty"><ClipboardList size={26}/><strong>هنوز درخواست قیمتی ثبت نشده است</strong></div>:<div className="marketplace-quote-list">{quotes.map(q=><article key={q.id}><div><strong>{sellers[q.seller_id]?.display_name||"فروشنده"}</strong><small>{new Date(q.created_at).toLocaleDateString("fa-IR")}</small></div><p>{q.message}</p><small>مقدار درخواستی: {q.quantity===null?"اعلام نشده":Number(q.quantity).toLocaleString("fa-IR")} {q.unit_label||""}</small><span>{quoteStatus[q.status]||q.status}</span>{q.seller_response&&<blockquote>{q.seller_response}</blockquote>}</article>)}</div>}
    <h3>سفارش‌های من</h3>
    {orders.length===0?<div className="marketplace-empty"><Package size={26}/><strong>هنوز سفارشی ثبت نشده است</strong></div>:<div className="marketplace-order-list">{orders.map(order=><article key={order.id}>
     <div className="marketplace-order-heading"><div><strong>{order.order_number}</strong><small>{sellers[order.seller_id]?.display_name||"فروشنده"} · {new Date(order.placed_at).toLocaleDateString("fa-IR")}</small></div><b>{Number(order.total_amount).toLocaleString("fa-IR")} {currencies[order.currency]||order.currency}</b></div>
