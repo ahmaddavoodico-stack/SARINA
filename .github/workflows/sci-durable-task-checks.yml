@@ -17,6 +17,7 @@ on:
   pull_request:
     paths:
       - "supabase/functions/sarina-central-intelligence/**"
+      - "supabase/functions/sarina-report-delivery/**"
       - "supabase/functions/sarina-task-control/**"
       - "supabase/functions/_shared/**"
       - "supabase/functions/farm-historical-climate-context/**"
