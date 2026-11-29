@@ -10,7 +10,7 @@ import {
 } from "./_shared/specialist-collaboration.ts";
 import { createDurableTaskStore } from "../_shared/durable-task-store.ts";
 import { retrieveFaqCandidates } from "./_shared/faq-retrieval.ts";
-import { inferAgriKnowledgeScope, retrieveAgriKnowledgeCandidates } from "./_shared/agri-knowledge-retrieval.ts";
+import { buildAgriKnowledgePromptContext, inferAgriKnowledgeScope, retrieveAgriKnowledgeCandidates } from "./_shared/agri-knowledge-retrieval.ts";
 import { recordFaqQuestionSignal } from "./_shared/faq-question-signal.ts";
 import { handlePublicConversation, handlePublicConversationHistory, validatePublicConversation } from "./_shared/public-conversation.ts";
 import { buildEnvironmentalDossier } from "./_shared/environmental-dossier.ts";
@@ -253,6 +253,7 @@ Deno.serve(async (req: Request) => {
           confidence: candidate.confidence,
           retrieval_score: candidate.retrieval_score,
         })),
+        knowledge_context: buildAgriKnowledgePromptContext(agriKnowledgeRetrieval.candidates),
         automatic_answering_enabled: false,
       },
       farm_access: "verified_under_caller_jwt_and_rls",
@@ -328,6 +329,7 @@ Deno.serve(async (req: Request) => {
       serviceClient: adminClient,
       authUser: authData.user,
       messages: [{ role: "user", content: question }],
+      agriKnowledgeContext: buildAgriKnowledgePromptContext(agriKnowledgeRetrieval.candidates),
     });
     return reply(result.status, {
       ...result.body,
@@ -355,7 +357,8 @@ Deno.serve(async (req: Request) => {
           evidence_grade: candidate.evidence_grade,
           confidence: candidate.confidence,
         })),
-        consumed_by_model: false,
+        consumed_by_model: result.body.ok === true,
+        knowledge_context: buildAgriKnowledgePromptContext(agriKnowledgeRetrieval.candidates),
         automatic_answering_enabled: false,
       },
     });
@@ -422,6 +425,7 @@ Deno.serve(async (req: Request) => {
             confidence: candidate.confidence,
             retrieval_score: candidate.retrieval_score,
           })),
+          knowledge_context: buildAgriKnowledgePromptContext(agriKnowledgeRetrieval.candidates),
           automatic_answering_enabled: false,
         },
       },
