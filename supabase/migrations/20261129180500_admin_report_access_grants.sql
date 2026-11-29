@@ -384,3 +384,72 @@ grant execute on function public.admin_review_expert_profile_with_report_access(
 
 comment on table public.sarina_report_access_grants is
   'Central-admin grants that determine which SARINA needs reports an approved organization, company or specialist may receive. Region scope is explicit; grants do not expose farmer identity or raw farm records by themselves.';
+
+
+-- Canonical SCI report artifacts. Only trusted server-side SCI producers may
+-- write report payloads; browser roles can never read or mutate these rows.
+create table if not exists public.sarina_need_reports (
+  id uuid primary key default gen_random_uuid(),
+  recipient_type text not null check (recipient_type in ('organization','company','specialist')),
+  recipient_entity_id uuid not null,
+  recipient_user_id uuid references public.users(id) on delete cascade,
+  report_kind text not null check (report_kind in (
+    'regional_summary','regional_operations','authorized_referral',
+    'demand_summary','regional_demand','assigned_case','regional_technical_summary'
+  )),
+  region_id uuid references public.agricultural_admin_regions(id) on delete restrict,
+  aggregate_subject_count integer not null default 0 check (aggregate_subject_count >= 0),
+  is_aggregated boolean not null default false,
+  contains_farmer_identity boolean not null default false,
+  contains_raw_farm_records boolean not null default false,
+  formally_referred boolean not null default false,
+  is_assigned_to_recipient boolean not null default false,
+  consent_granted boolean not null default false,
+  referral_id uuid,
+  payload jsonb not null check (jsonb_typeof(payload) = 'object'),
+  source_refs jsonb not null default '[]'::jsonb check (jsonb_typeof(source_refs) = 'array'),
+  is_active boolean not null default true,
+  generated_at timestamptz not null default now(),
+  created_at timestamptz not null default now(),
+  constraint sarina_need_report_recipient_kind check (
+    (recipient_type = 'organization' and report_kind in ('regional_summary','regional_operations','authorized_referral'))
+    or (recipient_type = 'company' and report_kind in ('demand_summary','regional_demand'))
+    or (recipient_type = 'specialist' and report_kind in ('assigned_case','regional_technical_summary'))
+  ),
+  constraint sarina_need_report_scope_shape check (
+    (report_kind in ('regional_summary','regional_operations','demand_summary','regional_demand','regional_technical_summary') and region_id is not null)
+    or (report_kind in ('authorized_referral','assigned_case') and referral_id is not null and recipient_user_id is not null)
+  )
+);
+create index if not exists sarina_need_reports_recipient_idx
+  on public.sarina_need_reports(recipient_type, recipient_entity_id, generated_at desc)
+  where is_active = true;
+create index if not exists sarina_need_reports_region_idx
+  on public.sarina_need_reports(region_id, report_kind, generated_at desc)
+  where is_active = true;
+
+create table if not exists public.sarina_need_report_deliveries (
+  id uuid primary key default gen_random_uuid(),
+  report_id uuid not null references public.sarina_need_reports(id) on delete cascade,
+  recipient_user_id uuid not null references public.users(id) on delete cascade,
+  recipient_type text not null check (recipient_type in ('organization','company','specialist')),
+  decision text not null check (decision in ('allowed','denied')),
+  reason_code text not null,
+  created_at timestamptz not null default now()
+);
+create index if not exists sarina_need_report_deliveries_report_idx
+  on public.sarina_need_report_deliveries(report_id, created_at desc);
+create index if not exists sarina_need_report_deliveries_recipient_idx
+  on public.sarina_need_report_deliveries(recipient_user_id, created_at desc);
+
+alter table public.sarina_need_reports enable row level security;
+alter table public.sarina_need_report_deliveries enable row level security;
+revoke all on public.sarina_need_reports from public, anon, authenticated;
+revoke all on public.sarina_need_report_deliveries from public, anon, authenticated;
+grant all on public.sarina_need_reports to service_role;
+grant all on public.sarina_need_report_deliveries to service_role;
+
+comment on table public.sarina_need_reports is
+  'Canonical server-generated SCI report artifacts. Report payloads are service-role-only and every delivery is re-authorized against the current central-admin grant.';
+comment on table public.sarina_need_report_deliveries is
+  'Audit trail of allow/deny decisions made by the SARINA report-delivery boundary.';
