@@ -68,8 +68,8 @@ export type LearningComparison =
       eligible: true;
       detectedOutcome: NeedOutcome;
       actionOutcome: ActionOutcome;
-      comparison: "true_positive" | "false_positive" | "resolved_after_action" |
-        "partially_resolved" | "unresolved_after_action" | "not_comparable";
+      detectionAssessment: "true_positive" | "false_positive" | "unresolved";
+      actionAssessment: "resolved" | "partially_resolved" | "not_resolved" | "unavailable" | "unknown";
     };
 
 function isConfidence(value: number): boolean {
@@ -112,14 +112,13 @@ export function compareNeedWithActionOutcome(evidence: SAIOutcomeEvidence): Lear
   if (!evidence.evidenceRefs.length || !evidence.verifiedAt.trim() || !evidence.needId.trim()) {
     return { eligible: false, reason: "INSUFFICIENT_EVIDENCE" };
   }
-  if (evidence.detectedOutcome === "unresolved" || evidence.actionOutcome === "unknown") {
-    return { eligible: true, detectedOutcome: evidence.detectedOutcome, actionOutcome: evidence.actionOutcome, comparison: "not_comparable" };
-  }
-  if (evidence.detectedOutcome === "need_not_confirmed") {
-    return { eligible: true, detectedOutcome: evidence.detectedOutcome, actionOutcome: evidence.actionOutcome, comparison: "false_positive" };
-  }
-  const comparison = evidence.actionOutcome === "resolved" ? "resolved_after_action"
-    : evidence.actionOutcome === "partially_resolved" ? "partially_resolved"
-    : evidence.actionOutcome === "not_resolved" ? "unresolved_after_action" : "not_comparable";
-  return { eligible: true, detectedOutcome: evidence.detectedOutcome, actionOutcome: evidence.actionOutcome, comparison };
+  const detectionAssessment = evidence.detectedOutcome === "need_confirmed" ? "true_positive"
+    : evidence.detectedOutcome === "need_not_confirmed" ? "false_positive" : "unresolved";
+  return {
+    eligible: true,
+    detectedOutcome: evidence.detectedOutcome,
+    actionOutcome: evidence.actionOutcome,
+    detectionAssessment,
+    actionAssessment: evidence.actionOutcome,
+  };
 }
