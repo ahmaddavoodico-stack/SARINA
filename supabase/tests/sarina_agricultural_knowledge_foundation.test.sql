@@ -89,4 +89,18 @@ BEGIN
   ) THEN
     RAISE EXCEPTION 'Crop age and planting density benchmark context is missing';
   END IF;
+
+  IF (SELECT count(*) FROM public.sarina_agri_knowledge_entries) < 6
+     OR (SELECT count(*) FROM public.sarina_agri_knowledge_versions WHERE status='draft') < 6
+     OR (SELECT count(*) FROM public.sarina_agri_knowledge_evidence) < 8 THEN
+    RAISE EXCEPTION 'Initial source-attributed date-palm draft pack is incomplete';
+  END IF;
+
+  IF EXISTS (SELECT 1 FROM public.sarina_agri_knowledge_versions WHERE status='published') THEN
+    RAISE EXCEPTION 'Unreviewed starter knowledge must not be published';
+  END IF;
+
+  IF (SELECT count(*) FROM public.search_sarina_agri_knowledge('خرما','fa','date_palm',NULL,NULL,NULL,10)) <> 0 THEN
+    RAISE EXCEPTION 'Draft knowledge leaked into published-only retrieval';
+  END IF;
 END $$;
