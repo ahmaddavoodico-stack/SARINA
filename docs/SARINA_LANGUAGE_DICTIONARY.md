@@ -1,4 +1,4 @@
-# SARINA Language Dictionary — v1.2.0
+# SARINA Language Dictionary — v1.2.1
 
 ## Purpose
 The shared dictionary gives SARINA a consistent meaning layer for Persian (fa), Arabic (ar), Azerbaijani in Latin script (az), and English (en). It is used by:
@@ -61,3 +61,7 @@ AGROVOC is available through downloadable CORE/LOD RDF releases, a public SPARQL
 
 ## Regional dialect intake policy
 FAO terminology supplies scientific concepts and standard labels; it does not establish Iraqi colloquial wording. Iraqi regional words must be collected and validated independently with regional speakers and agricultural specialists. Do not attribute Iraqi dialect expressions to FAO. The research article on Iraqi irrigation vocabulary is a discovery lead only; its CC BY-NC-ND terms are not copied into the production dictionary.
+
+
+### Semantic definitions
+The five AGROVOC-linked concepts also carry concise definitions in Persian and English so the language guide can provide meaning, not just equivalent labels. Persian definitions are SARINA editorial translations/paraphrases; the English/Arabic preferred labels and concept identifiers remain attributed to AGROVOC. Definitions are concise paraphrases of the concept descriptions, not verbatim bulk extracts.
