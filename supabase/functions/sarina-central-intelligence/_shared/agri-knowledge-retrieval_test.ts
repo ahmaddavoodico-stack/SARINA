@@ -30,6 +30,10 @@ Deno.test("crop scope inference recognizes date palm but does not guess unrelate
     cropCode: null,
     varietyCode: null,
   });
+  assertEquals(inferAgriKnowledgeScope([{ payload: { crop_type: "date palm", cultivar: "Barhi" } }]), {
+    cropCode: "date_palm",
+    varietyCode: "barhi",
+  });
 });
 
 Deno.test("agricultural knowledge retrieval is skipped when crop scope is unknown", async () => {
