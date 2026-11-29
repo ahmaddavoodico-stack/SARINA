@@ -90,6 +90,22 @@ Deno.serve(async (req: Request) => {
     }
   }
 
+  let caseReferralAuthorized = true;
+  if (principalType === "specialist" && reportKind === "assigned_case") {
+    const { data: caseRequest, error: caseRequestError } = await serviceClient
+      .from("expert_requests")
+      .select("id,assigned_expert_profile_id,consent_at,consent_scope,referral_source,status")
+      .eq("id", report.case_request_id).maybeSingle();
+    if (caseRequestError) return reply(503, { ok: false, code: "CASE_AUTHORIZATION_UNAVAILABLE" });
+    caseReferralAuthorized = Boolean(
+      caseRequest &&
+      caseRequest.assigned_expert_profile_id === report.recipient_entity_id &&
+      caseRequest.consent_at &&
+      caseRequest.consent_scope?.expert_consultation === true &&
+      ["assigned", "in_progress", "waiting_user", "resolved", "closed"].includes(caseRequest.status)
+    );
+  }
+
   let grant: { principalType: ReportPrincipalType; accessLevel: string; regionIds: string[] } | null = null;
   if (entityIsActive) {
     const entityColumn = principalType === "specialist" ? "expert_profile_id" : "organization_id";
@@ -125,13 +141,14 @@ Deno.serve(async (req: Request) => {
     aggregateSubjectCount: report.aggregate_subject_count,
     containsFarmerIdentity: report.contains_farmer_identity === true,
     containsRawFarmRecords: report.contains_raw_farm_records === true,
-    formallyReferred: report.formally_referred === true,
-    isAssignedToRecipient: report.is_assigned_to_recipient === true && recipientMatches,
-    consentGranted: report.consent_granted === true,
+    formallyReferred: report.formally_referred === true && caseReferralAuthorized,
+    isAssignedToRecipient: report.is_assigned_to_recipient === true && recipientMatches && caseReferralAuthorized,
+    consentGranted: report.consent_granted === true && caseReferralAuthorized,
   };
   const allowed = entityIsActive && recipientMatches && canDeliverNeedReport(grant, context);
   const reasonCode = !entityIsActive ? "RECIPIENT_ENTITY_INACTIVE"
     : !recipientMatches ? "REPORT_RECIPIENT_MISMATCH"
+    : !caseReferralAuthorized ? "CASE_REFERRAL_OR_CONSENT_INVALID"
     : !grant ? "NO_ACTIVE_ADMIN_GRANT"
     : !allowed ? "REPORT_POLICY_DENIED"
     : "AUTHORIZED";
