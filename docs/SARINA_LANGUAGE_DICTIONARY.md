@@ -1,4 +1,4 @@
-# SARINA Language Dictionary — v1.1.0
+# SARINA Language Dictionary — v1.2.0
 
 ## Purpose
 The shared dictionary gives SARINA a consistent meaning layer for Persian (fa), Arabic (ar), Azerbaijani in Latin script (az), and English (en). It is used by:
@@ -43,3 +43,21 @@ Version 1.1.0 retains the 51 scientific core entries and expands conversational 
 - Conversational Azerbaijani: everyday phrases for salty soil/water, irrigation, yellowing and drying trees.
 
 These are starter recognition phrases, not an exhaustive dialect atlas. Local speech varies by town, family and speaker. A match only helps SARINA understand the question; it does not establish a diagnosis or a verified farm condition. Before adding more region-specific phrases, collect farmer wording and have a bilingual agricultural reviewer confirm the intended meaning. The dictionary remains a maintained core vocabulary, not a claim that every crop, dialect, disease, or agricultural term is covered.
+
+
+## FAO terminology integration — v1.2.0
+The dictionary now includes a small, curated AGROVOC-aligned expansion rather than importing the entire thesaurus blindly.
+
+Added/linked concepts:
+- soil texture — AGROVOC concept c_7199; Arabic preferred label: قوام التربة.
+- soil water balance — c_7206; Arabic preferred label: توازن التربة والماء.
+- soil water regime — c_7211; Arabic preferred label: نظم ماء التربة.
+- field capacity — c_32445; Arabic preferred label: طاقة الحقل.
+- water potential — c_24418; Arabic preferred label: كمون الماء.
+
+The Arabic and English AGROVOC labels are attributed to FAO AGROVOC. AGROVOC's stated CC BY IGO 3.0 license applies to FAO-language content including Arabic and English. Persian and Azerbaijani equivalents in SARINA are locally authored editorial equivalents, not FAO translations. Each imported concept carries its dataset, concept URI, license note, and source status in the entry metadata.
+
+AGROVOC is available through downloadable CORE/LOD RDF releases, a public SPARQL endpoint, and Skosmos REST APIs. FAOTERM is a separate curated terminology portal; bulk extractions are requested from FAO and are not treated as an automatically downloadable public dataset. FAOTERM-derived content must therefore be requested or individually reviewed before integration. Do not scrape or bulk-copy it.
+
+## Regional dialect intake policy
+FAO terminology supplies scientific concepts and standard labels; it does not establish Iraqi colloquial wording. Iraqi regional words must be collected and validated independently with regional speakers and agricultural specialists. Do not attribute Iraqi dialect expressions to FAO. The research article on Iraqi irrigation vocabulary is a discovery lead only; its CC BY-NC-ND terms are not copied into the production dictionary.
