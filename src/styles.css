@@ -2017,3 +2017,6 @@ button.green-credit-ribbon:active{background:#eaf4e7}
 .myfarm-route-tools button:disabled{opacity:.45;cursor:not-allowed}
 .myfarm-map-legend i.route{background:#b87518;border:1px dashed #fff}
 @media(max-width:560px){.myfarm-route-tools{gap:6px}.myfarm-route-tools button{flex:1 1 auto}.myfarm-route-tools span{flex:1 0 100%;margin:0}}
+
+.myfarm-route-tools select{min-width:135px;max-width:100%;border:1px solid #cfe0d2;border-radius:9px;padding:7px 9px;background:#fff;color:#286344;font:inherit;font-size:11px}
+@media(max-width:560px){.myfarm-route-tools select{flex:1 1 100%;width:100%}}
