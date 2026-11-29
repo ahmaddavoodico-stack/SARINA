@@ -16,7 +16,6 @@ import AdminExpertVerificationWorkspace from "./components/AdminExpertVerificati
 import {SpecialistEconomyAdminPanel} from "./components/SpecialistEconomyWorkspace";
 import AdminDashboard from "./components/AdminDashboard";
 import AdminReportAccessSelector, {type ReportAccessDraft, type ReportAccessPrincipal} from "./components/AdminReportAccessSelector";
-import AdminReportAccessSelector, {type ReportAccessDraft, type ReportAccessPrincipal} from "./components/AdminReportAccessSelector";
 import AgentOperationsWorkspace from "./components/AgentOperationsWorkspace";
 import JihadRegionalWorkspace from "./components/JihadRegionalWorkspace";
 import FarmerIdentityCard from "./components/FarmerIdentityCard";
@@ -260,7 +259,6 @@ function AdminConsole({page,go}:{page:Page;go:(p:Page)=>void}){
  const[busyUser,setBusyUser]=useState<string|null>(null);
  const[busyApplication,setBusyApplication]=useState<string|null>(null);
  async function changeUserStatus(id:string,status:"active"|"suspended"){if(!supabase)return;setBusyUser(id);setActionMessage("");const{error}=await (supabase as any).rpc("admin_set_sarina_user_status",{p_target_user_id:id,p_status:status});setBusyUser(null);if(error){setActionMessage("تغییر وضعیت حساب انجام نشد؛ مهاجرت تأیید کاربران را بررسی کنید: "+error.message);return;}setData(prev=>({...prev,users:prev.users.map(u=>u.id===id?{...u,account_status:status}:u)}));setActionMessage(status==="active"?"حساب کاربر تأیید و فعال شد.":"حساب کاربر تعلیق شد.");}
- function applicationPrincipalType(type:string):ReportAccessPrincipal{return ["company","supplier","buyer"].includes(type)?"company":"organization";}
  function applicationPrincipalType(type:string):ReportAccessPrincipal{return ["company","supplier","buyer"].includes(type)?"company":"organization";}
  async function reviewApplication(id:string,status:"approved"|"rejected"){
   if(!supabase)return;
