@@ -5,6 +5,7 @@ import {supabase} from "../lib/supabase";
 export type ReportAccessPrincipal = "organization" | "company" | "specialist";
 export type ReportAccessDraft = { level: string; regionIds: string[] };
 type Region = { id: string; country_id: string; display_name: string; region_level: string; parent_region_id: string | null };
+const regionCache = new Map<string, Promise<Region[]>>();
 
 const options: Record<ReportAccessPrincipal, Array<{value:string;label:string;description:string;regions:boolean}>> = {
   organization: [
@@ -55,15 +56,30 @@ export default function AdminReportAccessSelector({
     async function load(){
       if(!supabase||!countryId){setRegions([]);return;}
       setLoading(true);setError("");
-      const {data,error:queryError}=await (supabase as any)
-        .from("agricultural_admin_regions")
-        .select("id,country_id,display_name,region_level,parent_region_id")
-        .eq("country_id",countryId).eq("is_active",true)
-        .order("region_level").order("display_name").limit(300);
-      if(!active)return;
-      if(queryError){setError("فهرست محدوده‌ها بارگذاری نشد: "+queryError.message);setRegions([]);}
-      else setRegions((data||[]) as Region[]);
-      setLoading(false);
+      try {
+        let request=regionCache.get(countryId);
+        if(!request){
+          request=(async()=>{
+            const {data,error:queryError}=await (supabase as any)
+              .from("agricultural_admin_regions")
+              .select("id,country_id,display_name,region_level,parent_region_id")
+              .eq("country_id",countryId).eq("is_active",true)
+              .order("region_level").order("display_name").limit(300);
+            if(queryError)throw queryError;
+            return (data||[]) as Region[];
+          })();
+          regionCache.set(countryId,request);
+        }
+        const loaded=await request;
+        if(!active)return;
+        setRegions(loaded);
+      } catch(queryError) {
+        if(!active)return;
+        regionCache.delete(countryId);
+        setError("فهرست محدوده‌ها بارگذاری نشد: "+(queryError instanceof Error?queryError.message:"خطای ناشناخته"));
+        setRegions([]);
+      }
+      if(active)setLoading(false);
     }
     void load();
     return()=>{active=false;};
