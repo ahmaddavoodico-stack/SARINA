@@ -1,0 +1,92 @@
+-- Structural and security regression checks for the SARINA agricultural knowledge foundation.
+DO $$
+DECLARE
+  v_table text;
+BEGIN
+  FOREACH v_table IN ARRAY ARRAY[
+    'sarina_agri_knowledge_topics',
+    'sarina_agri_knowledge_entries',
+    'sarina_agri_knowledge_versions',
+    'sarina_agri_knowledge_evidence',
+    'sarina_agri_knowledge_review_events'
+  ] LOOP
+    IF to_regclass(format('public.%I', v_table)) IS NULL THEN
+      RAISE EXCEPTION 'Missing public.%', v_table;
+    END IF;
+    IF NOT EXISTS (
+      SELECT 1 FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
+      WHERE n.nspname='public' AND c.relname=v_table AND c.relrowsecurity
+    ) THEN
+      RAISE EXCEPTION 'RLS disabled on public.%', v_table;
+    END IF;
+    IF has_table_privilege('anon', format('public.%I',v_table), 'SELECT')
+       OR has_table_privilege('anon', format('public.%I',v_table), 'INSERT')
+       OR has_table_privilege('anon', format('public.%I',v_table), 'UPDATE')
+       OR has_table_privilege('anon', format('public.%I',v_table), 'DELETE') THEN
+      RAISE EXCEPTION 'anon has direct privileges on public.%', v_table;
+    END IF;
+  END LOOP;
+
+  IF has_table_privilege('authenticated','public.sarina_agri_knowledge_review_events','SELECT')
+     OR has_table_privilege('authenticated','public.sarina_agri_knowledge_review_events','INSERT')
+     OR has_table_privilege('authenticated','public.sarina_agri_knowledge_versions','INSERT')
+     OR has_table_privilege('authenticated','public.sarina_agri_knowledge_versions','UPDATE') THEN
+    RAISE EXCEPTION 'Knowledge curation tables must remain service-role only';
+  END IF;
+
+  IF NOT has_function_privilege('authenticated',
+    'public.search_sarina_agri_knowledge(text,text,text,text,text,text,integer)','EXECUTE')
+     OR has_function_privilege('anon',
+    'public.search_sarina_agri_knowledge(text,text,text,text,text,text,integer)','EXECUTE') THEN
+    RAISE EXCEPTION 'Agricultural knowledge retrieval grants are incorrect';
+  END IF;
+
+  IF NOT EXISTS (SELECT 1 FROM pg_indexes WHERE schemaname='public' AND indexname='sarina_agri_knowledge_search_gin') THEN
+    RAISE EXCEPTION 'Agricultural knowledge full-text index is missing';
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_trigger
+    WHERE tgrelid='public.sarina_agri_knowledge_versions'::regclass
+      AND tgname='sarina_agri_knowledge_publication_guard' AND NOT tgisinternal
+  ) THEN
+    RAISE EXCEPTION 'Agricultural knowledge publication guard is missing';
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_trigger
+    WHERE tgrelid='public.sarina_agri_knowledge_review_events'::regclass
+      AND tgname='sarina_agri_knowledge_review_append_only' AND NOT tgisinternal
+  ) THEN
+    RAISE EXCEPTION 'Agricultural knowledge review audit must be append-only';
+  END IF;
+
+  IF (SELECT count(*) FROM public.sarina_agri_knowledge_topics WHERE topic_slug LIKE 'date_palm.%') < 8 THEN
+    RAISE EXCEPTION 'Date-palm knowledge taxonomy is incomplete';
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM public.farm_productivity_metric_definitions
+    WHERE metric_code='yield_per_tree' AND default_unit='kg/tree/season'
+  ) OR NOT EXISTS (
+    SELECT 1 FROM public.farm_productivity_metric_definitions
+    WHERE metric_code='bunches_per_tree' AND default_unit='bunch/tree/season'
+  ) OR NOT EXISTS (
+    SELECT 1 FROM public.farm_productivity_metric_definitions
+    WHERE metric_code='water_productivity' AND default_unit='kg/m3'
+  ) THEN
+    RAISE EXCEPTION 'Tree-level yield and water productivity metrics are incomplete';
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM information_schema.columns
+    WHERE table_schema='public' AND table_name='farm_productivity_benchmarks'
+      AND column_name='crop_age_min_years'
+  ) OR NOT EXISTS (
+    SELECT 1 FROM information_schema.columns
+    WHERE table_schema='public' AND table_name='farm_productivity_benchmarks'
+      AND column_name='planting_density_min_trees_ha'
+  ) THEN
+    RAISE EXCEPTION 'Crop age and planting density benchmark context is missing';
+  END IF;
+END $$;
