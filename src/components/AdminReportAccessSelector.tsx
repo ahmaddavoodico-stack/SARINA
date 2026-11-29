@@ -51,10 +51,13 @@ export default function AdminReportAccessSelector({
   const [regions,setRegions]=useState<Region[]>([]);
   const [loading,setLoading]=useState(false);
   const [error,setError]=useState("");
+  const choices=options[principalType];
+  const selected=choices.find(option=>option.value===value.level)??choices[0];
   useEffect(()=>{
     let active=true;
     async function load(){
-      if(!supabase||!countryId){setRegions([]);return;}
+      if(!selected.regions){setRegions([]);setError("");setLoading(false);return;}
+      if(!supabase||!countryId){setRegions([]);setLoading(false);return;}
       setLoading(true);setError("");
       try {
         let request=regionCache.get(countryId);
@@ -83,10 +86,7 @@ export default function AdminReportAccessSelector({
     }
     void load();
     return()=>{active=false;};
-  },[countryId]);
-
-  const choices=options[principalType];
-  const selected=choices.find(option=>option.value===value.level)??choices[0];
+  },[countryId,selected.regions]);
   const regionMap=useMemo(()=>new Map(regions.map(region=>[region.id,region])),[regions]);
   function toggleRegion(id:string){
     const next=value.regionIds.includes(id)?value.regionIds.filter(item=>item!==id):[...value.regionIds,id];
