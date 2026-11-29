@@ -11,7 +11,7 @@ import "./components/sarina-communication-center.css";
 type ChatMessage={id:string|number;role:"farmer"|"sarina";text:string;internalText?:string;audioUrl?:string;created_at?:string};
 type NavTarget="learning"|"experts"|"expert-chat";
 type SarinaRole="admin"|"expert"|"farmer"|"organization"|"livestock_keeper";
-type SarinaCompanionProps={isAdmin?:boolean;role?:SarinaRole;onNavigate?:(destination:NavTarget)=>void};
+type SarinaCompanionProps={isAdmin?:boolean;role?:SarinaRole;unreadCount?:number;onNavigate?:(destination:NavTarget)=>void};
 type VoicePayload={audio:Blob;mimeType:string};
 
 const guideItems=[
@@ -20,7 +20,7 @@ const guideItems=[
  {title:"پرسش‌های متداول",description:"پاسخ به سؤال‌های رایج کاربران",icon:CircleHelp,target:"learning" as NavTarget}
 ];
 
-export default function SarinaCompanion({isAdmin=false,role="farmer",onNavigate}:SarinaCompanionProps){
+export default function SarinaCompanion({isAdmin=false,role="farmer",unreadCount=0,onNavigate}:SarinaCompanionProps){
  const[open,setOpen]=useState(false);
  const[drawerOpen,setDrawerOpen]=useState(true);
  const[draft,setDraft]=useState("");
@@ -132,7 +132,7 @@ export default function SarinaCompanion({isAdmin=false,role="farmer",onNavigate}
     <header><div><strong>راهنمای سریع SARINA</strong><span>برای شروع، یکی را انتخاب کنید</span></div><button type="button" onClick={()=>setDrawerOpen(false)} aria-label="جمع‌کردن راهنما"><PanelRightClose size={18}/></button></header>
     <div className="sarina-guide-highlight"><span className="sarina-guide-leaf"><Leaf size={22}/></span><b>به SARINA خوش آمدید</b><p>با چند راهنمای کوتاه، بدون نیاز به پرسش‌های پیچیده شروع کنید.</p></div>
     <div className="sarina-guide-list">{guideItems.map(item=><button key={item.title} type="button" onClick={()=>go(item.target)}><item.icon size={19}/><span><b>{item.title}</b><small>{item.description}</small></span><ChevronLeft size={15}/></button>)}</div>
-    <div className="sarina-guide-contact"><span>راه‌های ارتباطی</span><button type="button" onClick={()=>setDrawerOpen(false)}><Leaf size={18}/><span><b>گفت‌وگو با سارینا</b><small>راهنمایی اولیه و پرسش‌های شما</small></span></button><button type="button" onClick={()=>go("experts")}><UserRound size={18}/><span><b>ارتباط با متخصص</b><small>مشاوره تخصصی و انسانی</small></span><ChevronLeft size={15}/></button></div>
+    <div className="sarina-guide-contact"><span>گفتگوها</span><button type="button" onClick={()=>setDrawerOpen(false)}><Leaf size={18}/><span><b>گفت‌وگو با سارینا</b><small>راهنمایی اولیه و پرسش‌های شما</small></span></button>{role==="farmer"&&<button type="button" onClick={()=>go("expert-chat")}><MessageCircle size={18}/><span><b>صندوق پیام متخصصان</b><small>پرونده‌ها و گفت‌وگوهای انسانی</small></span><ChevronLeft size={15}/></button>}{role==="expert"&&<button type="button" onClick={()=>go("expert-chat")}><UserRound size={18}/><span><b>صندوق پیام کشاورزان</b><small>پرونده‌های ارجاع‌شده و پذیرفته‌شده</small></span>{unreadCount>0&&<i className="sarina-contact-unread">{unreadCount>99?"99+":unreadCount.toLocaleString("fa-IR")}</i>}<ChevronLeft size={15}/></button>}{role!=="expert"&&role!=="farmer"&&<button type="button" onClick={()=>go("experts")}><UserRound size={18}/><span><b>ارتباط با متخصص</b><small>مشاوره تخصصی و انسانی</small></span><ChevronLeft size={15}/></button>}</div>
     <PwaInstall/>
     <button className="sarina-guide-collapse" type="button" onClick={()=>setDrawerOpen(false)}><ChevronDown size={15}/> بستن پنل راهنما</button>
    </aside>}
@@ -158,9 +158,9 @@ export default function SarinaCompanion({isAdmin=false,role="farmer",onNavigate}
    </div>
   </section>}
   <div className="sarina-launcher-wrap">
-   <button type="button" className="sarina-launcher-copy" onClick={()=>setOpen(value=>!value)} aria-expanded={open}><span className="sarina-launcher-title">SARINA Chat</span><span className="sarina-launcher-subtitle">{isAdmin?"دستیار مدیر":"ارتباط و راهنمایی"}</span></button>
+   <button type="button" className="sarina-launcher-copy" onClick={()=>setOpen(value=>!value)} aria-expanded={open}><span className="sarina-launcher-title">Add to Chat</span><span className="sarina-launcher-subtitle">{isAdmin?"دستیار مدیر":"ارتباط و راهنمایی"}</span></button>
    <button type="button" className={"sarina-launcher-avatar"+(open?" is-open":"")} onClick={()=>setOpen(value=>!value)} aria-label={open?"بستن مرکز ارتباط":"بازکردن مرکز ارتباط SARINA"} aria-expanded={open}><SarinaCharacter className="sarina-avatar" large/><span className="sarina-online-dot"/></button>
-   <span className="sarina-launcher-chevron">{open?<ChevronDown size={15}/>:<MessageCircle size={15}/>}</span>
+   <span className="sarina-launcher-chevron">{open?<ChevronDown size={15}/>:<MessageCircle size={15}/>}</span>{unreadCount>0&&<span className="sarina-unread-badge" role="status" aria-label={`${unreadCount} پیام خوانده‌نشده`}>{unreadCount>99?"99+":unreadCount.toLocaleString("fa-IR")}</span>}
   </div>
  </div>;
 }
