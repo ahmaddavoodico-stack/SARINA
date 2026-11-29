@@ -88,6 +88,25 @@ export default function FarmerExternalCommunicationInbox({userId,channel,onBack}
   setMessages(data||[]);
   await db.rpc("mark_marketplace_messages_read",{p_conversation_id:conversation.id});
  };
+ useEffect(()=>{
+  if(!active||(active.channel||channel)!=="sellers"||!supabase)return;
+  let alive=true;
+  let realtime:any=null;
+  (async()=>{
+   const {data:conversation,error}=await db.from("marketplace_conversations").select("id").eq("quote_request_id",active.id).maybeSingle();
+   if(error){if(alive)setNotice(error.message);return;}
+   if(!conversation||!alive)return;
+   realtime=supabase.channel("marketplace-chat-"+conversation.id)
+    .on("postgres_changes",{event:"INSERT",schema:"public",table:"marketplace_messages",filter:"conversation_id=eq."+conversation.id},async()=>{
+     const {data,error:messageError}=await db.from("marketplace_messages").select("id,sender_user_id,message_text,created_at,read_at").eq("conversation_id",conversation.id).order("created_at",{ascending:true}).limit(300);
+     if(!alive)return;
+     if(messageError){setNotice(messageError.message);return;}
+     setMessages(data||[]);
+     await db.rpc("mark_marketplace_messages_read",{p_conversation_id:conversation.id});
+    }).subscribe();
+  })();
+  return ()=>{alive=false;if(realtime)void supabase.removeChannel(realtime);};
+ },[active?.id,active?.channel,channel,userId]);
  const openThread=async(row:any)=>{
   setActive(row);setMessages([]);setDraft("");setNotice("");
   const activeChannel=(row.channel||channel) as Channel;
