@@ -1788,4 +1788,11 @@
 .specialist-action-composer-error{color:#a34236;background:#fff3f0}
 .specialist-action-composer-success{color:#356c4d;background:#edf7ec}
 .specialist-action-composer-note{margin:0}
+.specialist-action-notify-option{display:flex!important;grid-template-columns:auto 1fr;align-items:flex-start;gap:9px!important;padding:10px 11px;border:1px solid #dce9dc;border-radius:10px;background:#f3f8f1;cursor:pointer}
+.specialist-action-notify-option>input{width:16px!important;height:16px;margin:2px 0 0;accent-color:#39744d;flex:0 0 auto}
+.specialist-action-notify-option>span{display:grid;gap:3px}
+.specialist-action-notify-option b{font-size:10px;color:#315b40}
+.specialist-action-notify-option small{font-size:9px;line-height:1.8;color:#728575;font-weight:400}
+.specialist-action-notify-retry{border:1px solid #e6c7a2;border-radius:9px;background:#fff8ee;color:#8b5b26;padding:9px 11px;font:inherit;font-size:10px;font-weight:800}
+.specialist-action-notify-retry:disabled{opacity:.55;cursor:wait}
 @media(max-width:520px){.specialist-action-composer{padding:11px}.specialist-action-form-grid{grid-template-columns:1fr 1fr}.specialist-action-composer-head{align-items:flex-start}.specialist-action-review>div button{flex:1}.specialist-action-composer-head>span{font-size:7px}}
