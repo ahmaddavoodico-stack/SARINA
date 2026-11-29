@@ -1,0 +1,51 @@
+import {
+  buildRoleScopedReport, canDispatchReferral, compareNeedWithActionOutcome,
+  type NeedAssessment, type NeedEvidence,
+} from "./role-needs-cycle.ts";
+
+const evidence: NeedEvidence[] = [
+  { id: "e-farm", scope: "farm", visibility: ["farmer", "specialist", "central_admin"],
+    kind: "observed", source: "farmer_report", observedAt: "2026-11-29T10:00:00Z",
+    lastCheckedAt: "2026-11-29T10:00:00Z", confidence: 0.8, summary: "Drainage concern reported" },
+  { id: "e-market", scope: "region", visibility: ["company", "organization", "central_admin"],
+    kind: "inferred", source: "regional_demand_signal", observedAt: "2026-11-29T10:00:00Z",
+    lastCheckedAt: "2026-11-29T10:00:00Z", confidence: 0.6, summary: "Possible equipment demand" },
+];
+const needs: NeedAssessment[] = [
+  { id: "n-farm", category: "drainage", scope: "farm", severity: "high", urgency: "soon",
+    status: "needs_confirmation", confidence: 0.7, evidenceIds: ["e-farm", "e-market"],
+    proposedAction: "Specialist review" },
+];
+
+Deno.test("role report includes only evidence visible to that role", () => {
+  const farmer = buildRoleScopedReport({ role: "farmer", generatedAt: "2026-11-29T11:00:00Z", evidence, needs });
+  if (farmer.evidence.length !== 1 || farmer.evidence[0].id !== "e-farm") throw new Error("farmer report leaked non-visible evidence");
+  if (farmer.needs.length !== 1 || farmer.needs[0].evidenceIds.join() !== "e-farm") throw new Error("hidden evidence reference leaked");
+  const company = buildRoleScopedReport({ role: "company", generatedAt: "2026-11-29T11:00:00Z", evidence, needs });
+  if (company.needs.length !== 0) throw new Error("need without visible evidence was exposed");
+});
+
+Deno.test("referral dispatch requires consent and human approval", () => {
+  const base = { id: "ref-1", needId: "n-1", recipient: "specialist" as const, recipientId: "specialist-1" };
+  if (canDispatchReferral({ ...base, consentGranted: true, humanApprovalGranted: false })) throw new Error("approval gate bypassed");
+  if (canDispatchReferral({ ...base, consentGranted: false, humanApprovalGranted: true })) throw new Error("consent gate bypassed");
+  if (!canDispatchReferral({ ...base, consentGranted: true, humanApprovalGranted: true })) throw new Error("valid referral rejected");
+});
+
+Deno.test("SAI refuses system-only or unreferenced outcomes", () => {
+  const base = { needId: "n-1", detectedOutcome: "need_confirmed" as const, actionOutcome: "resolved" as const,
+    verifiedAt: "2026-11-29T11:00:00Z", evidenceRefs: ["case-result-1"] };
+  if (compareNeedWithActionOutcome({ ...base, verificationActor: "system" }).eligible) throw new Error("system-only result accepted");
+  if (compareNeedWithActionOutcome({ ...base, verificationActor: "farmer", evidenceRefs: [] }).eligible) throw new Error("unreferenced result accepted");
+});
+
+Deno.test("SAI compares verified need and action outcomes independently", () => {
+  const partial = compareNeedWithActionOutcome({ needId: "n-1", detectedOutcome: "need_confirmed",
+    actionOutcome: "partially_resolved", verificationActor: "specialist",
+    verifiedAt: "2026-11-29T11:00:00Z", evidenceRefs: ["specialist-review-1"] });
+  if (!partial.eligible || partial.comparison !== "partially_resolved") throw new Error("partial result misclassified");
+  const falsePositive = compareNeedWithActionOutcome({ needId: "n-2", detectedOutcome: "need_not_confirmed",
+    actionOutcome: "unavailable", verificationActor: "farmer",
+    verifiedAt: "2026-11-29T11:00:00Z", evidenceRefs: ["farmer-confirmation-1"] });
+  if (!falsePositive.eligible || falsePositive.comparison !== "false_positive") throw new Error("false positive conflated with action failure");
+});
