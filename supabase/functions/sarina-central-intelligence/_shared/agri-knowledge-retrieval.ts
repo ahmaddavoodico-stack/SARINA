@@ -77,10 +77,10 @@ export function inferAgriKnowledgeScope(rows: unknown): { cropCode: string | nul
   };
   rows.slice(0, 40).forEach((row) => visit(row));
   const normalized = labels.join(" ").toLowerCase();
-  const isDatePalm = /date\s*palm|palm|خرما|نخل/.test(normalized);
+  const isDatePalm = /date[_\s-]*palm|phoenix[_\s-]*dactylifera|dactylifera|palm|خرما|نخل/.test(normalized);
   if (!isDatePalm) return { cropCode: null, varietyCode: null };
 
-  const varietyCode = /\bbarhi\b|برحی|بارحی/.test(normalized) ? "barhi" : null;
+  const varietyCode = /\bbarhi\b|\bbarhee\b|برحی|بارحی/.test(normalized) ? "barhi" : null;
   return { cropCode: "date_palm", varietyCode };
 }
 
