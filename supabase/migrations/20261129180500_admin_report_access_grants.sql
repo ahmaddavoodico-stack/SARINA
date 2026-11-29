@@ -406,6 +406,7 @@ create table if not exists public.sarina_need_reports (
   is_assigned_to_recipient boolean not null default false,
   consent_granted boolean not null default false,
   referral_id uuid,
+  case_request_id uuid references public.expert_requests(id) on delete cascade,
   payload jsonb not null check (jsonb_typeof(payload) = 'object'),
   source_refs jsonb not null default '[]'::jsonb check (jsonb_typeof(source_refs) = 'array'),
   is_active boolean not null default true,
@@ -417,8 +418,9 @@ create table if not exists public.sarina_need_reports (
     or (recipient_type = 'specialist' and report_kind in ('assigned_case','regional_technical_summary'))
   ),
   constraint sarina_need_report_scope_shape check (
-    (report_kind in ('regional_summary','regional_operations','demand_summary','regional_demand','regional_technical_summary') and region_id is not null)
-    or (report_kind in ('authorized_referral','assigned_case') and referral_id is not null and recipient_user_id is not null)
+    (report_kind in ('regional_summary','regional_operations','demand_summary','regional_demand','regional_technical_summary') and region_id is not null and case_request_id is null)
+    or (report_kind = 'authorized_referral' and referral_id is not null and recipient_user_id is not null and case_request_id is null)
+    or (report_kind = 'assigned_case' and case_request_id is not null and recipient_user_id is not null and is_aggregated = false)
   )
 );
 create index if not exists sarina_need_reports_recipient_idx
