@@ -231,11 +231,13 @@ Deno.serve(async (req: Request) => {
       farmContext: intercroppingFarmContext.context,
     })
     : { status: "skipped_no_crop_scope" as const, assessments: [] };
-  const intercroppingPromptContext = buildIntercroppingPromptContext(
-    intercroppingRetrieval.assessments,
-    intercroppingFarmContext.evidence,
-    intercroppingRetrieval.status,
-  );
+  const intercroppingPromptContext = intercroppingIntent
+    ? buildIntercroppingPromptContext(
+      intercroppingRetrieval.assessments,
+      intercroppingFarmContext.evidence,
+      intercroppingRetrieval.status,
+    )
+    : "";
 
 
   if (requestBody.mode === "dry_run") {
