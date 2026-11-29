@@ -1,4 +1,15 @@
 export type AgriKnowledgeLanguage = "fa" | "en" | "ar";
+export type AgriKnowledgeEvidenceReference = {
+  source_type: string;
+  title: string;
+  uri: string;
+  publisher: string | null;
+  published_at: string | null;
+  accessed_at: string;
+  valid_until: string | null;
+  locator: string | null;
+  evidence_grade: "A" | "B" | "C" | "D" | "unknown";
+};
 export type AgriKnowledgeCandidate = {
   entry_id: string;
   version_id: string;
@@ -13,6 +24,21 @@ export type AgriKnowledgeCandidate = {
   confidence: number;
   evidence_grade: "A" | "B" | "C" | "D" | "unknown";
   retrieval_score: number;
+  canonical_name: string;
+  scientific_name: string | null;
+  summary: string;
+  symptoms: unknown[];
+  differential_diagnosis: unknown[];
+  causal_factors: unknown[];
+  favorable_conditions: unknown[];
+  diagnostic_protocol: unknown[];
+  management_prevention: unknown[];
+  management_cultural: unknown[];
+  management_biological: unknown[];
+  management_chemical: unknown[];
+  safety_and_regulatory_notes: string | null;
+  yield_impact: Record<string, unknown>;
+  evidence_references: AgriKnowledgeEvidenceReference[];
 };
 export type AgriKnowledgeResult = {
   status: "matched" | "no_match" | "unavailable" | "skipped_no_crop_scope";
@@ -55,7 +81,21 @@ function isCandidate(value: unknown): value is AgriKnowledgeCandidate {
     (value.evidence_grade === "A" || value.evidence_grade === "B" ||
       value.evidence_grade === "C" || value.evidence_grade === "D" || value.evidence_grade === "unknown") &&
     typeof value.retrieval_score === "number" && Number.isFinite(value.retrieval_score) &&
-    value.retrieval_score >= 0;
+    value.retrieval_score >= 0 &&
+    typeof value.canonical_name === "string" &&
+    (value.scientific_name === null || typeof value.scientific_name === "string") &&
+    typeof value.summary === "string" &&
+    Array.isArray(value.symptoms) && Array.isArray(value.differential_diagnosis) &&
+    Array.isArray(value.causal_factors) && Array.isArray(value.favorable_conditions) &&
+    Array.isArray(value.diagnostic_protocol) && Array.isArray(value.management_prevention) &&
+    Array.isArray(value.management_cultural) && Array.isArray(value.management_biological) &&
+    Array.isArray(value.management_chemical) &&
+    (value.safety_and_regulatory_notes === null || typeof value.safety_and_regulatory_notes === "string") &&
+    isRecord(value.yield_impact) &&
+    Array.isArray(value.evidence_references) && value.evidence_references.length > 0 &&
+    value.evidence_references.every((ref) => isRecord(ref) &&
+      typeof ref.title === "string" && typeof ref.uri === "string" &&
+      typeof ref.source_type === "string" && typeof ref.accessed_at === "string");
 }
 
 /** Only map structured crop/variety labels that are explicitly recognizable; never guess a scope. */
@@ -84,6 +124,34 @@ export function inferAgriKnowledgeScope(rows: unknown): { cropCode: string | nul
   return { cropCode: "date_palm", varietyCode };
 }
 
+/** Compact, source-attributed context for SARINA's model; only published records reach this function. */
+export function buildAgriKnowledgePromptContext(candidates: AgriKnowledgeCandidate[]): string {
+  const lines = candidates.slice(0, 3).map((candidate) => {
+    const evidence = candidate.evidence_references.slice(0, 3).map((ref) =>
+      [ref.title, ref.publisher, ref.locator, ref.uri].filter(Boolean).join(" | ")
+    ).join("\n");
+    return [
+      "Knowledge: " + candidate.canonical_name + (candidate.scientific_name ? " (" + candidate.scientific_name + ")" : ""),
+      "Scope: crop=" + (candidate.crop_code ?? "general") + "; variety=" + (candidate.variety_code ?? "any") + "; region=" + (candidate.region_code ?? "any"),
+      "Risk/mode/confidence: " + candidate.risk_level + " / " + candidate.answer_mode + " / " + candidate.confidence,
+      "Summary: " + candidate.summary.slice(0, 900),
+      "Symptoms: " + JSON.stringify(candidate.symptoms.slice(0, 4)).slice(0, 900),
+      "Differential diagnosis: " + JSON.stringify(candidate.differential_diagnosis.slice(0, 4)).slice(0, 700),
+      "Diagnostic protocol: " + JSON.stringify(candidate.diagnostic_protocol.slice(0, 4)).slice(0, 700),
+      "Prevention/management: " + JSON.stringify(candidate.management_prevention.slice(0, 4)).slice(0, 700),
+      "Cultural/biological/chemical notes: " + JSON.stringify({ cultural: candidate.management_cultural.slice(0, 2), biological: candidate.management_biological.slice(0, 2), chemical: candidate.management_chemical.slice(0, 2) }).slice(0, 700),
+      "Safety: " + (candidate.safety_and_regulatory_notes ?? "No additional safety note.").slice(0, 700),
+      "Yield impact: " + JSON.stringify(candidate.yield_impact).slice(0, 500),
+      "Evidence grade: " + candidate.evidence_grade + "; sources:\n" + evidence,
+    ].join("\n");
+  });
+  let context = lines.join("\n\n");
+  while (context.length > 6000 && lines.length > 1) {
+    lines.pop();
+    context = lines.join("\n\n");
+  }
+  return context.slice(0, 6000);
+}
 export async function retrieveAgriKnowledgeCandidates(
   client: AgriKnowledgeRpcClient,
   input: {
