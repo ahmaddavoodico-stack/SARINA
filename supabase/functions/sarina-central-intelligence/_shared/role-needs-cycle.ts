@@ -170,7 +170,7 @@ export function canDeliverNeedReport(
   const regionAllowed = Boolean(context.regionId && grant.regionIds.includes(context.regionId));
   const aggregateIsSafe =
     context.isAggregated &&
-    context.aggregateSubjectCount >= 5 &&
+    Number.isInteger(context.aggregateSubjectCount) && context.aggregateSubjectCount >= 5 &&
     !context.containsFarmerIdentity &&
     !context.containsRawFarmRecords;
   const assignedAndConsented =
