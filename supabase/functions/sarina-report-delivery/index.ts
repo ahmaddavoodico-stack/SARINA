@@ -90,14 +90,38 @@ Deno.serve(async (req: Request) => {
     }
   }
 
-  let caseReferralAuthorized = true;
+  let referralAuthorized = true;
+  if (principalType === "organization" && reportKind === "authorized_referral") {
+    // An organization referral must point to a real service request addressed
+    // to this exact organization, with explicit farmer consent for sharing.
+    const referralId = isUuid(report.referral_id) ? report.referral_id : null;
+    if (!referralId) {
+      referralAuthorized = false;
+    } else {
+      const { data: serviceRequest, error: serviceRequestError } = await serviceClient
+        .from("institutional_service_requests")
+        .select("id,organization_id,status,farmer_consent_at,consent_scope")
+        .eq("id", referralId).maybeSingle();
+      if (serviceRequestError) return reply(503, { ok: false, code: "REFERRAL_AUTHORIZATION_UNAVAILABLE" });
+      referralAuthorized = canDeliverAuthorizedOrganizationReferral({
+        referralId,
+        requestId: serviceRequest?.id ?? null,
+        requestOrganizationId: serviceRequest?.organization_id ?? null,
+        recipientOrganizationId: report.recipient_entity_id,
+        requestStatus: serviceRequest?.status ?? "",
+        farmerConsentAt: serviceRequest?.farmer_consent_at ?? null,
+        consentScope: serviceRequest?.consent_scope ?? null,
+      });
+    }
+  }
+
   if (principalType === "specialist" && reportKind === "assigned_case") {
     const { data: caseRequest, error: caseRequestError } = await serviceClient
       .from("expert_requests")
       .select("id,assigned_expert_profile_id,consent_at,consent_scope,referral_source,status")
       .eq("id", report.case_request_id).maybeSingle();
     if (caseRequestError) return reply(503, { ok: false, code: "CASE_AUTHORIZATION_UNAVAILABLE" });
-    caseReferralAuthorized = Boolean(
+    referralAuthorized = Boolean(
       caseRequest &&
       caseRequest.assigned_expert_profile_id === report.recipient_entity_id &&
       caseRequest.consent_at &&
@@ -141,14 +165,14 @@ Deno.serve(async (req: Request) => {
     aggregateSubjectCount: report.aggregate_subject_count,
     containsFarmerIdentity: report.contains_farmer_identity === true,
     containsRawFarmRecords: report.contains_raw_farm_records === true,
-    formallyReferred: report.formally_referred === true && caseReferralAuthorized,
-    isAssignedToRecipient: report.is_assigned_to_recipient === true && recipientMatches && caseReferralAuthorized,
-    consentGranted: report.consent_granted === true && caseReferralAuthorized,
+    formallyReferred: report.formally_referred === true && referralAuthorized,
+    isAssignedToRecipient: report.is_assigned_to_recipient === true && recipientMatches && referralAuthorized,
+    consentGranted: report.consent_granted === true && referralAuthorized,
   };
   const allowed = entityIsActive && recipientMatches && canDeliverNeedReport(grant, context);
   const reasonCode = !entityIsActive ? "RECIPIENT_ENTITY_INACTIVE"
     : !recipientMatches ? "REPORT_RECIPIENT_MISMATCH"
-    : !caseReferralAuthorized ? "CASE_REFERRAL_OR_CONSENT_INVALID"
+    : !referralAuthorized ? "CASE_REFERRAL_OR_CONSENT_INVALID"
     : !grant ? "NO_ACTIVE_ADMIN_GRANT"
     : !allowed ? "REPORT_POLICY_DENIED"
     : "AUTHORIZED";
