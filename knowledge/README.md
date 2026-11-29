@@ -71,10 +71,9 @@ Before import or publication:
 
 No Supabase schema or production data changes are implied by adding files here. Database migrations and import jobs require a separate reviewed implementation.
 
-
 ## Farm-context integration for intercropping screening
 
-The SCI intercropping evaluator now receives a conservative context projection from the authenticated farm-land-context response:
+The SCI intercropping evaluator receives a conservative context projection from the authenticated farm-land-context response:
 
 - **Soil texture:** prefer an explicit laboratory record; otherwise retain a farmer-reported texture with its provenance marked as unverified.
 - **Drainage and water availability:** an explicit farmer-reported adverse condition can raise a precautionary stop. The absence of a complaint never establishes adequate drainage or adequate water supply.
@@ -84,3 +83,14 @@ The SCI intercropping evaluator now receives a conservative context projection f
 - **Objective:** inferred only when the user's wording clearly identifies one of the catalogued objectives.
 
 The evaluator emits a provenance/quality summary alongside its missing-context list. If no published relationship is found, SCI receives a safe fallback instruction: do not invent compatibility, spacing, yield, irrigation quantities, fertilizer rates, or pest-control effects. Draft relations remain unavailable to farmer-facing retrieval. These changes do not publish the current banana/clover drafts or apply the new runtime migration.
+
+## Pilot 001 — first field-learning protocol
+
+The anonymized Sabz Nasehi orchard is the first structured SAI field-learning candidate for date palm (reported Barhi) + banana + clover. The protocol and blank template are intentionally separate from the farmer's private farm record:
+
+- `pilots/pilot-001-observation-protocol.md`: baseline, plot design, repeat observations, metrics, escalation and specialist review.
+- `pilots/pilot-001-observation-template.json`: empty baseline and event containers; unmeasured values remain `null` or empty.
+- `schemas/pilot-observation.schema.json`: provenance-aware contract for each dated observation record.
+- `pilots/pilot-001-anonymized.md`: current reported context, unknowns and hypotheses.
+
+Each observation records when it happened, what was observed, unit and method, source and verification state. Farmer reports are not silently upgraded to laboratory facts. Date-palm, banana and clover productivity remain separate; water productivity is calculated only from defensible measured water volume. A single pilot cannot establish universal intercropping suitability or a causal yield effect. All candidate findings require anonymization, data-quality checks and qualified specialist review before any SAI knowledge publication.
