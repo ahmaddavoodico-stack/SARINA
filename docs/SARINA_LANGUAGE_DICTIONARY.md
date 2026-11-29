@@ -163,3 +163,7 @@ These are independently authored examples, not copied from conversational corpor
 
 The phrase bank is injected into both existing conversation system prompts. No new model, API, paid provider, database table, or separate orchestrator was added. The agricultural dictionary remains version 1.6.0; the conversational phrase bank is independently versioned 1.0.0. Three additional tests were written for the phrase bank; all tests still require execution in Deno before being marked as passing.
 \n
+
+## Conversation behavior guidance — v1.0.0
+
+The shared `sarina-conversation-behavior.ts` helper adds transcript-aware rules to both public SARINA chat and specialist case chat. It reinforces topic continuity, checks the visible transcript before asking for missing information, avoids repeated questions and greetings, varies response structure, and adapts response length and conversational register to the latest user message. It does not persist a separate profile or infer farm facts. Four Deno tests cover these behaviors; test execution status must be reported separately from deployment.
