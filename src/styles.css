@@ -1743,3 +1743,24 @@
 .main-area{height:100vh;height:100dvh;min-height:0;overflow:hidden}
 .topbar,.app-footer{flex:0 0 auto}
 .page-content{min-height:0;flex:1 1 auto;overflow-y:auto;overflow-x:hidden;overscroll-behavior-y:contain;-webkit-overflow-scrolling:touch}
+
+/* Specialist farm case summary: compact, source-labelled and responsive. */
+.specialist-case-summary{margin-top:14px;padding:18px;background:#fff;border:1px solid var(--line);border-radius:15px;color:#294b3c}
+.specialist-case-facts{display:grid;grid-template-columns:1fr 1fr;gap:11px;margin-top:15px}
+.specialist-case-facts>article{display:grid;gap:7px;padding:13px;border:1px solid #e8eee7;border-radius:12px;background:#fbfcfa;min-width:0}
+.specialist-case-facts b,.specialist-case-subsection>b{font-size:10px;color:#55735d}
+.specialist-case-facts strong{font-size:10px;color:#385b45}
+.specialist-case-facts span{font-size:9px;line-height:1.8;color:#839087;overflow-wrap:anywhere}
+.specialist-case-subsection{margin-top:15px;padding-top:13px;border-top:1px solid #edf1ed}
+.specialist-case-subsection>p{font-size:9px;color:#9aa49d;line-height:1.9;margin:8px 0 0}
+.specialist-case-row{display:flex;align-items:flex-start;gap:10px;padding:10px 0;border-bottom:1px solid #f0f3ef}
+.specialist-case-row>span{flex:none;padding:5px 8px;border-radius:8px;background:#f0f5ee;color:#6a856e;font-size:8px}
+.specialist-case-row>div{min-width:0;display:grid;gap:4px}
+.specialist-case-row strong{font-size:9px;line-height:1.8;color:#4c6554;overflow-wrap:anywhere}
+.specialist-case-row small{font-size:8px;line-height:1.8;color:#98a39a}
+.specialist-case-recommendation{padding:11px 12px;margin-top:8px;border:1px solid #e1ebdf;border-radius:11px;background:#f8fbf6}
+.specialist-case-recommendation strong{font-size:10px;color:#345d43}
+.specialist-case-recommendation p{font-size:9px;line-height:1.9;color:#627a68;margin:6px 0}
+.specialist-case-recommendation small,.specialist-case-source-note{font-size:8px;line-height:1.9;color:#93a097}
+.specialist-case-source-note{margin:12px 0 0}
+@media(max-width:520px){.specialist-case-summary{padding:13px}.specialist-case-facts{grid-template-columns:1fr}.specialist-case-facts>article{padding:11px}}
