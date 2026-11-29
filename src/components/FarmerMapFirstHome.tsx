@@ -2,6 +2,7 @@ import {useEffect,useMemo,useRef,useState} from "react";
 import type {Session} from "@supabase/supabase-js";
 import {Activity,CalendarDays,ChevronLeft,ChevronRight,Layers,MapPin,Plus,Sprout,LocateFixed,Save,X,Pencil,Trash2} from "lucide-react";
 import {supabase} from "../lib/supabase";
+import GreenCreditRibbon from "./GreenCreditRibbon";
 
 type Farm={id:string;farm_name:string;total_area:number|null;area_unit:string;water_structures?:unknown[]|null;irrigation_systems?:unknown[]|null;};
 type Field={id:string;farm_id:string;field_name:string;area:number|null;area_unit:string;boundary:any};
@@ -107,6 +108,7 @@ export default function FarmerMapFirstHome({session,onOpenFarms,onNavigate}:{ses
  const shift=(delta:number)=>{setSelected(v=>Math.min(Math.max(v+delta,0),Math.max(0,farms.length-1)));setMapSelection(null);};
  return <section className="farmer-map-first-home" dir="rtl">
   <div className="myfarm-heading"><div><span className="eyebrow">فضای اصلی مدیریت مزرعه</span><h2>مزرعه من</h2></div>{farm&&<span className="myfarm-count">مزرعه {n(selected+1)} از {n(farms.length)}</span>}</div>
+   <GreenCreditRibbon variant="farmer"/>
   {loading?<div className="empty-state">در حال دریافت مزارع شما…</div>:error?<div className="notice warning" role="alert">{error}</div>:!farm?<div className="myfarm-empty">
    <div className="myfarm-empty-map" aria-label="بوم نمایشی اولیه مزرعه؛ هنوز موقعیت واقعی ثبت نشده است">
     <div className="myfarm-empty-map-label"><Sprout size={15}/> بوم آغاز مزرعه <span>نمای شماتیک</span></div>
