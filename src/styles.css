@@ -1833,3 +1833,46 @@
 .myfarm-map-scene>.myfarm-map-tools button>svg{width:17px;height:17px}
 @media(max-width:760px){.farmer-welcome-header{padding:11px 13px;gap:12px;border-radius:15px}.farmer-welcome-header>.brand{padding-left:11px}.farmer-welcome-header .brand-mark{width:38px;height:38px;border-radius:12px}.farmer-welcome-header .brand strong{font-size:14px}.farmer-welcome-copy h1{font-size:16px}.farmer-welcome-copy p{font-size:9px}.myfarm-map-scene>.myfarm-map-tools{top:8px;right:8px;width:155px;padding:6px;gap:5px}.myfarm-map-scene>.myfarm-map-tools button{padding:7px 8px;gap:7px}.myfarm-map-scene>.myfarm-map-tools b{font-size:9px}}
 @media(max-width:420px){.farmer-welcome-copy p{max-width:210px}.farmer-welcome-header>.brand{gap:7px}.farmer-welcome-header .brand strong{font-size:12px}.myfarm-map-scene>.myfarm-map-tools{width:138px}.myfarm-map-scene>.myfarm-map-tools b{font-size:8px}}
+
+
+/* Mobile dashboard scrolling: keep the app frame fixed and scroll the content pane. */
+html,body,#root{height:100%;min-height:0}
+body{overflow:hidden}
+.app-shell{height:100vh;height:100svh;height:100dvh;min-height:0;overflow:hidden}
+.main-area{height:100%;min-height:0;min-width:0;overflow:hidden}
+.page-content{height:0;min-height:0;flex:1 1 auto;overflow-y:auto;overflow-x:hidden;overscroll-behavior-y:contain;-webkit-overflow-scrolling:touch;touch-action:pan-y;padding-bottom:calc(44px + env(safe-area-inset-bottom))}
+@media(max-width:760px){
+ .app-shell{height:100vh;height:100svh;height:100dvh;min-height:0}
+ .main-area{height:100%;min-height:0;overflow:hidden}
+ .page-content{height:0;min-height:0;flex:1 1 auto;overflow-y:auto;overflow-x:hidden;overscroll-behavior-y:contain;-webkit-overflow-scrolling:touch;touch-action:pan-y;padding:20px 15px calc(112px + env(safe-area-inset-bottom))}
+ .app-footer{flex:0 0 auto}
+}
+
+/* The approved SARINA launcher: centered green floating bar at the bottom. */
+.sarina-companion{left:50%;right:auto;bottom:calc(12px + env(safe-area-inset-bottom));transform:translateX(-50%);align-items:center;z-index:50;max-width:calc(100vw - 24px)}
+.sarina-launcher-wrap{width:min(330px,calc(100vw - 24px));min-width:0;max-width:calc(100vw - 24px);padding:7px 11px 7px 8px;background:linear-gradient(110deg,#1e5948,#347653);border:1px solid #2d7050;box-shadow:0 9px 30px #173f3540}
+.sarina-launcher-copy{color:#fff}
+.sarina-launcher-subtitle{color:#d3e8d7}
+.sarina-launcher-chevron{color:#e5f1e4}
+.sarina-launcher-avatar{background:#e9f3e5}
+.sarina-unread-badge{top:-5px}
+.sarina-chat-panel{max-width:calc(100vw - 24px)}
+@media(max-width:760px){
+ .sarina-companion{left:50%;right:auto;bottom:calc(9px + env(safe-area-inset-bottom));transform:translateX(-50%);align-items:center;width:calc(100vw - 24px);max-width:calc(100vw - 24px)}
+ .sarina-launcher-wrap{width:min(330px,100%);min-width:0;max-width:100%;padding:6px 9px 6px 7px}
+ .sarina-chat-panel{width:calc(100vw - 24px);max-width:calc(100vw - 24px);height:min(490px,calc(100svh - 105px - env(safe-area-inset-bottom)));min-height:300px}
+ .sarina-chat-panel.farmer-mode{width:calc(100vw - 24px);max-width:calc(100vw - 24px);height:min(490px,calc(100svh - 105px - env(safe-area-inset-bottom)));min-height:300px}
+ .sarina-guide-drawer{width: min(220px,42%);flex-basis:min(220px,42%)}
+}
+.myfarm-empty{width:100%;display:grid;gap:15px;padding:16px;background:#fff;border:1px solid #e3ece1;border-radius:20px;box-shadow:0 10px 32px #244b3510}
+.myfarm-empty-map{position:relative;overflow:hidden;border-radius:16px;background:linear-gradient(145deg,#f1f6ed,#e5efe2);padding:12px 14px 10px}
+.myfarm-empty-map-label{display:flex;align-items:center;gap:7px;color:#477653;font-size:10px;font-weight:800}
+.myfarm-empty-map-label span{margin-right:auto;color:#91a393;font-size:8px;font-weight:500}
+.myfarm-empty-map svg{display:block;width:100%;height:auto;max-height:260px;margin:2px auto 0}
+.myfarm-empty-map-note{display:flex;align-items:center;gap:7px;color:#829487;font-size:9px;line-height:1.8}
+.myfarm-empty-map-note span{width:7px;height:7px;flex:0 0 7px;border-radius:50%;background:#d4a04a}
+.myfarm-empty-copy{text-align:center;display:grid;justify-items:center;gap:8px;padding:0 8px 6px}
+.myfarm-empty-copy h3{margin:0;color:#294c3a;font-size:15px}
+.myfarm-empty-copy p{margin:0;max-width:520px;color:#829188;font-size:10px;line-height:1.9}
+.myfarm-empty-copy button{margin-top:4px;border:0;border-radius:11px;background:#1e5948;color:#fff;padding:11px 17px;display:inline-flex;align-items:center;gap:8px;font-size:11px;font-weight:700}
+@media(max-width:760px){.myfarm-empty{padding:10px;gap:12px}.myfarm-empty-map{padding:10px}.myfarm-empty-map svg{max-height:190px}.myfarm-empty-copy h3{font-size:14px}}
