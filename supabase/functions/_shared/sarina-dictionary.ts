@@ -109,7 +109,14 @@ export function matchSarinaDictionaryTerms(text: string): SarinaDictionaryEntry[
     ];
     return candidates.some((term) => {
       const needle = normalizeSarinaText(term);
-      return needle.length >= 2 && normalized.includes(" " + needle + " ");
+      if (needle.length < 2) return false;
+      // Arabic conjunctions are commonly attached to the following word (e.g. "والري"),
+      // so accept a leading or trailing و/ف at phrase boundaries without fuzzy matching.
+      return normalized.includes(" " + needle + " ") ||
+        normalized.includes(" و" + needle + " ") ||
+        normalized.includes(" ف" + needle + " ") ||
+        normalized.includes(" " + needle + " و") ||
+        normalized.includes(" " + needle + " ف");
     });
   });
 }
