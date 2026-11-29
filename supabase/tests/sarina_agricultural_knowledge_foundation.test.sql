@@ -118,9 +118,9 @@ BEGIN
     RAISE EXCEPTION 'Crop age and planting density benchmark context is missing';
   END IF;
 
-  IF (SELECT count(*) FROM public.sarina_agri_knowledge_entries) < 12
-     OR (SELECT count(*) FROM public.sarina_agri_knowledge_versions WHERE status='draft') < 12
-     OR (SELECT count(*) FROM public.sarina_agri_knowledge_evidence) < 17 THEN
+  IF (SELECT count(*) FROM public.sarina_agri_knowledge_entries) < 21
+     OR (SELECT count(*) FROM public.sarina_agri_knowledge_versions WHERE status='draft') < 21
+     OR (SELECT count(*) FROM public.sarina_agri_knowledge_evidence) < 26 THEN
     RAISE EXCEPTION 'Initial source-attributed date-palm draft pack is incomplete';
   END IF;
 
