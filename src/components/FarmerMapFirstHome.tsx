@@ -4,7 +4,6 @@ import {Activity,CalendarDays,ChevronLeft,ChevronRight,Layers,MapPin,Plus,Sprout
 import {supabase} from "../lib/supabase";
 import GreenCreditRibbon from "./GreenCreditRibbon";
 import FarmPondsManager from "./FarmPondsManager";
-import GreenCreditRibbon from "./GreenCreditRibbon";
 
 type Farm={id:string;farm_name:string;total_area:number|null;area_unit:string;water_structures?:unknown[]|null;irrigation_systems?:unknown[]|null;};
 type Field={id:string;farm_id:string;field_name:string;area:number|null;area_unit:string;boundary:any};
