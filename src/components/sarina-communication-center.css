@@ -97,3 +97,8 @@
 .sarina-inbox-compose button{width:40px;height:40px;border:0;border-radius:50%;background:#16834b;color:white;display:grid;place-items:center}
 .sarina-inbox-compose button:disabled{opacity:.5}
 .sarina-inbox-limitation,.sarina-inbox-notice{font-size:10px;line-height:1.8;color:#7b6a3d;background:#fff9e9;padding:9px 12px;margin:8px;border-radius:10px}
+
+.sarina-mode-switches{display:flex;align-items:center;gap:6px;flex-wrap:nowrap}
+.sarina-mode-switch.active{background:#eaf5e5;border-color:#a9cfa0;color:#17683c}
+.sarina-inbox-channel-label{display:inline-flex;align-items:center;border-radius:999px;background:#eef6e9;color:#286b43;padding:2px 7px;font-size:9px;font-weight:700}
+@media(max-width:760px){.sarina-mode-switches{gap:4px}.sarina-mode-switches .sarina-mode-switch{font-size:9px;padding:6px 7px}}
