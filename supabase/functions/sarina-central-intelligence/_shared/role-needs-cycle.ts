@@ -155,6 +155,38 @@ export type ReportDeliveryContext = {
 };
 
 /**
+ * Verifies the persisted institutional-service referral before an organization
+ * can receive a farmer-level referral report. Consent is deliberately
+ * fail-closed: the request must carry an explicit share_with_organization flag.
+ */
+export function canDeliverAuthorizedOrganizationReferral(input: {
+  referralId: string | null;
+  requestId: string | null;
+  requestOrganizationId: string | null;
+  recipientOrganizationId: string;
+  requestStatus: string;
+  farmerConsentAt: string | null;
+  consentScope: unknown;
+}): boolean {
+  const activeStatuses = new Set([
+    "submitted", "needs_information", "accepted", "in_progress",
+    "forwarded_to_authority", "awaiting_official_response", "approved", "completed",
+  ]);
+  const scope = input.consentScope;
+  const explicitSharingConsent = typeof scope === "object" && scope !== null &&
+    !Array.isArray(scope) &&
+    (scope as Record<string, unknown>).share_with_organization === true;
+  return Boolean(
+    input.referralId &&
+    input.requestId === input.referralId &&
+    input.requestOrganizationId === input.recipientOrganizationId &&
+    activeStatuses.has(input.requestStatus) &&
+    input.farmerConsentAt &&
+    explicitSharingConsent
+  );
+}
+
+/**
  * Final policy gate for a report recipient. Aggregate reports require at least
  * five independent subjects and must contain neither farmer identity nor raw
  * farm records. Case-level reports require a formal assignment and consent.
