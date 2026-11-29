@@ -234,6 +234,7 @@ Deno.serve(async (req: Request) => {
   const intercroppingPromptContext = buildIntercroppingPromptContext(
     intercroppingRetrieval.assessments,
     intercroppingFarmContext.evidence,
+    intercroppingRetrieval.status,
   );
 
 
@@ -450,6 +451,8 @@ Deno.serve(async (req: Request) => {
           status: intercroppingRetrieval.status,
           assessments: intercroppingRetrieval.assessments,
           prompt_context: intercroppingPromptContext,
+          farm_context_quality: intercroppingFarmContext.quality,
+          farm_context_evidence: intercroppingFarmContext.evidence,
           automatic_planting_recommendation_enabled: false,
         },
         agri_knowledge_retrieval: {
