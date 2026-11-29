@@ -43,9 +43,11 @@ Deno.test("SAI compares verified need and action outcomes independently", () => 
   const partial = compareNeedWithActionOutcome({ needId: "n-1", detectedOutcome: "need_confirmed",
     actionOutcome: "partially_resolved", verificationActor: "specialist",
     verifiedAt: "2026-11-29T11:00:00Z", evidenceRefs: ["specialist-review-1"] });
-  if (!partial.eligible || partial.comparison !== "partially_resolved") throw new Error("partial result misclassified");
+  if (!partial.eligible || partial.detectionAssessment !== "true_positive" ||
+      partial.actionAssessment !== "partially_resolved") throw new Error("detection and action outcomes were not kept separate");
   const falsePositive = compareNeedWithActionOutcome({ needId: "n-2", detectedOutcome: "need_not_confirmed",
     actionOutcome: "unavailable", verificationActor: "farmer",
     verifiedAt: "2026-11-29T11:00:00Z", evidenceRefs: ["farmer-confirmation-1"] });
-  if (!falsePositive.eligible || falsePositive.comparison !== "false_positive") throw new Error("false positive conflated with action failure");
+  if (!falsePositive.eligible || falsePositive.detectionAssessment !== "false_positive" ||
+      falsePositive.actionAssessment !== "unavailable") throw new Error("false positive conflated with service availability");
 });
