@@ -1,6 +1,6 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.57.4";
-import { canDeliverNeedReport, type ReportPrincipalType, type ReportKind } from "../sarina-central-intelligence/_shared/role-needs-cycle.ts";
+import { canDeliverNeedReport, canDeliverAuthorizedOrganizationReferral, type ReportPrincipalType, type ReportKind } from "../sarina-central-intelligence/_shared/role-needs-cycle.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
