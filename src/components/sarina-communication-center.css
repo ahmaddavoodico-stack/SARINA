@@ -67,3 +67,7 @@
  .sarina-chat-panel,.sarina-chat-panel.farmer-mode{width:calc(100vw - 10px)!important;height:calc(100svh - 82px)!important}
 }
 @media(prefers-reduced-motion:reduce){.sarina-chat-panel{animation:none}}
+
+.sarina-launcher-wrap{position:relative!important}
+.sarina-unread-badge{position:absolute;top:-8px;right:8px;z-index:3;min-width:21px;height:21px;padding:0 6px;display:flex;align-items:center;justify-content:center;border:2px solid #fff;border-radius:999px;background:#d92f38;color:#fff;font-size:10px;font-weight:800;line-height:1;box-shadow:0 2px 7px #7f172b45}
+.sarina-guide-contact button .sarina-contact-unread{margin-right:auto;min-width:20px;text-align:center;font-size:9px;font-style:normal;font-weight:800;color:#fff;background:#d92f38;border-radius:20px;padding:4px 7px}
