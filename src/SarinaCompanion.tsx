@@ -161,7 +161,7 @@ export default function SarinaCompanion({isAdmin=false,role="farmer",userId,unre
   {open&&<section className={"sarina-chat-panel"+(!isAdmin?" farmer-mode":"")} aria-label="مرکز ارتباط و راهنمایی سارینا">
    {!isAdmin&&drawerOpen&&<aside className="sarina-guide-drawer">
     <header><div><strong>مرکز ارتباطات SARINA</strong><span>برای ارتباط و راهنمایی، یکی را انتخاب کنید</span></div><button type="button" onClick={()=>setDrawerOpen(false)} aria-label="جمع‌کردن راهنما"><PanelRightClose size={18}/></button></header>
-    <div className="sarina-guide-list">{guideItems.map(item=><button key={item.title} type="button" onClick={()=>item.target?go(item.target):setDrawerOpen(false)}><item.icon size={19}/><span><b>{item.title}</b><small>{item.description}</small></span><ChevronLeft size={15}/></button>)}</div>
+    <div className="sarina-guide-list">{guideItems.map(item=><button key={item.title} type="button" onClick={()=>{if(role==="farmer"&&item.title==="فروشندگان تجهیزات و نهاده‌ها")openExternal("sellers");else if(role==="farmer"&&item.title==="خریداران محصولات من")openExternal("buyers");else if(role==="farmer"&&item.title==="سازمان جهاد کشاورزی")openExternal("institutions");else if(item.target)go(item.target);else setDrawerOpen(false);}}><item.icon size={19}/><span><b>{item.title}</b><small>{item.description}</small></span><ChevronLeft size={15}/></button>)}</div>
     <PwaInstall/>
     <button className="sarina-guide-collapse" type="button" onClick={()=>setDrawerOpen(false)}><ChevronDown size={15}/> بستن پنل راهنما</button>
    </aside>}
