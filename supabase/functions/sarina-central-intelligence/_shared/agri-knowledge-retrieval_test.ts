@@ -3,6 +3,7 @@ import {
   buildAgriKnowledgePromptContext,
   inferAgriKnowledgeScope,
   retrieveAgriKnowledgeCandidates,
+  type AgriKnowledgeCandidate,
   type AgriKnowledgeRpcClient,
 } from "./agri-knowledge-retrieval.ts";
 
