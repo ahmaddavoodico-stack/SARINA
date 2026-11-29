@@ -16,6 +16,7 @@ import AdminExpertVerificationWorkspace from "./components/AdminExpertVerificati
 import {SpecialistEconomyAdminPanel} from "./components/SpecialistEconomyWorkspace";
 import AdminDashboard from "./components/AdminDashboard";
 import AdminReportAccessSelector, {type ReportAccessDraft, type ReportAccessPrincipal} from "./components/AdminReportAccessSelector";
+import AdminReportAccessSelector, {type ReportAccessDraft, type ReportAccessPrincipal} from "./components/AdminReportAccessSelector";
 import AgentOperationsWorkspace from "./components/AgentOperationsWorkspace";
 import JihadRegionalWorkspace from "./components/JihadRegionalWorkspace";
 import FarmerIdentityCard from "./components/FarmerIdentityCard";
@@ -245,19 +246,21 @@ type AdminData={users:any[];organizations:any[];applications:any[];services:any[
 function AdminConsole({page,go}:{page:Page;go:(p:Page)=>void}){
  const[data,setData]=useState<AdminData>({users:[],organizations:[],applications:[],services:[],requests:[],farms:[]});
  const[applicationAccessDrafts,setApplicationAccessDrafts]=useState<Record<string,ReportAccessDraft>>({});
+ const[reportAccessGrants,setReportAccessGrants]=useState<any[]>([]);
  const[loading,setLoading]=useState(true),[error,setError]=useState(""),[actionMessage,setActionMessage]=useState("");
  useEffect(()=>{let active=true;async function load(){if(!supabase)return;setLoading(true);setError("");const results=await Promise.all([
   supabase.from("users").select("id,full_name,email,phone_e164,account_status,created_at").order("created_at",{ascending:false}).limit(100),
-  supabase.from("organizations").select("id,display_name,legal_name,organization_type,status,city,created_at").order("created_at",{ascending:false}).limit(100),
+  supabase.from("organizations").select("id,display_name,legal_name,organization_type,status,city,country_id,metadata,created_at").order("created_at",{ascending:false}).limit(100),
   supabase.from("organization_applications").select("id,applicant_user_id,country_id,display_name,legal_name,organization_type,status,country_name,city,contact_email,submitted_at").order("submitted_at",{ascending:false}).limit(100),
   supabase.from("organization_services").select("id,title,status,service_category,organization_id,created_at").order("created_at",{ascending:false}).limit(100),
   supabase.from("institutional_service_requests").select("id,request_number,request_title,status,submitted_at,farmer_user_id,organization_id").order("submitted_at",{ascending:false}).limit(100),
   supabase.from("farms").select("id,farm_name,status,total_area,area_unit,created_at").order("created_at",{ascending:false}).limit(100)
- ]);if(!active)return;const keys=["users","organizations","applications","services","requests","farms"] as const;const next:any={};const errors:string[]=[];results.forEach((r,i)=>{next[keys[i]]=r.data??[];if(r.error)errors.push(keys[i]+": "+r.error.message);});setData(next as AdminData);if(errors.length)setError("برخی اطلاعات بارگذاری نشدند: "+errors.join(" | "));setLoading(false);}void load().catch(e=>{if(active){setError(e instanceof Error?e.message:"خطا در دریافت اطلاعات پنل");setLoading(false);}});return()=>{active=false;};},[]);
+ ]);if(!active)return;const keys=["users","organizations","applications","services","requests","farms"] as const;const next:any={};const errors:string[]=[];results.forEach((r,i)=>{next[keys[i]]=r.data??[];if(r.error)errors.push(keys[i]+": "+r.error.message);});setData(next as AdminData);const grants=await (supabase as any).rpc("admin_list_sarina_report_access");setReportAccessGrants(grants.data||[]);if(errors.length)setError("برخی اطلاعات بارگذاری نشدند: "+errors.join(" | "));setLoading(false);}void load().catch(e=>{if(active){setError(e instanceof Error?e.message:"خطا در دریافت اطلاعات پنل");setLoading(false);}});return()=>{active=false;};},[]);
  async function changeOrganizationStatus(id:string,status:"verified"|"suspended"){if(!supabase)return;setActionMessage("");const{error}=await supabase.from("organizations").update({status}).eq("id",id);if(error){setActionMessage("تغییر وضعیت انجام نشد: "+error.message);return;}setData(prev=>({...prev,organizations:prev.organizations.map(o=>o.id===id?{...o,status}:o)}));setActionMessage("وضعیت سازمان به‌روزرسانی شد.");}
  const[busyUser,setBusyUser]=useState<string|null>(null);
  const[busyApplication,setBusyApplication]=useState<string|null>(null);
  async function changeUserStatus(id:string,status:"active"|"suspended"){if(!supabase)return;setBusyUser(id);setActionMessage("");const{error}=await (supabase as any).rpc("admin_set_sarina_user_status",{p_target_user_id:id,p_status:status});setBusyUser(null);if(error){setActionMessage("تغییر وضعیت حساب انجام نشد؛ مهاجرت تأیید کاربران را بررسی کنید: "+error.message);return;}setData(prev=>({...prev,users:prev.users.map(u=>u.id===id?{...u,account_status:status}:u)}));setActionMessage(status==="active"?"حساب کاربر تأیید و فعال شد.":"حساب کاربر تعلیق شد.");}
+ function applicationPrincipalType(type:string):ReportAccessPrincipal{return ["company","supplier","buyer"].includes(type)?"company":"organization";}
  function applicationPrincipalType(type:string):ReportAccessPrincipal{return ["company","supplier","buyer"].includes(type)?"company":"organization";}
  async function reviewApplication(id:string,status:"approved"|"rejected"){
   if(!supabase)return;
@@ -265,9 +268,7 @@ function AdminConsole({page,go}:{page:Page;go:(p:Page)=>void}){
   if(!application){setActionMessage("پرونده متقاضی پیدا نشد؛ فهرست را تازه‌سازی کنید.");return;}
   const draft=applicationAccessDrafts[id]??{level:"none",regionIds:[]};
   const needsRegions=["regional_summary","regional_operations","demand_summary","regional_demand"].includes(draft.level);
-  if(status==="approved"&&needsRegions&&draft.regionIds.length===0){
-   setActionMessage("برای این سطح گزارش، ابتدا دست‌کم یک محدوده جغرافیایی انتخاب کنید.");return;
-  }
+  if(status==="approved"&&needsRegions&&draft.regionIds.length===0){setActionMessage("برای این سطح گزارش، ابتدا دست‌کم یک محدوده جغرافیایی انتخاب کنید.");return;}
   setBusyApplication(id);setActionMessage("");
   const{error}=await (supabase as any).rpc("admin_review_organization_application_with_report_access",{
    p_application_id:id,p_status:status,
@@ -278,10 +279,33 @@ function AdminConsole({page,go}:{page:Page;go:(p:Page)=>void}){
   if(error){setActionMessage("بررسی درخواست و ثبت سطح دسترسی انجام نشد؛ هیچ تأیید ناقصی ثبت نشد: "+error.message);return;}
   setData(prev=>({...prev,applications:prev.applications.map(x=>x.id===id?{...x,status}:x)}));
   if(status==="approved"){
-   const{data:organizations}=await supabase.from("organizations").select("id,display_name,legal_name,organization_type,status,city,created_at").order("created_at",{ascending:false}).limit(100);
+   const{data:organizations}=await supabase.from("organizations").select("id,display_name,legal_name,organization_type,status,city,country_id,metadata,created_at").order("created_at",{ascending:false}).limit(100);
    if(organizations)setData(prev=>({...prev,organizations}));
+   const grants=await (supabase as any).rpc("admin_list_sarina_report_access");
+   setReportAccessGrants(grants.data||[]);
   }
-  setActionMessage(status==="approved"?"درخواست تأیید شد؛ سازمان/شرکت ایجاد شد و سطح گزارش انتخاب‌شده همراه با محدوده آن در همان تراکنش ثبت شد.":"درخواست رد شد؛ دسترسی گزارشی ایجاد نشد.");
+  setActionMessage(status==="approved"?"درخواست تأیید شد؛ سازمان/شرکت ایجاد شد و سطح گزارش انتخاب‌شده همراه با محدوده آن ثبت شد.":"درخواست رد شد؛ دسترسی گزارشی ایجاد نشد.");
+ }
+ async function saveApplicationReportAccess(id:string){
+  if(!supabase)return;
+  const application=data.applications.find(item=>item.id===id);
+  const organization=data.organizations.find(item=>item.metadata?.application_id===id);
+  if(!application||!organization){setActionMessage("سازمان تأییدشده متناظر با این پرونده پیدا نشد؛ فهرست را تازه‌سازی کنید.");return;}
+  const principalType=applicationPrincipalType(application.organization_type);
+  const draft=applicationAccessDrafts[id]??{level:"none",regionIds:[]};
+  const needsRegions=["regional_summary","regional_operations","demand_summary","regional_demand"].includes(draft.level);
+  if(needsRegions&&draft.regionIds.length===0){setActionMessage("برای این سطح گزارش، دست‌کم یک محدوده جغرافیایی انتخاب کنید.");return;}
+  setBusyApplication(id);setActionMessage("");
+  const{error}=await (supabase as any).rpc("admin_set_sarina_report_access",{
+   p_principal_type:principalType,p_target_user_id:application.applicant_user_id,
+   p_organization_id:organization.id,p_expert_profile_id:null,
+   p_access_level:draft.level,p_region_ids:draft.regionIds
+  });
+  setBusyApplication(null);
+  if(error){setActionMessage("به‌روزرسانی سطح دسترسی انجام نشد: "+error.message);return;}
+  const grants=await (supabase as any).rpc("admin_list_sarina_report_access");
+  setReportAccessGrants(grants.data||[]);
+  setActionMessage("سطح دسترسی گزارش‌های این مجموعه به‌روزرسانی شد و در سابقه مدیریتی ثبت گردید.");
  }
  const statusText=(s:string)=>({pending:"در انتظار بررسی",verified:"تأییدشده",suspended:"تعلیق‌شده",closed:"بسته‌شده",active:"فعال",draft:"پیش‌نویس",submitted:"ثبت‌شده",rejected:"ردشده",approved:"تأییدشده",in_progress:"در حال بررسی",completed:"تکمیل‌شده"} as Record<string,string>)[s]||s||"—";
  const dateText=(v:string)=>v?new Date(v).toLocaleDateString("fa-IR"):"—";
@@ -326,14 +350,17 @@ function AdminConsole({page,go}:{page:Page;go:(p:Page)=>void}){
    {page==="admin-applications"&&<div className="admin-application-review-list">
     {data.applications.length===0?<div className="empty-state">درخواست عضویت سازمان یا شرکت ثبت نشده است.</div>:data.applications.map(a=>{
       const principalType=applicationPrincipalType(a.organization_type);
-      const draft=applicationAccessDrafts[a.id]??{level:"none",regionIds:[]};
+      const organization=data.organizations.find(item=>item.metadata?.application_id===a.id);
+      const grant=reportAccessGrants.find(item=>item.organization_id===organization?.id);
+      const draft=applicationAccessDrafts[a.id]??{level:grant?.access_level||"none",regionIds:grant?.region_ids||[]};
       const reviewable=["pending","under_review"].includes(a.status);
+      const manageable=a.status==="approved"&&!!organization;
       return <article className="admin-application-review-card" key={a.id}>
        <div className="admin-application-review-head"><div><span className="eyebrow">{principalType==="company"?"درخواست شرکت / تأمین‌کننده":"درخواست سازمان / مرکز خدماتی"}</span><h3>{a.display_name||a.legal_name}</h3><p>{a.organization_type} · {[a.country_name,a.city].filter(Boolean).join(" / ")||"مکان ثبت نشده"}</p></div><span className="admin-application-status">{statusText(a.status)}</span></div>
        <div className="admin-application-meta"><span>{a.contact_email||"ایمیل ثبت نشده"}</span><span>{dateText(a.submitted_at)}</span></div>
-       {reviewable&&<AdminReportAccessSelector principalType={principalType} countryId={a.country_id||null} value={draft} onChange={next=>setApplicationAccessDrafts(current=>({...current,[a.id]:next}))} disabled={busyApplication===a.id}/>}
-       {!reviewable&&<p className="admin-report-access-footnote">سطح گزارش هنگام تأیید اولیه ثبت می‌شود؛ تغییر بعدی از بخش مدیریت مجوزهای گزارش انجام خواهد شد.</p>}
+       {(reviewable||manageable)&&<AdminReportAccessSelector principalType={principalType} countryId={a.country_id||organization?.country_id||null} value={draft} onChange={next=>setApplicationAccessDrafts(current=>({...current,[a.id]:next}))} disabled={busyApplication===a.id}/>}
        {reviewable&&<div className="admin-application-review-actions"><button className="primary-button" disabled={busyApplication===a.id} onClick={()=>void reviewApplication(a.id,"approved")}>{busyApplication===a.id?"در حال ثبت...":"تأیید همراه با سطح دسترسی انتخابی"}</button><button className="danger-action" disabled={busyApplication===a.id} onClick={()=>void reviewApplication(a.id,"rejected")}>رد درخواست</button></div>}
+       {manageable&&<div className="admin-application-review-actions"><button className="primary-button" disabled={busyApplication===a.id} onClick={()=>void saveApplicationReportAccess(a.id)}>{busyApplication===a.id?"در حال ثبت...":"ذخیره / تغییر سطح دسترسی گزارش"}</button></div>}
       </article>;
     })}
    </div>}
