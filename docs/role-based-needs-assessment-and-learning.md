@@ -20,7 +20,7 @@ Role-specific output:
 A report is derived from the same source facts, not a separate source of truth. A role filter is not a substitute for server-side authentication, RLS, tenant checks and authorization.
 
 ## 2. Need assessment and evidence discipline
-Each need carries category, scope, severity, urgency, confidence, status (detected, needs_confirmation, confirmed, declined or resolved), evidence references and proposed action.
+Each need carries category, scope, severity, urgency, confidence, status (detected, needs_confirmation, confirmed, declined or resolved), its own role-visibility policy, evidence references and proposed action. Visibility of a need is checked independently from visibility of its supporting evidence.
 
 A detected need is not a confirmed shortage. Distinguish observed facts, system inferences and human/specialist-confirmed conditions. Missing values must not become zero or certainty. Show source, last checked and confidence. Needs without evidence visible to a role must not appear in that role's report.
 
