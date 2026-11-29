@@ -9,10 +9,6 @@ type Recommendation={id:string;request_id:string;farm_id:string;title:string;ins
 type AIRecommendation={id:string;farm_id:string;field_id:string|null;title:string;recommendation_text:string;recommendation_type:string;confidence_level:string|null;risk_level:string;status:string;valid_until:string|null;requires_expert_review:boolean};
 type CropCycle={id:string;farm_id:string;field_id:string|null;crop_label:string|null;variety_label:string|null;crop_role:string;tree_age_years:number|null;status:string};
 type IrrigationEvent={id:string;farm_id:string;field_id:string|null;irrigation_method:string;water_source:string|null;started_at:string;notes:string|null};
-type PersonalAction={id:string;plan_id:string;title:string;status:string;due_date:string|null};
-type Plan={id:string;farm_id:string;title:string;status:string;origin:string};
-type Baseline={baseline_date:string;metrics_snapshot:Record<string,any>};
-type Measurement={metric_code:string;metric_value:number;unit_code:string;observed_at:string};
 type FarmAssetType="tree"|"irrigation_valve"|"irrigation_pump"|"irrigation_line"|"water_tank"|"canal"|"drainage"|"building"|"sensor"|"other";
 type FarmAsset={id:string;farm_id:string;field_id:string|null;asset_type:FarmAssetType;asset_name:string;location:any;location_source:string;position_accuracy_m:number|null;is_location_confirmed:boolean;status:string;notes:string|null};
 type AssetPoint={lat:number;lng:number;accuracy:number|null;source:"farmer_pin"|"device_gps"};
@@ -56,29 +52,26 @@ function IsoFarmMap({fields,crops,irrigation,recommendations,aiRecommendations,a
  </div>;
 }
 export default function FarmerMapFirstHome({session,onOpenFarms}:{session:Session;onOpenFarms:()=>void}){
- const[farms,setFarms]=useState<Farm[]>([]),[fields,setFields]=useState<Field[]>([]),[recommendations,setRecommendations]=useState<Recommendation[]>([]),[aiRecommendations,setAiRecommendations]=useState<AIRecommendation[]>([]),[crops,setCrops]=useState<CropCycle[]>([]),[irrigation,setIrrigation]=useState<IrrigationEvent[]>([]),[actions,setActions]=useState<PersonalAction[]>([]),[plans,setPlans]=useState<Plan[]>([]),[baseline,setBaseline]=useState<Baseline|null>(null),[measurements,setMeasurements]=useState<Measurement[]>([]);
+ const[farms,setFarms]=useState<Farm[]>([]),[fields,setFields]=useState<Field[]>([]),[recommendations,setRecommendations]=useState<Recommendation[]>([]),[aiRecommendations,setAiRecommendations]=useState<AIRecommendation[]>([]),[crops,setCrops]=useState<CropCycle[]>([]),[irrigation,setIrrigation]=useState<IrrigationEvent[]>([]);
  const[loading,setLoading]=useState(true),[error,setError]=useState(""),[selected,setSelected]=useState(0),[expandedRecommendation,setExpandedRecommendation]=useState<string|null>(null),[mapSelection,setMapSelection]=useState<MapSelection|null>(null);
  const[assets,setAssets]=useState<FarmAsset[]>([]),[assetTableReady,setAssetTableReady]=useState<boolean|null>(null),[assetBusy,setAssetBusy]=useState(false),[assetError,setAssetError]=useState(""),[assetFormOpen,setAssetFormOpen]=useState(false),[placingAsset,setPlacingAsset]=useState(false),[assetType,setAssetType]=useState<FarmAssetType>("tree"),[assetName,setAssetName]=useState(""),[assetFieldId,setAssetFieldId]=useState(""),[assetNotes,setAssetNotes]=useState(""),[assetPoint,setAssetPoint]=useState<AssetPoint|null>(null),[editingAsset,setEditingAsset]=useState<string|null>(null);
  const touchStart=useRef<number|null>(null);
  useEffect(()=>{let active=true;async function load(){if(!db){setLoading(false);return;}setLoading(true);setError("");try{
   const fr=await db.from("farms").select("id,farm_name,total_area,area_unit,water_structures,irrigation_systems").order("created_at",{ascending:false}).limit(50);if(fr.error)throw fr.error;const rows=(fr.data??[]) as Farm[];if(!active)return;setFarms(rows);
-  if(!rows.length){setFields([]);setRecommendations([]);setAiRecommendations([]);setCrops([]);setIrrigation([]);setActions([]);setPlans([]);setBaseline(null);setMeasurements([]);return;}
+  if(!rows.length){setFields([]);setRecommendations([]);setAiRecommendations([]);setCrops([]);setIrrigation([]);return;}
   const ids=rows.map(x=>x.id);
-  const [fieldResult,recResult,planResult,aiResult,cropResult,waterResult]=await Promise.all([
+  const [fieldResult,recResult,aiResult,cropResult,waterResult]=await Promise.all([
    db.from("farm_fields").select("id,farm_id,field_name,area,area_unit,boundary").in("farm_id",ids).limit(500),
    db.from("expert_recommendation_actions").select("id,request_id,farm_id,title,instructions,priority,starts_on,due_on,status,farmer_note").in("farm_id",ids).in("status",["approved","in_progress","completed","needs_review"]).limit(200),
-   db.from("farm_improvement_plans").select("id,farm_id,title,status,origin").in("farm_id",ids).eq("origin","farmer").eq("status","active").limit(100),
    db.from("farm_recommendations").select("id,farm_id,field_id,title,recommendation_text,recommendation_type,confidence_level,risk_level,status,valid_until,requires_expert_review").in("farm_id",ids).eq("requires_expert_review",false).in("status",["suggested","accepted","in_progress"]).limit(200),
    db.from("crop_cycles").select("id,farm_id,field_id,crop_label,variety_label,crop_role,tree_age_years,status").in("farm_id",ids).in("status",["active","planned"]).limit(300),
    db.from("irrigation_events").select("id,farm_id,field_id,irrigation_method,water_source,started_at,notes").in("farm_id",ids).order("started_at",{ascending:false}).limit(200)
   ]);
-  if(fieldResult.error)throw fieldResult.error;if(recResult.error)throw recResult.error;if(planResult.error)throw planResult.error;
+  if(fieldResult.error)throw fieldResult.error;if(recResult.error)throw recResult.error;
   const recs=(recResult.data??[]) as Recommendation[],reqIds=[...new Set(recs.map(x=>x.request_id))];
   let fieldByRequest:Record<string,string|null>={};if(reqIds.length){const req=await db.from("expert_requests").select("id,field_id").in("id",reqIds);if(!req.error)for(const row of req.data??[])fieldByRequest[row.id]=row.field_id??null;}
   const mapped=recs.map(x=>({...x,field_id:fieldByRequest[x.request_id]??null}));
-  const ps=(planResult.data??[]) as Plan[];let actionRows:PersonalAction[]=[];
-  if(ps.length){const ar=await db.from("farm_improvement_actions").select("id,plan_id,title,status,due_date").in("plan_id",ps.map(x=>x.id)).order("due_date");if(ar.error)throw ar.error;actionRows=(ar.data??[]) as PersonalAction[];}
-  if(!active)return;setFields((fieldResult.data??[]) as Field[]);setRecommendations(mapped);setAiRecommendations(aiResult.error?[]:(aiResult.data??[]) as AIRecommendation[]);setCrops(cropResult.error?[]:(cropResult.data??[]) as CropCycle[]);setIrrigation(waterResult.error?[]:(waterResult.data??[]) as IrrigationEvent[]);setPlans(ps);setActions(actionRows);
+  if(!active)return;setFields((fieldResult.data??[]) as Field[]);setRecommendations(mapped);setAiRecommendations(aiResult.error?[]:(aiResult.data??[]) as AIRecommendation[]);setCrops(cropResult.error?[]:(cropResult.data??[]) as CropCycle[]);setIrrigation(waterResult.error?[]:(waterResult.data??[]) as IrrigationEvent[]);
 
  }catch(e){if(active)setError(e instanceof Error?e.message:"دریافت اطلاعات مزرعه انجام نشد.");}finally{if(active)setLoading(false);}}
  void load();return()=>{active=false;};
@@ -91,22 +84,7 @@ export default function FarmerMapFirstHome({session,onOpenFarms}:{session:Sessio
  const editAsset=(a:FarmAsset)=>{let g=a.location;try{if(typeof g==="string")g=JSON.parse(g);}catch{g=null;}if(g?.type==="Point"&&Array.isArray(g.coordinates)){setAssetPoint({lat:Number(g.coordinates[1]),lng:Number(g.coordinates[0]),accuracy:a.position_accuracy_m,source:a.location_source==="device_gps"?"device_gps":"farmer_pin"});}setEditingAsset(a.id);setAssetType(a.asset_type);setAssetName(a.asset_name);setAssetFieldId(a.field_id||"");setAssetNotes(a.notes||"");setAssetFormOpen(true);setPlacingAsset(false);};
  const retireAsset=async(a:FarmAsset)=>{if(!farm?.id)return;setAssetBusy(true);const r=await db.from("farm_assets").update({status:"retired"}).eq("id",a.id).eq("farm_id",farm.id);if(r.error)setAssetError("غیرفعال‌سازی انجام نشد: "+r.error.message);else setAssets(v=>v.map(x=>x.id===a.id?{...x,status:"retired"}:x));setAssetBusy(false);};
  useEffect(()=>{setMapSelection(null);setExpandedRecommendation(null);resetAssetForm();},[selected]);
- useEffect(()=>{let active=true;async function loadProductivity(){if(!farm?.id||!db){setBaseline(null);setMeasurements([]);return;}const [base,meas]=await Promise.all([db.from("farm_productivity_baselines").select("baseline_date,metrics_snapshot").eq("farm_id",farm.id).eq("status","confirmed").order("baseline_date",{ascending:false}).limit(1).maybeSingle(),db.from("farm_productivity_measurements").select("metric_code,metric_value,unit_code,observed_at").eq("farm_id",farm.id).eq("metric_code","marketable_yield").order("observed_at",{ascending:false}).limit(10)]);if(!active)return;setBaseline(base.error?null:base.data as Baseline|null);setMeasurements(meas.error?[]:(meas.data??[]) as Measurement[]);}void loadProductivity();return()=>{active=false;};},[farm?.id]);
- const farmFields=useMemo(()=>fields.filter(x=>x.farm_id===farm?.id),[fields,farm?.id]),farmRecommendations=useMemo(()=>recommendations.filter(x=>x.farm_id===farm?.id),[recommendations,farm?.id]),farmAIRecommendations=useMemo(()=>aiRecommendations.filter(x=>x.farm_id===farm?.id&&(!x.valid_until||new Date(x.valid_until).getTime()>Date.now())),[aiRecommendations,farm?.id]),farmCrops=useMemo(()=>crops.filter(x=>x.farm_id===farm?.id),[crops,farm?.id]),farmIrrigation=useMemo(()=>irrigation.filter(x=>x.farm_id===farm?.id),[irrigation,farm?.id]),farmPlans=useMemo(()=>plans.filter(x=>x.farm_id===farm?.id),[plans,farm?.id]),farmActions=useMemo(()=>actions.filter(a=>farmPlans.some(p=>p.id===a.plan_id)),[actions,farmPlans]);
- const mapBoundaryReady=farmFields.some(f=>boundaryRings(f.boundary).length>0);
- const waterStructureCount=Array.isArray(farm?.water_structures)?farm.water_structures.length:0;
- const irrigationSystemCount=Array.isArray(farm?.irrigation_systems)?farm.irrigation_systems.length:0;
- const farmMapStages=[
-  {key:"boundary",title:"حدود و شکل زمین",detail:"مرز تأییدشده قطعه",done:mapBoundaryReady,count:farmFields.filter(f=>boundaryRings(f.boundary).length>0).length},
-  {key:"crop",title:"محصول و کشت",detail:"نمایش نوع کشت ثبت‌شده",done:farmCrops.length>0,count:farmCrops.length},
-  {key:"water",title:"آب و آبیاری",detail:"اطلاعات سامانه و رویدادهای آبیاری",done:farmIrrigation.length>0||waterStructureCount>0||irrigationSystemCount>0,count:farmIrrigation.length+waterStructureCount+irrigationSystemCount},
-  {key:"assets",title:"درختان و تجهیزات",detail:"فقط موقعیت‌های تأییدشده روی نقشه",done:assets.some(a=>a.status==="active"&&a.is_location_confirmed),count:assets.filter(a=>a.status==="active"&&a.is_location_confirmed).length},
-  {key:"actions",title:"برنامه رسیدگی",detail:"اقدام‌ها و توصیه‌های مرتبط با قطعه",done:farmRecommendations.length>0||farmAIRecommendations.length>0||farmActions.length>0,count:farmRecommendations.length+farmAIRecommendations.length+farmActions.length}
- ];
- const completedMapStages=farmMapStages.filter(stage=>stage.done).length;
- const baselineYield=baseline?.metrics_snapshot?.marketable_yield,currentYield=measurements.find(x=>x.observed_at&&(!baseline?.baseline_date||x.observed_at.slice(0,10)>=baseline.baseline_date));
- const comparable=baselineYield&&typeof baselineYield.value==="number"&&baselineYield.value>0&&currentYield&&baselineYield.unit===currentYield.unit_code;
- const change=comparable?Math.round((currentYield.metric_value-baselineYield.value)/baselineYield.value*100):null;
+ const farmFields=useMemo(()=>fields.filter(x=>x.farm_id===farm?.id),[fields,farm?.id]),farmRecommendations=useMemo(()=>recommendations.filter(x=>x.farm_id===farm?.id),[recommendations,farm?.id]),farmAIRecommendations=useMemo(()=>aiRecommendations.filter(x=>x.farm_id===farm?.id&&(!x.valid_until||new Date(x.valid_until).getTime()>Date.now())),[aiRecommendations,farm?.id]),farmCrops=useMemo(()=>crops.filter(x=>x.farm_id===farm?.id),[crops,farm?.id]),farmIrrigation=useMemo(()=>irrigation.filter(x=>x.farm_id===farm?.id),[irrigation,farm?.id]);
  const shift=(delta:number)=>{setSelected(v=>Math.min(Math.max(v+delta,0),Math.max(0,farms.length-1)));setMapSelection(null);setExpandedRecommendation(null);};
  return <section className="farmer-map-first-home" dir="rtl">
   <div className="myfarm-heading"><div><span className="eyebrow">فضای اصلی مدیریت مزرعه</span><h2>مزرعه من</h2></div>{farm&&<span className="myfarm-count">مزرعه {n(selected+1)} از {n(farms.length)}</span>}</div>
