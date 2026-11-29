@@ -13,6 +13,7 @@ import { retrieveFaqCandidates } from "./_shared/faq-retrieval.ts";
 import { recordFaqQuestionSignal } from "./_shared/faq-question-signal.ts";
 import { handlePublicConversation, handlePublicConversationHistory, validatePublicConversation } from "./_shared/public-conversation.ts";
 import { buildEnvironmentalDossier } from "./_shared/environmental-dossier.ts";
+import { expandSarinaDictionaryTerms } from "../_shared/sarina-dictionary.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -257,7 +258,7 @@ Deno.serve(async (req: Request) => {
   const references = Array.isArray((body as Record<string, unknown>).references)
     ? (body as Record<string, unknown>).references as string[]
     : [];
-  const route = routeTask({ text: question, modalities: ["text"] });
+  const route = routeTask({ text: question + " " + expandSarinaDictionaryTerms(question), modalities: ["text"] });
   const agent = getRegisteredAgent(route.agentId);
   if (!agent) return reply(500, { ok: false, code: "SCI_AGENT_REGISTRY_INCONSISTENT" });
 
