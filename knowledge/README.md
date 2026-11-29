@@ -70,3 +70,17 @@ Before import or publication:
 7. record the import commit and content hash in the runtime record.
 
 No Supabase schema or production data changes are implied by adding files here. Database migrations and import jobs require a separate reviewed implementation.
+
+
+## Farm-context integration for intercropping screening
+
+The SCI intercropping evaluator now receives a conservative context projection from the authenticated farm-land-context response:
+
+- **Soil texture:** prefer an explicit laboratory record; otherwise retain a farmer-reported texture with its provenance marked as unverified.
+- **Drainage and water availability:** an explicit farmer-reported adverse condition can raise a precautionary stop. The absence of a complaint never establishes adequate drainage or adequate water supply.
+- **Water quality:** treated as known only when a laboratory water record contains EC plus at least one secondary indicator (SAR, chloride, boron, or TDS).
+- **Cultivar:** Barhi is passed only when the existing crop-scope inference recognizes the date-palm variety as Barhi.
+- **Region:** never reverse-inferred from coordinates in this evaluator; a named region must exist in the farm/location profile.
+- **Objective:** inferred only when the user's wording clearly identifies one of the catalogued objectives.
+
+The evaluator emits a provenance/quality summary alongside its missing-context list. If no published relationship is found, SCI receives a safe fallback instruction: do not invent compatibility, spacing, yield, irrigation quantities, fertilizer rates, or pest-control effects. Draft relations remain unavailable to farmer-facing retrieval. These changes do not publish the current banana/clover drafts or apply the new runtime migration.
