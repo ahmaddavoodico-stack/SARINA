@@ -114,6 +114,7 @@ export default function SpecialistWorkspace({session}:{session:Session}){
     </div>
 
     <SpecialistFarmMapView farmId={activeFarmId}/>
+    <SpecialistFarmCaseSummary farmId={activeFarmId}/>
     {activeFarm&&<div className="specialist-detail-grid">
      <article className="specialist-panel">
       <div className="specialist-panel-head"><div><span className="eyebrow">پرونده مزرعه</span><h2>{activeFarm.farm_name}</h2></div><span className="specialist-panel-icon"><ClipboardList size={18}/></span></div>
@@ -151,6 +152,50 @@ export default function SpecialistWorkspace({session}:{session:Session}){
     </article>)}</div>}
     </>}
    <div className="specialist-assistant-note"><span><Activity size={19}/></span><div><strong>خلاصه پایش دستیار متخصص</strong><p>این نسخه، هشدارهای عملیاتی را از موعد اقدامات و تاریخ آخرین مشاهده/اندازه‌گیری استخراج می‌کند. تولید تحلیل زبانی، پیشنهاد علمی و گزارش خودکار زمان‌بندی‌شده در گام بعدی به موتور دستیار متصل خواهد شد.</p></div></div>
+  </>}
+ </section>;
+}
+
+type FarmCaseSummaryData={observations:any[];soil:any|null;water:any|null;recommendations:any[];cases:any[]};
+function SpecialistFarmCaseSummary({farmId}:{farmId:string}){
+ const [data,setData]=useState<FarmCaseSummaryData>({observations:[],soil:null,water:null,recommendations:[],cases:[]});
+ const [loading,setLoading]=useState(true),[error,setError]=useState("");
+ useEffect(()=>{
+  let active=true;
+  async function load(){
+   if(!supabase||!farmId){setLoading(false);return;}
+   setLoading(true);setError("");
+   const db=supabase as any;
+   const [obs,soil,water,recs,cases]=await Promise.all([
+    db.from("farm_observations").select("id,observation_type,observed_at,description,severity").eq("farm_id",farmId).order("observed_at",{ascending:false}).limit(4),
+    db.from("soil_tests").select("id,sampled_at,soil_texture,ph,ec_ds_m,organic_matter_pct,calcium_carbonate_pct").eq("farm_id",farmId).order("sampled_at",{ascending:false}).limit(1),
+    db.from("water_tests").select("id,sampled_at,water_source,ph,ec_ds_m,tds_mg_l,sar,chloride_mg_l").eq("farm_id",farmId).order("sampled_at",{ascending:false}).limit(1),
+    db.from("farm_recommendations").select("id,title,recommendation_text,recommendation_type,confidence_level,risk_level,status,valid_until,created_at").eq("farm_id",farmId).eq("requires_expert_review",false).in("status",["suggested","accepted","in_progress"]).order("created_at",{ascending:false}).limit(5),
+    db.from("expert_requests").select("id,subject,problem_description,priority,status,created_at").eq("farm_id",farmId).in("status",["submitted","assigned","in_progress","waiting_user"]).order("created_at",{ascending:false}).limit(4)
+   ]);
+   if(!active)return;
+   const failures=[obs.error,soil.error,water.error,recs.error,cases.error].filter(Boolean);
+   if(failures.length)setError("بخشی از داده‌های پرونده به‌دلیل محدودیت دسترسی یا نبود منبع بارگذاری نشد؛ اطلاعات موجود نمایش داده شده است.");
+   setData({observations:obs.error?[]:obs.data||[],soil:soil.error?null:soil.data?.[0]||null,water:water.error?null:water.data?.[0]||null,recommendations:recs.error?[]:recs.data||[],cases:cases.error?[]:cases.data||[]});
+   setLoading(false);
+  }
+  void load();return()=>{active=false;};
+ },[farmId]);
+ const value=(v:any,unit="")=>v===null||v===undefined||v===""?"ثبت نشده":String(v)+(unit?" "+unit:"");
+ const severity=(v:string)=>({critical:"بحرانی",high:"زیاد",medium:"متوسط",low:"کم"} as Record<string,string>)[v]||v||"ثبت نشده";
+ const date=(v:string)=>v?faDate(v):"تاریخ ثبت نشده";
+ return <section className="specialist-case-summary" dir="rtl">
+  <div className="specialist-panel-head"><div><span className="eyebrow">پرونده و تحلیل کمکی</span><h2>خلاصه وضعیت مزرعه</h2></div><span className="specialist-panel-icon"><ClipboardList size={18}/></span></div>
+  {loading?<div className="specialist-chart-empty">در حال گردآوری اطلاعات پرونده…</div>:<>
+   {error&&<p className="specialist-case-source-note">{error}</p>}
+   <div className="specialist-case-facts">
+    <article><b>آخرین آزمایش خاک</b>{data.soil?<><strong>{date(data.soil.sampled_at)}</strong><span>بافت: {value(data.soil.soil_texture)} · pH: {value(data.soil.ph)}</span><span>EC: {value(data.soil.ec_ds_m,"dS/m")} · ماده آلی: {value(data.soil.organic_matter_pct,"%")}</span><span>آهک: {value(data.soil.calcium_carbonate_pct,"%")}</span></>:<span>هنوز آزمایش خاکی ثبت نشده است.</span>}</article>
+    <article><b>آخرین آزمایش آب</b>{data.water?<><strong>{date(data.water.sampled_at)}</strong><span>منبع: {value(data.water.water_source)} · pH: {value(data.water.ph)}</span><span>EC: {value(data.water.ec_ds_m,"dS/m")} · TDS: {value(data.water.tds_mg_l,"mg/L")}</span><span>SAR: {value(data.water.sar)} · کلر: {value(data.water.chloride_mg_l,"mg/L")}</span></>:<span>هنوز آزمایش آب ثبت نشده است.</span>}</article>
+   </div>
+   <div className="specialist-case-subsection"><b>مشاهدات اخیر مزرعه</b>{data.observations.length?data.observations.map(o=><div className="specialist-case-row" key={o.id}><span>{o.observation_type||"مشاهده"}</span><div><strong>{o.description||"بدون شرح"}</strong><small>{date(o.observed_at)} · شدت {severity(o.severity)}</small></div></div>):<p>مشاهده‌ای برای این مزرعه ثبت نشده است.</p>}</div>
+   <div className="specialist-case-subsection"><b>پرونده‌های فعال مرتبط</b>{data.cases.length?data.cases.map(x=><div className="specialist-case-row" key={x.id}><span>{priorityText(x.priority||"normal")}</span><div><strong>{x.subject||"پرونده مشاوره"}</strong><small>{x.problem_description||"شرح تکمیلی ثبت نشده"} · {date(x.created_at)}</small></div></div>):<p>پرونده فعال دیگری در محدوده دسترسی این متخصص پیدا نشد.</p>}</div>
+   <div className="specialist-case-subsection specialist-case-recommendations"><b>پیشنهادهای ثبت‌شده دستیار SARINA</b>{data.recommendations.length?data.recommendations.map(x=><div className="specialist-case-recommendation" key={x.id}><strong>{x.title}</strong><p>{x.recommendation_text}</p><small>اطمینان: {value(x.confidence_level)} · ریسک: {value(x.risk_level)} · اعتبار تا: {date(x.valid_until)}</small></div>):<p>هنوز پیشنهاد ثبت‌شده‌ای برای نمایش در این پرونده وجود ندارد. این بخش بدون تولید توصیه حدسی خالی می‌ماند.</p>}</div>
+   <p className="specialist-case-source-note">منابع: پرونده مزرعه، آزمایش‌های ثبت‌شده، مشاهدات کشاورز و پیشنهادهای ذخیره‌شده در SARINA. پیشنهادها جایگزین تصمیم متخصص نیستند و به‌تنهایی وارد برنامه هفتگی کشاورز نمی‌شوند.</p>
   </>}
  </section>;
 }
