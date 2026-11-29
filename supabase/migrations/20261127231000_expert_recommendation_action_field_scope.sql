@@ -199,7 +199,7 @@ begin
     target_metrics, requires_expert_review, created_by,
     source_request_id, source_consultation_id
   ) values (
-    new.farm_id, coalesce(new.field_id, v_request.field_id),
+    new.farm_id, v_request.field_id,
     'برنامه اجرایی توصیه‌های متخصص: ' || coalesce(nullif(v_request.subject, ''), 'پرونده مشاوره'),
     'اقدام‌های این برنامه از توصیه‌های صریحاً تأییدشده متخصص پرونده ایجاد می‌شوند.',
     new.priority, 'active', 'expert', '[]'::jsonb, false, new.author_user_id,
@@ -217,10 +217,8 @@ begin
     raise exception 'The specialist improvement plan could not be linked to this case.';
   end if;
 
-  update public.farm_improvement_plans
-  set field_id = coalesce(field_id, new.field_id)
-  where id = v_plan_id
-    and new.field_id is not null;
+  -- The plan retains the case-level field scope. Each recommendation's
+  -- individual field target belongs only to its canonical action row.
 
   v_action_status := case new.status
     when 'approved' then 'planned'
