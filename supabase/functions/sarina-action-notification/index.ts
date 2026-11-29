@@ -79,13 +79,39 @@ Deno.serve(async (req: Request) => {
     .limit(1)
     .maybeSingle();
   if (existingError) return reply(503, { ok: false, code: "DUPLICATE_CHECK_FAILED" });
-  if (existing) return reply(200, { ok: true, duplicate: true, message: existing });
 
-  const { data: saved, error: saveError } = await adminClient
-    .from("expert_consultation_ai_messages")
-    .insert({ consultation_id: action.consultation_id, message_text: messageText, status: "complete" })
-    .select("id,message_text,status,created_at")
-    .single();
-  if (saveError) return reply(503, { ok: false, code: "MESSAGE_SAVE_FAILED" });
-  return reply(200, { ok: true, duplicate: false, message: saved });
+  let saved = existing;
+  if (!saved) {
+    const { data, error: saveError } = await adminClient
+      .from("expert_consultation_ai_messages")
+      .insert({ consultation_id: action.consultation_id, message_text: messageText, status: "complete" })
+      .select("id,message_text,status,created_at")
+      .single();
+    if (saveError) return reply(503, { ok: false, code: "MESSAGE_SAVE_FAILED" });
+    saved = data;
+  }
+
+  // Keep the floating chat's unread badge in sync with this assistant message.
+  const { data: existingNotice, error: noticeLookupError } = await adminClient
+    .from("expert_case_notifications")
+    .select("id")
+    .eq("recipient_user_id", request.requester_user_id)
+    .eq("consultation_id", action.consultation_id)
+    .eq("event_type", "new_message")
+    .eq("preview", messageText)
+    .gte("created_at", action.approved_at)
+    .limit(1)
+    .maybeSingle();
+  if (noticeLookupError) return reply(503, { ok: false, code: "NOTIFICATION_CHECK_FAILED" });
+  if (!existingNotice) {
+    const { error: noticeError } = await adminClient.from("expert_case_notifications").insert({
+      recipient_user_id: request.requester_user_id,
+      request_id: action.request_id,
+      consultation_id: action.consultation_id,
+      event_type: "new_message",
+      preview: messageText.slice(0, 240),
+    });
+    if (noticeError) return reply(503, { ok: false, code: "NOTIFICATION_SAVE_FAILED" });
+  }
+  return reply(200, { ok: true, duplicate: !!existing, message: saved });
 });
