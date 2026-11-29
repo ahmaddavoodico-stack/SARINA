@@ -1,123 +1,100 @@
-# SARINA Farm Map — Phase One Scope and Acceptance Criteria
+# SARINA Farm Map — Revised Phase One / Phase Two Boundary
 
-## Purpose
+## Product decision
 
-Phase One is complete only when a farmer can register a farm through a guided, low-friction workflow, review and confirm the resulting farm map, and then see that map as the primary workspace immediately below the farmer welcome area in the dashboard.
+Phase One is a quick, forgiving farm introduction. The farmer is describing their farm, not surveying it. Approximate information is valid and useful when its source is labelled. Unknown answers must never block progress.
 
-This document records the approved Phase One boundary. It is a product and engineering acceptance contract; it does not claim that every item below is implemented or tested.
+The map is a companion to the farmer, not a compliance form. Do not make the farmer complete every layer before seeing value.
 
-## Non-negotiable UX principles
+## Phase One — quick farm profile and approximate map
 
-- Farmer-first, mobile-first, visual interaction; minimize typing and avoid requiring surveying knowledge.
-- Keep the workflow in a single farm-map experience. Do not make infrastructure or pond registration a separate map destination.
-- Preserve each farm's data isolation. Switching farms must never mix geometries, assets, irrigation, crops, or history.
-- Distinguish farmer-reported, approximate, GPS-derived, imagery-derived, measured, specialist-confirmed, and system-calculated data.
-- Never invent coordinates, dimensions, area, capacity, or connections.
-- A farmer's confirmation records their acceptance of the representation; it does not convert an estimate into a survey-grade measurement or specialist verification.
-- Every asset must have a stable record identity. Visual sticker size is independent from its stored geometry or location.
+### Required experience
 
-## Guided registration sequence
+1. **Start with what the farmer knows**
+   - Farm name/location and approximate area, where available.
+   - Main crop or tree type, variety, approximate age, and approximate total count when known.
+   - Other crops / intercropping (for example forage or banana).
+   - Irrigation method and water source in simple farmer language.
+   - Main water structures and drainage notes when known.
+   - Voice or text entry where available.
 
-The sequence below is fixed and must not be reordered.
+2. **Allow skipping**
+   - Unknown, unavailable, or not-yet-known answers remain blank/unknown.
+   - No mandatory precision, exact measurements, or document upload.
+   - Do not ask the farmer to identify every tree or asset individually.
+   - A farmer can save a partial profile and return later.
 
-1. **Natural initial conversation**
-   - Collect farm identity and location, activity, crops/trees and varieties/ages, companion crops, irrigation method and source, infrastructure, problems, and available history.
-   - Support text and voice only where the relevant capability is genuinely available.
-   - Allow unknown or skipped answers; do not block registration because a farmer lacks a detail.
+3. **Create a simple visual map**
+   - Use an approximate farm boundary or rough shape when exact geometry is unavailable.
+   - Show crop rows / tree density schematically from approximate crop information; these are not individual tree records.
+   - Allow approximate placement of home, warehouse, livestock area, road, ponds and other important features.
+   - Multiple ponds can be represented with approximate footprints and simple status (active/inactive) where the farmer knows it.
+   - Icon size is purely visual and must not be confused with real-world dimensions.
+   - Keep isometric as the default view. Satellite/hybrid may be optional enhancements, never a prerequisite for registration.
 
-2. **Structured preliminary farm record**
-   - Convert the conversation into structured fields.
-   - Preserve provenance and confidence states: unknown, estimated, farmer-reported, specialist-confirmed, measured, and derived.
-   - Do not silently promote unverified values to confirmed facts.
+4. **Keep the data honest**
+   - Store provenance/precision such as farmer-reported, approximate, GPS-derived, measured, or specialist-confirmed when supported.
+   - Never turn an estimate into a measured value just because the farmer saved or reviewed it.
+   - Do not calculate area, depth, capacity, or irrigation connectivity unless the underlying data supports it.
+   - Show a friendly label such as «تقریبی» rather than warnings or blocking validation.
 
-3. **Prepare the map toolkit**
-   - Select relevant stickers/tools from a reusable library based on the preliminary record.
-   - Every sticker is a visual control linked to a persistent asset/feature ID, not the data record itself.
-   - Allow the farmer to adjust the visual icon size without changing the underlying coordinates or dimensions.
+5. **Deliver value early**
+   - Show the saved map/profile in the farmer dashboard.
+   - Let the farmer edit or add details later without losing existing information.
+   - The map must remain farm-scoped; switching farms must not mix their records.
+   - Recommendations and task markers may target a whole farm or a known field. Do not imply tree-level precision.
 
-4. **Farm and field boundaries**
-   - Draw or capture the farm/field boundaries using a supported map/GPS workflow.
-   - Calculate area only from valid geometry and a known spatial reference.
-   - Show the calculated area and obtain farmer confirmation before placing farm assets.
-   - Preserve unconfirmed geometry as unconfirmed; do not present it as an approved boundary.
+## Explicitly out of Phase One
 
-5. **Infrastructure before trees**
-   - Surface assets (ponds, reservoirs with a footprint, greenhouses, buildings, etc.) use polygons.
-   - Linear assets (roads, drains, canals, pipes) use lines.
-   - Point assets (wells, pumps, valves, sensors, and point-like tanks) use points.
-   - House, warehouse, livestock area, and access road tools are available from the primary map without a separate questionnaire.
-   - In Phase One, approximate placement is acceptable when explicitly labelled approximate.
+These are not acceptance requirements for the first release and must not be added as mandatory steps:
 
-6. **Irrigation network**
-   - Capture irrigation type, source, conveyance route, pumps, valves, control zones, and their explicit relationships to fields/trees.
-   - Do not infer a connection merely because two assets are geographically close.
-   - Keep physical network records distinct from irrigation-event history.
+- Individual registration, coordinates, identity, or lifecycle history for every tree.
+- Survey-grade farm/field boundaries or mandatory boundary confirmation.
+- Exact tree spacing, row-by-row counts, or per-tree yield/health records.
+- Exact pond dimensions, depth, volume, or calculated capacity.
+- Detailed irrigation network topology, valve-to-tree relationships, or inferred connections.
+- Mandatory satellite imagery, hybrid layers, GPS accuracy thresholds, or survey knowledge.
+- A final all-layers-complete confirmation gate before the farmer can use the dashboard.
 
-7. **Trees**
-   - Support individual placement and practical bulk/row registration.
-   - Capture species, variety, age/year planted, and optional yield/health details.
-   - Assign a stable identity to each tree for its individual history.
-   - Preserve lifecycle states such as living, dead, removed, and unknown. Do not erase a dead/removed tree's history; a replacement tree receives a new identity linked to the previous one where appropriate.
+## Phase Two — precision and operational digital twin
 
-8. **Other crops and companion planting**
-   - Register cover crops, vegetables, cereals, legumes, forage, and other crops.
-   - Reuse crop-cycle records with roles such as main crop, intercrop, forage, cover crop, and other.
-   - Link a crop to a field/row/zone only when that relationship is known.
+Phase Two may introduce these advanced capabilities when the farmer or specialist has a real reason to use them:
 
-9. **Review and confirmation**
-   - Show a consolidated preview of boundaries/fields, infrastructure, irrigation network/zones, trees and their histories, and other crops.
-   - Make each layer editable and clearly mark approximate, unknown, or unconfirmed geometry.
-   - Provide a final farmer action: “نقشه مزرعه من تأیید می‌شود”.
-   - Store who confirmed, when, and which map version was confirmed.
-   - Farmer confirmation must not overwrite the underlying provenance or imply specialist measurement.
+- Individual tree identity, position, species/variety, age, health, yield, lifecycle and history.
+- Bulk/row tree registration and links between replacement trees and historical records.
+- More precise boundaries, measurements, GPS/satellite-assisted geometry and revision history.
+- Detailed pond/reservoir geometry, dimensions, depth and capacity with provenance.
+- Irrigation network topology and explicit relationships among sources, pumps, valves, lines, zones, fields and trees.
+- Specialist-confirmed measurements and detailed asset-level task targeting.
+- Advanced satellite/hybrid map modes and analysis layers.
 
-10. **Dashboard handoff**
-    - After final confirmation, show the completed farm map in the primary farmer dashboard immediately below the welcome area.
-    - The map is the primary farm-management workspace, not a small secondary card.
-    - Keep isometric as the default view, with satellite and hybrid modes available.
-    - Selecting a tree or infrastructure asset opens its corresponding record.
-    - Farm switching must preserve strict per-farm separation.
+Phase Two capabilities must be introduced progressively and optionally. They must not make the Phase One experience heavier retroactively.
 
-## Visual estimation and scale rules
+## Interaction rules
 
-- Prefer a reliable georeferenced satellite image, GPS, or confirmed boundary as the metric reference.
-- A farmer may optionally use a locally known road width/road reserve as a visual reference, but road widths vary and this is not a reliable universal scale.
-- Visual shape and aspect-ratio adjustment is a third-level reference.
-- If no reliable scale exists, store a visual footprint without fabricating metric area or volume.
-- Separate icon display size from asset footprint geometry.
-- For ponds, ask the farmer for depth when known; retain its source and approximate/confirmed status.
-- Estimate surface area only when a valid spatial scale exists. Estimate capacity only when both area and depth support it, and label the result approximate with the calculation method/provenance. Unknown depth means unknown capacity.
-- If a specialist or survey later supplies measured dimensions, make that the active value while retaining the earlier estimate in history.
+- One simple question at a time; use farmer vocabulary.
+- Offer sensible defaults only when they are clearly labelled as suggestions.
+- «نمی‌دانم»، «بعداً تکمیل می‌کنم» and skip paths are valid.
+- Save progress incrementally where possible.
+- Never present missing information as farmer failure.
+- The farmer's map is an editable working representation, not a legal survey or inspection record.
 
-## Pond and open-reservoir requirements
+## Phase One acceptance criteria
 
-- Support multiple independent ponds/reservoirs in one farm.
-- Each has its own stable ID, geometry, purpose, construction type, water source, status, notes, optional depth/capacity, provenance, and history.
-- Status options include active, inactive, retired, and removed. Inactive/retired/removed assets remain in the farm record and history.
-- Explicitly record connections to sources, pumps, valves, pipelines, and irrigation zones; never infer these from proximity.
-- Pond registration and visualization must ultimately be integrated into the primary farm map experience. A separate pond map is not the final Phase One UX.
+1. A farmer can save a useful partial farm profile without exact measurements or individual tree entry.
+2. Crop type, variety, approximate age/count, irrigation method/source and optional companion crops can be recorded in simple terms.
+3. An approximate map can represent the farm and key visible features without claiming survey precision.
+4. Multiple ponds/features can be shown approximately where supported by existing data structures.
+5. The map and profile are isolated by farm and remain editable.
+6. Unknown or skipped fields do not block saving.
+7. Task/recommendation markers only claim the precision supported by their farm/field association.
+8. The dashboard can show the saved farm map/profile without a final all-layers-complete gate.
 
-## Final dashboard acceptance checks
+## Engineering guardrails
 
-- The map appears immediately below the farmer welcome area after farmer confirmation.
-- Isometric, satellite, and hybrid modes work on supported devices; imagery failure has a clear fallback.
-- Confirmed boundaries, assets, routes, ponds, trees, and crop layers render from the correct farm records.
-- Approximate and unconfirmed items are visually distinguishable and retain provenance.
-- Selecting a map item opens the matching record.
-- A farmer can return to edit the map without losing its previous confirmed version/history.
-- Mobile touch interactions, undo/cancel, and accessible labels are usable.
-- Loading, empty, permission, and save-error states are handled without silently dropping farmer input.
-
-## Definition of done
-
-Phase One is not considered complete based on a visual mockup, a successful commit, or a successful build alone. Completion requires:
-
-1. All workflow steps above implemented in the primary map experience.
-2. Database/RLS and same-farm ownership boundaries verified.
-3. End-to-end tests for the full registration → review → farmer confirmation → dashboard flow.
-4. Tests for multiple farms, multiple ponds, lifecycle/history, approximate geometry, and missing scale/depth.
-5. Mobile and desktop visual/interaction checks.
-6. A successful build and preview verification.
-7. A documented review of unresolved limitations.
-
-Merge and Production deployment remain separate approval steps.
+- Preserve existing production capabilities that already work; do not replace the current dashboard/map wholesale with an older branch implementation.
+- Reuse existing tables and policies where possible; do not introduce parallel registries for the same concept.
+- Before adding or changing database columns, migrations, RLS, storage policies or RPCs, review dependencies and authorization boundaries.
+- Do not apply migrations to the live database as part of this scope review.
+- Keep the main branch and production domain untouched until the revised implementation is reviewed, built, and separately approved.
+- A build/preview is required before claiming implementation is complete; a deployment quota or missing preview must be reported honestly.
