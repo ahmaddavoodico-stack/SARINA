@@ -23,6 +23,15 @@ alter table public.marketplace_conversations enable row level security;
 alter table public.marketplace_messages enable row level security;
 grant select on public.marketplace_conversations to authenticated;
 grant select on public.marketplace_messages to authenticated;
+revoke all on public.marketplace_conversations, public.marketplace_messages from anon;
+DO $publication$
+begin
+  if exists (select 1 from pg_publication where pubname = 'supabase_realtime')
+     and not exists (select 1 from pg_publication_tables where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'marketplace_messages') then
+    alter publication supabase_realtime add table public.marketplace_messages;
+  end if;
+end;
+$publication$;
 drop policy if exists marketplace_conversations_participant_read on public.marketplace_conversations;
 create policy marketplace_conversations_participant_read on public.marketplace_conversations for select to authenticated
 using (buyer_user_id = (select public.current_sarina_user_id()) or private.marketplace_seller_is_owner(seller_id));
