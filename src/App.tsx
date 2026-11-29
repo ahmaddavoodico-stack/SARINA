@@ -144,7 +144,7 @@ function HomePage({session,go}:{session:Session;sarinaUserId:string|null;request
  const first=session.user.user_metadata?.full_name?.split(" ")[0]||"کشاورز عزیز";
  return <section className="farmer-home farmer-home-map-first" dir="rtl">
   <div className="welcome-row"><div><span className="eyebrow">امروز، فرصتی تازه برای رشد</span><h1>سلام {first}، خوش آمدید 🌱</h1><p>مزرعه‌ات را ببین، برنامه‌ات را دنبال کن و هر زمان خواستی با سارینا گفتگو کن.</p></div></div>
-  <FarmerMapFirstHome session={session} onOpenFarms={()=>go("farms")}/>
+  <FarmerMapFirstHome session={session} onOpenFarms={()=>go("farms")} onNavigate={go}/>
     {/* The single global SARINA chat launcher is mounted by App below. */}
  </section>;
 }
