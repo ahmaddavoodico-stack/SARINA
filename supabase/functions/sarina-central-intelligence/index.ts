@@ -195,8 +195,8 @@ Deno.serve(async (req: Request) => {
     return reply(422, { ok: false, code: "FARM_CONTEXT_VALIDATION_FAILED", issues: contextIssues });
   }
 
-  if (Deno.env.get("SCI_DURABLE_TASKS_ENABLED") !== "true") {
-    // This endpoint remains simulation-only: it does not call a real agent,
+  if (requestBody.mode === "dry_run") {
+    // This explicit dry-run mode does not call a real agent,
     // model, provider, durable queue, or domain operation. Human-review routes
     // are held; other routes receive only a synthetic result.
     const requestId = crypto.randomUUID();
@@ -239,6 +239,23 @@ Deno.serve(async (req: Request) => {
       model_invoked: false,
       provider_selected: false,
       physical_action_authorized: false,
+    });
+  }
+
+  if (Deno.env.get("SCI_DURABLE_TASKS_ENABLED") !== "true") {
+    // Never substitute a synthetic result for a real request. If durable
+    // dispatch is disabled, leave the validated request pending and explicit.
+    return reply(202, {
+      ok: true,
+      request_id: crypto.randomUUID(),
+      status: "context_validated_pending_signed_dispatch",
+      execution_mode: "not_dispatched",
+      persistence: "not_started",
+      farm_access: "verified_under_caller_jwt_and_rls",
+      model_invoked: false,
+      provider_selected: false,
+      physical_action_authorized: false,
+      dispatch_authorized: false,
     });
   }
 

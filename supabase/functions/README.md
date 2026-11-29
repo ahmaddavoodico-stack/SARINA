@@ -14,3 +14,6 @@ All six observed functions were ACTIVE and had JWT verification enabled at snaps
 Do not commit .env files or secret values. Runtime secrets must be recreated through a secure secret manager on a target project. Before redeployment, inspect the function source, confirm all required environment variable names, and verify the function configuration against the current Supabase project.
 
 The live project may change after this snapshot. Refresh these sources before any production migration.
+
+
+- sarina-report-delivery (staged; authenticates recipients, checks current admin grants and region scope, audits each decision, and returns only authorized SCI report artifacts; requires migration 20261129180500_admin_report_access_grants.sql)

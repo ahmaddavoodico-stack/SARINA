@@ -1,7 +1,7 @@
 name: SCI contract tests
 on:
   pull_request:
-    branches: [main]
+    branches: [main, development]
     paths:
       - "supabase/functions/sarina-central-intelligence/**"
       - "supabase/functions/sai-evidence-assembler/**"
@@ -12,7 +12,7 @@ on:
       - "supabase/migrations/*siacp*"
       - ".github/workflows/sci-contract-tests.yml"
   push:
-    branches: [main, feature/local-ai-runtime-evaluation, feature/sci-task-orchestrator-v1, feature/sci-task-lifecycle-v1]
+    branches: [main, development, feature/local-ai-runtime-evaluation, feature/sci-task-orchestrator-v1, feature/sci-task-lifecycle-v1]
     paths:
       - "supabase/functions/sarina-central-intelligence/**"
       - "supabase/functions/sai-evidence-assembler/**"
@@ -33,7 +33,7 @@ jobs:
         with:
           deno-version: v2.x
       - name: Type-check SCI and specialist preparation Edge Functions
-        run: deno check supabase/functions/sarina-central-intelligence/_shared/sci-contract.ts supabase/functions/sarina-central-intelligence/_shared/siacp-security.ts supabase/functions/sarina-central-intelligence/_shared/provider-adapter.ts supabase/functions/sarina-central-intelligence/_shared/specialist-preparation.ts supabase/functions/sarina-central-intelligence/_shared/local-model-adapter.ts supabase/functions/sarina-central-intelligence/_shared/local-ai-routing.ts supabase/functions/sarina-central-intelligence/_shared/groq-provider-adapter.ts supabase/functions/sarina-central-intelligence/_shared/task-orchestrator.ts supabase/functions/sarina-central-intelligence/_shared/task-lifecycle.ts supabase/functions/sarina-central-intelligence/_shared/sci-dry-run.ts supabase/functions/sarina-central-intelligence/index.ts supabase/functions/sarina-admin-chat/_shared/admin-chat.ts supabase/functions/sarina-admin-chat/index.ts supabase/functions/specialist-case-preparation/index.ts
+        run: deno check supabase/functions/sarina-central-intelligence/_shared/sci-contract.ts supabase/functions/sarina-central-intelligence/_shared/role-needs-cycle.ts supabase/functions/sarina-central-intelligence/_shared/siacp-security.ts supabase/functions/sarina-central-intelligence/_shared/provider-adapter.ts supabase/functions/sarina-central-intelligence/_shared/specialist-preparation.ts supabase/functions/sarina-central-intelligence/_shared/local-model-adapter.ts supabase/functions/sarina-central-intelligence/_shared/local-ai-routing.ts supabase/functions/sarina-central-intelligence/_shared/groq-provider-adapter.ts supabase/functions/sarina-central-intelligence/_shared/task-orchestrator.ts supabase/functions/sarina-central-intelligence/_shared/task-lifecycle.ts supabase/functions/sarina-central-intelligence/_shared/sci-dry-run.ts supabase/functions/sarina-central-intelligence/index.ts supabase/functions/sarina-admin-chat/_shared/admin-chat.ts supabase/functions/sarina-admin-chat/index.ts supabase/functions/specialist-case-preparation/index.ts
       - name: Type-check SAI evidence contract and read-only assembler
         run: deno check src/lib/sai/evidence-contract.ts supabase/functions/sarina-central-intelligence/_shared/sai-evidence-contract_test.ts supabase/functions/sai-evidence-assembler/index.ts supabase/functions/sai-evidence-assembler/_shared/assembler.ts supabase/functions/sai-evidence-assembler/_shared/assembler_test.ts
       - name: Test SCI, SIACP and SAI contracts
