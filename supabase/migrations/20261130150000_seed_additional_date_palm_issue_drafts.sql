@@ -25,7 +25,7 @@ INSERT INTO public.sarina_agri_knowledge_versions
  management_prevention,management_cultural,management_biological,management_chemical,
  safety_and_regulatory_notes,yield_impact,confidence,evidence_grade,status)
 SELECT e.id,1,'fa',x.canonical_name,x.scientific_name,x.common_names,x.synonyms,x.summary,
- x.symptoms,x.differential_diagnosis,x.causes,'[]'::jsonb,x.diagnostics,
+ x.symptoms,x.differential_diagnosis,x.causes,x.favorable_conditions,x.diagnostics,
  x.prevention,'[]'::jsonb,'[]'::jsonb,'[]'::jsonb,x.safety_notes,x.yield_impact,0.500,'unknown','draft'
 FROM (VALUES
  ('bou_faroua_date_mite','کنه میوه خرما (بو فاروا)','Oligonychus afrasiaticus',
@@ -127,7 +127,7 @@ FROM (VALUES
   '[{"action":"مدیریت رطوبت و تهویه باغ در چارچوب توصیه منطقه‌ای"},{"action":"پرهیز از تنش آبی و آبیاری بیش از نیاز در مرحله حساس؛ تصمیم با داده خاک و هوا"}]'::jsonb,
   'این اختلال در منابع قدیمی برای Deglet Nour و Hayani حساس‌تر توصیف شده است؛ این موضوع را نباید به رقم برحی تعمیم داد.',
   '{"impact_level":"variable","yield_effect":"کاهش کیفیت و بازارپسندی میوه؛ میزان خسارت باید برای رقم و فصل محاسبه شود."}'::jsonb)
-) AS x(entry_slug,canonical_name,scientific_name,common_names,synonyms,summary,symptoms,differential_diagnosis,causes,diagnostics,prevention,safety_notes,yield_impact)
+) AS x(entry_slug,canonical_name,scientific_name,common_names,synonyms,summary,symptoms,differential_diagnosis,causes,favorable_conditions,diagnostics,prevention,safety_notes,yield_impact)
 JOIN public.sarina_agri_knowledge_entries e ON e.entry_slug=x.entry_slug
 ON CONFLICT (entry_id,version_no,language_code) DO NOTHING;
 
