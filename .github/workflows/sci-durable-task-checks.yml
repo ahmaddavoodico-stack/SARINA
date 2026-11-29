@@ -6,6 +6,7 @@ on:
       - main
     paths:
       - "supabase/functions/sarina-central-intelligence/**"
+      - "supabase/functions/sarina-report-delivery/**"
       - "supabase/functions/sarina-task-control/**"
       - "supabase/functions/sarina-agent-operations/**"
       - "supabase/functions/sarina-manus-mcp/**"
@@ -48,6 +49,7 @@ jobs:
         run: |
           deno check \
             supabase/functions/sarina-central-intelligence/index.ts \
+            supabase/functions/sarina-report-delivery/index.ts \
             supabase/functions/sarina-task-control/index.ts \
             supabase/functions/sarina-agent-operations/index.ts \
             supabase/functions/farm-historical-climate-context/index.ts \
