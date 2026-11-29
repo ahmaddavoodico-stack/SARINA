@@ -64,7 +64,7 @@ Reuse the existing farm productivity measurements and benchmark tables. Added cr
 - harvest loss rate;
 - water productivity (kg marketable yield per m³ applied).
 
-Per-tree and per-bunch measurements require an explicit measurement basis and sample size. Benchmark rows can record crop-age range, planting-density range, measurement basis, management intensity, harvest stage, and methodology.
+Per-tree and per-bunch measurements require an explicit measurement basis and sample size; aggregated samples of trees or bunches also require a recorded sampling method. Benchmark rows can record crop-age range, planting-density range, measurement basis, management intensity, harvest stage, and methodology.
 
 A reference must not be called an optimum solely because it is the highest reported value. Comparisons must match, or explicitly qualify, crop and variety, tree age, region, season, density, irrigation, soil, management, harvest stage, quality grade, measurement method, and sample size.
 
