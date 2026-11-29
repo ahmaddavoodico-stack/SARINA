@@ -22,3 +22,7 @@ export function directionForLocale(locale: string): "rtl" | "ltr" {
   const key = languageKeyFromLocale(locale);
   return key === "fa" || key === "ar" ? "rtl" : "ltr";
 }
+
+export function isSupportedSarinaLocale(locale: string): locale is SarinaLocale {
+  return Object.values(SARINA_LANGUAGE_REGISTRY).some(entry => entry.locale === locale);
+}
