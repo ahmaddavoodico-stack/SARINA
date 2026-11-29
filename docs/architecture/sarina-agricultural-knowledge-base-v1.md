@@ -106,7 +106,7 @@ Retrieval is evidence discovery, not an autonomous diagnosis or physical action.
 ## 8. Delivery sequence
 
 1. **Foundation:** schema, review gates, RLS, search RPC, date-palm taxonomy, tree-level productivity metrics. (Implemented in migration `20261130090000`.)
-2. **First content pack:** review and improve the twelve initial date-palm drafts, then add sourced nutrient disorders, additional pests/diseases, and look-alike symptoms; all remain draft until approval.
+2. **First content pack:** review and improve the twenty-one initial date-palm drafts, then add sourced nutrient disorders, additional pests/diseases, and look-alike symptoms; all remain draft until approval.
 3. **Performance reference pack:** gather official/university/regional data for date-palm yield by variety, tree age, region, density, irrigation, and harvest quality. Do not manufacture target numbers.
 4. **Knowledge curation workflow:** admin/specialist draft, source attachment, review, publication, expiry, and revision.
 5. **Farmer-facing integration:** use approved knowledge in farm-specific answers, with clear evidence, uncertainty, and specialist handoff.
