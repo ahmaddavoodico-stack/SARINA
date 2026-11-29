@@ -77,12 +77,10 @@ Deno.serve(async (req: Request) => {
     const { data: organization, error: organizationError } = await serviceClient
       .from("organizations").select("id,status,organization_type")
       .eq("id", report.recipient_entity_id).maybeSingle();
-    const expectedTypes = principalType === "company"
-      ? ["company", "supplier", "buyer"]
-      : ["company", "supplier", "buyer"];
+    const commercialTypes = ["company", "supplier", "buyer"];
     const typeMatches = principalType === "company"
-      ? expectedTypes.includes(organization?.organization_type ?? "")
-      : !expectedTypes.includes(organization?.organization_type ?? "");
+      ? commercialTypes.includes(organization?.organization_type ?? "")
+      : !commercialTypes.includes(organization?.organization_type ?? "");
     if (!organizationError && organization?.status === "verified" && typeMatches) {
       const { data: membership, error: membershipError } = await serviceClient
         .from("organization_members").select("organization_id")
@@ -158,7 +156,6 @@ Deno.serve(async (req: Request) => {
       kind: report.report_kind,
       region_id: report.region_id,
       generated_at: report.generated_at,
-      source_refs: report.source_refs,
       payload: report.payload,
     },
     delivery: "authorized_and_audited",
