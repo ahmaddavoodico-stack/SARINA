@@ -56,4 +56,4 @@ begin
     raise exception 'Browser roles must not directly read or write SCI report artifacts or delivery audit';
   end if;
 end;
-$;
+$$;
