@@ -68,6 +68,19 @@ Per-tree and per-bunch measurements require an explicit measurement basis and sa
 
 A reference must not be called an optimum solely because it is the highest reported value. Comparisons must match, or explicitly qualify, crop and variety, tree age, region, season, density, irrigation, soil, management, harvest stage, quality grade, measurement method, and sample size.
 
+### Initial Barhi draft references
+
+Eleven context-specific draft observations have been loaded into `farm_productivity_benchmarks`, all with `status='draft'` and hidden from authenticated farmer reads until verified and published:
+- 10-year-old tissue-culture Barhi at Al-Dawwar, Iraq: 47.10 kg/tree (2022) and 61.80 kg/tree (2023), under the reported 40 kg/tree sheep-manure treatment; 54 palms were used across the factorial experiment, but per-treatment sample size is not stated.
+- Humid coastal southern Iran: 58.4 kg/tree marketable yield for a reported pollen-source treatment, with 24.7% culled fruit (2009–2010).
+- Khuzestan/Ahwaz research-station report: 54.08 kg/tree for Barhee during the 1998–2003 cultivar trial; tree age and sample size are not stated.
+- Historical FAO varietal description: average 200 kg/palm and an upper value of 500 kg/palm in Israel; period, age, sample size, and management are unspecified, so this is a low-quality historical context only.
+- Southern Iraq preprint: annual mean yields of 89.674 and 97.6 kg/tree and water-productivity values of 0.57 and 0.63 kg/m³ for 2023 and 2024; peer-review status and full methods still require verification.
+- Newly established Barhee orchard at King Abdulaziz University: treatment yields of 12.4 and 16.5 kg/tree under 70% and 115% water regimes; age and sample size are not stated.
+
+These observations are intentionally not combined into one recommended yield. The differences are evidence that variety, tree age, orchard establishment, pollination, water regime, harvest stage, and management must be matched before a comparison is made. The first pilot's approximately 15-year-old Barhi palms cannot yet be assigned a single expected-yield target from these sources.
+
+
 For each orchard/field, SARINA should distinguish:
 1. observed farm performance;
 2. comparable regional reference range;
