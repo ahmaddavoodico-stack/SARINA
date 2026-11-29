@@ -84,3 +84,11 @@ Deno.test("recognizes FAO AGROVOC-aligned soil-water concepts in Arabic and Pers
     throw new Error("Expected editorial Persian equivalents to match");
   }
 });
+
+
+Deno.test("includes FAO-aligned semantic definitions in the language guide", () => {
+  const guide = buildSarinaLanguageGuide("توازن التربة والماء", "fa");
+  if (!guide.includes("ورودی‌های آب") || !guide.includes("rainfall and irrigation")) {
+    throw new Error("Expected the FAO-aligned concept definition in the language guide");
+  }
+});
