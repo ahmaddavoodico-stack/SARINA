@@ -85,6 +85,17 @@ if (!apply) {
   const client = createClient(url, serviceKey, {
     auth: { persistSession: false, autoRefreshToken: false },
   });
+  const { data: existing, error: lookupError } = await client
+    .from("sarina_agri_intercropping_relations")
+    .select("relation_slug,status")
+    .in("relation_slug", rows.map((row) => row.relation_slug));
+  if (lookupError) throw new Error("Existing relation status check failed: " + lookupError.message);
+  const protectedRows = (existing ?? []).filter((row) => row.status !== "draft");
+  if (protectedRows.length) {
+    throw new Error("Refusing to overwrite reviewed/non-draft relations: " +
+      protectedRows.map((row) => row.relation_slug + " (" + row.status + ")").join(", "));
+  }
+
   const { data, error } = await client
     .from("sarina_agri_intercropping_relations")
     .upsert(rows, { onConflict: "relation_slug" })
