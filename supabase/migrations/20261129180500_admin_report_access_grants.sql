@@ -109,11 +109,11 @@ begin
     raise exception 'Target user not found' using errcode = 'P0002';
   end if;
 
-  if p_principal_type not in ('organization','company','specialist') then
+  if p_principal_type is null or p_principal_type not in ('organization','company','specialist') then
     raise exception 'Unsupported report access principal type' using errcode = '22023';
   end if;
 
-  if p_access_level not in (
+  if p_access_level is null or p_access_level not in (
     'none','regional_summary','regional_operations','authorized_referrals',
     'demand_summary','regional_demand','assigned_cases',
     'regional_technical_summary','assigned_cases_and_regional_summary'
