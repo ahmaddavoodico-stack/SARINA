@@ -1,4 +1,4 @@
-# SARINA Language Dictionary — v1.4.0
+# SARINA Language Dictionary — v1.5.0
 
 ## Purpose
 The shared dictionary gives SARINA a consistent meaning layer for Persian (fa), Arabic (ar), Azerbaijani in Latin script (az), and English (en). It is used by:
@@ -37,7 +37,7 @@ Add entries to `SARINA_AGRICULTURAL_DICTIONARY` with:
 Do not add an uncertain local synonym as a canonical translation. Ask a bilingual agricultural reviewer to verify regional terms, especially dialect words. Increment `SARINA_DICTIONARY_VERSION` for material changes and add a test for every new matching behavior.
 
 ## Current coverage
-Version 1.4.0 contains 63 curated entries. It retains the original 51 scientific core concepts, adds five initial AGROVOC-aligned concepts, adds four FAO/FAO-IPPC terminology concepts, and includes three additional AGROVOC water/irrigation concepts. Conversational recognition covers four standard languages and starter regional phrases for:
+Version 1.5.0 contains 69 curated entries. It retains the original 51 scientific core concepts, adds five initial AGROVOC-aligned concepts, adds four FAO/FAO-IPPC terminology concepts, and includes three additional AGROVOC water/irrigation concepts. Conversational recognition covers four standard languages and starter regional phrases for:
 - Southern Iran / Khuzestan-style Persian: informal phrases for salinity, water remaining in the soil, ponding near trees, irrigation turns, yellowing leaves and drying palms.
 - Iraqi colloquial Arabic: everyday wording for salty water/soil, irrigation, tired date palms and yellowing leaves.
 - Conversational Azerbaijani: everyday phrases for salty soil/water, irrigation, yellowing and drying trees.
@@ -91,3 +91,17 @@ The Iraqi Arabic Dialect Corpus (factlogic, 2026) is a large general-domain dial
 The Lisan Iraqi corpus described by Birzeit University's Currasat project is a smaller morphologically annotated dialect resource reported under CC BY 4.0. It is useful for studying Iraqi word forms and spelling variation, but it is not agriculture-specific and cannot validate agricultural meanings by itself.
 The 2025 Central Euphrates irrigation vocabulary article remains a discovery lead only because its CC BY-NC-ND 4.0 license does not permit derivative adaptation. No terms from that article are copied into SARINA.
 Therefore, Iraqi southern agricultural synonyms remain separate from the FAO standard-term layer. New local forms will be added only after independent confirmation by a native speaker from the relevant area and an agricultural reviewer, with locality and provenance recorded. In particular, Basra, Maysan and Central Euphrates forms must not be treated as interchangeable without evidence.
+
+
+### Southern Iraqi agricultural and irrigation vocabulary — v1.5.0
+Six research-attested lexical entries were added from the south-Mesopotamian dialect literature discussed by Qasim Hassan (University of Basrah), which cites historical field documentation for Lower Euphrates and Hor al-Huwaiza communities and a VICAV south-Mesopotamian wordlist:
+- `batla` / `batlāt`: date-palm offshoot.
+- `kāra`: graft / grafting.
+- `fidān`: plough.
+- `mišrab`: shallow gutter.
+- `nāʕūr`: water wheel.
+- `bāryāw`: flood / flooding.
+
+Source: Qasim Hassan, “Reconsidering the Lexical Features of the south-Mesopotamian Dialects”, Folia Orientalia 56 (2019), DOI 10.24425/for.2019.130710; the article discusses the historical sources and the VICAV wordlist. These entries are marked `regional-literature` and `awaiting-local-validation`; they are NOT asserted as current, exclusive Basra or Maysan vocabulary. The paper itself notes that some lexical items have wider Iraqi distribution and that the southern Gulf-coast extent needs further study. Arabic-script spellings and current pronunciation are deliberately not treated as confirmed. Do not promote these terms to locally validated status without independent confirmation from speakers in Basra and Maysan and an agricultural reviewer.
+
+The term `bāryāw` is mapped to a general flooding event, not to intentional flood irrigation. This distinction prevents a dialect match from confusing a hazard/event with an irrigation method.
