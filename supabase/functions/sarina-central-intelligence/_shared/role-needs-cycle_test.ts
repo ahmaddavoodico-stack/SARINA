@@ -1,5 +1,5 @@
 import {
-  buildRoleScopedReport, canDispatchReferral, canDeliverNeedReport, compareNeedWithActionOutcome,
+  buildRoleScopedReport, canDispatchReferral, canDeliverNeedReport, canDeliverAuthorizedOrganizationReferral, compareNeedWithActionOutcome,
   type NeedAssessment, type NeedEvidence,
 } from "./role-needs-cycle.ts";
 
@@ -81,4 +81,19 @@ Deno.test("assigned case reports require formal referral, recipient assignment a
   if (canDeliverNeedReport(grant, { ...base, consentGranted: false })) throw new Error("case report delivered without consent");
   if (canDeliverNeedReport(grant, { ...base, isAssignedToRecipient: false })) throw new Error("case report delivered to unassigned specialist");
   if (canDeliverNeedReport(grant, { ...base, formallyReferred: false })) throw new Error("case report delivered without formal referral");
+});
+
+Deno.test("organization referral reports require a real matching service request and explicit farmer sharing consent", () => {
+  const valid = {
+    referralId: "request-1", requestId: "request-1",
+    requestOrganizationId: "org-1", recipientOrganizationId: "org-1",
+    requestStatus: "accepted", farmerConsentAt: "2026-11-29T11:00:00Z",
+    consentScope: { share_with_organization: true },
+  };
+  if (!canDeliverAuthorizedOrganizationReferral(valid)) throw new Error("valid consented organization referral was blocked");
+  if (canDeliverAuthorizedOrganizationReferral({ ...valid, requestId: null })) throw new Error("nonexistent referral was accepted");
+  if (canDeliverAuthorizedOrganizationReferral({ ...valid, requestOrganizationId: "org-2" })) throw new Error("referral was delivered to another organization");
+  if (canDeliverAuthorizedOrganizationReferral({ ...valid, farmerConsentAt: null })) throw new Error("referral was delivered without recorded consent");
+  if (canDeliverAuthorizedOrganizationReferral({ ...valid, consentScope: { farm_context: true } })) throw new Error("general context consent was mistaken for organization-sharing consent");
+  if (canDeliverAuthorizedOrganizationReferral({ ...valid, requestStatus: "withdrawn" })) throw new Error("withdrawn referral was accepted");
 });
