@@ -1,38 +1,46 @@
-# Farmer task markers: directional guidance and spoken instructions
+# Farmer task execution: field-level guidance and spoken instructions
 
-## Product behavior
+## Architecture
 
-The farmer's 3D isometric farm map remains the primary surface. A task should be discovered at the place it applies, not only in a separate task list.
+SCI (SARINA Agricultural Intelligence) is the decision and routing intelligence used by SARINA's existing central command. The central command remains the single coordinator for real requests, permissions, context assembly, and dispatch. SCI is not a second orchestrator.
 
-- A recommendation with a confirmed `field_id` receives a colored task marker on that field.
-- A directional connector points from the marker toward the target field's map anchor. It is a field-level pointer only; it must not imply a specific tree, valve, or equipment target unless that asset has its own confirmed geometry and target relationship.
-- Farm-wide recommendations remain farm-wide and do not receive a fabricated field arrow.
-- Marker colors retain the agreed priority semantics: green = normal, yellow = important, orange = urgent or overdue. Completion state is shown separately in the marker glyph.
-- Selecting a marker opens the matching task detail with its instruction, priority, dates, execution note, and start/complete/request-review actions.
-- The instruction can be read aloud through the device/browser Persian speech engine. The control toggles play/stop and cleans up speech when the task panel unmounts.
+A verified specialist contributes professional recommendations. The execution cycle turns an approved recommendation into a farmer-facing action and returns the farmer's progress and outcome to the specialist and the central intelligence loop.
 
-## Audio behavior and limitation
+## Recommendation scope
 
-The current first implementation uses the browser's `SpeechSynthesis` API, requests `fa-IR`, and prefers an installed Persian voice when available. Actual voice availability, gender, pronunciation, and audio quality depend on the device/browser. This is a functional fallback, not yet the final branded SARINA voice. A later branded-voice rollout should use an approved SARINA audio/TTS provider and persisted audio assets or a secured server-side speech endpoint; no API key belongs in the client.
+- A specialist may select one real field from the farm, or choose farm-wide scope.
+- The selected field_id must belong to the same farm_id as the recommendation and its case.
+- The recommendation is not required to identify individual trees. A field-level anchor is sufficient for Phase One.
+- Farm-wide recommendations stay farm-wide and must not receive a fabricated field marker.
+- Asset-level targeting is deferred until an explicit target-asset relationship exists.
 
-## Visual design
+## Farmer execution cycle
 
-- Keep the map visually dominant and uncluttered.
-- Use a compact colored marker and a thin directional line with arrowhead; avoid permanent text labels for every task.
-- Open task detail only after marker selection.
-- Keep audio playback as one compact action inside the selected task detail.
-- Preserve keyboard focus indication and accessible labels.
+1. A verified assigned specialist approves and publishes the recommendation.
+2. The recommendation is linked to the canonical farm improvement plan/action; do not create a second independent task record.
+3. The farmer sees the action in the task panel and, when field-scoped, at the matching field on the digital map.
+4. The farmer can start the work, report progress, mark it complete, or request specialist review.
+5. Status and farmer notes synchronize to the specialist follow-up view and notifications.
+6. The specialist reviews the reported result and may request more information or provide a follow-up recommendation.
 
-## Current implementation scope
+## Map behavior
 
-The directional connector currently points to the center anchor of the associated field because the task model supports field-level or farm-level scope. It does not claim tree-level precision. Tree/equipment targeting requires a future explicit target-asset relation and confirmed asset geometry.
+- The field marker uses the actual field geometry/anchor already stored by the farm map.
+- Directional connectors indicate the field only; they must not imply an exact tree, valve, or equipment target.
+- Priority colors: green = normal, yellow = important, orange = urgent/overdue. Completion/review status is conveyed separately.
+- The map remains the primary visual workspace; the task detail opens only after the farmer selects the marker or task.
+- Keep the map readable and usable on small screens.
+
+## Audio behavior
+
+The current implementation uses the browser's Persian SpeechSynthesis capability as a device-dependent fallback. Voice availability and quality vary by device/browser; it is not the final branded SARINA voice. Any future branded TTS service must be approved, secured server-side, and must not expose provider keys in the client.
 
 ## Release gates
 
 Do not merge this stacked feature branch until:
-1. The complete branch has a successful application build and relevant automated checks.
-2. The SQL migration is reviewed against the live schema and existing trigger/function definitions, then applied through the approved migration process.
-3. Farmer + assigned verified specialist end-to-end tests pass, including task status synchronization and notification delivery.
-4. Preview behavior is visually checked on mobile and desktop.
+1. The application build and relevant automated checks pass.
+2. The migration is reviewed against the live schema, existing triggers/functions, RLS, constraints, and ownership rules.
+3. Specialist-to-farmer end-to-end tests pass, including status synchronization, notifications, and field/farm-wide scope.
+4. Mobile and desktop preview behavior is verified.
 
-Merging to `main` and deploying to Production are separate approvals.
+Merging to main and deploying to Production are separate approvals.
