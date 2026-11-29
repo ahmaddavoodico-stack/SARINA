@@ -2,6 +2,7 @@ import {useCallback,useEffect,useMemo,useState} from "react";
 import {Activity,AlertCircle,CalendarDays,CheckCircle2,ClipboardList,Clock3,Leaf,RefreshCw,Sprout,TrendingUp} from "lucide-react";
 import type {Session} from "@supabase/supabase-js";
 import {supabase} from "./lib/supabase";
+import {SpecialistFarmMapView} from "./components/FarmerMapFirstHome";
 
 type SupervisedFarm={
  service_contract_id:string;farm_id:string;farmer_user_id:string;farm_name:string;
@@ -112,6 +113,7 @@ export default function SpecialistWorkspace({session}:{session:Session}){
      </button>)}
     </div>
 
+    <SpecialistFarmMapView farmId={activeFarmId}/>
     {activeFarm&&<div className="specialist-detail-grid">
      <article className="specialist-panel">
       <div className="specialist-panel-head"><div><span className="eyebrow">پرونده مزرعه</span><h2>{activeFarm.farm_name}</h2></div><span className="specialist-panel-icon"><ClipboardList size={18}/></span></div>
