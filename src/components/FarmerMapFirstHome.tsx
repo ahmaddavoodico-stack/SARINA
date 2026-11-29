@@ -148,3 +148,47 @@ export default function FarmerMapFirstHome({session,onOpenFarms}:{session:Sessio
   </article>}
  </section>;
 }
+
+// Read-only map for a specialist. Data is fetched through the signed-in user's
+// existing RLS permissions; farmId must come from the supervised-farm view.
+export function SpecialistFarmMapView({farmId}:{farmId:string}){
+ const [farm,setFarm]=useState<Farm|null>(null),[fields,setFields]=useState<Field[]>([]);
+ const [recommendations,setRecommendations]=useState<Recommendation[]>([]),[aiRecommendations,setAiRecommendations]=useState<AIRecommendation[]>([]);
+ const [crops,setCrops]=useState<CropCycle[]>([]),[irrigation,setIrrigation]=useState<IrrigationEvent[]>([]),[assets,setAssets]=useState<FarmAsset[]>([]);
+ const [selection,setSelection]=useState<MapSelection|null>(null),[loading,setLoading]=useState(true),[error,setError]=useState("");
+ useEffect(()=>{
+  let active=true;
+  async function load(){
+   if(!db||!farmId){setLoading(false);return;}
+   setLoading(true);setError("");setSelection(null);
+   try{
+    const fr=await db.from("farms").select("id,farm_name,total_area,area_unit,water_structures,irrigation_systems").eq("id",farmId).maybeSingle();
+    if(fr.error)throw fr.error;
+    if(!fr.data)throw new Error("این مزرعه در محدوده دسترسی مجاز شما قرار ندارد.");
+    const [fieldResult,recResult,aiResult,cropResult,waterResult,assetResult]=await Promise.all([
+     db.from("farm_fields").select("id,farm_id,field_name,area,area_unit,boundary").eq("farm_id",farmId).limit(500),
+     db.from("expert_recommendation_actions").select("id,request_id,farm_id,title,instructions,priority,starts_on,due_on,status,farmer_note").eq("farm_id",farmId).in("status",["approved","in_progress","completed","needs_review"]).limit(200),
+     db.from("farm_recommendations").select("id,farm_id,field_id,title,recommendation_text,recommendation_type,confidence_level,risk_level,status,valid_until,requires_expert_review").eq("farm_id",farmId).eq("requires_expert_review",false).in("status",["suggested","accepted","in_progress"]).limit(200),
+     db.from("crop_cycles").select("id,farm_id,field_id,crop_label,variety_label,crop_role,tree_age_years,status").eq("farm_id",farmId).in("status",["active","planned"]).limit(300),
+     db.from("irrigation_events").select("id,farm_id,field_id,irrigation_method,water_source,started_at,notes").eq("farm_id",farmId).order("started_at",{ascending:false}).limit(200),
+     db.from("farm_assets").select("id,farm_id,field_id,asset_type,asset_name,location,location_source,position_accuracy_m,is_location_confirmed,status,notes").eq("farm_id",farmId).eq("status","active").limit(500)
+    ]);
+    if(fieldResult.error)throw fieldResult.error;
+    if(recResult.error)throw recResult.error;
+    if(!active)return;
+    setFarm(fr.data as Farm);setFields((fieldResult.data??[]) as Field[]);setRecommendations((recResult.data??[]) as Recommendation[]);
+    setAiRecommendations(aiResult.error?[]:(aiResult.data??[]) as AIRecommendation[]);setCrops(cropResult.error?[]:(cropResult.data??[]) as CropCycle[]);
+    setIrrigation(waterResult.error?[]:(waterResult.data??[]) as IrrigationEvent[]);setAssets(assetResult.error?[]:(assetResult.data??[]) as FarmAsset[]);
+   }catch(e){if(active)setError(e instanceof Error?e.message:"دریافت نقشه مزرعه انجام نشد.");}
+   finally{if(active)setLoading(false);}
+  }
+  void load();return()=>{active=false;};
+ },[farmId]);
+ return <section className="specialist-panel" dir="rtl">
+  <div className="specialist-panel-head"><div><span className="eyebrow">نقشه واقعی مزرعه</span><h2>{farm?.farm_name||"نمای مزرعه تحت نظارت"}</h2></div><span className="specialist-panel-icon"><MapPin size={18}/></span></div>
+  {loading?<div className="specialist-chart-empty">در حال دریافت نقشه و لایه‌های ثبت‌شده مزرعه…</div>:error?<div className="notice warning" role="alert">{error}</div>:<>
+   <IsoFarmMap fields={fields} crops={crops} irrigation={irrigation} recommendations={recommendations} aiRecommendations={aiRecommendations} assets={assets} selection={selection} onSelect={setSelection} placing={false} onPlacePoint={()=>{}}/>
+   <p className="specialist-source-note">این نمای فقط‌خواندنی از همان مرز قطعات، کشت‌ها، دارایی‌های تأییدشده و اقدامات مجاز پرونده مزرعه استفاده می‌کند. ویرایش نقشه و ثبت موقعیت فقط از کارتابل کشاورز انجام می‌شود.</p>
+  </>}
+ </section>;
+}
