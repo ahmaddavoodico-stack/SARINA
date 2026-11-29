@@ -1604,6 +1604,14 @@
 .myfarm-count{font-size:10px;color:#71877a;background:#eef5ed;border-radius:20px;padding:7px 11px}
 .myfarm-card{background:#fff;border:1px solid #e1eae1;border-radius:20px;padding:14px;box-shadow:0 10px 30px #183d2a08;min-width:0}
 .myfarm-card-top{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:12px}
+.myfarm-map-tools{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:11px 0 14px}
+.myfarm-map-tools button{min-width:0;display:flex;align-items:center;gap:9px;text-align:right;padding:10px 11px;border:1px solid #e1eae0;border-radius:12px;background:#fbfdf9;color:#39714e;font:inherit;cursor:pointer}
+.myfarm-map-tools button>svg{flex:0 0 auto}
+.myfarm-map-tools button>span{min-width:0;display:grid;gap:3px}
+.myfarm-map-tools b{font-size:10px;color:#315b40}
+.myfarm-map-tools small{font-size:8px;line-height:1.7;color:#839286;font-weight:400}
+.myfarm-map-tools button:active{background:#eef6ed}
+@media(max-width:520px){.myfarm-map-tools{grid-template-columns:1fr;gap:6px}.myfarm-map-tools button{padding:9px 10px}.myfarm-map-tools small{font-size:9px}}
 .myfarm-card-top b,.myfarm-card-top span{display:block}
 .myfarm-card-top b{font-size:14px;color:#214638}
 .myfarm-card-top span{font-size:10px;color:#8a9a90;margin-top:4px}
