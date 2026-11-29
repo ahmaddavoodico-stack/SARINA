@@ -6,7 +6,7 @@ import {
   type AgriKnowledgeRpcClient,
 } from "./agri-knowledge-retrieval.ts";
 
-const candidate = {
+const candidate: AgriKnowledgeCandidate = {
   entry_id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
   version_id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
   topic_slug: "date_palm.pests",
