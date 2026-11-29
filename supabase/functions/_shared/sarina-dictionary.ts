@@ -159,7 +159,7 @@ export function buildSarinaLanguageGuide(text: string, preferred: SarinaDictiona
   };
   const matched = matchSarinaDictionaryTerms(text).slice(0, 18);
   const glossary = matched.length
-    ? matched.map((entry) => `- ${entry.id} [${entry.category}]: fa=${entry.fa}; ar=${entry.ar}; az=${entry.az}; en=${entry.en}${entry.definition ? `; meaning=${entry.definition[preferred] ?? entry.definition.en ?? ""}` : ""}`).join("\n")
+    ? matched.map((entry) => `- ${entry.id} [${entry.category}]: fa=${entry.fa}; ar=${entry.ar}; az=${entry.az}; en=${entry.en}${entry.definition ? `; meaning_fa=${entry.definition.fa ?? ""}; meaning_en=${entry.definition.en ?? ""}` : ""}`).join("\n")
     : "No exact glossary term matched. Preserve the user's wording and ask a clarifying question when a technical term is ambiguous.";
   return [
     "SARINA LANGUAGE AND DICTIONARY RULES:",
