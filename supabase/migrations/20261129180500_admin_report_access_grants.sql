@@ -217,6 +217,8 @@ begin
     for update;
   end if;
 
+  v_before := coalesce(v_before, '{}'::jsonb);
+
   if p_principal_type = 'specialist' then
     insert into public.sarina_report_access_grants(
       principal_type,principal_user_id,organization_id,expert_profile_id,access_level,
