@@ -122,11 +122,19 @@ export async function retrievePublishedIntercroppingAssessments(
 export function buildIntercroppingPromptContext(
   assessments: IntercroppingAssessment[],
   farmContextEvidence: string[] = [],
+  retrievalStatus: IntercroppingRetrievalResult["status"] = "no_match",
 ): string {
-  if (!assessments.length) return "";
   const farmEvidence = farmContextEvidence.length
-    ? "Farm context and provenance:\n" + farmContextEvidence.join("\n")
+    ? "Farm context and provenance:\\n" + farmContextEvidence.join("\\n")
     : "Farm context: missing; do not assume site suitability.";
+  if (!assessments.length) {
+    return [
+      farmEvidence,
+      "Published intercropping knowledge lookup: " + retrievalStatus,
+      "No applicable published relationship is available. Do not invent compatibility, planting distances, yields, irrigation quantities, fertilizer rates, or pest-control effects.",
+      "Offer only general low-risk information, identify missing measurements, and explain that a specific planting decision requires locally reviewed evidence.",
+    ].join("\\n\\n").slice(0, 3000);
+  }
   return [
     farmEvidence,
     ...assessments.slice(0, 5).map((item) => [
@@ -138,6 +146,6 @@ export function buildIntercroppingPromptContext(
       "Conditions to verify: " + (item.conditionsToVerify.join(" | ") || "none"),
       "Evidence: " + item.evidence.map((source) => source.title + " — " + source.source_url).join(" | "),
       "This is a screening result for qualified review, not an automatic planting prescription.",
-    ].join("\n")),
-  ].join("\n\n").slice(0, 6000);
+    ].join("\\n")),
+  ].join("\\n\\n").slice(0, 6000);
 }
