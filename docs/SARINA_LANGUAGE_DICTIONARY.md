@@ -146,3 +146,20 @@ The dictionary now guides not only what SARINA understands, but how it speaks. T
 - Iraqi Arabic Dialect Corpus v2: https://huggingface.co/datasets/factlogic/iraqi-arabic-dialect-corpus-v2
 - Mozilla Common Voice Azerbaijani CC0 dataset: https://mozilladatacollective.com/datasets/cmu6140zy00j5o107zqxbfriz
 
+## Conversational phrase bank — v1.0.0
+
+A separate phrase-pattern layer now lives at `supabase/functions/_shared/sarina-conversation-phrases.ts`. It is connected to both the central public conversation and farmer–specialist case chat. It does not replace the 69-entry agricultural dictionary.
+
+The first authored phrase set covers seven everyday conversational intents in Persian, Arabic, Azerbaijani (Latin script), and English:
+1. Open naturally.
+2. Acknowledge and reflect what the farmer said.
+3. Ask one focused clarification question.
+4. Explain a technical idea in plain language.
+5. Respond with measured empathy.
+6. Offer a practical next step.
+7. Summarize and keep the conversation open.
+
+These are independently authored examples, not copied from conversational corpora. The model is instructed to use them as rhythm and tone references, not fixed scripts. It must vary wording and avoid repetitive greetings or canned closings. The Arabic examples are Iraqi-leaning starter drafts and are explicitly not validated Basra/Maysan speech. Azerbaijani examples are broadly conversational standard language, not a claim about a specific regional dialect. Local speaker review is required before promoting a variant as regionally validated.
+
+The phrase bank is injected into both existing conversation system prompts. No new model, API, paid provider, database table, or separate orchestrator was added. The agricultural dictionary remains version 1.6.0; the conversational phrase bank is independently versioned 1.0.0. Three additional tests were written for the phrase bank; all tests still require execution in Deno before being marked as passing.
+\n
