@@ -46,6 +46,14 @@ BEGIN
   END IF;
 
   IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conrelid='public.farm_productivity_measurements'::regclass
+      AND conname='farm_productivity_measurements_sampling_method_check'
+  ) THEN
+    RAISE EXCEPTION 'Grouped per-tree/per-bunch samples must require a sampling method';
+  END IF;
+
+  IF NOT EXISTS (
     SELECT 1 FROM pg_trigger
     WHERE tgrelid='public.sarina_agri_knowledge_versions'::regclass
       AND tgname='sarina_agri_knowledge_publication_guard' AND NOT tgisinternal
