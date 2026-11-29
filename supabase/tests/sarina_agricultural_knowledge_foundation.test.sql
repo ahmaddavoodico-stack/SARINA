@@ -94,6 +94,13 @@ BEGIN
   END IF;
 
   IF NOT EXISTS (
+    SELECT 1 FROM public.sarina_agri_knowledge_entries
+    WHERE entry_slug='barhee_crown_bending_disorder' AND crop_code='date_palm' AND variety_code='barhi'
+  ) THEN
+    RAISE EXCEPTION 'Barhee-specific knowledge must not be treated as a universal date-palm entry';
+  END IF;
+
+  IF NOT EXISTS (
     SELECT 1 FROM public.farm_productivity_metric_definitions
     WHERE metric_code='yield_per_tree' AND default_unit='kg/tree/season'
   ) OR NOT EXISTS (
