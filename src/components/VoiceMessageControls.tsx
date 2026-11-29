@@ -31,7 +31,7 @@ export default function VoiceMessageControls({onTranscription,onVoiceMessage,tex
   const audioRef=useRef<HTMLAudioElement|null>(null);
   const audioUrlRef=useRef<string|null>(null);
 
-  useEffect(()=>()=>{streamRef.current?.getTracks().forEach(track=>track.stop());audioRef.current?.pause();if(audioUrlRef.current)URL.revokeObjectURL(audioUrlRef.current);},[]);
+  useEffect(()=>{const stop=()=>audioRef.current?.pause();window.addEventListener("sarina:stop-voice-playback",stop);return()=>{window.removeEventListener("sarina:stop-voice-playback",stop);streamRef.current?.getTracks().forEach(track=>track.stop());audioRef.current?.pause();if(audioUrlRef.current)URL.revokeObjectURL(audioUrlRef.current);};},[]);
 
   async function transcribe(blob:Blob){
     if(!apiBase)throw new Error("نشانی سرویس صوتی SARINA هنوز تنظیم نشده است.");
@@ -84,6 +84,8 @@ export default function VoiceMessageControls({onTranscription,onVoiceMessage,tex
     const text=textToSpeak?.trim();
     if(!text||!apiBase||disabled||processing||speaking)return;
     setNotice("");
+    document.querySelectorAll<HTMLAudioElement>(".sarina-chat-body audio").forEach(audio=>audio.pause());
+    window.dispatchEvent(new Event("sarina:stop-voice-playback"));
     setSpeaking(true);
     try{
       const token=await accessToken();
