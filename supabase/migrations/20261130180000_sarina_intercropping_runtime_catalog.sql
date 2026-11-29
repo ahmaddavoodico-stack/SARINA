@@ -19,6 +19,7 @@ CREATE TABLE IF NOT EXISTS public.sarina_agri_intercropping_relations (
     CHECK (review_state IN ('not_reviewed','pending','approved','rejected','expired')),
   approved_by uuid NULL REFERENCES public.users(id) ON DELETE RESTRICT,
   approved_at timestamptz NULL,
+  approval_role text NULL CHECK (approval_role IS NULL OR approval_role IN ('qualified_specialist','sarina_admin','official_reviewer')),
   published_at timestamptz NULL,
   valid_until date NULL,
   created_at timestamptz NOT NULL DEFAULT now(),
@@ -96,6 +97,7 @@ BEGIN
     IF NEW.review_state <> 'approved'
        OR NEW.approved_by IS NULL
        OR NEW.approved_at IS NULL
+       OR NEW.approval_role IS NULL
        OR NEW.published_at IS NULL THEN
       RAISE EXCEPTION 'Published intercropping relations require qualified review metadata'
         USING ERRCODE = '23514';
@@ -105,6 +107,7 @@ BEGIN
       WHERE r.relation_id = NEW.id
         AND r.action = 'approved'
         AND r.reviewer_user_id = NEW.approved_by
+        AND r.reviewer_role = NEW.approval_role
     ) THEN
       RAISE EXCEPTION 'Published intercropping relations require a matching append-only approval event'
         USING ERRCODE = '23514';
@@ -121,7 +124,7 @@ $$;
 REVOKE ALL ON FUNCTION public.guard_sarina_agri_intercropping_publication() FROM PUBLIC, anon, authenticated;
 DROP TRIGGER IF EXISTS sarina_agri_intercropping_publication_guard ON public.sarina_agri_intercropping_relations;
 CREATE TRIGGER sarina_agri_intercropping_publication_guard
-  BEFORE INSERT OR UPDATE OF status, review_state, approved_by, approved_at, published_at, relation_payload
+  BEFORE INSERT OR UPDATE OF status, review_state, approved_by, approved_at, approval_role, published_at, relation_payload
   ON public.sarina_agri_intercropping_relations
   FOR EACH ROW EXECUTE FUNCTION public.guard_sarina_agri_intercropping_publication();
 
