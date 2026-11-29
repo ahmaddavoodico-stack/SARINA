@@ -6,7 +6,7 @@ import {
 } from "./sarina-dictionary.ts";
 
 Deno.test("recognizes colloquial Persian salinity wording", () => {
-  const ids = matchSarinaDictionaryTerms("خاکم شوره و برگ نخل زرد شده").map((entry) => entry.id);
+  const ids = matchSarinaDictionaryTerms("خاکم شوره و برگ زرد نخل").map((entry) => entry.id);
   if (!ids.includes("salinity") || !ids.includes("date_palm") || !ids.includes("yellowing")) {
     throw new Error("Expected salinity, date palm and yellowing terms to match");
   }
@@ -35,7 +35,7 @@ Deno.test("expands non-Persian wording into stable SCI routing keywords", () => 
 
 Deno.test("detects clear language while respecting the preferred language for ambiguity", () => {
   if (detectSarinaMessageLanguage("برگ نخل زرد شده", "en") !== "fa") throw new Error("Persian not detected");
-  if (detectSarinaMessageLanguage("ملوحة التربة", "ar") !== "ar") throw new Error("Arabic preference not preserved");
+  if (detectSarinaMessageLanguage("الري بالتنقيط", "fa") !== "ar") throw new Error("Arabic preference not preserved");
   if (detectSarinaMessageLanguage("Torpağın şoranlığı", "fa") !== "az") throw new Error("Azerbaijani not detected");
   if (detectSarinaMessageLanguage("Hello, how is my farm?", "fa") !== "fa") throw new Error("Ambiguous English should not override preference");
 });
