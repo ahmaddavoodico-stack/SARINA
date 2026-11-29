@@ -1,9 +1,9 @@
 import {useEffect,useMemo,useRef,useState} from "react";
 import type {Session} from "@supabase/supabase-js";
-import {CalendarDays,ChevronLeft,ChevronRight,MapPin,Plus,Sprout,LocateFixed,Save,X,Pencil,Trash2} from "lucide-react";
+import {ChevronLeft,ChevronRight,MapPin,Plus,Sprout,LocateFixed,Save,X,Pencil,Trash2} from "lucide-react";
 import {supabase} from "../lib/supabase";
 
-type Farm={id:string;farm_name:string;total_area:number|null;area_unit:string;water_structures:any;irrigation_systems:any};
+type Farm={id:string;farm_name:string;total_area:number|null;area_unit:string;};
 type Field={id:string;farm_id:string;field_name:string;area:number|null;area_unit:string;boundary:any};
 type Recommendation={id:string;request_id:string;farm_id:string;title:string;instructions:string;priority:string;starts_on:string;due_on:string|null;status:string;farmer_note:string|null;field_id?:string|null};
 type AIRecommendation={id:string;farm_id:string;field_id:string|null;title:string;recommendation_text:string;recommendation_type:string;confidence_level:string|null;risk_level:string;status:string;valid_until:string|null;requires_expert_review:boolean};
@@ -57,7 +57,7 @@ export default function FarmerMapFirstHome({session,onOpenFarms}:{session:Sessio
  const[assets,setAssets]=useState<FarmAsset[]>([]),[assetTableReady,setAssetTableReady]=useState<boolean|null>(null),[assetBusy,setAssetBusy]=useState(false),[assetError,setAssetError]=useState(""),[assetFormOpen,setAssetFormOpen]=useState(false),[placingAsset,setPlacingAsset]=useState(false),[assetType,setAssetType]=useState<FarmAssetType>("tree"),[assetName,setAssetName]=useState(""),[assetFieldId,setAssetFieldId]=useState(""),[assetNotes,setAssetNotes]=useState(""),[assetPoint,setAssetPoint]=useState<AssetPoint|null>(null),[editingAsset,setEditingAsset]=useState<string|null>(null);
  const touchStart=useRef<number|null>(null);
  useEffect(()=>{let active=true;async function load(){if(!db){setLoading(false);return;}setLoading(true);setError("");try{
-  const fr=await db.from("farms").select("id,farm_name,total_area,area_unit,water_structures,irrigation_systems").order("created_at",{ascending:false}).limit(50);if(fr.error)throw fr.error;const rows=(fr.data??[]) as Farm[];if(!active)return;setFarms(rows);
+  const fr=await db.from("farms").select("id,farm_name,total_area,area_unit").order("created_at",{ascending:false}).limit(50);if(fr.error)throw fr.error;const rows=(fr.data??[]) as Farm[];if(!active)return;setFarms(rows);
   if(!rows.length){setFields([]);setRecommendations([]);setAiRecommendations([]);setCrops([]);setIrrigation([]);return;}
   const ids=rows.map(x=>x.id);
   const [fieldResult,recResult,aiResult,cropResult,waterResult]=await Promise.all([
