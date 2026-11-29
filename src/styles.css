@@ -2020,3 +2020,36 @@ button.green-credit-ribbon:active{background:#eaf4e7}
 
 .myfarm-route-tools select{min-width:135px;max-width:100%;border:1px solid #cfe0d2;border-radius:9px;padding:7px 9px;background:#fff;color:#286344;font:inherit;font-size:11px}
 @media(max-width:560px){.myfarm-route-tools select{flex:1 1 100%;width:100%}}
+
+
+/* Central-admin report access approval controls. */
+.admin-application-review-list{display:grid;gap:14px}
+.admin-application-review-card{display:grid;gap:12px;padding:16px;border:1px solid #dce8df;border-radius:16px;background:#fff}
+.admin-application-review-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.admin-application-review-head h3{margin:5px 0 4px;color:#1e3c2c;font-size:16px}
+.admin-application-review-head p,.admin-application-meta{margin:0;color:#718276;font-size:12px}
+.admin-application-status{flex:0 0 auto;padding:5px 9px;border-radius:20px;background:#f0f5f1;color:#45654f;font-size:11px;font-weight:700}
+.admin-application-meta{display:flex;flex-wrap:wrap;gap:8px 18px}
+.admin-application-review-actions{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-start}
+.admin-report-access{display:grid;gap:10px;padding:13px;border:1px solid #e1ebe3;border-radius:13px;background:#f8fbf8}
+.admin-report-access-title{display:flex;align-items:center;gap:8px;color:#285b3c;font-size:13px}
+.admin-report-access-label{display:flex;align-items:center;gap:7px;color:#405c49;font-size:12px;font-weight:700}
+.admin-report-access-label select,.admin-report-access select{width:100%;min-width:0;padding:10px;border:1px solid #d3e1d6;border-radius:10px;background:#fff;color:#294635;font:inherit;font-size:13px}
+.admin-report-access-description{margin:0;color:#66786b;font-size:12px;line-height:1.8}
+.admin-report-regions{display:grid;gap:8px}
+.admin-report-region-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:7px;max-height:220px;overflow:auto;padding:2px}
+.admin-report-region-list label{display:flex;align-items:center;gap:7px;min-width:0;padding:8px;border:1px solid #e0e9e2;border-radius:9px;background:#fff;color:#3f5947;font-size:12px}
+.admin-report-region-list label.selected{border-color:#76aa84;background:#f0f8f1}
+.admin-report-region-list input{accent-color:#287247;flex:0 0 auto}
+.admin-report-region-list span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.admin-report-region-list small{margin-inline-start:auto;color:#89968c;font-size:10px}
+.admin-report-access-warning{margin:0;padding:8px 10px;border-radius:9px;background:#fff7e8;color:#80591b;font-size:11px;line-height:1.7}
+.admin-report-access-muted{margin:0;color:#718276;font-size:11px}
+.admin-report-access-footnote{margin:0;color:#77857a;font-size:10px;line-height:1.8}
+@media(max-width:600px){
+ .admin-application-review-card{padding:12px}
+ .admin-application-review-head{align-items:flex-start}
+ .admin-application-review-actions{display:grid;grid-template-columns:1fr}
+ .admin-application-review-actions button{width:100%}
+ .admin-report-region-list{grid-template-columns:1fr;max-height:190px}
+}
