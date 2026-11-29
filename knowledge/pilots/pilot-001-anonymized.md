@@ -1,8 +1,16 @@
 # Pilot 001 — Date Palm Intercropping (Anonymized)
 
-**Status:** Field-learning candidate; not an agronomic recommendation  
-**Review state:** Draft / baseline incomplete  
-**Identity:** Anonymized pilot orchard; no owner or exact location stored here
+**Status:** Field-learning candidate; baseline pending  
+**Review state:** Draft / not approved for publication  
+**Identity:** Sabz Nasehi (display name); exact address and owner identity must not be stored in this repository
+
+## Related field protocol and data contract
+
+- Observation protocol: [pilot-001-observation-protocol.md](pilot-001-observation-protocol.md)
+- Blank baseline/event template: [pilot-001-observation-template.json](pilot-001-observation-template.json)
+- Observation record schema: [../schemas/pilot-observation.schema.json](../schemas/pilot-observation.schema.json)
+
+The template is intentionally blank for measurements. Populate it only from dated field observations, laboratory reports or instrument records, preserving source and verification status.
 
 ## Reported starting context
 
@@ -29,7 +37,7 @@ These are farmer-reported starting observations, not independently measured fact
 - yield by palm, bunch count/weight, harvest stage and marketable share;
 - input and labor costs, pest/disease observations and intervention history.
 
-## Learning protocol
+## Learning protocol summary
 
 1. Establish a dated baseline before changing management.
 2. Map palms, banana plants, clover coverage, irrigation paths and drains with spatial accuracy metadata.
