@@ -107,6 +107,13 @@
 .welcome-shell.is-rtl .welcome-back{flex-direction:row-reverse}
 @media(max-width:900px){.welcome-shell{grid-template-columns:minmax(0,1fr) minmax(350px,.9fr)}.welcome-hero{padding:28px 30px}.welcome-hero-copy h1{font-size:clamp(45px,6vw,65px)}.welcome-side{padding:38px 22px}.welcome-card{padding:27px}}
 @media(max-width:680px){.welcome-shell{display:flex;flex-direction:column;min-height:100svh;overflow:auto}.welcome-hero{min-height:310px;height:34svh;max-height:390px;padding:20px 23px 18px}.welcome-brand-mark{width:39px;height:39px;border-radius:13px}.welcome-brand strong{font-size:20px}.global-label{font-size:8px;padding:7px 9px}.welcome-hero-copy{padding:28px 0 65px;margin:auto 0}.welcome-hero-copy h1{font-size:clamp(43px,12vw,61px);margin:12px 0 9px}.welcome-hero-copy p{font-size:14px}.welcome-kicker{font-size:8px}.welcome-values{margin-top:17px;font-size:7px;gap:8px}.welcome-hero-art{height:39%}.welcome-hero-foot{font-size:7px}.welcome-side{min-height:0;flex:1;display:block;padding:25px 18px 70px}.welcome-mobile-brand{display:flex;margin:0 0 19px}.welcome-mobile-brand .welcome-brand-mark{background:#e4eee1;border-color:#dce9d9;color:#32704c}.welcome-mobile-brand strong{color:#24583a}.welcome-card{margin:0 auto;padding:25px 22px;border-radius:19px;box-shadow:0 12px 38px #244b350b}.welcome-card h2{font-size:23px}.welcome-card>p{margin-bottom:22px}.welcome-footer{bottom:17px}.welcome-hero-copy{max-width:100%}.welcome-shell.is-rtl .welcome-hero-copy{margin-right:0}}
+/* Mobile auth: keep the full sign-in form reachable above the browser safe area. */
+@media(max-width:680px){
+ .welcome-shell{height:auto;min-height:100svh;min-height:100dvh;overflow-x:hidden;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior-y:contain}
+ .welcome-side{flex:0 0 auto;min-height:0;padding-bottom:max(28px,env(safe-area-inset-bottom))}
+ .welcome-card{margin-bottom:8px}
+ .welcome-footer{position:static;margin:20px 0 0;padding-bottom:env(safe-area-inset-bottom)}
+}
 @media(prefers-reduced-motion:reduce){.welcome-primary{transition:none}}
 
 
