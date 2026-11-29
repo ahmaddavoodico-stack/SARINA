@@ -83,3 +83,14 @@ Deno.test("prompt context preserves review boundary and evidence", async () => {
   assertEquals(prompt.includes("not an automatic planting prescription"), true);
   assertEquals(prompt.includes("https://example.org/source"), true);
 });
+
+Deno.test("no published relationship yields a safe evidence-aware fallback", () => {
+  const prompt = buildIntercroppingPromptContext(
+    [],
+    ["Drainage: unknown", "Water quality: missing"],
+    "no_match",
+  );
+  assertEquals(prompt.includes("No applicable published relationship is available"), true);
+  assertEquals(prompt.includes("Do not invent compatibility"), true);
+  assertEquals(prompt.includes("Drainage: unknown"), true);
+});
