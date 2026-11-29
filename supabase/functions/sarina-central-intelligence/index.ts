@@ -265,7 +265,8 @@ Deno.serve(async (req: Request) => {
   // The coordinator handles low-risk conversational turns with the existing
   // authenticated, budget-guarded Groq adapter. Domain/safety escalations keep
   // their durable authorization and human-review gates below.
-  if (route.agentId === "conversation_coordinator" && !route.humanReviewRequired) {
+  if (route.agentId === "conversation_coordinator" && route.domain === "conversation" &&
+      route.status !== "agent_unavailable" && !route.humanReviewRequired) {
     const result = await handlePublicConversation({
       client,
       serviceClient: adminClient,
