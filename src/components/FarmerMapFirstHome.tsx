@@ -1,6 +1,6 @@
 import {useEffect,useMemo,useRef,useState} from "react";
 import type {Session} from "@supabase/supabase-js";
-import {ChevronLeft,ChevronRight,MapPin,Plus,Sprout,LocateFixed,Save,X,Pencil,Trash2} from "lucide-react";
+import {Activity,CalendarDays,ChevronLeft,ChevronRight,Layers,MapPin,Plus,Sprout,LocateFixed,Save,X,Pencil,Trash2} from "lucide-react";
 import {supabase} from "../lib/supabase";
 
 type Farm={id:string;farm_name:string;total_area:number|null;area_unit:string;};
@@ -51,7 +51,7 @@ function IsoFarmMap({fields,crops,irrigation,recommendations,aiRecommendations,a
   <div className="myfarm-map-legend"><span><i className="crop"/> کشت ثبت‌شده</span><span><i className="water"/> رویداد آبیاری</span><span><i className="task"/> توصیه و اقدام</span><span><i className="asset"/> موقعیت تأییدشده دارایی</span></div>
  </div>;
 }
-export default function FarmerMapFirstHome({session,onOpenFarms}:{session:Session;onOpenFarms:()=>void}){
+export default function FarmerMapFirstHome({session,onOpenFarms,onNavigate}:{session:Session;onOpenFarms:()=>void;onNavigate:(page:"weekly-plan"|"productivity")=>void}){
  const[farms,setFarms]=useState<Farm[]>([]),[fields,setFields]=useState<Field[]>([]),[recommendations,setRecommendations]=useState<Recommendation[]>([]),[aiRecommendations,setAiRecommendations]=useState<AIRecommendation[]>([]),[crops,setCrops]=useState<CropCycle[]>([]),[irrigation,setIrrigation]=useState<IrrigationEvent[]>([]);
  const[loading,setLoading]=useState(true),[error,setError]=useState(""),[selected,setSelected]=useState(0),[expandedRecommendation,setExpandedRecommendation]=useState<string|null>(null),[mapSelection,setMapSelection]=useState<MapSelection|null>(null);
  const[assets,setAssets]=useState<FarmAsset[]>([]),[assetTableReady,setAssetTableReady]=useState<boolean|null>(null),[assetBusy,setAssetBusy]=useState(false),[assetError,setAssetError]=useState(""),[assetFormOpen,setAssetFormOpen]=useState(false),[placingAsset,setPlacingAsset]=useState(false),[assetType,setAssetType]=useState<FarmAssetType>("tree"),[assetName,setAssetName]=useState(""),[assetFieldId,setAssetFieldId]=useState(""),[assetNotes,setAssetNotes]=useState(""),[assetPoint,setAssetPoint]=useState<AssetPoint|null>(null),[editingAsset,setEditingAsset]=useState<string|null>(null);
@@ -91,6 +91,11 @@ export default function FarmerMapFirstHome({session,onOpenFarms}:{session:Sessio
   {loading?<div className="empty-state">در حال دریافت مزارع شما…</div>:error?<div className="notice warning" role="alert">{error}</div>:!farm?<div className="myfarm-empty"><Sprout size={34}/><h3>هنوز مزرعه‌ای ثبت نکرده‌ای</h3><p>اولین مزرعه‌ات را روی نقشه مشخص کن تا فضای اختصاصی آن ساخته شود.</p><button type="button" onClick={onOpenFarms}><Plus size={16}/> ثبت مزرعه روی نقشه</button></div>:<article className="myfarm-card" onTouchStart={e=>{if(!(e.target as HTMLElement).closest(".myfarm-map-wrap,.myfarm-iso-stage,.myfarm-assets"))touchStart.current=e.touches[0]?.clientX??null;}} onTouchEnd={e=>{if(touchStart.current===null)return;const delta=e.changedTouches[0]?.clientX-touchStart.current;touchStart.current=null;if(Math.abs(delta)>65)shift(delta<0?1:-1);}}>
   <div className="myfarm-card-top"><div><b>{farm.farm_name}</b><span>{farm.total_area===null?"مساحت ثبت نشده":n(Number(farm.total_area))+" "+(farm.area_unit==="hectare"?"هکتار":farm.area_unit)}</span></div><button type="button" onClick={onOpenFarms}>ویرایش اطلاعات مزرعه</button></div>
   <IsoFarmMap fields={farmFields} crops={farmCrops} irrigation={farmIrrigation} recommendations={farmRecommendations} aiRecommendations={farmAIRecommendations} assets={assets} selection={mapSelection} onSelect={setMapSelection} placing={placingAsset} onPlacePoint={p=>{const containing=findContainingField(farmFields,p.lat,p.lng);if(!containing){setAssetError("لطفاً نقطه را داخل محدوده یکی از قطعات ثبت‌شده انتخاب کن.");return;}if(assetFieldId&&assetFieldId!==containing.id){setAssetError("نقطه انتخاب‌شده داخل قطعه انتخابی نیست؛ قطعه را اصلاح کن یا نقطه دیگری بزن.");return;}setAssetPoint(p);if(!assetFieldId)setAssetFieldId(containing.id);setPlacingAsset(false);setAssetError("");}}/>
+  <nav className="myfarm-map-tools" aria-label="دسترسی سریع از نقشه مزرعه">
+   <button type="button" onClick={()=>onNavigate("weekly-plan")}><CalendarDays size={16}/><span><b>برنامه هفتگی</b><small>دستورهای تأییدشده و کارهای پیش‌رو</small></span></button>
+   <button type="button" onClick={()=>onNavigate("productivity")}><Activity size={16}/><span><b>بهره‌وری مزرعه</b><small>شاخص‌ها و روند عملکرد ثبت‌شده</small></span></button>
+   <button type="button" onClick={onOpenFarms}><Layers size={16}/><span><b>تکمیل پرونده و لایه‌ها</b><small>قطعات، کشت، آب و تجهیزات</small></span></button>
+  </nav>
   <section className="myfarm-assets" aria-label="مدیریت درختان و تجهیزات مزرعه">
    <div className="myfarm-assets-head"><div><b>درختان و تجهیزات مزرعه</b><small>موقعیت فقط پس از تأیید شما روی نقشه ثبت می‌شود.</small></div><button type="button" disabled={assetTableReady===false} onClick={()=>{setAssetFormOpen(true);setEditingAsset(null);setAssetPoint(null);setAssetName("");setAssetNotes("");setAssetFieldId("");setAssetType("tree");setAssetError("");}}><Plus size={15}/> افزودن موقعیت</button></div>
    {assetTableReady===false?<p className="myfarm-assets-hint">زیرساخت ثبت موقعیت در انتظار انتشار و فعال‌سازی Migration است؛ هنوز هیچ مختصاتی ذخیره نمی‌شود.</p>:assetTableReady===null?<p className="myfarm-assets-hint">در حال بررسی موقعیت‌های ثبت‌شده…</p>:null}
