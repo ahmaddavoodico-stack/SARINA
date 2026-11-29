@@ -101,3 +101,15 @@ Deno.test("recognizes FAO phytosanitary and soil-fertility terms in Arabic", () 
     throw new Error("Expected FAO phytosanitary and soil fertility terminology to match");
   }
 });
+
+Deno.test("recognizes additional FAO AGROVOC agricultural water and irrigation concepts", () => {
+  const ids = matchSarinaDictionaryTerms("إدارة المياه الزراعية والري بقيادة المزارعين ومعدات الري").map((entry) => entry.id);
+  if (!ids.includes("agricultural_water_management") || !ids.includes("farmer_led_irrigation") ||
+      !ids.includes("irrigation_equipment")) {
+    throw new Error("Expected the three new FAO AGROVOC water and irrigation concepts to match");
+  }
+  const persian = matchSarinaDictionaryTerms("مدیریت آب کشاورزی و تجهیزات آبیاری").map((entry) => entry.id);
+  if (!persian.includes("agricultural_water_management") || !persian.includes("irrigation_equipment")) {
+    throw new Error("Expected Persian editorial equivalents to match");
+  }
+});
