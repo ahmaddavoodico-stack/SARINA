@@ -14,7 +14,7 @@ function normalize(value: string): string {
 }
 
 const CASUAL_MARKERS: Record<SarinaBehaviorLanguage, RegExp> = {
-  fa: /\b(میخوام|می‌خوام|ببین|آخه|چطوره|چیکار|چی کار|واسه|برام|بگو ببینم)\b/i,
+  fa: /(میخوام|می‌خوام|ببین|آخه|چطوره|چیکار|چی کار|واسه|برام|بگو ببینم)/i,
   ar: /(شلون|شنو|هسه|هال|أريد|اريد|خلينا|خلّينا|مو|ليش)/i,
   az: /(necəsən|necə|de görüm|istəyirəm|mənə|gəl|bax)/i,
   en: /\b(gonna|wanna|kinda|hey|you know|let's|lemme|what's up)\b/i,
