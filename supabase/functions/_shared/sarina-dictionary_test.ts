@@ -113,3 +113,16 @@ Deno.test("recognizes additional FAO AGROVOC agricultural water and irrigation c
     throw new Error("Expected Persian editorial equivalents to match");
   }
 });
+
+Deno.test("recognizes documented southern Iraqi date-palm and rural agriculture terms", () => {
+  const palm = matchSarinaDictionaryTerms("batla و kāra").map((entry) => entry.id);
+  if (!palm.includes("date_palm_offshoot") || !palm.includes("date_palm_grafting")) {
+    throw new Error("Expected documented palm offshoot and grafting terms to match");
+  }
+  const field = matchSarinaDictionaryTerms("fidān و mišrab و nāʕūr").map((entry) => entry.id);
+  if (!field.includes("plough") || !field.includes("shallow_irrigation_gutter") || !field.includes("water_wheel")) {
+    throw new Error("Expected documented field and irrigation terms to match");
+  }
+  const flood = matchSarinaDictionaryTerms("bāryāw").map((entry) => entry.id);
+  if (!flood.includes("flooding_event")) throw new Error("Expected documented flooding term to match");
+});
