@@ -27,6 +27,8 @@ const options: Record<ReportAccessPrincipal, Array<{value:string;label:string;de
   ],
 };
 
+const regionLevelText: Record<string,string> = {national:"کشور",province:"استان",county:"شهرستان",district:"بخش",service_center:"مرکز خدمات"};
+
 const levelText: Record<string,string> = {
   none:"بدون دسترسی",
   regional_summary:"خلاصه منطقه‌ای",
@@ -111,7 +113,7 @@ export default function AdminReportAccessSelector({
       :regions.length===0?<p className="admin-report-access-warning">برای کشور این متقاضی محدوده فعال ثبت نشده است؛ فعلاً سطح منطقه‌ای قابل اعطا نیست.</p>
       :<div className="admin-report-region-list">{regions.map(region=><label key={region.id} className={value.regionIds.includes(region.id)?"selected":""}>
         <input type="checkbox" checked={value.regionIds.includes(region.id)} disabled={disabled} onChange={()=>toggleRegion(region.id)}/>
-        <span>{region.display_name}</span><small>{region.region_level}</small>
+        <span>{region.display_name}</span><small>{regionLevelText[region.region_level]||region.region_level}</small>
       </label>)}</div>}
       {countryId&&regions.length>0&&value.regionIds.length===0&&<p className="admin-report-access-warning">برای این سطح، دست‌کم یک محدوده باید انتخاب شود.</p>}
       {value.regionIds.some(id=>!regionMap.has(id))&&<p className="admin-report-access-warning">برخی محدوده‌های ذخیره‌شده دیگر فعال یا در دسترس نیستند؛ انتخاب را بازبینی کنید.</p>}
