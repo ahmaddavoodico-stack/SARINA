@@ -126,3 +126,33 @@ Deno.test("recognizes documented southern Iraqi date-palm and rural agriculture 
   const flood = matchSarinaDictionaryTerms("bāryāw").map((entry) => entry.id);
   if (!flood.includes("flooding_event")) throw new Error("Expected documented flooding term to match");
 });
+
+
+Deno.test("language guide prioritizes natural conversational speech over textbook style", () => {
+  const guide = buildSarinaLanguageGuide("سلام، نخل‌هام ضعیف شدن؛ از کجا شروع کنیم؟", "fa");
+  for (const phrase of [
+    "thoughtful human agricultural companion",
+    "everyday spoken vocabulary",
+    "Build a conversation, not a lecture",
+    "Ask at most one focused question at a time",
+    "write for the ear",
+  ]) {
+    if (!guide.includes(phrase)) throw new Error("Missing conversational fluency rule: " + phrase);
+  }
+});
+
+Deno.test("language guide avoids forced dialect imitation and repetitive filler", () => {
+  const guide = buildSarinaLanguageGuide("شلون أعتني بالنخلة؟", "ar");
+  if (!guide.includes("Never imitate a dialect caricature or force slang") ||
+      !guide.includes("avoid repeating the same opening")) {
+    throw new Error("Expected respectful dialect handling and varied conversational transitions");
+  }
+});
+
+Deno.test("voice-oriented language guidance favors short, pronounceable sentences", () => {
+  const guide = buildSarinaLanguageGuide("Please explain the irrigation schedule.", "en");
+  if (!guide.includes("natural punctuation, pronounceable wording") ||
+      !guide.includes("one idea per sentence")) {
+    throw new Error("Expected voice-friendly response guidance");
+  }
+});
