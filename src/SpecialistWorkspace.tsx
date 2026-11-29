@@ -218,6 +218,9 @@ function SpecialistActionComposer({farmId,onSaved}:{farmId:string;onSaved:()=>vo
  const [review,setReview]=useState(false);
  const [error,setError]=useState("");
  const [notice,setNotice]=useState("");
+ const [notifyFarmer,setNotifyFarmer]=useState(true);
+ const [pendingNotificationActionId,setPendingNotificationActionId]=useState("");
+ const [sendingNotification,setSendingNotification]=useState(false);
  useEffect(()=>{
   let active=true;
   async function loadAssignments(){
@@ -249,19 +252,37 @@ function SpecialistActionComposer({farmId,onSaved}:{farmId:string;onSaved:()=>vo
  },[farmId]);
  const selected=options.find(x=>x.requestId===requestId)||null;
  const valid=!!selected&&title.trim().length>=3&&instructions.trim().length>=3&&startsOn.length===10&&(!dueOn||dueOn>=startsOn);
+ const deliverFarmerNotification=async(actionId:string)=>{
+  if(!supabase)return false;
+  setSendingNotification(true);setError("");setNotice("");
+  const {data,error}=await (supabase as any).functions.invoke("sarina-action-notification",{body:{action_id:actionId}});
+  setSendingNotification(false);
+  if(error||!data?.ok){
+   setPendingNotificationActionId(actionId);
+   setError("اقدام در برنامه هفتگی ثبت شد، اما پیام سارینا هنوز به چت‌باکس کشاورز نرسیده است. می‌توانی ارسال را دوباره امتحان کنی.");
+   return false;
+  }
+  setPendingNotificationActionId("");
+  setNotice("پیام سارینا با موفقیت در چت‌باکس کشاورز ثبت شد.");
+  return true;
+ };
  const submit=async()=>{
   if(!valid||!supabase||!selected||!userId||!profileId)return;
-  setSaving(true);setError("");setNotice("");
-  const {error:insertError}=await (supabase as any).from("expert_recommendation_actions").insert({
+  setSaving(true);setError("");setNotice("");setPendingNotificationActionId("");
+  const {data:createdAction,error:insertError}=await (supabase as any).from("expert_recommendation_actions").insert({
    request_id:selected.requestId,consultation_id:selected.consultationId,farm_id:farmId,
    expert_profile_id:profileId,author_user_id:userId,title:title.trim(),instructions:instructions.trim(),
    priority,starts_on:startsOn,due_on:dueOn||null,status:"approved",approved_at:new Date().toISOString()
-  });
+  }).select("id").single();
   setSaving(false);
-  if(insertError){setError("اقدام ثبت نشد: "+insertError.message);return;}
-  setNotice("اقدام تأیید و به برنامه مزرعه اضافه شد؛ اعلان آن برای کشاورز ارسال شد.");
+  if(insertError||!createdAction?.id){setError("اقدام ثبت نشد: "+(insertError?.message||"شناسه اقدام دریافت نشد."));return;}
   setTitle("");setInstructions("");setPriority("normal");setDueOn("");setReview(false);
   onSaved();
+  if(notifyFarmer){
+   await deliverFarmerNotification(createdAction.id);
+  }else{
+   setNotice("اقدام به برنامه هفتگی اضافه شد. اعلان سیستمی در صندوق اعلان‌های کشاورز ثبت شده است.");
+  }
  };
  return <div className="specialist-action-composer" dir="rtl">
   <div className="specialist-action-composer-head"><div><span className="eyebrow">تصمیم متخصص</span><h3>ثبت اقدام اجرایی برای کشاورز</h3></div><span>تأیید انسانی الزامی است</span></div>
@@ -292,12 +313,14 @@ function SpecialistActionComposer({farmId,onSaved}:{farmId:string;onSaved:()=>vo
     </label>
    </div>
    {error&&<p className="specialist-action-composer-error" role="alert">{error}</p>}
+   {pendingNotificationActionId&&<button type="button" className="specialist-action-notify-retry" onClick={()=>void deliverFarmerNotification(pendingNotificationActionId)} disabled={sendingNotification}>{sendingNotification?"در حال ارسال پیام…":"ارسال دوباره پیام سارینا به کشاورز"}</button>}
+   <label className="specialist-action-notify-option"><input type="checkbox" checked={notifyFarmer} onChange={e=>setNotifyFarmer(e.target.checked)} disabled={saving||sendingNotification}/> <span><b>اعلام به کشاورز</b><small>پس از ثبت موفق دستور، دستیار سارینا پیام به‌روزرسانی برنامه را در چت‌باکس کشاورز قرار می‌دهد.</small></span></label>
    {!review?<button className="specialist-action-review-button" disabled={!valid||saving} onClick={()=>setReview(true)}>بازبینی اقدام پیش از تأیید</button>:<div className="specialist-action-review">
     <b>بازبینی نهایی</b><strong>{title}</strong><p>{instructions}</p>
-    <small>پرونده: {selected?.subject} · اولویت: {priorityText(priority)} · آغاز: {faDate(startsOn)} · مهلت: {dueOn?faDate(dueOn):"تعیین نشده"}</small>
+    <small>پرونده: {selected?.subject} · اولویت: {priorityText(priority)} · آغاز: {faDate(startsOn)} · مهلت: {dueOn?faDate(dueOn):"تعیین نشده"} · {notifyFarmer?"ارسال پیام سارینا به کشاورز":"فقط ثبت اعلان سیستمی"}</small>
     <div><button type="button" onClick={()=>setReview(false)} disabled={saving}>بازگشت و ویرایش</button><button type="button" onClick={()=>void submit()} disabled={!valid||saving}>{saving?"در حال ثبت…":"تأیید نهایی و افزودن به برنامه کشاورز"}</button></div>
    </div>}
-   <p className="specialist-action-composer-note">با تأیید نهایی، اقدام با نام متخصص ثبت می‌شود، به برنامه مزرعه می‌رود و برای کشاورز اعلان ارسال می‌شود. این کار قابل برگشت خودکار نیست.</p>
+   <p className="specialist-action-composer-note">با تأیید نهایی، اقدام با نام متخصص ثبت می‌شود و به برنامه هفتگی مزرعه می‌رود. پیام چت سارینا فقط در صورت انتخاب «اعلام به کشاورز» ارسال می‌شود.</p>
   </>}
  </div>;
 }
