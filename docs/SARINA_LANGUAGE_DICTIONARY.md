@@ -37,7 +37,7 @@ Add entries to `SARINA_AGRICULTURAL_DICTIONARY` with:
 Do not add an uncertain local synonym as a canonical translation. Ask a bilingual agricultural reviewer to verify regional terms, especially dialect words. Increment `SARINA_DICTIONARY_VERSION` for material changes and add a test for every new matching behavior.
 
 ## Current coverage
-Version 1.4.0 contains 63 curated entries. It retains the original 51 scientific core concepts, adds five AGROVOC-aligned concepts, adds five FAO/IPPC terminology concepts, and includes three additional AGROVOC water/irrigation concepts. Conversational recognition covers four standard languages and starter regional phrases for:
+Version 1.4.0 contains 63 curated entries. It retains the original 51 scientific core concepts, adds five initial AGROVOC-aligned concepts, adds four FAO/FAO-IPPC terminology concepts, and includes three additional AGROVOC water/irrigation concepts. Conversational recognition covers four standard languages and starter regional phrases for:
 - Southern Iran / Khuzestan-style Persian: informal phrases for salinity, water remaining in the soil, ponding near trees, irrigation turns, yellowing leaves and drying palms.
 - Iraqi colloquial Arabic: everyday wording for salty water/soil, irrigation, tired date palms and yellowing leaves.
 - Conversational Azerbaijani: everyday phrases for salty soil/water, irrigation, yellowing and drying trees.
