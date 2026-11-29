@@ -109,7 +109,14 @@ export function matchSarinaDictionaryTerms(text: string): SarinaDictionaryEntry[
     ];
     return candidates.some((term) => {
       const needle = normalizeSarinaText(term);
-      return needle.length >= 2 && normalized.includes(" " + needle + " ");
+      if (needle.length < 2) return false;
+      // Arabic conjunctions are commonly attached to the following word (e.g. "والري"),
+      // so accept a leading or trailing و/ف at phrase boundaries without fuzzy matching.
+      return normalized.includes(" " + needle + " ") ||
+        normalized.includes(" و" + needle + " ") ||
+        normalized.includes(" ف" + needle + " ") ||
+        normalized.includes(" " + needle + " و") ||
+        normalized.includes(" " + needle + " ف");
     });
   });
 }
@@ -152,7 +159,7 @@ export function buildSarinaLanguageGuide(text: string, preferred: SarinaDictiona
   };
   const matched = matchSarinaDictionaryTerms(text).slice(0, 18);
   const glossary = matched.length
-    ? matched.map((entry) => `- ${entry.id} [${entry.category}]: fa=${entry.fa}; ar=${entry.ar}; az=${entry.az}; en=${entry.en}${entry.definition ? `; meaning=${entry.definition[preferred] ?? entry.definition.en ?? ""}` : ""}`).join("\n")
+    ? matched.map((entry) => `- ${entry.id} [${entry.category}]: fa=${entry.fa}; ar=${entry.ar}; az=${entry.az}; en=${entry.en}${entry.definition ? `; meaning_fa=${entry.definition.fa ?? ""}; meaning_en=${entry.definition.en ?? ""}` : ""}`).join("\n")
     : "No exact glossary term matched. Preserve the user's wording and ask a clarifying question when a technical term is ambiguous.";
   return [
     "SARINA LANGUAGE AND DICTIONARY RULES:",
