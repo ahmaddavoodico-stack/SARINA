@@ -2,6 +2,7 @@ import {useCallback,useEffect,useMemo,useState} from "react";
 import {Activity,AlertCircle,CalendarDays,CheckCircle2,ClipboardList,Clock3,Leaf,RefreshCw,Sprout,TrendingUp} from "lucide-react";
 import type {Session} from "@supabase/supabase-js";
 import {supabase} from "./lib/supabase";
+import GreenCreditRibbon from "./components/GreenCreditRibbon";
 import {SpecialistFarmMapView} from "./components/FarmerMapFirstHome";
 
 type SupervisedFarm={
@@ -29,7 +30,7 @@ const actionStatus=(value:string)=>({planned:"برنامه‌ریزی‌شده",
 const priorityText=(value:string)=>({urgent:"فوری",high:"زیاد",normal:"عادی",low:"کم"} as Record<string,string>)[value]||value;
 const unitText=(value:string)=>value||"واحد ثبت نشده";
 
-export default function SpecialistWorkspace({session}:{session:Session}){
+export default function SpecialistWorkspace({session,profileId,onOpenGreenCredits}:{session:Session;profileId?:string|null;onOpenGreenCredits?:()=>void}){
  const[farms,setFarms]=useState<SupervisedFarm[]>([]);
  const[measurements,setMeasurements]=useState<Measurement[]>([]);
  const[actions,setActions]=useState<ScheduledAction[]>([]);
@@ -105,6 +106,7 @@ export default function SpecialistWorkspace({session}:{session:Session}){
 
    {farms.length===0?<div className="specialist-empty"><span><Sprout size={30}/></span><h2>هنوز مزرعه‌ای به نظارت شما متصل نشده است</h2><p>پس از تأیید قرارداد خدمات و پذیرش آن توسط کشاورز و متخصص، مزرعه به‌صورت خودکار در این داشبورد نمایش داده می‌شود.</p></div>:<>
     <div className="specialist-section-head"><div><span className="eyebrow">نظارت و پرونده‌ها</span><h2>مزارع تحت نظر شما</h2></div><span className="specialist-count">{farms.length.toLocaleString("fa-IR")} مزرعه</span></div>
+     <GreenCreditRibbon variant="specialist" profileId={profileId} onOpenDetails={onOpenGreenCredits}/>
     <div className="specialist-farm-grid">
      {farms.map(f=><button key={f.service_contract_id} className={"specialist-farm-card"+(activeFarmId===f.farm_id?" selected":"")} onClick={()=>setSelectedFarm(f.farm_id)}>
       <div className="specialist-farm-top"><span><Leaf size={17}/></span><small>{f.contract_status==="active"?"قرارداد فعال":"پذیرفته‌شده"}</small></div>
