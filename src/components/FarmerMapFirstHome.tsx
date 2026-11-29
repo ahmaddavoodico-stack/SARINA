@@ -99,7 +99,25 @@ export default function FarmerMapFirstHome({session,onOpenFarms,onNavigate}:{ses
  const shift=(delta:number)=>{setSelected(v=>Math.min(Math.max(v+delta,0),Math.max(0,farms.length-1)));setMapSelection(null);};
  return <section className="farmer-map-first-home" dir="rtl">
   <div className="myfarm-heading"><div><span className="eyebrow">فضای اصلی مدیریت مزرعه</span><h2>مزرعه من</h2></div>{farm&&<span className="myfarm-count">مزرعه {n(selected+1)} از {n(farms.length)}</span>}</div>
-  {loading?<div className="empty-state">در حال دریافت مزارع شما…</div>:error?<div className="notice warning" role="alert">{error}</div>:!farm?<div className="myfarm-empty"><Sprout size={34}/><h3>هنوز مزرعه‌ای ثبت نکرده‌ای</h3><p>اولین مزرعه‌ات را روی نقشه مشخص کن تا فضای اختصاصی آن ساخته شود.</p><button type="button" onClick={onOpenFarms}><Plus size={16}/> ثبت مزرعه روی نقشه</button></div>:<article className="myfarm-card" onTouchStart={e=>{if(!(e.target as HTMLElement).closest(".myfarm-map-wrap,.myfarm-iso-stage,.myfarm-assets"))touchStart.current=e.touches[0]?.clientX??null;}} onTouchEnd={e=>{if(touchStart.current===null)return;const delta=e.changedTouches[0]?.clientX-touchStart.current;touchStart.current=null;if(Math.abs(delta)>65)shift(delta<0?1:-1);}}>
+  {loading?<div className="empty-state">در حال دریافت مزارع شما…</div>:error?<div className="notice warning" role="alert">{error}</div>:!farm?<div className="myfarm-empty">
+   <div className="myfarm-empty-map" aria-label="بوم نمایشی اولیه مزرعه؛ هنوز موقعیت واقعی ثبت نشده است">
+    <div className="myfarm-empty-map-label"><Sprout size={15}/> بوم آغاز مزرعه <span>نمای شماتیک</span></div>
+    <svg viewBox="0 0 600 300" role="img" aria-label="طرح شماتیک زمین کشاورزی، ردیف‌های کشت و مسیر آب">
+     <defs><linearGradient id="emptyFarmTop" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#d9eacb"/><stop offset="1" stopColor="#9dc58e"/></linearGradient><linearGradient id="emptyFarmSide" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#78a978"/><stop offset="1" stopColor="#4c805e"/></linearGradient><pattern id="emptyFarmRows" width="22" height="22" patternUnits="userSpaceOnUse" patternTransform="skewY(-18)"><path d="M0 0H22" stroke="#fff" strokeOpacity=".48" strokeWidth="3"/></pattern></defs>
+     <ellipse cx="300" cy="258" rx="230" ry="24" fill="#315b3d" opacity=".12"/>
+     <polygon points="90,125 305,42 510,128 295,215" fill="url(#emptyFarmSide)" opacity=".95"/>
+     <polygon points="90,105 305,22 510,108 295,195" fill="url(#emptyFarmTop)" stroke="#5b9867" strokeWidth="2"/>
+     <polygon points="90,105 305,22 510,108 295,195" fill="url(#emptyFarmRows)"/>
+     <path d="M118 106L298 36M157 121L337 51M196 137L376 67M235 152L415 82M274 168L454 98" stroke="#fff" strokeOpacity=".45" strokeWidth="3" strokeLinecap="round"/>
+     <path d="M105 177L295 254L493 174" fill="none" stroke="#76a9c2" strokeWidth="9" strokeLinecap="round" opacity=".8"/>
+     <path d="M105 177L295 254L493 174" fill="none" stroke="#e4f4fa" strokeWidth="2" strokeDasharray="7 10" opacity=".9"/>
+     <g fill="#4d8053"><circle cx="180" cy="88" r="10"/><circle cx="226" cy="69" r="10"/><circle cx="272" cy="50" r="10"/><circle cx="319" cy="69" r="10"/><circle cx="365" cy="88" r="10"/><circle cx="411" cy="107" r="10"/></g>
+     <g fill="#d5e8c9"><circle cx="180" cy="84" r="5"/><circle cx="226" cy="65" r="5"/><circle cx="272" cy="46" r="5"/><circle cx="319" cy="65" r="5"/><circle cx="365" cy="84" r="5"/><circle cx="411" cy="103" r="5"/></g>
+    </svg>
+    <div className="myfarm-empty-map-note"><span/> با ثبت مرز زمین، این بوم به نقشه اختصاصی مزرعه‌ات تبدیل می‌شود.</div>
+   </div>
+   <div className="myfarm-empty-copy"><h3>هنوز مزرعه‌ای ثبت نکرده‌ای</h3><p>این بوم نقطه شروع توست؛ فعلاً فقط یک طرح نمایشی است و هیچ مرز یا موقعیت واقعی را نشان نمی‌دهد.</p><button type="button" onClick={onOpenFarms}><Plus size={16}/> ثبت نخستین مزرعه</button></div>
+  </div>:<article className="myfarm-card" onTouchStart={e=>{if(!(e.target as HTMLElement).closest(".myfarm-map-wrap,.myfarm-iso-stage,.myfarm-assets"))touchStart.current=e.touches[0]?.clientX??null;}} onTouchEnd={e=>{if(touchStart.current===null)return;const delta=e.changedTouches[0]?.clientX-touchStart.current;touchStart.current=null;if(Math.abs(delta)>65)shift(delta<0?1:-1);}}>
   <div className="myfarm-card-top"><div><b>{farm.farm_name}</b><span>{farm.total_area===null?"مساحت ثبت نشده":n(Number(farm.total_area))+" "+(farm.area_unit==="hectare"?"هکتار":farm.area_unit)}</span></div><button type="button" onClick={onOpenFarms}>ویرایش اطلاعات مزرعه</button></div>
   <div className="myfarm-map-scene">
   <IsoFarmMap fields={farmFields} crops={farmCrops} irrigation={farmIrrigation} recommendations={farmRecommendations} aiRecommendations={farmAIRecommendations} assets={assets} selection={mapSelection} onSelect={setMapSelection} placing={placingAsset} onPlacePoint={p=>{const containing=findContainingField(farmFields,p.lat,p.lng);if(!containing){setAssetError("لطفاً نقطه را داخل محدوده یکی از قطعات ثبت‌شده انتخاب کن.");return;}if(assetFieldId&&assetFieldId!==containing.id){setAssetError("نقطه انتخاب‌شده داخل قطعه انتخابی نیست؛ قطعه را اصلاح کن یا نقطه دیگری بزن.");return;}setAssetPoint(p);if(!assetFieldId)setAssetFieldId(containing.id);setPlacingAsset(false);setAssetError("");}}/>
