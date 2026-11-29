@@ -13,7 +13,7 @@ type Props={
   disabled?:boolean;
   autoGenerateAudio?:boolean;
   onVoiceReplyAudio:(payload:VoicePayload)=>void|Promise<void>;
-  onAudioGenerationComplete:()=>void;
+  onAudioGenerationComplete:(success:boolean)=>void;
 };
 
 const apiBase=(import.meta.env.VITE_SARINA_VOICE_API_URL||"/api/voice").replace(/\/$/,"");
@@ -103,14 +103,16 @@ export default function VoiceMessageControls({onTranscription,onVoiceMessage,tex
     if(!text||!apiBase||disabled||processing)return;
     setNotice("");
     setProcessing(true);
+    let generated=false;
     try{
       const token=await accessToken();
       const response=await fetchVoice(apiBase+"/v1/synthesize",{method:"POST",headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},body:JSON.stringify({text,language:speechLanguage})});
       if(!response.ok){const payload=await response.json().catch(()=>({}));throw new Error(payload.detail||"تولید فایل صوتی پاسخ انجام نشد.");}
       const blob=await response.blob();
       await onVoiceReplyAudio({audio:blob,mimeType:blob.type||"audio/wav"});
+      generated=true;
     }catch(error){setNotice(error instanceof Error?error.message:"تولید فایل صوتی پاسخ ناموفق بود.");}
-    finally{setProcessing(false);onAudioGenerationComplete();}
+    finally{setProcessing(false);onAudioGenerationComplete(generated);}
   }
 
   const lastGeneratedRef=useRef<string|number|undefined>(undefined);
