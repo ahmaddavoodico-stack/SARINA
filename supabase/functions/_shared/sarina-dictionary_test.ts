@@ -46,3 +46,29 @@ Deno.test("builds a compact glossary and usage guide", () => {
     throw new Error("Expected language policy and relevant glossary entries");
   }
 });
+
+
+Deno.test("recognizes southern Iranian colloquial irrigation and waterlogging phrases", () => {
+  const irrigation = matchSarinaDictionaryTerms("ما آب میندازیم و آب تو زمین میمونه").map((entry) => entry.id);
+  if (!irrigation.includes("irrigation") || !irrigation.includes("drainage")) {
+    throw new Error("Expected colloquial irrigation and drainage wording to match");
+  }
+  const ponding = matchSarinaDictionaryTerms("پای درخت آب جمع میشه").map((entry) => entry.id);
+  if (!ponding.includes("waterlogging")) throw new Error("Expected colloquial ponding phrase to match");
+});
+
+Deno.test("recognizes Iraqi Arabic colloquial salinity and palm wording", () => {
+  const salinity = matchSarinaDictionaryTerms("المي مالح والأرض مالحة").map((entry) => entry.id);
+  if (!salinity.includes("salinity")) throw new Error("Expected Iraqi colloquial salinity phrase to match");
+  const palm = matchSarinaDictionaryTerms("النخلة تعبانة والورق مصفر").map((entry) => entry.id);
+  if (!palm.includes("wilting") || !palm.includes("yellowing")) {
+    throw new Error("Expected Iraqi colloquial palm health phrases to match");
+  }
+});
+
+Deno.test("recognizes conversational Azerbaijani farm wording", () => {
+  const ids = matchSarinaDictionaryTerms("torpaq duzludur, su duzludur və ağac saralır").map((entry) => entry.id);
+  if (!ids.includes("salinity") || !ids.includes("yellowing")) {
+    throw new Error("Expected conversational Azerbaijani salinity and yellowing phrases to match");
+  }
+});
