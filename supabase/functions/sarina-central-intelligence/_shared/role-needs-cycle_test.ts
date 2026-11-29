@@ -1,5 +1,5 @@
 import {
-  buildRoleScopedReport, canDispatchReferral, compareNeedWithActionOutcome,
+  buildRoleScopedReport, canDispatchReferral, canDeliverNeedReport, compareNeedWithActionOutcome,
   type NeedAssessment, type NeedEvidence,
 } from "./role-needs-cycle.ts";
 
@@ -51,4 +51,34 @@ Deno.test("SAI compares verified need and action outcomes independently", () => 
     verifiedAt: "2026-11-29T11:00:00Z", evidenceRefs: ["farmer-confirmation-1"] });
   if (!falsePositive.eligible || falsePositive.detectionAssessment !== "false_positive" ||
       falsePositive.actionAssessment !== "unavailable") throw new Error("false positive conflated with service availability");
+});
+
+Deno.test("report delivery respects role, level, region and privacy thresholds", () => {
+  const safeAggregate = {
+    principalType: "company" as const, reportKind: "regional_demand" as const,
+    regionId: "region-1", isAggregated: true, aggregateSubjectCount: 8,
+    containsFarmerIdentity: false, containsRawFarmRecords: false,
+    formallyReferred: false, isAssignedToRecipient: false, consentGranted: false,
+  };
+  const companyGrant = { principalType: "company" as const, accessLevel: "regional_demand", regionIds: ["region-1"] };
+  if (!canDeliverNeedReport(companyGrant, safeAggregate)) throw new Error("valid regional demand report was blocked");
+  if (canDeliverNeedReport(companyGrant, { ...safeAggregate, regionId: "region-2" })) throw new Error("report escaped assigned region");
+  if (canDeliverNeedReport(companyGrant, { ...safeAggregate, aggregateSubjectCount: 4 })) throw new Error("small group report could re-identify farms");
+  if (canDeliverNeedReport(companyGrant, { ...safeAggregate, containsFarmerIdentity: true })) throw new Error("company report exposed farmer identity");
+  if (canDeliverNeedReport(companyGrant, { ...safeAggregate, containsRawFarmRecords: true })) throw new Error("company report exposed raw farm records");
+  if (canDeliverNeedReport(companyGrant, { ...safeAggregate, principalType: "organization" })) throw new Error("grant was reused across roles");
+});
+
+Deno.test("assigned case reports require formal referral, recipient assignment and consent", () => {
+  const grant = { principalType: "specialist" as const, accessLevel: "assigned_cases", regionIds: [] };
+  const base = {
+    principalType: "specialist" as const, reportKind: "assigned_case" as const,
+    isAggregated: false, aggregateSubjectCount: 1, containsFarmerIdentity: true,
+    containsRawFarmRecords: true, formallyReferred: true, isAssignedToRecipient: true,
+    consentGranted: true,
+  };
+  if (!canDeliverNeedReport(grant, base)) throw new Error("authorized assigned case was blocked");
+  if (canDeliverNeedReport(grant, { ...base, consentGranted: false })) throw new Error("case report delivered without consent");
+  if (canDeliverNeedReport(grant, { ...base, isAssignedToRecipient: false })) throw new Error("case report delivered to unassigned specialist");
+  if (canDeliverNeedReport(grant, { ...base, formallyReferred: false })) throw new Error("case report delivered without formal referral");
 });
