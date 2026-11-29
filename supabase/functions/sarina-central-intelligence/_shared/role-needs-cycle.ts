@@ -124,3 +124,93 @@ export function compareNeedWithActionOutcome(evidence: SAIOutcomeEvidence): Lear
     actionAssessment: evidence.actionOutcome,
   };
 }
+
+export type ReportPrincipalType = "organization" | "company" | "specialist";
+export type ReportKind =
+  | "regional_summary"
+  | "regional_operations"
+  | "authorized_referral"
+  | "demand_summary"
+  | "regional_demand"
+  | "assigned_case"
+  | "regional_technical_summary";
+
+export type ReportAccessGrant = {
+  principalType: ReportPrincipalType;
+  accessLevel: string;
+  regionIds: readonly string[];
+};
+
+export type ReportDeliveryContext = {
+  principalType: ReportPrincipalType;
+  reportKind: ReportKind;
+  regionId?: string;
+  isAggregated: boolean;
+  aggregateSubjectCount: number;
+  containsFarmerIdentity: boolean;
+  containsRawFarmRecords: boolean;
+  formallyReferred: boolean;
+  isAssignedToRecipient: boolean;
+  consentGranted: boolean;
+};
+
+/**
+ * Final policy gate for a report recipient. Aggregate reports require at least
+ * five independent subjects and must contain neither farmer identity nor raw
+ * farm records. Case-level reports require a formal assignment and consent.
+ */
+export function canDeliverNeedReport(
+  grant: ReportAccessGrant | null | undefined,
+  context: ReportDeliveryContext,
+): boolean {
+  if (!grant || grant.principalType !== context.principalType || grant.accessLevel === "none") {
+    return false;
+  }
+
+  const regionAllowed = Boolean(context.regionId && grant.regionIds.includes(context.regionId));
+  const aggregateIsSafe =
+    context.isAggregated &&
+    context.aggregateSubjectCount >= 5 &&
+    !context.containsFarmerIdentity &&
+    !context.containsRawFarmRecords;
+  const assignedAndConsented =
+    context.formallyReferred &&
+    context.isAssignedToRecipient &&
+    context.consentGranted;
+
+  switch (context.principalType) {
+    case "organization":
+      if (context.reportKind === "regional_summary") {
+        return ["regional_summary", "regional_operations"].includes(grant.accessLevel) &&
+          regionAllowed && aggregateIsSafe;
+      }
+      if (context.reportKind === "regional_operations") {
+        return grant.accessLevel === "regional_operations" && regionAllowed && aggregateIsSafe;
+      }
+      if (context.reportKind === "authorized_referral") {
+        return grant.accessLevel === "authorized_referrals" && assignedAndConsented;
+      }
+      return false;
+
+    case "company":
+      if (context.reportKind === "demand_summary") {
+        return ["demand_summary", "regional_demand"].includes(grant.accessLevel) &&
+          regionAllowed && aggregateIsSafe;
+      }
+      if (context.reportKind === "regional_demand") {
+        return grant.accessLevel === "regional_demand" && regionAllowed && aggregateIsSafe;
+      }
+      return false;
+
+    case "specialist":
+      if (context.reportKind === "assigned_case") {
+        return ["assigned_cases", "assigned_cases_and_regional_summary"].includes(grant.accessLevel) &&
+          assignedAndConsented;
+      }
+      if (context.reportKind === "regional_technical_summary") {
+        return ["regional_technical_summary", "assigned_cases_and_regional_summary"].includes(grant.accessLevel) &&
+          regionAllowed && aggregateIsSafe;
+      }
+      return false;
+  }
+}
