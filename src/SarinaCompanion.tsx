@@ -29,10 +29,31 @@ export default function SarinaCompanion({isAdmin=false,role="farmer",onNavigate}
  const[status,setStatus]=useState("");
  const messagesRef=useRef<ChatMessage[]>([]);
  const pendingVoiceIdRef=useRef<number|null>(null);
+ const welcomeAudioPlayedRef=useRef(false);
+ const welcomeAudioRef=useRef<HTMLAudioElement|null>(null);
+ const voiceApiBase=(import.meta.env.VITE_SARINA_VOICE_API_URL||"").replace(/\/$/,"");
 
  function commitMessages(next:ChatMessage[]){messagesRef.current=next;setMessages(next);}
- useEffect(()=>()=>{for(const message of messagesRef.current){if(message.audioUrl)URL.revokeObjectURL(message.audioUrl);}},[]);
- function closePanel(){setOpen(false);}
+ useEffect(()=>()=>{for(const message of messagesRef.current){if(message.audioUrl)URL.revokeObjectURL(message.audioUrl);}welcomeAudioRef.current?.pause();},[]);
+ useEffect(()=>{
+  if(!open||welcomeAudioPlayedRef.current||!voiceApiBase||!supabase)return;
+  welcomeAudioPlayedRef.current=true;
+  let cancelled=false;
+  void (async()=>{try{
+   const {data}=await supabase.auth.getSession();
+   const token=data.session?.access_token;
+   if(!token)return;
+   const greeting=isAdmin?"سلام. به مرکز ارتباط و راهنمایی سارینا خوش آمدید.":role==="expert"?"سلام. به فضای ارتباطات تخصصی سارینا خوش آمدید.":role==="organization"?"سلام. به فضای مکاتبات سازمانی سارینا خوش آمدید.":"سلام. به سارینا خوش آمدید. من همراه شما هستم؛ هیچ کشاورزی تنها نیست.";
+   const response=await fetch(voiceApiBase+"/v1/synthesize",{method:"POST",headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},body:JSON.stringify({text:greeting,language:"fa"})});
+   if(!response.ok||cancelled)return;
+   const audio=new Audio(URL.createObjectURL(await response.blob()));
+   welcomeAudioRef.current=audio;
+   audio.onended=()=>{URL.revokeObjectURL(audio.src);welcomeAudioRef.current=null;};
+   await audio.play();
+  }catch{/* Browser autoplay policy or voice service may prevent automatic greeting. */}})();
+  return()=>{cancelled=true;};
+ },[open,isAdmin,role,voiceApiBase]);
+ function closePanel(){welcomeAudioRef.current?.pause();setOpen(false);}
  function go(target:NavTarget){closePanel();onNavigate?.(target);}
 
  async function requestSarinaReply(nextMessages:ChatMessage[]){
@@ -106,7 +127,7 @@ export default function SarinaCompanion({isAdmin=false,role="farmer",onNavigate}
     </header>
     <div className="sarina-chat-body">
      <div className="sarina-welcome-message"><span className="sarina-sparkle"><Sparkles size={15}/></span><strong>سلام! به SARINA خوش آمدید 🌱</strong><p>{isAdmin?"من نقش مدیر مرکزی شما را می‌شناسم. می‌توانم درباره کاربران، نقش‌ها، درخواست‌ها و وضعیت سامانه کمک کنم؛ لازم نیست اطلاعات مزرعه شخصی‌تان را وارد کنید.":role==="expert"?"این فضا برای دسترسی به ارتباطات تخصصی مجاز شما آماده می‌شود. پرونده‌ها و پیام‌ها فقط بر اساس ارجاع و سطح دسترسی شما نمایش داده خواهند شد.":role==="organization"?"این فضا برای مکاتبات سازمانی مجاز شماست. فقط گفتگوهای مرتبط با حساب و محدوده دسترسی سازمان نمایش داده می‌شوند.":role==="livestock_keeper"?"این فضا برای ارتباطات مرتبط با دامداری در نظر گرفته شده است؛ امکانات فقط پس از اتصال به مسیر معتبر و مجاز فعال می‌شوند.":"من همراه کشاورزی شما هستم. برای آشنایی بهتر با امکانات سارینا، می‌توانید از راهنمای سریع کنار گفتگو استفاده کنید. هیچ کشاورزی تنها نیست."}</p></div>
-     {messages.map(message=><div key={message.id} className={"sarina-message "+(message.role==="farmer"?"from-farmer":"from-sarina")}><b className="sarina-message-sender">{message.role==="farmer"?"شما":"SARINA"}</b>{message.audioUrl&&<audio controls preload="metadata" src={message.audioUrl} aria-label={"پیام صوتی از "+(message.role==="farmer"?"شما":"SARINA")}/>}{message.text}</div>)}
+     {messages.map(message=><div key={message.id} className={"sarina-message "+(message.role==="farmer"?"from-farmer":"from-sarina")}><b className="sarina-message-sender">{message.role==="farmer"?"شما":"SARINA"}</b>{message.audioUrl&&<audio controls preload="metadata" src={message.audioUrl} aria-label={"پیام صوتی از "+(message.role==="farmer"?"شما":"SARINA")} onPlay={event=>{const current=event.currentTarget;const parent=current.closest(".sarina-chat-body");parent?.querySelectorAll("audio").forEach(other=>{if(other!==current)other.pause();});welcomeAudioRef.current?.pause();}}/>}{message.text}</div>)}
      {showNotice&&<div className="sarina-prototype-note">{role==="farmer"?"پیامت در این پیش‌نمایش ثبت شد. اتصال پاسخ‌گوی هوشمند برای این نقش هنوز فعال نشده است.":"گفت‌وگوی عمومی این نقش هنوز به منبع پیام‌رسانی تأییدشده متصل نشده است؛ از نمایش یا ثبت پیام غیرواقعی خودداری می‌شود."}</div>}
      {status&&<div className="sarina-prototype-note" role="status">{status}</div>}
     </div>
