@@ -121,16 +121,23 @@ export async function retrievePublishedIntercroppingAssessments(
 
 export function buildIntercroppingPromptContext(
   assessments: IntercroppingAssessment[],
+  farmContextEvidence: string[] = [],
 ): string {
   if (!assessments.length) return "";
-  return assessments.slice(0, 5).map((item) => [
-    "Intercropping relation: " + item.relationId,
-    "Decision: " + item.decision + "; compatibility: " + item.compatibility,
-    "Reasons: " + item.reasons.join(" | "),
-    "Missing farm context: " + (item.missingContext.join("، ") || "none recorded"),
-    "Hard stops: " + (item.hardStops.join(" | ") || "none"),
-    "Conditions to verify: " + (item.conditionsToVerify.join(" | ") || "none"),
-    "Evidence: " + item.evidence.map((source) => source.title + " — " + source.source_url).join(" | "),
-    "This is a screening result for qualified review, not an automatic planting prescription.",
-  ].join("\n")).join("\n\n").slice(0, 5000);
+  const farmEvidence = farmContextEvidence.length
+    ? "Farm context and provenance:\\n" + farmContextEvidence.join("\\n")
+    : "Farm context: missing; do not assume site suitability.";
+  return [
+    farmEvidence,
+    ...assessments.slice(0, 5).map((item) => [
+      "Intercropping relation: " + item.relationId,
+      "Decision: " + item.decision + "; compatibility: " + item.compatibility,
+      "Reasons: " + item.reasons.join(" | "),
+      "Missing farm context: " + (item.missingContext.join("، ") || "none recorded"),
+      "Hard stops: " + (item.hardStops.join(" | ") || "none"),
+      "Conditions to verify: " + (item.conditionsToVerify.join(" | ") || "none"),
+      "Evidence: " + item.evidence.map((source) => source.title + " — " + source.source_url).join(" | "),
+      "This is a screening result for qualified review, not an automatic planting prescription.",
+    ].join("\\n")),
+  ].join("\\n\\n").slice(0, 6000);
 }
