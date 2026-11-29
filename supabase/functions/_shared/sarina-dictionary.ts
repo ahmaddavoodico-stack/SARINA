@@ -106,6 +106,7 @@ export function detectSarinaMessageLanguage(text: string, preferred: SarinaDicti
   const arabicScript = (value.match(/[\u0600-\u06FF]/g) ?? []).length;
   if (persianMarkers > 0) return "fa";
   if (arabicScript > 0 && arabicMarkers > 0) return "ar";
+
   const normalized = " " + normalizeSarinaText(value) + " ";
   const score = (lang: SarinaDictionaryLanguage) => SARINA_AGRICULTURAL_DICTIONARY.reduce((total, entry) => {
     const terms = [entry[lang], ...(entry.synonyms[lang] ?? [])];
@@ -114,8 +115,12 @@ export function detectSarinaMessageLanguage(text: string, preferred: SarinaDicti
       return needle.length > 2 && normalized.includes(" " + needle + " ");
     }) ? 1 : 0);
   }, 0);
+  const faScore = score("fa");
+  const arScore = score("ar");
   const azScore = score("az");
   const enScore = score("en");
+  if (arScore > faScore && arScore > 0) return "ar";
+  if (faScore > arScore && faScore > 0) return "fa";
   if (azScore > enScore && azScore > 0) return "az";
   if (enScore > azScore && enScore > 0 && preferred !== "az") return "en";
   return preferred;
