@@ -381,6 +381,14 @@ Deno.serve(async (req: Request) => {
         candidate_count: faqRetrieval.candidates.length,
         automatic_answering_enabled: false,
       },
+      intercropping_retrieval: {
+        status: intercroppingRetrieval.status,
+        assessments: intercroppingRetrieval.assessments,
+        prompt_context: intercroppingPromptContext,
+        farm_context_quality: intercroppingFarmContext.quality,
+        farm_context_evidence: intercroppingFarmContext.evidence,
+        automatic_planting_recommendation_enabled: false,
+      },
       agri_knowledge_retrieval: {
         status: agriKnowledgeRetrieval.status,
         crop_code: agriKnowledgeRetrieval.crop_code,
