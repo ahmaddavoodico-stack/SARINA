@@ -1,6 +1,6 @@
 import {useEffect,useRef,useState} from "react";
 import type {FormEvent} from "react";
-import {ArrowUp,ChevronDown,ChevronLeft,CircleHelp,ClipboardList,Leaf,MessageCircle,PlayCircle,Sparkles,UserRound,X,PanelRightClose,PanelRightOpen} from "lucide-react";
+import {ArrowUp,ChevronDown,ChevronLeft,CircleHelp,ClipboardList,Landmark,Leaf,MessageCircle,PlayCircle,ShoppingBag,Sparkles,Store,UserRound,X,PanelRightClose,PanelRightOpen} from "lucide-react";
 import {supabase} from "./lib/supabase";
 import {loadChatAudio,moveChatAudio,pruneChatAudio,saveChatAudio} from "./lib/sarina-chat-audio";
 import SarinaCharacter from "./components/SarinaCharacter";
@@ -10,17 +10,22 @@ import FarmerSpecialistChatInbox from "./components/FarmerSpecialistChatInbox";
 import "./components/sarina-communication-center.css";
 
 type ChatMessage={id:string|number;role:"farmer"|"sarina";text:string;internalText?:string;audioUrl?:string;created_at?:string};
-type NavTarget="learning"|"experts"|"expert-chat";
+type NavTarget="learning"|"experts"|"expert-chat"|"companies"|"marketplace"|"institutions"|"farms";
 type SarinaRole="admin"|"expert"|"farmer"|"organization"|"livestock_keeper";
 type SarinaCompanionProps={isAdmin?:boolean;role?:SarinaRole;userId?:string;unreadCount?:number;onNavigate?:(destination:NavTarget)=>void};
 type VoicePayload={audio:Blob;mimeType:string};
 
 function welcomeAudioAlreadyGenerated(userId?:string){try{return localStorage.getItem("sarina-welcome-audio-v1:"+(userId||"anonymous"))==="done";}catch{return false;}}
 
-const guideItems=[
- {title:"فیلم معرفی SARINA",description:"آشنایی کوتاه با امکانات سامانه",icon:PlayCircle,target:"learning" as NavTarget},
- {title:"راهنمای ثبت مزرعه",description:"شروع کار و ثبت اطلاعات مزرعه",icon:ClipboardList,target:"learning" as NavTarget},
- {title:"پرسش‌های متداول",description:"پاسخ به سؤال‌های رایج کاربران",icon:CircleHelp,target:"learning" as NavTarget}
+const guideItems:{title:string;description:string;icon:any;target:NavTarget|null}[]=[
+ {title:"گفت‌وگو با سارینا",description:"پاسخ‌گویی هوشمند و همراهی روزانه",icon:Leaf,target:null},
+ {title:"گفت‌وگو با متخصصان",description:"مشاوره تخصصی و پیگیری پرونده مزرعه",icon:UserRound,target:"experts"},
+ {title:"فروشندگان تجهیزات و نهاده‌ها",description:"شرکت‌ها و تأمین‌کنندگان کشاورزی",icon:Store,target:"companies"},
+ {title:"خریداران محصولات من",description:"بازارگاه و مسیر عرضه محصولات",icon:ShoppingBag,target:"marketplace"},
+ {title:"سازمان جهاد کشاورزی",description:"خدمات و مسیرهای رسمی مرتبط با مزرعه",icon:Landmark,target:"institutions"},
+ {title:"فیلم معرفی SARINA",description:"آشنایی کوتاه با امکانات سامانه",icon:PlayCircle,target:"learning"},
+ {title:"راهنمای مزرعه",description:"شروع کار و ثبت اطلاعات مزرعه",icon:ClipboardList,target:"farms"},
+ {title:"پرسش‌های متداول",description:"پاسخ به سؤال‌های رایج کاربران",icon:CircleHelp,target:"learning"}
 ];
 
 export default function SarinaCompanion({isAdmin=false,role="farmer",userId,unreadCount=0,onNavigate}:SarinaCompanionProps){
@@ -149,10 +154,8 @@ export default function SarinaCompanion({isAdmin=false,role="farmer",userId,unre
  return <div className="sarina-companion" dir="rtl">
   {open&&<section className={"sarina-chat-panel"+(!isAdmin?" farmer-mode":"")} aria-label="مرکز ارتباط و راهنمایی سارینا">
    {!isAdmin&&drawerOpen&&<aside className="sarina-guide-drawer">
-    <header><div><strong>راهنمای سریع SARINA</strong><span>برای شروع، یکی را انتخاب کنید</span></div><button type="button" onClick={()=>setDrawerOpen(false)} aria-label="جمع‌کردن راهنما"><PanelRightClose size={18}/></button></header>
-    <div className="sarina-guide-highlight"><span className="sarina-guide-leaf"><Leaf size={22}/></span><b>به SARINA خوش آمدید</b><p>با چند راهنمای کوتاه، بدون نیاز به پرسش‌های پیچیده شروع کنید.</p></div>
-    <div className="sarina-guide-list">{guideItems.map(item=><button key={item.title} type="button" onClick={()=>go(item.target)}><item.icon size={19}/><span><b>{item.title}</b><small>{item.description}</small></span><ChevronLeft size={15}/></button>)}</div>
-    <div className="sarina-guide-contact"><span>گفتگوها</span><button type="button" onClick={()=>setDrawerOpen(false)}><Leaf size={18}/><span><b>گفت‌وگو با سارینا</b><small>راهنمایی اولیه و پرسش‌های شما</small></span></button>{role==="farmer"&&<button type="button" onClick={()=>{if(userId){setConversationMode("specialist");setDrawerOpen(false);}else go("expert-chat");}}><MessageCircle size={18}/><span><b>گفت‌وگوی پرونده با متخصص</b><small>پیام‌ها و دستورهای به‌روزشده مزرعه</small></span><ChevronLeft size={15}/></button>}{role==="expert"&&<button type="button" onClick={()=>go("expert-chat")}><UserRound size={18}/><span><b>صندوق پیام کشاورزان</b><small>پرونده‌های ارجاع‌شده و پذیرفته‌شده</small></span>{unreadCount>0&&<i className="sarina-contact-unread">{unreadCount>99?"99+":unreadCount.toLocaleString("fa-IR")}</i>}<ChevronLeft size={15}/></button>}{role!=="expert"&&role!=="farmer"&&<button type="button" onClick={()=>go("experts")}><UserRound size={18}/><span><b>ارتباط با متخصص</b><small>مشاوره تخصصی و انسانی</small></span><ChevronLeft size={15}/></button>}</div>
+    <header><div><strong>مرکز ارتباطات SARINA</strong><span>برای ارتباط و راهنمایی، یکی را انتخاب کنید</span></div><button type="button" onClick={()=>setDrawerOpen(false)} aria-label="جمع‌کردن راهنما"><PanelRightClose size={18}/></button></header>
+    <div className="sarina-guide-list">{guideItems.map(item=><button key={item.title} type="button" onClick={()=>item.target?go(item.target):setDrawerOpen(false)}><item.icon size={19}/><span><b>{item.title}</b><small>{item.description}</small></span><ChevronLeft size={15}/></button>)}</div>
     <PwaInstall/>
     <button className="sarina-guide-collapse" type="button" onClick={()=>setDrawerOpen(false)}><ChevronDown size={15}/> بستن پنل راهنما</button>
    </aside>}
