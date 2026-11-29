@@ -91,7 +91,7 @@ Do not populate benchmark values until a credible source, license, period, sampl
 
 ## 6. Retrieval and SCI integration
 
-The `search_sarina_agri_knowledge` RPC is read-only, RLS-respecting, and returns only active, published, in-date versions. It requires known crop scope for crop-specific entries and filters variety/region when supplied. The Edge Function adapter validates returned identifiers, risk mode, evidence grade, and confidence before attaching knowledge-version references to an SCI task.
+The `search_sarina_agri_knowledge` RPC is read-only, RLS-respecting, and returns only active, published, in-date versions. It requires known crop scope for crop-specific entries and filters variety/region when supplied. The Edge Function adapter validates returned identifiers, risk mode, evidence grade, confidence, content shape, and evidence references. Matched approved content is passed to the farm-scoped SARINA chat model and attached to specialist task payloads, with source references and safety limits.
 
 Retrieval is evidence discovery, not an autonomous diagnosis or physical action. SCI and the existing specialist review gates remain authoritative. Low-confidence, high-risk, or poorly matched results must escalate.
 
