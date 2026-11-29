@@ -54,3 +54,19 @@ System-only or unsupported outcomes are not eligible as verified learning eviden
 6. SAI rejects system-only or unreferenced outcomes as verified learning.
 7. Verified need confirmation and action result are compared independently.
 8. The existing central SCI coordinator remains the only orchestrator.
+
+
+## 6. Central-admin approval gate for report access
+
+Approval of an organization, company or specialist is separate from permission to receive needs reports. During approval, the central administrator explicitly chooses a report-access level and, where relevant, one or more active administrative regions.
+
+Available access profiles:
+- Organization: no report access; regional aggregate summary; regional infrastructure operations summary; or only authorized referrals.
+- Company/supplier/buyer: no report access; aggregated demand summary; or region-filtered aggregated demand.
+- Specialist: no report access; assigned cases only; regional technical summary; or assigned cases plus regional technical summary.
+
+Regional report levels require explicit region selection within the approved entity's country. Assigned-case/referral access is limited to records formally routed to that recipient and remains subject to the farmer's consent and the relevant case authorization. Company demand reports never grant farmer identity, farm-level raw records, or private case access.
+
+The grant is stored separately from the account role and approval status, with a central-admin audit record. Suspension/rejection of a specialist clears report access. The report-access table is not directly readable or writable by browser roles; admin RPCs enforce the grant rules. The grant is a policy input for SCI report delivery, not a standalone permission to query raw farm data.
+
+The approval UI and migration are staged on the integration branch. The database migration must be reviewed and applied through the approved migration process before these controls become active in the deployed system.
