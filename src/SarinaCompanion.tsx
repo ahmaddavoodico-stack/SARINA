@@ -63,6 +63,7 @@ export default function SarinaCompanion({isAdmin=false,role="farmer",userId,unre
 
  useEffect(()=>()=>{for(const message of messagesRef.current){if(message.audioUrl)URL.revokeObjectURL(message.audioUrl);}},[]);
  function closePanel(){setOpen(false);}
+ function toggleOpen(){if(!open&&role==="farmer"&&userId&&unreadCount>0)setConversationMode("specialist");setOpen(value=>!value);}
  function go(target:NavTarget){closePanel();onNavigate?.(target);}
 
  async function requestSarinaReply(nextMessages:ChatMessage[]){
@@ -163,8 +164,8 @@ export default function SarinaCompanion({isAdmin=false,role="farmer",userId,unre
    </div>
   </section>}
   <div className="sarina-launcher-wrap">
-   <button type="button" className="sarina-launcher-copy" onClick={()=>setOpen(value=>!value)} aria-expanded={open}><span className="sarina-launcher-title">Add to Chat</span><span className="sarina-launcher-subtitle">{isAdmin?"دستیار مدیر":"ارتباط و راهنمایی"}</span></button>
-   <button type="button" className={"sarina-launcher-avatar"+(open?" is-open":"")} onClick={()=>setOpen(value=>!value)} aria-label={open?"بستن مرکز ارتباط":"بازکردن مرکز ارتباط SARINA"} aria-expanded={open}><SarinaCharacter className="sarina-avatar" large/><span className="sarina-online-dot"/></button>
+   <button type="button" className="sarina-launcher-copy" onClick={toggleOpen} aria-expanded={open}><span className="sarina-launcher-title">Add to Chat</span><span className="sarina-launcher-subtitle">{isAdmin?"دستیار مدیر":"ارتباط و راهنمایی"}</span></button>
+   <button type="button" className={"sarina-launcher-avatar"+(open?" is-open":"")} onClick={toggleOpen} aria-label={open?"بستن مرکز ارتباط":"بازکردن مرکز ارتباط SARINA"} aria-expanded={open}><SarinaCharacter className="sarina-avatar" large/><span className="sarina-online-dot"/></button>
    <span className="sarina-launcher-chevron">{open?<ChevronDown size={15}/>:<MessageCircle size={15}/>}</span>{unreadCount>0&&<span className="sarina-unread-badge" role="status" aria-label={`${unreadCount} پیام خوانده‌نشده`}>{unreadCount>99?"99+":unreadCount.toLocaleString("fa-IR")}</span>}
   </div>
  </div>;
