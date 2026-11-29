@@ -15,6 +15,7 @@ import FarmerExpertWorkspace from "./components/FarmerExpertWorkspace";
 import AdminExpertVerificationWorkspace from "./components/AdminExpertVerificationWorkspace";
 import {SpecialistEconomyAdminPanel} from "./components/SpecialistEconomyWorkspace";
 import AdminDashboard from "./components/AdminDashboard";
+import AdminReportAccessSelector, {type ReportAccessDraft, type ReportAccessPrincipal} from "./components/AdminReportAccessSelector";
 import AgentOperationsWorkspace from "./components/AgentOperationsWorkspace";
 import JihadRegionalWorkspace from "./components/JihadRegionalWorkspace";
 import FarmerIdentityCard from "./components/FarmerIdentityCard";
@@ -243,11 +244,12 @@ function WeeklyPlanWorkspace({session}:{session:Session}){
 type AdminData={users:any[];organizations:any[];applications:any[];services:any[];requests:any[];farms:any[]};
 function AdminConsole({page,go}:{page:Page;go:(p:Page)=>void}){
  const[data,setData]=useState<AdminData>({users:[],organizations:[],applications:[],services:[],requests:[],farms:[]});
+ const[applicationAccessDrafts,setApplicationAccessDrafts]=useState<Record<string,ReportAccessDraft>>({});
  const[loading,setLoading]=useState(true),[error,setError]=useState(""),[actionMessage,setActionMessage]=useState("");
  useEffect(()=>{let active=true;async function load(){if(!supabase)return;setLoading(true);setError("");const results=await Promise.all([
   supabase.from("users").select("id,full_name,email,phone_e164,account_status,created_at").order("created_at",{ascending:false}).limit(100),
   supabase.from("organizations").select("id,display_name,legal_name,organization_type,status,city,created_at").order("created_at",{ascending:false}).limit(100),
-  supabase.from("organization_applications").select("id,display_name,legal_name,organization_type,status,country_name,city,contact_email,submitted_at").order("submitted_at",{ascending:false}).limit(100),
+  supabase.from("organization_applications").select("id,applicant_user_id,country_id,display_name,legal_name,organization_type,status,country_name,city,contact_email,submitted_at").order("submitted_at",{ascending:false}).limit(100),
   supabase.from("organization_services").select("id,title,status,service_category,organization_id,created_at").order("created_at",{ascending:false}).limit(100),
   supabase.from("institutional_service_requests").select("id,request_number,request_title,status,submitted_at,farmer_user_id,organization_id").order("submitted_at",{ascending:false}).limit(100),
   supabase.from("farms").select("id,farm_name,status,total_area,area_unit,created_at").order("created_at",{ascending:false}).limit(100)
@@ -256,7 +258,32 @@ function AdminConsole({page,go}:{page:Page;go:(p:Page)=>void}){
  const[busyUser,setBusyUser]=useState<string|null>(null);
  const[busyApplication,setBusyApplication]=useState<string|null>(null);
  async function changeUserStatus(id:string,status:"active"|"suspended"){if(!supabase)return;setBusyUser(id);setActionMessage("");const{error}=await (supabase as any).rpc("admin_set_sarina_user_status",{p_target_user_id:id,p_status:status});setBusyUser(null);if(error){setActionMessage("تغییر وضعیت حساب انجام نشد؛ مهاجرت تأیید کاربران را بررسی کنید: "+error.message);return;}setData(prev=>({...prev,users:prev.users.map(u=>u.id===id?{...u,account_status:status}:u)}));setActionMessage(status==="active"?"حساب کاربر تأیید و فعال شد.":"حساب کاربر تعلیق شد.");}
- async function reviewApplication(id:string,status:"approved"|"rejected"){if(!supabase)return;setBusyApplication(id);setActionMessage("");const{error}=await (supabase as any).rpc("admin_review_organization_application",{p_application_id:id,p_status:status});setBusyApplication(null);if(error){setActionMessage("بررسی درخواست انجام نشد؛ مدارک قانونی و دسترسی مدیر را بررسی کنید: "+error.message);return;}setData(prev=>({...prev,applications:prev.applications.map(x=>x.id===id?{...x,status}:x)}));if(status==="approved"){const{data:organizations}=await supabase.from("organizations").select("id,display_name,legal_name,organization_type,status,city,created_at").order("created_at",{ascending:false}).limit(100);if(organizations)setData(prev=>({...prev,organizations}));}setActionMessage(status==="approved"?"درخواست تأیید شد؛ سازمان و عضویت مدیر آن ایجاد/فعال شد.":"درخواست سازمان رد شد.");}
+ function applicationPrincipalType(type:string):ReportAccessPrincipal{return ["company","supplier","buyer"].includes(type)?"company":"organization";}
+ async function reviewApplication(id:string,status:"approved"|"rejected"){
+  if(!supabase)return;
+  const application=data.applications.find(item=>item.id===id);
+  if(!application){setActionMessage("پرونده متقاضی پیدا نشد؛ فهرست را تازه‌سازی کنید.");return;}
+  const principalType=applicationPrincipalType(application.organization_type);
+  const draft=applicationAccessDrafts[id]??{level:"none",regionIds:[]};
+  const needsRegions=["regional_summary","regional_operations","demand_summary","regional_demand"].includes(draft.level);
+  if(status==="approved"&&needsRegions&&draft.regionIds.length===0){
+   setActionMessage("برای این سطح گزارش، ابتدا دست‌کم یک محدوده جغرافیایی انتخاب کنید.");return;
+  }
+  setBusyApplication(id);setActionMessage("");
+  const{error}=await (supabase as any).rpc("admin_review_organization_application_with_report_access",{
+   p_application_id:id,p_status:status,
+   p_report_access_level:status==="approved"?draft.level:"none",
+   p_region_ids:status==="approved"?draft.regionIds:[]
+  });
+  setBusyApplication(null);
+  if(error){setActionMessage("بررسی درخواست و ثبت سطح دسترسی انجام نشد؛ هیچ تأیید ناقصی ثبت نشد: "+error.message);return;}
+  setData(prev=>({...prev,applications:prev.applications.map(x=>x.id===id?{...x,status}:x)}));
+  if(status==="approved"){
+   const{data:organizations}=await supabase.from("organizations").select("id,display_name,legal_name,organization_type,status,city,created_at").order("created_at",{ascending:false}).limit(100);
+   if(organizations)setData(prev=>({...prev,organizations}));
+  }
+  setActionMessage(status==="approved"?"درخواست تأیید شد؛ سازمان/شرکت ایجاد شد و سطح گزارش انتخاب‌شده همراه با محدوده آن در همان تراکنش ثبت شد.":"درخواست رد شد؛ دسترسی گزارشی ایجاد نشد.");
+ }
  const statusText=(s:string)=>({pending:"در انتظار بررسی",verified:"تأییدشده",suspended:"تعلیق‌شده",closed:"بسته‌شده",active:"فعال",draft:"پیش‌نویس",submitted:"ثبت‌شده",rejected:"ردشده",approved:"تأییدشده",in_progress:"در حال بررسی",completed:"تکمیل‌شده"} as Record<string,string>)[s]||s||"—";
  const dateText=(v:string)=>v?new Date(v).toLocaleDateString("fa-IR"):"—";
  const title=adminNav.find(n=>n.id===page)?.label||"داشبورد";
@@ -297,7 +324,20 @@ function AdminConsole({page,go}:{page:Page;go:(p:Page)=>void}){
    </section>}
    {page==="admin-users"&&<div className="admin-table-wrap"><table className="admin-table"><thead><tr><th>نام</th><th>ایمیل</th><th>تلفن</th><th>وضعیت حساب</th><th>تاریخ عضویت</th><th>اقدام</th></tr></thead><tbody>{data.users.map(u=><tr key={u.id}><td>{u.full_name||"—"}</td><td dir="ltr">{u.email||"—"}</td><td dir="ltr">{u.phone_e164||"—"}</td><td>{statusText(u.account_status)}</td><td>{dateText(u.created_at)}</td><td className="admin-actions">{u.account_status==="pending"&&<button disabled={busyUser===u.id} onClick={()=>void changeUserStatus(u.id,"active")}>{busyUser===u.id?"در حال ثبت...":"تأیید و فعال‌سازی"}</button>}{u.account_status==="active"&&<button className="danger-action" disabled={busyUser===u.id} onClick={()=>void changeUserStatus(u.id,"suspended")}>تعلیق</button>}{u.account_status==="suspended"&&<button disabled={busyUser===u.id} onClick={()=>void changeUserStatus(u.id,"active")}>فعال‌سازی مجدد</button>}</td></tr>)}</tbody></table>{!data.users.length&&<div className="empty-state">کاربری برای نمایش یافت نشد.</div>}</div>}
    {page==="admin-organizations"&&<div className="admin-table-wrap"><table className="admin-table"><thead><tr><th>نام سازمان</th><th>نوع</th><th>شهر</th><th>وضعیت</th><th>اقدام</th></tr></thead><tbody>{data.organizations.map(o=><tr key={o.id}><td>{o.display_name||o.legal_name}</td><td>{o.organization_type}</td><td>{o.city||"—"}</td><td>{statusText(o.status)}</td><td className="admin-actions">{o.status==="pending"&&<button onClick={()=>changeOrganizationStatus(o.id,"verified")}>تأیید</button>}{o.status==="verified"&&<button className="danger-action" onClick={()=>changeOrganizationStatus(o.id,"suspended")}>تعلیق</button>}{o.status==="suspended"&&<button onClick={()=>changeOrganizationStatus(o.id,"verified")}>فعال‌سازی</button>}</td></tr>)}</tbody></table>{!data.organizations.length&&<div className="empty-state">سازمانی برای نمایش یافت نشد.</div>}</div>}
-   {page==="admin-applications"&&<div className="admin-table-wrap"><table className="admin-table"><thead><tr><th>نام سازمان</th><th>نوع</th><th>کشور / شهر</th><th>ایمیل تماس</th><th>وضعیت</th><th>تاریخ</th><th>اقدام</th></tr></thead><tbody>{data.applications.map(a=><tr key={a.id}><td>{a.display_name||a.legal_name}</td><td>{a.organization_type}</td><td>{[a.country_name,a.city].filter(Boolean).join(" / ")||"—"}</td><td dir="ltr">{a.contact_email||"—"}</td><td>{statusText(a.status)}</td><td>{dateText(a.submitted_at)}</td><td className="admin-actions">{["pending","under_review"].includes(a.status)&&<><button disabled={busyApplication===a.id} onClick={()=>void reviewApplication(a.id,"approved")}>تأیید و ایجاد دسترسی</button><button className="danger-action" disabled={busyApplication===a.id} onClick={()=>void reviewApplication(a.id,"rejected")}>رد درخواست</button></>}</td></tr>)}</tbody></table>{!data.applications.length&&<div className="empty-state">درخواست عضویت سازمانی ثبت نشده است.</div>}</div>}
+   {page==="admin-applications"&&<div className="admin-application-review-list">
+    {data.applications.length===0?<div className="empty-state">درخواست عضویت سازمان یا شرکت ثبت نشده است.</div>:data.applications.map(a=>{
+      const principalType=applicationPrincipalType(a.organization_type);
+      const draft=applicationAccessDrafts[a.id]??{level:"none",regionIds:[]};
+      const reviewable=["pending","under_review"].includes(a.status);
+      return <article className="admin-application-review-card" key={a.id}>
+       <div className="admin-application-review-head"><div><span className="eyebrow">{principalType==="company"?"درخواست شرکت / تأمین‌کننده":"درخواست سازمان / مرکز خدماتی"}</span><h3>{a.display_name||a.legal_name}</h3><p>{a.organization_type} · {[a.country_name,a.city].filter(Boolean).join(" / ")||"مکان ثبت نشده"}</p></div><span className="admin-application-status">{statusText(a.status)}</span></div>
+       <div className="admin-application-meta"><span>{a.contact_email||"ایمیل ثبت نشده"}</span><span>{dateText(a.submitted_at)}</span></div>
+       {reviewable&&<AdminReportAccessSelector principalType={principalType} countryId={a.country_id||null} value={draft} onChange={next=>setApplicationAccessDrafts(current=>({...current,[a.id]:next}))} disabled={busyApplication===a.id}/>}
+       {!reviewable&&<p className="admin-report-access-footnote">سطح گزارش هنگام تأیید اولیه ثبت می‌شود؛ تغییر بعدی از بخش مدیریت مجوزهای گزارش انجام خواهد شد.</p>}
+       {reviewable&&<div className="admin-application-review-actions"><button className="primary-button" disabled={busyApplication===a.id} onClick={()=>void reviewApplication(a.id,"approved")}>{busyApplication===a.id?"در حال ثبت...":"تأیید همراه با سطح دسترسی انتخابی"}</button><button className="danger-action" disabled={busyApplication===a.id} onClick={()=>void reviewApplication(a.id,"rejected")}>رد درخواست</button></div>}
+      </article>;
+    })}
+   </div>}
    {page==="admin-services"&&<div className="admin-table-wrap"><table className="admin-table"><thead><tr><th>عنوان خدمت</th><th>دسته‌بندی</th><th>شناسه سازمان</th><th>وضعیت</th><th>تاریخ ثبت</th></tr></thead><tbody>{data.services.map(s=><tr key={s.id}><td>{s.title}</td><td>{s.service_category||"—"}</td><td dir="ltr">{s.organization_id}</td><td>{statusText(s.status)}</td><td>{dateText(s.created_at)}</td></tr>)}</tbody></table>{!data.services.length&&<div className="empty-state">خدمتی برای نمایش یافت نشد.</div>}</div>}
    {page==="admin-requests"&&<div className="admin-table-wrap"><table className="admin-table"><thead><tr><th>شماره</th><th>عنوان درخواست</th><th>وضعیت</th><th>تاریخ ثبت</th><th>شناسه کشاورز</th></tr></thead><tbody>{data.requests.map(r=><tr key={r.id}><td>#{r.request_number}</td><td>{r.request_title}</td><td>{statusText(r.status)}</td><td>{dateText(r.submitted_at)}</td><td dir="ltr">{r.farmer_user_id}</td></tr>)}</tbody></table>{!data.requests.length&&<div className="empty-state">درخواستی برای نمایش یافت نشد.</div>}</div>}
    {page==="admin-farms"&&<div className="admin-table-wrap"><table className="admin-table"><thead><tr><th>نام مزرعه</th><th>مساحت</th><th>وضعیت</th><th>تاریخ ثبت</th></tr></thead><tbody>{data.farms.map(f=><tr key={f.id}><td>{f.farm_name}</td><td>{f.total_area??"—"} {f.area_unit||""}</td><td>{statusText(f.status)}</td><td>{dateText(f.created_at)}</td></tr>)}</tbody></table>{!data.farms.length&&<div className="empty-state">مزرعه‌ای برای نمایش یافت نشد.</div>}</div>}
