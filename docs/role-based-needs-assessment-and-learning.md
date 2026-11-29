@@ -1,0 +1,56 @@
+# Role-Based Needs Assessment, Action and SAI Learning
+
+## Purpose
+SARINA turns shared, authorized farm and regional infrastructure data into a trusted service network. SCI identifies and prioritizes needs; each role receives only information and analysis it may see; referrals are tracked through the existing task/action lifecycle; SAI compares the original assessment with verified outcomes.
+
+This is an architecture and implementation contract, not a claim that role dashboards, live dispatch, or outcome persistence are already active.
+
+## 1. One evidence base, role-scoped reports
+The map, fields, irrigation and drainage infrastructure, farm assets, water/soil/crop records, weather context, service cases and regional records are the shared evidence base. Do not create competing copies or a second orchestrator.
+
+Every fact must preserve evidence ID and scope (field, farm or region), source, observation/retrieval time, last-checked time, provenance (observed, inferred or confirmed), confidence, limitations, and role visibility.
+
+Role-specific output:
+- Farmer: own farm/field needs, uncertainty, priorities and next actions.
+- Specialist: authorized case/farm/field context and technical recommendations at field or whole-farm scope, not automatic per-tree targeting.
+- Company: aggregated authorized demand relevant to products/services; no private farm identity or records by default.
+- Organization: authorized regional infrastructure and support needs, aggregated where possible.
+- Central admin: cross-role operational overview only within central-admin authorization; audited and purpose-limited.
+
+A report is derived from the same source facts, not a separate source of truth. A role filter is not a substitute for server-side authentication, RLS, tenant checks and authorization.
+
+## 2. Need assessment and evidence discipline
+Each need carries category, scope, severity, urgency, confidence, status (detected, needs_confirmation, confirmed, declined or resolved), evidence references and proposed action.
+
+A detected need is not a confirmed shortage. Distinguish observed facts, system inferences and human/specialist-confirmed conditions. Missing values must not become zero or certainty. Show source, last checked and confidence. Needs without evidence visible to a role must not appear in that role's report.
+
+## 3. Referral, action and follow-up
+Use the existing central SCI coordinator and canonical task/action lifecycle. Do not create a second orchestrator or parallel task system.
+
+A need may be referred to an authorized specialist, company or organization. Before dispatch: verify recipient eligibility and scope; obtain required farmer/subject consent; require explicit human approval; persist referral correlation to the need and canonical action/task; record status changes, actor, timestamps and evidence; verify completion with the relevant party.
+
+A suggested or stored referral is not a completed action. A proposal awaiting consent/approval remains pending. No purchase, payment, external contact, publication, physical action, or automatic procurement is authorized by this contract.
+
+## 4. SAI outcome learning
+SAI compares two distinct questions: was the original need actually present, and what happened after the proposed/approved action?
+
+Capture verified outcome, verification actor, timestamp and traceable evidence. Outcomes may be resolved, partially resolved, not resolved, unavailable or unknown. Keep need-confirmation separate from action success: a false-positive assessment is not the same as a failed service.
+
+System-only or unsupported outcomes are not eligible as verified learning evidence. Unresolved and unknown cases remain not comparable. Learning signals retain provenance and remain reviewable; they must not silently rewrite agronomic rules or automatically trigger interventions.
+
+## 5. Implementation boundary and safety gates
+- The pure role-needs-cycle policy module provides deterministic role filtering, referral gating and outcome comparison.
+- Inputs must already be authorized by server-side RLS and identity checks.
+- The module does not read/write the database, dispatch agents, call providers or grant permissions.
+- Durable storage, RLS policies, role-specific UI, referral adapters and SAI evidence ingestion require separate schema/security review and tests before activation.
+- No production migration, live data change, merge to development/main, or deployment is included in this step.
+
+## Acceptance criteria
+1. A report contains only facts explicitly visible to its role.
+2. A need with no visible evidence is omitted from that role's report.
+3. A possible need is not mislabeled as a confirmed shortage.
+4. Referral dispatch is blocked unless consent and human approval are both present.
+5. Every real action can be traced to a need and canonical task/action record.
+6. SAI rejects system-only or unreferenced outcomes as verified learning.
+7. Verified need confirmation and action result are compared independently.
+8. The existing central SCI coordinator remains the only orchestrator.
