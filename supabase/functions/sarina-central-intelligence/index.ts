@@ -98,6 +98,22 @@ Deno.serve(async (req: Request) => {
     return reply(422, { ok: false, code: "FARM_CONTEXT_VALIDATION_FAILED", issues: contextIssues });
   }
 
+  // This PR is a test harness only. Real central-command dispatch remains
+  // gated by the existing signed SIACP adapter and must not be represented by
+  // an in-memory simulation. Run the synthetic lifecycle only on explicit request.
+  if ((body as Record<string, unknown>).mode !== "dry_run") {
+    return reply(202, {
+      ok: true,
+      request_id: crypto.randomUUID(),
+      status: "context_validated_pending_signed_dispatch",
+      execution_mode: "not_dispatched",
+      farm_access: "verified_under_caller_jwt_and_rls",
+      model_invoked: false,
+      provider_selected: false,
+      physical_action_authorized: false,
+    });
+  }
+
   // Execute only the deterministic router and a synthetic in-memory worker.
   // No real agent, model, provider, or domain side effect is invoked.
   const requestId = crypto.randomUUID();
