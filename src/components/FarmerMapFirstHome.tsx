@@ -67,7 +67,7 @@ export default function FarmerMapFirstHome({session,onOpenFarms,onNavigate}:{ses
    db.from("farm_recommendations").select("id,farm_id,field_id,title,recommendation_text,recommendation_type,confidence_level,risk_level,status,valid_until,requires_expert_review").in("farm_id",ids).eq("requires_expert_review",false).in("status",["suggested","accepted","in_progress"]).limit(200),
    db.from("crop_cycles").select("id,farm_id,field_id,crop_label,variety_label,crop_role,tree_age_years,yield_quantity,yield_unit,yield_period,status").in("farm_id",ids).in("status",["active","planned"]).limit(300),
    db.from("irrigation_events").select("id,farm_id,field_id,irrigation_method,water_source,started_at,notes").in("farm_id",ids).order("started_at",{ascending:false}).limit(200),
-   db.from("weather_records").select("*").in("farm_id",ids).limit(100)
+   db.from("weather_records").select("*").in("farm_id",ids).order("observed_at",{ascending:false}).limit(100)
   ]);
   if(fieldResult.error)throw fieldResult.error;if(recResult.error)throw recResult.error;
   const recs=(recResult.data??[]) as Recommendation[],reqIds=[...new Set(recs.map(x=>x.request_id))];
@@ -140,7 +140,7 @@ export default function FarmerMapFirstHome({session,onOpenFarms,onNavigate}:{ses
     <p className="myfarm-live-muted">برنامه آبیاری پیشنهادی پس از تکمیل اطلاعات خاک، منبع آب و داده هواشناسی ارائه می‌شود؛ زمان‌بندی خودکار از روی حدس ساخته نمی‌شود.</p>
    </article>
    <article className="myfarm-live-panel"><div className="myfarm-live-panel-title"><Sprout size={17}/><b>هواشناسی مزرعه</b></div>
-    {farmWeatherRecords.length?farmWeatherRecords.slice(0,5).map((w:any,i:number)=><div className="myfarm-live-line" key={w.id||i}><span>{weatherDate(w)}</span><b>{[weatherField(w,["temperature_c","temp_c","temperature","temp_max_c"]),weatherField(w,["humidity_percent","humidity"]),weatherField(w,["precipitation_mm","rain_mm","precipitation"])].filter(v=>v!==null).map((v,j)=>String(v)+(j===0?"°":j===1?"٪":" میلی‌متر")).join(" · ")||"داده ثبت‌شده؛ جزئیات دما/بارش موجود نیست"}</b></div>):<p className="myfarm-live-muted">هنوز داده هواشناسی متصل به این پرونده ثبت نشده است.</p>}
+    {farmWeatherRecords.length?farmWeatherRecords.slice(0,5).map((w:any,i:number)=><div className="myfarm-live-line" key={w.id||i}><span>{weatherDate(w)}</span><b>{[weatherField(w,["temperature_c","temp_c","temperature","temp_max_c"]),weatherField(w,["relative_humidity_pct","humidity_percent","humidity"]),weatherField(w,["precipitation_mm","rain_mm","precipitation"])].filter(v=>v!==null).map((v,j)=>String(v)+(j===0?"°":j===1?"٪":" میلی‌متر")).join(" · ")||"داده ثبت‌شده؛ جزئیات دما/بارش موجود نیست"}</b></div>):<p className="myfarm-live-muted">هنوز داده هواشناسی متصل به این پرونده ثبت نشده است.</p>}
     <p className="myfarm-live-muted">پیش‌بینی هفت‌روزه فقط پس از اتصال منبع پیش‌بینی معتبر و ذخیره داده‌های تاریخ‌دار نمایش داده می‌شود؛ داده مشاهده‌ای با پیش‌بینی اشتباه گرفته نمی‌شود.</p>
    </article>
   </section>
