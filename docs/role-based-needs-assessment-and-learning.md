@@ -73,3 +73,12 @@ The approval UI allows the central administrator to revise the report grant late
 
 
 The SCI contract also includes a deterministic report-delivery gate: company and regional aggregate reports require at least five independent subjects, an explicitly granted region, and no farmer identity or raw farm records. Organization operational summaries follow the same aggregate privacy rule. Specialist/organization case reports require a formal referral, assignment to that recipient and consent. The gate is policy logic only; the report-serving endpoint must call it with grants fetched from the protected database before returning any report.
+
+
+## 7. Protected SCI report delivery boundary
+
+The staged migration adds a canonical `sarina_need_reports` artifact store and `sarina_need_report_deliveries` audit trail. Both are RLS-enabled and unavailable to browser roles; trusted server-side SCI producers use the service role to create report artifacts. The recipient cannot submit their own role, region, access level, consent flags, or report payload to the delivery API.
+
+The staged `sarina-report-delivery` Edge Function authenticates the caller, resolves their SARINA identity and approved entity, loads the stored artifact and current central-admin grant using the server-only service role, loads the grant's region scope, calls `canDeliverNeedReport`, writes an allow/deny audit event, and only then returns the payload. Entity verification/active owner membership and current specialist verification are rechecked at delivery time.
+
+The artifact schema supports regional summaries, regional operations, demand summaries, assigned cases, authorized referrals and regional technical summaries. It is a secure delivery boundary, not yet a complete report-generation pipeline: SCI still needs to populate artifacts from validated source records and trace each case referral to its canonical task/consent evidence. The migration and Edge Function are staged only; the database migration is not applied and the function is not deployed.
