@@ -13,7 +13,8 @@ const evidence: NeedEvidence[] = [
 ];
 const needs: NeedAssessment[] = [
   { id: "n-farm", category: "drainage", scope: "farm", severity: "high", urgency: "soon",
-    status: "needs_confirmation", confidence: 0.7, evidenceIds: ["e-farm", "e-market"],
+    status: "needs_confirmation", visibility: ["farmer", "specialist", "central_admin"],
+    confidence: 0.7, evidenceIds: ["e-farm", "e-market"],
     proposedAction: "Specialist review" },
 ];
 
