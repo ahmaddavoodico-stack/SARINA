@@ -92,3 +92,12 @@ Deno.test("includes FAO-aligned semantic definitions in the language guide", () 
     throw new Error("Expected the FAO-aligned concept definition in the language guide");
   }
 });
+
+
+Deno.test("recognizes FAO phytosanitary and soil-fertility terms in Arabic", () => {
+  const ids = matchSarinaDictionaryTerms("مكافحة متكاملة للآفات وشهادة الصحة النباتية وآفة خاضعة للحجر الزراعي والإدارة المتكاملة لخصوبة التربة").map((entry) => entry.id);
+  if (!ids.includes("integrated_pest_management") || !ids.includes("phytosanitary_certificate") ||
+      !ids.includes("quarantine_pest") || !ids.includes("integrated_soil_fertility_management")) {
+    throw new Error("Expected FAO phytosanitary and soil fertility terminology to match");
+  }
+});
