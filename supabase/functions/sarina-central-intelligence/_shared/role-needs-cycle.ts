@@ -32,6 +32,7 @@ export type NeedAssessment = {
   severity: "low" | "medium" | "high" | "critical";
   urgency: "routine" | "soon" | "urgent";
   status: NeedStatus;
+  visibility: readonly SarinaRole[];
   confidence: number;
   evidenceIds: readonly string[];
   proposedAction?: string;
@@ -91,6 +92,7 @@ export function buildRoleScopedReport(input: {
   );
   const visibleIds = new Set(visibleEvidence.map((item) => item.id));
   const needs = input.needs.flatMap((need) => {
+    if (!need.visibility.includes(input.role)) return [];
     const evidenceIds = need.evidenceIds.filter((id) => visibleIds.has(id));
     if (evidenceIds.length === 0 || !isConfidence(need.confidence)) return [];
     return [{ ...need, evidenceIds }];
