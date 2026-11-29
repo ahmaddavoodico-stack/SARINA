@@ -57,7 +57,7 @@ export default function FarmerMapFirstHome({session,onOpenFarms,onNavigate}:{ses
  const[assets,setAssets]=useState<FarmAsset[]>([]),[assetTableReady,setAssetTableReady]=useState<boolean|null>(null),[assetBusy,setAssetBusy]=useState(false),[assetError,setAssetError]=useState(""),[assetFormOpen,setAssetFormOpen]=useState(false),[placingAsset,setPlacingAsset]=useState(false),[assetType,setAssetType]=useState<FarmAssetType>("tree"),[assetName,setAssetName]=useState(""),[assetFieldId,setAssetFieldId]=useState(""),[assetNotes,setAssetNotes]=useState(""),[assetPoint,setAssetPoint]=useState<AssetPoint|null>(null),[editingAsset,setEditingAsset]=useState<string|null>(null);
  const touchStart=useRef<number|null>(null);
  useEffect(()=>{let active=true;async function load(){if(!db){setLoading(false);return;}setLoading(true);setError("");try{
-  const fr=await db.from("farms").select("id,farm_name,total_area,area_unit").order("created_at",{ascending:false}).limit(50);if(fr.error)throw fr.error;const rows=(fr.data??[]) as Farm[];if(!active)return;setFarms(rows);
+  const fr=await db.from("farms").select("id,farm_name,total_area,area_unit,water_structures,irrigation_systems").order("created_at",{ascending:false}).limit(50);if(fr.error)throw fr.error;const rows=(fr.data??[]) as Farm[];if(!active)return;setFarms(rows);
   if(!rows.length){setFields([]);setRecommendations([]);setAiRecommendations([]);setCrops([]);setIrrigation([]);return;}
   const ids=rows.map(x=>x.id);
   const [fieldResult,recResult,aiResult,cropResult,waterResult]=await Promise.all([
@@ -85,6 +85,17 @@ export default function FarmerMapFirstHome({session,onOpenFarms,onNavigate}:{ses
  const retireAsset=async(a:FarmAsset)=>{if(!farm?.id)return;setAssetBusy(true);const r=await db.from("farm_assets").update({status:"retired"}).eq("id",a.id).eq("farm_id",farm.id);if(r.error)setAssetError("غیرفعال‌سازی انجام نشد: "+r.error.message);else setAssets(v=>v.map(x=>x.id===a.id?{...x,status:"retired"}:x));setAssetBusy(false);};
  useEffect(()=>{setMapSelection(null);setExpandedRecommendation(null);resetAssetForm();},[selected]);
  const farmFields=useMemo(()=>fields.filter(x=>x.farm_id===farm?.id),[fields,farm?.id]),farmRecommendations=useMemo(()=>recommendations.filter(x=>x.farm_id===farm?.id),[recommendations,farm?.id]),farmAIRecommendations=useMemo(()=>aiRecommendations.filter(x=>x.farm_id===farm?.id&&(!x.valid_until||new Date(x.valid_until).getTime()>Date.now())),[aiRecommendations,farm?.id]),farmCrops=useMemo(()=>crops.filter(x=>x.farm_id===farm?.id),[crops,farm?.id]),farmIrrigation=useMemo(()=>irrigation.filter(x=>x.farm_id===farm?.id),[irrigation,farm?.id]);
+ const mapBoundaryReady=farmFields.some(f=>boundaryRings(f.boundary).length>0);
+ const waterStructureCount=Array.isArray(farm?.water_structures)?farm.water_structures.length:0;
+ const irrigationSystemCount=Array.isArray(farm?.irrigation_systems)?farm.irrigation_systems.length:0;
+ const farmMapStages=[
+  {key:"boundary",title:"حدود و شکل زمین",detail:"مرز تأییدشده قطعه",done:mapBoundaryReady,count:farmFields.filter(f=>boundaryRings(f.boundary).length>0).length},
+  {key:"crop",title:"محصول و کشت",detail:"نوع کشت ثبت‌شده",done:farmCrops.length>0,count:farmCrops.length},
+  {key:"water",title:"آب و آبیاری",detail:"ساختار آب یا رویداد آبیاری ثبت‌شده",done:farmIrrigation.length>0||waterStructureCount>0||irrigationSystemCount>0,count:farmIrrigation.length+waterStructureCount+irrigationSystemCount},
+  {key:"assets",title:"درختان و تجهیزات",detail:"موقعیت‌های تأییدشده روی نقشه",done:assets.some(a=>a.status==="active"&&a.is_location_confirmed),count:assets.filter(a=>a.status==="active"&&a.is_location_confirmed).length},
+  {key:"actions",title:"برنامه رسیدگی",detail:"توصیه‌های ثبت‌شده و قابل نمایش",done:farmRecommendations.length>0||farmAIRecommendations.length>0,count:farmRecommendations.length+farmAIRecommendations.length}
+ ];
+ const completedMapStages=farmMapStages.filter(stage=>stage.done).length;
  const shift=(delta:number)=>{setSelected(v=>Math.min(Math.max(v+delta,0),Math.max(0,farms.length-1)));setMapSelection(null);setExpandedRecommendation(null);};
  return <section className="farmer-map-first-home" dir="rtl">
   <div className="myfarm-heading"><div><span className="eyebrow">فضای اصلی مدیریت مزرعه</span><h2>مزرعه من</h2></div>{farm&&<span className="myfarm-count">مزرعه {n(selected+1)} از {n(farms.length)}</span>}</div>
@@ -96,6 +107,12 @@ export default function FarmerMapFirstHome({session,onOpenFarms,onNavigate}:{ses
    <button type="button" onClick={()=>onNavigate("productivity")}><Activity size={16}/><span><b>بهره‌وری مزرعه</b><small>شاخص‌ها و روند عملکرد ثبت‌شده</small></span></button>
    <button type="button" onClick={onOpenFarms}><Layers size={16}/><span><b>تکمیل پرونده و لایه‌ها</b><small>قطعات، کشت، آب و تجهیزات</small></span></button>
   </nav>
+  <details className="myfarm-map-progress">
+   <summary><span><b>وضعیت تکمیل پرونده مزرعه</b><small>بخش‌های ثبت‌شده روی بوم نقشه</small></span><strong>{n(completedMapStages)} از {n(farmMapStages.length)} مرحله</strong></summary>
+   <div className="myfarm-map-progress-track"><span style={{width:(completedMapStages/farmMapStages.length*100)+"%"}}/></div>
+   <div className="myfarm-map-stages">{farmMapStages.map((stage,index)=><div className={"myfarm-map-stage"+(stage.done?" is-complete":"")} key={stage.key}><span className="myfarm-map-stage-number">{stage.done?"✓":n(index+1)}</span><div><b>{stage.title}</b><small>{stage.done?stage.detail+" · "+n(stage.count)+" مورد":"در انتظار ثبت اطلاعات"}</small></div></div>)}</div>
+  </details>
+
   <section className="myfarm-assets" aria-label="مدیریت درختان و تجهیزات مزرعه">
    <div className="myfarm-assets-head"><div><b>درختان و تجهیزات مزرعه</b><small>موقعیت فقط پس از تأیید شما روی نقشه ثبت می‌شود.</small></div><button type="button" disabled={assetTableReady===false} onClick={()=>{setAssetFormOpen(true);setEditingAsset(null);setAssetPoint(null);setAssetName("");setAssetNotes("");setAssetFieldId("");setAssetType("tree");setAssetError("");}}><Plus size={15}/> افزودن موقعیت</button></div>
    {assetTableReady===false?<p className="myfarm-assets-hint">زیرساخت ثبت موقعیت در انتظار انتشار و فعال‌سازی Migration است؛ هنوز هیچ مختصاتی ذخیره نمی‌شود.</p>:assetTableReady===null?<p className="myfarm-assets-hint">در حال بررسی موقعیت‌های ثبت‌شده…</p>:null}
