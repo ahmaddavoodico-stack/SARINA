@@ -46,6 +46,16 @@ BEGIN
   END IF;
 
   IF NOT EXISTS (
+    SELECT 1
+    FROM public.sarina_agri_knowledge_entries e
+    JOIN public.sarina_agri_knowledge_versions v ON v.entry_id=e.id
+    WHERE e.entry_slug='potassium_deficiency'
+      AND v.search_document @@ plainto_tsquery('simple','شوری')
+  ) THEN
+    RAISE EXCEPTION 'Agricultural knowledge search must index differential symptoms, not just titles';
+  END IF;
+
+  IF NOT EXISTS (
     SELECT 1 FROM pg_constraint
     WHERE conrelid='public.farm_productivity_measurements'::regclass
       AND conname='farm_productivity_measurements_sampling_method_check'
