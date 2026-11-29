@@ -42,6 +42,21 @@ begin
     raise exception 'Approval RPCs must not be executable by anon';
   end if;
 
+  if not exists (
+    select 1
+    from pg_constraint c
+    where c.conrelid = 'public.sarina_need_reports'::regclass
+      and c.contype = 'f'
+      and c.confrelid = 'public.institutional_service_requests'::regclass
+      and c.conkey = array[
+        (select attnum from pg_attribute
+         where attrelid = 'public.sarina_need_reports'::regclass
+           and attname = 'referral_id' and not attisdropped)
+      ]::smallint[]
+  ) then
+    raise exception 'Organization referral report IDs must reference real institutional service requests';
+  end if;
+
   if not coalesce((select relrowsecurity from pg_class where oid='public.sarina_need_reports'::regclass),false)
     or not coalesce((select relrowsecurity from pg_class where oid='public.sarina_need_report_deliveries'::regclass),false) then
     raise exception 'RLS must be enabled on SCI report artifacts and delivery audit';

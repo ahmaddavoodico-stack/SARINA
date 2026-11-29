@@ -405,7 +405,7 @@ create table if not exists public.sarina_need_reports (
   formally_referred boolean not null default false,
   is_assigned_to_recipient boolean not null default false,
   consent_granted boolean not null default false,
-  referral_id uuid,
+  referral_id uuid references public.institutional_service_requests(id) on delete restrict,
   case_request_id uuid references public.expert_requests(id) on delete cascade,
   payload jsonb not null check (jsonb_typeof(payload) = 'object'),
   source_refs jsonb not null default '[]'::jsonb check (jsonb_typeof(source_refs) = 'array'),
@@ -455,3 +455,6 @@ comment on table public.sarina_need_reports is
   'Canonical server-generated SCI report artifacts. Report payloads are service-role-only and every delivery is re-authorized against the current central-admin grant.';
 comment on table public.sarina_need_report_deliveries is
   'Audit trail of allow/deny decisions made by the SARINA report-delivery boundary.';
+
+comment on column public.sarina_need_reports.referral_id is
+  'References the actual institutional service request; organization delivery rechecks recipient organization, active request status, and explicit farmer sharing consent.';
