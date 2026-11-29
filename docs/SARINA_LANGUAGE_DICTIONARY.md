@@ -1,4 +1,4 @@
-# SARINA Language Dictionary — v1.5.0
+# SARINA Language Dictionary — v1.6.0
 
 ## Purpose
 The shared dictionary gives SARINA a consistent meaning layer for Persian (fa), Arabic (ar), Azerbaijani in Latin script (az), and English (en). It is used by:
@@ -37,7 +37,7 @@ Add entries to `SARINA_AGRICULTURAL_DICTIONARY` with:
 Do not add an uncertain local synonym as a canonical translation. Ask a bilingual agricultural reviewer to verify regional terms, especially dialect words. Increment `SARINA_DICTIONARY_VERSION` for material changes and add a test for every new matching behavior.
 
 ## Current coverage
-Version 1.5.0 contains 69 curated entries. It retains the original 51 scientific core concepts, adds five initial AGROVOC-aligned concepts, adds four FAO/FAO-IPPC terminology concepts, and includes three additional AGROVOC water/irrigation concepts. Conversational recognition covers four standard languages and starter regional phrases for:
+Version 1.6.0 contains 69 curated agricultural entries and a separate conversational-style guidance layer. It retains the original 51 scientific core concepts, adds five initial AGROVOC-aligned concepts, adds four FAO/FAO-IPPC terminology concepts, and includes three additional AGROVOC water/irrigation concepts. Conversational recognition covers four standard languages and starter regional phrases for:
 - Southern Iran / Khuzestan-style Persian: informal phrases for salinity, water remaining in the soil, ponding near trees, irrigation turns, yellowing leaves and drying palms.
 - Iraqi colloquial Arabic: everyday wording for salty water/soil, irrigation, tired date palms and yellowing leaves.
 - Conversational Azerbaijani: everyday phrases for salty soil/water, irrigation, yellowing and drying trees.
@@ -105,3 +105,44 @@ Six research-attested lexical entries were added from the south-Mesopotamian dia
 Source: Qasim Hassan, “Reconsidering the Lexical Features of the south-Mesopotamian Dialects”, Folia Orientalia 56 (2019), DOI 10.24425/for.2019.130710; the article discusses the historical sources and the VICAV wordlist. These entries are marked `regional-literature` and `awaiting-local-validation`; they are NOT asserted as current, exclusive Basra or Maysan vocabulary. The paper itself notes that some lexical items have wider Iraqi distribution and that the southern Gulf-coast extent needs further study. Arabic-script spellings and current pronunciation are deliberately not treated as confirmed. Do not promote these terms to locally validated status without independent confirmation from speakers in Basra and Maysan and an agricultural reviewer.
 
 The term `bāryāw` is mapped to a general flooding event, not to intentional flood irrigation. This distinction prevents a dialect match from confusing a hazard/event with an irrigation method.
+
+## Conversational fluency layer — v1.6.0
+
+The dictionary now guides not only what SARINA understands, but how it speaks. The conversational layer is injected into the existing public-conversation system prompt through `buildSarinaLanguageGuide`; it does not add another model, provider, API, or paid dependency.
+
+### Speaking principles
+- Sound like a thoughtful human agricultural companion, not a textbook, call-center script, formal report, or literal translation.
+- Use everyday spoken vocabulary and natural rhythm in the user's selected language.
+- Acknowledge briefly, answer the main question first, then give only the most useful explanation or next step.
+- Vary connectors and sentence openings; avoid repetitive greetings, filler phrases, and canned closings.
+- Ask one focused question at a time and do not request details already present in the conversation.
+- Prefer short clauses and one idea per sentence, especially for voice playback.
+- Be warm without excessive endearments, praise, emojis, or artificial enthusiasm.
+- Understand colloquial speech but answer in broadly understandable language unless the user consistently prefers a specific local variety.
+- Never imitate a dialect caricature or force slang. A local phrase must be understood in context, not copied mechanically.
+- Voice responses should use natural punctuation and pronounceable wording; avoid tables and visual-only formatting.
+
+### Language-resource review and reuse policy
+- **Persian:** HamBam (Hamedan–Bamberg Corpus, v3.0, 2025) is openly accessible and contains contemporary spoken Persian recordings with aligned annotations. Its Hamedan speech is useful as one regional sample, not a universal model of Iranian Persian. Review reuse terms before copying or training on any content.
+- **Persian informal/formal mapping:** ParsMap describes 50,000 aligned informal/formal sentence pairs. Its access is gated and the surfaced record does not establish a production-compatible license; do not import it until rights and access terms are confirmed.
+- **Persian conversational transcripts:** The LDC Corpus of Conversational Persian contains about 20 hours of natural informal Tehrani conversations, but access is governed by the LDC user agreement and is not treated as a free production source.
+- **Iraqi Arabic:** The 2026 Iraqi Arabic Dialect Corpus is a useful research lead for spelling variation and everyday expressions, but its compilation is CC BY-NC 4.0 and underlying texts retain source-specific terms. Do not copy its corpus text into SARINA or use it for commercial training. Use only independently authored examples and locally verified wording.
+- **Azerbaijani:** Publicly documented resources are stronger for written text and read speech than for freely reusable spontaneous conversation. Common Voice Azerbaijani is CC0 read speech, useful for pronunciation/ASR research but not a conversational style model. Do not mistake written corpora or read prompts for natural dialogue.
+- **FAO communication guidance:** Farmer-facing language must be understood by the receiver; local dialect and familiar farmer expressions matter, and technical jargon should be translated into familiar wording. Specialist messages should be short, clear, factual, and adapted to the recipient.
+
+### Production safeguards
+- No non-commercial or unclear-license corpus is copied into production or used for commercial fine-tuning.
+- General examples and phrase templates authored by SARINA are kept separate from sourced vocabulary.
+- Regional conversational variants require review by native speakers from the target locality. Basra, Maysan, Khuzestan and Azerbaijani varieties must not be collapsed into one dialect.
+- The current v1.6.0 change is a prompt-guidance improvement. It does not claim model fine-tuning, speech-model training, or measured fluency gains.
+- Tests cover the new guidance rules, but must be executed in Deno before the change is described as test-passing.
+
+### Sources reviewed
+- FAO, *Shared meanings*: https://www.fao.org/4/t0060e/T0060E05.htm
+- ILRI, *Livestock extension message development guidelines* (2023): https://hdl.handle.net/10568/131087
+- HamBam, Hamedan–Bamberg Corpus v3.0: https://fd-repo.uni-bamberg.de/records/v80bg-h0243
+- ParsMap informal–formal Persian corpus: https://huggingface.co/datasets/sbunlp/ParsMap
+- LDC Corpus of Conversational Persian: https://catalog.ldc.upenn.edu/LDC2019T11.The
+- Iraqi Arabic Dialect Corpus v2: https://huggingface.co/datasets/factlogic/iraqi-arabic-dialect-corpus-v2
+- Mozilla Common Voice Azerbaijani CC0 dataset: https://mozilladatacollective.com/datasets/cmu6140zy00j5o107zqxbfriz
+
