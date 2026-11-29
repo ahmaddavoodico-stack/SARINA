@@ -31,7 +31,7 @@ function IsoFarmMap({fields,crops,irrigation,recommendations,aiRecommendations,a
  const allRings=fields.flatMap(f=>boundaryRings(f.boundary)),all=allRings.flat();const bounds=all.length?{minLat:Math.min(...all.map(p=>p[0])),maxLat:Math.max(...all.map(p=>p[0])),minLng:Math.min(...all.map(p=>p[1])),maxLng:Math.max(...all.map(p=>p[1]))}:null;
  const projected=fields.map(field=>{const rings=boundaryRings(field.boundary).map(r=>projectRing(r,bounds!));const first=rings[0]??[];const center=first.length?first.reduce((a,p)=>[a[0]+p[0]/first.length,a[1]+p[1]/first.length],[0,0] as [number,number]):null;return{field,rings,center};});
  const selectedField=selection?.fieldId??null;
- if(!bounds||!projected.some(x=>x.rings.length))return <div className="myfarm-iso-stage"><div className="myfarm-map-empty"><MapPin size={25}/><b>برای ساخت نمای اختصاصی، مرز تأییدشده قطعه لازم است</b><span>محدوده مزرعه را از بخش ثبت مزرعه روی نقشه مشخص کن.</span></div></div>;
+ if(!bounds||!projected.some(x=>x.rings.length))return <div className="myfarm-iso-stage"><div className="myfarm-map-empty"><MapPin size={25}/><b>برای نمایش نقشه، شکل تقریبی زمین کافی است</b><span>اگر هنوز شکل زمین را نمی‌دانی، می‌توانی بعداً آن را اضافه کنی.</span></div></div>;
  const assetPoints=assets.filter(a=>a.status==="active"&&a.is_location_confirmed).map(a=>{let g=a.location;try{if(typeof g==="string")g=JSON.parse(g);}catch{g=null;}const coords=g?.coordinates; if(g?.type!=="Point"||!Array.isArray(coords)||coords.length<2)return null;const ring=projectRing([[Number(coords[1]),Number(coords[0])]],bounds)[0];return ring?{asset:a,x:ring[0],y:ring[1]}:null;}).filter(Boolean) as {asset:FarmAsset;x:number;y:number}[];
  return <div className="myfarm-iso-stage">
   <div className="myfarm-iso-caption"><span>نمای سه‌بعدی شماتیک بر اساس مرز واقعی قطعات</span><span>هر نشانگر را لمس کن</span></div>
@@ -50,7 +50,7 @@ function IsoFarmMap({fields,crops,irrigation,recommendations,aiRecommendations,a
    </g>;})}
   </svg>
   {selection&&<div className="myfarm-map-selection"><div><b>{selection.title}</b><p>{selection.detail}</p></div><button type="button" onClick={()=>onSelect(null)}>بستن</button></div>}
-  <div className="myfarm-map-legend"><span><i className="crop"/> کشت ثبت‌شده</span><span><i className="water"/> رویداد آبیاری</span><span><i className="task"/> توصیه و اقدام</span><span><i className="asset"/> موقعیت تأییدشده دارایی</span></div>
+  <div className="myfarm-map-legend"><span><i className="crop"/> کشت ثبت‌شده</span><span><i className="water"/> رویداد آبیاری</span><span><i className="task"/> توصیه و اقدام</span><span><i className="asset"/> موقعیت تقریبی ثبت‌شده</span></div>
  </div>;
 }
 export default function FarmerMapFirstHome({session,onOpenFarms,onNavigate}:{session:Session;onOpenFarms:()=>void;onNavigate:(page:"weekly-plan"|"productivity")=>void}){
@@ -98,10 +98,10 @@ export default function FarmerMapFirstHome({session,onOpenFarms,onNavigate}:{ses
  const waterStructureCount=Array.isArray(farm?.water_structures)?farm.water_structures.length:0;
  const irrigationSystemCount=Array.isArray(farm?.irrigation_systems)?farm.irrigation_systems.length:0;
  const farmMapStages=[
-  {key:"boundary",title:"حدود و شکل زمین",detail:"مرز تأییدشده قطعه",done:mapBoundaryReady,count:farmFields.filter(f=>boundaryRings(f.boundary).length>0).length},
+  {key:"boundary",title:"حدود و شکل زمین",detail:"شکل تقریبی زمین",done:mapBoundaryReady,count:farmFields.filter(f=>boundaryRings(f.boundary).length>0).length},
   {key:"crop",title:"محصول و کشت",detail:"نوع کشت ثبت‌شده",done:farmCrops.length>0,count:farmCrops.length},
   {key:"water",title:"آب و آبیاری",detail:"ساختار آب یا رویداد آبیاری ثبت‌شده",done:farmIrrigation.length>0||waterStructureCount>0||irrigationSystemCount>0,count:farmIrrigation.length+waterStructureCount+irrigationSystemCount},
-  {key:"assets",title:"درختان و تجهیزات",detail:"موقعیت‌های ثبت‌شده روی نقشه",done:assets.some(a=>a.status==="active"&&a.is_location_confirmed),count:assets.filter(a=>a.status==="active"&&a.is_location_confirmed).length},
+  {key:"assets",title:"نقاط مهم مزرعه",detail:"موقعیت‌های ثبت‌شده روی نقشه",done:assets.some(a=>a.status==="active"),count:assets.filter(a=>a.status==="active").length},
   {key:"actions",title:"برنامه رسیدگی",detail:"توصیه‌های ثبت‌شده و قابل نمایش",done:farmRecommendations.length>0||farmAIRecommendations.length>0,count:farmRecommendations.length+farmAIRecommendations.length}
  ];
  const completedMapStages=farmMapStages.filter(stage=>stage.done).length;
@@ -165,7 +165,7 @@ export default function FarmerMapFirstHome({session,onOpenFarms,onNavigate}:{ses
    <div className="myfarm-map-stages">{farmMapStages.map((stage,index)=><div className={"myfarm-map-stage"+(stage.done?" is-complete":"")} key={stage.key}><span className="myfarm-map-stage-number">{stage.done?"✓":n(index+1)}</span><div><b>{stage.title}</b><small>{stage.done?stage.detail+" · "+n(stage.count)+" مورد":"در انتظار ثبت اطلاعات"}</small></div></div>)}</div>
   </details>
 
-  <section className="myfarm-assets" aria-label="مدیریت درختان و تجهیزات مزرعه">
+  <section className="myfarm-assets" aria-label="مدیریت تجهیزات و نقاط مهم مزرعه">
    <div className="myfarm-assets-head"><div><b>تجهیزات و نقاط مهم مزرعه</b><small>موقعیت‌ها تقریبی هستند؛ ثبت تک‌تک درختان در این مرحله لازم نیست.</small></div><button type="button" disabled={assetTableReady===false} onClick={()=>{setAssetFormOpen(true);setEditingAsset(null);setAssetPoint(null);setAssetName("");setAssetNotes("");setAssetFieldId("");setAssetType("other");setAssetError("");}}><Plus size={15}/> افزودن موقعیت</button></div>
    {assetTableReady===false?<p className="myfarm-assets-hint">زیرساخت ثبت موقعیت در انتظار انتشار و فعال‌سازی Migration است؛ هنوز هیچ مختصاتی ذخیره نمی‌شود.</p>:assetTableReady===null?<p className="myfarm-assets-hint">در حال بررسی موقعیت‌های ثبت‌شده…</p>:null}
    {assetError&&<p className="myfarm-assets-error" role="alert">{assetError}</p>}
