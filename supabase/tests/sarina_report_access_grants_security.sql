@@ -41,5 +41,19 @@ begin
     or has_function_privilege('anon','public.admin_review_expert_profile_with_report_access(uuid,text,text,uuid[])','EXECUTE') then
     raise exception 'Approval RPCs must not be executable by anon';
   end if;
+
+  if not coalesce((select relrowsecurity from pg_class where oid='public.sarina_need_reports'::regclass),false)
+    or not coalesce((select relrowsecurity from pg_class where oid='public.sarina_need_report_deliveries'::regclass),false) then
+    raise exception 'RLS must be enabled on SCI report artifacts and delivery audit';
+  end if;
+
+  if has_table_privilege('anon','public.sarina_need_reports','SELECT')
+    or has_table_privilege('authenticated','public.sarina_need_reports','SELECT')
+    or has_table_privilege('anon','public.sarina_need_reports','INSERT')
+    or has_table_privilege('authenticated','public.sarina_need_reports','INSERT')
+    or has_table_privilege('anon','public.sarina_need_report_deliveries','SELECT')
+    or has_table_privilege('authenticated','public.sarina_need_report_deliveries','SELECT') then
+    raise exception 'Browser roles must not directly read or write SCI report artifacts or delivery audit';
+  end if;
 end;
-$$;
+$;
