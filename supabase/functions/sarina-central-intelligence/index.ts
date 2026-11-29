@@ -204,7 +204,10 @@ Deno.serve(async (req: Request) => {
     .eq("farm_id", farmId)
     .order("created_at", { ascending: false })
     .limit(20);
-  const cropScope = inferAgriKnowledgeScope(cropCycleError ? [] : cropCycleRows ?? []);
+  const cropScope = inferAgriKnowledgeScope([
+    ...(cropCycleError ? [] : cropCycleRows ?? []),
+    ...(Array.isArray(landPayload.crop_groups) ? landPayload.crop_groups : []),
+  ]);
   const agriKnowledgeRetrieval = await retrieveAgriKnowledgeCandidates(client, {
     question,
     language,
