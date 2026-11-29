@@ -62,7 +62,7 @@ function isCandidate(value: unknown): value is AgriKnowledgeCandidate {
 export function inferAgriKnowledgeScope(rows: unknown): { cropCode: string | null; varietyCode: string | null } {
   if (!Array.isArray(rows)) return { cropCode: null, varietyCode: null };
   const labels: string[] = [];
-  const visit = (value: unknown, depth = 0) => {
+  const visit = (value: unknown, depth = 0): void => {
     if (depth > 5) return;
     if (Array.isArray(value)) {
       value.slice(0, 40).forEach((item) => visit(item, depth + 1));
