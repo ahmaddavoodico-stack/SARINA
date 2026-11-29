@@ -156,3 +156,36 @@ Deno.test("voice-oriented language guidance favors short, pronounceable sentence
     throw new Error("Expected voice-friendly response guidance");
   }
 });
+
+
+import { buildSarinaConversationPhraseGuide } from "./sarina-conversation-phrases.ts";
+
+Deno.test("conversation phrase bank supplies natural patterns in all supported languages", () => {
+  const cases = [
+    ["fa", "خوش اومدی", "آبیاری"],
+    ["ar", "شلون", "المزرعة"],
+    ["az", "Salam", "təsərrüfat"],
+    ["en", "How are things", "soil"],
+  ] as const;
+  for (const [language, greeting, topic] of cases) {
+    const guide = buildSarinaConversationPhraseGuide(language);
+    if (!guide.includes(greeting) || !guide.toLowerCase().includes(topic.toLowerCase())) {
+      throw new Error("Missing natural conversation examples for " + language);
+    }
+  }
+});
+
+Deno.test("phrase bank marks regional Arabic as a draft and avoids mechanical scripts", () => {
+  const guide = buildSarinaConversationPhraseGuide("ar");
+  if (!guide.includes("not validated Basra or Maysan speech") ||
+      !guide.includes("never repeat mechanically")) {
+    throw new Error("Expected regional validation caveat and non-mechanical usage guidance");
+  }
+});
+
+Deno.test("phrase bank includes empathy, clarification and practical next-step patterns", () => {
+  const guide = buildSarinaConversationPhraseGuide("fa");
+  for (const phrase of ["نگران‌کننده‌ست", "درسته؟", "بررسی کن"]) {
+    if (!guide.includes(phrase)) throw new Error("Missing conversational intent example: " + phrase);
+  }
+});
