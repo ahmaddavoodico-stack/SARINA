@@ -72,3 +72,15 @@ Deno.test("recognizes conversational Azerbaijani farm wording", () => {
     throw new Error("Expected conversational Azerbaijani salinity and yellowing phrases to match");
   }
 });
+
+
+Deno.test("recognizes FAO AGROVOC-aligned soil-water concepts in Arabic and Persian", () => {
+  const arabic = matchSarinaDictionaryTerms("توازن التربة والماء ونظم ماء التربة وكمون الماء").map((entry) => entry.id);
+  if (!arabic.includes("soil_water_balance") || !arabic.includes("soil_water_regime") || !arabic.includes("water_potential")) {
+    throw new Error("Expected AGROVOC Arabic labels to match");
+  }
+  const persian = matchSarinaDictionaryTerms("ظرفیت زراعی خاک و توازن آب و خاک").map((entry) => entry.id);
+  if (!persian.includes("field_capacity") || !persian.includes("soil_water_balance")) {
+    throw new Error("Expected editorial Persian equivalents to match");
+  }
+});
