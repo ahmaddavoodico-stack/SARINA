@@ -96,6 +96,26 @@ BEGIN
     RAISE EXCEPTION 'Initial source-attributed date-palm draft pack is incomplete';
   END IF;
 
+  IF (SELECT count(*) FROM public.farm_productivity_benchmarks
+      WHERE crop_code='date_palm' AND variety_code='barhi' AND status='draft') < 11 THEN
+    RAISE EXCEPTION 'Initial Barhi productivity reference drafts are incomplete';
+  END IF;
+
+  IF EXISTS (
+    SELECT 1 FROM public.farm_productivity_benchmarks
+    WHERE crop_code='date_palm' AND variety_code='barhi' AND status='published'
+      AND source_url IN (
+        'https://doi.org/10.36103/gek6pm55',
+        'https://www.sciencedirect.com/science/article/pii/S0304423813002768',
+        'https://www.geocities.ws/mdce2005/MDCE2005/46-211_218.pdf',
+        'https://www.fao.org/4/Y4360E/y4360e05.htm',
+        'https://assets-eu.researchsquare.com/files/rs-8022331/v1_covered_b95eb862-ab20-4765-849e-3043d18055f2.pdf',
+        'https://www.aun.edu.eg/agriculture/effect-water-regimes-and-palm-coefficient-growth-parameters-date-yield-and-irrigation-water-use'
+      )
+  ) THEN
+    RAISE EXCEPTION 'Unreviewed Barhi performance observations must not be published';
+  END IF;
+
   IF EXISTS (SELECT 1 FROM public.sarina_agri_knowledge_versions WHERE status='published') THEN
     RAISE EXCEPTION 'Unreviewed starter knowledge must not be published';
   END IF;
