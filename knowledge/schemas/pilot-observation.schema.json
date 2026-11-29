@@ -1,0 +1,274 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://sarina.example/schemas/pilot-observation.v1.json",
+  "title": "SARINA Pilot Observation Record",
+  "description": "A dated, provenance-aware record from an anonymized agricultural pilot. Missing measurements must remain null or be omitted; this schema does not confer scientific validation.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "pilot_id",
+    "observation_id",
+    "record_type",
+    "observed_at",
+    "subject",
+    "source",
+    "verification",
+    "measurement"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "1.0.0"
+    },
+    "pilot_id": {
+      "type": "string",
+      "minLength": 3
+    },
+    "observation_id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9._-]{2,127}$"
+    },
+    "record_type": {
+      "enum": [
+        "baseline",
+        "plot_setup",
+        "plant_inventory",
+        "soil_sample",
+        "water_sample",
+        "irrigation_event",
+        "weather_event",
+        "drainage_observation",
+        "crop_health_observation",
+        "phenology_observation",
+        "yield_observation",
+        "quality_observation",
+        "input_application",
+        "labor_operation",
+        "pest_disease_observation",
+        "adverse_event",
+        "other"
+      ]
+    },
+    "observed_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "recorded_at": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date-time"
+    },
+    "plot_id": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "subject": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "entity_type",
+        "entity_id",
+        "crop_id",
+        "cultivar"
+      ],
+      "properties": {
+        "entity_type": {
+          "enum": [
+            "whole_pilot",
+            "plot",
+            "date_palm",
+            "banana",
+            "clover",
+            "soil",
+            "water",
+            "irrigation_system",
+            "weather",
+            "other"
+          ]
+        },
+        "entity_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "crop_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "cultivar": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "plant_or_sample_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "measurement": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "metric",
+        "value",
+        "unit",
+        "method"
+      ],
+      "properties": {
+        "metric": {
+          "type": "string",
+          "minLength": 1
+        },
+        "value": {
+          "type": [
+            "number",
+            "string",
+            "boolean",
+            "null"
+          ]
+        },
+        "unit": {
+          "type": "string"
+        },
+        "method": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "sample_size": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 1
+        },
+        "sample_basis": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "detection_limit": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "uncertainty": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "source_type",
+        "reported_by",
+        "reference"
+      ],
+      "properties": {
+        "source_type": {
+          "enum": [
+            "farmer_report",
+            "field_observation",
+            "specialist_assessment",
+            "laboratory_result",
+            "sensor",
+            "official_dataset",
+            "document",
+            "calculated_from_measurements"
+          ]
+        },
+        "reported_by": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "reference": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "instrument_or_lab": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "source_date": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date"
+        }
+      }
+    },
+    "verification": {
+      "enum": [
+        "unverified_farmer_report",
+        "observed_not_independently_verified",
+        "measured",
+        "laboratory_verified",
+        "specialist_reviewed",
+        "derived_unreviewed"
+      ]
+    },
+    "conditions": {
+      "type": "object",
+      "additionalProperties": {
+        "type": [
+          "string",
+          "number",
+          "boolean",
+          "null"
+        ]
+      }
+    },
+    "details": {
+      "type": "object"
+    },
+    "evidence_refs": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "limitations": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "adverse_effects": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "notes": {
+      "type": [
+        "string",
+        "null"
+      ]
+    }
+  }
+}

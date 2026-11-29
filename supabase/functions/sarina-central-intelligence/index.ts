@@ -10,6 +10,9 @@ import {
 } from "./_shared/specialist-collaboration.ts";
 import { createDurableTaskStore } from "../_shared/durable-task-store.ts";
 import { retrieveFaqCandidates } from "./_shared/faq-retrieval.ts";
+import { buildAgriKnowledgePromptContext, inferAgriKnowledgeScope, retrieveAgriKnowledgeCandidates } from "./_shared/agri-knowledge-retrieval.ts";
+import { buildIntercroppingPromptContext, retrievePublishedIntercroppingAssessments } from "./_shared/agri-intercropping-retrieval.ts";
+import { buildIntercroppingFarmContext } from "./_shared/agri-intercropping-farm-context.ts";
 import { recordFaqQuestionSignal } from "./_shared/faq-question-signal.ts";
 import { handlePublicConversation, handlePublicConversationHistory, validatePublicConversation } from "./_shared/public-conversation.ts";
 import { buildEnvironmentalDossier } from "./_shared/environmental-dossier.ts";
@@ -195,6 +198,48 @@ Deno.serve(async (req: Request) => {
     return reply(422, { ok: false, code: "FARM_CONTEXT_VALIDATION_FAILED", issues: contextIssues });
   }
 
+  // Crop scope comes only from the caller-authorized farm crop-cycle records.
+  // If the crop/variety cannot be recognized, crop-specific knowledge is not queried.
+  const { data: cropCycleRows, error: cropCycleError } = await client
+    .from("crop_cycles")
+    .select("crop_label,variety_label")
+    .eq("farm_id", farmId)
+    .order("created_at", { ascending: false })
+    .limit(20);
+  const cropScope = inferAgriKnowledgeScope([
+    ...(cropCycleError ? [] : cropCycleRows ?? []),
+    ...(Array.isArray(landPayload.crop_groups) ? landPayload.crop_groups : []),
+  ]);
+  const agriKnowledgeRetrieval = await retrieveAgriKnowledgeCandidates(client, {
+    question,
+    language,
+    cropCode: cropScope.cropCode,
+    varietyCode: cropScope.varietyCode,
+  });
+
+  const intercroppingFarmContext = buildIntercroppingFarmContext({
+    land: landPayload,
+    cropCode: cropScope.cropCode,
+    varietyCode: cropScope.varietyCode,
+    question,
+  });
+  const intercroppingIntent = /کشت\s*ترکیبی|گیاهان?\s*همراه|هم‌کشت|همکشت|زیرکشت|کاشت\s*بین|intercropping|companion\s*plant|cover\s*crop/i.test(question);
+  const intercroppingRetrieval = intercroppingIntent
+    ? await retrievePublishedIntercroppingAssessments(client, {
+      cropCode: cropScope.cropCode,
+      varietyCode: cropScope.varietyCode,
+      farmContext: intercroppingFarmContext.context,
+    })
+    : { status: "skipped_no_crop_scope" as const, assessments: [] };
+  const intercroppingPromptContext = intercroppingIntent
+    ? buildIntercroppingPromptContext(
+      intercroppingRetrieval.assessments,
+      intercroppingFarmContext.evidence,
+      intercroppingRetrieval.status,
+    )
+    : "";
+
+
   if (requestBody.mode === "dry_run") {
     // This explicit dry-run mode does not call a real agent,
     // model, provider, durable queue, or domain operation. Human-review routes
@@ -218,6 +263,32 @@ Deno.serve(async (req: Request) => {
         candidate_count: faqRetrieval.candidates.length,
         candidates: faqRetrieval.candidates,
         automatic_answering_enabled: false,
+      },
+      agri_knowledge_retrieval: {
+        status: agriKnowledgeRetrieval.status,
+        crop_code: agriKnowledgeRetrieval.crop_code,
+        variety_code: agriKnowledgeRetrieval.variety_code,
+        candidate_count: agriKnowledgeRetrieval.candidates.length,
+        candidate_refs: agriKnowledgeRetrieval.candidates.map((candidate) => ({
+          entry_id: candidate.entry_id,
+          version_id: candidate.version_id,
+          risk_level: candidate.risk_level,
+          answer_mode: candidate.answer_mode,
+          evidence_grade: candidate.evidence_grade,
+          confidence: candidate.confidence,
+          retrieval_score: candidate.retrieval_score,
+        })),
+        knowledge_context: buildAgriKnowledgePromptContext(agriKnowledgeRetrieval.candidates),
+        automatic_answering_enabled: false,
+      },
+      intercropping_retrieval: {
+        status: intercroppingRetrieval.status,
+        assessment_count: intercroppingRetrieval.assessments.length,
+        assessments: intercroppingRetrieval.assessments,
+        prompt_context: intercroppingPromptContext,
+        farm_context_quality: intercroppingFarmContext.quality,
+        farm_context_evidence: intercroppingFarmContext.evidence,
+        automatic_planting_recommendation_enabled: false,
       },
       farm_access: "verified_under_caller_jwt_and_rls",
       context_manifest: {
@@ -276,6 +347,9 @@ Deno.serve(async (req: Request) => {
     ? (body as Record<string, unknown>).references as string[]
     : [];
   const route = routeTask({ text: question + " " + expandSarinaDictionaryTerms(question), modalities: ["text"] });
+  const knowledgeRequiresReview = agriKnowledgeRetrieval.candidates.some((candidate) =>
+    candidate.risk_level === "high" || candidate.risk_level === "critical" || candidate.answer_mode === "must_escalate"
+  ) || intercroppingRetrieval.assessments.length > 0;
   const agent = getRegisteredAgent(route.agentId);
   if (!agent) return reply(500, { ok: false, code: "SCI_AGENT_REGISTRY_INCONSISTENT" });
 
@@ -283,12 +357,16 @@ Deno.serve(async (req: Request) => {
   // authenticated, budget-guarded Groq adapter. Domain/safety escalations keep
   // their durable authorization and human-review gates below.
   if (route.agentId === "conversation_coordinator" && route.domain === "conversation" &&
-      route.status !== "agent_unavailable" && !route.humanReviewRequired) {
+      route.status !== "agent_unavailable" && !route.humanReviewRequired && !knowledgeRequiresReview) {
     const result = await handlePublicConversation({
       client,
       serviceClient: adminClient,
       authUser: authData.user,
       messages: [{ role: "user", content: question }],
+      agriKnowledgeContext: [
+        buildAgriKnowledgePromptContext(agriKnowledgeRetrieval.candidates),
+        intercroppingPromptContext,
+      ].filter(Boolean).join("\n\n"),
     });
     return reply(result.status, {
       ...result.body,
@@ -305,12 +383,35 @@ Deno.serve(async (req: Request) => {
         candidate_count: faqRetrieval.candidates.length,
         automatic_answering_enabled: false,
       },
+      intercropping_retrieval: {
+        status: intercroppingRetrieval.status,
+        assessments: intercroppingRetrieval.assessments,
+        prompt_context: intercroppingPromptContext,
+        farm_context_quality: intercroppingFarmContext.quality,
+        farm_context_evidence: intercroppingFarmContext.evidence,
+        automatic_planting_recommendation_enabled: false,
+      },
+      agri_knowledge_retrieval: {
+        status: agriKnowledgeRetrieval.status,
+        crop_code: agriKnowledgeRetrieval.crop_code,
+        candidate_count: agriKnowledgeRetrieval.candidates.length,
+        candidate_refs: agriKnowledgeRetrieval.candidates.map((candidate) => ({
+          version_id: candidate.version_id,
+          risk_level: candidate.risk_level,
+          answer_mode: candidate.answer_mode,
+          evidence_grade: candidate.evidence_grade,
+          confidence: candidate.confidence,
+        })),
+        consumed_by_model: result.body.ok === true,
+        knowledge_context: buildAgriKnowledgePromptContext(agriKnowledgeRetrieval.candidates),
+        automatic_answering_enabled: false,
+      },
     });
   }
 
   const now = Date.now();
   const deadlineAt = new Date(now + 15 * 60_000).toISOString();
-  const initialStatus = route.status === "assigned" && !route.humanReviewRequired
+  const initialStatus = route.status === "assigned" && !route.humanReviewRequired && !knowledgeRequiresReview
     ? "validated" as const
     : "waiting_for_human" as const;
 
@@ -337,6 +438,7 @@ Deno.serve(async (req: Request) => {
         "weather-context:" + farmId,
         "land-context:" + farmId,
         ...faqRetrieval.candidates.map((candidate) => "faq-version:" + candidate.faq_version_id),
+        ...agriKnowledgeRetrieval.candidates.map((candidate) => "agri-knowledge-version:" + candidate.version_id),
       ],
       payload_refs: ["request:" + idempotencyKey],
       permissions: ["read:verified_farm_context"],
@@ -355,9 +457,33 @@ Deno.serve(async (req: Request) => {
             retrieval_score: candidate.retrieval_score,
           })),
         },
+        intercropping_retrieval: {
+          status: intercroppingRetrieval.status,
+          assessments: intercroppingRetrieval.assessments,
+          prompt_context: intercroppingPromptContext,
+          farm_context_quality: intercroppingFarmContext.quality,
+          farm_context_evidence: intercroppingFarmContext.evidence,
+          automatic_planting_recommendation_enabled: false,
+        },
+        agri_knowledge_retrieval: {
+          status: agriKnowledgeRetrieval.status,
+          crop_code: agriKnowledgeRetrieval.crop_code,
+          variety_code: agriKnowledgeRetrieval.variety_code,
+          candidate_refs: agriKnowledgeRetrieval.candidates.map((candidate) => ({
+            entry_id: candidate.entry_id,
+            version_id: candidate.version_id,
+            risk_level: candidate.risk_level,
+            answer_mode: candidate.answer_mode,
+            evidence_grade: candidate.evidence_grade,
+            confidence: candidate.confidence,
+            retrieval_score: candidate.retrieval_score,
+          })),
+          knowledge_context: buildAgriKnowledgePromptContext(agriKnowledgeRetrieval.candidates),
+          automatic_answering_enabled: false,
+        },
       },
       idempotency_key: idempotencyKey,
-      human_review_required: route.humanReviewRequired || route.status !== "assigned",
+      human_review_required: route.humanReviewRequired || route.status !== "assigned" || knowledgeRequiresReview,
       deadline_at: deadlineAt,
       max_attempts: 3,
     });
@@ -431,6 +557,14 @@ Deno.serve(async (req: Request) => {
             purpose: item.purpose,
             expected_output: item.expectedOutput,
             blocked_reasons: item.blockedReasons,
+            intercropping_retrieval: {
+              status: intercroppingRetrieval.status,
+              assessments: intercroppingRetrieval.assessments,
+              prompt_context: intercroppingPromptContext,
+              farm_context_quality: intercroppingFarmContext.quality,
+              farm_context_evidence: intercroppingFarmContext.evidence,
+              automatic_planting_recommendation_enabled: false,
+            },
             dispatch_authorized: false,
           },
           idempotency_key: idempotencyKey + ":specialist:" + item.domain,

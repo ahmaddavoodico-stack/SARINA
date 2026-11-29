@@ -1,0 +1,37 @@
+{
+  "schema_version":"1.0.0",
+  "id":"intercrop.date-palm.clover",
+  "status":"draft",
+  "primary_crop_id":"date-palm.barhi",
+  "companion_plant_id":"clover.cover-crop",
+  "objective":["ground_cover","nitrogen_fixation","soil_organic_matter"],
+  "compatibility":{
+    "status":"conditionally_supported",
+    "rationale":"Legume cover crops can contribute to orchard soil cover and nutrient cycling when species, rhizobia, biomass management and water supply are suitable. They can also compete with trees for water and nutrients. Nitrogen fixation is not an immediate fertilizer transfer to the palm.",
+    "confidence":"moderate",
+    "evidence_grade":"B",
+    "hard_constraints":["Identify clover species and seed lot before estimating suitability or nitrogen contribution.","Do not claim nitrogen fixation without compatible rhizobia and effective nodulation.","Do not maintain active cover if measured water competition harms the date palms."],
+    "conditions":["Check local adaptation, salinity and seasonal temperature tolerance.","Inspect nodulation where appropriate.","Record cover biomass and whether it is removed, grazed, mown or returned to soil.","Monitor soil moisture and palm response."]
+  },
+  "context":{"region_scope":"Not yet regionally validated","agroecological_zone":null,"soil_textures":[],"soil_ph":null,"salinity_context":"Unknown; measure","drainage_context":"Unknown; assess","water_availability":"Must account for cover crop demand in addition to palms","water_quality":"Unknown","climate_or_season":null,"primary_crop_stage":"Established date-palm orchard","cultivar_scope":["Barhi pilot target; relationship remains draft"]}
+  ,
+  "interaction_assessment":{
+    "water_competition":"moderate",
+    "light_interaction":"unknown",
+    "root_zone_overlap":"unknown",
+    "nutrient_competition":"moderate",
+    "shared_pests_or_diseases":[],
+    "allelopathy_or_toxicity":[],
+    "operational_conflicts":["Mowing or termination may be needed to manage water competition and orchard access."],
+    "potential_benefits":["Living soil cover and erosion/evaporation management under suitable conditions.","Potential biological nitrogen fixation where a compatible rhizobial association is established.","Biomass contribution when residues are returned to soil."],
+    "potential_harms":["Competition for water and nutrients, particularly in dry periods.","Additional management and possible pest/rodent habitat depending on species and site."]
+  },
+  "design":{"spatial_pattern":"Not specified; consider limited test strips or alternate alleys before whole-orchard establishment.","spacing_m":null,"row_or_strip_layout":"To be defined from palm map, irrigation paths and equipment access.","seasonal_timing":"Select according to local climate and palm water-demand periods.","root_or_canopy_clearance":"Unknown; measure site conditions.","management_requirements":["Identify species and confirm seed quality.","Measure cover and soil moisture.","Record nodulation and biomass management.","Retain a comparable area without cover where feasible."],"monitoring_indicators":["Cover percentage and biomass","Soil moisture at representative depths","Nodulation status","Palm growth and yield","Labor and water inputs"],"stop_conditions":["Persistent water stress in palms associated with cover crop period","Poor establishment or non-nodulating cover species","Unacceptable pest, access or management problems"]}
+  ,
+  "provenance":{"source_type":"mixed","sources":[
+    {"title":"Cover Crops in Orchards: benefits and limitations of legumes","source_url":"https://nrcs.usda.gov/plantmaterials/wapmctn12149.pdf","publisher":"USDA Natural Resources Conservation Service","published_date":null,"license":null,"notes":"Describes benefits and trade-offs, including water/nutrient competition and need to evaluate small areas."},
+    {"title":"Intercropping between date palms in oases","source_url":"https://www.natae-agroecology.eu/wp-content/uploads/2025/12/EN-NATAE-5_Intercropping-between-date-palms-in-oases.pdf","publisher":"NATAE project","published_date":null,"license":null,"notes":"Discusses legumes and resource competition in date-palm oasis systems."}
+  ],"evidence_grade":"B","limitations":["The pilot clover species is not yet identified.","No nitrogen credit or fertilizer reduction is quantified.","Regional suitability is not established."]},
+  "review":{"review_state":"not_reviewed","reviewer_role":null,"reviewer_id":null,"reviewed_at":null,"review_notes":[]},
+  "validity":{"valid_from":null,"valid_until":null,"review_trigger":["Species identification","Nodulation and biomass observations","Pilot water and palm response measurements"]}
+}

@@ -1,0 +1,82 @@
+{
+  "schema_version": "1.0.0",
+  "pilot_id": "pilot-001-anonymized",
+  "status": "baseline_pending",
+  "identity": {
+    "display_name": "Sabz Nasehi",
+    "repository_identity": "anonymized",
+    "exact_address": null,
+    "region_from_authorized_farm_profile": null,
+    "consent_for_research_use": "not_recorded"
+  },
+  "baseline": {
+    "baseline_started_at": null,
+    "baseline_completed_at": null,
+    "primary_crop": {
+      "crop_id": "date_palm",
+      "cultivar": "Barhi (reported; confirmation pending)",
+      "approximate_age_years": null,
+      "palm_count": null,
+      "planting_geometry": null
+    },
+    "intercrops": [
+      {
+        "crop_id": "banana",
+        "cultivar": null,
+        "plant_count": null,
+        "planting_date": null,
+        "layout": null
+      },
+      {
+        "crop_id": "clover",
+        "species": null,
+        "seed_lot": null,
+        "sowing_date": null,
+        "coverage_percent": null,
+        "biomass_management": null,
+        "rhizobial_inoculation_or_nodulation_status": "unknown"
+      }
+    ],
+    "soil": {
+      "texture": "heavy clay (farmer-reported; unverified)",
+      "calcareous_status": "reported; unverified",
+      "sample_records": []
+    },
+    "water": {
+      "source": null,
+      "quality_records": [],
+      "availability": "unknown"
+    },
+    "irrigation": {
+      "system": "furrow/ridge (reported)",
+      "events": [],
+      "measured_volume_available": false
+    },
+    "drainage": {
+      "status": "concern reported; field assessment pending",
+      "observations": []
+    },
+    "weather_records": [],
+    "production_history": {
+      "periods": [],
+      "verified_yield_baseline_available": false
+    }
+  },
+  "plots": [],
+  "plant_inventory": [],
+  "observation_records": [],
+  "management_events": [],
+  "review": {
+    "review_state": "not_reviewed",
+    "reviewer_role": null,
+    "reviewer_id": null,
+    "reviewed_at": null,
+    "review_notes": []
+  },
+  "data_quality": {
+    "unknowns_must_remain_null": true,
+    "farmer_reports_are_not_lab_measurements": true,
+    "single_pilot_must_not_be_generalized": true,
+    "publication_eligible": false
+  }
+}
