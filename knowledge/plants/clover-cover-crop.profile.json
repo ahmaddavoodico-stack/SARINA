@@ -1,0 +1,50 @@
+{
+  "schema_version": "1.0.0",
+  "id": "clover.cover-crop",
+  "status": "draft",
+  "identity": {
+    "scientific_name": "Trifolium spp.",
+    "names": [
+      {"language":"fa","name":"شبدر","kind":"common"},
+      {"language":"en","name":"Clover","kind":"common"}
+    ],
+    "cultivar": null,
+    "synonyms": []
+  },
+  "categories": ["cover_crop","forage"],
+  "growth": {"life_cycle":"unknown","phenological_stages":["establishment","vegetative cover","flowering","mowing or termination"]},
+  "regional_suitability": [],
+  "requirements": {
+    "light":"Species-specific; assess shade under the orchard canopy.",
+    "soil_textures":[],
+    "soil_ph":{"min":null,"max":null,"unit":"pH","method":null},
+    "salinity_tolerance":"Species and cultivar dependent; select only after local evaluation.",
+    "drainage":"Species and site dependent; avoid assuming a single clover species fits all orchard soils.",
+    "water_need":"Must be assessed against seasonal rainfall/irrigation and tree water demand; actively growing cover can compete for water.",
+    "water_quality_sensitivity":"Unknown until species and site are specified.",
+    "nutrition_notes":["Nitrogen fixation depends on compatible rhizobia and effective nodulation.","Fixed nitrogen is not automatically or immediately available to adjacent trees; biomass management and residue return affect nutrient cycling."]
+  },
+  "cultivation": {
+    "spacing_m":{"min":null,"max":null,"unit":"m","method":"Use sowing rate and spatial pattern from the identified species/cultivar and local extension guidance."},
+    "planting_density_per_ha":{"min":null,"max":null,"unit":"plants/ha","method":null},
+    "propagation":["Seed; identify species and seed lot before selecting sowing practice."],
+    "planting_method":"Choose species, sowing window and management based on local climate, irrigation, orchard traffic and intended cover function.",
+    "pruning_and_maintenance":["Monitor cover biomass and soil moisture.","Mow, terminate or incorporate biomass according to water competition, seed set, orchard access and soil-management objective."],
+    "harvest_notes":["If used as forage, record biomass, harvest timing and removal; nutrient cycling differs when biomass is removed versus returned."]
+  },
+  "productivity_metrics": [],
+  "hazards": {"pests":[],"diseases":[],"toxic_or_safety_notes":[],"known_contraindications":["Do not assume nitrogen contribution without confirming species, compatible rhizobia and nodulation.","Do not retain actively growing cover where measured water competition is harming the main crop."]},
+  "provenance": {
+    "source_type":"official_guidance",
+    "repository_path":"knowledge/plants/clover-cover-crop.profile.json",
+    "content_commit":null,
+    "sources":[
+      {"title":"Cover Crops in Orchards: benefits and limitations of legumes","publisher":"USDA Natural Resources Conservation Service","source_url":"https://nrcs.usda.gov/plantmaterials/wapmctn12149.pdf","published_date":null,"accessed_date":"2026-11-30","license":null,"notes":"Technical note discusses water and nutrient competition, pest trade-offs, mowing and evaluating small areas before scale-up."}
+    ],
+    "evidence_grade":"B",
+    "confidence":"moderate",
+    "limitations":["Trifolium species and cultivar are not identified; this profile is intentionally generic.","No universal nitrogen credit, sowing rate or irrigation prescription is asserted."]
+  },
+  "review": {"review_state":"not_reviewed","reviewer_role":null,"reviewer_id":null,"reviewed_at":null,"review_notes":[]},
+  "validity": {"valid_from":null,"valid_until":null,"review_trigger":["Species and cultivar identification","Local nodulation and water-competition observations"]}
+}
