@@ -16,6 +16,7 @@ type SarinaCompanionProps={isAdmin?:boolean;role?:SarinaRole;userId?:string;unre
 type VoicePayload={audio:Blob;mimeType:string};
 
 function welcomeAudioAlreadyGenerated(userId?:string){try{return localStorage.getItem("sarina-welcome-audio-v1:"+(userId||"anonymous"))==="done";}catch{return false;}}
+function welcomeAudioAlreadyPlayed(userId?:string){try{return localStorage.getItem("sarina-welcome-played-v1:"+(userId||"anonymous"))==="done";}catch{return false;}}
 
 const guideItems:{title:string;description:string;icon:any;target:NavTarget|null}[]=[
  {title:"گفت‌وگو با سارینا",description:"پاسخ‌گویی هوشمند و همراهی روزانه",icon:Leaf,target:null},
@@ -39,6 +40,7 @@ export default function SarinaCompanion({isAdmin=false,role="farmer",userId,unre
  const[welcomeAudioUrl,setWelcomeAudioUrl]=useState<string|undefined>(undefined);
  const welcomeAudioId="sarina-welcome-"+(userId||"anonymous");
  const welcomeAudioTargetRef=useRef(false);
+ const welcomeAudioPlayedRef=useRef(welcomeAudioAlreadyPlayed(userId));
  const welcomeText="سلام! به سارینا خوش آمدید. من همراه شما در مسیر مراقبت از مزرعه هستم. هر زمان پرسشی داشتید یا به راهنمایی نیاز داشتید، کافی است با من صحبت کنید. هیچ کشاورزی تنها نیست.";
  const showNotice=false;
  const[busy,setBusy]=useState(false);
@@ -74,7 +76,7 @@ export default function SarinaCompanion({isAdmin=false,role="farmer",userId,unre
  },[]);
 
  useEffect(()=>()=>{for(const message of messagesRef.current){if(message.audioUrl)URL.revokeObjectURL(message.audioUrl);}},[]);
- function closePanel(){setOpen(false);}
+ function closePanel(){document.querySelectorAll<HTMLAudioElement>(".sarina-chat-panel audio").forEach(audio=>audio.pause());setOpen(false);}
  function toggleOpen(){if(!open&&role==="farmer"&&userId&&unreadCount>0)setConversationMode("specialist");setOpen(value=>!value);}
  function go(target:NavTarget){closePanel();onNavigate?.(target);}
 
@@ -169,8 +171,8 @@ export default function SarinaCompanion({isAdmin=false,role="farmer",userId,unre
     </header>
     {conversationMode==="specialist"&&role==="farmer"&&userId?<div className="sarina-specialist-chat-view"><FarmerSpecialistChatInbox userId={userId} mode="farmer" compact/></div>:<>
     <div className="sarina-chat-body">
-     <div className="sarina-welcome-message"><span className="sarina-sparkle"><Sparkles size={15}/></span><strong>سلام! به SARINA خوش آمدید 🌱</strong>{welcomeAudioUrl&&<audio controls autoPlay preload="auto" src={welcomeAudioUrl} aria-label="پیام خوشامدگویی صوتی سارینا"/>}<p>{isAdmin?"من نقش مدیر مرکزی شما را می‌شناسم. می‌توانم درباره کاربران، نقش‌ها، درخواست‌ها و وضعیت سامانه کمک کنم؛ لازم نیست اطلاعات مزرعه شخصی‌تان را وارد کنید.":role==="expert"?"می‌توانی درباره مسائل تخصصی و همکاری حرفه‌ای گفتگو کنی. اطلاعات پرونده‌ها و کاربران فقط در محدوده ارجاع و مجوزت استفاده می‌شود.":role==="organization"?"می‌توانی درباره برنامه‌ها و خدمات سازمانی گفتگو کنی. اطلاعات فقط در محدوده دسترسی حساب سازمانی استفاده می‌شود.":role==="livestock_keeper"?"می‌توانی درباره دامداری، سلامت گله و مدیریت مزرعه پرسش کنی. برای راهنمایی دقیق‌تر، اطلاعات مرتبط را با من در میان بگذار.":"من همراه کشاورزی شما هستم. برای آشنایی بهتر با امکانات سارینا، می‌توانید از راهنمای سریع کنار گفتگو استفاده کنید. هیچ کشاورزی تنها نیست."}</p></div>
-     {messages.map(message=><div key={message.id} className={"sarina-message "+(message.role==="farmer"?"from-farmer":"from-sarina")}><b className="sarina-message-sender">{message.role==="farmer"?"شما":"SARINA"}</b>{message.audioUrl&&<audio controls preload="metadata" src={message.audioUrl} aria-label={"پیام صوتی از "+(message.role==="farmer"?"شما":"SARINA")}/>}{message.text}</div>)}
+     <div className="sarina-welcome-message"><span className="sarina-sparkle"><Sparkles size={15}/></span><strong>سلام! به SARINA خوش آمدید 🌱</strong>{welcomeAudioUrl&&<audio controls autoPlay={!welcomeAudioPlayedRef.current} preload="auto" src={welcomeAudioUrl} aria-label="پیام خوشامدگویی صوتی سارینا" onPlay={event=>{welcomeAudioPlayedRef.current=true;try{localStorage.setItem("sarina-welcome-played-v1:"+(userId||"anonymous"),"done");}catch{/* Playback remains one-time for this mounted session. */}const current=event.currentTarget;current.closest(".sarina-chat-panel")?.querySelectorAll("audio").forEach(other=>{if(other!==current)other.pause();});}}/>}<p>{isAdmin?"من نقش مدیر مرکزی شما را می‌شناسم. می‌توانم درباره کاربران، نقش‌ها، درخواست‌ها و وضعیت سامانه کمک کنم؛ لازم نیست اطلاعات مزرعه شخصی‌تان را وارد کنید.":role==="expert"?"می‌توانی درباره مسائل تخصصی و همکاری حرفه‌ای گفتگو کنی. اطلاعات پرونده‌ها و کاربران فقط در محدوده ارجاع و مجوزت استفاده می‌شود.":role==="organization"?"می‌توانی درباره برنامه‌ها و خدمات سازمانی گفتگو کنی. اطلاعات فقط در محدوده دسترسی حساب سازمانی استفاده می‌شود.":role==="livestock_keeper"?"می‌توانی درباره دامداری، سلامت گله و مدیریت مزرعه پرسش کنی. برای راهنمایی دقیق‌تر، اطلاعات مرتبط را با من در میان بگذار.":"من همراه کشاورزی شما هستم. برای آشنایی بهتر با امکانات سارینا، می‌توانید از راهنمای سریع کنار گفتگو استفاده کنید. هیچ کشاورزی تنها نیست."}</p></div>
+     {messages.map(message=><div key={message.id} className={"sarina-message "+(message.role==="farmer"?"from-farmer":"from-sarina")}><b className="sarina-message-sender">{message.role==="farmer"?"شما":"SARINA"}</b>{message.audioUrl&&<audio controls preload="metadata" src={message.audioUrl} aria-label={"پیام صوتی از "+(message.role==="farmer"?"شما":"SARINA")} onPlay={event=>{const current=event.currentTarget;current.closest(".sarina-chat-panel")?.querySelectorAll("audio").forEach(other=>{if(other!==current)other.pause();});}}/>}{message.text}</div>)}
      {showNotice&&<div className="sarina-prototype-note">{role==="farmer"?"پیامت در این پیش‌نمایش ثبت شد. اتصال پاسخ‌گوی هوشمند برای این نقش هنوز فعال نشده است.":"گفت‌وگوی عمومی این نقش هنوز به منبع پیام‌رسانی تأییدشده متصل نشده است؛ از نمایش یا ثبت پیام غیرواقعی خودداری می‌شود."}</div>}
      {status&&<div className="sarina-prototype-note" role="status">{status}</div>}
     </div>
