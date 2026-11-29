@@ -3,6 +3,7 @@
  * Examples are independently authored templates, not copied corpus sentences.
  * Regional colloquial variants are illustrative and require local speaker review.
  */
+export const SARINA_CONVERSATION_PHRASES_VERSION = "1.0.0";
 export type SarinaConversationLanguage = "fa" | "ar" | "az" | "en";
 type PhraseSet = Record<SarinaConversationLanguage, string>;
 
