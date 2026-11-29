@@ -53,6 +53,26 @@ BEGIN
     RAISE EXCEPTION 'Grouped per-tree/per-bunch samples must require a sampling method';
   END IF;
 
+  IF EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conrelid IN (
+      'public.farm_productivity_measurements'::regclass,
+      'public.farm_productivity_benchmarks'::regclass
+    )
+      AND conname IN (
+        'farm_productivity_measurements_sample_size_check',
+        'farm_productivity_measurements_basis_check',
+        'farm_productivity_measurements_tree_metric_scope_check',
+        'farm_productivity_measurements_sampling_method_check',
+        'farm_productivity_benchmarks_crop_age_range_check',
+        'farm_productivity_benchmarks_density_range_check',
+        'farm_productivity_benchmarks_measurement_basis_check'
+      )
+      AND NOT convalidated
+  ) THEN
+    RAISE EXCEPTION 'Productivity data-quality constraints must be validated';
+  END IF;
+
   IF NOT EXISTS (
     SELECT 1 FROM pg_trigger
     WHERE tgrelid='public.sarina_agri_knowledge_versions'::regclass
