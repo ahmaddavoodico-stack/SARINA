@@ -94,14 +94,14 @@ INSERT INTO public.sarina_agri_knowledge_evidence
 (knowledge_version_id,source_type,source_title,source_uri,publisher,citation_locator,evidence_grade)
 SELECT v.id,x.source_type,x.source_title,x.source_uri,x.publisher,x.locator,'unknown'
 FROM (VALUES
- ('red_palm_weevil','official','Red Palm Weevil: Guidelines on management practices','https://doi.org/10.4060/ca7703en','FAO','2020; visual inspection and integrated management'),
- ('red_palm_weevil','official','Chapter XII: Diseases and Pests of Date Palm','https://www.fao.org/4/y4360e/y4360e0g.htm','FAO','Section 6.6'),
- ('white_scale','official','Chapter XII: Diseases and Pests of Date Palm','https://www.fao.org/4/y4360e/y4360e0g.htm','FAO','Section 6.1'),
- ('bayoud_disease','official','Chapter XII: Diseases and Pests of Date Palm','https://www.fao.org/4/y4360e/y4360e0g.htm','FAO','Section 2.1'),
- ('black_scorch','official','Chapter XII: Diseases and Pests of Date Palm','https://www.fao.org/4/y4360e/y4360e0g.htm','FAO','Section 2.2'),
- ('graphiola_leaf_spot','official','Chapter XII: Diseases and Pests of Date Palm','https://www.fao.org/4/y4360e/y4360e0g.htm','FAO','Section 2.5'),
- ('graphiola_leaf_spot','extension_service','Graphiola Leaf Spot (False Smut) of Palm','https://ask.ifas.ufl.edu/publication/PP140','University of Florida IFAS Extension','Diagnostic sori and nutrient-deficiency differential'),
- ('khamedj_inflorescence_rot','official','Chapter XII: Diseases and Pests of Date Palm','https://www.fao.org/4/y4360e/y4360e0g.htm','FAO','Section 2.6')
+ ('red_palm_weevil','official','Red Palm Weevil: Guidelines on management practices','https://doi.org/10.4060/ca7703en','FAO','2020; guidance for visual inspection and integrated management'),
+ ('red_palm_weevil','official','Chapter XII: Diseases and Pests of Date Palm','https://www.fao.org/4/y4360e/y4360e0g.htm','FAO','Sections 6.6 and related illustrations'),
+ ('white_scale','official','Chapter XII: Diseases and Pests of Date Palm','https://www.fao.org/4/y4360e/y4360e0g.htm','FAO','Section 6.1: White scale'),
+ ('bayoud_disease','official','Chapter XII: Diseases and Pests of Date Palm','https://www.fao.org/4/y4360e/y4360e0g.htm','FAO','Section 2.1: Bayoud disease'),
+ ('black_scorch','official','Chapter XII: Diseases and Pests of Date Palm','https://www.fao.org/4/y4360e/y4360e0g.htm','FAO','Section 2.2: Black scorch disease'),
+ ('graphiola_leaf_spot','official','Chapter XII: Diseases and Pests of Date Palm','https://www.fao.org/4/y4360e/y4360e0g.htm','FAO','Section 2.5: Graphiola leaf spot'),
+ ('graphiola_leaf_spot','extension_service','Graphiola Leaf Spot (False Smut) of Palm','https://ask.ifas.ufl.edu/publication/PP140','University of Florida IFAS Extension','Host range, diagnostic sori and differential concern with nutrient deficiency'),
+ ('khamedj_inflorescence_rot','official','Chapter XII: Diseases and Pests of Date Palm','https://www.fao.org/4/y4360e/y4360e0g.htm','FAO','Section 2.6: Khamedj disease')
 ) AS x(entry_slug,source_type,source_title,source_uri,publisher,locator)
 JOIN public.sarina_agri_knowledge_entries e ON e.entry_slug=x.entry_slug
 JOIN public.sarina_agri_knowledge_versions v ON v.entry_id=e.id AND v.version_no=1 AND v.language_code='fa'
