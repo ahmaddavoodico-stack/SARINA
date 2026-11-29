@@ -2007,3 +2007,13 @@ button.green-credit-ribbon:active{background:#eaf4e7}
 .myfarm-pond-status-select{display:grid;gap:4px;flex:0 0 110px;color:#66786a;font-size:10px}
 .myfarm-pond-status-select select{padding:7px;font-size:11px}
 @media(max-width:600px){.myfarm-ponds{padding:11px}.myfarm-ponds-head{align-items:flex-start}.myfarm-ponds-head button{white-space:nowrap}.myfarm-pond-list article{align-items:flex-start;flex-direction:column}.myfarm-pond-status-select{width:100%;flex-basis:auto}}
+
+
+/* Shared farm route editor and route layer. */
+.myfarm-route-tools{display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin:10px 0;padding:9px 10px;border:1px solid #dce8df;border-radius:12px;background:#f8fbf8}
+.myfarm-route-tools span{margin-inline:auto;color:#718276;font-size:11px}
+.myfarm-route-tools button{border:1px solid #cfe0d2;border-radius:9px;padding:7px 10px;background:#fff;color:#286344;font:inherit;font-size:11px;font-weight:700;cursor:pointer}
+.myfarm-route-tools button.active,.myfarm-route-tools button:nth-of-type(3){background:#286344;color:#fff;border-color:#286344}
+.myfarm-route-tools button:disabled{opacity:.45;cursor:not-allowed}
+.myfarm-map-legend i.route{background:#b87518;border:1px dashed #fff}
+@media(max-width:560px){.myfarm-route-tools{gap:6px}.myfarm-route-tools button{flex:1 1 auto}.myfarm-route-tools span{flex:1 0 100%;margin:0}}
