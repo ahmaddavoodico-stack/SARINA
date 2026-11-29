@@ -1,0 +1,52 @@
+{
+  "schema_version": "1.0.0",
+  "id": "banana.musa-spp",
+  "status": "draft",
+  "identity": {
+    "scientific_name": "Musa spp.",
+    "names": [
+      {"language":"fa","name":"موز","kind":"common"},
+      {"language":"en","name":"Banana","kind":"common"}
+    ],
+    "cultivar": null,
+    "synonyms": []
+  },
+  "categories": ["fruit_tree","other"],
+  "growth": {"life_cycle":"perennial","phenological_stages":["vegetative growth","flowering","bunch development","harvest"]},
+  "regional_suitability": [],
+  "requirements": {
+    "light":"Adequate sunlight is important; persistent heavy shade can delay growth and fruit development.",
+    "soil_textures":["well-drained loam","other textures only with site-specific drainage and aeration assessment"],
+    "soil_ph":{"min":null,"max":null,"unit":"pH","method":null},
+    "salinity_tolerance":"Salinity sensitivity is cultivar- and site-dependent; verify with locally relevant evidence and water/soil tests.",
+    "drainage":"High priority. Bananas are sensitive to waterlogging and poorly aerated root zones; raised beds or engineered drainage may be required in wet sites.",
+    "water_need":"Relatively high and climate-dependent. Water requirement changes with temperature, growth stage, soil and production system.",
+    "water_quality_sensitivity":"Assess salinity and relevant ions; do not assume suitability without testing.",
+    "nutrition_notes":["Use soil and tissue analysis and locally validated crop guidance; no generic fertilizer rate is specified."]
+  },
+  "cultivation": {
+    "spacing_m":{"min":null,"max":null,"unit":"m","method":"Cultivar, production system, light, water, and intercrop geometry dependent."},
+    "planting_density_per_ha":{"min":null,"max":null,"unit":"plants/ha","method":null},
+    "propagation":["Use healthy, correctly identified suckers or certified planting material appropriate to the production system."],
+    "planting_method":"Select planting material and layout according to cultivar, climate, drainage and market objective.",
+    "pruning_and_maintenance":["Monitor soil moisture and drainage.","Manage mats and unwanted suckers according to cultivar and production system."],
+    "harvest_notes":["Record cultivar, bunch weight, maturity stage, crop cycle and marketable yield."]
+  },
+  "productivity_metrics": [],
+  "hazards": {"pests":[],"diseases":[],"toxic_or_safety_notes":[],"known_contraindications":["Avoid recommending banana establishment in persistently waterlogged or poorly drained plots without a drainage solution."]},
+  "provenance": {
+    "source_type":"university_extension",
+    "repository_path":"knowledge/plants/banana.profile.json",
+    "content_commit":null,
+    "sources":[
+      {"title":"Banana Growing in the Florida Home Landscape (MG040)","publisher":"University of Florida IFAS Extension","source_url":"https://ask.ifas.ufl.edu/publication/mg040","published_date":null,"accessed_date":"2026-11-30","license":null,"notes":"Extension guidance on drainage, water needs, flooding sensitivity and cultivar/context limitations."},
+      {"title":"Banana Expert System — Irrigation Management","publisher":"Tamil Nadu Agricultural University","source_url":"https://www.agritech.tnau.ac.in/expert_system/banana/irrigationmanagement.html","published_date":null,"accessed_date":"2026-11-30","license":null,"notes":"Regional extension guidance; numerical schedule is not transferred as a universal recommendation."},
+      {"title":"Soil and water best management practices for NSW banana growers","publisher":"NSW Department of Primary Industries","source_url":"https://www.dpi.nsw.gov.au/__data/assets/pdf_file/0007/242359/soil-and-water-best-management-practices-for-nsw-banana-growers.pdf","published_date":null,"accessed_date":"2026-11-30","license":null,"notes":"Regional management guide; illustrates shallow active roots and additional water demand from cover crops."}
+    ],
+    "evidence_grade":"B",
+    "confidence":"moderate",
+    "limitations":["Generic Musa profile; cultivar-specific and region-specific requirements are not yet established.","Numeric irrigation and spacing values intentionally omitted because they are highly context dependent."]
+  },
+  "review": {"review_state":"not_reviewed","reviewer_role":null,"reviewer_id":null,"reviewed_at":null,"review_notes":[]},
+  "validity": {"valid_from":null,"valid_until":null,"review_trigger":["Cultivar-specific regional evidence","New local water-quality or drainage data"]}
+}
