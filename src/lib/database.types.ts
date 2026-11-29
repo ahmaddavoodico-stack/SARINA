@@ -6257,6 +6257,7 @@ export type Database = {
           account_status: string
           auth_user_id: string | null
           communication_preferences: Json
+          conversation_locale: string
           country_id: string | null
           created_at: string
           email: string | null
@@ -6264,12 +6265,15 @@ export type Database = {
           id: string
           phone_e164: string | null
           preferred_language: string
+          ui_locale: string
           updated_at: string
+          voice_locale: string
         }
         Insert: {
           account_status?: string
           auth_user_id?: string | null
           communication_preferences?: Json
+          conversation_locale?: string
           country_id?: string | null
           created_at?: string
           email?: string | null
@@ -6277,12 +6281,15 @@ export type Database = {
           id?: string
           phone_e164?: string | null
           preferred_language?: string
+          ui_locale?: string
           updated_at?: string
+          voice_locale?: string
         }
         Update: {
           account_status?: string
           auth_user_id?: string | null
           communication_preferences?: Json
+          conversation_locale?: string
           country_id?: string | null
           created_at?: string
           email?: string | null
@@ -6290,7 +6297,9 @@ export type Database = {
           id?: string
           phone_e164?: string | null
           preferred_language?: string
+          ui_locale?: string
           updated_at?: string
+          voice_locale?: string
         }
         Relationships: [
           {
