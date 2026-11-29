@@ -1,4 +1,4 @@
-# SARINA Language Dictionary — v1.3.0
+# SARINA Language Dictionary — v1.4.0
 
 ## Purpose
 The shared dictionary gives SARINA a consistent meaning layer for Persian (fa), Arabic (ar), Azerbaijani in Latin script (az), and English (en). It is used by:
@@ -37,7 +37,7 @@ Add entries to `SARINA_AGRICULTURAL_DICTIONARY` with:
 Do not add an uncertain local synonym as a canonical translation. Ask a bilingual agricultural reviewer to verify regional terms, especially dialect words. Increment `SARINA_DICTIONARY_VERSION` for material changes and add a test for every new matching behavior.
 
 ## Current coverage
-Version 1.1.0 retains the 51 scientific core entries and expands conversational recognition for three initial language regions:
+Version 1.4.0 contains 63 curated entries. It retains the original 51 scientific core concepts, adds five AGROVOC-aligned concepts, adds five FAO/IPPC terminology concepts, and includes three additional AGROVOC water/irrigation concepts. Conversational recognition covers four standard languages and starter regional phrases for:
 - Southern Iran / Khuzestan-style Persian: informal phrases for salinity, water remaining in the soil, ponding near trees, irrigation turns, yellowing leaves and drying palms.
 - Iraqi colloquial Arabic: everyday wording for salty water/soil, irrigation, tired date palms and yellowing leaves.
 - Conversational Azerbaijani: everyday phrases for salty soil/water, irrigation, yellowing and drying trees.
@@ -76,3 +76,18 @@ Additional short labels were added from FAO/FAOTERM and the FAO/IPPC ISPM 5 phyt
 - integrated soil fertility management — الإدارة المتكاملة لخصوبة التربة
 
 FAO/IPPC source URLs and attribution notes are stored with each entry. These are short terminology labels and SARINA-authored paraphrases; no bulk definitions from the source PDFs were copied. Reuse conditions for these specific FAOTERM/ISPM5 materials have not been treated as a blanket open-data license. FAOTERM database extracts remain request-only and must be obtained from FAO before any bulk integration.
+
+
+### FAO AGROVOC agricultural water and irrigation — v1.4.0
+Three additional concepts were added using the current AGROVOC concept records:
+- agricultural water management — c_e0257e3f; Arabic label: إدارة المياه الزراعية.
+- farmer-led irrigation — c_283b0d13; Arabic label: الري بقيادة المزارعين.
+- irrigation equipment — c_3955; Arabic label: معدات الري.
+
+FAO Arabic and English labels are attributed to AGROVOC and used under CC BY IGO 3.0. Persian and Azerbaijani equivalents and concise explanatory paraphrases are editorially authored by SARINA. The concept URI is retained in each entry. These additions are terminology references; they do not establish farm conditions or authorize operational recommendations.
+
+### Iraqi dialect research sources — intake only
+The Iraqi Arabic Dialect Corpus (factlogic, 2026) is a large general-domain dialect corpus. Its compilation is CC BY-NC 4.0 and underlying texts retain source-specific terms; it is not suitable as a direct source for a commercial product dictionary without a separate rights review. It may be used only as a research lead under its terms, not copied into production.
+The Lisan Iraqi corpus described by Birzeit University's Currasat project is a smaller morphologically annotated dialect resource reported under CC BY 4.0. It is useful for studying Iraqi word forms and spelling variation, but it is not agriculture-specific and cannot validate agricultural meanings by itself.
+The 2025 Central Euphrates irrigation vocabulary article remains a discovery lead only because its CC BY-NC-ND 4.0 license does not permit derivative adaptation. No terms from that article are copied into SARINA.
+Therefore, Iraqi southern agricultural synonyms remain separate from the FAO standard-term layer. New local forms will be added only after independent confirmation by a native speaker from the relevant area and an agricultural reviewer, with locality and provenance recorded. In particular, Basra, Maysan and Central Euphrates forms must not be treated as interchangeable without evidence.
