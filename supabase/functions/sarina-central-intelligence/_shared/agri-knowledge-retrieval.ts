@@ -58,18 +58,29 @@ function isCandidate(value: unknown): value is AgriKnowledgeCandidate {
     value.retrieval_score >= 0;
 }
 
-/** Only map crop/variety labels that are explicitly recognizable; never guess a scope. */
+/** Only map structured crop/variety labels that are explicitly recognizable; never guess a scope. */
 export function inferAgriKnowledgeScope(rows: unknown): { cropCode: string | null; varietyCode: string | null } {
   if (!Array.isArray(rows)) return { cropCode: null, varietyCode: null };
-  const labels = rows.slice(0, 20).map((row) => {
-    if (!isRecord(row)) return "";
-    return [row.crop_label, row.variety_label].filter((v) => typeof v === "string").join(" ");
-  }).join(" ").toLowerCase();
-
-  const isDatePalm = /date\s*palm|palm|خرما|نخل/.test(labels);
+  const labels: string[] = [];
+  const visit = (value: unknown, depth = 0) => {
+    if (depth > 5) return;
+    if (Array.isArray(value)) {
+      value.slice(0, 40).forEach((item) => visit(item, depth + 1));
+      return;
+    }
+    if (!isRecord(value)) return;
+    for (const [key, item] of Object.entries(value)) {
+      const scopeKey = /(crop|variety|species|plant|tree|cultivar|label)/i.test(key);
+      if (scopeKey && typeof item === "string") labels.push(item);
+      else if (isRecord(item) || Array.isArray(item)) visit(item, depth + 1);
+    }
+  };
+  rows.slice(0, 40).forEach((row) => visit(row));
+  const normalized = labels.join(" ").toLowerCase();
+  const isDatePalm = /date\s*palm|palm|خرما|نخل/.test(normalized);
   if (!isDatePalm) return { cropCode: null, varietyCode: null };
 
-  const varietyCode = /\bbarhi\b|برحی|بارحی/.test(labels) ? "barhi" : null;
+  const varietyCode = /\bbarhi\b|برحی|بارحی/.test(normalized) ? "barhi" : null;
   return { cropCode: "date_palm", varietyCode };
 }
 
