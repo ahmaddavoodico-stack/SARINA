@@ -10,6 +10,7 @@ import {
 } from "./_shared/specialist-collaboration.ts";
 import { createDurableTaskStore } from "../_shared/durable-task-store.ts";
 import { retrieveFaqCandidates } from "./_shared/faq-retrieval.ts";
+import { inferAgriKnowledgeScope, retrieveAgriKnowledgeCandidates } from "./_shared/agri-knowledge-retrieval.ts";
 import { recordFaqQuestionSignal } from "./_shared/faq-question-signal.ts";
 import { handlePublicConversation, handlePublicConversationHistory, validatePublicConversation } from "./_shared/public-conversation.ts";
 import { buildEnvironmentalDossier } from "./_shared/environmental-dossier.ts";
@@ -195,6 +196,22 @@ Deno.serve(async (req: Request) => {
     return reply(422, { ok: false, code: "FARM_CONTEXT_VALIDATION_FAILED", issues: contextIssues });
   }
 
+  // Crop scope comes only from the caller-authorized farm crop-cycle records.
+  // If the crop/variety cannot be recognized, crop-specific knowledge is not queried.
+  const { data: cropCycleRows, error: cropCycleError } = await client
+    .from("crop_cycles")
+    .select("crop_label,variety_label")
+    .eq("farm_id", farmId)
+    .order("created_at", { ascending: false })
+    .limit(20);
+  const cropScope = inferAgriKnowledgeScope(cropCycleError ? [] : cropCycleRows ?? []);
+  const agriKnowledgeRetrieval = await retrieveAgriKnowledgeCandidates(client, {
+    question,
+    language,
+    cropCode: cropScope.cropCode,
+    varietyCode: cropScope.varietyCode,
+  });
+
   if (requestBody.mode === "dry_run") {
     // This explicit dry-run mode does not call a real agent,
     // model, provider, durable queue, or domain operation. Human-review routes
@@ -217,6 +234,22 @@ Deno.serve(async (req: Request) => {
         status: faqRetrieval.status,
         candidate_count: faqRetrieval.candidates.length,
         candidates: faqRetrieval.candidates,
+        automatic_answering_enabled: false,
+      },
+      agri_knowledge_retrieval: {
+        status: agriKnowledgeRetrieval.status,
+        crop_code: agriKnowledgeRetrieval.crop_code,
+        variety_code: agriKnowledgeRetrieval.variety_code,
+        candidate_count: agriKnowledgeRetrieval.candidates.length,
+        candidate_refs: agriKnowledgeRetrieval.candidates.map((candidate) => ({
+          entry_id: candidate.entry_id,
+          version_id: candidate.version_id,
+          risk_level: candidate.risk_level,
+          answer_mode: candidate.answer_mode,
+          evidence_grade: candidate.evidence_grade,
+          confidence: candidate.confidence,
+          retrieval_score: candidate.retrieval_score,
+        })),
         automatic_answering_enabled: false,
       },
       farm_access: "verified_under_caller_jwt_and_rls",
@@ -276,6 +309,9 @@ Deno.serve(async (req: Request) => {
     ? (body as Record<string, unknown>).references as string[]
     : [];
   const route = routeTask({ text: question + " " + expandSarinaDictionaryTerms(question), modalities: ["text"] });
+  const knowledgeRequiresReview = agriKnowledgeRetrieval.candidates.some((candidate) =>
+    candidate.risk_level === "high" || candidate.risk_level === "critical" || candidate.answer_mode === "must_escalate"
+  );
   const agent = getRegisteredAgent(route.agentId);
   if (!agent) return reply(500, { ok: false, code: "SCI_AGENT_REGISTRY_INCONSISTENT" });
 
@@ -305,12 +341,26 @@ Deno.serve(async (req: Request) => {
         candidate_count: faqRetrieval.candidates.length,
         automatic_answering_enabled: false,
       },
+      agri_knowledge_retrieval: {
+        status: agriKnowledgeRetrieval.status,
+        crop_code: agriKnowledgeRetrieval.crop_code,
+        candidate_count: agriKnowledgeRetrieval.candidates.length,
+        candidate_refs: agriKnowledgeRetrieval.candidates.map((candidate) => ({
+          version_id: candidate.version_id,
+          risk_level: candidate.risk_level,
+          answer_mode: candidate.answer_mode,
+          evidence_grade: candidate.evidence_grade,
+          confidence: candidate.confidence,
+        })),
+        consumed_by_model: false,
+        automatic_answering_enabled: false,
+      },
     });
   }
 
   const now = Date.now();
   const deadlineAt = new Date(now + 15 * 60_000).toISOString();
-  const initialStatus = route.status === "assigned" && !route.humanReviewRequired
+  const initialStatus = route.status === "assigned" && !route.humanReviewRequired && !knowledgeRequiresReview
     ? "validated" as const
     : "waiting_for_human" as const;
 
@@ -337,6 +387,7 @@ Deno.serve(async (req: Request) => {
         "weather-context:" + farmId,
         "land-context:" + farmId,
         ...faqRetrieval.candidates.map((candidate) => "faq-version:" + candidate.faq_version_id),
+        ...agriKnowledgeRetrieval.candidates.map((candidate) => "agri-knowledge-version:" + candidate.version_id),
       ],
       payload_refs: ["request:" + idempotencyKey],
       permissions: ["read:verified_farm_context"],
@@ -355,9 +406,24 @@ Deno.serve(async (req: Request) => {
             retrieval_score: candidate.retrieval_score,
           })),
         },
+        agri_knowledge_retrieval: {
+          status: agriKnowledgeRetrieval.status,
+          crop_code: agriKnowledgeRetrieval.crop_code,
+          variety_code: agriKnowledgeRetrieval.variety_code,
+          candidate_refs: agriKnowledgeRetrieval.candidates.map((candidate) => ({
+            entry_id: candidate.entry_id,
+            version_id: candidate.version_id,
+            risk_level: candidate.risk_level,
+            answer_mode: candidate.answer_mode,
+            evidence_grade: candidate.evidence_grade,
+            confidence: candidate.confidence,
+            retrieval_score: candidate.retrieval_score,
+          })),
+          automatic_answering_enabled: false,
+        },
       },
       idempotency_key: idempotencyKey,
-      human_review_required: route.humanReviewRequired || route.status !== "assigned",
+      human_review_required: route.humanReviewRequired || route.status !== "assigned" || knowledgeRequiresReview,
       deadline_at: deadlineAt,
       max_attempts: 3,
     });
