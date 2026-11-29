@@ -263,7 +263,6 @@ function AdminConsole({page,go}:{page:Page;go:(p:Page)=>void}){
   if(!supabase)return;
   const application=data.applications.find(item=>item.id===id);
   if(!application){setActionMessage("پرونده متقاضی پیدا نشد؛ فهرست را تازه‌سازی کنید.");return;}
-  const principalType=applicationPrincipalType(application.organization_type);
   const draft=applicationAccessDrafts[id]??{level:"none",regionIds:[]};
   const needsRegions=["regional_summary","regional_operations","demand_summary","regional_demand"].includes(draft.level);
   if(status==="approved"&&needsRegions&&draft.regionIds.length===0){
