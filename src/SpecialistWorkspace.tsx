@@ -219,6 +219,7 @@ function SpecialistActionComposer({farmId,onSaved}:{farmId:string;onSaved:()=>vo
  const [error,setError]=useState("");
  const [notice,setNotice]=useState("");
  const [notifyFarmer,setNotifyFarmer]=useState(true);
+ const [notificationSender,setNotificationSender]=useState<"sarina"|"specialist">("sarina");
  const [pendingNotificationActionId,setPendingNotificationActionId]=useState("");
  const [sendingNotification,setSendingNotification]=useState(false);
  useEffect(()=>{
@@ -229,7 +230,8 @@ function SpecialistActionComposer({farmId,onSaved}:{farmId:string;onSaved:()=>vo
    const db=supabase as any;
    const auth=await db.auth.getUser();
    if(auth.error||!auth.data?.user){if(active){setError("نشست کاربری معتبر نیست؛ دوباره وارد حساب متخصص شوید.");setLoading(false);}return;}
-   const currentUserId=auth.data.user.id;
+   const {data:currentUserId,error:userIdError}=await db.rpc("current_sarina_user_id");
+   if(userIdError||typeof currentUserId!=="string"){if(active){setError("شناسه کاربری معتبر SARINA برای این حساب پیدا نشد.");setLoading(false);}return;}
    const profileResult=await db.from("expert_profiles").select("id").eq("user_id",currentUserId).eq("verification_status","verified").order("created_at",{ascending:false}).limit(1).maybeSingle();
    if(profileResult.error||!profileResult.data){if(active){setError("پروفایل تخصصی تأییدشده‌ای برای این حساب پیدا نشد.");setLoading(false);}return;}
    const specialistProfileId=profileResult.data.id;
@@ -253,17 +255,34 @@ function SpecialistActionComposer({farmId,onSaved}:{farmId:string;onSaved:()=>vo
  const selected=options.find(x=>x.requestId===requestId)||null;
  const valid=!!selected&&title.trim().length>=3&&instructions.trim().length>=3&&startsOn.length===10&&(!dueOn||dueOn>=startsOn);
  const deliverFarmerNotification=async(actionId:string)=>{
-  if(!supabase)return false;
+  if(!supabase||!userId)return false;
   setSendingNotification(true);setError("");setNotice("");
-  const {data,error}=await (supabase as any).functions.invoke("sarina-action-notification",{body:{action_id:actionId}});
+  let deliveryError:unknown=null;
+  if(notificationSender==="sarina"){
+   const {data,error}=await (supabase as any).functions.invoke("sarina-action-notification",{body:{action_id:actionId}});
+   if(error||!data?.ok)deliveryError=error||new Error("ثبت پیام دستیار تأیید نشد.");
+  }else{
+   const db=supabase as any;
+   const {data:action,error:actionError}=await db.from("expert_recommendation_actions").select("consultation_id,title,approved_at").eq("id",actionId).maybeSingle();
+   if(actionError||!action)deliveryError=actionError||new Error("اقدام تأییدشده برای ارسال پیام پیدا نشد.");
+   else{
+    const messageText="سلام، برنامه مزرعه شما به‌روزرسانی شد و دستور جدید متخصص «"+String(action.title||"اقدام جدید").slice(0,180)+"» در برنامه هفتگی شما قرار گرفت. لطفاً موارد ثبت‌شده را بررسی کنید.";
+    const {data:existing,error:lookupError}=await db.from("expert_consultation_messages").select("id").eq("consultation_id",action.consultation_id).eq("sender_user_id",userId).eq("message_text",messageText).gte("created_at",action.approved_at).limit(1).maybeSingle();
+    if(lookupError)deliveryError=lookupError;
+    else if(!existing){
+     const {error:sendError}=await db.from("expert_consultation_messages").insert({consultation_id:action.consultation_id,sender_user_id:userId,message_text:messageText,content_parts:[]});
+     if(sendError)deliveryError=sendError;
+    }
+   }
+  }
   setSendingNotification(false);
-  if(error||!data?.ok){
+  if(deliveryError){
    setPendingNotificationActionId(actionId);
-   setError("اقدام در برنامه هفتگی ثبت شد، اما پیام سارینا هنوز به چت‌باکس کشاورز نرسیده است. می‌توانی ارسال را دوباره امتحان کنی.");
+   setError("اقدام در برنامه هفتگی ثبت شد، اما پیام اطلاع‌رسانی هنوز به چت‌باکس کشاورز نرسیده است. می‌توانی ارسال را دوباره امتحان کنی.");
    return false;
   }
   setPendingNotificationActionId("");
-  setNotice("پیام سارینا با موفقیت در چت‌باکس کشاورز ثبت شد.");
+  setNotice(notificationSender==="sarina"?"پیام دستیار سارینا در چت‌باکس کشاورز ثبت شد.":"پیام شما به‌عنوان متخصص در چت‌باکس کشاورز ارسال شد.");
   return true;
  };
  const submit=async()=>{
@@ -314,13 +333,13 @@ function SpecialistActionComposer({farmId,onSaved}:{farmId:string;onSaved:()=>vo
    </div>
    {error&&<p className="specialist-action-composer-error" role="alert">{error}</p>}
    {pendingNotificationActionId&&<button type="button" className="specialist-action-notify-retry" onClick={()=>void deliverFarmerNotification(pendingNotificationActionId)} disabled={sendingNotification}>{sendingNotification?"در حال ارسال پیام…":"ارسال دوباره پیام سارینا به کشاورز"}</button>}
-   <label className="specialist-action-notify-option"><input type="checkbox" checked={notifyFarmer} onChange={e=>setNotifyFarmer(e.target.checked)} disabled={saving||sendingNotification}/> <span><b>اعلام به کشاورز</b><small>پس از ثبت موفق دستور، دستیار سارینا پیام به‌روزرسانی برنامه را در چت‌باکس کشاورز قرار می‌دهد.</small></span></label>
+   <label className="specialist-action-notify-option"><input type="checkbox" checked={notifyFarmer} onChange={e=>setNotifyFarmer(e.target.checked)} disabled={saving||sendingNotification}/> <span><b>اعلام به کشاورز</b><small>پس از ثبت موفق دستور، پیام در چت‌باکس کشاورز نمایش داده می‌شود.</small>{notifyFarmer&&<select value={notificationSender} onChange={e=>setNotificationSender(e.target.value as "sarina"|"specialist")} disabled={saving||sendingNotification}><option value="sarina">ارسال توسط دستیار سارینا</option><option value="specialist">ارسال توسط خود متخصص</option></select>}</span></label>
    {!review?<button className="specialist-action-review-button" disabled={!valid||saving} onClick={()=>setReview(true)}>بازبینی اقدام پیش از تأیید</button>:<div className="specialist-action-review">
     <b>بازبینی نهایی</b><strong>{title}</strong><p>{instructions}</p>
-    <small>پرونده: {selected?.subject} · اولویت: {priorityText(priority)} · آغاز: {faDate(startsOn)} · مهلت: {dueOn?faDate(dueOn):"تعیین نشده"} · {notifyFarmer?"ارسال پیام سارینا به کشاورز":"فقط ثبت اعلان سیستمی"}</small>
+    <small>پرونده: {selected?.subject} · اولویت: {priorityText(priority)} · آغاز: {faDate(startsOn)} · مهلت: {dueOn?faDate(dueOn):"تعیین نشده"} · {!notifyFarmer?"فقط ثبت اعلان سیستمی":notificationSender==="sarina"?"ارسال پیام توسط دستیار سارینا":"ارسال پیام توسط متخصص"}</small>
     <div><button type="button" onClick={()=>setReview(false)} disabled={saving}>بازگشت و ویرایش</button><button type="button" onClick={()=>void submit()} disabled={!valid||saving}>{saving?"در حال ثبت…":"تأیید نهایی و افزودن به برنامه کشاورز"}</button></div>
    </div>}
-   <p className="specialist-action-composer-note">با تأیید نهایی، اقدام با نام متخصص ثبت می‌شود و به برنامه هفتگی مزرعه می‌رود. پیام چت سارینا فقط در صورت انتخاب «اعلام به کشاورز» ارسال می‌شود.</p>
+   <p className="specialist-action-composer-note">با تأیید نهایی، اقدام با نام متخصص ثبت می‌شود و به برنامه هفتگی مزرعه می‌رود. پیام چت فقط در صورت انتخاب «اعلام به کشاورز» ارسال می‌شود؛ فرستنده را می‌توانی بین دستیار سارینا و خود متخصص تعیین کنی.</p>
   </>}
  </div>;
 }
