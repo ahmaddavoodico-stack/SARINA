@@ -66,7 +66,7 @@ export default function FarmerExternalCommunicationInbox({userId,channel,onBack}
  useEffect(()=>{setRows([]);setActive(null);setMessages([]);void refresh();},[refresh]);
  const openThread=async(row:any)=>{
   setActive(row);setMessages([]);setNotice("");
-  const activeChannel=(active.channel||channel) as Channel;
+  const activeChannel=(row.channel||channel) as Channel;
   if(activeChannel!=="institutions")return;
   const {data,error}=await db.from("institutional_messages").select("id,sender_user_id,message_text,created_at,read_at").eq("thread_id",row.id).order("created_at",{ascending:true}).limit(200);
   if(error){setNotice("دریافت متن مکاتبه ممکن نشد: "+error.message);return;}
@@ -87,7 +87,7 @@ export default function FarmerExternalCommunicationInbox({userId,channel,onBack}
   }catch(e){setNotice(e instanceof Error?e.message:"ارسال پاسخ انجام نشد.");}
   finally{setSending(false);}
  };
- const meta=labels[channel];const Icon=meta.icon;
+ const meta=labels[channel];
  const activeChannel=(active?.channel||channel) as Channel;
  return <section className="sarina-external-inbox" dir="rtl">
   <header className="sarina-external-inbox-head"><button type="button" onClick={onBack}><ArrowLeft size={17}/> بازگشت به گفت‌وگو</button><div><b>{meta.title}</b><small>{meta.hint}</small></div><button type="button" onClick={()=>void refresh()} aria-label="به‌روزرسانی"><RefreshCw size={17}/></button></header>
