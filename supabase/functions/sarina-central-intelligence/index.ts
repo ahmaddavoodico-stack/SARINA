@@ -262,6 +262,34 @@ Deno.serve(async (req: Request) => {
   const agent = getRegisteredAgent(route.agentId);
   if (!agent) return reply(500, { ok: false, code: "SCI_AGENT_REGISTRY_INCONSISTENT" });
 
+  // The coordinator handles low-risk conversational turns with the existing
+  // authenticated, budget-guarded Groq adapter. Domain/safety escalations keep
+  // their durable authorization and human-review gates below.
+  if (route.agentId === "conversation_coordinator" && !route.humanReviewRequired) {
+    const result = await handlePublicConversation({
+      client,
+      serviceClient: adminClient,
+      authUser: authData.user,
+      messages: [{ role: "user", content: question }],
+    });
+    return reply(result.status, {
+      ...result.body,
+      execution_mode: "live_model",
+      orchestration: {
+        route,
+        execution_status: result.body.ok === true ? "completed" : "failed",
+      },
+      model_invoked: result.body.ok === true,
+      provider_selected: result.body.ok === true ? "groq" : false,
+      physical_action_authorized: false,
+      faq_retrieval: {
+        status: faqRetrieval.status,
+        candidate_count: faqRetrieval.candidates.length,
+        automatic_answering_enabled: false,
+      },
+    });
+  }
+
   const now = Date.now();
   const deadlineAt = new Date(now + 15 * 60_000).toISOString();
   const initialStatus = route.status === "assigned" && !route.humanReviewRequired
