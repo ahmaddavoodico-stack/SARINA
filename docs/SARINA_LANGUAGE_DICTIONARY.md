@@ -1,4 +1,4 @@
-# SARINA Language Dictionary — v1.2.1
+# SARINA Language Dictionary — v1.3.0
 
 ## Purpose
 The shared dictionary gives SARINA a consistent meaning layer for Persian (fa), Arabic (ar), Azerbaijani in Latin script (az), and English (en). It is used by:
@@ -65,3 +65,14 @@ FAO terminology supplies scientific concepts and standard labels; it does not es
 
 ### Semantic definitions
 The five AGROVOC-linked concepts also carry concise definitions in Persian and English so the language guide can provide meaning, not just equivalent labels. Persian definitions are SARINA editorial translations/paraphrases; the English/Arabic preferred labels and concept identifiers remain attributed to AGROVOC. Definitions are concise paraphrases of the concept descriptions, not verbatim bulk extracts.
+
+
+### FAO phytosanitary and soil-fertility terminology — v1.3.0
+Additional short labels were added from FAO/FAOTERM and the FAO/IPPC ISPM 5 phytosanitary glossary:
+- integrated pest management — مكافحة متكاملة للآفات
+- phytosanitary certificate — شهادة الصحة النباتية
+- phytosanitary measure — تدابير الصحة النباتية
+- quarantine pest — آفة خاضعة للحجر الزراعي
+- integrated soil fertility management — الإدارة المتكاملة لخصوبة التربة
+
+FAO/IPPC source URLs and attribution notes are stored with each entry. These are short terminology labels and SARINA-authored paraphrases; no bulk definitions from the source PDFs were copied. Reuse conditions for these specific FAOTERM/ISPM5 materials have not been treated as a blanket open-data license. FAOTERM database extracts remain request-only and must be obtained from FAO before any bulk integration.
