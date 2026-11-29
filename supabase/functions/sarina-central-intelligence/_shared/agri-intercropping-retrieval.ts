@@ -125,7 +125,7 @@ export function buildIntercroppingPromptContext(
 ): string {
   if (!assessments.length) return "";
   const farmEvidence = farmContextEvidence.length
-    ? "Farm context and provenance:\\n" + farmContextEvidence.join("\\n")
+    ? "Farm context and provenance:\n" + farmContextEvidence.join("\n")
     : "Farm context: missing; do not assume site suitability.";
   return [
     farmEvidence,
@@ -138,6 +138,6 @@ export function buildIntercroppingPromptContext(
       "Conditions to verify: " + (item.conditionsToVerify.join(" | ") || "none"),
       "Evidence: " + item.evidence.map((source) => source.title + " — " + source.source_url).join(" | "),
       "This is a screening result for qualified review, not an automatic planting prescription.",
-    ].join("\\n")),
-  ].join("\\n\\n").slice(0, 6000);
+    ].join("\n")),
+  ].join("\n\n").slice(0, 6000);
 }
