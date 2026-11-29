@@ -1891,3 +1891,18 @@ body{overflow:hidden}
 .myfarm-live-line b{text-align:left;max-width:58%;overflow-wrap:anywhere;font-weight:600;}
 .myfarm-live-muted{font-size:11px;line-height:1.8;color:var(--muted,#68766c);margin:8px 0 0;}
 @media(max-width:760px){.myfarm-live-panels{grid-template-columns:1fr;gap:8px;margin-top:10px;}.myfarm-live-panel{padding:11px;}.myfarm-live-line{font-size:11px;}}
+
+
+/* Compact Green Credit ribbon shared by farmer and specialist farm dashboards */
+.green-credit-ribbon{width:100%;min-width:0;min-height:62px;display:flex;align-items:center;gap:11px;padding:9px 13px;border:1px solid #dce9d9;border-radius:14px;background:linear-gradient(105deg,#f8fbf4 0%,#edf6e9 58%,#f8f6e9 100%);color:#315d43;text-align:right;font:inherit;margin:0 0 12px;box-shadow:0 3px 12px #244b3210}
+button.green-credit-ribbon{cursor:pointer}
+button.green-credit-ribbon:active{background:#eaf4e7}
+.green-credit-ribbon-icon{width:34px;height:34px;flex:0 0 34px;display:grid;place-items:center;border-radius:11px;background:#e0efdc;color:#438252}
+.green-credit-ribbon-copy,.green-credit-ribbon-value{min-width:0;display:flex;flex-direction:column;gap:3px}
+.green-credit-ribbon-copy{flex:1}
+.green-credit-ribbon-copy b{font-size:11px;color:#28563c}
+.green-credit-ribbon-copy small,.green-credit-ribbon-value small{font-size:8px;line-height:1.5;color:#829286}
+.green-credit-ribbon-value{align-items:flex-start;max-width:44%;text-align:right}
+.green-credit-ribbon-value strong{font-size:11px;color:#477d50;white-space:nowrap}
+.green-credit-ribbon-arrow{flex:0 0 auto;color:#7b9a7d}
+@media(max-width:420px){.green-credit-ribbon{min-height:58px;padding:8px 10px;gap:8px}.green-credit-ribbon-icon{width:31px;height:31px;flex-basis:31px}.green-credit-ribbon-copy b,.green-credit-ribbon-value strong{font-size:10px}.green-credit-ribbon-copy small,.green-credit-ribbon-value small{font-size:7px}}
