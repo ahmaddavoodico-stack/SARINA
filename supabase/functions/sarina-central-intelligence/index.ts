@@ -12,6 +12,7 @@ import { createDurableTaskStore } from "../_shared/durable-task-store.ts";
 import { retrieveFaqCandidates } from "./_shared/faq-retrieval.ts";
 import { buildAgriKnowledgePromptContext, inferAgriKnowledgeScope, retrieveAgriKnowledgeCandidates } from "./_shared/agri-knowledge-retrieval.ts";
 import { buildIntercroppingPromptContext, retrievePublishedIntercroppingAssessments } from "./_shared/agri-intercropping-retrieval.ts";
+import { buildIntercroppingFarmContext } from "./_shared/agri-intercropping-farm-context.ts";
 import { recordFaqQuestionSignal } from "./_shared/faq-question-signal.ts";
 import { handlePublicConversation, handlePublicConversationHistory, validatePublicConversation } from "./_shared/public-conversation.ts";
 import { buildEnvironmentalDossier } from "./_shared/environmental-dossier.ts";
@@ -216,17 +217,24 @@ Deno.serve(async (req: Request) => {
     varietyCode: cropScope.varietyCode,
   });
 
+  const intercroppingFarmContext = buildIntercroppingFarmContext({
+    land: landPayload,
+    cropCode: cropScope.cropCode,
+    varietyCode: cropScope.varietyCode,
+    question,
+  });
   const intercroppingIntent = /کشت\s*ترکیبی|گیاهان?\s*همراه|هم‌کشت|همکشت|زیرکشت|کاشت\s*بین|intercropping|companion\s*plant|cover\s*crop/i.test(question);
   const intercroppingRetrieval = intercroppingIntent
     ? await retrievePublishedIntercroppingAssessments(client, {
       cropCode: cropScope.cropCode,
       varietyCode: cropScope.varietyCode,
-      // Farm-specific constraints are intentionally left unknown until the
-      // environmental dossier exposes verified, typed fields for each one.
-      farmContext: {},
+      farmContext: intercroppingFarmContext.context,
     })
     : { status: "skipped_no_crop_scope" as const, assessments: [] };
-  const intercroppingPromptContext = buildIntercroppingPromptContext(intercroppingRetrieval.assessments);
+  const intercroppingPromptContext = buildIntercroppingPromptContext(
+    intercroppingRetrieval.assessments,
+    intercroppingFarmContext.evidence,
+  );
 
 
   if (requestBody.mode === "dry_run") {
@@ -275,6 +283,8 @@ Deno.serve(async (req: Request) => {
         assessment_count: intercroppingRetrieval.assessments.length,
         assessments: intercroppingRetrieval.assessments,
         prompt_context: intercroppingPromptContext,
+        farm_context_quality: intercroppingFarmContext.quality,
+        farm_context_evidence: intercroppingFarmContext.evidence,
         automatic_planting_recommendation_enabled: false,
       },
       farm_access: "verified_under_caller_jwt_and_rls",
