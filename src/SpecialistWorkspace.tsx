@@ -114,7 +114,7 @@ export default function SpecialistWorkspace({session}:{session:Session}){
     </div>
 
     <SpecialistFarmMapView farmId={activeFarmId}/>
-    <SpecialistFarmCaseSummary farmId={activeFarmId}/>
+    <SpecialistFarmCaseSummary farmId={activeFarmId} onActionSaved={()=>void load()}/>
     {activeFarm&&<div className="specialist-detail-grid">
      <article className="specialist-panel">
       <div className="specialist-panel-head"><div><span className="eyebrow">پرونده مزرعه</span><h2>{activeFarm.farm_name}</h2></div><span className="specialist-panel-icon"><ClipboardList size={18}/></span></div>
@@ -157,7 +157,7 @@ export default function SpecialistWorkspace({session}:{session:Session}){
 }
 
 type FarmCaseSummaryData={observations:any[];soil:any|null;water:any|null;recommendations:any[];cases:any[]};
-function SpecialistFarmCaseSummary({farmId}:{farmId:string}){
+function SpecialistFarmCaseSummary({farmId,onActionSaved}:{farmId:string;onActionSaved:()=>void}){
  const [data,setData]=useState<FarmCaseSummaryData>({observations:[],soil:null,water:null,recommendations:[],cases:[]});
  const [loading,setLoading]=useState(true),[error,setError]=useState("");
  useEffect(()=>{
@@ -196,6 +196,108 @@ function SpecialistFarmCaseSummary({farmId}:{farmId:string}){
    <div className="specialist-case-subsection"><b>پرونده‌های فعال مرتبط</b>{data.cases.length?data.cases.map(x=><div className="specialist-case-row" key={x.id}><span>{priorityText(x.priority||"normal")}</span><div><strong>{x.subject||"پرونده مشاوره"}</strong><small>{x.problem_description||"شرح تکمیلی ثبت نشده"} · {date(x.created_at)}</small></div></div>):<p>پرونده فعال دیگری در محدوده دسترسی این متخصص پیدا نشد.</p>}</div>
    <div className="specialist-case-subsection specialist-case-recommendations"><b>پیشنهادهای ثبت‌شده دستیار SARINA</b>{data.recommendations.length?data.recommendations.map(x=><div className="specialist-case-recommendation" key={x.id}><strong>{x.title}</strong><p>{x.recommendation_text}</p><small>اطمینان: {value(x.confidence_level)} · ریسک: {value(x.risk_level)} · اعتبار تا: {date(x.valid_until)}</small></div>):<p>هنوز پیشنهاد ثبت‌شده‌ای برای نمایش در این پرونده وجود ندارد. این بخش بدون تولید توصیه حدسی خالی می‌ماند.</p>}</div>
    <p className="specialist-case-source-note">منابع: پرونده مزرعه، آزمایش‌های ثبت‌شده، مشاهدات کشاورز و پیشنهادهای ذخیره‌شده در SARINA. پیشنهادها جایگزین تصمیم متخصص نیستند و به‌تنهایی وارد برنامه هفتگی کشاورز نمی‌شوند.</p>
+   <SpecialistActionComposer farmId={farmId} onSaved={onActionSaved}/>
   </>}
  </section>;
+}
+
+
+type AssignedCaseOption={requestId:string;consultationId:string;subject:string;priority:string};
+function SpecialistActionComposer({farmId,onSaved}:{farmId:string;onSaved:()=>void}){
+ const [options,setOptions]=useState<AssignedCaseOption[]>([]);
+ const [userId,setUserId]=useState("");
+ const [profileId,setProfileId]=useState("");
+ const [requestId,setRequestId]=useState("");
+ const [title,setTitle]=useState("");
+ const [instructions,setInstructions]=useState("");
+ const [priority,setPriority]=useState("normal");
+ const [startsOn,setStartsOn]=useState(()=>{const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-");});
+ const [dueOn,setDueOn]=useState("");
+ const [loading,setLoading]=useState(true);
+ const [saving,setSaving]=useState(false);
+ const [review,setReview]=useState(false);
+ const [error,setError]=useState("");
+ const [notice,setNotice]=useState("");
+ useEffect(()=>{
+  let active=true;
+  async function loadAssignments(){
+   setLoading(true);setError("");setNotice("");setReview(false);setOptions([]);setRequestId("");
+   if(!supabase||!farmId){setLoading(false);return;}
+   const db=supabase as any;
+   const auth=await db.auth.getUser();
+   if(auth.error||!auth.data?.user){if(active){setError("نشست کاربری معتبر نیست؛ دوباره وارد حساب متخصص شوید.");setLoading(false);}return;}
+   const currentUserId=auth.data.user.id;
+   const profileResult=await db.from("expert_profiles").select("id").eq("user_id",currentUserId).eq("verification_status","verified").order("created_at",{ascending:false}).limit(1).maybeSingle();
+   if(profileResult.error||!profileResult.data){if(active){setError("پروفایل تخصصی تأییدشده‌ای برای این حساب پیدا نشد.");setLoading(false);}return;}
+   const specialistProfileId=profileResult.data.id;
+   const assignmentResult=await db.from("expert_request_assignments").select("request_id").eq("expert_profile_id",specialistProfileId).eq("assignment_status","accepted");
+   if(assignmentResult.error){if(active){setError("دریافت پرونده‌های واگذارشده ممکن نشد: "+assignmentResult.error.message);setLoading(false);}return;}
+   const requestIds=(assignmentResult.data||[]).map((x:any)=>x.request_id).filter(Boolean);
+   if(!requestIds.length){if(active){setUserId(currentUserId);setProfileId(specialistProfileId);setOptions([]);setLoading(false);}return;}
+   const requestsResult=await db.from("expert_requests").select("id,subject,priority").eq("farm_id",farmId).in("id",requestIds).in("status",["submitted","assigned","in_progress","waiting_user"]);
+   if(requestsResult.error){if(active){setError("دریافت پرونده‌های فعال ممکن نشد: "+requestsResult.error.message);setLoading(false);}return;}
+   const validRequests=requestsResult.data||[];
+   if(!validRequests.length){if(active){setUserId(currentUserId);setProfileId(specialistProfileId);setOptions([]);setLoading(false);}return;}
+   const consultationResult=await db.from("expert_consultations").select("id,request_id,created_at").in("request_id",validRequests.map((x:any)=>x.id)).order("created_at",{ascending:false});
+   if(consultationResult.error){if(active){setError("دریافت نشست‌های مشاوره پرونده ممکن نشد: "+consultationResult.error.message);setLoading(false);}return;}
+   const latestByRequest=new Map<string,string>();
+   for(const consultation of consultationResult.data||[])if(!latestByRequest.has(consultation.request_id))latestByRequest.set(consultation.request_id,consultation.id);
+   const nextOptions=validRequests.filter((r:any)=>latestByRequest.has(r.id)).map((r:any)=>({requestId:r.id,consultationId:latestByRequest.get(r.id) as string,subject:r.subject||"پرونده مشاوره",priority:r.priority||"normal"}));
+   if(active){setUserId(currentUserId);setProfileId(specialistProfileId);setOptions(nextOptions);setRequestId(nextOptions[0]?.requestId||"");setLoading(false);}
+  }
+  void loadAssignments();return()=>{active=false;};
+ },[farmId]);
+ const selected=options.find(x=>x.requestId===requestId)||null;
+ const valid=!!selected&&title.trim().length>=3&&instructions.trim().length>=3&&startsOn.length===10&&(!dueOn||dueOn>=startsOn);
+ const submit=async()=>{
+  if(!valid||!supabase||!selected||!userId||!profileId)return;
+  setSaving(true);setError("");setNotice("");
+  const {error:insertError}=await (supabase as any).from("expert_recommendation_actions").insert({
+   request_id:selected.requestId,consultation_id:selected.consultationId,farm_id:farmId,
+   expert_profile_id:profileId,author_user_id:userId,title:title.trim(),instructions:instructions.trim(),
+   priority,starts_on:startsOn,due_on:dueOn||null,status:"approved",approved_at:new Date().toISOString()
+  });
+  setSaving(false);
+  if(insertError){setError("اقدام ثبت نشد: "+insertError.message);return;}
+  setNotice("اقدام تأیید و به برنامه مزرعه اضافه شد؛ اعلان آن برای کشاورز ارسال شد.");
+  setTitle("");setInstructions("");setPriority("normal");setDueOn("");setReview(false);
+  onSaved();
+ };
+ return <div className="specialist-action-composer" dir="rtl">
+  <div className="specialist-action-composer-head"><div><span className="eyebrow">تصمیم متخصص</span><h3>ثبت اقدام اجرایی برای کشاورز</h3></div><span>تأیید انسانی الزامی است</span></div>
+  {loading?<p className="specialist-action-composer-note">در حال بررسی پرونده‌های واگذارشده و نشست‌های مشاوره…</p>:error&&!options.length?<p className="specialist-action-composer-error" role="alert">{error}</p>:options.length===0?<p className="specialist-action-composer-note">برای این مزرعه پرونده فعالِ پذیرفته‌شده‌ای که به حساب متخصص واگذار شده و نشست مشاوره معتبر داشته باشد پیدا نشد؛ ثبت اقدام از این مسیر غیرفعال است.</p>:<>
+   {notice&&<p className="specialist-action-composer-success" role="status">{notice}</p>}
+   <label>پرونده مرتبط
+    <select value={requestId} onChange={e=>{setRequestId(e.target.value);setReview(false);}}>
+     {options.map(x=><option key={x.requestId} value={x.requestId}>{x.subject}</option>)}
+    </select>
+   </label>
+   <label>عنوان اقدام
+    <input value={title} onChange={e=>{setTitle(e.target.value);setReview(false);}} maxLength={180} placeholder="مثلاً بازدید و بررسی مسیر زهکشی"/>
+   </label>
+   <label>شرح دقیق اقدام و دستور اجرایی
+    <textarea value={instructions} onChange={e=>{setInstructions(e.target.value);setReview(false);}} rows={3} maxLength={4000} placeholder="چه کاری، چگونه و با چه نکته احتیاطی انجام شود؟"/>
+   </label>
+   <div className="specialist-action-form-grid">
+    <label>اولویت
+     <select value={priority} onChange={e=>{setPriority(e.target.value);setReview(false);}}>
+      <option value="low">کم</option><option value="normal">عادی</option><option value="high">زیاد</option><option value="urgent">فوری</option>
+     </select>
+    </label>
+    <label>تاریخ آغاز
+     <input type="date" value={startsOn} onChange={e=>{setStartsOn(e.target.value);setReview(false);}}/>
+    </label>
+    <label>مهلت انجام
+     <input type="date" min={startsOn} value={dueOn} onChange={e=>{setDueOn(e.target.value);setReview(false);}}/>
+    </label>
+   </div>
+   {error&&<p className="specialist-action-composer-error" role="alert">{error}</p>}
+   {!review?<button className="specialist-action-review-button" disabled={!valid||saving} onClick={()=>setReview(true)}>بازبینی اقدام پیش از تأیید</button>:<div className="specialist-action-review">
+    <b>بازبینی نهایی</b><strong>{title}</strong><p>{instructions}</p>
+    <small>پرونده: {selected?.subject} · اولویت: {priorityText(priority)} · آغاز: {faDate(startsOn)} · مهلت: {dueOn?faDate(dueOn):"تعیین نشده"}</small>
+    <div><button type="button" onClick={()=>setReview(false)} disabled={saving}>بازگشت و ویرایش</button><button type="button" onClick={()=>void submit()} disabled={!valid||saving}>{saving?"در حال ثبت…":"تأیید نهایی و افزودن به برنامه کشاورز"}</button></div>
+   </div>}
+   <p className="specialist-action-composer-note">با تأیید نهایی، اقدام با نام متخصص ثبت می‌شود، به برنامه مزرعه می‌رود و برای کشاورز اعلان ارسال می‌شود. این کار قابل برگشت خودکار نیست.</p>
+  </>}
+ </div>;
 }
