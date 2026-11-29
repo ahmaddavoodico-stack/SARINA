@@ -88,6 +88,10 @@ LANGUAGE plpgsql
 SET search_path = ''
 AS $$
 BEGIN
+  NEW.relation_payload := jsonb_set(
+    jsonb_set(coalesce(NEW.relation_payload, '{}'::jsonb), '{status}', to_jsonb(NEW.status), true),
+    '{review,review_state}', to_jsonb(NEW.review_state), true
+  );
   IF NEW.status = 'published' THEN
     IF NEW.review_state <> 'approved'
        OR NEW.approved_by IS NULL
