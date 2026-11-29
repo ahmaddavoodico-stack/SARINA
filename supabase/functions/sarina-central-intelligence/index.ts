@@ -11,6 +11,7 @@ import {
 import { createDurableTaskStore } from "../_shared/durable-task-store.ts";
 import { retrieveFaqCandidates } from "./_shared/faq-retrieval.ts";
 import { buildAgriKnowledgePromptContext, inferAgriKnowledgeScope, retrieveAgriKnowledgeCandidates } from "./_shared/agri-knowledge-retrieval.ts";
+import { buildIntercroppingPromptContext, retrievePublishedIntercroppingAssessments } from "./_shared/agri-intercropping-retrieval.ts";
 import { recordFaqQuestionSignal } from "./_shared/faq-question-signal.ts";
 import { handlePublicConversation, handlePublicConversationHistory, validatePublicConversation } from "./_shared/public-conversation.ts";
 import { buildEnvironmentalDossier } from "./_shared/environmental-dossier.ts";
@@ -215,6 +216,19 @@ Deno.serve(async (req: Request) => {
     varietyCode: cropScope.varietyCode,
   });
 
+  const intercroppingIntent = /کشت\s*ترکیبی|گیاهان?\s*همراه|هم‌کشت|همکشت|زیرکشت|کاشت\s*بین|intercropping|companion\s*plant|cover\s*crop/i.test(question);
+  const intercroppingRetrieval = intercroppingIntent
+    ? await retrievePublishedIntercroppingAssessments(client, {
+      cropCode: cropScope.cropCode,
+      varietyCode: cropScope.varietyCode,
+      // Farm-specific constraints are intentionally left unknown until the
+      // environmental dossier exposes verified, typed fields for each one.
+      farmContext: {},
+    })
+    : { status: "skipped_no_crop_scope" as const, assessments: [] };
+  const intercroppingPromptContext = buildIntercroppingPromptContext(intercroppingRetrieval.assessments);
+
+
   if (requestBody.mode === "dry_run") {
     // This explicit dry-run mode does not call a real agent,
     // model, provider, durable queue, or domain operation. Human-review routes
@@ -255,6 +269,13 @@ Deno.serve(async (req: Request) => {
         })),
         knowledge_context: buildAgriKnowledgePromptContext(agriKnowledgeRetrieval.candidates),
         automatic_answering_enabled: false,
+      },
+      intercropping_retrieval: {
+        status: intercroppingRetrieval.status,
+        assessment_count: intercroppingRetrieval.assessments.length,
+        assessments: intercroppingRetrieval.assessments,
+        prompt_context: intercroppingPromptContext,
+        automatic_planting_recommendation_enabled: false,
       },
       farm_access: "verified_under_caller_jwt_and_rls",
       context_manifest: {
@@ -315,7 +336,7 @@ Deno.serve(async (req: Request) => {
   const route = routeTask({ text: question + " " + expandSarinaDictionaryTerms(question), modalities: ["text"] });
   const knowledgeRequiresReview = agriKnowledgeRetrieval.candidates.some((candidate) =>
     candidate.risk_level === "high" || candidate.risk_level === "critical" || candidate.answer_mode === "must_escalate"
-  );
+  ) || intercroppingRetrieval.assessments.length > 0;
   const agent = getRegisteredAgent(route.agentId);
   if (!agent) return reply(500, { ok: false, code: "SCI_AGENT_REGISTRY_INCONSISTENT" });
 
@@ -329,7 +350,10 @@ Deno.serve(async (req: Request) => {
       serviceClient: adminClient,
       authUser: authData.user,
       messages: [{ role: "user", content: question }],
-      agriKnowledgeContext: buildAgriKnowledgePromptContext(agriKnowledgeRetrieval.candidates),
+      agriKnowledgeContext: [
+        buildAgriKnowledgePromptContext(agriKnowledgeRetrieval.candidates),
+        intercroppingPromptContext,
+      ].filter(Boolean).join("\n\n"),
     });
     return reply(result.status, {
       ...result.body,
@@ -411,6 +435,12 @@ Deno.serve(async (req: Request) => {
             confidence: candidate.confidence,
             retrieval_score: candidate.retrieval_score,
           })),
+        },
+        intercropping_retrieval: {
+          status: intercroppingRetrieval.status,
+          assessments: intercroppingRetrieval.assessments,
+          prompt_context: intercroppingPromptContext,
+          automatic_planting_recommendation_enabled: false,
         },
         agri_knowledge_retrieval: {
           status: agriKnowledgeRetrieval.status,
@@ -504,6 +534,12 @@ Deno.serve(async (req: Request) => {
             purpose: item.purpose,
             expected_output: item.expectedOutput,
             blocked_reasons: item.blockedReasons,
+            intercropping_retrieval: {
+              status: intercroppingRetrieval.status,
+              assessments: intercroppingRetrieval.assessments,
+              prompt_context: intercroppingPromptContext,
+              automatic_planting_recommendation_enabled: false,
+            },
             dispatch_authorized: false,
           },
           idempotency_key: idempotencyKey + ":specialist:" + item.domain,
