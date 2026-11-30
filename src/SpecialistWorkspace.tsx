@@ -175,6 +175,7 @@ export default function SpecialistWorkspace({session,profileId,onOpenGreenCredit
      </article>
     </div>}
 
+    {activeFarm&&<>
     <div className="specialist-section-head specialist-week-head"><div><span className="eyebrow">پیگیری اجرایی</span><h2>برنامه هفتگی و اقدامات</h2></div><span className="specialist-count">{visibleActions.length.toLocaleString("fa-IR")} اقدام برای این مزرعه</span></div>
     {visibleActions.length===0?<div className="specialist-chart-empty"><CalendarDays size={25}/><strong>برای این مزرعه اقدام عقب‌افتاده یا برنامه‌ریزی‌شده‌ای در هفته جاری ثبت نشده است.</strong><span>برنامه‌های جدید پس از ثبت در پرونده به این قسمت اضافه می‌شوند.</span></div>:<div className="specialist-action-list">{visibleActions.map(a=><article className="specialist-action-row" key={a.action_id}>
      <span className={"specialist-action-state "+(a.action_status==="completed"?"done":a.is_overdue?"late":"planned")}>{a.action_status==="completed"?<CheckCircle2 size={17}/>:a.is_overdue?<AlertCircle size={17}/>:<Clock3 size={17}/>}</span>
@@ -183,6 +184,7 @@ export default function SpecialistWorkspace({session,profileId,onOpenGreenCredit
     </article>)}</div>}
     </>}
    <div className="specialist-assistant-note"><span><Activity size={19}/></span><div><strong>خلاصه پایش دستیار متخصص</strong><p>این خلاصه، آزمایش‌ها و مشاهدات واقعی پرونده را کنار پیشنهادهای از قبل ثبت‌شده SARINA نمایش می‌دهد. دستیار در این نما توصیه تازه یا تشخیص قطعی تولید نمی‌کند؛ تصمیم و تأیید اقدام با متخصص است.</p></div></div>
+    </>}
   </>
  </section>;
 }
