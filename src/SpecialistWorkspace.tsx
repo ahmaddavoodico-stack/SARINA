@@ -193,7 +193,7 @@ export default function SpecialistWorkspace({session,profileId,onOpenGreenCredit
        <div className="specialist-action-meta"><span>{a.due_date?faDate(a.due_date):"بدون موعد"}</span><small>{actionStatus(a.action_status)} · اولویت {priorityText(a.plan_priority)}</small></div>
       </article>)}</div>}
       <div className="specialist-assistant-note"><span><Activity size={19}/></span><div><strong>خلاصه پایش دستیار متخصص</strong><p>این خلاصه، آزمایش‌ها و مشاهدات واقعی پرونده را کنار پیشنهادهای از قبل ثبت‌شده SARINA نمایش می‌دهد. دستیار در این نما توصیه تازه یا تشخیص قطعی تولید نمی‌کند؛ تصمیم و تأیید اقدام با متخصص است.</p></div>
-     </div>}
+     </div></div>}
     </details>
   </>
   </>}
