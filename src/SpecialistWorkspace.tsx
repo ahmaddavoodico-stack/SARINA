@@ -159,7 +159,6 @@ export default function SpecialistWorkspace({session,profileId,onOpenGreenCredit
     </div>
     <SpecialistFarmMapView farmId={activeFarmId} stage={selectedGroup}/>
     <SpecialistFarmCaseSummary farmId={activeFarmId} onActionSaved={()=>void load()}/>
-    {profileId&&<SpecialistGreenCreditsPanel profileId={profileId}/>} 
     <details className="specialist-map-more-details">
      <summary>جزئیات تکمیلی پرونده، شاخص‌ها و برنامه اقدامات</summary>
      {activeFarm&&<div className="specialist-detail-grid">
@@ -200,6 +199,7 @@ export default function SpecialistWorkspace({session,profileId,onOpenGreenCredit
       <div className="specialist-assistant-note"><span><Activity size={19}/></span><div><strong>خلاصه پایش دستیار متخصص</strong><p>این خلاصه، آزمایش‌ها و مشاهدات واقعی پرونده را کنار پیشنهادهای از قبل ثبت‌شده SARINA نمایش می‌دهد. دستیار در این نما توصیه تازه یا تشخیص قطعی تولید نمی‌کند؛ تصمیم و تأیید اقدام با متخصص است.</p></div>
      </div></div>}
     </details>
+    {profileId&&<SpecialistGreenCreditsPanel profileId={profileId}/>}
    <div className="specialist-kpis">
     <article className="specialist-kpi"><span><Sprout size={19}/></span><small>مزارع تحت نظارت فعال</small><strong>{supervisedFarms.length.toLocaleString("fa-IR")}</strong><em>فقط قراردادهای توافق‌شده</em></article>
     <article className="specialist-kpi"><span className="sand"><CalendarDays size={19}/></span><small>اقدامات برنامه‌ریزی‌شده این هفته</small><strong>{summary.due.length.toLocaleString("fa-IR")}</strong><em>از برنامه‌های بهبود موجود</em></article>
@@ -257,8 +257,7 @@ function SpecialistFarmCaseSummary({farmId,onActionSaved}:{farmId:string;onActio
 }
 
 
-type AssignedCaseOption={requestId:string;consultationId:string;subject:string;priority:string};function SpecialistActionComposer({farmId,onSaved}:{farmId:string;onSaved:()=>void}){
- const [options,setOptions]=useState<AssignedCaseOption[]>([]);
+type AssignedCaseOption={requestId:string;consultationId:string;subject:string;priority:string};function SpecialistActionComposer({farmId,onSaved}:{farmId:string;onSaved:()=>void}){ const [options,setOptions]=useState<AssignedCaseOption[]>([]);
  const [userId,setUserId]=useState("");
  const [profileId,setProfileId]=useState("");
  const [requestId,setRequestId]=useState("");
