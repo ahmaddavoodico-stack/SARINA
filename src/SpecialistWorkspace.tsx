@@ -3,7 +3,6 @@ import {Activity,AlertCircle,CalendarDays,CheckCircle2,ChevronLeft,ChevronRight,
 import type {Session} from "@supabase/supabase-js";
 import {supabase} from "./lib/supabase";
 import {SpecialistGreenCreditsPanel} from "./components/SpecialistEconomyWorkspace";
-import GreenCreditRibbon from "./components/GreenCreditRibbon";
 import {SpecialistFarmMapView} from "./components/FarmerMapFirstHome";
 
 type SupervisedFarm={
@@ -32,7 +31,7 @@ const actionStatus=(value:string)=>({planned:"برنامه‌ریزی‌شده",
 const priorityText=(value:string)=>({urgent:"فوری",high:"زیاد",normal:"عادی",low:"کم"} as Record<string,string>)[value]||value;
 const unitText=(value:string)=>value||"واحد ثبت نشده";
 
-export default function SpecialistWorkspace({session,profileId,onOpenGreenCredits,embedded=false}:{session:Session;profileId?:string|null;onOpenGreenCredits?:()=>void;embedded?:boolean}){
+export default function SpecialistWorkspace({session,profileId,embedded=false}:{session:Session;profileId?:string|null;onOpenGreenCredits?:()=>void;embedded?:boolean}){
  const[farms,setFarms]=useState<SupervisedFarm[]>([]);
  const[urgentFarmIds,setUrgentFarmIds]=useState<string[]>([]);
  const[measurements,setMeasurements]=useState<Measurement[]>([]);
