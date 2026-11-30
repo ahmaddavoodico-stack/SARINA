@@ -148,8 +148,8 @@ export default function SpecialistWorkspace({session,profileId,onOpenGreenCredit
   {loading?<div className="empty-state">در حال دریافت مزارع و برنامه‌های تحت نظارت...</div>:<>
     <div className="specialist-map-switcher" dir="rtl">
      <div className="specialist-map-switcher-tabs" role="tablist" aria-label="نوع مزارع قابل نمایش">
-      <button type="button" role="tab" aria-selected={selectedGroup==="suggested"} className={selectedGroup==="suggested"?"active":""} onClick={()=>changeGroup("suggested")}>مزارع پیشنهادی <span>{suggestedFarms.length.toLocaleString("fa-IR")}</span>{urgentFarmCount("suggested")>0&&<strong className="specialist-urgent-count" title="پرونده‌های دارای هشدار فوری و بررسی‌نشده">{urgentFarmCount("suggested").toLocaleString("fa-IR")}</strong>}</button>
-      <button type="button" role="tab" aria-selected={selectedGroup==="supervised"} className={selectedGroup==="supervised"?"active":""} onClick={()=>changeGroup("supervised")}>مزارع تحت نظارت <span>{supervisedFarms.length.toLocaleString("fa-IR")}</span>{urgentFarmCount("supervised")>0&&<strong className="specialist-urgent-count" title="پرونده‌های دارای هشدار فوری و بررسی‌نشده">{urgentFarmCount("supervised").toLocaleString("fa-IR")}</strong>}</button>
+      <button type="button" role="tab" aria-selected={selectedGroup==="suggested"} className={selectedGroup==="suggested"?"active":""} onClick={()=>changeGroup("suggested")}>مزارع پیشنهادی <span>{suggestedFarms.length.toLocaleString("fa-IR")}</span>{urgentFarmCount("suggested")>0&&<strong className="specialist-urgent-count" title="پرونده‌های دارای درخواست فوری یا اقدام عقب‌افتاده">{urgentFarmCount("suggested").toLocaleString("fa-IR")}</strong>}</button>
+      <button type="button" role="tab" aria-selected={selectedGroup==="supervised"} className={selectedGroup==="supervised"?"active":""} onClick={()=>changeGroup("supervised")}>مزارع تحت نظارت <span>{supervisedFarms.length.toLocaleString("fa-IR")}</span>{urgentFarmCount("supervised")>0&&<strong className="specialist-urgent-count" title="پرونده‌های دارای درخواست فوری یا اقدام عقب‌افتاده">{urgentFarmCount("supervised").toLocaleString("fa-IR")}</strong>}</button>
      </div>
      <div className="specialist-map-farm-pager">
       <button type="button" onClick={()=>shiftFarm(-1)} disabled={activeFarmIndex<=0} aria-label="مزرعه قبلی"><ChevronRight size={19}/></button>
@@ -257,8 +257,7 @@ function SpecialistFarmCaseSummary({farmId,onActionSaved}:{farmId:string;onActio
 }
 
 
-type AssignedCaseOption={requestId:string;consultationId:string;subject:string;priority:string};
-function SpecialistActionComposer({farmId,onSaved}:{farmId:string;onSaved:()=>void}){
+type AssignedCaseOption={requestId:string;consultationId:string;subject:string;priority:string};function SpecialistActionComposer({farmId,onSaved}:{farmId:string;onSaved:()=>void}){
  const [options,setOptions]=useState<AssignedCaseOption[]>([]);
  const [userId,setUserId]=useState("");
  const [profileId,setProfileId]=useState("");
