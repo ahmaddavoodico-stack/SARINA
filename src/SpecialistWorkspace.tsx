@@ -11,6 +11,7 @@ type SupervisedFarm={
  service_start_at:string|null;service_end_at:string|null;active_plan_count:number;
  overdue_action_count:number;actions_due_this_week_count:number;
  latest_productivity_measurement_at:string|null;latest_farm_observation_at:string|null;
+ access_source?:"service_contract"|"accepted_case";
 };
 type Measurement={
  farm_id:string;farm_name:string;metric_code:string;label_fa:string|null;label_en:string|null;
@@ -45,19 +46,46 @@ export default function SpecialistWorkspace({session,profileId,onOpenGreenCredit
   if(!supabase)return;
   setError("");setNotice("");
   const client=supabase as any;
-  const [farmResult,measurementResult,actionResult]=await Promise.all([
+  const [farmResult,measurementResult,actionResult,assignmentResult]=await Promise.all([
    client.from("expert_supervised_farm_dashboard").select("*").order("farm_name",{ascending:true}),
    client.from("expert_farm_productivity_timeline").select("*").order("observed_at",{ascending:false}).limit(600),
-   client.from("expert_farm_action_schedule").select("*").order("due_date",{ascending:true}).limit(300)
+   client.from("expert_farm_action_schedule").select("*").order("due_date",{ascending:true}).limit(300),
+   profileId?client.from("expert_request_assignments").select("id,request_id,assignment_status,responded_at,offered_at").eq("expert_profile_id",profileId).eq("assignment_status","accepted").limit(100):Promise.resolve({data:[],error:null})
   ]);
-  const problems=[farmResult.error,measurementResult.error,actionResult.error].filter(Boolean);
-  if(farmResult.error){setError("دریافت فهرست مزارع تحت نظارت ممکن نشد: "+farmResult.error.message);setFarms([]);}
-  else setFarms((farmResult.data??[]) as SupervisedFarm[]);
-  if(measurementResult.error){setMeasurements([]);setNotice("اطلاعات نمودار بهره‌وری در دسترس نیست: "+measurementResult.error.message);}
+  const problems=[farmResult.error,measurementResult.error,actionResult.error,assignmentResult.error].filter(Boolean);
+  let supervised=(farmResult.data??[]) as SupervisedFarm[];
+  if(farmResult.error){setError("دریافت فهرست مزارع تحت نظارت ممکن نشد: "+farmResult.error.message);supervised=[];}
+  // Accepted case assignments also grant read-only access to the linked farm,
+  // even when a separate service contract has not yet been created.
+  const requestIds=[...new Set((assignmentResult.data??[]).map((row:any)=>row.request_id).filter(Boolean))] as string[];
+  if(requestIds.length){
+   const requests=await client.from("expert_requests").select("id,farm_id,requester_user_id,status").in("id",requestIds).not("farm_id","is",null).not("status","in","(resolved,closed,cancelled,completed)");
+   if(requests.error){setNotice("دریافت پرونده‌های پذیرفته‌شده ممکن نشد: "+requests.error.message);}
+   else{
+    const eligible=(requests.data??[]) as Array<{id:string;farm_id:string;requester_user_id:string;status:string}>;
+    const missingFarmIds=[...new Set(eligible.map(row=>row.farm_id).filter(id=>!supervised.some(farm=>farm.farm_id===id)))];
+    if(missingFarmIds.length){
+     const farmRows=await client.from("farms").select("id,farm_name,total_area,area_unit,country_id").in("id",missingFarmIds);
+     if(farmRows.error)setNotice("نقشه بعضی پرونده‌های پذیرفته‌شده در محدوده مجاز بارگذاری نشد: "+farmRows.error.message);
+     else{
+      const assignmentByFarm=new Map<string,typeof eligible[number]>();
+      for(const row of eligible)if(!assignmentByFarm.has(row.farm_id))assignmentByFarm.set(row.farm_id,row);
+      const caseFarms=(farmRows.data??[]).map((farm:any)=>{
+       const request=assignmentByFarm.get(farm.id);if(!request)return null;
+       return {service_contract_id:request.id,farm_id:farm.id,farmer_user_id:request.requester_user_id,farm_name:farm.farm_name,total_area:farm.total_area,area_unit:farm.area_unit,country_id:farm.country_id,contract_status:"case_assigned",service_start_at:null,service_end_at:null,active_plan_count:0,overdue_action_count:0,actions_due_this_week_count:0,latest_productivity_measurement_at:null,latest_farm_observation_at:null,access_source:"accepted_case" as const};
+      }).filter(Boolean) as SupervisedFarm[];
+      supervised=[...supervised,...caseFarms];
+     }
+    }
+   }
+  }
+  if(assignmentResult.error)setNotice("فهرست پرونده‌های ارجاع‌شده در دسترس نیست: "+assignmentResult.error.message);
+  setFarms(supervised.filter((farm,index,array)=>array.findIndex(item=>item.farm_id===farm.farm_id)===index));
+  if(measurementResult.error){setMeasurements([]);setNotice(old=>old||"اطلاعات نمودار بهره‌وری در دسترس نیست: "+measurementResult.error.message);}
   else setMeasurements((measurementResult.data??[]) as Measurement[]);
-  if(actionResult.error){setActions([]);setNotice("برنامه اقدامات بارگذاری نشد: "+actionResult.error.message);}
+  if(actionResult.error){setActions([]);setNotice(old=>old||"برنامه اقدامات بارگذاری نشد: "+actionResult.error.message);}
   else setActions((actionResult.data??[]) as ScheduledAction[]);
-  if(!farmResult.error&&!problems.length)setNotice("اطلاعات از پرونده‌ها و برنامه‌های موجود SARINA دریافت شد.");
+  if(!farmResult.error&&!problems.length)setNotice(old=>old||"اطلاعات از قراردادهای معتبر و پرونده‌های پذیرفته‌شده SARINA دریافت شد.");
   setLoading(false);setRefreshing(false);
  },[]);
 
@@ -104,12 +132,12 @@ export default function SpecialistWorkspace({session,profileId,onOpenGreenCredit
     <article className="specialist-kpi"><span className="blue"><Activity size={19}/></span><small>مزارع نیازمند ثبت مشاهده</small><strong>{summary.stale.length.toLocaleString("fa-IR")}</strong><em>بدون مشاهده جدید در ۱۴ روز اخیر</em></article>
    </div>
 
-   {farms.length===0?<div className="specialist-empty"><span><Sprout size={30}/></span><h2>هنوز مزرعه‌ای به نظارت شما متصل نشده است</h2><p>پس از تأیید قرارداد خدمات و پذیرش آن توسط کشاورز و متخصص، مزرعه به‌صورت خودکار در این داشبورد نمایش داده می‌شود.</p></div>:<>
+   {farms.length===0?<div className="specialist-empty"><span><Sprout size={30}/></span><h2>هنوز مزرعه‌ای به نظارت شما متصل نشده است</h2><p>پس از پذیرش ارجاع پرونده توسط متخصص یا فعال‌شدن قرارداد خدمات، مزرعه فقط در محدوده دسترسی مجاز در این داشبورد نمایش داده می‌شود.</p></div>:<>
     <div className="specialist-section-head"><div><span className="eyebrow">نظارت و پرونده‌ها</span><h2>مزارع تحت نظر شما</h2></div><span className="specialist-count">{farms.length.toLocaleString("fa-IR")} مزرعه</span></div>
      <GreenCreditRibbon variant="specialist" profileId={profileId} onOpenDetails={onOpenGreenCredits}/>
     <div className="specialist-farm-grid">
      {farms.map(f=><button key={f.service_contract_id} className={"specialist-farm-card"+(activeFarmId===f.farm_id?" selected":"")} onClick={()=>setSelectedFarm(f.farm_id)}>
-      <div className="specialist-farm-top"><span><Leaf size={17}/></span><small>{f.contract_status==="active"?"قرارداد فعال":"پذیرفته‌شده"}</small></div>
+      <div className="specialist-farm-top"><span><Leaf size={17}/></span><small>{f.access_source==="accepted_case"?"پرونده پذیرفته‌شده":f.contract_status==="active"?"قرارداد فعال":"پذیرفته‌شده"}</small></div>
       <h3>{f.farm_name}</h3><p>{f.total_area?Number(f.total_area).toLocaleString("fa-IR")+" "+f.area_unit:"مساحت ثبت نشده"}</p>
       <div className="specialist-farm-meta"><span>{Number(f.active_plan_count||0).toLocaleString("fa-IR")} برنامه فعال</span><span>{Number(f.overdue_action_count||0).toLocaleString("fa-IR")} عقب‌افتاده</span></div>
      </button>)}
@@ -172,7 +200,7 @@ function SpecialistFarmCaseSummary({farmId,onActionSaved}:{farmId:string;onActio
     db.from("farm_observations").select("id,observation_type,observed_at,description,severity").eq("farm_id",farmId).order("observed_at",{ascending:false}).limit(4),
     db.from("soil_tests").select("id,sampled_at,soil_texture,ph,ec_ds_m,organic_matter_pct,calcium_carbonate_pct").eq("farm_id",farmId).order("sampled_at",{ascending:false}).limit(1),
     db.from("water_tests").select("id,sampled_at,water_source,ph,ec_ds_m,tds_mg_l,sar,chloride_mg_l").eq("farm_id",farmId).order("sampled_at",{ascending:false}).limit(1),
-    db.from("farm_recommendations").select("id,title,recommendation_text,recommendation_type,confidence_level,risk_level,status,valid_until,created_at").eq("farm_id",farmId).eq("requires_expert_review",false).in("status",["suggested","accepted","in_progress"]).order("created_at",{ascending:false}).limit(5),
+    db.from("farm_recommendations").select("id,title,recommendation_text,recommendation_type,confidence_level,risk_level,status,valid_until,created_at,requires_expert_review").eq("farm_id",farmId).in("status",["suggested","accepted","in_progress","needs_review"]).order("created_at",{ascending:false}).limit(8),
     db.from("expert_requests").select("id,subject,problem_description,priority,status,created_at").eq("farm_id",farmId).in("status",["submitted","assigned","in_progress","waiting_user"]).order("created_at",{ascending:false}).limit(4)
    ]);
    if(!active)return;
@@ -196,7 +224,7 @@ function SpecialistFarmCaseSummary({farmId,onActionSaved}:{farmId:string;onActio
    </div>
    <div className="specialist-case-subsection"><b>مشاهدات اخیر مزرعه</b>{data.observations.length?data.observations.map(o=><div className="specialist-case-row" key={o.id}><span>{o.observation_type||"مشاهده"}</span><div><strong>{o.description||"بدون شرح"}</strong><small>{date(o.observed_at)} · شدت {severity(o.severity)}</small></div></div>):<p>مشاهده‌ای برای این مزرعه ثبت نشده است.</p>}</div>
    <div className="specialist-case-subsection"><b>پرونده‌های فعال مرتبط</b>{data.cases.length?data.cases.map(x=><div className="specialist-case-row" key={x.id}><span>{priorityText(x.priority||"normal")}</span><div><strong>{x.subject||"پرونده مشاوره"}</strong><small>{x.problem_description||"شرح تکمیلی ثبت نشده"} · {date(x.created_at)}</small></div></div>):<p>پرونده فعال دیگری در محدوده دسترسی این متخصص پیدا نشد.</p>}</div>
-   <div className="specialist-case-subsection specialist-case-recommendations"><b>پیشنهادهای ثبت‌شده دستیار SARINA</b>{data.recommendations.length?data.recommendations.map(x=><div className="specialist-case-recommendation" key={x.id}><strong>{x.title}</strong><p>{x.recommendation_text}</p><small>اطمینان: {value(x.confidence_level)} · ریسک: {value(x.risk_level)} · اعتبار تا: {date(x.valid_until)}</small></div>):<p>هنوز پیشنهاد ثبت‌شده‌ای برای نمایش در این پرونده وجود ندارد. این بخش بدون تولید توصیه حدسی خالی می‌ماند.</p>}</div>
+   <div className="specialist-case-subsection specialist-case-recommendations"><b>پیشنهادهای ثبت‌شده دستیار SARINA</b>{data.recommendations.length?data.recommendations.map(x=><div className="specialist-case-recommendation" key={x.id}><strong>{x.title}</strong><p>{x.recommendation_text}</p><small>وضعیت: {x.requires_expert_review?"نیازمند بازبینی متخصص":x.status==="accepted"?"پذیرفته‌شده":x.status==="in_progress"?"در حال اجرا":"پیشنهاد اولیه"} · اطمینان: {value(x.confidence_level)} · ریسک: {value(x.risk_level)} · اعتبار تا: {date(x.valid_until)}</small></div>):<p>هنوز پیشنهاد ثبت‌شده‌ای برای نمایش در این پرونده وجود ندارد. این بخش بدون تولید توصیه حدسی خالی می‌ماند.</p>}</div>
    <p className="specialist-case-source-note">منابع: پرونده مزرعه، آزمایش‌های ثبت‌شده، مشاهدات کشاورز و پیشنهادهای ذخیره‌شده در SARINA. پیشنهادها جایگزین تصمیم متخصص نیستند و به‌تنهایی وارد برنامه هفتگی کشاورز نمی‌شوند.</p>
    <SpecialistActionComposer farmId={farmId} onSaved={onActionSaved}/>
   </>}
