@@ -34,6 +34,7 @@ const unitText=(value:string)=>value||"واحد ثبت نشده";
 
 export default function SpecialistWorkspace({session,profileId,onOpenGreenCredits,embedded=false}:{session:Session;profileId?:string|null;onOpenGreenCredits?:()=>void;embedded?:boolean}){
  const[farms,setFarms]=useState<SupervisedFarm[]>([]);
+ const[urgentFarmIds,setUrgentFarmIds]=useState<string[]>([]);
  const[measurements,setMeasurements]=useState<Measurement[]>([]);
  const[actions,setActions]=useState<ScheduledAction[]>([]);
  const[selectedFarm,setSelectedFarm]=useState("");
@@ -84,6 +85,11 @@ export default function SpecialistWorkspace({session,profileId,onOpenGreenCredit
   if(assignmentResult.error)setNotice("فهرست پرونده‌های ارجاع‌شده در دسترس نیست: "+assignmentResult.error.message);
   const uniqueFarms=supervised.filter((farm,index,array)=>array.findIndex(item=>item.farm_id===farm.farm_id)===index);
   setFarms(uniqueFarms);
+  const farmIds=uniqueFarms.map(farm=>farm.farm_id);
+  if(farmIds.length){
+   const urgentCases=await client.from("expert_requests").select("farm_id,priority").in("farm_id",farmIds).in("status",["submitted","assigned","in_progress","waiting_user"]).in("priority",["urgent","critical"]);
+   setUrgentFarmIds(urgentCases.error?[]:[...new Set((urgentCases.data??[]).map((row:any)=>row.farm_id).filter(Boolean))] as string[]);
+  }else setUrgentFarmIds([]);
   setSelectedFarm(current=>uniqueFarms.some(farm=>farm.farm_id===current)?current:(uniqueFarms[0]?.farm_id||""));
   if(measurementResult.error){setMeasurements([]);setNotice(old=>old||"اطلاعات نمودار بهره‌وری در دسترس نیست: "+measurementResult.error.message);}
   else setMeasurements((measurementResult.data??[]) as Measurement[]);
@@ -101,6 +107,10 @@ export default function SpecialistWorkspace({session,profileId,onOpenGreenCredit
  const activeFarmId=activeGroupFarms.some(f=>f.farm_id===selectedFarm)?selectedFarm:(activeGroupFarms[0]?.farm_id||"");
  const activeFarm=activeGroupFarms.find(f=>f.farm_id===activeFarmId)||null;
  const activeFarmIndex=activeGroupFarms.findIndex(f=>f.farm_id===activeFarmId);
+ const urgentFarmCount=(group:"suggested"|"supervised")=>{
+  const groupFarms=group==="suggested"?suggestedFarms:supervisedFarms;
+  return groupFarms.filter(f=>urgentFarmIds.includes(f.farm_id)||Number(f.overdue_action_count||0)>0||actions.some(a=>a.farm_id===f.farm_id&&a.is_overdue&&a.action_status!=="completed")).length;
+ };
  const changeGroup=(group:"suggested"|"supervised")=>{setSelectedGroup(group);const next=group==="suggested"?suggestedFarms:supervisedFarms;setSelectedFarm(next[0]?.farm_id||"");};
  const shiftFarm=(direction:number)=>{const next=activeGroupFarms[activeFarmIndex+direction];if(next)setSelectedFarm(next.farm_id);};
  const farmMeasurements=useMemo(()=>measurements.filter(m=>m.farm_id===activeFarmId),[measurements,activeFarmId]);
@@ -138,8 +148,8 @@ export default function SpecialistWorkspace({session,profileId,onOpenGreenCredit
   {loading?<div className="empty-state">در حال دریافت مزارع و برنامه‌های تحت نظارت...</div>:<>
     <div className="specialist-map-switcher" dir="rtl">
      <div className="specialist-map-switcher-tabs" role="tablist" aria-label="نوع مزارع قابل نمایش">
-      <button type="button" role="tab" aria-selected={selectedGroup==="suggested"} className={selectedGroup==="suggested"?"active":""} onClick={()=>changeGroup("suggested")}>مزارع پیشنهادی <span>{suggestedFarms.length.toLocaleString("fa-IR")}</span></button>
-      <button type="button" role="tab" aria-selected={selectedGroup==="supervised"} className={selectedGroup==="supervised"?"active":""} onClick={()=>changeGroup("supervised")}>مزارع تحت نظارت <span>{supervisedFarms.length.toLocaleString("fa-IR")}</span></button>
+      <button type="button" role="tab" aria-selected={selectedGroup==="suggested"} className={selectedGroup==="suggested"?"active":""} onClick={()=>changeGroup("suggested")}>مزارع پیشنهادی <span>{suggestedFarms.length.toLocaleString("fa-IR")}</span>{urgentFarmCount("suggested")>0&&<strong className="specialist-urgent-count" title="پرونده‌های دارای هشدار فوری و بررسی‌نشده">{urgentFarmCount("suggested").toLocaleString("fa-IR")}</strong>}</button>
+      <button type="button" role="tab" aria-selected={selectedGroup==="supervised"} className={selectedGroup==="supervised"?"active":""} onClick={()=>changeGroup("supervised")}>مزارع تحت نظارت <span>{supervisedFarms.length.toLocaleString("fa-IR")}</span>{urgentFarmCount("supervised")>0&&<strong className="specialist-urgent-count" title="پرونده‌های دارای هشدار فوری و بررسی‌نشده">{urgentFarmCount("supervised").toLocaleString("fa-IR")}</strong>}</button>
      </div>
      <div className="specialist-map-farm-pager">
       <button type="button" onClick={()=>shiftFarm(-1)} disabled={activeFarmIndex<=0} aria-label="مزرعه قبلی"><ChevronRight size={19}/></button>
@@ -147,9 +157,9 @@ export default function SpecialistWorkspace({session,profileId,onOpenGreenCredit
       <button type="button" onClick={()=>shiftFarm(1)} disabled={activeFarmIndex<0||activeFarmIndex>=activeGroupFarms.length-1} aria-label="مزرعه بعدی"><ChevronLeft size={19}/></button>
      </div>
     </div>
-    {profileId&&<SpecialistGreenCreditsPanel profileId={profileId}/>}
     <SpecialistFarmMapView farmId={activeFarmId} stage={selectedGroup}/>
     <SpecialistFarmCaseSummary farmId={activeFarmId} onActionSaved={()=>void load()}/>
+    {profileId&&<SpecialistGreenCreditsPanel profileId={profileId}/>} 
     <details className="specialist-map-more-details">
      <summary>جزئیات تکمیلی پرونده، شاخص‌ها و برنامه اقدامات</summary>
      {activeFarm&&<div className="specialist-detail-grid">
@@ -257,8 +267,7 @@ function SpecialistActionComposer({farmId,onSaved}:{farmId:string;onSaved:()=>vo
  const [instructions,setInstructions]=useState("");
  const [priority,setPriority]=useState("normal");
  const [startsOn,setStartsOn]=useState(()=>{const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-");});
- const [dueOn,setDueOn]=useState("");
- const [loading,setLoading]=useState(true);
+ const [dueOn,setDueOn]=useState(""); const [loading,setLoading]=useState(true);
  const [saving,setSaving]=useState(false);
  const [review,setReview]=useState(false);
  const [error,setError]=useState("");
