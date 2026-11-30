@@ -8,7 +8,7 @@ type CaseRow={id:string;requester_user_id:string;farm_id:string|null;subject:str
 type AssistantRow={request_id:string;assistant_status:string;completeness_status:string;missing_information:string[];assistant_summary:string|null;received_at:string};
 type ExpertRow={id:string;public_name:string};
 type ScheduledAction={action_id:string;farm_id:string;farm_name:string;plan_title:string;plan_priority:string;action_title:string;action_description:string|null;due_date:string|null;action_status:string;is_overdue:boolean;is_due_this_week:boolean};
-type Availability={availability_status:string;pause_new_cases:boolean;vacation_start:string|null;vacation_end:string|null;substitute_expert_profile_id:string|null;max_open_cases:number;status_note:string|null};
+type Availability={availability_status:string;pause_new_cases:boolean;vacation_start:string|null;vacation_end:string|null;substitute_expert_profile_id:string|null;max_open_cases:number;status_note:string|null;working_hours?:Record<string,unknown>};
 type PreparationResult={preparation_status:string;model_invoked:boolean;draft?:Record<string,string[]>;evidence_packet?:{evidence?:{id:string;label:string;value:string;provenance:string}[];coverage?:{missingDomains?:string[]}}};
 const db=supabase as any;
 const statusLabels:Record<string,string>={received:"دریافت‌شده",initial_review:"در بررسی اولیه",needs_information:"نیازمند اطلاعات تکمیلی",awaiting_expert:"در انتظار نظر متخصص",expert_reviewed:"بررسی متخصص انجام شد"};
@@ -16,7 +16,7 @@ const dateTime=(value:string|null)=>value?new Date(value).toISOString().slice(0,
 export default function ExpertCaseOperationsWorkspace({profileId,verified}:Props){
  const [cases,setCases]=useState<CaseRow[]>([]),[assistant,setAssistant]=useState<Record<string,AssistantRow>>({}),[experts,setExperts]=useState<ExpertRow[]>([]);
  const [weeklyActions,setWeeklyActions]=useState<ScheduledAction[]>([]);
- const [availability,setAvailability]=useState<Availability>({availability_status:"available",pause_new_cases:false,vacation_start:null,vacation_end:null,substitute_expert_profile_id:null,max_open_cases:10,status_note:""});
+ const [availability,setAvailability]=useState<Availability>({availability_status:"available",pause_new_cases:false,vacation_start:null,vacation_end:null,substitute_expert_profile_id:null,max_open_cases:10,status_note:"",working_hours:{}});
  const [vacationStart,setVacationStart]=useState(""),[vacationEnd,setVacationEnd]=useState("");
  const [selectedCase,setSelectedCase]=useState(""),[replacement,setReplacement]=useState(""),[handoverReason,setHandoverReason]=useState("مرخصی یا عدم امکان پاسخ‌گویی متخصص فعلی");
  const [drafts,setDrafts]=useState<Record<string,{status:string;summary:string;missing:string}>>({});
@@ -53,7 +53,7 @@ export default function ExpertCaseOperationsWorkspace({profileId,verified}:Props
   const payload={expert_profile_id:profileId,availability_status:availability.availability_status,pause_new_cases:availability.pause_new_cases,
    vacation_start:vacationStart?new Date(vacationStart).toISOString():null,vacation_end:vacationEnd?new Date(vacationEnd).toISOString():null,
    substitute_expert_profile_id:availability.substitute_expert_profile_id||null,max_open_cases:Number(availability.max_open_cases),
-   status_note:availability.status_note||null,updated_at:new Date().toISOString()};
+   status_note:availability.status_note||null,working_hours:availability.working_hours||{},updated_at:new Date().toISOString()};
   const {error}=await db.from("expert_availability").upsert(payload,{onConflict:"expert_profile_id"});
   setBusy(false);if(error){setNotice(error.message);return;}setNotice("وضعیت حضور و ظرفیت پذیرش پرونده ذخیره شد.");await refresh();
  }
