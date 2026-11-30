@@ -2062,3 +2062,26 @@ button.green-credit-ribbon:active{background:#eaf4e7}
 .expert-content{height:0;min-height:0;flex:1 1 auto;overflow-y:auto;overflow-x:hidden;overscroll-behavior-y:contain;-webkit-overflow-scrolling:touch;touch-action:pan-y;padding-bottom:calc(44px + env(safe-area-inset-bottom))}
 .expert-footer{flex:0 0 auto}
 @media(max-width:760px){.expert-content{padding:20px 14px calc(88px + env(safe-area-inset-bottom))}.expert-topbar{flex:0 0 60px}.expert-main{width:100%;margin:0}}
+
+
+/* Specialist's persistent isometric farm-map canvas */
+.specialist-map-canvas-empty{
+  min-height:320px;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:center;
+  gap:12px;
+  padding:28px 20px;
+  border:1px dashed #b8cbb8;
+  border-radius:18px;
+  background-color:#f5f8f2;
+  background-image:linear-gradient(30deg,rgba(105,145,105,.09) 12%,transparent 12.5%,transparent 87%,rgba(105,145,105,.09) 87.5%,rgba(105,145,105,.09)),linear-gradient(150deg,rgba(105,145,105,.09) 12%,transparent 12.5%,transparent 87%,rgba(105,145,105,.09) 87.5%,rgba(105,145,105,.09)),linear-gradient(30deg,rgba(105,145,105,.09) 12%,transparent 12.5%,transparent 87%,rgba(105,145,105,.09) 87.5%,rgba(105,145,105,.09)),linear-gradient(150deg,rgba(105,145,105,.09) 12%,transparent 12.5%,transparent 87%,rgba(105,145,105,.09) 87.5%,rgba(105,145,105,.09));
+  background-size:48px 84px;
+  background-position:0 0,0 0,24px 42px,24px 42px;
+  text-align:center;
+  color:#42634b;
+}
+.specialist-map-canvas-empty strong{font-size:16px;font-weight:800;color:#31543a}
+.specialist-map-canvas-empty span{max-width:440px;font-size:13px;line-height:1.9;color:#617565}
+.specialist-map-empty-mark{width:58px;height:58px;display:grid;place-items:center;border-radius:18px;background:#e3eee1;color:#477b51;box-shadow:0 5px 18px rgba(55,91,60,.08)}
