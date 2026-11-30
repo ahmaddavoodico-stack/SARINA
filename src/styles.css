@@ -2055,13 +2055,14 @@ button.green-credit-ribbon:active{background:#eaf4e7}
 }
 
 
-/* Specialist dashboard: mobile-safe scrolling for the independent expert shell. */
-.expert-shell{height:100vh;height:100svh;height:100dvh;min-height:0;overflow:hidden}
-.expert-main{height:100%;min-height:0;overflow:hidden}
+/* Specialist dashboard: use document scrolling on mobile and desktop. */
+.expert-shell{min-height:100vh;min-height:100svh;height:auto;overflow:visible}
+.expert-main{height:auto;min-height:100vh;min-height:100svh;overflow:visible}
 .expert-topbar{flex:0 0 68px}
-.expert-content{height:0;min-height:0;flex:1 1 auto;overflow-y:auto;overflow-x:hidden;overscroll-behavior-y:contain;-webkit-overflow-scrolling:touch;touch-action:pan-y;padding-bottom:calc(44px + env(safe-area-inset-bottom))}
+.expert-content{height:auto;min-height:0;flex:1 0 auto;overflow:visible;overscroll-behavior:auto;padding-bottom:calc(44px + env(safe-area-inset-bottom))}
 .expert-footer{flex:0 0 auto}
-@media(max-width:760px){.expert-content{padding:20px 14px calc(88px + env(safe-area-inset-bottom))}.expert-topbar{flex:0 0 60px}.expert-main{width:100%;margin:0}}
+.expert-top-logout{display:inline-flex;align-items:center;justify-content:center;gap:7px;flex:0 0 auto;border:1px solid #dce8dc;border-radius:10px;background:#f4faf3;color:#315d42;padding:8px 11px;font:inherit;font-size:10px;cursor:pointer}
+@media(max-width:760px){.expert-content{padding:20px 14px calc(32px + env(safe-area-inset-bottom))}.expert-topbar{flex:0 0 60px;gap:7px}.expert-main{width:100%;margin:0}.expert-top-logout{padding:8px;gap:0}.expert-top-logout svg{width:17px;height:17px}.expert-top-logout{font-size:0}}
 
 
 /* Specialist's persistent isometric farm-map canvas */
