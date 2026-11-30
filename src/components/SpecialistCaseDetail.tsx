@@ -8,6 +8,7 @@ type CaseRow={id:string;subject:string;problem_description:string;request_type:s
 type AssistantRow={assistant_status:string;completeness_status:string;missing_information:string[];assistant_summary:string|null;received_at:string;reviewed_at:string|null;last_reminded_at:string|null;reminder_count:number;escalated_at:string|null};
 type Note={id:string;note_type:string;body:string;source_refs:any;created_at:string;author_user_id:string};
 type Report={id:string;summary:string;recommendations:string|null;limitations:string|null;created_at:string};
+type ImpactSignal={id:string;title:string;message:string;evidence_summary:Record<string,unknown>;attribution_confidence:string;signal_status:string;generated_at:string;impact_record_id:string|null;expert_profile_id:string};
 type TestRow={id:string;sampled_at:string;laboratory_name:string|null;ph:number|null;ec_ds_m:number|null;notes:string|null;report_file_ref:string|null;[key:string]:any};
 type Props={requestId:string;userId:string;verified:boolean;assignmentStatus:AssignmentStatus;messages:CaseMessage[]};
 const db=supabase as any;
@@ -23,7 +24,7 @@ const elapsed=(start:string,end:string)=>{const ms=Math.max(0,new Date(end).getT
 export default function SpecialistCaseDetail({requestId,userId,verified,assignmentStatus,messages}:Props){
  const [tab,setTab]=useState<"case"|"secretary"|"assistant">("case");
  const [request,setRequest]=useState<CaseRow|null>(null),[assistant,setAssistant]=useState<AssistantRow|null>(null);
- const [notes,setNotes]=useState<Note[]>([]),[reports,setReports]=useState<Report[]>([]);
+ const [notes,setNotes]=useState<Note[]>([]),[reports,setReports]=useState<Report[]>([]),[impactSignals,setImpactSignals]=useState<ImpactSignal[]>([]);
  const [soilTests,setSoilTests]=useState<TestRow[]>([]),[waterTests,setWaterTests]=useState<TestRow[]>([]);
  const [noteText,setNoteText]=useState(""),[noteType,setNoteType]=useState("observation");
  const [missingText,setMissingText]=useState(""),[loading,setLoading]=useState(true),[saving,setSaving]=useState(false),[notice,setNotice]=useState("");
@@ -40,6 +41,20 @@ export default function SpecialistCaseDetail({requestId,userId,verified,assignme
   if(a.error)setNotice(old=>old||"وضعیت دستیار پرونده در دسترس نیست: "+a.error.message);else{setAssistant(a.data);setMissingText((a.data?.missing_information||[]).join("\n"));}
   if(n.error){setNotesUnavailable(true);setNotes([]);}else{setNotesUnavailable(false);setNotes(n.data||[]);}
   if(p.error)setNotice(old=>old||"گزارش‌های پرونده بارگذاری نشد: "+p.error.message);else setReports(p.data||[]);
+  setImpactSignals([]);
+  if(r.data){
+   const consultation=await db.from("expert_consultations").select("id").eq("request_id",requestId).order("created_at",{ascending:false}).limit(1).maybeSingle();
+   if(consultation.error)setNotice(old=>old||"پیام هوشمند مرتبط با پرونده در دسترس نیست: "+consultation.error.message);
+   else if(consultation.data?.id){
+    const records=await db.from("expert_impact_records").select("id,expert_profile_id").eq("consultation_id",consultation.data.id);
+    if(records.error)setNotice(old=>old||"سوابق اثرگذاری این پرونده در دسترس نیست: "+records.error.message);
+    else if((records.data||[]).length){
+     const signalRows=await db.from("expert_impact_signals").select("id,title,message,evidence_summary,attribution_confidence,signal_status,generated_at,impact_record_id,expert_profile_id").in("impact_record_id",records.data.map((item:any)=>item.id)).order("generated_at",{ascending:false});
+     if(signalRows.error)setNotice(old=>old||"پیام هوشمند این پرونده بارگذاری نشد: "+signalRows.error.message);
+     else setImpactSignals(signalRows.data||[]);
+    }
+   }
+  }
   if(r.data?.farm_id){
    const [soil,water]=await Promise.all([
     db.from("soil_tests").select("id,sampled_at,laboratory_name,ph,ec_ds_m,soil_texture,organic_matter_pct,calcium_carbonate_pct,nitrogen_mg_kg,phosphorus_mg_kg,potassium_mg_kg,report_file_ref,notes").eq("farm_id",r.data.farm_id).order("sampled_at",{ascending:false}).limit(10),
@@ -62,6 +77,22 @@ export default function SpecialistCaseDetail({requestId,userId,verified,assignme
   setSaving(false);
   if(error){setNotice(error.message.includes("expert_case_notes")?"زیرساخت یادداشت کارشناسی هنوز روی پایگاه داده فعال نشده است. پس از اجرای migration، ثبت یادداشت فعال می‌شود.":error.message);return;}
   setNoteText("");await refresh();setNotice("یادداشت کارشناسی مستقل در پرونده ثبت شد.");
+ }
+ async function markImpactSignalSeen(signal:ImpactSignal){
+  const {error}=await db.from("expert_impact_signals").update({signal_status:"seen",acknowledged_at:new Date().toISOString()}).eq("id",signal.id);
+  if(error){setNotice(error.message);return;}
+  setImpactSignals(old=>old.map(item=>item.id===signal.id?{...item,signal_status:"seen"}:item));
+ }
+ async function requestImpactAchievement(signal:ImpactSignal){
+  if(!signal.impact_record_id||!signal.expert_profile_id||!supabase)return;
+  setSaving(true);setNotice("");
+  const {error}=await db.from("expert_recognition_requests").insert({expert_profile_id:signal.expert_profile_id,signal_id:signal.id,impact_record_id:signal.impact_record_id,request_type:"professional_achievement",expert_note:"درخواست بررسی و ثبت دستاورد حرفه‌ای براساس اعلان شواهد‌محور SARINA."});
+  if(error){setSaving(false);setNotice(error.message);return;}
+  const updated=await db.from("expert_impact_signals").update({signal_status:"actioned",acknowledged_at:new Date().toISOString()}).eq("id",signal.id);
+  setSaving(false);
+  if(updated.error)setNotice("درخواست ثبت شد، اما وضعیت پیام به‌روزرسانی نشد: "+updated.error.message);
+  else setImpactSignals(old=>old.map(item=>item.id===signal.id?{...item,signal_status:"actioned"}:item));
+  setNotice("درخواست ثبت دستاورد حرفه‌ای برای بررسی ارسال شد.");
  }
  async function requestInformation(e:React.FormEvent){
   e.preventDefault();if(!supabase||!assistant||!verified||assignmentStatus!=="accepted")return;
@@ -126,6 +157,7 @@ export default function SpecialistCaseDetail({requestId,userId,verified,assignme
    </div>
    <div className="specialist-detail-grid">
     <article className="expert-panel"><h3>خلاصه دستیار پرونده</h3><p>{assistant?.assistant_summary||"خلاصه‌ای در جدول دستیار پرونده ثبت نشده است."}</p><small>وضعیت دستیار: {statusLabel(assistant?.assistant_status||"received")} · دریافت: {faDate(assistant?.received_at)}</small><div className="specialist-source-note">موارد نیازمند اطلاعات: {(assistant?.missing_information||[]).length?(assistant?.missing_information||[]).join("، "):"موردی ثبت نشده است."}</div></article>
+    <article className="expert-panel"><h3><Sparkles size={16}/> پیام هوشمند SARINA درباره همین پرونده</h3><p className="specialist-source-note">فقط پیام‌هایی نمایش داده می‌شوند که از طریق سابقه اثرگذاری به همین مشاوره متصل باشند؛ این گزارش تحلیلی است و جایگزین گفت‌وگوی انسانی نمی‌شود.</p>{impactSignals.length?impactSignals.map(signal=><div className="specialist-note-row" key={signal.id}><b>{signal.title}</b><p>{signal.message}</p><small>اطمینان انتساب: {signal.attribution_confidence} · {faDate(signal.generated_at)}</small>{Object.keys(signal.evidence_summary||{}).length>0&&<pre>{JSON.stringify(signal.evidence_summary,null,2)}</pre>}<div className="expert-case-actions"><span className="specialist-source-note">وضعیت: {statusLabel(signal.signal_status)}</span>{signal.signal_status==="unread"&&<button type="button" className="expert-small-button" onClick={()=>void markImpactSignalSeen(signal)}>علامت‌گذاری به‌عنوان دیده‌شده</button>}<button type="button" className="expert-small-button accept" disabled={saving||!signal.impact_record_id||signal.signal_status==="actioned"} onClick={()=>void requestImpactAchievement(signal)}>درخواست ثبت دستاورد</button></div></div>):<p className="expert-muted">هنوز پیام تحلیلیِ متصل به این پرونده ثبت نشده است.</p>}</article>
     <article className="expert-panel"><h3>آخرین وضعیت مکالمه</h3>{latestMessage?<><p>{latestMessage.message_text||"پیام بدون متن"}</p><small>{latestMessage.sender_user_id===userId?"آخرین پیام از طرف متخصص":"آخرین پیام از طرف کشاورز"} · {faDate(latestMessage.created_at)}</small></>:<p className="expert-muted">هنوز پیامی در مکالمه این پرونده ثبت نشده است.</p>}</article>
    </div>
    <div className="specialist-detail-grid">
