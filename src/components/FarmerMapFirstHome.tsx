@@ -249,7 +249,7 @@ export function SpecialistFarmMapView({farmId}:{farmId:string}){
   void load();return()=>{active=false;};
  },[farmId]);
  return <section className="specialist-panel" dir="rtl">
-  <div className="specialist-panel-head"><div><span className="eyebrow">نقشه واقعی مزرعه</span><h2>{farm?.farm_name||"نمای مزرعه تحت نظارت"}</h2></div><span className="specialist-panel-icon"><MapPin size={18}/></span></div>
+  <div className="specialist-panel-head"><div><span className="eyebrow">بوم نقشه ایزومتریک</span><h2>{farm?.farm_name||"نمای مزرعه تحت نظارت"}</h2></div><span className="specialist-panel-icon"><MapPin size={18}/></span></div>
   {!farmId?<div className="specialist-map-canvas-empty"><div className="specialist-map-empty-mark"><MapPin size={30}/></div><strong>هنوز کشاورزی را انتخاب نکرده‌اید</strong><span>پس از انتخاب پرونده کشاورز، نقشه ایزومتریک و اطلاعات همان مزرعه در این بوم نمایش داده می‌شود.</span></div>:loading?<div className="specialist-chart-empty">در حال دریافت نقشه و لایه‌های ثبت‌شده مزرعه…</div>:error?<div className="notice warning" role="alert">{error}</div>:<>
    <IsoFarmMap fields={fields} crops={crops} irrigation={irrigation} recommendations={recommendations} aiRecommendations={aiRecommendations} assets={assets} ponds={ponds} routes={routes} routeDrawing={false} routeDraft={[]} onPlaceRoutePoint={()=>{}} pondDrawing={false} pondDraft={[]} onPlacePondPoint={()=>{}} selection={selection} onSelect={setSelection} placing={false} onPlacePoint={()=>{}}/>
    <p className="specialist-source-note">این نمای فقط‌خواندنی از همان مرز قطعات، کشت‌ها، دارایی‌های تأییدشده و اقدامات مجاز پرونده مزرعه استفاده می‌کند. ویرایش نقشه و ثبت موقعیت فقط از کارتابل کشاورز انجام می‌شود.</p>
