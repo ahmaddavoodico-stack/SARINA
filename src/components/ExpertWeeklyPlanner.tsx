@@ -8,6 +8,7 @@ const db=supabase as any;
 type Task={id:string;request_id:string|null;farm_id:string|null;task_type:string;title:string;description:string|null;priority:string;status:string;scheduled_start:string|null;scheduled_end:string|null;due_at:string|null;estimated_minutes:number;source_kind:string;source_id:string|null;completion_note:string|null};
 type CaseRow={id:string;subject:string;farm_id:string|null;priority:string;status:string};
 type Recommendation={id:string;request_id:string;farm_id:string;title:string;priority:string;status:string;due_on:string|null};
+type FarmAction={action_id:string;farm_id:string;farm_name:string;plan_title:string;plan_priority:string;action_title:string;action_description:string|null;due_date:string|null;action_status:string;is_overdue:boolean};
 type Hours={enabled:boolean;start:string;end:string};
 const weekdays=[["6","شنبه"],["0","یکشنبه"],["1","دوشنبه"],["2","سه‌شنبه"],["3","چهارشنبه"],["4","پنجشنبه"],["5","جمعه"]] as const;
 const todayKey=()=>{const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-")};
@@ -17,20 +18,23 @@ const priorityLabels:Record<string,string>={urgent:"فوری",high:"زیاد",no
 const statusLabels:Record<string,string>={planned:"برنامه‌ریزی‌شده",in_progress:"در حال انجام",waiting:"منتظر پاسخ",overdue:"عقب‌افتاده",completed:"تکمیل‌شده",cancelled:"لغوشده"};
 function weekDates(anchor:Date){const d=new Date(anchor);const offset=(d.getDay()+1)%7;d.setDate(d.getDate()-offset);return Array.from({length:7},(_,i)=>{const x=new Date(d);x.setDate(d.getDate()+i);return x;});}
 export default function ExpertWeeklyPlanner({profileId,sarinaUserId,verified}:{profileId:string;sarinaUserId:string;verified:boolean}){
- const [tasks,setTasks]=useState<Task[]>([]),[cases,setCases]=useState<CaseRow[]>([]),[recommendations,setRecommendations]=useState<Recommendation[]>([]);
+ const [tasks,setTasks]=useState<Task[]>([]),[cases,setCases]=useState<CaseRow[]>([]),[recommendations,setRecommendations]=useState<Recommendation[]>([]),[farmActions,setFarmActions]=useState<FarmAction[]>([]);
  const [hours,setHours]=useState<Record<string,Hours>>({}),[weekAnchor,setWeekAnchor]=useState(()=>new Date()),[loading,setLoading]=useState(true),[busy,setBusy]=useState(false),[notice,setNotice]=useState("");
  const [taskType,setTaskType]=useState("follow_up"),[requestId,setRequestId]=useState(""),[title,setTitle]=useState(""),[description,setDescription]=useState(""),[priority,setPriority]=useState("normal"),[date,setDate]=useState(todayKey()),[start,setStart]=useState("09:00"),[duration,setDuration]=useState(45);
  const refresh=useCallback(async()=>{
   if(!supabase||!verified){setLoading(false);return;}setLoading(true);setNotice("");
-  const [t,c,r,a]=await Promise.all([
+  const [t,c,r,a,farms]=await Promise.all([
    db.from("expert_weekly_tasks").select("*").eq("expert_profile_id",profileId).neq("status","cancelled").order("scheduled_start",{ascending:true}).limit(400),
    db.from("expert_requests").select("id,subject,farm_id,priority,status").eq("assigned_expert_profile_id",profileId).in("status",["submitted","assigned","in_progress","waiting_user"]).order("created_at",{ascending:true}).limit(150),
    db.from("expert_recommendation_actions").select("id,request_id,farm_id,title,priority,status,due_on").eq("expert_profile_id",profileId).in("status",["approved","in_progress","needs_review"]).order("due_on",{ascending:true}).limit(300),
-   db.from("expert_availability").select("working_hours").eq("expert_profile_id",profileId).maybeSingle()
+   db.from("expert_availability").select("working_hours").eq("expert_profile_id",profileId).maybeSingle(),
+   db.from("expert_supervised_farm_dashboard").select("farm_id")
   ]);
-  const errors=[t.error,c.error,r.error,a.error].filter(Boolean);
+  const authorizedFarmIds=Array.from(new Set([...(farms.data||[]).map((x:any)=>x.farm_id),...(c.data||[]).map((x:any)=>x.farm_id)].filter(Boolean)));
+  const farmActionResult=authorizedFarmIds.length?await db.from("expert_farm_action_schedule").select("action_id,farm_id,farm_name,plan_title,plan_priority,action_title,action_description,due_date,action_status,is_overdue").in("farm_id",authorizedFarmIds).in("action_status",["planned","in_progress"]).order("due_date",{ascending:true}).limit(300):{data:[],error:null};
+  const errors=[t.error,c.error,r.error,a.error,farms.error,farmActionResult.error].filter(Boolean);
   if(errors.length)setNotice("بخشی از اطلاعات برنامه دریافت نشد: "+errors.map((e:any)=>e.message).join("؛ "));
-  setTasks((t.data||[]) as Task[]);setCases((c.data||[]) as CaseRow[]);setRecommendations((r.data||[]) as Recommendation[]);
+  setTasks((t.data||[]) as Task[]);setCases((c.data||[]) as CaseRow[]);setRecommendations((r.data||[]) as Recommendation[]);setFarmActions((farmActionResult.data||[]) as FarmAction[]);
   const raw=a.data?.working_hours||{};const next:Record<string,Hours>={};
   weekdays.forEach(([k])=>{const v=raw[k]||{};next[k]={enabled:!!v.enabled,start:v.start||"09:00",end:v.end||"17:00"};});
   setHours(next);setLoading(false);
@@ -42,8 +46,9 @@ export default function ExpertWeeklyPlanner({profileId,sarinaUserId,verified}:{p
  const overdue=useMemo(()=>tasks.filter(t=>t.status!=="completed"&&t.status!=="cancelled"&&((t.due_at&&new Date(t.due_at)<new Date())||(!t.due_at&&t.scheduled_start&&new Date(t.scheduled_start)<new Date()))),[tasks]);
  const openSources=useMemo(()=>[
   ...cases.filter(c=>!tasks.some(t=>t.source_kind==="expert_request"&&t.source_id===c.id)).map(c=>({kind:"expert_request",id:c.id,request_id:c.id,farm_id:c.farm_id,title:"بررسی پرونده: "+c.subject,priority:c.priority==="urgent"?"urgent":c.priority==="high"?"high":"normal",due:null,type:"case_review"})),
-  ...recommendations.filter(r=>!tasks.some(t=>t.source_kind==="recommendation"&&t.source_id===r.id)).map(r=>({kind:"recommendation",id:r.id,request_id:r.request_id,farm_id:r.farm_id,title:"پیگیری توصیه: "+r.title,priority:r.due_on&&r.due_on<todayKey()?"urgent":r.priority,due:r.due_on,type:"follow_up"}))
- ],[cases,recommendations,tasks]);
+  ...recommendations.filter(r=>!tasks.some(t=>t.source_kind==="recommendation"&&t.source_id===r.id)).map(r=>({kind:"recommendation",id:r.id,request_id:r.request_id,farm_id:r.farm_id,title:"پیگیری توصیه: "+r.title,priority:r.due_on&&r.due_on<todayKey()?"urgent":r.priority,due:r.due_on,type:"follow_up"})),
+  ...farmActions.filter(a=>!tasks.some(t=>t.source_kind==="system"&&t.source_id===a.action_id)).map(a=>({kind:"system",id:a.action_id,request_id:null,farm_id:a.farm_id,title:(a.is_overdue?"پیگیری عقب‌افتاده: ":"اقدام مزرعه: ")+a.action_title,priority:a.is_overdue?"urgent":a.plan_priority,due:a.due_date,type:"follow_up"}))
+ ].sort((a,b)=>({urgent:0,high:1,normal:2,low:3}[a.priority]??2)-({urgent:0,high:1,normal:2,low:3}[b.priority]??2)||(a.due||"9999").localeCompare(b.due||"9999")),[cases,recommendations,farmActions,tasks]);
  function nextSlot(cursor:Date,minutes:number,occupied:Task[]){const candidate=new Date(cursor);for(let i=0;i<35;i++){const key=String(candidate.getDay());const h=hours[key];if(h?.enabled){const [sh,sm]=h.start.split(":").map(Number),[eh,em]=h.end.split(":").map(Number);const dayStart=new Date(candidate);dayStart.setHours(sh,sm,0,0);const dayEnd=new Date(candidate);dayEnd.setHours(eh,em,0,0);let slot=new Date(Math.max(candidate.getTime(),dayStart.getTime()));const same=occupied.filter(x=>x.scheduled_start&&dayKey(new Date(x.scheduled_start))===dayKey(slot));for(const item of same){const end=item.scheduled_end?new Date(item.scheduled_end):new Date(new Date(item.scheduled_start!).getTime()+item.estimated_minutes*60000);if(slot<end)slot=end;}const finish=new Date(slot.getTime()+minutes*60000);if(finish<=dayEnd)return {start:slot,end:finish};}candidate.setDate(candidate.getDate()+1);candidate.setHours(0,0,0,0);}return null;}
  async function autoPlan(){if(!configured){setNotice("ابتدا روزها و ساعات کاری فعال خود را مشخص و ذخیره کنید.");return;}if(!openSources.length){setNotice("در حال حاضر کار جدیدی برای زمان‌بندی خودکار شناسایی نشد.");return;}setBusy(true);setNotice("");let cursor=new Date();cursor.setHours(0,0,0,0);const inserts:any[]=[];const occupied=[...tasks];for(const s of openSources){const slot=nextSlot(cursor,45,occupied);if(!slot)break;const startIso=slot.start.toISOString();const due=s.due?new Date(s.due+"T17:00:00").toISOString():null;inserts.push({expert_profile_id:profileId,request_id:s.request_id,farm_id:s.farm_id,task_type:s.type,title:s.title,priority:s.priority,status:"planned",scheduled_start:startIso,scheduled_end:slot.end.toISOString(),due_at:due,estimated_minutes:45,source_kind:s.kind,source_id:s.id,created_by_user_id:sarinaUserId});occupied.push({scheduled_start:startIso,scheduled_end:slot.end.toISOString(),estimated_minutes:45} as Task);cursor=new Date(slot.end);}
   if(inserts.length){const {error}=await db.from("expert_weekly_tasks").insert(inserts);if(error)setNotice("تنظیم برنامه انجام نشد: "+error.message);else setNotice(inserts.length+" وظیفه براساس روزها و ساعات کاری شما زمان‌بندی شد.");}else setNotice("در بازه قابل برنامه‌ریزی، زمان کاری خالی پیدا نشد.");setBusy(false);await refresh();}
