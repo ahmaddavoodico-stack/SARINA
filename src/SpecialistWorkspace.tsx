@@ -135,7 +135,6 @@ export default function SpecialistWorkspace({session,profileId,onOpenGreenCredit
    <>
     <div className="specialist-section-head"><div><span className="eyebrow">نظارت و پرونده‌ها</span><h2>انتخاب کشاورز و مزرعه</h2></div><span className="specialist-count">{farms.length.toLocaleString("fa-IR")} پرونده</span></div>
     {farms.length===0?<div className="specialist-empty"><span><Sprout size={30}/></span><h2>هنوز مزرعه‌ای به نظارت شما متصل نشده است</h2><p>پس از پذیرش ارجاع پرونده یا فعال‌شدن قرارداد خدمات، پرونده کشاورز در این قسمت نمایش داده می‌شود.</p></div>:<>
-     <GreenCreditRibbon variant="specialist" profileId={profileId} onOpenDetails={onOpenGreenCredits}/>
      <div className="specialist-farm-grid">
       {farms.map(f=><button key={f.service_contract_id} className={"specialist-farm-card"+(activeFarmId===f.farm_id?" selected":"")} onClick={()=>setSelectedFarm(f.farm_id)}>
        <div className="specialist-farm-top"><span><Leaf size={17}/></span><small>{f.access_source==="accepted_case"?"پرونده پذیرفته‌شده":f.contract_status==="active"?"قرارداد فعال":"پذیرفته‌شده"}</small></div>
@@ -144,6 +143,7 @@ export default function SpecialistWorkspace({session,profileId,onOpenGreenCredit
       </button>)}
      </div>
     </>}
+    <GreenCreditRibbon variant="specialist" profileId={profileId} onOpenDetails={onOpenGreenCredits}/>
     <SpecialistFarmMapView farmId={activeFarmId}/>
     <SpecialistFarmCaseSummary farmId={activeFarmId} onActionSaved={()=>void load()}/>
     {activeFarm&&<div className="specialist-detail-grid">
