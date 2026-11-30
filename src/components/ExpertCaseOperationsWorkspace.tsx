@@ -81,7 +81,7 @@ export default function ExpertCaseOperationsWorkspace({profileId,verified}:Props
  }
  if(!verified)return <section className="expert-panel"><b>این ابزار پس از تأیید صلاحیت متخصص فعال می‌شود.</b></section>;
  return <section className="expert-operations" dir="rtl">
-  <div className="expert-section-title"><span>مدیریت زمان و اولویت‌ها</span><h2>برنامه هفتگی متخصص</h2><p>اقدامات اجرایی ثبت‌شده در برنامه مزارع، پرونده‌های نیازمند بررسی و پیگیری‌های سررسیدشده در یک نمای کاری جمع شده‌اند؛ بازدید و ثبت مشاهده همچنان در پرونده خود مزرعه باقی می‌ماند.</p></div>
+  <div className="expert-section-title"><span>مدیریت زمان و اولویت‌ها</span><h2>برنامه هفتگی متخصص</h2><p>مدیریت عملیات اجرایی، مسئولیت‌ها، موانع، موعدها و پیگیری پرونده‌ها در همین مرکز انجام می‌شود. سوابق هر اقدام در پرونده همان مزرعه حفظ می‌شود؛ بازدید و ثبت مشاهده نیز همچنان در پرونده خود مزرعه باقی می‌ماند.</p></div>
   <section className="expert-panel">
    <div className="expert-operations-toolbar"><div><b>{weeklyActionsVisible.length.toLocaleString("fa-IR")} اقدام نیازمند پیگیری</b><small>{openCases.length.toLocaleString("fa-IR")} پرونده در جریان · {Object.values(assistant).filter(x=>x.completeness_status==="missing_information").length.toLocaleString("fa-IR")} پرونده دارای اطلاعات ناقص</small></div><button className="expert-link" onClick={()=>void refresh()}><RefreshCw size={15}/> تازه‌سازی برنامه</button></div>
    {loading?<div className="expert-empty">در حال دریافت برنامه هفتگی...</div>:weeklyActionsVisible.length===0?<div className="expert-empty">در حال حاضر اقدام سررسیدشده یا عقب‌افتاده‌ای در برنامه مزارع ثبت نشده است.</div>:<div className="specialist-action-list">{weeklyActionsVisible.map(a=><article className="specialist-action-row" key={a.action_id}>
