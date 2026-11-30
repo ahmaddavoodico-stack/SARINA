@@ -2,6 +2,7 @@ import {useCallback,useEffect,useMemo,useState} from "react";
 import {Activity,AlertCircle,CalendarDays,CheckCircle2,ChevronLeft,ChevronRight,ClipboardList,Clock3,RefreshCw,Sprout,TrendingUp} from "lucide-react";
 import type {Session} from "@supabase/supabase-js";
 import {supabase} from "./lib/supabase";
+import {SpecialistGreenCreditsPanel} from "./components/SpecialistEconomyWorkspace";
 import GreenCreditRibbon from "./components/GreenCreditRibbon";
 import {SpecialistFarmMapView} from "./components/FarmerMapFirstHome";
 
@@ -146,6 +147,7 @@ export default function SpecialistWorkspace({session,profileId,onOpenGreenCredit
       <button type="button" onClick={()=>shiftFarm(1)} disabled={activeFarmIndex<0||activeFarmIndex>=activeGroupFarms.length-1} aria-label="مزرعه بعدی"><ChevronLeft size={19}/></button>
      </div>
     </div>
+    {profileId&&<SpecialistGreenCreditsPanel profileId={profileId}/>}
     <SpecialistFarmMapView farmId={activeFarmId} stage={selectedGroup}/>
     <SpecialistFarmCaseSummary farmId={activeFarmId} onActionSaved={()=>void load()}/>
     <details className="specialist-map-more-details">
