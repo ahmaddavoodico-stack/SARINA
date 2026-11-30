@@ -2178,3 +2178,11 @@ button.green-credit-ribbon:active{background:#eaf4e7}
 
 /* Specialist farm-level urgent case counter */
 .specialist-map-switcher-tabs .specialist-urgent-count{display:inline-flex;align-items:center;justify-content:center;min-width:20px;height:20px;margin-inline-start:6px;padding:0 6px;border-radius:999px;background:#c62828;color:#fff;font-size:11px;font-weight:800;line-height:1;box-shadow:0 0 0 2px #fff;}
+
+
+/* Minimal specialist green-credit indicator: one label and one dynamic green line, without a card or controls. */
+.specialist-green-credit-line{display:flex;align-items:center;gap:12px;width:100%;margin:0 0 14px;color:#315d43;font-size:12px;font-weight:700;line-height:1.5}
+.specialist-green-credit-line>span:first-child{flex:0 0 auto;white-space:nowrap}
+.specialist-green-credit-track{display:block;flex:1 1 auto;min-width:24px;height:4px;overflow:hidden;background:transparent}
+.specialist-green-credit-fill{display:block;height:4px;max-width:100%;border-radius:999px;background:#20a464;transition:width .45s ease}
+@media(prefers-reduced-motion:reduce){.specialist-green-credit-fill{transition:none}}
