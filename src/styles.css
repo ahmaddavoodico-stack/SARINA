@@ -2114,3 +2114,9 @@ button.green-credit-ribbon:active{background:#eaf4e7}
     padding-bottom:env(safe-area-inset-bottom);
   }
 }
+/* Keep the mobile sign-in action reachable even on short screens and with the keyboard open. */
+@media(max-width:680px){
+ .welcome-card form{padding-bottom:66px}
+ .welcome-card form>.welcome-primary{position:fixed;left:18px;right:18px;bottom:max(10px,env(safe-area-inset-bottom));width:calc(100% - 36px);max-width:430px;margin:0 auto;z-index:1000;box-shadow:0 8px 24px #173f35aa}
+ .welcome-shell{scroll-padding-bottom:90px}
+}
