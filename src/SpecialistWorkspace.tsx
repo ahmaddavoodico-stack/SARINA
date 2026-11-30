@@ -27,7 +27,6 @@ type ScheduledAction={
  is_overdue:boolean;is_due_this_week:boolean;
 };
 const faDate=(value:string|null|undefined)=>value?new Date(value).toLocaleDateString("fa-IR"):"ثبت نشده";
-const actionStatus=(value:string)=>({planned:"برنامه‌ریزی‌شده",in_progress:"در حال انجام",completed:"انجام‌شده",cancelled:"لغوشده",blocked:"متوقف‌شده"} as Record<string,string>)[value]||value;
 const priorityText=(value:string)=>({urgent:"فوری",high:"زیاد",normal:"عادی",low:"کم"} as Record<string,string>)[value]||value;
 const unitText=(value:string)=>value||"واحد ثبت نشده";
 
@@ -134,12 +133,11 @@ export default function SpecialistWorkspace({session,profileId,embedded=false}:{
   const stale=supervisedFarms.filter(f=>!f.latest_farm_observation_at||Date.now()-new Date(f.latest_farm_observation_at).getTime()>14*86400000);
   return {overdue,due,stale};
  },[actions,supervisedFarms]);
- const visibleActions=actions.filter(a=>a.farm_id===activeFarmId&&(a.is_overdue||a.is_due_this_week||a.action_status==="in_progress"));
  const handleRefresh=async()=>{setRefreshing(true);await load();};
 
  return <section className="specialist-workspace" dir="rtl">
   {!embedded&&<div className="specialist-heading">
-   <div><span className="eyebrow">SARINA · Farm Productivity Intelligence</span><h1>داشبورد متخصص</h1><p>نمای یکپارچه مزارع تحت نظارت، روند بهره‌وری و برنامه هفتگی کشاورزان.</p></div>
+   <div><span className="eyebrow">SARINA · Farm Productivity Intelligence</span><h1>داشبورد متخصص</h1><p>نمای مزارع پیشنهادی و تحت نظارت، پرونده مزرعه و روند بهره‌وری.</p></div>
    <button className="specialist-refresh" onClick={()=>void handleRefresh()} disabled={loading||refreshing}><RefreshCw size={15} className={refreshing?"spin":""}/>{refreshing?"در حال به‌روزرسانی":"به‌روزرسانی اطلاعات"}</button>
   </div>}
   {error&&<div className="notice warning" role="alert">{error}</div>}
@@ -160,7 +158,7 @@ export default function SpecialistWorkspace({session,profileId,embedded=false}:{
     <SpecialistFarmMapView farmId={activeFarmId} stage={selectedGroup}/>
     <SpecialistFarmCaseSummary farmId={activeFarmId} onActionSaved={()=>void load()}/>
     <details className="specialist-map-more-details">
-     <summary>جزئیات تکمیلی پرونده، شاخص‌ها و برنامه اقدامات</summary>
+     <summary>جزئیات تکمیلی پرونده و شاخص‌های بهره‌وری</summary>
      {activeFarm&&<div className="specialist-detail-grid">
       <article className="specialist-panel">
        <div className="specialist-panel-head"><div><span className="eyebrow">پرونده مزرعه</span><h2>{activeFarm.farm_name}</h2></div><span className="specialist-panel-icon"><ClipboardList size={18}/></span></div>
@@ -189,20 +187,9 @@ export default function SpecialistWorkspace({session,profileId,embedded=false}:{
        {metrics.length===0&&<div className="specialist-chart-empty"><Activity size={25}/><strong>هنوز اندازه‌گیری بهره‌وری ثبت نشده است.</strong><span>با ثبت خط پایه و اندازه‌گیری‌های دوره‌ای، نمودار فعال می‌شود.</span></div>}
       </article>
      </div>}
-     {activeFarm&&<div className="specialist-map-weekly-details">
-      <div className="specialist-section-head specialist-week-head"><div><span className="eyebrow">پیگیری اجرایی</span><h2>برنامه هفتگی و اقدامات</h2></div><span className="specialist-count">{visibleActions.length.toLocaleString("fa-IR")} اقدام برای این مزرعه</span></div>
-      {visibleActions.length===0?<div className="specialist-chart-empty"><CalendarDays size={25}/><strong>برای این مزرعه اقدام عقب‌افتاده یا برنامه‌ریزی‌شده‌ای در هفته جاری ثبت نشده است.</strong><span>برنامه‌های جدید پس از ثبت در پرونده به این قسمت اضافه می‌شوند.</span></div>:<div className="specialist-action-list">{visibleActions.map(a=><article className="specialist-action-row" key={a.action_id}>
-       <span className={"specialist-action-state "+(a.action_status==="completed"?"done":a.is_overdue?"late":"planned")}>{a.action_status==="completed"?<CheckCircle2 size={17}/>:a.is_overdue?<AlertCircle size={17}/>:<Clock3 size={17}/>}</span>
-       <div className="specialist-action-copy"><strong>{a.action_title}</strong><small>{a.farm_name} · {a.plan_title}</small>{a.action_description&&<p>{a.action_description}</p>}</div>
-       <div className="specialist-action-meta"><span>{a.due_date?faDate(a.due_date):"بدون موعد"}</span><small>{actionStatus(a.action_status)} · اولویت {priorityText(a.plan_priority)}</small></div>
-      </article>)}</div>}
-      <div className="specialist-assistant-note"><span><Activity size={19}/></span><div><strong>خلاصه پایش دستیار متخصص</strong><p>این خلاصه، آزمایش‌ها و مشاهدات واقعی پرونده را کنار پیشنهادهای از قبل ثبت‌شده SARINA نمایش می‌دهد. دستیار در این نما توصیه تازه یا تشخیص قطعی تولید نمی‌کند؛ تصمیم و تأیید اقدام با متخصص است.</p></div>
-     </div></div>}
     </details>
     <div className="specialist-kpis">
-    <article className="specialist-kpi"><span className="sand"><CalendarDays size={19}/></span><small>اقدامات برنامه‌ریزی‌شده این هفته</small><strong>{summary.due.length.toLocaleString("fa-IR")}</strong><em>از برنامه‌های بهبود موجود</em></article>
-    <article className="specialist-kpi"><span className="rose"><AlertCircle size={19}/></span><small>اقدامات عقب‌افتاده</small><strong>{summary.overdue.length.toLocaleString("fa-IR")}</strong><em>نیازمند پیگیری</em></article>
-    <article className="specialist-kpi"><span className="blue"><Activity size={19}/></span><small>مزارع نیازمند ثبت مشاهده</small><strong>{summary.stale.length.toLocaleString("fa-IR")}</strong><em>بدون مشاهده جدید در ۱۴ روز اخیر</em></article>
+    <article className="specialist-kpi"><span className="blue"><Activity size={19}/></span><small>مزارع نیازمند ثبت مشاهده</small><strong>{summary.stale.length.toLocaleString("fa-IR")}</strong><em>شاخص پایش پرونده‌های تحت نظارت</em></article>
    </div>
 
   </>}

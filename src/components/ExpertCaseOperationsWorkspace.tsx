@@ -1,5 +1,5 @@
 import {useEffect,useMemo,useState} from "react";
-import {CalendarClock,ClipboardCheck,RefreshCw,ShieldCheck,Users} from "lucide-react";
+import {AlertCircle,CalendarClock,ClipboardCheck,Clock3,RefreshCw,ShieldCheck,Users} from "lucide-react";
 import {supabase} from "../lib/supabase";
 import ExpertRecommendationComposer from "./ExpertRecommendationComposer";
 
@@ -7,6 +7,7 @@ type Props={profileId:string;verified:boolean};
 type CaseRow={id:string;requester_user_id:string;farm_id:string|null;subject:string;problem_description:string;priority:string;status:string;created_at:string};
 type AssistantRow={request_id:string;assistant_status:string;completeness_status:string;missing_information:string[];assistant_summary:string|null;received_at:string};
 type ExpertRow={id:string;public_name:string};
+type ScheduledAction={action_id:string;farm_id:string;farm_name:string;plan_title:string;plan_priority:string;action_title:string;action_description:string|null;due_date:string|null;action_status:string;is_overdue:boolean;is_due_this_week:boolean};
 type Availability={availability_status:string;pause_new_cases:boolean;vacation_start:string|null;vacation_end:string|null;substitute_expert_profile_id:string|null;max_open_cases:number;status_note:string|null};
 type PreparationResult={preparation_status:string;model_invoked:boolean;draft?:Record<string,string[]>;evidence_packet?:{evidence?:{id:string;label:string;value:string;provenance:string}[];coverage?:{missingDomains?:string[]}}};
 const db=supabase as any;
@@ -14,6 +15,7 @@ const statusLabels:Record<string,string>={received:"دریافت‌شده",initi
 const dateTime=(value:string|null)=>value?new Date(value).toISOString().slice(0,16):"";
 export default function ExpertCaseOperationsWorkspace({profileId,verified}:Props){
  const [cases,setCases]=useState<CaseRow[]>([]),[assistant,setAssistant]=useState<Record<string,AssistantRow>>({}),[experts,setExperts]=useState<ExpertRow[]>([]);
+ const [weeklyActions,setWeeklyActions]=useState<ScheduledAction[]>([]);
  const [availability,setAvailability]=useState<Availability>({availability_status:"available",pause_new_cases:false,vacation_start:null,vacation_end:null,substitute_expert_profile_id:null,max_open_cases:10,status_note:""});
  const [vacationStart,setVacationStart]=useState(""),[vacationEnd,setVacationEnd]=useState("");
  const [selectedCase,setSelectedCase]=useState(""),[replacement,setReplacement]=useState(""),[handoverReason,setHandoverReason]=useState("مرخصی یا عدم امکان پاسخ‌گویی متخصص فعلی");
@@ -23,13 +25,15 @@ export default function ExpertCaseOperationsWorkspace({profileId,verified}:Props
  const [preparingCase,setPreparingCase]=useState("");
  async function refresh(){
   if(!supabase)return;setLoading(true);
-  const [a,e]=await Promise.all([
+  const [a,e,schedule]=await Promise.all([
    db.from("expert_availability").select("*").eq("expert_profile_id",profileId).maybeSingle(),
-   db.from("expert_profiles").select("id,public_name").eq("verification_status","verified").in("profile_visibility",["directory","public"]).neq("id",profileId).order("public_name")
+   db.from("expert_profiles").select("id,public_name").eq("verification_status","verified").in("profile_visibility",["directory","public"]).neq("id",profileId).order("public_name"),
+   db.from("expert_farm_action_schedule").select("action_id,farm_id,farm_name,plan_title,plan_priority,action_title,action_description,due_date,action_status,is_overdue,is_due_this_week").order("due_date",{ascending:true}).limit(300)
   ]);
   if(a.error)setNotice(a.error.message);
   if(a.data){setAvailability(a.data);setVacationStart(dateTime(a.data.vacation_start));setVacationEnd(dateTime(a.data.vacation_end));}
   setExperts(e.data||[]);
+  if(schedule.error)setNotice("دریافت برنامه هفتگی انجام نشد: "+schedule.error.message);else setWeeklyActions((schedule.data||[]) as ScheduledAction[]);
   const q=await db.from("expert_requests").select("id,requester_user_id,farm_id,subject,problem_description,priority,status,created_at").eq("assigned_expert_profile_id",profileId).in("status",["submitted","assigned","in_progress","waiting_user"]).order("created_at",{ascending:false}).limit(60);
   if(q.error)setNotice(q.error.message);
   const rows=(q.data||[]) as CaseRow[];setCases(rows);
@@ -43,6 +47,7 @@ export default function ExpertCaseOperationsWorkspace({profileId,verified}:Props
  }
  useEffect(()=>{void refresh();},[profileId]);
  const openCases=useMemo(()=>cases.filter(c=>!["resolved","closed","cancelled"].includes(c.status)),[cases]);
+ const weeklyActionsVisible=useMemo(()=>weeklyActions.filter(a=>a.action_status!=="completed"&&(a.is_overdue||a.is_due_this_week||a.action_status==="in_progress")),[weeklyActions]);
  async function saveAvailability(e:React.FormEvent){
   e.preventDefault();if(!supabase)return;setBusy(true);setNotice("");
   const payload={expert_profile_id:profileId,availability_status:availability.availability_status,pause_new_cases:availability.pause_new_cases,
@@ -76,9 +81,18 @@ export default function ExpertCaseOperationsWorkspace({profileId,verified}:Props
  }
  if(!verified)return <section className="expert-panel"><b>این ابزار پس از تأیید صلاحیت متخصص فعال می‌شود.</b></section>;
  return <section className="expert-operations" dir="rtl">
-  <div className="expert-section-title"><span>هماهنگی هوشمند پرونده‌ها</span><h2>دستیار پرونده‌های متخصص</h2><p>دریافت و ثبت اولیه پرونده به‌صورت خودکار انجام می‌شود؛ ارزیابی تخصصی، تشخیص و توصیه نهایی همچنان بر عهده متخصص است.</p></div>
+  <div className="expert-section-title"><span>مدیریت زمان و اولویت‌ها</span><h2>برنامه هفتگی متخصص</h2><p>اقدامات اجرایی ثبت‌شده در برنامه مزارع، پرونده‌های نیازمند بررسی و پیگیری‌های سررسیدشده در یک نمای کاری جمع شده‌اند؛ بازدید و ثبت مشاهده همچنان در پرونده خود مزرعه باقی می‌ماند.</p></div>
+  <section className="expert-panel">
+   <div className="expert-operations-toolbar"><div><b>{weeklyActionsVisible.length.toLocaleString("fa-IR")} اقدام نیازمند پیگیری</b><small>{openCases.length.toLocaleString("fa-IR")} پرونده در جریان · {Object.values(assistant).filter(x=>x.completeness_status==="missing_information").length.toLocaleString("fa-IR")} پرونده دارای اطلاعات ناقص</small></div><button className="expert-link" onClick={()=>void refresh()}><RefreshCw size={15}/> تازه‌سازی برنامه</button></div>
+   {loading?<div className="expert-empty">در حال دریافت برنامه هفتگی...</div>:weeklyActionsVisible.length===0?<div className="expert-empty">در حال حاضر اقدام سررسیدشده یا عقب‌افتاده‌ای در برنامه مزارع ثبت نشده است.</div>:<div className="specialist-action-list">{weeklyActionsVisible.map(a=><article className="specialist-action-row" key={a.action_id}>
+    <span className={"specialist-action-state "+(a.is_overdue?"late":"planned")}>{a.is_overdue?<AlertCircle size={17}/>:<Clock3 size={17}/>}</span>
+    <div className="specialist-action-copy"><strong>{a.action_title}</strong><small>{a.farm_name} · {a.plan_title}</small>{a.action_description&&<p>{a.action_description}</p>}</div>
+    <div className="specialist-action-meta"><span>{a.due_date?new Date(a.due_date).toLocaleDateString("fa-IR"):"بدون موعد"}</span><small>{a.is_overdue?"عقب‌افتاده":a.is_due_this_week?"سررسید این هفته":"در حال انجام"} · اولویت {a.plan_priority==="urgent"?"فوری":a.plan_priority==="high"?"زیاد":a.plan_priority==="low"?"کم":"عادی"}</small></div>
+   </article>)}</div>}
+  </section>
+  <div className="expert-section-title expert-operations-subtitle"><span>هماهنگی پرونده‌ها</span><h2>دستیار پرونده‌های متخصص</h2><p>دریافت اولیه، بررسی اطلاعات ناقص و آماده‌سازی شواهد؛ تصمیم تخصصی و گزارش نهایی با متخصص است.</p></div>
   {notice&&<div className="expert-alert">{notice}</div>}
-  <div className="expert-operations-toolbar"><div><b>{openCases.length.toLocaleString("fa-IR")} پرونده فعال</b><small>دریافت اولیه، وضعیت بررسی و اطلاعات ناقص</small></div><button className="expert-link" onClick={()=>void refresh()}><RefreshCw size={15}/> تازه‌سازی</button></div>
+  <div className="expert-operations-toolbar"><div><b>{openCases.length.toLocaleString("fa-IR")} پرونده فعال</b><small>دریافت اولیه، وضعیت بررسی و اطلاعات ناقص</small></div><button className="expert-link" onClick={()=>void refresh()}><RefreshCw size={15}/> تازه‌سازی پرونده‌ها</button></div>
   {loading?<div className="expert-empty">در حال دریافت پرونده‌ها...</div>:cases.length===0?<div className="expert-empty">در حال حاضر پرونده ارجاع‌شده فعالی ندارید. با ارجاع پرونده، دستیار به‌صورت خودکار دریافت اولیه و ثبت اعلان را انجام می‌دهد.</div>:cases.map(c=>{const d=drafts[c.id]||{status:"received",summary:c.problem_description,missing:""};const a=assistant[c.id];return <article className="expert-panel expert-case-assistant-card" key={c.id}>
    <div className="expert-operations-toolbar"><div><span className="expert-tag">{c.priority==="urgent"?"فوری":c.priority==="high"?"اولویت بالا":"عادی"}</span><h3>{c.subject}</h3><small>دریافت: {new Date(c.created_at).toLocaleString("fa-IR")}</small></div><span className="expert-tag success">{statusLabels[d.status]||d.status}</span></div>
    <div className="expert-case-source"><b>شرح ثبت‌شده کشاورز</b><p>{c.problem_description}</p></div>
