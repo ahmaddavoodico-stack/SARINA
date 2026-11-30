@@ -36,6 +36,7 @@ export default function SpecialistWorkspace({session,profileId,onOpenGreenCredit
  const[measurements,setMeasurements]=useState<Measurement[]>([]);
  const[actions,setActions]=useState<ScheduledAction[]>([]);
  const[selectedFarm,setSelectedFarm]=useState("");
+ const[selectedGroup,setSelectedGroup]=useState<"suggested"|"supervised">("suggested");
  const[selectedMetric,setSelectedMetric]=useState("");
  const[loading,setLoading]=useState(true);
  const[refreshing,setRefreshing]=useState(false);
@@ -95,8 +96,12 @@ export default function SpecialistWorkspace({session,profileId,onOpenGreenCredit
 
  const suggestedFarms=useMemo(()=>farms.filter(f=>f.access_source==="accepted_case"),[farms]);
  const supervisedFarms=useMemo(()=>farms.filter(f=>f.access_source!=="accepted_case"),[farms]);
- const activeFarmId=selectedFarm;
- const activeFarm=farms.find(f=>f.farm_id===activeFarmId)||null;
+ const activeGroupFarms=selectedGroup==="suggested"?suggestedFarms:supervisedFarms;
+ const activeFarmId=activeGroupFarms.some(f=>f.farm_id===selectedFarm)?selectedFarm:(activeGroupFarms[0]?.farm_id||"");
+ const activeFarm=activeGroupFarms.find(f=>f.farm_id===activeFarmId)||null;
+ const activeFarmIndex=activeGroupFarms.findIndex(f=>f.farm_id===activeFarmId);
+ const changeGroup=(group:"suggested"|"supervised")=>{setSelectedGroup(group);const next=group==="suggested"?suggestedFarms:supervisedFarms;setSelectedFarm(next[0]?.farm_id||"");};
+ const shiftFarm=(direction:number)=>{const next=activeGroupFarms[activeFarmIndex+direction];if(next)setSelectedFarm(next.farm_id);};
  const farmMeasurements=useMemo(()=>measurements.filter(m=>m.farm_id===activeFarmId),[measurements,activeFarmId]);
  const metrics=useMemo(()=>Array.from(new Map(farmMeasurements.map(m=>[m.metric_code,{code:m.metric_code,label:m.label_fa||m.label_en||m.metric_code,unit:m.unit_code||m.default_unit||""}])).values()),[farmMeasurements]);
  const metricCode=metrics.some(m=>m.code===selectedMetric)?selectedMetric:(metrics[0]?.code||"");
@@ -137,71 +142,59 @@ export default function SpecialistWorkspace({session,profileId,onOpenGreenCredit
     <article className="specialist-kpi"><span className="blue"><Activity size={19}/></span><small>مزارع نیازمند ثبت مشاهده</small><strong>{summary.stale.length.toLocaleString("fa-IR")}</strong><em>بدون مشاهده جدید در ۱۴ روز اخیر</em></article>
    </div>
     <GreenCreditRibbon variant="specialist" profileId={profileId} onOpenDetails={onOpenGreenCredits}/>
-    <SpecialistFarmMapView farmId={activeFarmId} stage={activeFarm?.access_source==="accepted_case"?"suggested":"supervised"}/>
-
-   <>
-    <div className="specialist-section-head"><div><span className="eyebrow">ارتباط با کشاورزان</span><h2>مزارع پیشنهادی و مزارع تحت نظارت</h2></div><span className="specialist-count">{(suggestedFarms.length+supervisedFarms.length).toLocaleString("fa-IR")} مزرعه</span></div>
-     <section className="specialist-farm-stage">
-      <div className="specialist-section-head"><div><span className="eyebrow">مرحله مطالعه و کمک موردی</span><h3>مزارع پیشنهادی</h3></div><span className="specialist-count">{suggestedFarms.length.toLocaleString("fa-IR")}</span></div>
-      <p className="specialist-source-note">این مزارع مربوط به درخواست‌های پذیرفته‌شده مطالعه هستند و هنوز قرارداد نظارت فعالی ندارند. می‌توانید نقشه و اطلاعات مجاز را بررسی کنید، راهنمایی یا محصولی معرفی کنید و در صورت نیاز پیشنهاد همکاری مستمر بدهید.</p>
-      {suggestedFarms.length===0?<div className="specialist-empty"><span><Sprout size={26}/></span><strong>درخواست مطالعه پذیرفته‌شده‌ای ندارید</strong><p>پس از پذیرش درخواست مطالعه مزرعه از سوی شما، مزرعه در این بخش نمایش داده می‌شود.</p></div>:<div className="specialist-farm-grid">
-       {suggestedFarms.map(f=><button key={f.service_contract_id} className={"specialist-farm-card"+(activeFarmId===f.farm_id?" selected":"")} onClick={()=>setSelectedFarm(f.farm_id)}>
-        <div className="specialist-farm-top"><span><Leaf size={17}/></span><small>پیشنهادی · مطالعه اولیه</small></div>
-        <h3>{f.farm_name}</h3><p>{f.total_area?Number(f.total_area).toLocaleString("fa-IR")+" "+f.area_unit:"مساحت ثبت نشده"}</p>
-        <div className="specialist-farm-meta"><span>بدون قرارداد نظارت</span><span>کمک موردی آزاد است</span></div>
-       </button>)}
-      </div>}
-     </section>
-     <section className="specialist-farm-stage">
-      <div className="specialist-section-head"><div><span className="eyebrow">همکاری قراردادی</span><h3>مزارع تحت نظارت</h3></div><span className="specialist-count">{supervisedFarms.length.toLocaleString("fa-IR")}</span></div>
-      <p className="specialist-source-note">فقط مزارعی در این بخش قرار می‌گیرند که قرارداد همکاری آن‌ها با توافق کشاورز و متخصص نهایی شده باشد.</p>
-      {supervisedFarms.length===0?<div className="specialist-empty"><span><Sprout size={26}/></span><strong>هنوز مزرعه‌ای تحت نظارت قراردادی شما نیست</strong><p>پذیرش درخواست مطالعه به‌تنهایی مزرعه را به این بخش منتقل نمی‌کند.</p></div>:<div className="specialist-farm-grid">
-       {supervisedFarms.map(f=><button key={f.service_contract_id} className={"specialist-farm-card"+(activeFarmId===f.farm_id?" selected":"")} onClick={()=>setSelectedFarm(f.farm_id)}>
-        <div className="specialist-farm-top"><span><Leaf size={17}/></span><small>قرارداد {f.contract_status==="active"?"فعال":"توافق‌شده"}</small></div>
-        <h3>{f.farm_name}</h3><p>{f.total_area?Number(f.total_area).toLocaleString("fa-IR")+" "+f.area_unit:"مساحت ثبت نشده"}</p>
-        <div className="specialist-farm-meta"><span>{Number(f.active_plan_count||0).toLocaleString("fa-IR")} برنامه فعال</span><span>{Number(f.overdue_action_count||0).toLocaleString("fa-IR")} عقب‌افتاده</span></div>
-       </button>)}
-      </div>}
-     </section>
-     <SpecialistFarmCaseSummary farmId={activeFarmId} onActionSaved={()=>void load()}/>
-    {activeFarm&&<div className="specialist-detail-grid">
-     <article className="specialist-panel">
-      <div className="specialist-panel-head"><div><span className="eyebrow">پرونده مزرعه</span><h2>{activeFarm.farm_name}</h2></div><span className="specialist-panel-icon"><ClipboardList size={18}/></span></div>
-      <div className="specialist-facts">
-       <div><small>مساحت</small><strong>{activeFarm.total_area?Number(activeFarm.total_area).toLocaleString("fa-IR")+" "+activeFarm.area_unit:"ثبت نشده"}</strong></div>
-       <div><small>شروع همکاری</small><strong>{faDate(activeFarm.service_start_at)}</strong></div>
-       <div><small>آخرین اندازه‌گیری بهره‌وری</small><strong>{faDate(activeFarm.latest_productivity_measurement_at)}</strong></div>
-       <div><small>آخرین مشاهده مزرعه</small><strong>{faDate(activeFarm.latest_farm_observation_at)}</strong></div>
-      </div>
-      <p className="specialist-panel-foot">{activeFarm.access_source==="accepted_case"?"این پرونده در مرحله مطالعه و کمک موردی است؛ بدون توافق طرفین، نظارت قراردادی آغاز نمی‌شود.":"اطلاعات این بخش از پرونده اصلی مزرعه و قرارداد خدمات خوانده می‌شود؛ تغییرات پرونده از مسیرهای مجاز SARINA ثبت می‌شوند."}</p>
-     </article>
-     <article className="specialist-panel specialist-chart-panel">
-      <div className="specialist-panel-head"><div><span className="eyebrow">روند اندازه‌گیری‌ها</span><h2>نمودار بهره‌وری مزرعه</h2></div><span className="specialist-panel-icon"><TrendingUp size={18}/></span></div>
-      {metrics.length>0&&<label className="specialist-metric-select">شاخص مورد بررسی<select value={metricCode} onChange={e=>setSelectedMetric(e.target.value)}>{metrics.map(m=><option key={m.code} value={m.code}>{m.label} · {m.unit}</option>)}</select></label>}
-      {chartRows.length<2?<div className="specialist-chart-empty"><Activity size={25}/><strong>برای رسم روند، دست‌کم دو اندازه‌گیری لازم است.</strong><span>پس از ثبت داده‌های دوره‌ای، نمودار رشد اینجا نمایش داده می‌شود.</span></div>:<>
-       <div className="specialist-chart-value"><strong>{Number(chartRows[chartRows.length-1].metric_value).toLocaleString("fa-IR")}</strong><span>{unitText(chartRows[chartRows.length-1].unit_code)}</span></div>
-       <svg className="specialist-line-chart" viewBox="0 0 600 190" role="img" aria-label="نمودار روند اندازه‌گیری شاخص بهره‌وری">
-        <defs><linearGradient id="specialist-chart-fill" x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stopColor="#6d9c72" stopOpacity=".25"/><stop offset="100%" stopColor="#6d9c72" stopOpacity="0"/></linearGradient></defs>
-        {[40,82,124,166].map(y=><line key={y} x1="30" x2="570" y1={y} y2={y} stroke="#e8eee7" strokeDasharray="4 5"/>)} 
-        <polyline points={chartPoints} fill="none" stroke="#3d7955" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round"/>
-        {chartRows.map((r,i)=>{const x=30+(i*(540/Math.max(chartRows.length-1,1)));const vals=chartRows.map(z=>Number(z.metric_value)).filter(Number.isFinite);const min=Math.min(...vals),range=Math.max(...vals)-min||1;const y=166-((Number(r.metric_value)-min)/range)*126;return <circle key={r.observed_at+i} cx={x} cy={y} r="4" fill="#fff" stroke="#3d7955" strokeWidth="2"/>;})}
-       </svg>
-       <div className="specialist-chart-dates"><span>{faDate(chartRows[0].observed_at)}</span><span>{faDate(chartRows[chartRows.length-1].observed_at)}</span></div>
-       <p className="specialist-chart-note">نقاط نمودار از اندازه‌گیری‌های ثبت‌شده می‌آیند؛ این روند به‌تنهایی اثبات‌کننده اثر یک اقدام خاص نیست.</p>
-      </>}
-      {metrics.length===0&&<div className="specialist-chart-empty"><Activity size={25}/><strong>هنوز اندازه‌گیری بهره‌وری ثبت نشده است.</strong><span>با ثبت خط پایه و اندازه‌گیری‌های دوره‌ای، نمودار فعال می‌شود.</span></div>}
-     </article>
-    </div>}
-
-    {activeFarm&&<>
-    <div className="specialist-section-head specialist-week-head"><div><span className="eyebrow">پیگیری اجرایی</span><h2>برنامه هفتگی و اقدامات</h2></div><span className="specialist-count">{visibleActions.length.toLocaleString("fa-IR")} اقدام برای این مزرعه</span></div>
-    {visibleActions.length===0?<div className="specialist-chart-empty"><CalendarDays size={25}/><strong>برای این مزرعه اقدام عقب‌افتاده یا برنامه‌ریزی‌شده‌ای در هفته جاری ثبت نشده است.</strong><span>برنامه‌های جدید پس از ثبت در پرونده به این قسمت اضافه می‌شوند.</span></div>:<div className="specialist-action-list">{visibleActions.map(a=><article className="specialist-action-row" key={a.action_id}>
-     <span className={"specialist-action-state "+(a.action_status==="completed"?"done":a.is_overdue?"late":"planned")}>{a.action_status==="completed"?<CheckCircle2 size={17}/>:a.is_overdue?<AlertCircle size={17}/>:<Clock3 size={17}/>}</span>
-     <div className="specialist-action-copy"><strong>{a.action_title}</strong><small>{a.farm_name} · {a.plan_title}</small>{a.action_description&&<p>{a.action_description}</p>}</div>
-     <div className="specialist-action-meta"><span>{a.due_date?faDate(a.due_date):"بدون موعد"}</span><small>{actionStatus(a.action_status)} · اولویت {priorityText(a.plan_priority)}</small></div>
-    </article>)}</div>}
-   <div className="specialist-assistant-note"><span><Activity size={19}/></span><div><strong>خلاصه پایش دستیار متخصص</strong><p>این خلاصه، آزمایش‌ها و مشاهدات واقعی پرونده را کنار پیشنهادهای از قبل ثبت‌شده SARINA نمایش می‌دهد. دستیار در این نما توصیه تازه یا تشخیص قطعی تولید نمی‌کند؛ تصمیم و تأیید اقدام با متخصص است.</p></div></div>
-    </>}
+    <div className="specialist-map-switcher" dir="rtl">
+     <div className="specialist-map-switcher-tabs" role="tablist" aria-label="نوع مزارع قابل نمایش">
+      <button type="button" role="tab" aria-selected={selectedGroup==="suggested"} className={selectedGroup==="suggested"?"active":""} onClick={()=>changeGroup("suggested")}>مزارع پیشنهادی <span>{suggestedFarms.length.toLocaleString("fa-IR")}</span></button>
+      <button type="button" role="tab" aria-selected={selectedGroup==="supervised"} className={selectedGroup==="supervised"?"active":""} onClick={()=>changeGroup("supervised")}>مزارع تحت نظارت <span>{supervisedFarms.length.toLocaleString("fa-IR")}</span></button>
+     </div>
+     <div className="specialist-map-farm-pager">
+      <button type="button" onClick={()=>shiftFarm(-1)} disabled={activeFarmIndex<=0} aria-label="مزرعه قبلی"><ChevronRight size={19}/></button>
+      <div><strong>{activeFarm?.farm_name||(selectedGroup==="suggested"?"مزرعه پیشنهادی":"مزرعه تحت نظارت")}</strong><small>{activeGroupFarms.length?((activeFarmIndex+1).toLocaleString("fa-IR")+" از "+activeGroupFarms.length.toLocaleString("fa-IR")+" مزرعه"):"مزرعه‌ای در این بخش وجود ندارد"}</small></div>
+      <button type="button" onClick={()=>shiftFarm(1)} disabled={activeFarmIndex<0||activeFarmIndex>=activeGroupFarms.length-1} aria-label="مزرعه بعدی"><ChevronLeft size={19}/></button>
+     </div>
+    </div>
+    <SpecialistFarmMapView farmId={activeFarmId} stage={selectedGroup}/>
+    <SpecialistFarmCaseSummary farmId={activeFarmId} onActionSaved={()=>void load()}/>
+    <details className="specialist-map-more-details">
+     <summary>جزئیات تکمیلی پرونده، شاخص‌ها و برنامه اقدامات</summary>
+     {activeFarm&&<div className="specialist-detail-grid">
+      <article className="specialist-panel">
+       <div className="specialist-panel-head"><div><span className="eyebrow">پرونده مزرعه</span><h2>{activeFarm.farm_name}</h2></div><span className="specialist-panel-icon"><ClipboardList size={18}/></span></div>
+       <div className="specialist-facts">
+        <div><small>مساحت</small><strong>{activeFarm.total_area?Number(activeFarm.total_area).toLocaleString("fa-IR")+" "+activeFarm.area_unit:"ثبت نشده"}</strong></div>
+        <div><small>شروع همکاری</small><strong>{faDate(activeFarm.service_start_at)}</strong></div>
+        <div><small>آخرین اندازه‌گیری بهره‌وری</small><strong>{faDate(activeFarm.latest_productivity_measurement_at)}</strong></div>
+        <div><small>آخرین مشاهده مزرعه</small><strong>{faDate(activeFarm.latest_farm_observation_at)}</strong></div>
+       </div>
+       <p className="specialist-panel-foot">{activeFarm.access_source==="accepted_case"?"این پرونده در مرحله مطالعه و کمک موردی است؛ بدون توافق طرفین، نظارت قراردادی آغاز نمی‌شود.":"اطلاعات این بخش از پرونده اصلی مزرعه و قرارداد خدمات خوانده می‌شود؛ تغییرات پرونده از مسیرهای مجاز SARINA ثبت می‌شوند."}</p>
+      </article>
+      <article className="specialist-panel specialist-chart-panel">
+       <div className="specialist-panel-head"><div><span className="eyebrow">روند اندازه‌گیری‌ها</span><h2>نمودار بهره‌وری مزرعه</h2></div><span className="specialist-panel-icon"><TrendingUp size={18}/></span></div>
+       {metrics.length>0&&<label className="specialist-metric-select">شاخص مورد بررسی<select value={metricCode} onChange={e=>setSelectedMetric(e.target.value)}>{metrics.map(m=><option key={m.code} value={m.code}>{m.label} · {m.unit}</option>)}</select></label>}
+       {chartRows.length<2?<div className="specialist-chart-empty"><Activity size={25}/><strong>برای رسم روند، دست‌کم دو اندازه‌گیری لازم است.</strong><span>پس از ثبت داده‌های دوره‌ای، نمودار رشد اینجا نمایش داده می‌شود.</span></div>:<>
+        <div className="specialist-chart-value"><strong>{Number(chartRows[chartRows.length-1].metric_value).toLocaleString("fa-IR")}</strong><span>{unitText(chartRows[chartRows.length-1].unit_code)}</span></div>
+        <svg className="specialist-line-chart" viewBox="0 0 600 190" role="img" aria-label="نمودار روند اندازه‌گیری شاخص بهره‌وری">
+         <defs><linearGradient id="specialist-chart-fill" x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stopColor="#6d9c72" stopOpacity=".25"/><stop offset="100%" stopColor="#6d9c72" stopOpacity="0"/></linearGradient></defs>
+         {[40,82,124,166].map(y=><line key={y} x1="30" x2="570" y1={y} y2={y} stroke="#e8eee7" strokeDasharray="4 5"/>)} 
+         <polyline points={chartPoints} fill="none" stroke="#3d7955" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round"/>
+         {chartRows.map((r,i)=>{const x=30+(i*(540/Math.max(chartRows.length-1,1)));const vals=chartRows.map(z=>Number(z.metric_value)).filter(Number.isFinite);const min=Math.min(...vals),range=Math.max(...vals)-min||1;const y=166-((Number(r.metric_value)-min)/range)*126;return <circle key={r.observed_at+i} cx={x} cy={y} r="4" fill="#fff" stroke="#3d7955" strokeWidth="2"/>;})}
+        </svg>
+        <div className="specialist-chart-dates"><span>{faDate(chartRows[0].observed_at)}</span><span>{faDate(chartRows[chartRows.length-1].observed_at)}</span></div>
+        <p className="specialist-chart-note">نقاط نمودار از اندازه‌گیری‌های ثبت‌شده می‌آیند؛ این روند به‌تنهایی اثبات‌کننده اثر یک اقدام خاص نیست.</p>
+       </>}
+       {metrics.length===0&&<div className="specialist-chart-empty"><Activity size={25}/><strong>هنوز اندازه‌گیری بهره‌وری ثبت نشده است.</strong><span>با ثبت خط پایه و اندازه‌گیری‌های دوره‌ای، نمودار فعال می‌شود.</span></div>}
+      </article>
+     </div>}
+     {activeFarm&&<div className="specialist-map-weekly-details">
+      <div className="specialist-section-head specialist-week-head"><div><span className="eyebrow">پیگیری اجرایی</span><h2>برنامه هفتگی و اقدامات</h2></div><span className="specialist-count">{visibleActions.length.toLocaleString("fa-IR")} اقدام برای این مزرعه</span></div>
+      {visibleActions.length===0?<div className="specialist-chart-empty"><CalendarDays size={25}/><strong>برای این مزرعه اقدام عقب‌افتاده یا برنامه‌ریزی‌شده‌ای در هفته جاری ثبت نشده است.</strong><span>برنامه‌های جدید پس از ثبت در پرونده به این قسمت اضافه می‌شوند.</span></div>:<div className="specialist-action-list">{visibleActions.map(a=><article className="specialist-action-row" key={a.action_id}>
+       <span className={"specialist-action-state "+(a.action_status==="completed"?"done":a.is_overdue?"late":"planned")}>{a.action_status==="completed"?<CheckCircle2 size={17}/>:a.is_overdue?<AlertCircle size={17}/>:<Clock3 size={17}/>}</span>
+       <div className="specialist-action-copy"><strong>{a.action_title}</strong><small>{a.farm_name} · {a.plan_title}</small>{a.action_description&&<p>{a.action_description}</p>}</div>
+       <div className="specialist-action-meta"><span>{a.due_date?faDate(a.due_date):"بدون موعد"}</span><small>{actionStatus(a.action_status)} · اولویت {priorityText(a.plan_priority)}</small></div>
+      </article>)}</div>}
+      <div className="specialist-assistant-note"><span><Activity size={19}/></span><div><strong>خلاصه پایش دستیار متخصص</strong><p>این خلاصه، آزمایش‌ها و مشاهدات واقعی پرونده را کنار پیشنهادهای از قبل ثبت‌شده SARINA نمایش می‌دهد. دستیار در این نما توصیه تازه یا تشخیص قطعی تولید نمی‌کند؛ تصمیم و تأیید اقدام با متخصص است.</p></div>
+     </div>}
+    </details>
   </>
   </>}
  </section>;
