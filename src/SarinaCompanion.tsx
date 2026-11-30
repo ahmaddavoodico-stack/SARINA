@@ -20,9 +20,10 @@ type VoicePayload={audio:Blob;mimeType:string};
 function welcomeAudioAlreadyGenerated(userId?:string){try{return localStorage.getItem("sarina-welcome-audio-v1:"+(userId||"anonymous"))==="done";}catch{return false;}}
 function welcomeAudioAlreadyPlayed(userId?:string){try{return localStorage.getItem("sarina-welcome-played-v1:"+(userId||"anonymous"))==="done";}catch{return false;}}
 
-const guideItems:{title:string;description:string;icon:any;target:NavTarget|null;mode?:"specialist"|"inbox";channel?:InboxChannel}[]=[
+const guideItems:{title:string;description:string;icon:any;target:NavTarget|null;mode?:"specialist"|"inbox"|"expert";channel?:InboxChannel}[]=[
  {title:"گفت‌وگو با سارینا",description:"پاسخ‌گویی هوشمند و همراهی روزانه",icon:Leaf,target:null},
  {title:"گفت‌وگو با متخصصان",description:"نمایش گفتگوهای متخصصان؛ انتخاب متخصص در منوی مستقل",icon:UserRound,target:null,mode:"specialist"},
+ {title:"مکالمات با کشاورزان",description:"نمایش مکالمات پرونده‌های ارجاع‌شده به شما",icon:UserRound,target:null,mode:"expert"},
  {title:"پیام شرکت‌ها و فروشندگان",description:"فقط پیام‌ها و گفتگوهای فروشندگان",icon:Store,target:null,mode:"inbox",channel:"sellers"},
  {title:"پیام خریداران",description:"فقط پیام‌ها و گفتگوهای خریداران",icon:ShoppingBag,target:null,mode:"inbox",channel:"buyers"},
  {title:"پیام سازمان‌ها",description:"فقط مکاتبات و گفتگوهای سازمانی",icon:Building2,target:null,mode:"inbox",channel:"institutions"},
@@ -34,7 +35,9 @@ const guideItems:{title:string;description:string;icon:any;target:NavTarget|null
 export default function SarinaCompanion({isAdmin=false,role="farmer",userId,unreadCount=0,onNavigate}:SarinaCompanionProps){
  const[open,setOpen]=useState(false);
  const[drawerOpen,setDrawerOpen]=useState(true);
- const[conversationMode,setConversationMode]=useState<"sarina"|"specialist"|"inbox">("sarina");
+ const[conversationMode,setConversationMode]=useState<"sarina"|"specialist"|"inbox"|"expert">("sarina");
+ const[expertChatProfile,setExpertChatProfile]=useState<{id:string;verification_status:string}|null>(null);
+ useEffect(()=>{if(role!=="expert"||!userId||!supabase){setExpertChatProfile(null);return;}let active=true;void supabase.from("expert_profiles").select("id,verification_status").eq("user_id",userId).maybeSingle().then(({data,error})=>{if(active&&!error)setExpertChatProfile(data as {id:string;verification_status:string}|null);});return()=>{active=false;};},[role,userId]);
  const[inboxChannel,setInboxChannel]=useState<InboxChannel>("all");
  const[draft,setDraft]=useState("");
  const[messages,setMessages]=useState<ChatMessage[]>([]);
@@ -152,6 +155,7 @@ export default function SarinaCompanion({isAdmin=false,role="farmer",userId,unre
   setStatus("سارینا در حال آماده‌کردن پاسخ پیام صوتی شماست…");void requestSarinaReply(next);
  }
 
+ const activeGuideItems=role==="expert"?[guideItems[0],guideItems.find(item=>item.mode==="expert")!,guideItems[5],guideItems[7]]:guideItems;
  const latestSarinaReplyMessage=[...messages].reverse().find(message=>message.role==="sarina");
  const welcomeAudioNeeded=role==="farmer"&&!welcomeAudioUrl&&!welcomeAudioAlreadyGenerated(userId);
  const latestSarinaReply=welcomeAudioNeeded?welcomeText:latestSarinaReplyMessage?.text;
@@ -160,7 +164,7 @@ export default function SarinaCompanion({isAdmin=false,role="farmer",userId,unre
   {open&&<section className={"sarina-chat-panel"+(!isAdmin?" farmer-mode":"")} aria-label="مرکز ارتباط و راهنمایی سارینا">
    {!isAdmin&&drawerOpen&&<aside className="sarina-guide-drawer">
     <header><div><strong>مرکز ارتباطات SARINA</strong><span>برای ارتباط و راهنمایی، یکی را انتخاب کنید</span></div><button type="button" onClick={()=>setDrawerOpen(false)} aria-label="جمع‌کردن راهنما"><PanelRightClose size={18}/></button></header>
-    <div className="sarina-guide-list">{guideItems.map(item=><button key={item.title} type="button" onClick={()=>{if(item.mode==="specialist"){setConversationMode("specialist");setDrawerOpen(false);return;}if(item.mode==="inbox"){setInboxChannel(item.channel||"all");setConversationMode("inbox");setDrawerOpen(false);return;}if(item.target)go(item.target);else{setConversationMode("sarina");setDrawerOpen(false);}}}><item.icon size={19}/><span><b>{item.title}</b><small>{item.description}</small></span><ChevronLeft size={15}/></button>)}</div>
+    <div className="sarina-guide-list">{activeGuideItems.map(item=><button key={item.title} type="button" onClick={()=>{if(item.mode==="specialist"){setConversationMode("specialist");setDrawerOpen(false);return;}if(item.mode==="expert"){setConversationMode("expert");setDrawerOpen(false);return;}if(item.mode==="inbox"){setInboxChannel(item.channel||"all");setConversationMode("inbox");setDrawerOpen(false);return;}if(item.target)go(item.target);else{setConversationMode("sarina");setDrawerOpen(false);}}}><item.icon size={19}/><span><b>{item.title}</b><small>{item.description}</small></span><ChevronLeft size={15}/></button>)}</div>
     <PwaInstall/>
     <button className="sarina-guide-collapse" type="button" onClick={()=>setDrawerOpen(false)}><ChevronDown size={15}/> بستن پنل راهنما</button>
    </aside>}
@@ -168,11 +172,11 @@ export default function SarinaCompanion({isAdmin=false,role="farmer",userId,unre
     <header className="sarina-chat-header">
      {!isAdmin&&!drawerOpen&&<button type="button" className="sarina-guide-open" onClick={()=>setDrawerOpen(true)} aria-label="بازکردن راهنمای سریع"><PanelRightOpen size={18}/></button>}
      <SarinaCharacter className="sarina-avatar"/>
-     <div className="sarina-chat-identity"><strong>{conversationMode==="inbox"?"صندوق پیام‌های من":conversationMode==="specialist"?"گفت‌وگوی پرونده":"سارینا"}</strong><span><i/>{conversationMode==="inbox"?"پیام‌های سازمان‌ها، شرکت‌ها و خریداران":conversationMode==="specialist"?"سارینا و متخصص پرونده":isAdmin?"دستیار مدیر":role==="expert"?"ارتباطات متخصص":role==="organization"?"ارتباطات سازمانی":role==="livestock_keeper"?"ارتباطات دامدار":"همراه کشاورزی شما"}</span></div>
+     <div className="sarina-chat-identity"><strong>{conversationMode==="inbox"?"صندوق پیام‌های من":conversationMode==="specialist"?"گفت‌وگوی پرونده":conversationMode==="expert"?"مکالمات کشاورزان":"سارینا"}</strong><span><i/>{conversationMode==="inbox"?"پیام‌های سازمان‌ها، شرکت‌ها و خریداران":conversationMode==="specialist"?"سارینا و متخصص پرونده":conversationMode==="expert"?"گفت‌وگو با کشاورزان ارجاع‌شده":isAdmin?"دستیار مدیر":role==="expert"?"ارتباطات متخصص":role==="organization"?"ارتباطات سازمانی":role==="livestock_keeper"?"ارتباطات دامدار":"همراه کشاورزی شما"}</span></div>
      {role==="farmer"&&userId&&<div className="sarina-mode-switches"><button type="button" className={"sarina-mode-switch"+(conversationMode==="inbox"?" active":"")} onClick={()=>setConversationMode(value=>value==="inbox"?"sarina":"inbox")}>{conversationMode==="inbox"?"گفت‌وگو با سارینا":"صندوق پیام‌ها"}</button><button type="button" className={"sarina-mode-switch"+(conversationMode==="specialist"?" active":"")} onClick={()=>setConversationMode(value=>value==="specialist"?"sarina":"specialist")}>{conversationMode==="specialist"?"گفت‌وگو با سارینا":"پیام‌های متخصص"}</button></div>}
      <button type="button" className="sarina-chat-close" onClick={closePanel} aria-label="بستن گفتگو"><X size={18}/></button>
     </header>
-    {conversationMode==="inbox"&&role==="farmer"&&userId?<FarmerExternalCommunicationInbox userId={userId} channel={inboxChannel} onBack={()=>setConversationMode("sarina")}/>:conversationMode==="specialist"&&role==="farmer"&&userId?<div className="sarina-specialist-chat-view"><FarmerSpecialistChatInbox userId={userId} mode="farmer" compact/></div>:<>
+    {conversationMode==="inbox"&&role==="farmer"&&userId?<FarmerExternalCommunicationInbox userId={userId} channel={inboxChannel} onBack={()=>setConversationMode("sarina")}/>:conversationMode==="specialist"&&role==="farmer"&&userId?<div className="sarina-specialist-chat-view"><FarmerSpecialistChatInbox userId={userId} mode="farmer" compact/></div>:conversationMode==="expert"&&role==="expert"&&userId?<div className="sarina-specialist-chat-view"><FarmerSpecialistChatInbox userId={userId} mode="expert" profileId={expertChatProfile?.id} verified={expertChatProfile?.verification_status==="verified"}/></div>:<>
     <div className="sarina-chat-body">
      <div className="sarina-welcome-message"><span className="sarina-sparkle"><Sparkles size={15}/></span><strong>سلام! به SARINA خوش آمدید 🌱</strong>{welcomeAudioUrl&&<audio controls autoPlay={!welcomeAudioPlayedRef.current} preload="auto" src={welcomeAudioUrl} aria-label="پیام خوشامدگویی صوتی سارینا" onPlay={event=>{welcomeAudioPlayedRef.current=true;try{localStorage.setItem("sarina-welcome-played-v1:"+(userId||"anonymous"),"done");}catch{/* Playback remains one-time for this mounted session. */}const current=event.currentTarget;current.closest(".sarina-chat-panel")?.querySelectorAll("audio").forEach(other=>{if(other!==current)other.pause();});}}/>}<p>{isAdmin?"من نقش مدیر مرکزی شما را می‌شناسم. می‌توانم درباره کاربران، نقش‌ها، درخواست‌ها و وضعیت سامانه کمک کنم؛ لازم نیست اطلاعات مزرعه شخصی‌تان را وارد کنید.":role==="expert"?"می‌توانی درباره مسائل تخصصی و همکاری حرفه‌ای گفتگو کنی. اطلاعات پرونده‌ها و کاربران فقط در محدوده ارجاع و مجوزت استفاده می‌شود.":role==="organization"?"می‌توانی درباره برنامه‌ها و خدمات سازمانی گفتگو کنی. اطلاعات فقط در محدوده دسترسی حساب سازمانی استفاده می‌شود.":role==="livestock_keeper"?"می‌توانی درباره دامداری، سلامت گله و مدیریت مزرعه پرسش کنی. برای راهنمایی دقیق‌تر، اطلاعات مرتبط را با من در میان بگذار.":"من همراه کشاورزی شما هستم. برای آشنایی بهتر با امکانات سارینا، می‌توانید از راهنمای سریع کنار گفتگو استفاده کنید. هیچ کشاورزی تنها نیست."}</p></div>
      {messages.map(message=><div key={message.id} className={"sarina-message "+(message.role==="farmer"?"from-farmer":"from-sarina")}><b className="sarina-message-sender">{message.role==="farmer"?"شما":"SARINA"}</b>{message.audioUrl&&<audio controls preload="metadata" src={message.audioUrl} aria-label={"پیام صوتی از "+(message.role==="farmer"?"شما":"SARINA")} onPlay={event=>{const current=event.currentTarget;current.closest(".sarina-chat-panel")?.querySelectorAll("audio").forEach(other=>{if(other!==current)other.pause();});}}/>}{message.text}</div>)}
