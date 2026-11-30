@@ -1,25 +1,60 @@
-name: Frontend build
+name: SARINA code health
+
 on:
   workflow_dispatch:
-  pull_request:
-    branches: [main, development]
   push:
     branches: [main, development, "integration/field-map-sci-cycle"]
+  pull_request:
+    branches: [main, development]
+
 permissions:
   contents: read
+
+concurrency:
+  group: sarina-code-health-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build:
+    name: TypeScript + Vite production build
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
-      - run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
-      - run: npm ci
-      - name: Report dependency audit findings
+
+      - name: Install exact locked dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: Check TypeScript and build production bundle
+        run: npm run build
+
+      - name: Report dependency security findings (informational)
+        if: always()
         run: |
           npm audit --json > npm-audit.json || true
-          node -e 'const a=require("./npm-audit.json"); for (const [name,v] of Object.entries(a.vulnerabilities||{})) console.log(`${name}: ${v.severity}; direct=${v.isDirect}; fix=${JSON.stringify(v.fixAvailable)}`); console.log(`Total vulnerabilities: ${JSON.stringify(a.metadata?.vulnerabilities||{})}`)'
-      - run: npm run build
+          node <<'NODE'
+          const fs = require('fs');
+          const report = JSON.parse(fs.readFileSync('npm-audit.json', 'utf8'));
+          const counts = report.metadata?.vulnerabilities || {};
+          const lines = [
+            '## Dependency security report',
+            '',
+            '| Severity | Count |',
+            '|---|---:|',
+            ...['critical', 'high', 'moderate', 'low', 'info'].map(level => `| ${level} | ${counts[level] || 0} |`),
+            '',
+            'This report is informational and does not replace the TypeScript/Vite build result.'
+          ];
+          fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, lines.join('\n') + '\n');
+          for (const [name, item] of Object.entries(report.vulnerabilities || {})) {
+            console.log(`${name}: ${item.severity}; direct=${item.isDirect}`);
+          }
+          console.log('Dependency vulnerability totals:', counts);
+          NODE
