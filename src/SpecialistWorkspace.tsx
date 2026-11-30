@@ -31,7 +31,7 @@ const actionStatus=(value:string)=>({planned:"برنامه‌ریزی‌شده",
 const priorityText=(value:string)=>({urgent:"فوری",high:"زیاد",normal:"عادی",low:"کم"} as Record<string,string>)[value]||value;
 const unitText=(value:string)=>value||"واحد ثبت نشده";
 
-export default function SpecialistWorkspace({session,profileId,onOpenGreenCredits}:{session:Session;profileId?:string|null;onOpenGreenCredits?:()=>void}){
+export default function SpecialistWorkspace({session,profileId,onOpenGreenCredits,embedded=false}:{session:Session;profileId?:string|null;onOpenGreenCredits?:()=>void;embedded?:boolean}){
  const[farms,setFarms]=useState<SupervisedFarm[]>([]);
  const[measurements,setMeasurements]=useState<Measurement[]>([]);
  const[actions,setActions]=useState<ScheduledAction[]>([]);
@@ -128,10 +128,10 @@ export default function SpecialistWorkspace({session,profileId,onOpenGreenCredit
  const handleRefresh=async()=>{setRefreshing(true);await load();};
 
  return <section className="specialist-workspace" dir="rtl">
-  <div className="specialist-heading">
+  {!embedded&&<div className="specialist-heading">
    <div><span className="eyebrow">SARINA · Farm Productivity Intelligence</span><h1>داشبورد متخصص</h1><p>نمای یکپارچه مزارع تحت نظارت، روند بهره‌وری و برنامه هفتگی کشاورزان.</p></div>
    <button className="specialist-refresh" onClick={()=>void handleRefresh()} disabled={loading||refreshing}><RefreshCw size={15} className={refreshing?"spin":""}/>{refreshing?"در حال به‌روزرسانی":"به‌روزرسانی اطلاعات"}</button>
-  </div>
+  </div>}
   {error&&<div className="notice warning" role="alert">{error}</div>}
   {notice&&!error&&<div className="specialist-data-note"><CheckCircle2 size={15}/>{notice}</div>}
   {loading?<div className="empty-state">در حال دریافت مزارع و برنامه‌های تحت نظارت...</div>:<>
