@@ -155,7 +155,7 @@ export default function SarinaCompanion({isAdmin=false,role="farmer",userId,unre
   setStatus("سارینا در حال آماده‌کردن پاسخ پیام صوتی شماست…");void requestSarinaReply(next);
  }
 
- const activeGuideItems=role==="expert"?[guideItems[0],guideItems.find(item=>item.mode==="expert")!,guideItems[5],guideItems[7]]:guideItems;
+ const activeGuideItems=role==="expert"?[guideItems[0],guideItems.find(item=>item.mode==="expert")!,guideItems[5],guideItems[7]]:role==="farmer"?guideItems.filter(item=>item.mode!=="expert"):guideItems;
  const latestSarinaReplyMessage=[...messages].reverse().find(message=>message.role==="sarina");
  const welcomeAudioNeeded=role==="farmer"&&!welcomeAudioUrl&&!welcomeAudioAlreadyGenerated(userId);
  const latestSarinaReply=welcomeAudioNeeded?welcomeText:latestSarinaReplyMessage?.text;
