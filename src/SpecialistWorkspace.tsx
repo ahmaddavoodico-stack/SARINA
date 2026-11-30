@@ -91,7 +91,7 @@ export default function SpecialistWorkspace({session,profileId,onOpenGreenCredit
 
  useEffect(()=>{setLoading(true);void load();},[session.user.id,load]);
 
- const activeFarmId=selectedFarm||farms[0]?.farm_id||"";
+ const activeFarmId=selectedFarm;
  const activeFarm=farms.find(f=>f.farm_id===activeFarmId)||null;
  const farmMeasurements=useMemo(()=>measurements.filter(m=>m.farm_id===activeFarmId),[measurements,activeFarmId]);
  const metrics=useMemo(()=>Array.from(new Map(farmMeasurements.map(m=>[m.metric_code,{code:m.metric_code,label:m.label_fa||m.label_en||m.metric_code,unit:m.unit_code||m.default_unit||""}])).values()),[farmMeasurements]);
@@ -132,17 +132,18 @@ export default function SpecialistWorkspace({session,profileId,onOpenGreenCredit
     <article className="specialist-kpi"><span className="blue"><Activity size={19}/></span><small>مزارع نیازمند ثبت مشاهده</small><strong>{summary.stale.length.toLocaleString("fa-IR")}</strong><em>بدون مشاهده جدید در ۱۴ روز اخیر</em></article>
    </div>
 
-   {farms.length===0?<div className="specialist-empty"><span><Sprout size={30}/></span><h2>هنوز مزرعه‌ای به نظارت شما متصل نشده است</h2><p>پس از پذیرش ارجاع پرونده توسط متخصص یا فعال‌شدن قرارداد خدمات، مزرعه فقط در محدوده دسترسی مجاز در این داشبورد نمایش داده می‌شود.</p></div>:<>
-    <div className="specialist-section-head"><div><span className="eyebrow">نظارت و پرونده‌ها</span><h2>مزارع تحت نظر شما</h2></div><span className="specialist-count">{farms.length.toLocaleString("fa-IR")} مزرعه</span></div>
+   <>
+    <div className="specialist-section-head"><div><span className="eyebrow">نظارت و پرونده‌ها</span><h2>انتخاب کشاورز و مزرعه</h2></div><span className="specialist-count">{farms.length.toLocaleString("fa-IR")} پرونده</span></div>
+    {farms.length===0?<div className="specialist-empty"><span><Sprout size={30}/></span><h2>هنوز مزرعه‌ای به نظارت شما متصل نشده است</h2><p>پس از پذیرش ارجاع پرونده یا فعال‌شدن قرارداد خدمات، پرونده کشاورز در این قسمت نمایش داده می‌شود.</p></div>:<>
      <GreenCreditRibbon variant="specialist" profileId={profileId} onOpenDetails={onOpenGreenCredits}/>
-    <div className="specialist-farm-grid">
-     {farms.map(f=><button key={f.service_contract_id} className={"specialist-farm-card"+(activeFarmId===f.farm_id?" selected":"")} onClick={()=>setSelectedFarm(f.farm_id)}>
-      <div className="specialist-farm-top"><span><Leaf size={17}/></span><small>{f.access_source==="accepted_case"?"پرونده پذیرفته‌شده":f.contract_status==="active"?"قرارداد فعال":"پذیرفته‌شده"}</small></div>
-      <h3>{f.farm_name}</h3><p>{f.total_area?Number(f.total_area).toLocaleString("fa-IR")+" "+f.area_unit:"مساحت ثبت نشده"}</p>
-      <div className="specialist-farm-meta"><span>{Number(f.active_plan_count||0).toLocaleString("fa-IR")} برنامه فعال</span><span>{Number(f.overdue_action_count||0).toLocaleString("fa-IR")} عقب‌افتاده</span></div>
-     </button>)}
-    </div>
-
+     <div className="specialist-farm-grid">
+      {farms.map(f=><button key={f.service_contract_id} className={"specialist-farm-card"+(activeFarmId===f.farm_id?" selected":"")} onClick={()=>setSelectedFarm(f.farm_id)}>
+       <div className="specialist-farm-top"><span><Leaf size={17}/></span><small>{f.access_source==="accepted_case"?"پرونده پذیرفته‌شده":f.contract_status==="active"?"قرارداد فعال":"پذیرفته‌شده"}</small></div>
+       <h3>{f.farm_name}</h3><p>{f.total_area?Number(f.total_area).toLocaleString("fa-IR")+" "+f.area_unit:"مساحت ثبت نشده"}</p>
+       <div className="specialist-farm-meta"><span>{Number(f.active_plan_count||0).toLocaleString("fa-IR")} برنامه فعال</span><span>{Number(f.overdue_action_count||0).toLocaleString("fa-IR")} عقب‌افتاده</span></div>
+      </button>)}
+     </div>
+    </>}
     <SpecialistFarmMapView farmId={activeFarmId}/>
     <SpecialistFarmCaseSummary farmId={activeFarmId} onActionSaved={()=>void load()}/>
     {activeFarm&&<div className="specialist-detail-grid">
