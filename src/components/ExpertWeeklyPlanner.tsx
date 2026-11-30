@@ -65,15 +65,15 @@ export default function ExpertWeeklyPlanner({profileId,sarinaUserId,verified}:{p
    <p className="expert-muted">{!configured?"برای چیدمان خودکار، ابتدا روزها و ساعات کاری فعال را در تنظیمات تقویم مشخص کنید.":openSources.length? "موارد جدید شناسایی شده‌اند. منشی آن‌ها را در نزدیک‌ترین زمان آزاد روزهای کاری شما می‌چیند.":"همه موارد شناسایی‌شده در برنامه قرار دارند؛ وضعیت و موعدها همچنان پایش می‌شوند."}</p>
    <button className="expert-primary" disabled={busy||!configured||!openSources.length} onClick={()=>void autoPlan()}><Sparkles size={16}/> تنظیم برنامه پیشنهادی منشی</button>
   </section>
-  <section className="expert-panel" style={{marginBottom:16}}>
-   <h3><CalendarDays size={18}/> تقویم کاری متخصص</h3>
+  <details className="expert-panel" style={{marginBottom:16}}>
+   <summary style={{cursor:"pointer",fontWeight:700,display:"flex",alignItems:"center",gap:8}}><CalendarDays size={18}/> تنظیم روزها و ساعات کاری</summary><div style={{paddingTop:14}}>
    <form onSubmit={saveHours}>
     <div className="expert-form-grid">{weekdays.map(([k,label])=><div key={k} className="expert-panel" style={{padding:10,margin:0}}><label style={{display:"flex",gap:8,alignItems:"center"}}><input type="checkbox" checked={!!hours[k]?.enabled} onChange={e=>setHours(old=>({...old,[k]:{...(old[k]||{start:"09:00",end:"17:00"}),enabled:e.target.checked}}))}/><b>{label}</b></label><div style={{display:"flex",gap:6,marginTop:8}}><input aria-label={"شروع "+label} type="time" value={hours[k]?.start||"09:00"} onChange={e=>setHours(old=>({...old,[k]:{...(old[k]||{enabled:false,end:"17:00"}),start:e.target.value}}))}/><input aria-label={"پایان "+label} type="time" value={hours[k]?.end||"17:00"} onChange={e=>setHours(old=>({...old,[k]:{...(old[k]||{enabled:false,start:"09:00"}),end:e.target.value}}))}/></div></div>)}</div>
     <button className="expert-primary" disabled={busy}>ذخیره روزها و ساعات کاری</button>
-   </form>
-  </section>
-  <section className="expert-panel" style={{marginBottom:16}}>
-   <h3><CalendarPlus size={18}/> افزودن وظیفه به برنامه</h3>
+   </form></div>
+  </details>
+  <details className="expert-panel" style={{marginBottom:16}}>
+   <summary style={{cursor:"pointer",fontWeight:700,display:"flex",alignItems:"center",gap:8}}><CalendarPlus size={18}/> افزودن وظیفه به برنامه</summary><div style={{paddingTop:14}}>
    <form className="expert-form-grid" onSubmit={addTask}>
     <label>نوع وظیفه<select value={taskType} onChange={e=>setTaskType(e.target.value)}>{Object.entries(taskLabels).map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></label>
     <label>پرونده مرتبط<select value={requestId} onChange={e=>{const id=e.target.value;setRequestId(id);const row=cases.find(x=>x.id===id);if(row?.farm_id)setSelectedFarmId(row.farm_id);}}><option value="">بدون اتصال مستقیم به پرونده</option>{cases.map(c=><option key={c.id} value={c.id}>{c.subject}</option>)}</select></label>
@@ -85,8 +85,8 @@ export default function ExpertWeeklyPlanner({profileId,sarinaUserId,verified}:{p
     <label>مدت (دقیقه)<input type="number" min="5" max="1440" step="5" value={duration} onChange={e=>setDuration(Number(e.target.value))}/></label>
     <label>اولویت<select value={priority} onChange={e=>setPriority(e.target.value)}>{Object.entries(priorityLabels).map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></label>
     <button className="expert-primary" disabled={busy||!title.trim()}>ثبت وظیفه</button>
-   </form>
-  </section>
+   </form></div>
+  </details>
   <section className="expert-panel" style={{marginBottom:16}}>
    <div className="expert-operations-toolbar"><div><h3>نمای هفتگی</h3><small>{dates[0].toLocaleDateString("fa-IR")} تا {dates[6].toLocaleDateString("fa-IR")}</small></div><div style={{display:"flex",gap:6}}><button type="button" className="expert-link" onClick={()=>setWeekAnchor(d=>new Date(d.getFullYear(),d.getMonth(),d.getDate()-7))}>هفته قبل</button><button type="button" className="expert-link" onClick={()=>setWeekAnchor(new Date())}>این هفته</button><button type="button" className="expert-link" onClick={()=>setWeekAnchor(d=>new Date(d.getFullYear(),d.getMonth(),d.getDate()+7))}>هفته بعد</button></div></div>
    {loading?<div className="expert-empty">در حال دریافت برنامه…</div>:dates.map(d=>{const list=weekTasks.filter(t=>dayKey(new Date(t.scheduled_start!))===dayKey(d));return <div key={dayKey(d)} style={{padding:"12px 0",borderBottom:"1px solid var(--expert-border,#e5ebe5)"}}><b>{["یکشنبه","دوشنبه","سه‌شنبه","چهارشنبه","پنجشنبه","جمعه","شنبه"][d.getDay()]} · {d.toLocaleDateString("fa-IR")}</b>{list.length?list.sort((a,b)=>a.scheduled_start!.localeCompare(b.scheduled_start!)).map(t=><article key={t.id} className="specialist-action-row" style={{marginTop:8}}><span className={"specialist-action-state "+(t.status==="completed"?"done":t.priority==="urgent"?"late":"planned")}>{t.status==="completed"?<CheckCircle2 size={16}/>:<Clock3 size={16}/>}</span><div className="specialist-action-copy"><strong>{t.title}</strong><small>{taskLabels[t.task_type]||t.task_type} · {priorityLabels[t.priority]||t.priority} · {t.estimated_minutes} دقیقه{t.original_due_at?" · منتقل‌شده از موعد "+new Date(t.original_due_at).toLocaleDateString("fa-IR"):""}</small>{t.description&&<p>{t.description}</p>}</div><div className="specialist-action-meta"><span>{new Date(t.scheduled_start!).toLocaleTimeString("fa-IR",{hour:"2-digit",minute:"2-digit"})}</span><small>{statusLabels[t.status]||t.status}</small>{t.status!=="completed"&&<button type="button" className="expert-link" disabled={busy} onClick={()=>void updateStatus(t,"completed")}>ثبت انجام</button>}</div></article>):<small className="expert-muted">وظیفه‌ای زمان‌بندی نشده است.</small>}</div>})}
