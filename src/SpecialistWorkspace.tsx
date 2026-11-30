@@ -148,7 +148,7 @@ export default function SpecialistWorkspace({session,profileId,embedded=false}:{
     <div className="specialist-map-switcher" dir="rtl">
      <div className="specialist-map-switcher-tabs" role="tablist" aria-label="نوع مزارع قابل نمایش">
       <button type="button" role="tab" aria-selected={selectedGroup==="suggested"} className={selectedGroup==="suggested"?"active":""} onClick={()=>changeGroup("suggested")}>مزارع پیشنهادی <span>{suggestedFarms.length.toLocaleString("fa-IR")}</span>{urgentFarmCount("suggested")>0&&<strong className="specialist-urgent-count" title="پرونده‌های دارای درخواست فوری یا اقدام عقب‌افتاده">{urgentFarmCount("suggested").toLocaleString("fa-IR")}</strong>}</button>
-      <button type="button" role="tab" aria-selected={selectedGroup==="supervised"} className={selectedGroup==="supervised"?"active":""} onClick={()=>changeGroup("supervised")}>مزارع تحت نظارت <span>{supervisedFarms.length.toLocaleString("fa-IR")}</span>{urgentFarmCount("supervised")>0&&<strong className="specialist-urgent-count" title="پرونده‌های دارای درخواست فوری یا اقدام عقب‌افتاده">{urgentFarmCount("supervised").toLocaleString("fa-IR")}</strong>}</button>
+      <button type="button" role="tab" aria-selected={selectedGroup==="supervised"} className={selectedGroup==="supervised"?"active":""} onClick={()=>changeGroup("supervised")} title="فقط مزارعی که قرارداد خدمات آن‌ها با توافق طرفین فعال شده است">مزارع تحت نظارت <small>قراردادهای توافق‌شده</small> <span>{supervisedFarms.length.toLocaleString("fa-IR")}</span>{urgentFarmCount("supervised")>0&&<strong className="specialist-urgent-count" title="پرونده‌های دارای درخواست فوری یا اقدام عقب‌افتاده">{urgentFarmCount("supervised").toLocaleString("fa-IR")}</strong>}</button>
      </div>
      <div className="specialist-map-farm-pager">
       <button type="button" onClick={()=>shiftFarm(-1)} disabled={activeFarmIndex<=0} aria-label="مزرعه قبلی"><ChevronRight size={19}/></button>
@@ -200,7 +200,6 @@ export default function SpecialistWorkspace({session,profileId,embedded=false}:{
      </div></div>}
     </details>
     <div className="specialist-kpis">
-    <article className="specialist-kpi"><span><Sprout size={19}/></span><small>مزارع تحت نظارت فعال</small><strong>{supervisedFarms.length.toLocaleString("fa-IR")}</strong><em>فقط قراردادهای توافق‌شده</em></article>
     <article className="specialist-kpi"><span className="sand"><CalendarDays size={19}/></span><small>اقدامات برنامه‌ریزی‌شده این هفته</small><strong>{summary.due.length.toLocaleString("fa-IR")}</strong><em>از برنامه‌های بهبود موجود</em></article>
     <article className="specialist-kpi"><span className="rose"><AlertCircle size={19}/></span><small>اقدامات عقب‌افتاده</small><strong>{summary.overdue.length.toLocaleString("fa-IR")}</strong><em>نیازمند پیگیری</em></article>
     <article className="specialist-kpi"><span className="blue"><Activity size={19}/></span><small>مزارع نیازمند ثبت مشاهده</small><strong>{summary.stale.length.toLocaleString("fa-IR")}</strong><em>بدون مشاهده جدید در ۱۴ روز اخیر</em></article>
