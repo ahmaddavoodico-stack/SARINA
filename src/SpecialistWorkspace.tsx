@@ -93,6 +93,8 @@ export default function SpecialistWorkspace({session,profileId,onOpenGreenCredit
 
  useEffect(()=>{setLoading(true);void load();},[session.user.id,load]);
 
+ const suggestedFarms=useMemo(()=>farms.filter(f=>f.access_source==="accepted_case"),[farms]);
+ const supervisedFarms=useMemo(()=>farms.filter(f=>f.access_source!=="accepted_case"),[farms]);
  const activeFarmId=selectedFarm;
  const activeFarm=farms.find(f=>f.farm_id===activeFarmId)||null;
  const farmMeasurements=useMemo(()=>measurements.filter(m=>m.farm_id===activeFarmId),[measurements,activeFarmId]);
@@ -111,11 +113,12 @@ export default function SpecialistWorkspace({session,profileId,onOpenGreenCredit
   }).join(" ");
  },[chartRows]);
  const summary=useMemo(()=>{
-  const overdue=actions.filter(a=>a.is_overdue&&a.action_status!=="completed");
-  const due=actions.filter(a=>a.is_due_this_week&&a.action_status!=="completed");
-  const stale=farms.filter(f=>!f.latest_farm_observation_at||Date.now()-new Date(f.latest_farm_observation_at).getTime()>14*86400000);
+  const supervisedIds=new Set(supervisedFarms.map(f=>f.farm_id));
+  const overdue=actions.filter(a=>supervisedIds.has(a.farm_id)&&a.is_overdue&&a.action_status!=="completed");
+  const due=actions.filter(a=>supervisedIds.has(a.farm_id)&&a.is_due_this_week&&a.action_status!=="completed");
+  const stale=supervisedFarms.filter(f=>!f.latest_farm_observation_at||Date.now()-new Date(f.latest_farm_observation_at).getTime()>14*86400000);
   return {overdue,due,stale};
- },[actions,farms]);
+ },[actions,supervisedFarms]);
  const visibleActions=actions.filter(a=>a.farm_id===activeFarmId&&(a.is_overdue||a.is_due_this_week||a.action_status==="in_progress"));
  const handleRefresh=async()=>{setRefreshing(true);await load();};
 
@@ -128,26 +131,39 @@ export default function SpecialistWorkspace({session,profileId,onOpenGreenCredit
   {notice&&!error&&<div className="specialist-data-note"><CheckCircle2 size={15}/>{notice}</div>}
   {loading?<div className="empty-state">در حال دریافت مزارع و برنامه‌های تحت نظارت...</div>:<>
    <div className="specialist-kpis">
-    <article className="specialist-kpi"><span><Sprout size={19}/></span><small>مزارع تحت نظارت فعال</small><strong>{farms.length.toLocaleString("fa-IR")}</strong><em>بر اساس قرارداد معتبر</em></article>
+    <article className="specialist-kpi"><span><Sprout size={19}/></span><small>مزارع تحت نظارت فعال</small><strong>{supervisedFarms.length.toLocaleString("fa-IR")}</strong><em>فقط قراردادهای توافق‌شده</em></article>
     <article className="specialist-kpi"><span className="sand"><CalendarDays size={19}/></span><small>اقدامات برنامه‌ریزی‌شده این هفته</small><strong>{summary.due.length.toLocaleString("fa-IR")}</strong><em>از برنامه‌های بهبود موجود</em></article>
     <article className="specialist-kpi"><span className="rose"><AlertCircle size={19}/></span><small>اقدامات عقب‌افتاده</small><strong>{summary.overdue.length.toLocaleString("fa-IR")}</strong><em>نیازمند پیگیری</em></article>
     <article className="specialist-kpi"><span className="blue"><Activity size={19}/></span><small>مزارع نیازمند ثبت مشاهده</small><strong>{summary.stale.length.toLocaleString("fa-IR")}</strong><em>بدون مشاهده جدید در ۱۴ روز اخیر</em></article>
    </div>
 
    <>
-    <div className="specialist-section-head"><div><span className="eyebrow">نظارت و پرونده‌ها</span><h2>انتخاب کشاورز و مزرعه</h2></div><span className="specialist-count">{farms.length.toLocaleString("fa-IR")} پرونده</span></div>
-    {farms.length===0?<div className="specialist-empty"><span><Sprout size={30}/></span><h2>هنوز مزرعه‌ای به نظارت شما متصل نشده است</h2><p>پس از پذیرش ارجاع پرونده یا فعال‌شدن قرارداد خدمات، پرونده کشاورز در این قسمت نمایش داده می‌شود.</p></div>:<>
-     <div className="specialist-farm-grid">
-      {farms.map(f=><button key={f.service_contract_id} className={"specialist-farm-card"+(activeFarmId===f.farm_id?" selected":"")} onClick={()=>setSelectedFarm(f.farm_id)}>
-       <div className="specialist-farm-top"><span><Leaf size={17}/></span><small>{f.access_source==="accepted_case"?"پرونده پذیرفته‌شده":f.contract_status==="active"?"قرارداد فعال":"پذیرفته‌شده"}</small></div>
-       <h3>{f.farm_name}</h3><p>{f.total_area?Number(f.total_area).toLocaleString("fa-IR")+" "+f.area_unit:"مساحت ثبت نشده"}</p>
-       <div className="specialist-farm-meta"><span>{Number(f.active_plan_count||0).toLocaleString("fa-IR")} برنامه فعال</span><span>{Number(f.overdue_action_count||0).toLocaleString("fa-IR")} عقب‌افتاده</span></div>
-      </button>)}
-     </div>
-    </>}
-    <GreenCreditRibbon variant="specialist" profileId={profileId} onOpenDetails={onOpenGreenCredits}/>
-    <SpecialistFarmMapView farmId={activeFarmId}/>
-    <SpecialistFarmCaseSummary farmId={activeFarmId} onActionSaved={()=>void load()}/>
+    <div className="specialist-section-head"><div><span className="eyebrow">ارتباط با کشاورزان</span><h2>مزارع پیشنهادی و مزارع تحت نظارت</h2></div><span className="specialist-count">{(suggestedFarms.length+supervisedFarms.length).toLocaleString("fa-IR")} مزرعه</span></div>
+     <section className="specialist-farm-stage">
+      <div className="specialist-section-head"><div><span className="eyebrow">مرحله مطالعه و کمک موردی</span><h3>مزارع پیشنهادی</h3></div><span className="specialist-count">{suggestedFarms.length.toLocaleString("fa-IR")}</span></div>
+      <p className="specialist-source-note">این مزارع مربوط به درخواست‌های پذیرفته‌شده مطالعه هستند و هنوز قرارداد نظارت فعالی ندارند. می‌توانید نقشه و اطلاعات مجاز را بررسی کنید، راهنمایی یا محصولی معرفی کنید و در صورت نیاز پیشنهاد همکاری مستمر بدهید.</p>
+      {suggestedFarms.length===0?<div className="specialist-empty"><span><Sprout size={26}/></span><strong>درخواست مطالعه پذیرفته‌شده‌ای ندارید</strong><p>پس از پذیرش درخواست مطالعه مزرعه از سوی شما، مزرعه در این بخش نمایش داده می‌شود.</p></div>:<div className="specialist-farm-grid">
+       {suggestedFarms.map(f=><button key={f.service_contract_id} className={"specialist-farm-card"+(activeFarmId===f.farm_id?" selected":"")} onClick={()=>setSelectedFarm(f.farm_id)}>
+        <div className="specialist-farm-top"><span><Leaf size={17}/></span><small>پیشنهادی · مطالعه اولیه</small></div>
+        <h3>{f.farm_name}</h3><p>{f.total_area?Number(f.total_area).toLocaleString("fa-IR")+" "+f.area_unit:"مساحت ثبت نشده"}</p>
+        <div className="specialist-farm-meta"><span>بدون قرارداد نظارت</span><span>کمک موردی آزاد است</span></div>
+       </button>)}
+      </div>}
+     </section>
+     <section className="specialist-farm-stage">
+      <div className="specialist-section-head"><div><span className="eyebrow">همکاری قراردادی</span><h3>مزارع تحت نظارت</h3></div><span className="specialist-count">{supervisedFarms.length.toLocaleString("fa-IR")}</span></div>
+      <p className="specialist-source-note">فقط مزارعی در این بخش قرار می‌گیرند که قرارداد همکاری آن‌ها با توافق کشاورز و متخصص نهایی شده باشد.</p>
+      {supervisedFarms.length===0?<div className="specialist-empty"><span><Sprout size={26}/></span><strong>هنوز مزرعه‌ای تحت نظارت قراردادی شما نیست</strong><p>پذیرش درخواست مطالعه به‌تنهایی مزرعه را به این بخش منتقل نمی‌کند.</p></div>:<div className="specialist-farm-grid">
+       {supervisedFarms.map(f=><button key={f.service_contract_id} className={"specialist-farm-card"+(activeFarmId===f.farm_id?" selected":"")} onClick={()=>setSelectedFarm(f.farm_id)}>
+        <div className="specialist-farm-top"><span><Leaf size={17}/></span><small>قرارداد {f.contract_status==="active"?"فعال":"توافق‌شده"}</small></div>
+        <h3>{f.farm_name}</h3><p>{f.total_area?Number(f.total_area).toLocaleString("fa-IR")+" "+f.area_unit:"مساحت ثبت نشده"}</p>
+        <div className="specialist-farm-meta"><span>{Number(f.active_plan_count||0).toLocaleString("fa-IR")} برنامه فعال</span><span>{Number(f.overdue_action_count||0).toLocaleString("fa-IR")} عقب‌افتاده</span></div>
+       </button>)}
+      </div>}
+     </section>
+     <GreenCreditRibbon variant="specialist" profileId={profileId} onOpenDetails={onOpenGreenCredits}/>
+     <SpecialistFarmMapView farmId={activeFarmId} stage={activeFarm?.access_source==="accepted_case"?"suggested":"supervised"}/>
+     <SpecialistFarmCaseSummary farmId={activeFarmId} onActionSaved={()=>void load()}/>
     {activeFarm&&<div className="specialist-detail-grid">
      <article className="specialist-panel">
       <div className="specialist-panel-head"><div><span className="eyebrow">پرونده مزرعه</span><h2>{activeFarm.farm_name}</h2></div><span className="specialist-panel-icon"><ClipboardList size={18}/></span></div>
@@ -157,7 +173,7 @@ export default function SpecialistWorkspace({session,profileId,onOpenGreenCredit
        <div><small>آخرین اندازه‌گیری بهره‌وری</small><strong>{faDate(activeFarm.latest_productivity_measurement_at)}</strong></div>
        <div><small>آخرین مشاهده مزرعه</small><strong>{faDate(activeFarm.latest_farm_observation_at)}</strong></div>
       </div>
-      <p className="specialist-panel-foot">اطلاعات این بخش از پرونده اصلی مزرعه و قرارداد خدمات خوانده می‌شود؛ تغییرات پرونده از مسیرهای مجاز SARINA ثبت می‌شوند.</p>
+      <p className="specialist-panel-foot">{activeFarm.access_source==="accepted_case"?"این پرونده در مرحله مطالعه و کمک موردی است؛ بدون توافق طرفین، نظارت قراردادی آغاز نمی‌شود.":"اطلاعات این بخش از پرونده اصلی مزرعه و قرارداد خدمات خوانده می‌شود؛ تغییرات پرونده از مسیرهای مجاز SARINA ثبت می‌شوند."}</p>
      </article>
      <article className="specialist-panel specialist-chart-panel">
       <div className="specialist-panel-head"><div><span className="eyebrow">روند اندازه‌گیری‌ها</span><h2>نمودار بهره‌وری مزرعه</h2></div><span className="specialist-panel-icon"><TrendingUp size={18}/></span></div>
