@@ -4,7 +4,6 @@ import type {Session} from "@supabase/supabase-js";
 import {Activity,AlertCircle,Building2,CalendarDays,Clock3,ArrowLeft,ArrowRight,Award,BriefcaseBusiness,CalendarClock,ChevronLeft,ClipboardCheck,FileBadge,FlaskConical,GraduationCap,Inbox,LogOut,Menu,MessageCircle,Plus,RefreshCw,ShieldCheck,Sprout,Store,UserRound,X} from "lucide-react";
 import {supabase} from "../lib/supabase";
 import ExpertCaseOperationsWorkspace from "./ExpertCaseOperationsWorkspace";
-import ExpertOfficeSecretary from "./ExpertOfficeSecretary";
 import ExpertRecommendationFollowUp from "./ExpertRecommendationFollowUp";
 import ExpertPerformanceDashboard from "./ExpertPerformanceDashboard";
 import SpecialistWorkspace from "../SpecialistWorkspace";
@@ -164,5 +163,5 @@ export default function ExpertDashboard({session,sarinaUserId,onLogout,conversat
  {tab==="performance"&&<ExpertPerformanceDashboard profileId={profile.id} verified={verified}/> }
  {tab==="jihad-services"&&<JihadServiceLayerWorkspace mode="expert"/>}
  
- </div><ExpertOfficeSecretary name={profile.public_name} caseCount={assignments.length} unreadCount={unreadCases} onNavigate={setTab}/><footer className="expert-footer"><span>SARINA · هیچ کشاورزی تنها نیست</span><button onClick={()=>void refresh()}><RefreshCw size={14}/> به‌روزرسانی اطلاعات</button></footer></main></div>;
+ </div><footer className="expert-footer"><span>SARINA · هیچ کشاورزی تنها نیست</span><button onClick={()=>void refresh()}><RefreshCw size={14}/> به‌روزرسانی اطلاعات</button></footer></main></div>;
 }
