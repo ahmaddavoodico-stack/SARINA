@@ -1,7 +1,7 @@
 import {useCallback,useEffect,useMemo,useRef,useState} from "react";
 import type {FormEvent,ReactNode} from "react";
 import type {Session} from "@supabase/supabase-js";
-import {Activity,AlertCircle,Building2,CalendarDays,Clock3,Sparkles,ArrowLeft,ArrowRight,Award,BriefcaseBusiness,CalendarClock,ChevronLeft,ClipboardCheck,FileBadge,FlaskConical,GraduationCap,Inbox,LogOut,Menu,MessageCircle,Plus,RefreshCw,ShieldCheck,Sprout,Store,UserRound,X} from "lucide-react";
+import {Activity,AlertCircle,Building2,CalendarDays,Clock3,ArrowLeft,ArrowRight,Award,BriefcaseBusiness,CalendarClock,ChevronLeft,ClipboardCheck,FileBadge,FlaskConical,GraduationCap,Inbox,LogOut,Menu,MessageCircle,Plus,RefreshCw,ShieldCheck,Sprout,Store,UserRound,X} from "lucide-react";
 import {supabase} from "../lib/supabase";
 import ExpertCaseOperationsWorkspace from "./ExpertCaseOperationsWorkspace";
 import ExpertOfficeSecretary from "./ExpertOfficeSecretary";
