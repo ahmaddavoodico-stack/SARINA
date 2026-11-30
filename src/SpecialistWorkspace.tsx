@@ -157,6 +157,7 @@ export default function SpecialistWorkspace({session,profileId,onOpenGreenCredit
       <button type="button" onClick={()=>shiftFarm(1)} disabled={activeFarmIndex<0||activeFarmIndex>=activeGroupFarms.length-1} aria-label="مزرعه بعدی"><ChevronLeft size={19}/></button>
      </div>
     </div>
+    {profileId&&<SpecialistGreenCreditsPanel profileId={profileId}/>}
     <SpecialistFarmMapView farmId={activeFarmId} stage={selectedGroup}/>
     <SpecialistFarmCaseSummary farmId={activeFarmId} onActionSaved={()=>void load()}/>
     <details className="specialist-map-more-details">
@@ -199,8 +200,7 @@ export default function SpecialistWorkspace({session,profileId,onOpenGreenCredit
       <div className="specialist-assistant-note"><span><Activity size={19}/></span><div><strong>خلاصه پایش دستیار متخصص</strong><p>این خلاصه، آزمایش‌ها و مشاهدات واقعی پرونده را کنار پیشنهادهای از قبل ثبت‌شده SARINA نمایش می‌دهد. دستیار در این نما توصیه تازه یا تشخیص قطعی تولید نمی‌کند؛ تصمیم و تأیید اقدام با متخصص است.</p></div>
      </div></div>}
     </details>
-    {profileId&&<SpecialistGreenCreditsPanel profileId={profileId}/>}
-   <div className="specialist-kpis">
+    <div className="specialist-kpis">
     <article className="specialist-kpi"><span><Sprout size={19}/></span><small>مزارع تحت نظارت فعال</small><strong>{supervisedFarms.length.toLocaleString("fa-IR")}</strong><em>فقط قراردادهای توافق‌شده</em></article>
     <article className="specialist-kpi"><span className="sand"><CalendarDays size={19}/></span><small>اقدامات برنامه‌ریزی‌شده این هفته</small><strong>{summary.due.length.toLocaleString("fa-IR")}</strong><em>از برنامه‌های بهبود موجود</em></article>
     <article className="specialist-kpi"><span className="rose"><AlertCircle size={19}/></span><small>اقدامات عقب‌افتاده</small><strong>{summary.overdue.length.toLocaleString("fa-IR")}</strong><em>نیازمند پیگیری</em></article>
@@ -257,8 +257,7 @@ function SpecialistFarmCaseSummary({farmId,onActionSaved}:{farmId:string;onActio
 }
 
 
-type AssignedCaseOption={requestId:string;consultationId:string;subject:string;priority:string};function SpecialistActionComposer({farmId,onSaved}:{farmId:string;onSaved:()=>void}){ const [options,setOptions]=useState<AssignedCaseOption[]>([]);
- const [userId,setUserId]=useState("");
+type AssignedCaseOption={requestId:string;consultationId:string;subject:string;priority:string};function SpecialistActionComposer({farmId,onSaved}:{farmId:string;onSaved:()=>void}){ const [options,setOptions]=useState<AssignedCaseOption[]>([]); const [userId,setUserId]=useState("");
  const [profileId,setProfileId]=useState("");
  const [requestId,setRequestId]=useState("");
  const [title,setTitle]=useState("");
