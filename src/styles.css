@@ -2086,3 +2086,31 @@ button.green-credit-ribbon:active{background:#eaf4e7}
 .specialist-map-canvas-empty strong{font-size:16px;font-weight:800;color:#31543a}
 .specialist-map-canvas-empty span{max-width:440px;font-size:13px;line-height:1.9;color:#617565}
 .specialist-map-empty-mark{width:58px;height:58px;display:grid;place-items:center;border-radius:18px;background:#e3eee1;color:#477b51;box-shadow:0 5px 18px rgba(55,91,60,.08)}
+
+
+/* Auth mobile recovery: let the document, not a nested grid, own vertical scrolling. */
+@media(max-width:680px){
+  .welcome-shell{
+    display:block;
+    height:auto;
+    min-height:100vh;
+    min-height:100svh;
+    min-height:100dvh;
+    overflow:visible;
+  }
+  .welcome-side{
+    display:block;
+    height:auto;
+    min-height:0;
+    padding:25px 18px max(32px, env(safe-area-inset-bottom));
+  }
+  .welcome-card{
+    width:min(430px,100%);
+    margin:0 auto 12px;
+  }
+  .welcome-footer{
+    position:static;
+    margin:18px 0 0;
+    padding-bottom:env(safe-area-inset-bottom);
+  }
+}
