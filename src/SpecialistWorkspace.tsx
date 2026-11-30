@@ -80,7 +80,9 @@ export default function SpecialistWorkspace({session,profileId,onOpenGreenCredit
    }
   }
   if(assignmentResult.error)setNotice("فهرست پرونده‌های ارجاع‌شده در دسترس نیست: "+assignmentResult.error.message);
-  setFarms(supervised.filter((farm,index,array)=>array.findIndex(item=>item.farm_id===farm.farm_id)===index));
+  const uniqueFarms=supervised.filter((farm,index,array)=>array.findIndex(item=>item.farm_id===farm.farm_id)===index);
+  setFarms(uniqueFarms);
+  setSelectedFarm(current=>uniqueFarms.some(farm=>farm.farm_id===current)?current:(uniqueFarms[0]?.farm_id||""));
   if(measurementResult.error){setMeasurements([]);setNotice(old=>old||"اطلاعات نمودار بهره‌وری در دسترس نیست: "+measurementResult.error.message);}
   else setMeasurements((measurementResult.data??[]) as Measurement[]);
   if(actionResult.error){setActions([]);setNotice(old=>old||"برنامه اقدامات بارگذاری نشد: "+actionResult.error.message);}
