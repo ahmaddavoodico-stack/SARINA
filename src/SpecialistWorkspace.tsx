@@ -194,7 +194,6 @@ export default function SpecialistWorkspace({session,profileId,onOpenGreenCredit
     <article className="specialist-kpi"><span className="rose"><AlertCircle size={19}/></span><small>اقدامات عقب‌افتاده</small><strong>{summary.overdue.length.toLocaleString("fa-IR")}</strong><em>نیازمند پیگیری</em></article>
     <article className="specialist-kpi"><span className="blue"><Activity size={19}/></span><small>مزارع نیازمند ثبت مشاهده</small><strong>{summary.stale.length.toLocaleString("fa-IR")}</strong><em>بدون مشاهده جدید در ۱۴ روز اخیر</em></article>
    </div>
-    <GreenCreditRibbon variant="specialist" profileId={profileId} onOpenDetails={onOpenGreenCredits}/>
 
   </>}
  </section>;
