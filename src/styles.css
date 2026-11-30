@@ -2129,3 +2129,27 @@ button.green-credit-ribbon:active{background:#eaf4e7}
 .expert-file-selected{display:flex;align-items:center;justify-content:space-between;gap:10px;min-width:0;max-width:100%;overflow-wrap:anywhere;box-sizing:border-box;}
 .expert-file-selected span{min-width:0;overflow-wrap:anywhere;}
 @media(max-width:680px){.expert-file-native-input{font-size:11px;padding:8px}.expert-file-native-input::file-selector-button{max-width:100%;white-space:normal;margin-bottom:4px}}
+
+
+/* Specialist scroll fix: body is globally overflow-hidden for the farmer app,
+   so the specialist workspace must own its scroll container. */
+.expert-shell{
+  height:100vh;
+  height:100svh;
+  height:100dvh;
+  min-height:0;
+  overflow-x:hidden;
+  overflow-y:auto;
+  overscroll-behavior-y:contain;
+  -webkit-overflow-scrolling:touch;
+  touch-action:pan-y;
+}
+.expert-main{
+  height:auto;
+  min-height:100%;
+  overflow:visible;
+}
+.expert-content{
+  min-height:0;
+  overflow:visible;
+}
