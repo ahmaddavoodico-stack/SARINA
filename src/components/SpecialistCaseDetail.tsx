@@ -13,7 +13,7 @@ type TestRow={id:string;sampled_at:string;laboratory_name:string|null;ph:number|
 type Props={requestId:string;userId:string;verified:boolean;assignmentStatus:AssignmentStatus;messages:CaseMessage[]};
 const db=supabase as any;
 const faDate=(value:string|null|undefined)=>value?new Date(value).toLocaleString("fa-IR",{dateStyle:"medium",timeStyle:"short"}):"—";
-const statusLabel=(value:string)=>({submitted:"ثبت‌شده",assigned:"ارجاع‌شده",in_progress:"در حال بررسی",waiting_user:"منتظر پاسخ کشاورز",waiting_farmer:"منتظر پاسخ کشاورز",waiting_expert:"منتظر پاسخ متخصص",resolved:"حل‌شده",closed:"بسته‌شده",received:"دریافت‌شده",initial_review:"بررسی اولیه",needs_information:"نیازمند اطلاعات تکمیلی",awaiting_expert:"در انتظار نظر متخصص",expert_reviewed:"بررسی متخصص انجام شد"} as Record<string,string>)[value]||value||"ثبت نشده";
+const statusLabel=(value:string)=>({submitted:"ثبت‌شده",assigned:"ارجاع‌شده",in_progress:"در حال بررسی",waiting_user:"منتظر پاسخ کشاورز",waiting_farmer:"منتظر پاسخ کشاورز",waiting_expert:"منتظر پاسخ متخصص",resolved:"حل‌شده",closed:"بسته‌شده",received:"دریافت‌شده",initial_review:"بررسی اولیه",needs_information:"نیازمند اطلاعات تکمیلی",awaiting_expert:"در انتظار نظر متخصص",expert_reviewed:"بررسی متخصص انجام شد",unread:"خوانده‌نشده",seen:"دیده‌شده",actioned:"در حال پیگیری",dismissed:"بایگانی‌شده"} as Record<string,string>)[value]||value||"ثبت نشده";
 const contextEntries=(value:unknown,prefix=""):Array<{key:string;value:string}>=>{
  if(value===null||value===undefined)return [];
  if(typeof value!=="object"||Array.isArray(value))return [{key:prefix||"مقدار",value:Array.isArray(value)?value.map(String).join("، "):String(value)}];
