@@ -1,5 +1,5 @@
 import {useCallback,useEffect,useMemo,useState} from "react";
-import {Activity,AlertCircle,CalendarDays,CheckCircle2,ClipboardList,Clock3,Leaf,RefreshCw,Sprout,TrendingUp} from "lucide-react";
+import {Activity,AlertCircle,CalendarDays,CheckCircle2,ChevronLeft,ChevronRight,ClipboardList,Clock3,RefreshCw,Sprout,TrendingUp} from "lucide-react";
 import type {Session} from "@supabase/supabase-js";
 import {supabase} from "./lib/supabase";
 import GreenCreditRibbon from "./components/GreenCreditRibbon";
