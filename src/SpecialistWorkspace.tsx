@@ -219,7 +219,7 @@ function SpecialistFarmCaseSummary({farmId,onActionSaved}:{farmId:string;onActio
  const date=(v:string)=>v?faDate(v):"تاریخ ثبت نشده";
  return <section className="specialist-case-summary" dir="rtl">
   <div className="specialist-panel-head"><div><span className="eyebrow">پرونده و تحلیل کمکی</span><h2>خلاصه وضعیت مزرعه</h2></div><span className="specialist-panel-icon"><ClipboardList size={18}/></span></div>
-  {loading?<div className="specialist-chart-empty">در حال گردآوری اطلاعات پرونده…</div>:<>
+  {!farmId?<div className="specialist-chart-empty"><ClipboardList size={25}/><strong>هنوز کشاورزی را انتخاب نکرده‌اید</strong><span>پس از انتخاب کشاورز، خلاصه پرونده، آزمایش‌ها، مشاهدات و پیشنهادهای دستیار در این بخش نمایش داده می‌شود.</span></div>:loading?<div className="specialist-chart-empty">در حال گردآوری اطلاعات پرونده…</div>:<>
    {error&&<p className="specialist-case-source-note">{error}</p>}
    <div className="specialist-case-facts">
     <article><b>آخرین آزمایش خاک</b>{data.soil?<><strong>{date(data.soil.sampled_at)}</strong><span>بافت: {value(data.soil.soil_texture)} · pH: {value(data.soil.ph)}</span><span>EC: {value(data.soil.ec_ds_m,"dS/m")} · ماده آلی: {value(data.soil.organic_matter_pct,"%")}</span><span>آهک: {value(data.soil.calcium_carbonate_pct,"%")}</span></>:<span>هنوز آزمایش خاکی ثبت نشده است.</span>}</article>
