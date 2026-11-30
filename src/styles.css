@@ -2154,3 +2154,23 @@ button.green-credit-ribbon:active{background:#eaf4e7}
   flex:0 0 auto;
   overflow:visible;
 }
+
+
+/* Unified specialist isometric farm workspace */
+.specialist-map-switcher{display:grid;gap:12px;margin:18px 0 12px;padding:14px;border:1px solid #e3ebe3;border-radius:18px;background:linear-gradient(145deg,#fbfdfb,#f3f8f2)}
+.specialist-map-switcher-tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.specialist-map-switcher-tabs button{display:flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:9px 12px;border:1px solid #dce6dc;border-radius:12px;background:#fff;color:#405347;font:inherit;font-weight:700;cursor:pointer}
+.specialist-map-switcher-tabs button.active{border-color:#4c9363;background:#e8f4e9;color:#205d37;box-shadow:inset 0 0 0 1px #4c9363}
+.specialist-map-switcher-tabs button span{display:inline-flex;align-items:center;justify-content:center;min-width:22px;height:22px;padding:0 6px;border-radius:20px;background:#edf2ed;font-size:12px}
+.specialist-map-farm-pager{display:grid;grid-template-columns:42px minmax(0,1fr) 42px;align-items:center;gap:10px}
+.specialist-map-farm-pager>button{display:grid;place-items:center;width:42px;height:42px;border:1px solid #dce6dc;border-radius:13px;background:#fff;color:#315d42;cursor:pointer}
+.specialist-map-farm-pager>button:disabled{opacity:.35;cursor:not-allowed}
+.specialist-map-farm-pager>div{display:grid;gap:3px;min-width:0;text-align:center}
+.specialist-map-farm-pager strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#234b32;font-size:15px}
+.specialist-map-farm-pager small{color:#718078;font-size:12px}
+.specialist-map-more-details{margin-top:16px;border:1px solid #e5ebe5;border-radius:16px;background:#fff;overflow:hidden}
+.specialist-map-more-details>summary{padding:15px 16px;color:#315d42;font-weight:700;cursor:pointer;list-style-position:inside}
+.specialist-map-more-details[open]>summary{border-bottom:1px solid #e8eee8;background:#f8fbf8}
+.specialist-map-more-details .specialist-detail-grid,.specialist-map-weekly-details{padding:12px}
+.specialist-map-weekly-details{display:grid;gap:12px}
+@media(max-width:520px){.specialist-map-switcher{padding:10px;margin-top:12px}.specialist-map-switcher-tabs button{font-size:12px;padding:8px 5px;gap:5px}.specialist-map-farm-pager strong{font-size:14px}}
