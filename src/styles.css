@@ -2174,3 +2174,7 @@ button.green-credit-ribbon:active{background:#eaf4e7}
 .specialist-map-more-details .specialist-detail-grid,.specialist-map-weekly-details{padding:12px}
 .specialist-map-weekly-details{display:grid;gap:12px}
 @media(max-width:520px){.specialist-map-switcher{padding:10px;margin-top:12px}.specialist-map-switcher-tabs button{font-size:12px;padding:8px 5px;gap:5px}.specialist-map-farm-pager strong{font-size:14px}}
+
+
+/* Specialist farm-level urgent case counter */
+.specialist-map-switcher-tabs .specialist-urgent-count{display:inline-flex;align-items:center;justify-content:center;min-width:20px;height:20px;margin-inline-start:6px;padding:0 6px;border-radius:999px;background:#c62828;color:#fff;font-size:11px;font-weight:800;line-height:1;box-shadow:0 0 0 2px #fff;}
