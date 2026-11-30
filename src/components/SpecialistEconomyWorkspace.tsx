@@ -1,11 +1,9 @@
-import {useEffect,useMemo,useState} from "react";
+import {useEffect,useState} from "react";
 import type {FormEvent} from "react";
-import {RefreshCw,Wallet,PlusCircle} from "lucide-react";
 import {supabase} from "../lib/supabase";
 const db=supabase as any;
 type Pricing={currency_code:string;workspace_monthly_fee:number;included_monthly_credits:number;credit_unit_price:number;ai_price_per_1k_tokens:number;reward_multiplier:number;grace_period_days:number;overage_enabled:boolean;billing_enabled:boolean;reward_review_required:boolean};
 type Rule={id:string;product_id:string;credit_units:number;minimum_measurements:number;requires_expert_review:boolean;is_active:boolean;valid_from:string;valid_until:string|null;rule_notes:string|null};
-const money=(v:number,c:string)=>new Intl.NumberFormat("en-US",{maximumFractionDigits:2}).format(v)+" "+c;
 export function SpecialistGreenCreditsPanel({profileId}:{profileId:string}){
  const [balance,setBalance]=useState(0);
  const [monthlyCredits,setMonthlyCredits]=useState(0);
