@@ -43,7 +43,7 @@ function Section({title,icon:Icon,children}:{title:string;icon:any;children:stri
 }
 export default function PartnershipPactPanel({requestId,canCreateOffer=false}:{requestId:string;canCreateOffer?:boolean}){
  const [pacts,setPacts]=useState<Pact[]>([]),[loading,setLoading]=useState(true),[error,setError]=useState("");
- const [offer,setOffer]=useState<OfferForm>(initialOffer),[saving,setSaving]=useState(false),[notice,setNotice]=useState("");
+ const [offer,setOffer]=useState<OfferForm>(initialOffer),[saving,setSaving]=useState(false),[notice,setNotice]=useState(""),[reviewing,setReviewing]=useState(false);
  async function load(){
   if(!supabase){setLoading(false);return;}
   setLoading(true);setError("");
@@ -59,6 +59,7 @@ export default function PartnershipPactPanel({requestId,canCreateOffer=false}:{r
  async function submitOffer(e:React.FormEvent){
   e.preventDefault();
   if(!supabase||!canCreateOffer||saving)return;
+  if(!reviewing){setReviewing(true);return;}
   setSaving(true);setNotice("");
   const payload={
    ...offer,
@@ -76,7 +77,7 @@ export default function PartnershipPactPanel({requestId,canCreateOffer=false}:{r
    return;
   }
   setNotice("پیشنهاد همکاری ثبت و برای بررسی کشاورز ارسال شد. هنوز هیچ تعهد یا پرداختی ایجاد نشده است.");
-  setOffer(initialOffer);
+  setOffer(initialOffer);setReviewing(false);
   await load();
  }
  if(loading)return <section className="expert-panel" dir="rtl"><div className="specialist-workflow-kicker">پیمان همکاری</div><p>در حال بررسی توافق‌های مرتبط با این پرونده...</p></section>;
@@ -88,6 +89,7 @@ export default function PartnershipPactPanel({requestId,canCreateOffer=false}:{r
   <small style={{color:"#657665"}}>درخواست مطالعه به‌تنهایی قرارداد یا تعهد مالی ایجاد نمی‌کند.</small>
   {canCreateOffer&&<form onSubmit={submitOffer} style={{marginTop:16,borderTop:"1px solid #dce9dc",paddingTop:14,display:"grid",gap:11}}>
    <div><h4 style={{margin:"0 0 4px",color:"#28623a"}}>ساخت پیشنهاد همکاری</h4><p style={{margin:0,fontSize:13,lineHeight:1.8,color:"#657665"}}>پیشنهاد را با جزئیات روشن تکمیل و پیش از ارسال مرور کنید. کشاورز جداگانه تصمیم می‌گیرد و هیچ پذیرش خودکاری انجام نمی‌شود.</p></div>
+   {!reviewing?<>
    <label style={{display:"grid",gap:5}}>عنوان همکاری<input value={offer.title} onChange={e=>change("title",e.target.value)} minLength={3} maxLength={180} required /></label>
    <label style={{display:"grid",gap:5}}>شرح کوتاه<textarea value={offer.description} onChange={e=>change("description",e.target.value)} rows={2} maxLength={3000} placeholder="خلاصه دامنه این همکاری..." /></label>
    <label style={{display:"grid",gap:5}}>۱. هدف مشترک<textarea value={offer.shared_goal} onChange={e=>change("shared_goal",e.target.value)} rows={2} required placeholder="قرار است با این همکاری به چه هدفی برسیم؟" /></label>
@@ -106,8 +108,19 @@ export default function PartnershipPactPanel({requestId,canCreateOffer=false}:{r
    <label style={{display:"grid",gap:5}}>۵. شرایط پرداخت<textarea value={offer.payment_terms} onChange={e=>change("payment_terms",e.target.value)} rows={2} required placeholder="زمان و روش پرداخت، پیش‌پرداخت یا پرداخت مرحله‌ای..." /></label>
    <label style={{display:"grid",gap:5}}>۶. نتیجه و معیار ارزیابی<textarea value={offer.results} onChange={e=>change("results",e.target.value)} rows={2} required placeholder="چه خروجی‌هایی تحویل می‌شود و چگونه ارزیابی می‌شوند؟" /></label>
    <label style={{display:"grid",gap:5}}>محدودیت‌ها و عوامل خارج از کنترل<textarea value={offer.limitations} onChange={e=>change("limitations",e.target.value)} rows={2} required placeholder="وابستگی به آب‌وهوا، کیفیت آب، اجرای عملیات و سایر عوامل..." /></label>
-   {notice&&<p role="status" style={{margin:0,lineHeight:1.8,color:notice.startsWith("پیشنهاد همکاری ثبت")?"#28623a":"#9b4a31"}}>{notice}</p>}
-   <button type="submit" className="expert-primary" disabled={saving}>{saving?"در حال ثبت پیشنهاد...":<><Send size={15}/> مرور و ارسال پیشنهاد به کشاورز</>}</button>
+   
+  </>:<div style={{display:"grid",gap:9,border:"1px solid #cfe0cf",borderRadius:12,padding:12,background:"#fff"}}>
+   <h4 style={{margin:0,color:"#28623a"}}>بازبینی نهایی پیشنهاد پیش از ارسال</h4>
+   <b>{offer.title}</b>
+   <p style={{margin:0,lineHeight:1.8}}>{offer.description||"بدون شرح کوتاه"}</p>
+   <div style={{display:"grid",gap:7}}>{[
+    ["هدف مشترک",offer.shared_goal],["مسئولیت متخصص",offer.expert_responsibilities],["مسئولیت کشاورز",offer.farmer_responsibilities],["برنامه زمانی",offer.schedule],["شرایط پرداخت",offer.payment_terms],["نتیجه و معیار ارزیابی",offer.results],["محدودیت‌ها",offer.limitations]
+   ].map(([label,value])=><div key={label} style={{paddingBottom:7,borderBottom:"1px solid #edf1ed"}}><b>{label}</b><p style={{margin:"3px 0 0",lineHeight:1.8,whiteSpace:"pre-wrap"}}>{value}</p></div>)}</div>
+   <div><b>هزینه:</b> {money(offer.base_amount,offer.currency_code)} · <b>مدت:</b> {offer.start_at} تا {offer.end_at}</div>
+   <button type="button" className="expert-small-button" onClick={()=>setReviewing(false)}>بازگشت به ویرایش</button>
+  </div>}
+  {notice&&<p role="status" style={{margin:0,lineHeight:1.8,color:notice.startsWith("پیشنهاد همکاری ثبت")?"#28623a":"#9b4a31"}}>{notice}</p>}
+   <button type="submit" className="expert-primary" disabled={saving}>{saving?"در حال ثبت پیشنهاد...":<><Send size={15}/> {reviewing?"تأیید نهایی و ارسال پیشنهاد":"بازبینی نهایی پیشنهاد"}</>}</button>
    <small style={{color:"#657665",lineHeight:1.8}}>کارمزد پلتفرم در این مرحله صفر است. ثبت پیشنهاد به‌تنهایی قرارداد پذیرفته‌شده، فاکتور یا پرداخت ایجاد نمی‌کند.</small>
   </form>}
  </section>;
