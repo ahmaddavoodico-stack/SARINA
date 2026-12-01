@@ -2519,3 +2519,45 @@ button.green-credit-ribbon:active{background:#eaf4e7}
 .specialist-store-fit-fields>p{margin:0;color:#647766;font-size:11px;line-height:1.8}
 .specialist-store-fit-fields>small{color:#7a887a;font-size:10px;line-height:1.7}
 @media(max-width:600px){.marketplace-farm-fit-note{padding:11px}.specialist-store-fit-fields{padding:10px}}
+
+
+/* Phase 2 farmer-to-market workspace */
+.farmer-produce-market{display:grid;gap:16px;min-width:0}
+.farmer-produce-head{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;flex-wrap:wrap}
+.farmer-produce-head h2{display:flex;align-items:center;gap:9px;margin:5px 0;color:#244c35}
+.farmer-produce-head p{margin:5px 0 0;color:var(--muted,#68796d);line-height:1.8}
+.farmer-produce-head>button,.farmer-produce-form-actions>button,.farmer-produce-outreach-form button,.farmer-produce-outreach button,.farmer-produce-actions>button,.farmer-produce-subsection>button{display:inline-flex;align-items:center;justify-content:center;gap:7px;border:1px solid #d6e4d8;background:#fff;color:#315b3d;border-radius:11px;padding:10px 13px;font:inherit;font-weight:650;cursor:pointer}
+.farmer-produce-guard{display:flex;gap:9px;align-items:flex-start;padding:12px 14px;border:1px solid #dce9dc;border-radius:13px;background:#f4faf3;color:#385a40;line-height:1.8;font-size:13px}
+.farmer-produce-toolbar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.farmer-produce-toolbar>div{display:grid;gap:3px}.farmer-produce-toolbar small,.farmer-produce-muted{color:var(--muted,#718071);font-size:12px}
+.farmer-produce-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;padding:17px;border:1px solid #dce7dc;border-radius:16px;background:#fbfdfb}
+.farmer-produce-form h3{grid-column:1/-1;margin:0;color:#2e573b}
+.farmer-produce-form label,.farmer-produce-outreach-form label,.farmer-produce-outreach label{display:grid;gap:6px;color:#415648;font-size:13px;font-weight:650;min-width:0}
+.farmer-produce-form input,.farmer-produce-form select,.farmer-produce-form textarea,.farmer-produce-outreach-form input,.farmer-produce-outreach-form select,.farmer-produce-outreach-form textarea,.farmer-produce-outreach textarea{width:100%;min-width:0;box-sizing:border-box;border:1px solid #d9e3da;border-radius:10px;background:#fff;padding:10px 11px;color:#243b2c;font:inherit;font-weight:400}
+.farmer-produce-form textarea,.farmer-produce-outreach-form textarea,.farmer-produce-outreach textarea{resize:vertical;line-height:1.7}
+.farmer-produce-two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.farmer-produce-form-actions{grid-column:1/-1;display:flex;gap:8px;flex-wrap:wrap}
+.farmer-produce-offer-list{display:grid;gap:8px}
+.farmer-produce-offer{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;padding:12px 14px;border:1px solid #e0e8e1;border-radius:13px;background:#fff;color:#314638;text-align:right;font:inherit;cursor:pointer}
+.farmer-produce-offer.active{border-color:#7da987;background:#f3faf3}
+.farmer-produce-offer>span:first-child{display:grid;gap:4px}.farmer-produce-offer small{font-size:12px;color:#738174}.farmer-produce-offer>span:last-child{font-size:12px;color:#55725b}
+.farmer-produce-detail{display:grid;gap:15px;padding:17px;border:1px solid #dce8dd;border-radius:17px;background:#fff}
+.farmer-produce-detail-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}.farmer-produce-detail-head h3{margin:4px 0}.farmer-produce-detail-head p{margin:0;color:#6b7b6e}
+.farmer-produce-status{padding:6px 9px;border-radius:20px;background:#f0f6ef;color:#46664b;font-size:12px;white-space:nowrap}
+.farmer-produce-facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.farmer-produce-facts span{padding:10px;border-radius:10px;background:#f7faf7;color:#5e7062;font-size:12px;line-height:1.7}
+.farmer-produce-facts b{color:#2f4d36}
+.farmer-produce-actions{display:flex;gap:8px;flex-wrap:wrap}
+.farmer-produce-subsection{display:grid;gap:10px;padding-top:13px;border-top:1px solid #e7eee7}
+.farmer-produce-subsection h4{display:flex;align-items:center;gap:7px;margin:0;color:#31583c}
+.farmer-produce-subsection>p{margin:0;color:#6c7b6e;font-size:13px;line-height:1.8}
+.farmer-produce-buyer{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px;border:1px solid #e2eae2;border-radius:12px;background:#fbfdfb}
+.farmer-produce-buyer>div{display:grid;gap:4px}.farmer-produce-buyer small{color:#6e7c70;font-size:12px;line-height:1.6}
+.farmer-produce-buyer button{display:inline-flex;align-items:center;gap:6px;border:0;border-radius:10px;padding:9px 11px;background:#2f7045;color:#fff;font:inherit;font-size:12px;white-space:nowrap;cursor:pointer}
+.farmer-produce-consent{display:flex;align-items:flex-start;gap:8px;color:#415a46;font-size:13px;line-height:1.8}.farmer-produce-consent input{margin-top:5px}
+.farmer-produce-draft,.farmer-produce-outreach{display:grid;gap:7px;padding:12px;border:1px solid #e1e9e1;border-radius:12px;background:#fbfdfb}
+.farmer-produce-draft small,.farmer-produce-outreach small{color:#6e7b70;font-size:12px}.farmer-produce-draft p,.farmer-produce-outreach p{margin:0;line-height:1.8;font-size:13px}
+.farmer-produce-outreach-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding:13px;border:1px solid #e1e9e1;border-radius:13px;background:#fbfdfb}
+.farmer-produce-outreach-form label:nth-last-of-type(1){grid-column:1/-1}
+.farmer-produce-outreach blockquote{margin:0;padding:10px;border-right:3px solid #8eae91;background:#f4f8f3;border-radius:8px;line-height:1.8;font-size:13px}
+@media(max-width:640px){.farmer-produce-form,.farmer-produce-outreach-form{grid-template-columns:1fr;padding:13px}.farmer-produce-form h3,.farmer-produce-form-actions,.farmer-produce-outreach-form label:nth-last-of-type(1){grid-column:1}.farmer-produce-facts{grid-template-columns:1fr}.farmer-produce-buyer{align-items:flex-start;flex-direction:column}.farmer-produce-buyer button{width:100%}.farmer-produce-offer{align-items:flex-start;flex-direction:column}.farmer-produce-detail{padding:13px}}
