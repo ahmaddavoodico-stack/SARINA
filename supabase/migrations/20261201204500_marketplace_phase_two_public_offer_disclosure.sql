@@ -1,5 +1,6 @@
 -- Restrict the buyer-facing produce projection to farmer-approved disclosure fields.
-create or replace view public.marketplace_produce_offers_public
+drop view if exists public.marketplace_produce_offers_public;
+create view public.marketplace_produce_offers_public
 with (security_invoker = true) as
 select
   o.id,
