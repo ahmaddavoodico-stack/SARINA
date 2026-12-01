@@ -1,5 +1,5 @@
 import {useEffect,useMemo,useState} from "react";
-import {Award,CheckCircle2,RefreshCw,Search,Send,ShieldCheck,UserRound} from "lucide-react";
+import {Award,RefreshCw,Search,Send,ShieldCheck,UserRound} from "lucide-react";
 import {supabase} from "../lib/supabase";
 const db=supabase as any;
 type Expert={id:string;user_id:string;public_name:string;verification_status:string;created_at:string};
