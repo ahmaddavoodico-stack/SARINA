@@ -32,7 +32,7 @@ const faDate=(value:string|null|undefined)=>value?new Date(value).toLocaleDateSt
 const priorityText=(value:string)=>({urgent:"فوری",high:"زیاد",normal:"عادی",low:"کم"} as Record<string,string>)[value]||value;
 const unitText=(value:string)=>value||"واحد ثبت نشده";
 
-export default function SpecialistWorkspace({session,profileId,sarinaUserId,embedded=false}:{session:Session;profileId?:string|null;sarinaUserId:string;onOpenGreenCredits?:()=>void;embedded?:boolean}){
+export default function SpecialistWorkspace({session,profileId,sarinaUserId,embedded=false,assignments=[],onOpenCase}:{session:Session;profileId?:string|null;sarinaUserId:string;onOpenGreenCredits?:()=>void;embedded?:boolean;assignments?:any[];onOpenCase?:(assignment:any)=>void}){
  const[farms,setFarms]=useState<SupervisedFarm[]>([]);
  const[urgentFarmIds,setUrgentFarmIds]=useState<string[]>([]);
  const[measurements,setMeasurements]=useState<Measurement[]>([]);
@@ -219,7 +219,7 @@ export default function SpecialistWorkspace({session,profileId,sarinaUserId,embe
       </article>
     </section>
     
-    {profileId&&<section id="specialist-weekly-plan" className="specialist-weekly-section"><div className="specialist-section-intro"><span className="eyebrow">برنامه‌ریزی و پیگیری</span><h2>برنامه هفتگی متخصص</h2><p>کارهای روزانه، پیگیری پرونده‌ها و برنامه حضور در همان برنامه هفتگی مدیریت می‌شوند.</p></div><ExpertWeeklyPlanner profileId={profileId} sarinaUserId={sarinaUserId} verified={true}/></section>}
+    {profileId&&<section id="specialist-weekly-plan" className="specialist-weekly-section"><ExpertWeeklyPlanner profileId={profileId} sarinaUserId={sarinaUserId} verified={true} assignments={assignments} onOpenCase={onOpenCase}/></section>}
     
 
   </>}
