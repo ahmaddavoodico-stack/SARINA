@@ -19,7 +19,7 @@ const sourceLabels:Record<string,string>={farmer_estimate:"برآورد کشاو
 
 function matchNeed(offer:Offer,cycle:Cycle,need:BuyerNeed){
  const crop=normalize(cycle.crop_label||"");const target=normalize(need.crop_name||"");
- if(!crop||!target||!(crop.includes(target)||target.includes(crop)))return 0;
+ if(!cycle||!crop||!target||!(crop.includes(target)||target.includes(crop)))return 0;
  let score=5;
  if(need.variety_label&&cycle.variety_label&&normalize(need.variety_label).includes(normalize(cycle.variety_label)))score+=3;
  if(need.needed_by&&offer.expected_ready_date){const diff=Math.abs(new Date(need.needed_by).getTime()-new Date(offer.expected_ready_date).getTime());if(diff<=45*86400000)score+=2;}
@@ -42,7 +42,7 @@ export default function FarmerProduceMarketWorkspace({userId}:{userId:string}){
   try{
    const [farmResult,cycleResult,sellerResult,categoryResult,buyerResult]=await Promise.all([
     db.from("farms").select("id,farm_name,total_area,area_unit").eq("owner_user_id",userId).eq("status","active").order("created_at",{ascending:false}),
-    db.from("crop_cycles").select("id,farm_id,crop_label,variety_label,expected_harvest_date,planted_area,area_unit,yield_quantity,yield_unit,tree_age_years,status").in("status",["active","planned"]).limit(300),
+    db.from("crop_cycles").select("id,farm_id,crop_label,variety_label,expected_harvest_date,planted_area,area_unit,yield_quantity,yield_unit,tree_age_years,status").limit(300),
     db.from("marketplace_sellers").select("id,display_name,verification_status,country_code,region,city").eq("owner_user_id",userId).eq("seller_type","farmer").eq("is_produce_market_profile",true).limit(1).maybeSingle(),
     db.from("marketplace_categories").select("id,name_fa,sort_order").eq("market_section","farmer_products").eq("is_active",true).order("sort_order"),
     db.from("marketplace_buyer_requirements_public").select("id,organization_id,buyer_label,buyer_type,country,region,city,crop_name,variety_label,target_quantity,unit_label,needed_by,quality_requirements,packaging_requirements,certifications,logistics_requirements,status").eq("status","open").order("created_at",{ascending:false}).limit(100)
@@ -83,7 +83,7 @@ export default function FarmerProduceMarketWorkspace({userId}:{userId:string}){
  async function saveOffer(e:React.FormEvent){
   e.preventDefault();if(!supabase)return;
   const cycle=cycles.find(c=>c.id===form.crop_cycle_id);const farm=farms.find(f=>f.id===form.farm_id);
-  if(!farm||!cycle||cycle.farm_id!==farm.id){setError("مزرعه و دوره کشت انتخاب‌شده با هم مطابقت ندارند.");return;}
+  if(!farm||!cycle||cycle.farm_id!==farm.id||!(cycle.status==="active"||cycle.status==="planned")){setError("مزرعه و دوره کشت انتخاب‌شده با هم مطابقت ندارند.");return;}
   if(!form.name.trim()||!categories.length){setError("نام محصول و دسته‌بندی فعال محصولات کشاورزی لازم است.");return;}
   setBusy(true);setError("");setNotice("");
   try{
@@ -205,12 +205,12 @@ export default function FarmerProduceMarketWorkspace({userId}:{userId:string}){
   <div className="farmer-produce-guard"><ShieldCheck size={18}/><span>اطلاعات تخمینی با برچسب برآورد نمایش داده می‌شود. انتشار کاتالوگ نیازمند تأیید کشاورز و تأیید فروشندگی است؛ تماس بیرونی فقط پس از رضایت صریح و تأیید متن انجام می‌شود.</span></div>
   {error&&<div className="marketplace-error" role="alert">{error}</div>}{notice&&<div className="marketplace-buyer-notice">{notice}</div>}
   {loading?<div className="marketplace-empty">در حال آماده‌سازی پرونده‌های محصول...</div>:<>
-   <div className="farmer-produce-toolbar"><div><strong>پرونده‌های عرضه من</strong><small>{offers.length.toLocaleString("fa-IR")} پرونده</small></div><button type="button" className="marketplace-action" onClick={beginNewOffer} disabled={!farms.length||!cycles.length||!categories.length}>ساخت کاتالوگ محصول</button></div>
+   <div className="farmer-produce-toolbar"><div><strong>پرونده‌های عرضه من</strong><small>{offers.length.toLocaleString("fa-IR")} پرونده</small></div><button type="button" className="marketplace-action" onClick={beginNewOffer} disabled={!farms.length||!eligibleCycles.length||!categories.length}>ساخت کاتالوگ محصول</button></div>
    {!seller&&<p className="farmer-produce-muted">با ساخت اولین پرونده، پروفایل فروشندگی کشاورز به‌صورت پیش‌نویس ایجاد می‌شود و تا تأیید آن، کاتالوگ عمومی نخواهد شد.</p>}
    {formOpen&&<form className="farmer-produce-form" onSubmit={saveOffer}>
     <h3>ساخت پرونده محصول از اطلاعات مزرعه</h3>
     <label>مزرعه<select required value={form.farm_id} onChange={e=>{const farmId=e.target.value;setForm(old=>({...old,farm_id:farmId,crop_cycle_id:""}));}}><option value="">انتخاب مزرعه</option>{farms.map(f=><option key={f.id} value={f.id}>{f.farm_name}</option>)}</select></label>
-    <label>کشت / دوره تولید<select required value={form.crop_cycle_id} onChange={e=>{const c=cycles.find(x=>x.id===e.target.value);setForm(old=>({...old,crop_cycle_id:e.target.value,name:old.name||(c?.crop_label?c.crop_label+(c.variety_label?" · "+c.variety_label:""):""),expected_quantity:old.expected_quantity||(c?.yield_quantity?String(c.yield_quantity):""),unit_label:c?.yield_unit||old.unit_label,expected_ready_date:old.expected_ready_date||c?.expected_harvest_date||"",quantity_source:c?.yield_quantity?"harvest_history":old.quantity_source}));}}><option value="">انتخاب کشت ثبت‌شده</option>{cycles.filter(c=>c.farm_id===form.farm_id).map(c=><option key={c.id} value={c.id}>{c.crop_label||"کشت ثبت‌شده"}{c.variety_label?" · "+c.variety_label:""}</option>)}</select></label>
+    <label>کشت / دوره تولید<select required value={form.crop_cycle_id} onChange={e=>{const c=cycles.find(x=>x.id===e.target.value);setForm(old=>({...old,crop_cycle_id:e.target.value,name:old.name||(c?.crop_label?c.crop_label+(c.variety_label?" · "+c.variety_label:""):""),expected_quantity:old.expected_quantity||(c?.yield_quantity?String(c.yield_quantity):""),unit_label:c?.yield_unit||old.unit_label,expected_ready_date:old.expected_ready_date||c?.expected_harvest_date||"",quantity_source:c?.yield_quantity?"harvest_history":old.quantity_source}));}}><option value="">انتخاب کشت ثبت‌شده</option>{eligibleCycles.filter(c=>c.farm_id===form.farm_id).map(c=><option key={c.id} value={c.id}>{c.crop_label||"کشت ثبت‌شده"}{c.variety_label?" · "+c.variety_label:""}</option>)}</select></label>
     <label>دسته محصول<select required value={form.category_id} onChange={e=>setForm({...form,category_id:e.target.value})}><option value="">انتخاب دسته</option>{categories.map((c:any)=><option key={c.id} value={c.id}>{c.name_fa}</option>)}</select></label>
     <label>عنوان قابل نمایش محصول<input required minLength={2} maxLength={160} value={form.name} onChange={e=>setForm({...form,name:e.target.value})} placeholder="مثلاً خرمای برحی"/></label>
     <label>معرفی کوتاه<textarea rows={3} maxLength={2000} value={form.description} onChange={e=>setForm({...form,description:e.target.value})} placeholder="ویژگی‌های محصول و روش تولید، فقط بر اساس اطلاعات قابل بیان"/></label>
@@ -225,7 +225,7 @@ export default function FarmerProduceMarketWorkspace({userId}:{userId:string}){
     <label>نشانی تصویر محصول (اختیاری)<input type="url" value={form.image_url} onChange={e=>setForm({...form,image_url:e.target.value})} placeholder="https://..."/></label>
     <div className="farmer-produce-form-actions"><button type="submit" className="marketplace-action" disabled={busy}>{busy?"در حال ذخیره...":"ذخیره پیش‌نویس پرونده"}</button><button type="button" onClick={()=>setFormOpen(false)}>انصراف</button></div>
    </form>}
-   {farms.length>0&&cycles.length===0&&<div className="farmer-produce-muted">برای ساخت کاتالوگ خودکار، ابتدا یک دوره کشت فعال یا برنامه‌ریزی‌شده در پرونده مزرعه ثبت کنید. اطلاعات رقم، سطح زیرکشت، سن درخت و سابقه عملکرد در صورت وجود از همان پرونده خوانده می‌شود و دوباره از شما پرسیده نخواهد شد.</div>}
+   {farms.length>0&&eligibleCycles.length===0&&<div className="farmer-produce-muted">برای ساخت کاتالوگ خودکار، ابتدا یک دوره کشت فعال یا برنامه‌ریزی‌شده در پرونده مزرعه ثبت کنید. اطلاعات رقم، سطح زیرکشت، سن درخت و سابقه عملکرد در صورت وجود از همان پرونده خوانده می‌شود و دوباره از شما پرسیده نخواهد شد.</div>}
    <div className="farmer-produce-offer-list">{offers.map(o=>{const cycle=cycleById[o.crop_cycle_id];const selected=o.id===activeOffer?.id;return <button type="button" key={o.id} className={selected?"farmer-produce-offer active":"farmer-produce-offer"} onClick={()=>setSelectedOfferId(o.id)}><span><b>{o.product?.name||cycle?.crop_label||"محصول کشاورزی"}</b><small>{cycle?.variety_label||cycle?.crop_label||"دوره تولید"} · {offerStatusLabels[o.offer_status]||o.offer_status}</small></span><span>{availabilityLabels[o.availability_state]||o.availability_state}</span></button>;})}{offers.length===0&&!formOpen&&<div className="marketplace-empty"><Package size={28}/><strong>هنوز پرونده محصولی نساخته‌اید</strong><p>با انتخاب یک کشت ثبت‌شده، کاتالوگ اولیه به‌صورت خودکار آماده می‌شود.</p></div>}</div>
    {activeOffer&&<div className="farmer-produce-detail">
     <div className="farmer-produce-detail-head"><div><span className="eyebrow">پرونده محصول</span><h3>{activeOffer.product?.name||"محصول کشاورزی"}</h3><p>{cycleById[activeOffer.crop_cycle_id]?.crop_label||"کشت ثبت‌شده"} · {cycleById[activeOffer.crop_cycle_id]?.variety_label||"رقم ثبت نشده"}</p></div><span className="farmer-produce-status">{offerStatusLabels[activeOffer.offer_status]||activeOffer.offer_status}</span></div>
