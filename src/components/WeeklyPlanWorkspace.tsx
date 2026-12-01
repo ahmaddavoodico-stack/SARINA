@@ -71,7 +71,7 @@ export default function WeeklyPlanWorkspace({session}:{session:Session}){
  }
  useEffect(()=>{void load(farmId,weekStart);},[session.user.id,farmId,weekStart]);
  const changeWeek=(direction:number)=>{const next=addDays(weekStart,direction*7);const nextStart=dateKey(next),nextEnd=dateKey(addDays(next,6));setWeekStart(next);setDueDate(old=>old>=nextStart&&old<=nextEnd?old:nextStart);};
- const openSettings=()=>{if(dateKey(weekStart)<=currentWeekKey)setWeekStart(addDays(saturdayOf(new Date()),7));setActiveTab("settings");};
+ const openSettings=()=>{if(dateKey(weekStart)<=currentWeekKey){const next=addDays(saturdayOf(new Date()),7);setWeekStart(next);setDueDate(dateKey(next));}setActiveTab("settings");};
  async function addTask(e:FormEvent){
   e.preventDefault();if(!planId||!taskTitle.trim())return;
   setSaving(true);setError("");setNotice("");
