@@ -1,5 +1,5 @@
 import {useCallback,useEffect,useMemo,useState} from "react";
-import {Award,FileText,Lightbulb,Loader2,RefreshCw,ShieldCheck,Send,Save,ChevronDown,CheckCircle2,Activity} from "lucide-react";
+import {Award,FileText,Lightbulb,Loader2,RefreshCw,Send,Save,ChevronDown,CheckCircle2,Activity} from "lucide-react";
 import {supabase} from "../lib/supabase";
 const db=supabase as any;
 type Point={metric_code:string;label_fa:string|null;label_en:string|null;metric_value:number|string;unit_code:string;observed_at:string};
