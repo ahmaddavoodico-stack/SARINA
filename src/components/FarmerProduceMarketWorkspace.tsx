@@ -84,10 +84,10 @@ export default function FarmerProduceMarketWorkspace({userId}:{userId:string}){
   (async()=>{
    const [documents,media]=await Promise.all([
     db.from("farm_documents").select("id,file_name,storage_path,mime_type,file_size_bytes,created_at").eq("farm_id",activeOffer.farm_id).eq("document_type","farm_photo").order("created_at",{ascending:false}).limit(40),
-    db.from("marketplace_offer_media").select("id,farm_document_id,storage_path,status").eq("offer_id",activeOffer.id)
+    db.from("marketplace_offer_media").select("id,farm_document_id,storage_path,status,created_at").eq("offer_id",activeOffer.id).order("created_at",{ascending:false})
    ]);
    if(documents.error)throw documents.error;if(media.error)throw media.error;
-   const byDocument=new Map((media.data||[]).map((item:any)=>[item.farm_document_id,item]));
+   const byDocument=new Map<string,any>();for(const item of media.data||[]){if(!byDocument.has(item.farm_document_id))byDocument.set(item.farm_document_id,item);}
    const rows=await Promise.all((documents.data||[]).map(async(row:any)=>{
     const signed=await db.storage.from("farmer-documents").createSignedUrl(row.storage_path,3600);
     const item:any=byDocument.get(row.id);
@@ -154,7 +154,7 @@ export default function FarmerProduceMarketWorkspace({userId}:{userId:string}){
    const next=[...new Set([...current,publicUrl])];
    const productUpdate=await db.from("marketplace_products").update({image_urls:next}).eq("id",activeOffer.product_id).eq("seller_id",seller.id);if(productUpdate.error)throw productUpdate.error;addedUrl=publicUrl;
    const published=await db.from("marketplace_offer_media").update({status:"published",published_at:new Date().toISOString()}).eq("id",mediaId).eq("seller_id",seller.id);if(published.error)throw published.error;
-   setNotice("با اجازه شما، یک نسخه مستقل از عکس در کاتالوگ محصول منتشر شد؛ تصویر اصلی آلبوم خصوصی باقی ماند.");await load();
+   setAlbumPhotos(old=>old.map(item=>item.id===photo.id?{...item,media_id:mediaId,media_path:publicPath,media_status:"published"}:item));setNotice("با اجازه شما، یک نسخه مستقل از عکس در کاتالوگ محصول منتشر شد؛ تصویر اصلی آلبوم خصوصی باقی ماند.");await load();
   }catch(e){
    if(addedUrl){const current=Array.isArray(activeOffer.product?.image_urls)?activeOffer.product.image_urls:[];await db.from("marketplace_products").update({image_urls:current.filter((url:string)=>url!==addedUrl)}).eq("id",activeOffer.product_id).eq("seller_id",seller.id);}
    if(uploaded)await db.storage.from("marketplace-offer-media").remove([publicPath]);
@@ -173,7 +173,7 @@ export default function FarmerProduceMarketWorkspace({userId}:{userId:string}){
     const revoked=await db.from("marketplace_offer_media").update({status:"revoked",revoked_at:new Date().toISOString()}).eq("id",photo.media_id).eq("seller_id",seller.id);if(revoked.error)throw revoked.error;
    }
    const removed=await db.storage.from("marketplace-offer-media").remove([photo.media_path]);if(removed.error)throw removed.error;
-   setNotice("عکس از کاتالوگ حذف شد و نسخه عمومی آن نیز پاک شد.");await load();
+   setAlbumPhotos(old=>old.map(item=>item.id===photo.id?{...item,media_status:"revoked"}:item));setNotice("عکس از کاتالوگ حذف شد و نسخه عمومی آن نیز پاک شد.");await load();
   }catch(e){setError(e instanceof Error?"حذف عکس از کاتالوگ کامل نشد: "+e.message:"حذف عکس از کاتالوگ کامل نشد.");}
   finally{setBusy(false);}
  }
@@ -321,7 +321,7 @@ export default function FarmerProduceMarketWorkspace({userId}:{userId:string}){
     <section className="farmer-produce-subsection">
      <h4><Package size={17}/> تصاویر آلبوم برای کاتالوگ</h4>
      <p>عکس‌های این بخش از آلبوم خصوصی مزرعه خوانده می‌شوند. فقط با انتخاب دکمه انتشار، نسخه‌ای جداگانه و عمومی برای همین کاتالوگ ساخته می‌شود؛ عکس اصلی خصوصی می‌ماند. حداکثر حجم هر عکس ۵ مگابایت است.</p>
-     {albumPhotos.length===0?<small>در آلبوم این مزرعه هنوز عکسی ثبت نشده است.</small>:<div className="farmer-offer-photo-grid">{albumPhotos.map(photo=><article key={photo.id}><img src={photo.url} alt="پیش‌نمایش عکس مزرعه" loading="lazy"/><small>{photo.file_name.split("__").slice(1).join("__")||"عکس مزرعه"}</small>{photo.media_status==="published"?<><b>منتشرشده در کاتالوگ</b><button type="button" disabled={busy} onClick={()=>void revokeAlbumPhoto(photo)}>لغو اجازه و حذف از کاتالوگ</button></>:photo.media_status==="revoked"?<><small>اجازه قبلی لغو شده</small><button type="button" disabled={busy} onClick={()=>void publishAlbumPhoto(photo)}>اجازه انتشار دوباره</button></>:<button type="button" disabled={busy} onClick={()=>void publishAlbumPhoto(photo)}>اجازه انتشار این عکس</button>}</article>)}</div>}
+     {albumPhotos.length===0?<small>در آلبوم این مزرعه هنوز عکسی ثبت نشده است.</small>:<div className="farmer-offer-photo-grid">{albumPhotos.map(photo=><article key={photo.id}><img src={photo.url} alt="پیش‌نمایش عکس مزرعه" loading="lazy"/><small>{photo.file_name.split("__").slice(1).join("__")||"عکس مزرعه"}</small>{photo.media_status==="published"?<><b>منتشرشده در کاتالوگ</b><button type="button" disabled={busy} onClick={()=>void revokeAlbumPhoto(photo)}>لغو اجازه و حذف از کاتالوگ</button></>:photo.media_status==="revoked"?<><small>اجازه قبلی لغو شده</small><button type="button" disabled={busy} onClick={()=>void publishAlbumPhoto(photo)}>اجازه انتشار دوباره</button></>:<button type="button" disabled={busy} onClick={()=>void publishAlbumPhoto(photo)}>{photo.media_status==="consented"?"تکمیل انتشار عکس":"اجازه انتشار این عکس"}</button>}</article>)}</div>}
     </section>
     <div className="farmer-produce-actions">
      {!activeOffer.farmer_approved_at&&<button type="button" className="marketplace-action" disabled={busy||!cycleById[activeOffer.crop_cycle_id]||!(cycleById[activeOffer.crop_cycle_id].status==="active"||cycleById[activeOffer.crop_cycle_id].status==="planned")} onClick={()=>void approveOffer(activeOffer)}>بازبینی و تأیید کاتالوگ</button>}
