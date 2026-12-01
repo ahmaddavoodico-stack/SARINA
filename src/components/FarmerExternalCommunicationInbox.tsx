@@ -111,7 +111,7 @@ export default function FarmerExternalCommunicationInbox({userId,channel,onBack}
   }catch(e){setNotice(e instanceof Error?e.message:"ارسال یا ثبت پیام انجام نشد.");}
   finally{setSending(false);}
  };
- const meta=labels[channel];const activeChannel=(active?.channel||channel) as Channel;
+ const meta=labels[channel];
  const activeTitle=active?.kind==="institution"?active?.subject:active?.kind==="quote"?(active?.direction==="incoming"?"پیام خریدار درباره درخواست قیمت":"گفت‌وگو درباره درخواست قیمت"):active?.kind==="produce_conversation"?"مذاکره درباره محصول کشاورز":active?.kind==="external_outreach"?"مکاتبه با خریدار بیرونی":"پیام خریدار";
  return <section className="sarina-external-inbox" dir="rtl">
   <header className="sarina-external-inbox-head"><button type="button" onClick={onBack}><ArrowLeft size={17}/> بازگشت به گفت‌وگو</button><div><b>{meta.title}</b><small>{meta.hint}</small></div><button type="button" onClick={()=>active?void openThread(active):void refresh()} aria-label="به‌روزرسانی"><RefreshCw size={17}/></button></header>
