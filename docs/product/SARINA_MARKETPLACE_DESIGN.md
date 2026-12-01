@@ -130,3 +130,32 @@ Order confirmation, contracts, payments, settlement, escrow, refunds, delivery o
 ## 11. Implementation rule
 
 Before creating a table, route, menu or component, inspect the existing implementation and reuse sound structures. Make changes on `main` for the current delivery workflow. Do not deploy or claim production readiness until the production build is READY, the production alias is attached to the exact deployment, and alias read-after-write verification succeeds.
+
+
+## 12. Repository and live-system audit (2026-12-01)
+
+### Existing implementation confirmed
+- The original marketplace is already present in `src/components/MarketplaceWorkspace.tsx`, with buyer/cart behavior in `MarketplaceBuyerWorkspace.tsx`.
+- Company sellers already have an organization portal entry point through `OrganizationPortal.tsx` → `CompanyStoreWorkspace.tsx` → `SpecialistStoreWorkspace.tsx`, and the seller profile is gated by active approved organization membership.
+- The live database contains the marketplace catalog, categories, sellers, cart, orders, quote requests, buyer/seller conversations, sales leads/tasks, trade routes, cost models and export checklist objects.
+- Live category catalog: 9 active `company_supplies` categories and 5 active `farmer_products` categories.
+- At audit time, live counts were zero for sellers, products, cart items, orders and quote requests; no commercial test records were created.
+- Company storefront and product creation are already available to eligible organizations. Product publication remains subject to seller verification and regulatory controls.
+
+### Phase 1 implementation adjustments
+- Farmer storefront now opens on company supplies only; farmer produce listing is held for the later Manus-led produce-to-buyer flow.
+- The farmer marketplace workspace exposes catalog and cart, not a direct farmer produce store tab.
+- Cart review supports quantity changes and removal. Checkout/order creation and payment actions are not exposed in the Phase 1 buyer UI.
+- Quote inquiry remains a separate pre-transaction conversation path; it does not create an order or collect payment.
+- No payment provider, checkout, settlement or financial action was activated.
+
+### Security correction applied
+- Live marketplace child-record RLS policies were audited against their parent relationships.
+- Seller identity matching is now explicit in policies for product-linked observations, external links, service needs, sales leads/tasks, trade routes, trade cost models and trade checklist items.
+- In particular, sales tasks must now reference a lead belonging to the same seller; the prior policy did not explicitly enforce that relation.
+- Migration recorded in Supabase as `20261201182631_marketplace_parent_seller_rls_integrity` and mirrored in the repository.
+
+### Current verification boundaries
+- The current Vercel deployment history contains failed builds from the earlier marketplace edits. A subsequent TypeScript build also exposed a pre-existing unused declaration in `ExpertDashboard.tsx`; that unused declaration has been removed. A fresh production build must still complete before deployment.
+- No authenticated browser test has yet been performed for farmer cart operations or company product publication.
+- The cart phase must be tested with actual farmer and organization accounts before the storefront is considered ready.
