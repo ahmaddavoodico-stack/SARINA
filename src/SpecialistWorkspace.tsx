@@ -197,6 +197,7 @@ export default function SpecialistWorkspace({session,profileId,sarinaUserId,embe
        <p className="specialist-panel-foot">{activeFarm.access_source==="accepted_case"?"این پرونده در مرحله مطالعه و کمک موردی است؛ بدون توافق طرفین، نظارت قراردادی آغاز نمی‌شود.":"اطلاعات این بخش از پرونده اصلی مزرعه و قرارداد خدمات خوانده می‌شود؛ تغییرات پرونده از مسیرهای مجاز SARINA ثبت می‌شوند."}</p>
       </article></div>}
      <SpecialistFarmCaseSummary farmId={activeFarmId} onActionSaved={()=>void load()}/>
+     {profileId&&activeFarm&&<SpecialistFarmAchievements farmId={activeFarmId} farmName={activeFarm.farm_name} profileId={profileId} verified points={chartRows} metricLabel={metrics.find(m=>m.code===metricCode)?.label||metricCode||"شاخص بهره‌وری"}/>}
      <div className="specialist-kpis"><article className="specialist-kpi"><span className="blue"><Activity size={19}/></span><small>مزارع نیازمند ثبت مشاهده</small><strong>{summary.stale.length.toLocaleString("fa-IR")}</strong><em>شاخص پایش پرونده‌های تحت نظارت</em></article></div>
      </details>
     <section className="specialist-productivity-section" aria-label="نمودار بهره‌وری">
@@ -217,7 +218,7 @@ export default function SpecialistWorkspace({session,profileId,sarinaUserId,embe
        {metrics.length===0&&<div className="specialist-chart-empty"><Activity size={25}/><strong>هنوز اندازه‌گیری بهره‌وری ثبت نشده است.</strong><span>با ثبت خط پایه و اندازه‌گیری‌های دوره‌ای، نمودار فعال می‌شود.</span></div>}
       </article>
     </section>
-    {profileId&&activeFarm&&<SpecialistFarmAchievements farmId={activeFarmId} farmName={activeFarm.farm_name} profileId={profileId} verified points={chartRows} metricLabel={metrics.find(m=>m.code===metricCode)?.label||metricCode||"شاخص بهره‌وری"}/>}
+    
     {profileId&&<section id="specialist-weekly-plan" className="specialist-weekly-section"><div className="specialist-section-intro"><span className="eyebrow">برنامه‌ریزی و پیگیری</span><h2>برنامه هفتگی متخصص</h2><p>کارهای روزانه، پیگیری پرونده‌ها و برنامه حضور در همان برنامه هفتگی مدیریت می‌شوند.</p></div><ExpertWeeklyPlanner profileId={profileId} sarinaUserId={sarinaUserId} verified={true}/></section>}
     
 
