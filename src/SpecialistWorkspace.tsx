@@ -191,7 +191,7 @@ export default function SpecialistWorkspace({session,profileId,sarinaUserId,embe
       </article>
     </section>
     {profileId&&activeFarm&&<SpecialistFarmAchievements farmId={activeFarmId} farmName={activeFarm.farm_name} profileId={profileId} verified points={chartRows} metricLabel={metrics.find(m=>m.code===metricCode)?.label||metricCode||"شاخص بهره‌وری"}/>}
-    {profileId&&<section id="specialist-weekly-plan" className="specialist-weekly-section"><div className="specialist-section-intro"><span className="eyebrow">برنامه‌ریزی و پیگیری</span><h2>برنامه هفتگی متخصص</h2><p>کارهای روزانه، پیگیری پرونده‌ها و برنامه حضور در همان برنامه هفتگی مدیریت می‌شوند.</p></div><ExpertWeeklyPlanner profileId={profileId} sarinaUserId={sarinaUserId} verified={true}/></section>
+    {profileId&&<section id="specialist-weekly-plan" className="specialist-weekly-section"><div className="specialist-section-intro"><span className="eyebrow">برنامه‌ریزی و پیگیری</span><h2>برنامه هفتگی متخصص</h2><p>کارهای روزانه، پیگیری پرونده‌ها و برنامه حضور در همان برنامه هفتگی مدیریت می‌شوند.</p></div><ExpertWeeklyPlanner profileId={profileId} sarinaUserId={sarinaUserId} verified={true}/></section>}
     <div className="specialist-kpis">
     <article className="specialist-kpi"><span className="blue"><Activity size={19}/></span><small>مزارع نیازمند ثبت مشاهده</small><strong>{summary.stale.length.toLocaleString("fa-IR")}</strong><em>شاخص پایش پرونده‌های تحت نظارت</em></article>
    </div>
