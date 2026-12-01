@@ -1,7 +1,7 @@
 import {useEffect,useMemo,useState} from "react";
 import type {FormEvent} from "react";
 import type {Session} from "@supabase/supabase-js";
-import {CalendarDays,CheckCircle2,ChevronLeft,ChevronRight,Clock3,Plus,RefreshCw,ShieldCheck} from "lucide-react";
+import {CalendarDays,CheckCircle2,ChevronLeft,ChevronRight,Clock3,Plus,ShieldCheck} from "lucide-react";
 import {supabase} from "../lib/supabase";
 
 type Farm={id:string;farm_name:string};
