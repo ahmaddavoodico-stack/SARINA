@@ -87,10 +87,6 @@ export default function ExpertWeeklyPlanner({profileId,sarinaUserId,verified,ass
      {activeAssignments.length===0&&<div className="expert-empty">در حال حاضر پرونده فعال ارجاع‌شده‌ای برای این حساب ثبت نشده است.</div>}
     </div>
     <p className="expert-muted">{!configured?"برای زمان‌بندی خودکار، ساعات کاری هر روز را از همان روز در برنامه تنظیم کنید.":openSources.length?"موارد جدید از پرونده‌ها، توصیه‌ها و اقدامات مزرعه شناسایی شده‌اند؛ منشی آن‌ها را در زمان آزاد روزهای کاری می‌چیند.":"همه موارد شناسایی‌شده در برنامه قرار دارند؛ وضعیت و موعدها همچنان پایش می‌شوند."}</p>
-    <div className="expert-weekly-assistant-actions">
-     <button className="expert-primary" disabled={busy||!configured||(!openSources.length&&!overdue.length)} onClick={()=>void autoPlan()}><Sparkles size={16}/> زمان‌بندی پیشنهادهای منشی</button>
-     <span className="expert-muted">زمان‌بندی فقط پس از تأیید متخصص انجام می‌شود.</span>
-    </div>
     {openSources.length>0&&<details className="expert-day-add-task" open>
      <summary><CalendarPlus size={16}/> موارد جدیدِ زمان‌بندی‌نشده ({openSources.length.toLocaleString("fa-IR")})</summary>
      <div className="expert-weekly-source-list">
@@ -120,7 +116,7 @@ export default function ExpertWeeklyPlanner({profileId,sarinaUserId,verified,ass
      </div>
     </details>
    </section>
-   <div className="expert-weekly-toolbar"><div><h3>نمای هفتگی</h3><small>{dates[0].toLocaleDateString("fa-IR")} تا {dates[6].toLocaleDateString("fa-IR")}</small></div><div className="expert-week-switcher"><button type="button" className="expert-link" onClick={()=>setWeekAnchor(d=>new Date(d.getFullYear(),d.getMonth(),d.getDate()-7))}>هفته قبل</button><button type="button" className="expert-link" onClick={()=>setWeekAnchor(new Date())}>این هفته</button><button type="button" className="expert-link" onClick={()=>setWeekAnchor(d=>new Date(d.getFullYear(),d.getMonth(),d.getDate()+7))}>هفته بعد</button></div></div>
+   <div className="expert-weekly-toolbar"><div><h3>نمای هفتگی</h3><small>{dates[0].toLocaleDateString("fa-IR")} تا {dates[6].toLocaleDateString("fa-IR")}</small><button type="button" className="expert-primary expert-secretary-plan-button" disabled={busy||!configured||(!openSources.length&&!overdue.length)} onClick={()=>void autoPlan()}><Sparkles size={16}/> تنظیم برنامه پیشنهادی منشی</button><small>پیشنهادها بر اساس ساعات کاری و اولویت وظایف چیده می‌شوند و با تأیید متخصص ثبت می‌شوند.</small></div><div className="expert-week-switcher"><button type="button" className="expert-link" onClick={()=>setWeekAnchor(d=>new Date(d.getFullYear(),d.getMonth(),d.getDate()-7))}>هفته قبل</button><button type="button" className="expert-link" onClick={()=>setWeekAnchor(new Date())}>این هفته</button><button type="button" className="expert-link" onClick={()=>setWeekAnchor(d=>new Date(d.getFullYear(),d.getMonth(),d.getDate()+7))}>هفته بعد</button></div></div>
    {loading?<div className="expert-empty">در حال دریافت برنامه…</div>:<>
     <div className="expert-week-grid">{dates.map(d=>{const key=dayKey(d);const list=weekTasks.filter(t=>dayKey(new Date(t.scheduled_start!))===key);const h=hours[String(d.getDay())];return <button type="button" className={"expert-week-day expert-week-day-select "+(dayKey(activeDay)===key?"selected":"")} key={key} aria-pressed={dayKey(activeDay)===key} onClick={()=>{setSelectedDayKey(key);setDate(key);}}><b>{["یکشنبه","دوشنبه","سه‌شنبه","چهارشنبه","پنجشنبه","جمعه","شنبه"][d.getDay()]} · {d.toLocaleDateString("fa-IR")}</b><small>{h?.enabled?"ساعت کاری: "+h.start+" تا "+h.end:"روز غیرکاری"}</small><strong>{list.length.toLocaleString("fa-IR")} وظیفه</strong><small>{list.filter(t=>t.status==="completed").length.toLocaleString("fa-IR")} تکمیل‌شده</small></button>})}</div>
     <section className="expert-day-workspace">
