@@ -2384,3 +2384,32 @@ button.green-credit-ribbon:active{background:#eaf4e7}
 .specialist-section-intro h2{margin:4px 0;color:#2d5a3b;font-size:17px}
 .specialist-section-intro p{margin:0;color:#78867a;font-size:11px;line-height:1.8}
 @media(max-width:520px){.farmer-daily-agenda,.farmer-farm-album{padding:12px}.farmer-daily-group>article{align-items:flex-start;flex-direction:column}.farmer-daily-actions{justify-content:flex-start}.farmer-album-upload{align-items:stretch;flex-direction:column}.farmer-album-upload select{width:100%;box-sizing:border-box}.farmer-album-add{justify-content:center}.farmer-album-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+
+/* Specialist dashboard: fixed hierarchy and a compact map-linked case summary. */
+.specialist-map-summary{margin:12px 0 18px;border:1px solid #dfe9df;border-radius:15px;background:#fff;overflow:hidden}
+.specialist-map-summary>summary{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:13px 15px;cursor:pointer;list-style:none;color:#315b40;font-weight:800;font-size:13px}
+.specialist-map-summary>summary::-webkit-details-marker{display:none}
+.specialist-map-summary>summary:after{content:"＋";display:grid;place-items:center;flex:0 0 27px;height:27px;border-radius:8px;background:#edf5ed;color:#3c7950;font-size:17px}
+.specialist-map-summary[open]>summary:after{content:"−"}
+.specialist-map-summary>summary small{margin-inline-start:auto;color:#8a998d;font-size:10px;font-weight:500}
+.specialist-map-summary[open]>summary{border-bottom:1px solid #e8eee7;background:#fbfdfb}
+.specialist-farm-facts{padding:12px 12px 0}
+.specialist-farm-facts .specialist-panel{padding:13px;border-radius:11px;box-shadow:none}
+.specialist-map-summary .specialist-case-summary{margin:12px;border-radius:11px;box-shadow:none}
+.specialist-productivity-section{display:block;margin:16px 0}
+.specialist-productivity-section>.specialist-chart-panel{display:block;width:100%;margin:0;box-sizing:border-box}
+.specialist-achievements{margin:14px 0 20px}
+.specialist-weekly-section{margin-top:18px}
+.expert-weekly-toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+.expert-weekly-toolbar h3{margin:0;color:#315b40;font-size:15px}
+.expert-weekly-toolbar small{display:block;margin-top:4px;color:#87958a;font-size:10px}
+.expert-week-switcher{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.expert-week-switcher button{min-height:34px;padding:7px 10px;border:1px solid #dfe9df;border-radius:9px;background:#f8fbf7;color:#416a4b;font-size:10px;font-weight:700}
+.expert-week-switcher button:hover{background:#edf5ed}
+.expert-week-day{display:grid;align-content:start;gap:8px;min-width:0;min-height:110px;padding:11px;border:1px solid #e4ece3;border-radius:12px;background:#fbfdfb}
+.expert-week-day>b{display:block;padding-bottom:7px;border-bottom:1px solid #e8eee7;color:#365e41;font-size:11px}
+.expert-week-day>small{color:#89958b;font-size:10px;line-height:1.7}
+.expert-week-day .specialist-action-row{margin-top:0!important;padding:7px 0;border-bottom:1px solid #edf1ed}
+@media(min-width:900px){.expert-week-day{grid-template-columns:1fr;}}
+@media(max-width:600px){.specialist-map-summary>summary{align-items:flex-start;flex-wrap:wrap}.specialist-map-summary>summary small{order:3;width:100%;margin:0}.expert-weekly-toolbar{align-items:flex-start;flex-direction:column}.expert-week-switcher{width:100%;display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}.expert-week-switcher button{width:100%;padding-inline:4px}.expert-week-day{min-height:0}}
