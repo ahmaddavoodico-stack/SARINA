@@ -2452,3 +2452,28 @@ button.green-credit-ribbon:active{background:#eaf4e7}
  .specialist-map-pager-toggle{width:36px;height:38px}
  .specialist-map-pager-popover{width:36px}
 }
+
+
+/* Unified specialist weekly planner: choose a day, then edit its hours and tasks in place. */
+.expert-week-day-select{width:100%;text-align:right;color:inherit;font:inherit;cursor:pointer;transition:border-color .15s,background .15s,box-shadow .15s}
+.expert-week-day-select:hover,.expert-week-day-select.selected{border-color:#82b38a;background:#f1f8f0;box-shadow:inset 0 0 0 1px #dcebdd}
+.expert-week-day-select>strong{display:block;color:#3d7449;font-size:12px}
+.expert-day-workspace{display:grid;gap:14px;margin-top:14px;padding:14px;border:1px solid #dfe9df;border-radius:14px;background:#fff}
+.expert-day-hours{display:flex;align-items:end;gap:10px;flex-wrap:wrap;padding:12px;border:1px solid #e6eee5;border-radius:11px;background:#f9fcf8}
+.expert-day-hours>label:not(.expert-day-working-toggle){display:grid;gap:5px;color:#718174;font-size:11px}
+.expert-day-hours input[type=time]{height:36px;padding:0 9px;border:1px solid #dce7da;border-radius:8px;background:#fff;color:#355b40;font:inherit}
+.expert-day-hours input:disabled{opacity:.45}
+.expert-day-working-toggle{display:flex;align-items:center;gap:8px;min-height:36px;margin-inline-end:auto;color:#3c6947;font-size:12px}
+.expert-day-working-toggle input{width:17px;height:17px;accent-color:#478355}
+.expert-day-hours .expert-primary{min-height:36px;padding:8px 13px}
+.expert-day-task-list{display:grid;gap:8px}
+.expert-day-task-list h4{display:flex;align-items:center;gap:7px;margin:0;color:#315b40;font-size:13px}
+.expert-day-add-task{border:1px solid #e2ebe1;border-radius:11px;background:#fbfdfb}
+.expert-day-add-task>summary{display:flex;align-items:center;gap:8px;padding:12px;color:#3f704b;font-size:12px;font-weight:800;cursor:pointer;list-style:none}
+.expert-day-add-task>summary::-webkit-details-marker{display:none}
+.expert-day-add-task[open]>summary{border-bottom:1px solid #e7eee6}
+.expert-day-add-task>form{padding:12px}
+.expert-overdue-summary h3{display:flex;align-items:center;gap:8px;margin:0 0 10px;color:#805d32;font-size:14px}
+.expert-overdue-compact{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:10px;padding:8px 10px;border:1px solid #f0e2cc;border-radius:9px;background:#fffaf2;color:#8b6538;font-size:11px}
+.expert-overdue-compact span{color:#8b7962}
+@media(max-width:600px){.expert-day-hours{align-items:stretch;flex-direction:column}.expert-day-hours>label:not(.expert-day-working-toggle){width:100%}.expert-day-hours input[type=time]{width:100%;box-sizing:border-box}.expert-day-working-toggle{margin:0}.expert-day-hours .expert-primary{width:100%}.expert-day-workspace{padding:10px}}
