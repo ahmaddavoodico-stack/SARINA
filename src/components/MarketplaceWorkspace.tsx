@@ -21,6 +21,16 @@ function getProductFit(product:Product,crops:string[],recommendations:string[]):
 
 const currencyLabels:Record<string,string>={IRR:"ریال",USD:"دلار",EUR:"یورو",AED:"درهم",TRY:"لیر",AZN:"منات"};
 
+function categorySymbol(category:Category){
+ const value=(category.name_fa+" "+category.code).toLocaleLowerCase();
+ if(/seed|بذر|نهال/.test(value))return "🌱";
+ if(/fert|nutri|کود|تغذیه/.test(value))return "🪴";
+ if(/crop_protection|protect|سم|آفت|حفاظت/.test(value))return "🛡️";
+ if(/irrig|water|آبیاری|آب/.test(value))return "💧";
+ if(/equip|machine|تجهیز|ماشین|ابزار/.test(value))return "🚜";
+ if(/soil|خاک/.test(value))return "🟤";
+ return "🌿";
+}
 function safeImage(value:unknown):string|null{
  const candidate=Array.isArray(value)?value.find(item=>typeof item==="string"):null;
  if(typeof candidate!=="string")return null;
@@ -161,11 +171,14 @@ export default function MarketplaceWorkspace({userId,role="farmer"}:{userId:stri
   <div className="marketplace-trust-note"><ShieldCheck size={18}/><span>فقط محصولات منتشرشده از فروشندگان تأییدشده نمایش داده می‌شوند. افزودن به سبد و استعلام قیمت در دسترس است؛ ثبت سفارش و پرداخت در فاز بعدی فعال می‌شود.</span></div>
   {error&&<div className="marketplace-error" role="alert">{error}</div>}{notice&&<div className="marketplace-buyer-notice">{notice}</div>}
   <div className="marketplace-tabs" role="status"><span><Store size={18}/> فروشگاه‌های شرکت‌ها و متخصصان تأییدشده</span></div>
+  <div className="marketplace-category-rail" aria-label="دسته‌بندی محصولات">
+   <button type="button" className={categoryId==="all"?"active":""} aria-pressed={categoryId==="all"} onClick={()=>setCategoryId("all")}><span>🌾</span><b>همه محصولات</b></button>
+   {visibleCategories.map(item=><button type="button" key={item.id} className={categoryId===item.id?"active":""} aria-pressed={categoryId===item.id} onClick={()=>setCategoryId(item.id)}><span>{categorySymbol(item)}</span><b>{item.name_fa}</b></button>)}
+  </div>
   <div className="marketplace-farm-fit-note"><div><strong>انتخاب‌های مرتبط با مزرعه شما</strong><p>{farmCropLabels.length?`کشت‌های ثبت‌شده: ${farmCropLabels.join("، ")}`:farmProfileStatus==="no_farms"?"برای پیشنهاد دقیق‌تر، ابتدا مزرعه خود را ثبت کنید.":farmProfileStatus==="no_crops"?"کشت فعال یا برنامه‌ریزی‌شده‌ای در پرونده مزرعه ثبت نشده است.":"اطلاعات مزرعه فعلاً برای تطبیق در دسترس نیست."}</p></div><span>{approvedRecommendationText.length?"توصیه‌های تأییدشده متخصص نیز در تطبیق لحاظ می‌شوند.":"با ثبت توصیه تأییدشده متخصص، نیازهای فنی هم در اولویت‌بندی لحاظ می‌شود."}</span></div>
   <div className="marketplace-export-note"><BadgeCheck size={18}/><div><strong>بررسی سازگاری با بازار صادراتی</strong><p>سازگاری یک نهاده با محصول و کشور مقصد باید جداگانه و بر پایه مقررات رسمی ارزیابی شود. در این نسخه هنوز ارزیابی مقصد برای محصولات ثبت نشده است؛ بنابراین هیچ محصولی به‌طور خودکار «مناسب صادرات» تلقی نمی‌شود.</p></div></div>
   <div className="marketplace-filters">
    <label className="marketplace-search"><Search size={17}/><input value={search} onChange={event=>setSearch(event.target.value)} placeholder="جست‌وجوی نام محصول، منطقه یا مبدأ..."/></label>
-   <label className="marketplace-category"><span>دسته‌بندی</span><select value={categoryId} onChange={event=>setCategoryId(event.target.value)}><option value="all">همه دسته‌ها</option>{visibleCategories.map(item=><option key={item.id} value={item.id}>{item.name_fa}</option>)}</select></label>
   </div>
   {error&&<div className="marketplace-error" role="alert">{error}</div>}
   {loading?<div className="marketplace-empty"><PackageSearch size={30}/><strong>در حال دریافت فهرست محصولات...</strong><p>اطلاعات فقط از جداول و دسترسی‌های موجود خوانده می‌شود.</p></div>
