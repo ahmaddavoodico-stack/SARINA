@@ -2338,3 +2338,49 @@ button.green-credit-ribbon:active{background:#eaf4e7}
 .myfarm-live-followup-case{padding:2px 0 7px;border-top:1px solid var(--border)}
 .myfarm-live-followup-case .myfarm-live-line{border-top:0}
 @media(max-width:420px){.myfarm-live-summary-counts{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+
+/* Farmer home: a daily action strip directly under the isometric farm map. */
+.farmer-daily-agenda,.farmer-farm-album{display:grid;gap:12px;margin:14px 0;padding:15px;border:1px solid #e0e9df;border-radius:17px;background:#fff;box-shadow:0 4px 16px rgba(37,76,45,.045);color:#294b36}
+.farmer-daily-head,.farmer-album-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.farmer-daily-head h3,.farmer-album-head h3{display:flex;align-items:center;gap:8px;margin:4px 0;color:#28583a;font-size:16px}
+.farmer-daily-head p,.farmer-album-head p{margin:0;color:#778579;font-size:11px;line-height:1.8}
+.farmer-daily-head>button,.farmer-album-head>button{display:grid;place-items:center;flex:0 0 36px;height:36px;border:1px solid #dfe9df;border-radius:10px;background:#f8fbf7;color:#4a7752}
+.farmer-daily-empty,.farmer-album-empty{display:flex;align-items:center;justify-content:center;flex-direction:column;gap:7px;min-height:96px;padding:18px;border:1px dashed #dce8dc;border-radius:12px;background:#fafcf9;color:#6d806e;text-align:center;font-size:12px}
+.farmer-daily-empty b,.farmer-album-empty b{color:#355e40;font-size:13px}
+.farmer-daily-empty span,.farmer-album-empty span{max-width:480px;line-height:1.8}
+.farmer-daily-group{display:grid;gap:8px}
+.farmer-daily-group>b{display:flex;align-items:center;gap:6px;color:#456a4d;font-size:12px}
+.farmer-daily-group.overdue{padding:10px;border:1px solid #f0dfc7;border-radius:12px;background:#fffaf2}
+.farmer-daily-group>article{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:10px 0;border-top:1px solid #edf1ec}
+.farmer-daily-group>article>div:first-child{display:grid;gap:4px;min-width:0}
+.farmer-daily-group strong{color:#31543a;font-size:12px;line-height:1.7}
+.farmer-daily-group small{color:#829084;font-size:10px;line-height:1.7}
+.farmer-daily-group p{margin:3px 0 0;color:#68776b;font-size:11px;line-height:1.8}
+.farmer-daily-group article button{display:inline-flex;align-items:center;justify-content:center;gap:5px;flex:0 0 auto;min-height:32px;padding:6px 9px;border:1px solid #cfe2d0;border-radius:9px;background:#f1f8f0;color:#347047;font:inherit;font-size:10px;font-weight:700}
+.farmer-daily-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:5px}
+.farmer-daily-actions button.map-link{background:#fff;border-color:#dfe8df;color:#57715b}
+.farmer-daily-message,.farmer-album-message{margin:0;padding:8px 10px;border-radius:9px;background:#f0f7ef;color:#397047;font-size:11px;line-height:1.8}
+.farmer-daily-message.error,.farmer-album-message.error{background:#fff2ef;color:#a23f36}
+.farmer-all-recommendations{margin:10px 0;border:1px solid #e3ebe2;border-radius:12px;background:#fbfdfb}
+.farmer-all-recommendations>summary{padding:11px 13px;color:#496c50;font-size:12px;font-weight:750;cursor:pointer}
+.farmer-all-recommendations[open]>summary{border-bottom:1px solid #e8eee8}
+.farmer-all-recommendations>*:not(summary){margin:10px}
+.farmer-album-upload{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.farmer-album-upload>label:first-child{display:grid;gap:5px;color:#6c7d6e;font-size:11px}
+.farmer-album-upload select{min-width:160px;padding:8px 10px;border:1px solid #dfe8df;border-radius:9px;background:#fff;color:#355b40;font:inherit;font-size:11px}
+.farmer-album-add{display:inline-flex;align-items:center;gap:7px;min-height:38px;padding:8px 13px;border-radius:10px;background:#34794c;color:#fff;font-size:11px;font-weight:750;cursor:pointer}
+.farmer-album-add input{display:none}
+.farmer-album-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:10px}
+.farmer-album-grid>article{min-width:0;overflow:hidden;border:1px solid #e5ece4;border-radius:12px;background:#fff}
+.farmer-album-grid img{display:block;width:100%;aspect-ratio:1/1;object-fit:cover;background:#f2f6f1}
+.farmer-album-grid>article>div{display:flex;align-items:center;gap:6px;padding:7px 8px 3px}
+.farmer-album-grid>article>div b{color:#3a6844;font-size:10px}
+.farmer-album-grid>article>div small{margin-inline-start:auto;color:#8a968a;font-size:9px}
+.farmer-album-grid>article>div button{display:grid;place-items:center;width:25px;height:25px;border:0;border-radius:7px;background:#fff2ef;color:#a84b40}
+.farmer-album-caption{display:block;padding:2px 8px 8px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#718073;font-size:10px}
+.farmer-album-privacy{margin:0;color:#89958a;font-size:10px;line-height:1.8}
+.specialist-weekly-section{display:grid;gap:12px;margin:18px 0;padding:16px;border:1px solid #dfe9df;border-radius:17px;background:#fff}
+.specialist-section-intro h2{margin:4px 0;color:#2d5a3b;font-size:17px}
+.specialist-section-intro p{margin:0;color:#78867a;font-size:11px;line-height:1.8}
+@media(max-width:520px){.farmer-daily-agenda,.farmer-farm-album{padding:12px}.farmer-daily-group>article{align-items:flex-start;flex-direction:column}.farmer-daily-actions{justify-content:flex-start}.farmer-album-upload{align-items:stretch;flex-direction:column}.farmer-album-upload select{width:100%;box-sizing:border-box}.farmer-album-add{justify-content:center}.farmer-album-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
