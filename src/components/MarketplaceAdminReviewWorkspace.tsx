@@ -3,7 +3,7 @@ import {BadgeCheck,ClipboardCheck,RefreshCw,ShieldCheck,Store} from "lucide-reac
 import {supabase} from "../lib/supabase";
 
 type PendingSeller={
- id:string;seller_type:string;display_name:string;legal_name:string|null;description:string|null;
+ id:string;seller_type:string;owner_user_id:string;owner_name:string|null;owner_email:string|null;owner_phone:string|null;display_name:string;legal_name:string|null;description:string|null;
  country_code:string|null;region:string|null;city:string|null;contact_email:string|null;
  contact_phone:string|null;website_url:string|null;verification_notes:string|null;created_at:string;
 };
@@ -70,7 +70,7 @@ export default function MarketplaceAdminReviewWorkspace(){
   {loading?<div className="admin-empty">در حال دریافت درخواست‌های بررسی...</div>:<>
    <div className="admin-list-head"><div><h3><Store size={17}/> درخواست‌های فروشندگی</h3><small>{sellers.length.toLocaleString("fa-IR")} درخواست در انتظار</small></div></div>
    {sellers.length===0?<div className="admin-empty">درخواست فروشندگی در انتظار بررسی وجود ندارد.</div>:<div className="admin-user-list">{sellers.map(item=><article className="admin-user-card" key={item.id}>
-    <div className="admin-user-head"><div className="admin-user-avatar"><Store size={18}/></div><div className="admin-user-info"><strong>{item.display_name}</strong><span>{item.seller_type==="farmer"?"فروشگاه کشاورز":item.seller_type==="company"?"فروشگاه شرکت":item.seller_type==="specialist"?"فروشگاه متخصص":"فروشنده"}</span><small>{[item.city,item.region,item.country_code].filter(Boolean).join(" · ")||"مکان ثبت نشده"}</small></div><span className="admin-protected">در انتظار</span></div>
+    <div className="admin-user-head"><div className="admin-user-avatar"><Store size={18}/></div><div className="admin-user-info"><strong>{item.display_name}</strong><span>{item.seller_type==="farmer"?"فروشگاه کشاورز":item.seller_type==="company"?"فروشگاه شرکت":item.seller_type==="specialist"?"فروشگاه متخصص":"فروشنده"}</span><small>{[item.city,item.region,item.country_code].filter(Boolean).join(" · ")||"مکان ثبت نشده"}</small><small>مالک حساب: {item.owner_name||"نام ثبت نشده"} · {item.owner_email||item.owner_phone||"راه تماس حساب ثبت نشده"}</small></div><span className="admin-protected">در انتظار</span></div>
     {item.legal_name&&<p>نام حقوقی: {item.legal_name}</p>}{item.description&&<p>{item.description}</p>}
     <div className="admin-user-footer"><small>{[item.contact_phone,item.contact_email].filter(Boolean).join(" · ")||"اطلاعات تماس ثبت نشده"}</small><div className="admin-user-actions">
      <button className="primary-button" type="button" disabled={busy!==null} onClick={()=>void reviewSeller(item,"verified")}>{busy==="seller:"+item.id?"در حال ثبت...":"تأیید فروشنده"}</button>
