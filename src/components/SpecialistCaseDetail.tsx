@@ -167,7 +167,7 @@ export default function SpecialistCaseDetail({requestId,userId,verified,assignme
    </div>
    <p className="specialist-source-note"><ShieldCheck size={14}/> این خلاصه هنگام بارگذاری و تازه‌سازی از سوابق مجاز موجود ساخته می‌شود؛ جایگزین پرونده اصلی نیست و تشخیص یا توصیه علمی جدید تولید نمی‌کند. برای مشاهده آخرین تغییرات، از «تازه‌سازی جزئیات» استفاده کنید.</p>
   </div>}
-  {tab==="pact"&&<PartnershipPactPanel requestId={requestId} canCreateOffer={canWork}/>}
+  {tab==="pact"&&<PartnershipPactPanel requestId={requestId} canCreateOffer={canWork} canAccept={canWork} partyRole="expert"/>}
   {tab==="assistant"&&<div className="specialist-detail-grid">
    <article className="expert-panel"><h3><Sparkles size={16}/> خلاصه دستیار پرونده</h3><p className="specialist-source-note">منشأ مستقیم: فیلد assistant_summary از جدول expert_case_assistant_cases. این نمایش به‌تنهایی به معنی فراخوانی مدل زبانی در همین لحظه نیست.</p><p>{assistant?.assistant_summary||"خلاصه‌ای در پرونده ثبت نشده است."}</p><small>وضعیت: {statusLabel(assistant?.assistant_status||"received")} · دریافت اولیه: {faDate(assistant?.received_at)}</small><p className="specialist-source-note">کامل بودن اطلاعات: {assistant?.completeness_status==="appears_complete"?"اطلاعات اولیه ثبت شده؛ کامل بودن تخصصی تأیید نشده":assistant?.completeness_status==="missing_information"?"اطلاعات تکمیلی لازم است":"هنوز ارزیابی نشده"}</p></article>
    <article className="expert-panel"><h3>منشأ و محدودیت اطلاعات</h3><p>هر مقدار در بخش اطلاعات زمینه‌ای از snapshot رضایت‌محور درخواست آمده است. دستیار نباید داده مفقود را حدس بزند و متخصص باید شواهد را مستقلاً ارزیابی کند.</p><small>منشأ: expert_requests.consented_context_snapshot · آخرین بازبینی: {faDate(assistant?.reviewed_at)}</small></article>
