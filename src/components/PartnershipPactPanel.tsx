@@ -41,7 +41,7 @@ function Section({title,icon:Icon,children}:{title:string;icon:any;children:stri
   <p style={{margin:0,lineHeight:1.9,whiteSpace:"pre-wrap",overflowWrap:"anywhere",color:children?"inherit":"#7b857b"}}>{children||"این مورد هنوز در پیشنهاد همکاری مشخص نشده است."}</p>
  </article>;
 }
-export default function PartnershipPactPanel({requestId,canCreateOffer=false}:{requestId:string;canCreateOffer?:boolean}){
+export default function PartnershipPactPanel({requestId,canCreateOffer=false,canAccept=false,partyRole}:{requestId:string;canCreateOffer?:boolean;canAccept?:boolean;partyRole?:"farmer"|"expert"}){
  const [pacts,setPacts]=useState<Pact[]>([]),[loading,setLoading]=useState(true),[error,setError]=useState("");
  const [offer,setOffer]=useState<OfferForm>(initialOffer),[saving,setSaving]=useState(false),[notice,setNotice]=useState(""),[reviewing,setReviewing]=useState(false);
  async function load(){
@@ -89,6 +89,17 @@ export default function PartnershipPactPanel({requestId,canCreateOffer=false}:{r
   setSaving(false);
   if(error||!data?.ok){setNotice("ذخیره پیش‌نویس انجام نشد؛ اطلاعات پیشنهاد را بررسی کنید.");return;}
   setNotice("پیش‌نویس پیمان در همین پرونده ذخیره شد؛ هنوز برای کشاورز ارسال نشده است.");
+  await load();
+ }
+ async function acceptPact(contractId:string){
+  if(!supabase||!canAccept||saving)return;
+  setSaving(true);setNotice("");
+  const {data,error}=await supabase.functions.invoke("sarina-contract-workflow",{
+   body:{action:"accept",contract_id:contractId}
+  });
+  setSaving(false);
+  if(error||!data?.ok){setNotice("ثبت تأیید انجام نشد؛ دسترسی و وضعیت نسخه پیمان را بررسی کنید.");return;}
+  setNotice(data.status==="accepted"?"توافق دوطرفه ثبت شد. پرداخت همچنان از مسیر مالی جداگانه پیگیری می‌شود.":"تأیید شما ثبت شد؛ پیمان تا تأیید طرف دیگر در وضعیت پیشنهاد باقی می‌ماند.");
   await load();
  }
  async function submitDraft(contractId:string){
@@ -178,6 +189,7 @@ export default function PartnershipPactPanel({requestId,canCreateOffer=false}:{r
    <Section title="نتایج و معیار ارزیابی" icon={Clock3}>{[results,limitations&&"محدودیت‌ها: "+limitations].filter(Boolean).join("\n")}</Section>
   </div>
   {pact.status==="draft"&&canCreateOffer&&<div style={{marginTop:12,padding:12,borderRadius:10,border:"1px solid #dce9dc",background:"#fbfefb"}}><b>پیش‌نویس ذخیره‌شده</b><p style={{margin:"4px 0 10px",lineHeight:1.8}}>جزئیات بالا را یک‌بار دیگر مرور کنید. با ارسال، پیشنهاد برای تصمیم مستقل کشاورز نمایش داده می‌شود و هنوز قرارداد پذیرفته‌شده یا پرداخت ایجاد نمی‌شود.</p><button type="button" className="expert-primary" disabled={saving} onClick={()=>void submitDraft(pact.id)}>{saving?"در حال ارسال...":<><Send size={15}/> ارسال پیشنهاد به کشاورز</>}</button></div>}
+  {pact.status==="proposed"&&canAccept&&partyRole&&<div style={{marginTop:12,padding:12,borderRadius:10,border:"1px solid #dce9dc",background:"#fbfefb",lineHeight:1.9}}><b>تصمیم درباره نسخه {pact.version}</b><p style={{margin:"4px 0 10px"}}>پیش از تأیید، شش بخش پیمان و مبلغ را مرور کنید. پذیرش شما فقط برای همین نسخه ثبت می‌شود و توافق نهایی پس از تأیید مستقل هر دو طرف شکل می‌گیرد.</p>{(partyRole==="farmer"?pact.farmer_accepted_at:pact.expert_accepted_at)?<span style={{color:"#28623a"}}>تأیید شما برای این نسخه ثبت شده است؛ منتظر تأیید طرف دیگر هستیم.</span>:<button type="button" className="expert-primary" disabled={saving} onClick={()=>void acceptPact(pact.id)}>{saving?"در حال ثبت تأیید...":partyRole==="farmer"?"پذیرش این نسخه از پیمان":"تأیید نهایی متخصص"}</button>}<small style={{display:"block",marginTop:8,color:"#687568"}}>ثبت تأیید، به‌تنهایی به معنی پرداخت وجه نیست. در صورت توافق دوطرفه، سوابق مالی جداگانه ایجاد می‌شود.</small></div>}
   <div style={{marginTop:12,padding:12,borderRadius:10,background:"#f7faf6",lineHeight:1.9}}>
    <b>تأیید دوطرفه</b>
    <div>متخصص: {pact.expert_accepted_at?"تأیید ثبت شده":"در انتظار تأیید"}</div>
