@@ -6,7 +6,7 @@ type Availability={availability_status:string;pause_new_cases:boolean;vacation_s
 type Expert={id:string;public_name:string};
 type CaseRow={id:string;subject:string;requester_user_id:string;farm_id:string|null};
 const db=supabase as any;
-const dateTime=(value:string|null)=>value?new Date(value).toISOString().slice(0,16):"";
+const dateTime=(value:string|null)=>{if(!value)return "";const date=new Date(value);if(Number.isNaN(date.getTime()))return "";const pad=(part:number)=>String(part).padStart(2,"0");return `${date.getFullYear()}-${pad(date.getMonth()+1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;};
 export default function ExpertAvailabilityWorkspace({profileId,verified}:{profileId:string;verified:boolean}){
  const [availability,setAvailability]=useState<Availability>({availability_status:"available",pause_new_cases:false,vacation_start:null,vacation_end:null,substitute_expert_profile_id:null,max_open_cases:10,status_note:null});
  const [experts,setExperts]=useState<Expert[]>([]),[cases,setCases]=useState<CaseRow[]>([]);
@@ -27,7 +27,10 @@ export default function ExpertAvailabilityWorkspace({profileId,verified}:{profil
  }
  useEffect(()=>{void refresh();},[profileId]);
  async function saveAvailability(e:React.FormEvent){
-  e.preventDefault();if(!supabase)return;setBusy(true);setNotice("");
+  e.preventDefault();if(!supabase)return;
+  if(Boolean(vacationStart)!==Boolean(vacationEnd)){setNotice("برای ثبت مرخصی، زمان شروع و پایان را هر دو مشخص کنید.");return;}
+  if(vacationStart&&vacationEnd&&new Date(vacationEnd).getTime()<=new Date(vacationStart).getTime()){setNotice("پایان مرخصی باید بعد از زمان شروع آن باشد.");return;}
+  setBusy(true);setNotice("");
   const payload={expert_profile_id:profileId,availability_status:availability.availability_status,pause_new_cases:availability.pause_new_cases,vacation_start:vacationStart?new Date(vacationStart).toISOString():null,vacation_end:vacationEnd?new Date(vacationEnd).toISOString():null,substitute_expert_profile_id:availability.substitute_expert_profile_id||null,max_open_cases:Number(availability.max_open_cases),status_note:availability.status_note||null,updated_at:new Date().toISOString()};
   const {error}=await db.from("expert_availability").upsert(payload,{onConflict:"expert_profile_id"});
   setBusy(false);if(error){setNotice(error.message);return;}setNotice("وضعیت حضور، ظرفیت پذیرش و جانشین پیشنهادی ذخیره شد.");await refresh();
