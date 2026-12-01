@@ -257,11 +257,11 @@ function SpecialistFarmCaseSummary({farmId,actions,onActionSaved}:{farmId:string
  const shortText=(v:any,max=190)=>{const text=String(v||"").replace(/\s+/g," ").trim();return text.slice(0,max)+(text.length>max?"…":"");};
  const priorityRank=(v:string)=>(({critical:0,urgent:0,high:1,medium:2,normal:2,low:3} as Record<string,number>)[String(v||"").toLowerCase()]??3);
  const secretaryItems=[
-  ...data.recommendations.map(x=>({key:"rec-"+x.id,rank:Math.min(priorityRank(x.risk_level),x.requires_expert_review?1:3),title:x.title||"راهکار پیشنهادی SARINA",body:shortText(x.recommendation_text),state:x.requires_expert_review?"نیازمند بازبینی متخصص":x.status==="accepted"?"پذیرفته‌شده":x.status==="in_progress"?"در حال اجرا":"پیشنهاد اولیه",date:x.valid_until?("اعتبار تا "+date(x.valid_until)):""})),
-  ...data.observations.map(x=>({key:"obs-"+x.id,rank:priorityRank(x.severity),title:x.observation_type||"مشاهده مزرعه",body:shortText(x.description,150),state:"شدت "+severity(x.severity),date:date(x.observed_at)})),
-  ...data.cases.map(x=>({key:"case-"+x.id,rank:priorityRank(x.priority),title:x.subject||"درخواست مرتبط با مزرعه",body:shortText(x.problem_description,150),state:priorityText(x.priority||"normal"),date:date(x.created_at)})),
-  ...actions.filter(x=>["planned","in_progress"].includes(x.action_status)).map(x=>({key:"action-"+x.action_id,rank:x.is_overdue?0:priorityRank(x.plan_priority),title:x.action_title||x.plan_title,body:shortText(x.action_description,150),state:x.is_overdue?"اقدام عقب‌افتاده":x.action_status==="in_progress"?"در حال اجرا":"در برنامه عملیاتی",date:x.due_date?("موعد "+date(x.due_date)):""}))
- ].sort((a,b)=>a.rank-b.rank);
+  ...data.recommendations.map(x=>({key:"rec-"+x.id,rank:Math.min(priorityRank(x.risk_level),x.requires_expert_review?1:3),sortDate:x.valid_until||x.created_at||"",title:x.title||"راهکار پیشنهادی SARINA",body:shortText(x.recommendation_text),state:x.requires_expert_review?"نیازمند بازبینی متخصص":x.status==="accepted"?"پذیرفته‌شده":x.status==="in_progress"?"در حال اجرا":"پیشنهاد اولیه",date:x.valid_until?("اعتبار تا "+date(x.valid_until)):""})),
+  ...data.observations.map(x=>({key:"obs-"+x.id,rank:priorityRank(x.severity),sortDate:"",title:x.observation_type||"مشاهده مزرعه",body:shortText(x.description,150),state:"شدت "+severity(x.severity),date:date(x.observed_at)})),
+  ...data.cases.map(x=>({key:"case-"+x.id,rank:priorityRank(x.priority),sortDate:"",title:x.subject||"درخواست مرتبط با مزرعه",body:shortText(x.problem_description,150),state:priorityText(x.priority||"normal"),date:date(x.created_at)})),
+  ...actions.filter(x=>["planned","in_progress"].includes(x.action_status)).map(x=>({key:"action-"+x.action_id,rank:x.is_overdue?0:priorityRank(x.plan_priority),sortDate:x.due_date||"",title:x.action_title||x.plan_title,body:shortText(x.action_description,150),state:x.is_overdue?"اقدام عقب‌افتاده":x.action_status==="in_progress"?"در حال اجرا":"در برنامه عملیاتی",date:x.due_date?("موعد "+date(x.due_date)):""}))
+ ].sort((a,b)=>a.rank-b.rank||((a.sortDate||"9999").localeCompare(b.sortDate||"9999")));
  const seenSecretaryItems=new Set<string>();
  const topSecretaryItems=secretaryItems.filter(item=>{
   const key=(item.title+" "+item.body).replace(/\s+/g," ").trim().toLocaleLowerCase();
