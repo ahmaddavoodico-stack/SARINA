@@ -19,9 +19,10 @@ const offerStatusLabels:Record<string,string>={draft:"پیش‌نویس",pending
 const confidenceLabels:Record<string,string>={low:"اطمینان کم",medium:"اطمینان متوسط",high:"اطمینان بالا"};
 const sourceLabels:Record<string,string>={farmer_estimate:"برآورد کشاورز",measurement:"اندازه‌گیری",harvest_history:"سابقه برداشت"};
 
-function matchNeed(offer:Offer,cycle:Cycle,need:BuyerNeed){
+function matchNeed(offer:Offer,cycle:Cycle|undefined,need:BuyerNeed){
+ if(!cycle)return 0;
  const crop=normalize(cycle.crop_label||"");const target=normalize(need.crop_name||"");
- if(!cycle||!crop||!target||!(crop.includes(target)||target.includes(crop)))return 0;
+ if(!crop||!target||!(crop.includes(target)||target.includes(crop)))return 0;
  let score=5;
  if(need.variety_label&&cycle.variety_label&&normalize(need.variety_label).includes(normalize(cycle.variety_label)))score+=3;
  if(need.needed_by&&offer.expected_ready_date){const diff=Math.abs(new Date(need.needed_by).getTime()-new Date(offer.expected_ready_date).getTime());if(diff<=45*86400000)score+=2;}
@@ -42,16 +43,16 @@ export default function FarmerProduceMarketWorkspace({userId}:{userId:string}){
   if(!supabase||!userId){setLoading(false);setError("برای ادامه، ورود به حساب کشاورز لازم است.");return;}
   setLoading(true);setError("");
   try{
-   const [farmResult,cycleResult,sellerResult,categoryResult,buyerResult]=await Promise.all([
+   const [farmResult,sellerResult,categoryResult,buyerResult]=await Promise.all([
     db.from("farms").select("id,farm_name,total_area,area_unit").eq("owner_user_id",userId).eq("status","active").order("created_at",{ascending:false}),
-    db.from("crop_cycles").select("id,farm_id,crop_label,variety_label,expected_harvest_date,planted_area,area_unit,yield_quantity,yield_unit,tree_age_years,status").limit(300),
     db.from("marketplace_sellers").select("id,display_name,verification_status,country_code,region,city").eq("owner_user_id",userId).eq("seller_type","farmer").eq("is_produce_market_profile",true).limit(1).maybeSingle(),
     db.from("marketplace_categories").select("id,name_fa,sort_order").eq("market_section","farmer_products").eq("is_active",true).order("sort_order"),
     db.from("marketplace_buyer_requirements_public").select("id,organization_id,buyer_label,buyer_type,country,region,city,crop_name,variety_label,target_quantity,unit_label,needed_by,quality_requirements,packaging_requirements,certifications,logistics_requirements,status").eq("status","open").order("created_at",{ascending:false}).limit(100)
    ]);
-   if(farmResult.error)throw farmResult.error;if(cycleResult.error)throw cycleResult.error;if(sellerResult.error)throw sellerResult.error;if(categoryResult.error)throw categoryResult.error;if(buyerResult.error)throw buyerResult.error;
+   if(farmResult.error)throw farmResult.error;if(sellerResult.error)throw sellerResult.error;if(categoryResult.error)throw categoryResult.error;if(buyerResult.error)throw buyerResult.error;
    const nextFarms=(farmResult.data||[]) as Farm[];const farmIds=nextFarms.map(f=>f.id);
-   const nextCycles=((cycleResult.data||[]) as Cycle[]).filter(c=>farmIds.includes(c.farm_id));
+   let nextCycles:Cycle[]=[];
+   if(farmIds.length){const cycleResult=await db.from("crop_cycles").select("id,farm_id,crop_label,variety_label,expected_harvest_date,planted_area,area_unit,yield_quantity,yield_unit,tree_age_years,status").in("farm_id",farmIds).limit(300);if(cycleResult.error)throw cycleResult.error;nextCycles=(cycleResult.data||[]) as Cycle[];}
    const nextSeller=sellerResult.data as Seller|null;
    setFarms(nextFarms);setCycles(nextCycles);setSeller(nextSeller);setCategories(categoryResult.data||[]);setBuyers((buyerResult.data||[]) as BuyerNeed[]);
    if(nextSeller){
@@ -74,9 +75,10 @@ export default function FarmerProduceMarketWorkspace({userId}:{userId:string}){
  useEffect(()=>{setManusConsent(false);setManusPrompt("");},[selectedOfferId]);
  const activeOffer=offers.find(o=>o.id===selectedOfferId)||offers[0]||null;
  const cycleById=useMemo(()=>Object.fromEntries(cycles.map(c=>[c.id,c])) as Record<string,Cycle>,[cycles]);
+ const eligibleCycles=useMemo(()=>cycles.filter(c=>c.status==="active"||c.status==="planned"),[cycles]);
  const matchingBuyers=useMemo(()=>activeOffer?buyers.map(b=>({buyer:b,score:matchNeed(activeOffer,cycleById[activeOffer.crop_cycle_id],b)})).filter(x=>x.score>=5).sort((a,b)=>b.score-a.score):[],[activeOffer,buyers,cycleById]);
 
- function beginNewOffer(){setForm({farm_id:farms[0]?.id||"",crop_cycle_id:"",category_id:categories[0]?.id||"",name:"",description:"",expected_quantity:"",unit_label:"kg",expected_ready_date:"",availability_state:"pre_harvest",quantity_source:"farmer_estimate",quantity_confidence:"low",packaging:"",quality_claims:"",quality_evidence_status:"farmer_declared",buyer_disclosure_level:"region_only",image_url:""});setFormOpen(true);}
+ function beginNewOffer(){setForm({farm_id:farms[0]?.id||"",crop_cycle_id:"",category_id:categories[0]?.id||"",name:"",description:"",expected_quantity:"",unit_label:"kg",expected_ready_date:"",availability_state:"pre_harvest",quantity_source:"farmer_estimate",quantity_confidence:"low",packaging:"",quality_claims:"",quality_evidence_status:"farmer_declared",buyer_disclosure_level:"region_only",public_producer_name:"",image_url:""});setFormOpen(true);}
  async function getOrCreateSeller(){
   if(seller)return seller;
   const {data,error}=await db.from("marketplace_sellers").insert({owner_user_id:userId,seller_type:"farmer",is_produce_market_profile:true,display_name:"تولیدکننده کشاورزی",verification_status:"pending"}).select("id,display_name,verification_status").single();
@@ -136,7 +138,7 @@ export default function FarmerProduceMarketWorkspace({userId}:{userId:string}){
   catch(e){setError(e instanceof Error?e.message:"انتشار محصول انجام نشد.");}finally{setBusy(false);}
  }
  async function setOfferStatus(offer:Offer,status:"paused"|"closed"){
-  if(!seller)return;setBusy(true);setError("");try{const {error}=await db.from("marketplace_produce_offers").update({offer_status:status,updated_at:new Date().toISOString()}).eq("id",offer.id).eq("seller_id",seller.id);if(error)throw error;if(status!=="published")await db.from("marketplace_products").update({status:"draft",published_at:null}).eq("id",offer.product_id).eq("seller_id",seller.id);setNotice(status==="paused"?"عرض محصول متوقف شد.":"پرونده عرضه بسته شد.");await load();}catch(e){setError(e instanceof Error?e.message:"تغییر وضعیت عرضه انجام نشد.");}finally{setBusy(false);}
+  if(!seller)return;setBusy(true);setError("");try{const {error}=await db.from("marketplace_produce_offers").update({offer_status:status,updated_at:new Date().toISOString()}).eq("id",offer.id).eq("seller_id",seller.id);if(error)throw error;await db.from("marketplace_products").update({status:"draft",published_at:null}).eq("id",offer.product_id).eq("seller_id",seller.id);setNotice(status==="paused"?"عرض محصول متوقف شد.":"پرونده عرضه بسته شد.");await load();}catch(e){setError(e instanceof Error?e.message:"تغییر وضعیت عرضه انجام نشد.");}finally{setBusy(false);}
  }
  async function startConversation(need:BuyerNeed){
   if(!activeOffer)return;setBusy(true);setError("");setNotice("");
