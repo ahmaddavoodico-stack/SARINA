@@ -123,7 +123,7 @@ export default function FarmerProduceMarketWorkspace({userId}:{userId:string}){
     const productUpdate=await db.from("marketplace_products").update({status:"published",published_at:now}).eq("id",offer.product_id).eq("seller_id",seller.id);
     if(productUpdate.error)throw productUpdate.error;
     const {error}=await db.from("marketplace_produce_offers").update({offer_status:"published",farmer_approved_at:now,farmer_approved_by:userId,updated_at:now}).eq("id",offer.id).eq("seller_id",seller.id);
-    if(error)throw error;setNotice("کشاورز کاتالوگ را تأیید کرد و پیشنهاد برای خریداران منتشر شد.");
+    if(error){await db.from("marketplace_products").update({status:"draft",published_at:null}).eq("id",offer.product_id).eq("seller_id",seller.id);throw error;}setNotice("کشاورز کاتالوگ را تأیید کرد و پیشنهاد برای خریداران منتشر شد.");
    }else{
     const {error}=await db.from("marketplace_produce_offers").update({offer_status:"pending_review",farmer_approved_at:now,farmer_approved_by:userId,updated_at:now}).eq("id",offer.id).eq("seller_id",seller.id);
     if(error)throw error;setNotice("تأیید کشاورز ثبت شد؛ انتشار تا تأیید فروشندگی متوقف می‌ماند.");
