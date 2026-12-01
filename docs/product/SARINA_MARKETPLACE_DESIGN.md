@@ -197,3 +197,10 @@ Before creating a table, route, menu or component, inspect the existing implemen
 - Live database audit found 1 farm, 0 crop-cycle records, 0 approved expert recommendation actions, and 0 published company-supply products at the time of this implementation.
 - Consequently, the matching code and data paths are implemented, but no real live product-to-farm match can yet be demonstrated. The first complete end-to-end verification requires an active crop cycle, an approved expert action (if recommendation matching is to be tested), and a published product entered by a verified company with compatibility metadata.
 - No new database migration was required; existing farm ownership RLS and expert-recommendation participant RLS are used.
+
+
+### Deployment status after farm-matching implementation
+- Vercel produced a `READY` production-target deployment for commit `0272df93807205bec12bacb32ab148f3ec57d420`. Its deployment has no aliases, so it is not the live custom-domain release.
+- The subsequent source commits adding crop-catalog fallback, UI styles, seller-side product metadata review, documentation and tag delimiter handling are on `main`, but no deployment was created for the latest commit.
+- Vercel reports the latest commit's check as `failure` with `upgradeToPro/build-rate-limit`; a direct deployment request returns HTTP 402, resource `api-deployments-free-per-day`, retry after 24 hours.
+- The custom production domain `sarina-two.vercel.app` remains attached to the earlier production deployment (commit `9849b0fd834fac529fd2baea93a8f4e0cd05dbb1`). No alias was changed. Do not treat the READY no-alias deployment as the current production release.
