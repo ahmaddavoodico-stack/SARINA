@@ -2561,3 +2561,7 @@ button.green-credit-ribbon:active{background:#eaf4e7}
 .farmer-produce-outreach-form label:nth-last-of-type(1){grid-column:1/-1}
 .farmer-produce-outreach blockquote{margin:0;padding:10px;border-right:3px solid #8eae91;background:#f4f8f3;border-radius:8px;line-height:1.8;font-size:13px}
 @media(max-width:640px){.farmer-produce-form,.farmer-produce-outreach-form{grid-template-columns:1fr;padding:13px}.farmer-produce-form h3,.farmer-produce-form-actions,.farmer-produce-outreach-form label:nth-last-of-type(1){grid-column:1}.farmer-produce-facts{grid-template-columns:1fr}.farmer-produce-buyer{align-items:flex-start;flex-direction:column}.farmer-produce-buyer button{width:100%}.farmer-produce-offer{align-items:flex-start;flex-direction:column}.farmer-produce-detail{padding:13px}}
+
+
+.farmer-produce-source-list{display:grid;gap:6px;padding-top:8px;border-top:1px solid #e6ede6;font-size:12px}
+.farmer-produce-source-list a{color:#315f91;text-decoration:underline;overflow-wrap:anywhere}
