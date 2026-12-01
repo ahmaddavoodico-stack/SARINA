@@ -4,7 +4,7 @@ import {supabase} from "../lib/supabase";
 
 type Farm={id:string;farm_name:string;total_area:number|null;area_unit:string};
 type Cycle={id:string;farm_id:string;crop_label:string|null;variety_label:string|null;expected_harvest_date:string|null;planted_area:number|null;area_unit:string;yield_quantity:number|null;yield_unit:string|null;tree_age_years:number|null;status:string};
-type Seller={id:string;display_name:string;verification_status:string};
+type Seller={id:string;display_name:string;verification_status:string;country_code?:string|null;region?:string|null;city?:string|null};
 type Offer={id:string;seller_id:string;farm_id:string;crop_cycle_id:string;product_id:string;offer_status:string;availability_state:string;expected_quantity:number|null;unit_label:string;quantity_source:string;quantity_confidence:string;expected_ready_date:string|null;packaging_capabilities:string[];quality_claims:string|null;quality_evidence_status:string;buyer_disclosure_level:string;farmer_approved_at:string|null;product?:any};
 type BuyerNeed={id:string;organization_id:string;buyer_label:string;buyer_type:string;country:string|null;region:string|null;city:string|null;crop_name:string;variety_label:string|null;target_quantity:number|null;unit_label:string;needed_by:string|null;quality_requirements:string|null;packaging_requirements:string|null;certifications:string[];logistics_requirements:string|null;status:string};
 type Outreach={id:string;offer_id:string;recipient_name:string;channel:string;destination:string;subject:string;message_draft:string;status:string;reply_text:string|null;created_at:string};
@@ -32,7 +32,7 @@ export default function FarmerProduceMarketWorkspace({userId}:{userId:string}){
  const[offers,setOffers]=useState<Offer[]>([]);const[buyers,setBuyers]=useState<BuyerNeed[]>([]);const[outreach,setOutreach]=useState<Outreach[]>([]);
  const[drafts,setDrafts]=useState<any[]>([]);const[categories,setCategories]=useState<any[]>([]);
  const[selectedOfferId,setSelectedOfferId]=useState("");const[loading,setLoading]=useState(true);const[busy,setBusy]=useState(false);const[error,setError]=useState("");const[notice,setNotice]=useState("");
- const[formOpen,setFormOpen]=useState(false);const[form,setForm]=useState({farm_id:"",crop_cycle_id:"",name:"",description:"",expected_quantity:"",unit_label:"kg",expected_ready_date:"",availability_state:"pre_harvest",quantity_source:"farmer_estimate",quantity_confidence:"low",packaging:"",quality_claims:"",quality_evidence_status:"farmer_declared",buyer_disclosure_level:"region_only",image_url:""});
+ const[formOpen,setFormOpen]=useState(false);const[form,setForm]=useState({farm_id:"",crop_cycle_id:"",category_id:"",name:"",description:"",expected_quantity:"",unit_label:"kg",expected_ready_date:"",availability_state:"pre_harvest",quantity_source:"farmer_estimate",quantity_confidence:"low",packaging:"",quality_claims:"",quality_evidence_status:"farmer_declared",buyer_disclosure_level:"region_only",image_url:""});
  const[manusConsent,setManusConsent]=useState(false);const[outreachForm,setOutreachForm]=useState({recipient_name:"",channel:"email",destination:"",subject:"",message_draft:""});
  const[replyDrafts,setReplyDrafts]=useState<Record<string,string>>({});
 
@@ -43,7 +43,7 @@ export default function FarmerProduceMarketWorkspace({userId}:{userId:string}){
    const [farmResult,cycleResult,sellerResult,categoryResult,buyerResult]=await Promise.all([
     db.from("farms").select("id,farm_name,total_area,area_unit").eq("owner_user_id",userId).eq("status","active").order("created_at",{ascending:false}),
     db.from("crop_cycles").select("id,farm_id,crop_label,variety_label,expected_harvest_date,planted_area,area_unit,yield_quantity,yield_unit,tree_age_years,status").in("status",["active","planned"]).limit(300),
-    db.from("marketplace_sellers").select("id,display_name,verification_status").eq("owner_user_id",userId).eq("seller_type","farmer").limit(1).maybeSingle(),
+    db.from("marketplace_sellers").select("id,display_name,verification_status,country_code,region,city").eq("owner_user_id",userId).eq("seller_type","farmer").limit(1).maybeSingle(),
     db.from("marketplace_categories").select("id,name_fa,sort_order").eq("market_section","farmer_products").eq("is_active",true).order("sort_order"),
     db.from("marketplace_buyer_requirements_public").select("id,organization_id,buyer_label,buyer_type,country,region,city,crop_name,variety_label,target_quantity,unit_label,needed_by,quality_requirements,packaging_requirements,certifications,logistics_requirements,status").eq("status","open").order("created_at",{ascending:false}).limit(100)
    ]);
@@ -73,7 +73,7 @@ export default function FarmerProduceMarketWorkspace({userId}:{userId:string}){
  const cycleById=useMemo(()=>Object.fromEntries(cycles.map(c=>[c.id,c])) as Record<string,Cycle>,[cycles]);
  const matchingBuyers=useMemo(()=>activeOffer?buyers.map(b=>({buyer:b,score:matchNeed(activeOffer,cycleById[activeOffer.crop_cycle_id],b)})).filter(x=>x.score>=5).sort((a,b)=>b.score-a.score):[],[activeOffer,buyers,cycleById]);
 
- function beginNewOffer(){setForm({farm_id:farms[0]?.id||"",crop_cycle_id:"",name:"",description:"",expected_quantity:"",unit_label:"kg",expected_ready_date:"",availability_state:"pre_harvest",quantity_source:"farmer_estimate",quantity_confidence:"low",packaging:"",quality_claims:"",quality_evidence_status:"farmer_declared",buyer_disclosure_level:"region_only",image_url:""});setFormOpen(true);}
+ function beginNewOffer(){setForm({farm_id:farms[0]?.id||"",crop_cycle_id:"",category_id:categories[0]?.id||"",name:"",description:"",expected_quantity:"",unit_label:"kg",expected_ready_date:"",availability_state:"pre_harvest",quantity_source:"farmer_estimate",quantity_confidence:"low",packaging:"",quality_claims:"",quality_evidence_status:"farmer_declared",buyer_disclosure_level:"region_only",image_url:""});setFormOpen(true);}
  async function getOrCreateSeller(farm:Farm){
   if(seller)return seller;
   const {data,error}=await db.from("marketplace_sellers").insert({owner_user_id:userId,seller_type:"farmer",display_name:farm.farm_name||"تولیدکننده کشاورزی",verification_status:"pending"}).select("id,display_name,verification_status").single();
@@ -87,13 +87,13 @@ export default function FarmerProduceMarketWorkspace({userId}:{userId:string}){
   setBusy(true);setError("");setNotice("");
   try{
    const sellerAccount=await getOrCreateSeller(farm);
-   const category=categories[0];
+   const category=categories.find((item:any)=>item.id===form.category_id)||categories[0];
    const imageUrls=form.image_url.trim()? [form.image_url.trim()]:[];
    const specifications={crop_cycle_id:cycle.id,crop_name:cycle.crop_label||"",variety:cycle.variety_label||"",farm_name:form.buyer_disclosure_level==="farm_name"?farm.farm_name:null,expected_quantity_source:form.quantity_source,quantity_confidence:form.quantity_confidence};
    const {data:product,error:productError}=await db.from("marketplace_products").insert({
     seller_id:sellerAccount.id,category_id:category.id,market_section:"farmer_products",name:form.name.trim(),description:form.description.trim()||null,
     specifications,pricing_model:"request_quote",price:null,currency:"IRR",unit_label:form.unit_label.trim(),minimum_order_qty:1,stock_qty:null,
-    harvest_at:form.expected_ready_date||cycle.expected_harvest_date||null,origin_region:null,quality_grade:null,image_urls:imageUrls,status:"draft",regulated:false,regulatory_metadata:{}
+    harvest_at:form.expected_ready_date||cycle.expected_harvest_date||null,origin_country:sellerAccount.country_code||null,origin_region:sellerAccount.region||null,quality_grade:null,image_urls:imageUrls,status:"draft",regulated:false,regulatory_metadata:{}
    }).select("id").single();
    if(productError)throw productError;
    const {data:offer,error:offerError}=await db.from("marketplace_produce_offers").insert({
@@ -145,10 +145,10 @@ export default function FarmerProduceMarketWorkspace({userId}:{userId:string}){
   try{
    const old=await db.from("marketplace_manus_offer_briefs").select("id").eq("offer_id",activeOffer.id).eq("status","shared");
    if(old.error)throw old.error;if((old.data||[]).length){const ids=(old.data||[]).map((x:any)=>x.id);const revoked=await db.from("marketplace_manus_offer_briefs").update({status:"revoked",revoked_at:new Date().toISOString()}).in("id",ids);if(revoked.error)throw revoked.error;}
-   const snapshot={product_name:product.name||cycle?.crop_label||"محصول کشاورزی",crop:cycle?.crop_label||"",variety:cycle?.variety_label||null,origin_region:activeOffer.buyer_disclosure_level==="anonymous"?null:farm?.farm_name?undefined:null,expected_quantity:activeOffer.expected_quantity,unit:activeOffer.unit_label,quantity_source:activeOffer.quantity_source,quantity_confidence:activeOffer.quantity_confidence,expected_ready_date:activeOffer.expected_ready_date,availability_state:activeOffer.availability_state,packaging:activeOffer.packaging_capabilities,quality_claims:activeOffer.quality_claims,quality_evidence_status:activeOffer.quality_evidence_status,disclosure_level:activeOffer.buyer_disclosure_level,farmer_consent:true};
+   const snapshot={product_name:product.name||cycle?.crop_label||"محصول کشاورزی",crop:cycle?.crop_label||"",variety:cycle?.variety_label||null,origin_country:activeOffer.buyer_disclosure_level==="anonymous"?null:seller?.country_code||null,origin_region:activeOffer.buyer_disclosure_level==="anonymous"?null:seller?.region||null,farm_name:activeOffer.buyer_disclosure_level==="farm_name"?farm?.farm_name||null:null,producer_name:activeOffer.buyer_disclosure_level==="producer_name"?seller?.display_name||null:null,expected_quantity:activeOffer.expected_quantity,unit:activeOffer.unit_label,quantity_source:activeOffer.quantity_source,quantity_confidence:activeOffer.quantity_confidence,expected_ready_date:activeOffer.expected_ready_date,availability_state:activeOffer.availability_state,packaging:activeOffer.packaging_capabilities,quality_claims:activeOffer.quality_claims,quality_evidence_status:activeOffer.quality_evidence_status,disclosure_level:activeOffer.buyer_disclosure_level,farmer_consent:true};
    const {error}=await db.from("marketplace_manus_offer_briefs").insert({offer_id:activeOffer.id,seller_id:activeOffer.seller_id,snapshot,status:"shared"});
    if(error)throw error;
-   const prompt="برای پیشنهاد محصول کشاورزی زیر، تحلیل بازار و تناسب خریدار تهیه کن. فقط منابع قابل راستی‌آزمایی را استفاده کن؛ خریدار یا قیمت ساختگی نساز؛ با هیچ شخص یا شرکتی تماس نگیر؛ هیچ تعهد یا انتشار تجاری ایجاد نکن. خروجی: بازارهای مناسب، دسته‌های خریدار محتمل، الزامات کیفیت/بسته‌بندی، شکاف اطلاعاتی، پرسش‌های لازم از کشاورز و قدم‌های پیشنهادی. هر ادعا را از واقعیت تأییدشده، برآورد و فرضیه جدا کن. اطلاعات محصول: "+JSON.stringify(snapshot);
+   const prompt="برای تحلیل این محصول، ابتدا ابزار get_shared_produce_offer_brief را با offer_id زیر فراخوانی کن و فقط همان snapshot تأییدشده را بخوان: "+activeOffer.id+". سپس بازارهای مناسب، دسته‌های خریدار محتمل، الزامات کیفیت/بسته‌بندی، شکاف اطلاعاتی، پرسش‌های لازم از کشاورز و قدم‌های پیشنهادی را تحلیل کن. فقط منابع قابل راستی‌آزمایی را استفاده کن؛ خریدار یا قیمت ساختگی نساز؛ با هیچ شخص یا شرکتی تماس نگیر؛ هیچ تعهد یا انتشار تجاری ایجاد نکن. هر ادعا را از واقعیت تأییدشده، برآورد و فرضیه جدا کن. نتیجه را با save_market_research_draft و با produce_offer_id برابر همین شناسه، به‌صورت پیش‌نویس خصوصی ذخیره کن.";
    try{await navigator.clipboard.writeText(prompt);}catch{/* User can still copy the displayed brief. */}
    setNotice("خلاصه محدود محصول با رضایت شما برای Manus به اشتراک گذاشته شد. متن مأموریت نیز برای کپی آماده است؛ اجرای مأموریت هنوز از داخل اتصال Manus آغاز می‌شود.");
    setManusConsent(false);await load();
@@ -185,7 +185,8 @@ export default function FarmerProduceMarketWorkspace({userId}:{userId:string}){
    {formOpen&&<form className="farmer-produce-form" onSubmit={saveOffer}>
     <h3>ساخت پرونده محصول از اطلاعات مزرعه</h3>
     <label>مزرعه<select required value={form.farm_id} onChange={e=>{const farmId=e.target.value;setForm(old=>({...old,farm_id:farmId,crop_cycle_id:""}));}}><option value="">انتخاب مزرعه</option>{farms.map(f=><option key={f.id} value={f.id}>{f.farm_name}</option>)}</select></label>
-    <label>کشت / دوره تولید<select required value={form.crop_cycle_id} onChange={e=>{const c=cycles.find(x=>x.id===e.target.value);setForm(old=>({...old,crop_cycle_id:e.target.value,name:old.name||c?.crop_label||""}));}}><option value="">انتخاب کشت ثبت‌شده</option>{cycles.filter(c=>c.farm_id===form.farm_id).map(c=><option key={c.id} value={c.id}>{c.crop_label||"کشت ثبت‌شده"}{c.variety_label?" · "+c.variety_label:""}</option>)}</select></label>
+    <label>کشت / دوره تولید<select required value={form.crop_cycle_id} onChange={e=>{const c=cycles.find(x=>x.id===e.target.value);setForm(old=>({...old,crop_cycle_id:e.target.value,name:old.name||(c?.crop_label?c.crop_label+(c.variety_label?" · "+c.variety_label:""):""),expected_quantity:old.expected_quantity||(c?.yield_quantity?String(c.yield_quantity):""),unit_label:c?.yield_unit||old.unit_label,expected_ready_date:old.expected_ready_date||c?.expected_harvest_date||"",quantity_source:c?.yield_quantity?"harvest_history":old.quantity_source}));}}><option value="">انتخاب کشت ثبت‌شده</option>{cycles.filter(c=>c.farm_id===form.farm_id).map(c=><option key={c.id} value={c.id}>{c.crop_label||"کشت ثبت‌شده"}{c.variety_label?" · "+c.variety_label:""}</option>)}</select></label>
+    <label>دسته محصول<select required value={form.category_id} onChange={e=>setForm({...form,category_id:e.target.value})}><option value="">انتخاب دسته</option>{categories.map((c:any)=><option key={c.id} value={c.id}>{c.name_fa}</option>)}</select></label>
     <label>عنوان قابل نمایش محصول<input required minLength={2} maxLength={160} value={form.name} onChange={e=>setForm({...form,name:e.target.value})} placeholder="مثلاً خرمای برحی"/></label>
     <label>معرفی کوتاه<textarea rows={3} maxLength={2000} value={form.description} onChange={e=>setForm({...form,description:e.target.value})} placeholder="ویژگی‌های محصول و روش تولید، فقط بر اساس اطلاعات قابل بیان"/></label>
     <div className="farmer-produce-two"><label>مقدار قابل عرضه / برآورد<input type="number" min="0.01" step="0.01" value={form.expected_quantity} onChange={e=>setForm({...form,expected_quantity:e.target.value})}/></label><label>واحد<input maxLength={32} value={form.unit_label} onChange={e=>setForm({...form,unit_label:e.target.value})}/></label></div>
