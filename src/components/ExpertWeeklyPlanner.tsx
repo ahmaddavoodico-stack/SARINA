@@ -137,6 +137,9 @@ export default function ExpertWeeklyPlanner({profileId,sarinaUserId,verified,ass
     <div className="expert-week-grid">{dates.map(d=>{const key=dayKey(d);const list=weekTasks.filter(t=>dayKey(new Date(t.scheduled_start!))===key);const h=hours[String(d.getDay())];return <button type="button" className={"expert-week-day expert-week-day-select "+(dayKey(activeDay)===key?"selected":"")} key={key} aria-pressed={dayKey(activeDay)===key} onClick={()=>{setSelectedDayKey(key);setDate(key);}}><b>{["یکشنبه","دوشنبه","سه‌شنبه","چهارشنبه","پنجشنبه","جمعه","شنبه"][d.getDay()]} · {d.toLocaleDateString("fa-IR")}</b><small>{h?.enabled?"ساعت کاری: "+h.start+" تا "+h.end:"روز غیرکاری"}</small><strong>{list.length.toLocaleString("fa-IR")} وظیفه</strong><small>{list.filter(t=>t.status==="completed").length.toLocaleString("fa-IR")} تکمیل‌شده</small></button>})}</div>
     <section className="expert-day-workspace">
      <div className="expert-weekly-toolbar"><div><h3>{["یکشنبه","دوشنبه","سه‌شنبه","چهارشنبه","پنجشنبه","جمعه","شنبه"][activeDay.getDay()]} · {activeDay.toLocaleDateString("fa-IR")}</h3><small>تنظیم ساعت کاری و مدیریت وظایف همین روز</small></div><span className="expert-muted">{activeDayTasks.length.toLocaleString("fa-IR")} وظیفه ثبت‌شده</span></div>
+     <details className="expert-day-add-task expert-day-entry-panel">
+      <summary><ClipboardList size={16}/> ورود اطلاعات روز</summary>
+      <div className="expert-day-entry-content">
      <form className="expert-day-hours" onSubmit={saveHours}>
       <label className="expert-day-working-toggle"><input type="checkbox" checked={!!activeHours.enabled} onChange={e=>setHours(old=>({...old,[activeDayKey]:{...activeHours,enabled:e.target.checked}}))}/><b>این روز، روز کاری من است</b></label>
       <label>شروع کار<input type="time" value={activeHours.start} disabled={!activeHours.enabled} onChange={e=>setHours(old=>({...old,[activeDayKey]:{...activeHours,start:e.target.value}}))}/></label>
@@ -159,6 +162,8 @@ export default function ExpertWeeklyPlanner({profileId,sarinaUserId,verified,ass
        <label>اولویت<select value={priority} onChange={e=>setPriority(e.target.value)}>{Object.entries(priorityLabels).map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></label>
        <button className="expert-primary" disabled={busy||!title.trim()||!activeHours.enabled}>ثبت وظیفه در {activeDay.toLocaleDateString("fa-IR")}</button>
       </form>
+     </details>
+      </div>
      </details>
     </section>
    </>}
