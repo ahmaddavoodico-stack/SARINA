@@ -215,7 +215,7 @@ Before creating a table, route, menu or component, inspect the existing implemen
 - Added `marketplace_buyer_requirements` for active company/supplier organization members. Buyer identity user IDs are not exposed in the public requirements view. Initial matching uses crop, variety, requested date and volume as transparent signals; it is not a guarantee or commercial commitment.
 - Extended the existing `marketplace_conversations` and `marketplace_messages` path for produce-offer conversations. No parallel generic chat store was introduced. Produce conversations are surfaced in SARINA's existing floating chat under buyer messages.
 - Added consent-gated external outreach drafts. A farmer must approve the text and channel before it is marked ready; the current UI supports manual copy/send and manual reply recording only. No email, SMS or WhatsApp provider has been connected, so automatic dispatch and inbound synchronization are not claimed.
-- Added `marketplace_manus_offer_briefs`, containing only a minimized snapshot after explicit farmer consent. Manus MCP v4 now exposes `get_shared_produce_offer_brief`; `save_market_research_draft` can link a private draft using `produce_offer_id`. Manus still cannot contact buyers, publish listings or make commitments. Mission initiation remains an explicit Manus-side step; the in-app button prepares and copies the brief.
+- Added `marketplace_manus_offer_briefs`, containing only a minimized snapshot after explicit farmer consent. Manus MCP gateway (Edge Function version 5) now exposes `get_shared_produce_offer_brief`; `save_market_research_draft` can link a private draft using `produce_offer_id`. Manus still cannot contact buyers, publish listings or make commitments. Mission initiation remains an explicit Manus-side step; the in-app button prepares and copies the brief.
 
 ### Current verification boundaries
 - Database migration `20261201203000_marketplace_phase_two_produce_market` and disclosure migration `20261201204500_marketplace_phase_two_public_offer_disclosure` were applied successfully.
@@ -232,3 +232,5 @@ Before creating a table, route, menu or component, inspect the existing implemen
 - Active farmer-product categories: 5.
 - New phase-2 offers, buyer requirements, Manus briefs and external outreach records: 0 at the time of this check.
 - Farmer produce seller profiles are isolated from any future farmer storefront profile and use a generic public label. Admin review receives the private account owner identity through the admin-only review RPC; public buyer views do not receive it.
+
+- Farm-album photos remain private in `farmer-documents`. This phase currently accepts an optional product image URL; it does not copy private farm photos into a public marketplace bucket. A later image-publication step must obtain photo-level farmer consent and create a controlled public media asset.
