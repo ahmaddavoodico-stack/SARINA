@@ -1,0 +1,132 @@
+# SARINA Marketplace & Agricultural Trade Design
+**Status:** Approved product direction — implementation baseline  
+**Recorded:** 2026-12-01  
+**Repository branch:** main
+
+## 1. Product intent
+
+Build a farmer-first marketplace that shortens the distance between agricultural need and a suitable supplier, and between a farmer's harvest and a qualified buyer. The experience follows SARINA's principles: human first, complexity at the core, simplicity for the user, accurate decisions, and execution responsibility.
+
+Core UX principle: **fewest menus, most capabilities, shortest path to action**. Do not add a new menu if an existing workspace or SARINA assistant can expose the capability without hiding it. Removing a menu must never remove its underlying function, data, ownership, or permissions.
+
+## 2. Marketplace domains
+
+Keep three connected but distinct capabilities:
+1. **Storefront** — discover and select products/services; seller catalog and product detail.
+2. **Conversation** — messages, inquiries, negotiation and buyer/seller coordination in SARINA chat.
+3. **Market intelligence** — buyer/seller matching, market research, response analysis and next-step recommendations.
+
+They share product, farm, organization and conversation records; they are not one overloaded screen or one confusing menu.
+
+## 3. Farmer purchasing journey — Phase 1
+
+- Present products from eligible companies/suppliers, ranked by the farmer's real needs.
+- Use available farm profile, crop, water/soil context, expert recommendations and SARINA guidance to improve relevance. Clearly distinguish verified facts from inferred relevance.
+- Show a visually rich, trustworthy storefront and concise product details: purpose, specifications, seller identity, availability, price where supplied, delivery/service conditions and evidence-backed claims.
+- Allow a farmer to add/remove/update items in a persistent cart and review the cart.
+- **Phase 1 stops at the cart.** No checkout, payment initiation, payment gateway, settlement, escrow or financial commitment is activated in this phase.
+- Seller eligibility is limited to approved companies/suppliers. Government and support organizations are not ordinary marketplace sellers.
+
+## 4. Farmer-to-buyer produce journey — Phase 2
+
+Create a traceable produce offer from existing farm and crop records rather than asking the farmer to re-enter known information. The draft catalog may include:
+- crop/product and variety;
+- farm/producer identity with the farmer's chosen disclosure level;
+- area/volume estimate and its confidence/source;
+- expected harvest window and expected readiness date;
+- quality/grade information only when evidenced;
+- storage, sorting, packaging and handling capabilities;
+- available test results, certificates and standards;
+- photos and product story;
+- offer status and last verification date.
+
+Support **pre-harvest offers** so buyers can plan packaging, grading and logistics before harvest. Keep expected availability, ready-for-packaging and ready-for-delivery as distinct states. Estimates must never be presented as guaranteed stock or confirmed delivery.
+
+The farmer reviews and approves the catalog, quantity/availability assumptions, price/quote approach, buyer-facing disclosures and contact permissions before external outreach.
+
+## 5. Buyer discovery and matching
+
+- Prioritize suitable buyers already registered in SARINA and route catalogs to their buyer workspaces.
+- Match on crop/variety, geography, volume, timing, grade, packaging, certifications, logistics and buyer requirements.
+- For buyers outside SARINA, Manus may research market prospects and verified public contact channels, then prepare a proposed outreach list and message.
+- External email/phone outreach must be sent only through a SARINA-controlled, authorized communication integration, after farmer opt-in and approval of the catalog, message scope and permitted channel. Do not assume Manus itself can send messages.
+- Capture replies from connected channels into the relevant SARINA conversation and link them to the produce offer and farm record. If inbound synchronization is not technically available, disclose that limitation and provide a safe manual handoff rather than claiming automatic ingestion.
+- Include an inviting buyer message emphasizing direct access to the farmer/producer, traceability and product information. Invite buyers to join SARINA for easier communication and richer product understanding.
+- Manus analyzes buyer replies and recommends concise next steps in the user's language. The farmer remains in control of commercial decisions and commitments.
+
+## 6. Standards, testing and export readiness — Phase 3
+
+Maintain a curated directory of relevant service providers:
+- accredited laboratories and sampling services;
+- certification and inspection bodies;
+- grading, sorting and packaging providers;
+- cold-chain, storage and logistics services;
+- export documentation and specialist support.
+
+For each buyer requirement, compare the requirement with verified farm/product evidence, identify gaps, and present suitable providers and a clear process. If the farmer chooses to proceed, create an appropriately scoped task in the farmer's weekly plan, with owner, due date, dependencies and progress tracking. Do not create obligations without farmer consent.
+
+Qualified providers may later participate in SARINA through a governed institutional/service-provider relationship. They are not automatically ordinary product sellers. Build an evidence-based institutional knowledge base for the small number of key bodies and their services, scope, geography, accreditation and contact channels.
+
+## 7. Roles and responsibility boundaries
+
+- **SARINA platform:** identity, permissions, catalog lifecycle, storefront, cart, conversations, audit trail, consent, task coordination and controlled communication.
+- **Manus:** market research, buyer discovery, fit analysis, response interpretation and draft recommendations. It does not make binding commitments or bypass SARINA permissions.
+- **Farmer:** validates produce facts, approves disclosures and outreach, sets commercial terms and decides whether to proceed.
+- **Specialist:** verifies technical/agronomic or quality facts within their competence; does not make the farmer's commercial decision.
+- **Companies/suppliers:** manage their approved seller profile, product listings, stock/availability and seller responses.
+- **Buyer:** states requirements, reviews offers, requests information/quotes and negotiates.
+- **Standards/service providers:** provide scoped testing, certification, packaging, grading, logistics or export services.
+
+## 8. Data integrity, privacy and security
+
+- Reuse canonical farm, crop, user, company, product and conversation data; avoid duplicate entry and parallel sources of truth.
+- Apply role- and ownership-aware RLS to every exposed table. Authenticated status alone is not authorization.
+- Never trust user-editable metadata for role authorization. Use authoritative role/profile records and verified approval status.
+- Keep external contact details and communication consent scoped and auditable. Never expose a farmer's private identity or contact information to buyers without the farmer's selected disclosure and consent.
+- Store source/evidence and verification status for claims in catalogs. Mark estimates, unverified data and AI-generated text clearly.
+- Preserve audit history for catalog approval, edits, external outreach consent, message dispatch, buyer replies and commercial status changes.
+- Manus and other AI agents may draft and recommend; trusted SARINA services enforce permissions and perform authorized actions.
+
+## 9. Delivery phases and boundaries
+
+### Phase 1 — supplier store to farmer cart
+1. Audit existing marketplace code, tables, RPCs, RLS and seller eligibility.
+2. Reuse and repair existing implementation where sound.
+3. Build/finish company seller storefront and product detail.
+4. Build farmer needs-based product discovery.
+5. Implement persistent cart and cart review.
+6. Verify role access, seller approval, ownership, stock/price display and mobile usability.
+7. Keep checkout/payment/settlement disabled.
+
+### Phase 2 — farmer produce catalog and buyer matching
+1. Build farmer produce offer/catalog from farm records.
+2. Add pre-harvest availability states and farmer approval.
+3. Match with registered SARINA buyers and route catalogs to buyer workspaces.
+4. Integrate Manus as research/analysis/recommendation, not an authority.
+5. Add consent-gated external buyer outreach and authorized inbound message capture.
+6. Keep all negotiations in SARINA conversations and link them to offers.
+
+### Phase 3 — standards and export readiness
+1. Curate service-provider and standards directory.
+2. Map buyer requirements to farm/product evidence and gaps.
+3. Offer providers and create weekly tasks only with farmer consent.
+4. Onboard selected providers under institutional governance.
+
+### Phase 4 — transaction completion (separate approval required)
+Order confirmation, contracts, payments, settlement, escrow, refunds, delivery obligations and financial reconciliation require a separate architecture, risk review and explicit approval. They are out of scope for Phase 1.
+
+## 10. Acceptance criteria
+
+- The farmer can find relevant approved supplier products with minimal navigation.
+- A farmer can add, update and remove cart items and see a reliable cart summary.
+- Unauthorized roles cannot create seller listings or view/manage another user's cart.
+- Government/support organizations cannot act as ordinary sellers unless a future explicit governance decision changes this.
+- No payment or checkout action is exposed or invoked in Phase 1.
+- Catalog claims distinguish verified facts from estimates and AI-generated suggestions.
+- Buyer outreach is consent-gated, auditable and routed through SARINA-controlled channels.
+- The experience is responsive, Persian/RTL-ready and usable on low-bandwidth mobile devices.
+- Existing farm/product/conversation data is reused wherever possible.
+
+## 11. Implementation rule
+
+Before creating a table, route, menu or component, inspect the existing implementation and reuse sound structures. Make changes on `main` for the current delivery workflow. Do not deploy or claim production readiness until the production build is READY, the production alias is attached to the exact deployment, and alias read-after-write verification succeeds.
