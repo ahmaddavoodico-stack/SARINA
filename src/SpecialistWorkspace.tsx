@@ -1,5 +1,5 @@
 import {useCallback,useEffect,useMemo,useState} from "react";
-import {Activity,CheckCircle2,ChevronLeft,ChevronRight,ClipboardList,RefreshCw,TrendingUp} from "lucide-react";
+import {Activity,CheckCircle2,ChevronLeft,ChevronRight,ClipboardList,Layers,RefreshCw,Search,TrendingUp,X} from "lucide-react";
 import type {Session} from "@supabase/supabase-js";
 import {supabase} from "./lib/supabase";
 import {SpecialistGreenCreditsPanel} from "./components/SpecialistEconomyWorkspace";
@@ -38,6 +38,9 @@ export default function SpecialistWorkspace({session,profileId,sarinaUserId,embe
  const[measurements,setMeasurements]=useState<Measurement[]>([]);
  const[actions,setActions]=useState<ScheduledAction[]>([]);
  const[selectedFarm,setSelectedFarm]=useState("");
+ const[farmSearch,setFarmSearch]=useState("");
+ const[farmSearchOpen,setFarmSearchOpen]=useState(false);
+ const[pagerOpen,setPagerOpen]=useState(false);
  const[selectedGroup,setSelectedGroup]=useState<"suggested"|"supervised">("suggested");
  const[selectedMetric,setSelectedMetric]=useState("");
  const[loading,setLoading]=useState(true);
@@ -106,6 +109,11 @@ export default function SpecialistWorkspace({session,profileId,sarinaUserId,embe
  const activeGroupFarms=selectedGroup==="suggested"?suggestedFarms:supervisedFarms;
  const activeFarmId=activeGroupFarms.some(f=>f.farm_id===selectedFarm)?selectedFarm:(activeGroupFarms[0]?.farm_id||"");
  const activeFarm=activeGroupFarms.find(f=>f.farm_id===activeFarmId)||null;
+ const farmSearchResults=useMemo(()=>{
+  const query=farmSearch.trim().toLocaleLowerCase();
+  if(!query)return [];
+  return activeGroupFarms.filter(f=>[f.farm_name,f.farm_id,f.farmer_user_id].some(value=>String(value||"").toLocaleLowerCase().includes(query))).slice(0,8);
+ },[activeGroupFarms,farmSearch]);
  const activeFarmIndex=activeGroupFarms.findIndex(f=>f.farm_id===activeFarmId);
  const urgentFarmCount=(group:"suggested"|"supervised")=>{
   const groupFarms=group==="suggested"?suggestedFarms:supervisedFarms;
@@ -145,19 +153,37 @@ export default function SpecialistWorkspace({session,profileId,sarinaUserId,embe
   {error&&<div className="notice warning" role="alert">{error}</div>}
   {notice&&!error&&<div className="specialist-data-note"><CheckCircle2 size={15}/>{notice}</div>}
   {loading?<div className="empty-state">در حال دریافت مزارع و برنامه‌های تحت نظارت...</div>:<>
-    <div className="specialist-map-switcher" dir="rtl">
+    <div className="specialist-map-groups" dir="rtl">
      <div className="specialist-map-switcher-tabs" role="tablist" aria-label="نوع مزارع قابل نمایش">
-      <button type="button" role="tab" aria-selected={selectedGroup==="suggested"} className={selectedGroup==="suggested"?"active":""} onClick={()=>changeGroup("suggested")}>مزارع پیشنهادی <span>{suggestedFarms.length.toLocaleString("fa-IR")}</span>{urgentFarmCount("suggested")>0&&<strong className="specialist-urgent-count" title="پرونده‌های دارای درخواست فوری یا اقدام عقب‌افتاده">{urgentFarmCount("suggested").toLocaleString("fa-IR")}</strong>}</button>
-      <button type="button" role="tab" aria-selected={selectedGroup==="supervised"} className={selectedGroup==="supervised"?"active":""} onClick={()=>changeGroup("supervised")} title="فقط مزارعی که قرارداد خدمات آن‌ها با توافق طرفین فعال شده است">مزارع تحت نظارت <small>قراردادهای توافق‌شده</small> <span>{supervisedFarms.length.toLocaleString("fa-IR")}</span>{urgentFarmCount("supervised")>0&&<strong className="specialist-urgent-count" title="پرونده‌های دارای درخواست فوری یا اقدام عقب‌افتاده">{urgentFarmCount("supervised").toLocaleString("fa-IR")}</strong>}</button>
-     </div>
-     <div className="specialist-map-farm-pager">
-      <button type="button" onClick={()=>shiftFarm(-1)} disabled={activeFarmIndex<=0} aria-label="مزرعه قبلی"><ChevronRight size={19}/></button>
-      <div><strong>{activeFarm?.farm_name||(selectedGroup==="suggested"?"مزرعه پیشنهادی":"مزرعه تحت نظارت")}</strong><small>{activeGroupFarms.length?((activeFarmIndex+1).toLocaleString("fa-IR")+" از "+activeGroupFarms.length.toLocaleString("fa-IR")+" مزرعه"):"مزرعه‌ای در این بخش وجود ندارد"}</small></div>
-      <button type="button" onClick={()=>shiftFarm(1)} disabled={activeFarmIndex<0||activeFarmIndex>=activeGroupFarms.length-1} aria-label="مزرعه بعدی"><ChevronLeft size={19}/></button>
+      <button type="button" role="tab" aria-selected={selectedGroup==="suggested"} className={selectedGroup==="suggested"?"active":""} onClick={()=>{changeGroup("suggested");setFarmSearch("");setFarmSearchOpen(false);}}>مزارع پیشنهادی <span>{suggestedFarms.length.toLocaleString("fa-IR")}</span>{urgentFarmCount("suggested")>0&&<strong className="specialist-urgent-count" title="پرونده‌های دارای درخواست فوری یا اقدام عقب‌افتاده">{urgentFarmCount("suggested").toLocaleString("fa-IR")}</strong>}</button>
+      <button type="button" role="tab" aria-selected={selectedGroup==="supervised"} className={selectedGroup==="supervised"?"active":""} onClick={()=>{changeGroup("supervised");setFarmSearch("");setFarmSearchOpen(false);}} title="فقط مزارعی که قرارداد خدمات آن‌ها با توافق طرفین فعال شده است">مزارع تحت نظارت <small>قراردادهای توافق‌شده</small> <span>{supervisedFarms.length.toLocaleString("fa-IR")}</span>{urgentFarmCount("supervised")>0&&<strong className="specialist-urgent-count" title="پرونده‌های دارای درخواست فوری یا اقدام عقب‌افتاده">{urgentFarmCount("supervised").toLocaleString("fa-IR")}</strong>}</button>
      </div>
     </div>
     {profileId&&<SpecialistGreenCreditsPanel profileId={profileId}/>}
-    <SpecialistFarmMapView farmId={activeFarmId} stage={selectedGroup}/>
+    <section className="specialist-farm-search" dir="rtl" aria-label="جست‌وجوی مزارع">
+     <label htmlFor="specialist-farm-search-input">جست‌وجوی مزارع</label>
+     <div className="specialist-farm-search-field">
+      <Search size={18} aria-hidden="true"/>
+      <input id="specialist-farm-search-input" type="search" value={farmSearch} onChange={event=>{setFarmSearch(event.target.value);setFarmSearchOpen(true);}} onFocus={()=>setFarmSearchOpen(true)} placeholder="نام مزرعه، شناسه مزرعه یا شناسه کشاورز..." autoComplete="off"/>
+      {farmSearch&&<button type="button" onClick={()=>{setFarmSearch("");setFarmSearchOpen(false);}} aria-label="پاک کردن جست‌وجو"><X size={16}/></button>}
+     </div>
+     {farmSearchOpen&&farmSearch.trim()&&<div className="specialist-farm-search-results" role="listbox" aria-label="نتایج جست‌وجوی مزارع">
+      {farmSearchResults.length?farmSearchResults.map(f=><button type="button" role="option" aria-selected={f.farm_id===activeFarmId} key={f.farm_id} onClick={()=>{setSelectedFarm(f.farm_id);setFarmSearch(f.farm_name);setFarmSearchOpen(false);}}>
+       <strong>{f.farm_name||"مزرعه بدون نام"}</strong><small>شناسه مزرعه: {f.farm_id.slice(0,8)} · شناسه کشاورز: {f.farmer_user_id.slice(0,8)}</small>
+      </button>):<p>مزرعه‌ای با این نام یا شناسه در این فهرست پیدا نشد.</p>}
+     </div>}
+    </section>
+    <div className="specialist-map-stage" dir="rtl">
+     <aside className="specialist-map-pager-rail">
+      <button type="button" className="specialist-map-pager-toggle" onClick={()=>setPagerOpen(value=>!value)} aria-label="نمایش کنترل ورق‌زدن نقشه‌ها" aria-expanded={pagerOpen} title="ورق‌زدن نقشه‌ها"><Layers size={19}/></button>
+      {pagerOpen&&<div className="specialist-map-pager-popover">
+       <button type="button" onClick={()=>shiftFarm(-1)} disabled={activeFarmIndex<=0} aria-label="مزرعه قبلی"><ChevronRight size={18}/></button>
+       <span>{activeGroupFarms.length?((activeFarmIndex+1).toLocaleString("fa-IR")+" از "+activeGroupFarms.length.toLocaleString("fa-IR")):"—"}</span>
+       <button type="button" onClick={()=>shiftFarm(1)} disabled={activeFarmIndex<0||activeFarmIndex>=activeGroupFarms.length-1} aria-label="مزرعه بعدی"><ChevronLeft size={18}/></button>
+      </div>}
+     </aside>
+     <SpecialistFarmMapView farmId={activeFarmId} stage={selectedGroup}/>
+    </div>
     <details className="specialist-map-summary">
      <summary><span>خلاصه پرونده</span><small>اطلاعات مزرعه، آب‌وخاک، توصیه‌ها و پیگیری‌ها</small></summary>
      {activeFarm&&<div className="specialist-farm-facts"><article className="specialist-panel">
