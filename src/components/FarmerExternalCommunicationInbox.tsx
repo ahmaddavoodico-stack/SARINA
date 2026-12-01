@@ -20,7 +20,7 @@ export default function FarmerExternalCommunicationInbox({userId,channel,onBack}
   try{
    const [sellerResult,buyerConversations]=await Promise.all([
     db.from("marketplace_sellers").select("id").eq("owner_user_id",userId),
-    db.from("marketplace_conversations").select("id,produce_offer_id,buyer_requirement_id,buyer_user_id,seller_id,updated_at,created_at").eq("buyer_user_id",userId).not("produce_offer_id","is",null).order("updated_at",{ascending:false}).limit(100)
+    db.from("marketplace_conversations").select("id,produce_offer_id,buyer_requirement_id,buyer_user_id,seller_id,updated_at,created_at").not("produce_offer_id","is",null).order("updated_at",{ascending:false}).limit(100)
    ]);
    if(sellerResult.error)throw sellerResult.error;if(buyerConversations.error)throw buyerConversations.error;
    const sellerIds=(sellerResult.data||[]).map((x:any)=>x.id);
@@ -50,7 +50,7 @@ export default function FarmerExternalCommunicationInbox({userId,channel,onBack}
    if(channel==="all"||channel==="buyers"){
     items.push(...leads.map((x:any)=>({...x,channel:"buyers",kind:"lead"})));
     items.push(...sellerConversations.map((x:any)=>({...x,channel:"buyers",kind:"produce_conversation",direction:"farmer"})));
-    items.push(...(buyerConversations.data||[]).map((x:any)=>({...x,channel:"buyers",kind:"produce_conversation",direction:"buyer"})));
+    items.push(...(buyerConversations.data||[]).map((x:any)=>({...x,channel:"buyers",kind:"produce_conversation",direction:sellerIds.includes(x.seller_id)?"farmer":"buyer"})));
     items.push(...outreach.map((x:any)=>({...x,channel:"buyers",kind:"external_outreach"})));
    }
    const unique=new Map<string,any>();items.sort((a,b)=>new Date(b.updated_at||b.created_at).getTime()-new Date(a.updated_at||a.created_at).getTime()).forEach(x=>unique.set(x.channel+":"+x.kind+":"+x.id,x));
