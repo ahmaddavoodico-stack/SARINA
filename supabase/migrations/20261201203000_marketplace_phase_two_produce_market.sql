@@ -27,7 +27,7 @@ create table if not exists public.marketplace_produce_offers (
   farmer_approved_by uuid references public.users(id) on delete set null,
   external_outreach_allowed boolean not null default false,
   created_at timestamptz not null default now(),
-  updated_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
   -- farm/crop-cycle pairing is enforced by RLS policies and checked on write
 );
 create index if not exists marketplace_produce_offers_farm_idx
@@ -227,7 +227,7 @@ create table if not exists public.marketplace_manus_offer_briefs (
   status text not null default 'shared' check (status in ('shared','revoked')),
   approved_at timestamptz not null default now(),
   revoked_at timestamptz,
-  created_at timestamptz not null default now(),
+  created_at timestamptz not null default now()
   -- offer/seller pairing is enforced by the owner policy
 );
 create unique index if not exists marketplace_manus_offer_brief_one_active
