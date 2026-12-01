@@ -49,6 +49,7 @@ const MANUS_CAPABILITIES = [
   "save_market_research_draft",
   "list_market_research_drafts",
   "get_market_research_draft",
+  "get_shared_produce_offer_brief",
   "sarina_agent_heartbeat",
 ] as const;
 
@@ -156,6 +157,7 @@ mcp.tool(
             "read integration capabilities",
             "save agricultural market research drafts",
             "list and retrieve those drafts",
+            "read only farmer-consented, minimized produce-offer snapshots",
           ],
           protected_resources: [
             "production product catalog",
@@ -185,6 +187,7 @@ mcp.tool(
           { tool: "save_market_research_draft", access: "insert-only; human review required" },
           { tool: "list_market_research_drafts", access: "read-only; own integration workspace" },
           { tool: "get_market_research_draft", access: "read-only; own integration workspace" },
+          { tool: "get_shared_produce_offer_brief", access: "read-only; only farmer-consented snapshots" },
         ],
         prohibited: [
           "publish or edit active products",
@@ -215,7 +218,8 @@ mcp.tool(
         "list_market_research_drafts",
         "get_market_research_draft",
         "sarina_agent_heartbeat",
-      ])).max(6),
+        "get_shared_produce_offer_brief",
+      ])).max(7),
     }),
     handler: async ({ active_task_count, capacity, capabilities }) => {
       try {
@@ -243,6 +247,29 @@ const sourceSchema = z.object({
 });
 
 mcp.tool(
+  "get_shared_produce_offer_brief",
+  {
+    description: "Read a minimized produce-offer snapshot only after the farmer explicitly shared it with Manus. This does not expose farm identity, private records, contact details, or conversations.",
+    inputSchema: z.object({ offer_id: z.string().uuid() }),
+    handler: async ({ offer_id }) => {
+      try {
+        const { data, error } = await getAdminClient()
+          .from("marketplace_manus_offer_briefs")
+          .select("offer_id,snapshot,approved_at")
+          .eq("offer_id", offer_id)
+          .eq("status", "shared")
+          .maybeSingle();
+        if (error) throw error;
+        if (!data) return { isError: true, content: [{ type: "text", text: "No active farmer-consented brief exists for this offer." }] };
+        return { content: [{ type: "text", text: JSON.stringify({ ok: true, offer_id: data.offer_id, farmer_consent_at: data.approved_at, snapshot: data.snapshot, restrictions: ["research and recommendations only", "do not contact buyers", "do not publish or make commitments", "label estimates and unverified claims"] }) }] };
+      } catch {
+        return { isError: true, content: [{ type: "text", text: "Could not read the farmer-consented produce brief." }] };
+      }
+    },
+  }
+);
+
+mcp.tool(
   "save_market_research_draft",
   {
     description: "Save a structured agricultural market research report as a private SARINA draft. It is never published or added to the active product catalog.",
@@ -254,11 +281,22 @@ mcp.tool(
       sources: z.array(sourceSchema).max(30),
       recommendations: z.array(z.string().min(1).max(1500)).max(20),
       external_task_id: z.string().min(3).max(160).optional(),
+      produce_offer_id: z.string().uuid().optional(),
     }),
     handler: async (args) => {
     try {
       const supabase = getAdminClient();
       let externalMissionId: string | null = null;
+      if (args.produce_offer_id) {
+        const { data: brief, error: briefError } = await supabase
+          .from("marketplace_manus_offer_briefs")
+          .select("id")
+          .eq("offer_id", args.produce_offer_id)
+          .eq("status", "shared")
+          .maybeSingle();
+        if (briefError) throw briefError;
+        if (!brief) throw new Error("FARMER_CONSENT_REQUIRED_FOR_OFFER_ANALYSIS");
+      }
       if (args.external_task_id) {
         const { data: mission, error: missionError } = await supabase
           .from("sci_external_missions")
@@ -281,6 +319,7 @@ mcp.tool(
           status: "pending_review",
           submitted_by: "manus",
           external_mission_id: externalMissionId,
+          produce_offer_id: args.produce_offer_id ?? null,
         })
         .select("id,title,status,created_at,external_mission_id")
         .single();
@@ -394,7 +433,7 @@ mcp.tool(
     try {
       const { data, error } = await getAdminClient()
         .from("sarina_manus_market_research_drafts")
-        .select("id,title,market_scope,summary,findings,sources,recommendations,status,created_at")
+        .select("id,title,market_scope,summary,findings,sources,recommendations,status,created_at,produce_offer_id")
         .eq("id", draft_id)
         .maybeSingle();
       if (error) throw error;
