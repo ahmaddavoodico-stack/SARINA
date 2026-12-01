@@ -1,7 +1,6 @@
 import {useCallback,useEffect,useMemo,useState} from "react";
 import {AlertCircle,CalendarDays,CalendarPlus,CheckCircle2,Clock3,RefreshCw,Sparkles,ChevronDown,ClipboardList} from "lucide-react";
 import {supabase} from "../lib/supabase";
-import ExpertCaseOperationsWorkspace from "./ExpertCaseOperationsWorkspace";
 import ExpertRecommendationFollowUp from "./ExpertRecommendationFollowUp";
 import ExpertAvailabilityWorkspace from "./ExpertAvailabilityWorkspace";
 
