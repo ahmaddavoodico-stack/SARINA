@@ -8,7 +8,7 @@ type Product={id:string;seller_id:string;category_id:string;market_section:strin
 type Seller={id:string;display_name:string;seller_type:string;country_code:string|null;region:string|null;city:string|null;verification_status:string};
 type FarmCrop={crop_label:string|null;variety_label:string|null;crop_role:string};
 type ProductFit={score:number;cropMatches:string[];topicMatches:string[]};
-function matchText(value:string){return value.toLocaleLowerCase().replace(/[ي]/g,"ی").replace(/[ك]/g,"ک").replace(/[ـ\u064B-\u065F]/g,"").replace(/[،؛,;.!؟?()\[\]{}]/g," ").replace(/\\s+/g," ").trim();}
+function matchText(value:string){return value.toLocaleLowerCase().replace(/[ي]/g,"ی").replace(/[ك]/g,"ک").replace(/[ـ\u064B-\u065F]/g,"").replace(/[،؛,;.!؟?()\[\]{}]/g," ").replace(/\s+/g," ").trim();}
 function getProductFit(product:Product,crops:string[],recommendations:string[]):ProductFit{
  const specs=product.specifications||{};
  const compatible=Array.isArray(specs.compatible_crops)?specs.compatible_crops.filter((x):x is string=>typeof x==="string"):[];
