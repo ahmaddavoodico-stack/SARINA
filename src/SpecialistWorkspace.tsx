@@ -5,6 +5,7 @@ import {supabase} from "./lib/supabase";
 import {SpecialistGreenCreditsPanel} from "./components/SpecialistEconomyWorkspace";
 import {SpecialistFarmMapView} from "./components/FarmerMapFirstHome";
 import SpecialistFarmAchievements from "./components/SpecialistFarmAchievements";
+import ExpertWeeklyPlanner from "./components/ExpertWeeklyPlanner";
 
 type SupervisedFarm={
  service_contract_id:string;farm_id:string;farmer_user_id:string;farm_name:string;
@@ -31,7 +32,7 @@ const faDate=(value:string|null|undefined)=>value?new Date(value).toLocaleDateSt
 const priorityText=(value:string)=>({urgent:"فوری",high:"زیاد",normal:"عادی",low:"کم"} as Record<string,string>)[value]||value;
 const unitText=(value:string)=>value||"واحد ثبت نشده";
 
-export default function SpecialistWorkspace({session,profileId,embedded=false}:{session:Session;profileId?:string|null;onOpenGreenCredits?:()=>void;embedded?:boolean}){
+export default function SpecialistWorkspace({session,profileId,sarinaUserId,embedded=false}:{session:Session;profileId?:string|null;sarinaUserId:string;onOpenGreenCredits?:()=>void;embedded?:boolean}){
  const[farms,setFarms]=useState<SupervisedFarm[]>([]);
  const[urgentFarmIds,setUrgentFarmIds]=useState<string[]>([]);
  const[measurements,setMeasurements]=useState<Measurement[]>([]);
@@ -157,7 +158,6 @@ export default function SpecialistWorkspace({session,profileId,embedded=false}:{
     </div>
     {profileId&&<SpecialistGreenCreditsPanel profileId={profileId}/>}
     <SpecialistFarmMapView farmId={activeFarmId} stage={selectedGroup}/>
-    <SpecialistFarmCaseSummary farmId={activeFarmId} onActionSaved={()=>void load()}/>
     <details className="specialist-map-more-details" open>
      <summary>نمودار بهره‌وری و دستاوردهای متخصص</summary>
      {activeFarm&&<div className="specialist-detail-grid">
@@ -187,9 +187,11 @@ export default function SpecialistWorkspace({session,profileId,embedded=false}:{
        </>}
        {metrics.length===0&&<div className="specialist-chart-empty"><Activity size={25}/><strong>هنوز اندازه‌گیری بهره‌وری ثبت نشده است.</strong><span>با ثبت خط پایه و اندازه‌گیری‌های دوره‌ای، نمودار فعال می‌شود.</span></div>}
       </article>
-      {profileId&&activeFarm&&<SpecialistFarmAchievements farmId={activeFarmId} farmName={activeFarm.farm_name} profileId={profileId} verified points={chartRows} metricLabel={metrics.find(m=>m.code===metricCode)?.label||metricCode||"شاخص بهره‌وری"}/>}
      </div>}
     </details>
+    {profileId&&<section className="specialist-weekly-section"><div className="specialist-section-intro"><span className="eyebrow">برنامه‌ریزی و پیگیری</span><h2>برنامه هفتگی متخصص</h2><p>کارهای روزانه، پیگیری پرونده‌ها و برنامه حضور در همان برنامه هفتگی مدیریت می‌شوند.</p></div><ExpertWeeklyPlanner profileId={profileId} sarinaUserId={sarinaUserId} verified={true}/></section>}
+    {profileId&&activeFarm&&<SpecialistFarmAchievements farmId={activeFarmId} farmName={activeFarm.farm_name} profileId={profileId} verified points={chartRows} metricLabel={metrics.find(m=>m.code===metricCode)?.label||metricCode||"شاخص بهره‌وری"}/>}
+    <SpecialistFarmCaseSummary farmId={activeFarmId} onActionSaved={()=>void load()}/>
     <div className="specialist-kpis">
     <article className="specialist-kpi"><span className="blue"><Activity size={19}/></span><small>مزارع نیازمند ثبت مشاهده</small><strong>{summary.stale.length.toLocaleString("fa-IR")}</strong><em>شاخص پایش پرونده‌های تحت نظارت</em></article>
    </div>
