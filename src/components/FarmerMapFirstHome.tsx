@@ -167,7 +167,6 @@ export default function FarmerMapFirstHome({session,onOpenFarms,onNavigate}:{ses
   <FarmerDailyAgenda farmId={farm.id} onTaskSelect={task=>{setSelectedTaskId(task.id);setMapSelection({kind:"task",id:task.id,title:task.title,detail:task.detail,fieldId:task.fieldId});}}/>
   <FarmPondsManager farmId={farm.id} fields={farmFields.map(field=>({id:field.id,field_name:field.field_name,boundary:field.boundary}))} userId={session.user.id} itemsChanged={setPondFeatures} drawing={pondDrawing} draftVertices={pondDraft} onStartDrawing={startPondDrawing} onUndoPoint={undoPondPoint} onFinishDrawing={finishPondDrawing} onCancelDrawing={cancelPondDrawing} onClearDraft={()=>setPondDraft([])}/>
   <details className="farmer-all-recommendations"><summary>جزئیات و پیگیری همه توصیه‌ها</summary><FarmerRecommendationTaskPanel farmId={farm.id} recommendations={farmRecommendations} fields={farmFields.map(field=>({id:field.id,field_name:field.field_name}))} selectedTaskId={selectedTaskId} onSelect={task=>{setSelectedTaskId(task.id);setMapSelection({kind:"task",id:task.id,title:task.title,detail:task.instructions,fieldId:task.field_id});}} onUpdated={task=>setRecommendations(current=>current.map(row=>row.id===task.id?{...row,...task}:row))}/></details>
-  <FarmerFarmAlbum farmId={farm.id} session={session}/>
   <details className="myfarm-live-summary">
    <summary style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:10,padding:"11px 14px",border:"1px solid #dfe9dc",borderRadius:14,background:"#f7fbf5",color:"#315d42",cursor:"pointer",listStyle:"none"}}><span style={{display:"inline-flex",alignItems:"center",gap:9}}><Activity size={18}/><b>خلاصه وضعیت پرونده</b></span><span style={{fontSize:12,opacity:.75}}>برای مشاهده لمس کنید</span></summary>
 <section className="myfarm-live-panels" aria-label="خلاصه وضعیت مزرعه">
@@ -251,6 +250,7 @@ export default function FarmerMapFirstHome({session,onOpenFarms,onNavigate}:{ses
    {assetTableReady&&assets.filter(a=>a.status==="active").length>0&&<div className="myfarm-asset-list">{assets.filter(a=>a.status==="active").map(a=><div key={a.id}><span className="myfarm-asset-dot"/><div><b>{a.asset_name}</b><small>{assetTypeFa(a.asset_type)} · موقعیت تقریبی ثبت‌شده توسط کشاورز</small></div><button type="button" onClick={()=>editAsset(a)} aria-label="ویرایش موقعیت"><Pencil size={14}/></button><button type="button" disabled={assetBusy} onClick={()=>retireAsset(a)} aria-label="غیرفعال‌کردن"><Trash2 size={14}/></button></div>)}</div>}
   </section>
   <div className="myfarm-switch"><button type="button" onClick={()=>shift(-1)} disabled={selected===0} aria-label="مزرعه قبلی"><ChevronRight/></button><div>{farms.map((f,i)=><button type="button" key={f.id} className={i===selected?"active":""} onClick={()=>setSelected(i)} aria-label={"نمایش "+f.farm_name}/>)}</div><button type="button" onClick={()=>shift(1)} disabled={selected>=farms.length-1} aria-label="مزرعه بعدی"><ChevronLeft/></button></div>
+  <FarmerFarmAlbum farmId={farm.id} session={session}/>
   </article>}
  </section>;
 }
