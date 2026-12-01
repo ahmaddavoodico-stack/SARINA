@@ -151,7 +151,7 @@ export default function FarmerProduceMarketWorkspace({userId}:{userId:string}){
   catch(e){setError(e instanceof Error?e.message:"شروع گفت‌وگو با خریدار انجام نشد.");}finally{setBusy(false);}
  }
  async function shareWithManus(){
-  if(!activeOffer||!seller||!manusConsent)return;const cycle=cycleById[activeOffer.crop_cycle_id];const farm=farms.find(f=>f.id===activeOffer.farm_id);const product=activeOffer.product||{};
+  if(!activeOffer||!seller||!manusConsent)return;const cycle=cycleById[activeOffer.crop_cycle_id];const product=activeOffer.product||{};
   setBusy(true);setError("");setNotice("");
   try{
    const old=await db.from("marketplace_manus_offer_briefs").select("id").eq("offer_id",activeOffer.id).eq("status","shared");
