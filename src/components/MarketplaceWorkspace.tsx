@@ -6,7 +6,7 @@ import MarketplaceBuyerWorkspace from "./MarketplaceBuyerWorkspace";
 type Category={id:string;code:string;name_fa:string;name_en:string;market_section:string;sort_order:number};
 type Product={id:string;seller_id:string;category_id:string;market_section:string;name:string;description:string|null;specifications:Record<string,unknown>;pricing_model:string;price:number|string|null;currency:string;unit_label:string;minimum_order_qty:number|string;stock_qty:number|string|null;reserved_qty:number|string;origin_country:string|null;origin_region:string|null;quality_grade:string|null;image_urls:unknown;regulated:boolean;regulatory_status:string;regulatory_reviewed_at:string|null;is_sarina_premium:boolean};
 type Seller={id:string;display_name:string;seller_type:string;country_code:string|null;region:string|null;city:string|null;verification_status:string};
-type FarmCrop={crop_label:string|null;variety_label:string|null;crop_role:string};
+type FarmCrop={crop_id:string;crop_label:string|null;variety_label:string|null;crop_role:string};
 type ProductFit={score:number;cropMatches:string[];topicMatches:string[]};
 function matchText(value:string){return value.toLocaleLowerCase().replace(/[ي]/g,"ی").replace(/[ك]/g,"ک").replace(/[ـ\u064B-\u065F]/g,"").replace(/[،؛,;.!؟?()\[\]{}]/g," ").replace(/\s+/g," ").trim();}
 function getProductFit(product:Product,crops:string[],recommendations:string[]):ProductFit{
@@ -83,10 +83,21 @@ export default function MarketplaceWorkspace({userId}:{userId:string|null}){
      if(!farmIds.length)profileStatus="no_farms";
      else{
       const [cropResult,recommendationResult]=await Promise.all([
-       client.from("crop_cycles").select("farm_id,crop_label,variety_label,crop_role,status").in("farm_id",farmIds).in("status",["active","planned"]).limit(300),
+       client.from("crop_cycles").select("farm_id,crop_id,crop_label,variety_label,crop_role,status").in("farm_id",farmIds).in("status",["active","planned"]).limit(300),
        client.from("expert_recommendation_actions").select("farm_id,title,instructions,priority").in("farm_id",farmIds).eq("status","approved").limit(100)
       ]);
-      if(!cropResult.error)nextCrops=[...new Set(((cropResult.data||[]) as FarmCrop[]).flatMap(item=>[item.crop_label,item.variety_label]).filter((value):value is string=>Boolean(value?.trim())))];
+      if(!cropResult.error){
+       const cycleRows=(cropResult.data||[]) as FarmCrop[];
+       nextCrops=[...new Set(cycleRows.flatMap(item=>[item.crop_label,item.variety_label]).filter((value):value is string=>Boolean(value?.trim())))];
+       const cropIds=[...new Set(cycleRows.map(item=>item.crop_id).filter(Boolean))];
+       if(cropIds.length){
+        const catalog=await client.from("crop_catalog").select("id,common_name,local_names").in("id",cropIds);
+        if(!catalog.error){
+         const catalogNames=(catalog.data||[]).flatMap((item:any)=>[item.common_name,...(item.local_names&&typeof item.local_names==="object"&&!Array.isArray(item.local_names)?Object.values(item.local_names):Array.isArray(item.local_names)?item.local_names:[])]).filter((value:any):value is string=>typeof value==="string"&&value.trim());
+         nextCrops=[...new Set([...nextCrops,...catalogNames])];
+        }
+       }
+      }
       if(!recommendationResult.error)nextRecommendationText=((recommendationResult.data||[]) as {title:string;instructions:string}[]).map(item=>matchText([item.title,item.instructions].filter(Boolean).join(" "))).filter(Boolean);
       profileStatus=nextCrops.length?"ready":"no_crops";
      }
