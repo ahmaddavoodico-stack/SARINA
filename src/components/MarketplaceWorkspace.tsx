@@ -155,12 +155,12 @@ export default function MarketplaceWorkspace({userId,role="farmer"}:{userId:stri
   </div>
   {view==="buyer"?<MarketplaceBuyerWorkspace userId={userId||""}/>:view==="produce"&&role==="farmer"?<FarmerProduceMarketWorkspace userId={userId||""}/>:<>
   <div className="marketplace-heading">
-   <div><span className="marketplace-eyebrow">بازار مطمئن کشاورزی</span><h1>بازارگاه SARINA</h1><p>محصولات و نهاده‌های شرکت‌های تأییدشده را متناسب با نیاز مزرعه بررسی کنید.</p></div>
+   <div><span className="marketplace-eyebrow">بازار مطمئن کشاورزی</span><h1>بازارگاه SARINA</h1><p>محصولات و نهاده‌های شرکت‌ها و فروشگاه‌های متخصصان تأییدشده را متناسب با نیاز مزرعه بررسی کنید.</p></div>
    <button className="marketplace-refresh" type="button" onClick={()=>void load()} disabled={loading}><RefreshCw size={16}/>{loading?"در حال به‌روزرسانی":"به‌روزرسانی"}</button>
   </div>
   <div className="marketplace-trust-note"><ShieldCheck size={18}/><span>فقط محصولات منتشرشده از فروشندگان تأییدشده نمایش داده می‌شوند. افزودن به سبد و استعلام قیمت در دسترس است؛ ثبت سفارش و پرداخت در فاز بعدی فعال می‌شود.</span></div>
   {error&&<div className="marketplace-error" role="alert">{error}</div>}{notice&&<div className="marketplace-buyer-notice">{notice}</div>}
-  <div className="marketplace-tabs" role="status"><span><Store size={18}/> فروشگاه شرکت‌ها و تأمین‌کنندگان تأییدشده</span></div>
+  <div className="marketplace-tabs" role="status"><span><Store size={18}/> فروشگاه‌های شرکت‌ها و متخصصان تأییدشده</span></div>
   <div className="marketplace-farm-fit-note"><div><strong>انتخاب‌های مرتبط با مزرعه شما</strong><p>{farmCropLabels.length?`کشت‌های ثبت‌شده: ${farmCropLabels.join("، ")}`:farmProfileStatus==="no_farms"?"برای پیشنهاد دقیق‌تر، ابتدا مزرعه خود را ثبت کنید.":farmProfileStatus==="no_crops"?"کشت فعال یا برنامه‌ریزی‌شده‌ای در پرونده مزرعه ثبت نشده است.":"اطلاعات مزرعه فعلاً برای تطبیق در دسترس نیست."}</p></div><span>{approvedRecommendationText.length?"توصیه‌های تأییدشده متخصص نیز در تطبیق لحاظ می‌شوند.":"با ثبت توصیه تأییدشده متخصص، نیازهای فنی هم در اولویت‌بندی لحاظ می‌شود."}</span></div>
   <div className="marketplace-export-note"><BadgeCheck size={18}/><div><strong>بررسی سازگاری با بازار صادراتی</strong><p>سازگاری یک نهاده با محصول و کشور مقصد باید جداگانه و بر پایه مقررات رسمی ارزیابی شود. در این نسخه هنوز ارزیابی مقصد برای محصولات ثبت نشده است؛ بنابراین هیچ محصولی به‌طور خودکار «مناسب صادرات» تلقی نمی‌شود.</p></div></div>
   <div className="marketplace-filters">
@@ -178,7 +178,7 @@ export default function MarketplaceWorkspace({userId,role="farmer"}:{userId:stri
       <div className="marketplace-product-meta"><span>{category}</span>{fit.score>0&&<span className="marketplace-fit-badge">مرتبط با مزرعه شما</span>}{product.regulated&&<span className={product.regulatory_status==="verified"?"marketplace-regulatory-ok":"marketplace-regulatory-pending"}>{product.regulatory_status==="verified"?"بررسی مجوز ثبت شده":"نیازمند بررسی مجوز"}</span>}</div>
       <h3>{product.name}</h3>
       <p>{product.description||"توضیحات تکمیلی این محصول هنوز ثبت نشده است."}</p>{fit.cropMatches.length>0&&<small className="marketplace-fit-reason">سازگار با کشت ثبت‌شده: {fit.cropMatches.join("، ")}</small>}{fit.topicMatches.length>0&&<small className="marketplace-fit-reason">مرتبط با توصیه تأییدشده متخصص</small>}
-      <div className="marketplace-seller"><Store size={14}/><span>{seller?.display_name||"فروشنده تأییدشده"}</span>{seller?.verification_status==="verified"&&<BadgeCheck size={14}/>}</div>
+      <div className="marketplace-seller"><Store size={14}/><span>{seller?.display_name||"فروشنده تأییدشده"}</span>{seller?.seller_type==="specialist"&&<small className="marketplace-seller-type">متخصص تأییدشده</small>}{seller?.seller_type==="company"&&<small className="marketplace-seller-type">شرکت تأییدشده</small>}{seller?.verification_status==="verified"&&<BadgeCheck size={14}/>}</div>
       <div className="marketplace-origin">{[product.origin_region,product.origin_country].filter(Boolean).length?"مبدأ اعلامی فروشنده: "+[product.origin_region,product.origin_country].filter(Boolean).join("، "):"مبدأ ثبت نشده"}{product.quality_grade?" · کیفیت اعلامی فروشنده: "+product.quality_grade:""}</div>
       <div className="marketplace-product-footer"><strong>{product.pricing_model==="request_quote"?"قیمت با استعلام":formatPrice(product.price,product.currency,product.unit_label)}</strong><small>حداقل سفارش: {Number(product.minimum_order_qty).toLocaleString("fa-IR")} {product.unit_label}</small></div>
       {product.pricing_model==="fixed"?<button className="marketplace-action" type="button" disabled={!userId||cartBusy} onClick={()=>void addToCart(product)}>{cartBusy?"در حال ثبت...":"افزودن به سبد خرید"}</button>:<>
