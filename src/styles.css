@@ -304,7 +304,7 @@
 .specialist-farm-card h3{font-size:13px;margin:12px 0 4px;color:#294b3c;overflow-wrap:anywhere}
 .specialist-farm-card p{font-size:10px;color:#8b9990;margin:0}
 .specialist-farm-meta{display:flex;justify-content:space-between;gap:6px;border-top:1px solid #edf1ed;margin-top:12px;padding-top:10px;font-size:9px;color:#849389}
-.specialist-detail-grid{display:grid;grid-template-columns:1fr 1.25fr;gap:13px;margin-top:16px}
+.specialist-detail-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr) minmax(0,1.15fr);gap:13px;margin-top:16px}
 .specialist-panel{background:#fff;border:1px solid var(--line);border-radius:15px;padding:18px;min-width:0}
 .specialist-panel-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
 .specialist-panel-head h2{font-size:14px;color:#294b3c;margin:5px 0}
