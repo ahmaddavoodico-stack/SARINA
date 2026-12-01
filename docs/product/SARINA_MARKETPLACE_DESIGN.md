@@ -236,3 +236,6 @@ Before creating a table, route, menu or component, inspect the existing implemen
 - Farm-album photos remain private in `farmer-documents`. This phase currently accepts an optional product image URL; it does not copy private farm photos into a public marketplace bucket. A later image-publication step must obtain photo-level farmer consent and create a controlled public media asset.
 
 - Buyer-side demand entry and matched published farmer offers are surfaced inside `OrganizationPortal`, not as a separate top-level navigation area. Active members of the buyer organization can participate in the associated produce conversation; the demand creator remains the recorded primary contact.
+
+- Farmer-facing offer policy blocks `ready_for_delivery` until a harvest/inventory workflow exists, and blocks farmer self-assertion of `documented` or `specialist_verified` quality evidence. Current farmer claims remain explicitly `farmer_declared` or `not_provided`.
+- External outreach consent is per message and revocable. Approval first enables the offer-level outreach flag; revocation disables it and closes unsent drafts/approvals. Already-sent external messages remain historical records and cannot be recalled.
