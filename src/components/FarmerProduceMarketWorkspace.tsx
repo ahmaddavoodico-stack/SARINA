@@ -75,7 +75,7 @@ export default function FarmerProduceMarketWorkspace({userId}:{userId:string}){
  const matchingBuyers=useMemo(()=>activeOffer?buyers.map(b=>({buyer:b,score:matchNeed(activeOffer,cycleById[activeOffer.crop_cycle_id],b)})).filter(x=>x.score>=5).sort((a,b)=>b.score-a.score):[],[activeOffer,buyers,cycleById]);
 
  function beginNewOffer(){setForm({farm_id:farms[0]?.id||"",crop_cycle_id:"",category_id:categories[0]?.id||"",name:"",description:"",expected_quantity:"",unit_label:"kg",expected_ready_date:"",availability_state:"pre_harvest",quantity_source:"farmer_estimate",quantity_confidence:"low",packaging:"",quality_claims:"",quality_evidence_status:"farmer_declared",buyer_disclosure_level:"region_only",image_url:""});setFormOpen(true);}
- async function getOrCreateSeller(farm:Farm){
+ async function getOrCreateSeller(){
   if(seller)return seller;
   const {data,error}=await db.from("marketplace_sellers").insert({owner_user_id:userId,seller_type:"farmer",is_produce_market_profile:true,display_name:"تولیدکننده کشاورزی",verification_status:"pending"}).select("id,display_name,verification_status").single();
   if(error)throw error;const next=data as Seller;setSeller(next);return next;
@@ -87,7 +87,7 @@ export default function FarmerProduceMarketWorkspace({userId}:{userId:string}){
   if(!form.name.trim()||!categories.length){setError("نام محصول و دسته‌بندی فعال محصولات کشاورزی لازم است.");return;}
   setBusy(true);setError("");setNotice("");
   try{
-   const sellerAccount=await getOrCreateSeller(farm);
+   const sellerAccount=await getOrCreateSeller();
    const category=categories.find((item:any)=>item.id===form.category_id)||categories[0];
    const imageUrls=form.image_url.trim()? [form.image_url.trim()]:[];
    const specifications={crop_cycle_id:cycle.id,crop_name:cycle.crop_label||"",variety:cycle.variety_label||"",farm_name:form.buyer_disclosure_level==="farm_name"?farm.farm_name:null,tree_age_years:cycle.tree_age_years??null,planted_area:cycle.planted_area??null,area_unit:cycle.area_unit??null,previous_yield_quantity:cycle.yield_quantity??null,previous_yield_unit:cycle.yield_unit??null,expected_quantity_source:form.quantity_source,quantity_confidence:form.quantity_confidence};
