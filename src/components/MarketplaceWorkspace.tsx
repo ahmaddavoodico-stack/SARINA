@@ -149,10 +149,12 @@ export default function MarketplaceWorkspace({userId,role="farmer"}:{userId:stri
  return <section className="marketplace-workspace" dir="rtl">
   <div className="marketplace-mode-tabs" role="tablist" aria-label="بخش‌های بازارگاه">
    <button type="button" role="tab" aria-selected={view==="catalog"} className={view==="catalog"?"active":""} onClick={()=>setView("catalog")}><ShoppingBag size={17}/>مشاهده بازارگاه</button>
-   <button type="button" role="tab" aria-selected={view==="buyer"} className={view==="buyer"?"active":""} onClick={()=>setView("buyer")}><ShoppingCart size={17}/>سبد و سفارش‌ها</button>
+   <button type="button" role="tab" aria-selected={view==="buyer"} className={view==="buyer"?"active":""} onClick={()=>setView("buyer")}><ShoppingCart size={17}/>سبد خرید</button>
    
+   {role==="farmer"&&<button type="button" role="tab" aria-selected={view==="produce"} className={view==="produce"?"active":""} onClick={()=>setView("produce")}><Leaf size={17}/>محصولات من</button>}
+   {role==="organization"&&<button type="button" role="tab" aria-selected={view==="demand"} className={view==="demand"?"active":""} onClick={()=>setView("demand")}><Store size={17}/>نیاز خرید سازمان</button>}
   </div>
-  {view==="buyer"?<MarketplaceBuyerWorkspace userId={userId||""}/>:<>
+  {view==="buyer"?<MarketplaceBuyerWorkspace userId={userId||""}/>:view==="produce"&&role==="farmer"?<FarmerProduceMarketWorkspace userId={userId||""}/>:view==="demand"&&role==="organization"?<MarketplaceBuyerDemandWorkspace userId={userId||""}/>:<>
   <div className="marketplace-heading">
    <div><span className="marketplace-eyebrow">بازار مطمئن کشاورزی</span><h1>بازارگاه SARINA</h1><p>محصولات و نهاده‌های شرکت‌های تأییدشده را متناسب با نیاز مزرعه بررسی کنید.</p></div>
    <button className="marketplace-refresh" type="button" onClick={()=>void load()} disabled={loading}><RefreshCw size={16}/>{loading?"در حال به‌روزرسانی":"به‌روزرسانی"}</button>
