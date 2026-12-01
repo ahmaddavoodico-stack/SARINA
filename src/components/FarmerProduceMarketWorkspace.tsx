@@ -171,7 +171,7 @@ export default function FarmerProduceMarketWorkspace({userId}:{userId:string}){
  }
  async function revokeManusAccess(){
   if(!activeOffer||!seller)return;setBusy(true);setError("");setNotice("");
-  try{const current=await db.from("marketplace_manus_offer_briefs").select("id").eq("offer_id",activeOffer.id).eq("status","shared");if(current.error)throw current.error;const ids=(current.data||[]).map((x:any)=>x.id);if(!ids.length){setNotice("دسترسی فعالی برای این محصول ثبت نشده است.");return;}const {error}=await db.from("marketplace_manus_offer_briefs").update({status:"revoked",revoked_at:new Date().toISOString()}).in("id",ids);if(error)throw error;setNotice("دسترسی Manus به خلاصه این محصول لغو شد.");}
+  try{const current=await db.from("marketplace_manus_offer_briefs").select("id").eq("offer_id",activeOffer.id).eq("status","shared");if(current.error)throw current.error;const ids=(current.data||[]).map((x:any)=>x.id);if(!ids.length){setNotice("دسترسی فعالی برای این محصول ثبت نشده است.");return;}const {error}=await db.from("marketplace_manus_offer_briefs").update({status:"revoked",revoked_at:new Date().toISOString()}).in("id",ids);if(error)throw error;setManusPrompt("");setNotice("دسترسی Manus به خلاصه این محصول لغو شد.");}
   catch(e){setError(e instanceof Error?e.message:"لغو دسترسی Manus انجام نشد.");}
   finally{setBusy(false);}
  }
