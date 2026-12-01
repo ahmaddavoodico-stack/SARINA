@@ -80,6 +80,28 @@ export default function PartnershipPactPanel({requestId,canCreateOffer=false}:{r
   setOffer(initialOffer);setReviewing(false);
   await load();
  }
+ async function saveDraft(){
+  if(!supabase||!canCreateOffer||saving)return;
+  setSaving(true);setNotice("");
+  const {data,error}=await supabase.functions.invoke("sarina-contract-workflow",{
+   body:{action:"save_draft",request_id:requestId,offer:{...offer,base_amount:Number(offer.base_amount)}}
+  });
+  setSaving(false);
+  if(error||!data?.ok){setNotice("ذخیره پیش‌نویس انجام نشد؛ اطلاعات پیشنهاد را بررسی کنید.");return;}
+  setNotice("پیش‌نویس پیمان در همین پرونده ذخیره شد؛ هنوز برای کشاورز ارسال نشده است.");
+  await load();
+ }
+ async function submitDraft(contractId:string){
+  if(!supabase||!canCreateOffer||saving)return;
+  setSaving(true);setNotice("");
+  const {data,error}=await supabase.functions.invoke("sarina-contract-workflow",{
+   body:{action:"propose",contract_id:contractId}
+  });
+  setSaving(false);
+  if(error||!data?.ok){setNotice("ارسال پیش‌نویس انجام نشد؛ دسترسی متخصص و وضعیت پرونده را بررسی کنید.");return;}
+  setNotice("پیشنهاد برای بررسی کشاورز ارسال شد؛ هنوز هیچ پذیرش یا تعهد مالی ثبت نشده است.");
+  await load();
+ }
  if(loading)return <section className="expert-panel" dir="rtl"><div className="specialist-workflow-kicker">پیمان همکاری</div><p>در حال بررسی توافق‌های مرتبط با این پرونده...</p></section>;
  if(error)return <section className="expert-panel" dir="rtl"><div className="specialist-workflow-kicker">پیمان همکاری</div><p role="status">{error}</p></section>;
  const pact=pacts[0];
@@ -120,7 +142,7 @@ export default function PartnershipPactPanel({requestId,canCreateOffer=false}:{r
    <button type="button" className="expert-small-button" onClick={()=>setReviewing(false)}>بازگشت به ویرایش</button>
   </div>}
   {notice&&<p role="status" style={{margin:0,lineHeight:1.8,color:notice.startsWith("پیشنهاد همکاری ثبت")?"#28623a":"#9b4a31"}}>{notice}</p>}
-   <button type="submit" className="expert-primary" disabled={saving}>{saving?"در حال ثبت پیشنهاد...":<><Send size={15}/> {reviewing?"تأیید نهایی و ارسال پیشنهاد":"بازبینی نهایی پیشنهاد"}</>}</button>
+   <div style={{display:"flex",gap:8,flexWrap:"wrap"}}><button type="button" className="expert-small-button" disabled={saving} onClick={()=>void saveDraft()}>ذخیره پیش‌نویس</button><button type="submit" className="expert-primary" disabled={saving}>{saving?"در حال ثبت پیشنهاد...":<><Send size={15}/> {reviewing?"تأیید نهایی و ارسال پیشنهاد":"بازبینی نهایی پیشنهاد"}</>}</button></div>
    <small style={{color:"#657665",lineHeight:1.8}}>کارمزد پلتفرم در این مرحله صفر است. ثبت پیشنهاد به‌تنهایی قرارداد پذیرفته‌شده، فاکتور یا پرداخت ایجاد نمی‌کند.</small>
   </form>}
  </section>;
@@ -141,6 +163,7 @@ export default function PartnershipPactPanel({requestId,canCreateOffer=false}:{r
    <span style={{borderRadius:20,padding:"5px 10px",background:accepted?"#e8f4e8":"#f2f3ed",color:accepted?"#28623a":"#656d5d",fontSize:12,fontWeight:700}}>{statusText[pact.status]||pact.status}</span>
   </div>
   <p style={{lineHeight:1.9}}>{pact.description||"شرح تکمیلی در نسخه توافق ثبت نشده است."}</p>
+  {notice&&<p role="status" style={{lineHeight:1.8,color:"#28623a"}}>{notice}</p>}
   <div className="specialist-detail-metrics">
    <article><small>مبلغ توافق</small><b>{money(pact.base_amount,pact.currency_code)}</b></article>
    <article><small>شروع همکاری</small><b>{date(pact.start_at)}</b></article>
@@ -154,6 +177,7 @@ export default function PartnershipPactPanel({requestId,canCreateOffer=false}:{r
    <Section title="هزینه و پرداخت" icon={Wallet}>{[money(pact.base_amount,pact.currency_code),paymentText].filter(Boolean).join(" · ")}</Section>
    <Section title="نتایج و معیار ارزیابی" icon={Clock3}>{[results,limitations&&"محدودیت‌ها: "+limitations].filter(Boolean).join("\n")}</Section>
   </div>
+  {pact.status==="draft"&&canCreateOffer&&<div style={{marginTop:12,padding:12,borderRadius:10,border:"1px solid #dce9dc",background:"#fbfefb"}}><b>پیش‌نویس ذخیره‌شده</b><p style={{margin:"4px 0 10px",lineHeight:1.8}}>جزئیات بالا را یک‌بار دیگر مرور کنید. با ارسال، پیشنهاد برای تصمیم مستقل کشاورز نمایش داده می‌شود و هنوز قرارداد پذیرفته‌شده یا پرداخت ایجاد نمی‌شود.</p><button type="button" className="expert-primary" disabled={saving} onClick={()=>void submitDraft(pact.id)}>{saving?"در حال ارسال...":<><Send size={15}/> ارسال پیشنهاد به کشاورز</>}</button></div>}
   <div style={{marginTop:12,padding:12,borderRadius:10,background:"#f7faf6",lineHeight:1.9}}>
    <b>تأیید دوطرفه</b>
    <div>متخصص: {pact.expert_accepted_at?"تأیید ثبت شده":"در انتظار تأیید"}</div>
