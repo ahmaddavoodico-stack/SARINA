@@ -2324,3 +2324,17 @@ button.green-credit-ribbon:active{background:#eaf4e7}
 .specialist-weekly-availability-days>span{display:grid;gap:3px;padding:8px 10px;border:1px solid #dce8dd;border-radius:9px;background:#fff}
 .specialist-weekly-availability-days b{color:#3f6848;font-size:10px}
 .specialist-weekly-availability-days small{color:#718074;font-size:10px}
+
+
+.myfarm-live-summary-counts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;margin:9px 0}
+.myfarm-live-summary-counts>div{min-width:0;padding:8px 6px;border-radius:10px;background:var(--surface-muted,#f4f7f2);text-align:center}
+.myfarm-live-summary-counts strong,.myfarm-live-summary-counts small{display:block;overflow-wrap:anywhere}
+.myfarm-live-summary-counts strong{font-size:16px;line-height:1.5;color:var(--text,#244b36)}
+.myfarm-live-summary-counts small{font-size:10px;line-height:1.6;color:var(--muted,#68766c)}
+.myfarm-live-followup-next{display:grid;gap:4px;padding:10px 11px;margin:9px 0;border:1px solid #dce9d9;border-radius:11px;background:#f8fbf6}
+.myfarm-live-followup-next b{font-size:10px;color:#64806a}
+.myfarm-live-followup-next strong{font-size:12px;color:#315d42}
+.myfarm-live-followup-next span{font-size:11px;line-height:1.8;color:var(--muted,#68766c);overflow-wrap:anywhere}
+.myfarm-live-followup-case{padding:2px 0 7px;border-top:1px solid var(--border)}
+.myfarm-live-followup-case .myfarm-live-line{border-top:0}
+@media(max-width:420px){.myfarm-live-summary-counts{grid-template-columns:repeat(2,minmax(0,1fr))}}
