@@ -241,3 +241,13 @@ Before creating a table, route, menu or component, inspect the existing implemen
 - External outreach consent is per message and revocable. Approval first enables the offer-level outreach flag; revocation disables it and closes unsent drafts/approvals. Already-sent external messages remain historical records and cannot be recalled.
 
 - External outreach approval is additionally gated on a published offer and verified farmer seller profile. Pausing/closing an offer disables outreach and closes unsent drafts; historical sent messages remain available for reply logging.
+
+
+### Private farm-photo publication with explicit consent (2026-12-02)
+- Original farm photos remain in the private `farmer-documents` bucket and retain their existing farm-owner storage policies.
+- A separate `marketplace-offer-media` public bucket contains only copies explicitly selected by the farmer for a specific produce offer. Each copy is linked to `marketplace_offer_media`, the source `farm_documents` row, the offer and its seller.
+- Consent is photo-specific and offer-specific. The insert policy requires the authenticated owner of the farmer seller profile, the matching offer and source farm photo. A trigger makes identity/source fields immutable and permits only `consented -> published/revoked` or `published -> revoked`.
+- Public-copy upload is allowed only after a consent record exists; publication state is allowed only after the object exists in the dedicated bucket. Revocation removes the public URL from the product catalogue, marks consent revoked, and deletes the copied public object. The private original is not modified.
+- Farmer UI reads private album photos using short-lived signed URLs. The user must explicitly press the per-photo publication action; no album photo is copied or published automatically.
+- The public bucket is intentionally readable, so only consented copies may ever be uploaded there. Do not put originals, private farm coordinates, documents, or unrelated album photos in this bucket.
+- Migration: `20261202014500_marketplace_offer_photo_consent.sql`. The photo-copy UI is in `FarmerProduceMarketWorkspace.tsx`; deployment/build and authenticated role testing remain required.
