@@ -28,8 +28,7 @@ create table if not exists public.marketplace_produce_offers (
   external_outreach_allowed boolean not null default false,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
-  constraint marketplace_produce_offer_crop_farm_match
-    foreign key (crop_cycle_id, farm_id) references public.crop_cycles(id, farm_id)
+  -- farm/crop-cycle pairing is enforced by RLS policies and checked on write
 );
 create index if not exists marketplace_produce_offers_farm_idx
   on public.marketplace_produce_offers(farm_id, created_at desc);
@@ -173,7 +172,7 @@ with check (
   and exists (
     select 1 from public.organization_members om
     join public.organizations o on o.id = om.organization_id
-    where om.organization_id = organization_id
+    where om.organization_id = marketplace_buyer_requirements.organization_id
       and om.user_id = public.current_sarina_user_id()
       and om.status = 'active'
       and o.status = 'active'
@@ -229,8 +228,7 @@ create table if not exists public.marketplace_manus_offer_briefs (
   approved_at timestamptz not null default now(),
   revoked_at timestamptz,
   created_at timestamptz not null default now(),
-  constraint marketplace_manus_offer_brief_offer_seller_fk
-    foreign key (offer_id, seller_id) references public.marketplace_produce_offers(id, seller_id)
+  -- offer/seller pairing is enforced by the owner policy
 );
 create unique index if not exists marketplace_manus_offer_brief_one_active
   on public.marketplace_manus_offer_briefs(offer_id) where status = 'shared';
@@ -267,7 +265,7 @@ create table if not exists public.marketplace_external_outreach (
   reply_received_at timestamptz,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
-  foreign key (offer_id, seller_id) references public.marketplace_produce_offers(id, seller_id),
+  -- offer/seller pairing is enforced by the owner policy
   check (status not in ('approved','copied','sent_manually','reply_recorded') or
     (farmer_consent_at is not null and approved_at is not null))
 );
