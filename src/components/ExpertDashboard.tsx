@@ -42,9 +42,11 @@ export default function ExpertDashboard({session,sarinaUserId,onLogout,conversat
  const [credentialForm,setCredentialForm]=useState(()=>{try{const saved=sessionStorage.getItem("sarina-expert-credential-form:"+sarinaUserId);return saved?{credential_type:"degree",issuing_body:"",credential_ref:"",...JSON.parse(saved)}:{credential_type:"degree",issuing_body:"",credential_ref:""};}catch{return {credential_type:"degree",issuing_body:"",credential_ref:""};}});
  const [ipForm,setIpForm]=useState({impact_record_id:"",application_type:"patent",title:"",novelty_summary:"",legal_jurisdiction:""});
  const goToTab=(next:string)=>{if(next===tab)return;setTabHistory(history=>[...history.slice(-19),tab]);setTab(next);};
+ const activeTabRef=useRef(tab);
+ useEffect(()=>{activeTabRef.current=tab;},[tab]);
  useEffect(()=>{try{sessionStorage.setItem("sarina-expert-tab:"+sarinaUserId,tab);}catch{}},[sarinaUserId,tab]);
  useEffect(()=>{try{sessionStorage.setItem("sarina-expert-credential-form:"+sarinaUserId,JSON.stringify(credentialForm));}catch{}},[sarinaUserId,credentialForm]);
- useEffect(()=>{if(conversationNavigationRequest>0){setTab(current=>{if(current!=="conversations")setTabHistory(history=>[...history.slice(-19),current]);return "conversations";});setMobileMenuOpen(false);}},[conversationNavigationRequest]);
+ useEffect(()=>{if(conversationNavigationRequest>0){const previous=activeTabRef.current;if(previous!=="conversations")setTabHistory(history=>[...history.slice(-19),previous]);setTab("conversations");setMobileMenuOpen(false);}},[conversationNavigationRequest]);
  const goBackTab=()=>{const previous=tabHistory[tabHistory.length-1];setTab(previous??"overview");setTabHistory(history=>history.slice(0,-1));};
  const refresh=useCallback(async()=>{
   if(!supabase)return;setLoading(true);setError("");
