@@ -239,6 +239,7 @@ function SpecialistFarmCaseSummary({farmId,onActionSaved}:{farmId:string;onActio
    <div className="specialist-case-subsection"><b>درخواست‌ها و سوابق مرتبط با پرونده واحد</b>{data.cases.length?data.cases.map(x=><div className="specialist-case-row" key={x.id}><span>{priorityText(x.priority||"normal")}</span><div><strong>{x.subject||"پرونده مشاوره"}</strong><small>{x.problem_description||"شرح تکمیلی ثبت نشده"} · {date(x.created_at)}</small></div></div>):<p>پرونده فعال دیگری در محدوده دسترسی این متخصص پیدا نشد.</p>}</div>
    <div className="specialist-case-subsection specialist-case-recommendations"><b>پیشنهادهای ثبت‌شده دستیار SARINA</b>{data.recommendations.length?data.recommendations.map(x=><div className="specialist-case-recommendation" key={x.id}><strong>{x.title}</strong><p>{x.recommendation_text}</p><small>وضعیت: {x.requires_expert_review?"نیازمند بازبینی متخصص":x.status==="accepted"?"پذیرفته‌شده":x.status==="in_progress"?"در حال اجرا":"پیشنهاد اولیه"} · اطمینان: {value(x.confidence_level)} · ریسک: {value(x.risk_level)} · اعتبار تا: {date(x.valid_until)}</small></div>):<p>هنوز پیشنهاد ثبت‌شده‌ای برای نمایش در این پرونده وجود ندارد. این بخش بدون تولید توصیه حدسی خالی می‌ماند.</p>}</div>
    <p className="specialist-case-source-note">منابع: پرونده مزرعه، آزمایش‌های ثبت‌شده، مشاهدات کشاورز و پیشنهادهای ذخیره‌شده در SARINA. پیشنهادها جایگزین تصمیم متخصص نیستند و به‌تنهایی وارد برنامه هفتگی کشاورز نمی‌شوند.</p>
+   <SpecialistWeeklyAvailability farmId={farmId}/>
    <SpecialistActionComposer farmId={farmId} onSaved={onActionSaved}/>
   </>}
  </section>;
@@ -251,7 +252,7 @@ type AssignedCaseOption={requestId:string;consultationId:string;subject:string;p
  const [title,setTitle]=useState("");
  const [instructions,setInstructions]=useState("");
  const [priority,setPriority]=useState("normal");
- const [startsOn,setStartsOn]=useState(()=>{const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-");});
+ const [startsOn,setStartsOn]=useState(()=>{const d=new Date();d.setHours(0,0,0,0);d.setDate(d.getDate()-((d.getDay()+1)%7)+7);return [d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-");});
  const [dueOn,setDueOn]=useState(""); const [loading,setLoading]=useState(true);
  const [saving,setSaving]=useState(false);
  const [review,setReview]=useState(false);
@@ -343,7 +344,7 @@ type AssignedCaseOption={requestId:string;consultationId:string;subject:string;p
   }
  };
  return <div className="specialist-action-composer" dir="rtl">
-  <div className="specialist-action-composer-head"><div><span className="eyebrow">تصمیم متخصص</span><h3>ثبت اقدام اجرایی برای کشاورز</h3></div><span>تأیید انسانی الزامی است</span></div>
+  <div className="specialist-action-composer-head"><div><span className="eyebrow">تصمیم متخصص</span><h3>تکمیل برنامه هفتگی کشاورز</h3></div><span>تأیید انسانی الزامی است</span></div>
   {loading?<p className="specialist-action-composer-note">در حال بررسی پرونده‌های واگذارشده و نشست‌های مشاوره…</p>:error&&!options.length?<p className="specialist-action-composer-error" role="alert">{error}</p>:options.length===0?<p className="specialist-action-composer-note">برای این مزرعه پرونده فعالِ پذیرفته‌شده‌ای که به حساب متخصص واگذار شده و نشست مشاوره معتبر داشته باشد پیدا نشد؛ ثبت اقدام از این مسیر غیرفعال است.</p>:<>
    {notice&&<p className="specialist-action-composer-success" role="status">{notice}</p>}
    <label>پرونده مرتبط
@@ -381,4 +382,29 @@ type AssignedCaseOption={requestId:string;consultationId:string;subject:string;p
    <p className="specialist-action-composer-note">با تأیید نهایی، اقدام با نام متخصص ثبت می‌شود و به برنامه هفتگی مزرعه می‌رود. پیام چت فقط در صورت انتخاب «اعلام به کشاورز» ارسال می‌شود؛ فرستنده را می‌توانی بین دستیار سارینا و خود متخصص تعیین کنی.</p>
   </>}
  </div>;
+}
+
+function SpecialistWeeklyAvailability({farmId}:{farmId:string}){
+ const[rows,setRows]=useState<Array<{weekday_index:number;is_working_day:boolean;start_time:string|null;end_time:string|null}>>([]);
+ const[loading,setLoading]=useState(true),[error,setError]=useState("");
+ const weekStart=useMemo(()=>{const d=new Date();d.setHours(0,0,0,0);d.setDate(d.getDate()-((d.getDay()+1)%7)+7);return [d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-");},[]);
+ useEffect(()=>{
+  let active=true;
+  async function load(){
+   if(!supabase||!farmId){setRows([]);setLoading(false);return;}
+   setLoading(true);setError("");
+   const{data,error}=await (supabase as any).from("farm_weekly_working_hours").select("weekday_index,is_working_day,start_time,end_time").eq("farm_id",farmId).eq("week_start_date",weekStart).order("weekday_index");
+   if(!active)return;
+   if(error){setError("ساعات کاری هفته آینده در دسترس نیست.");setRows([]);}
+   else setRows((data??[]) as Array<{weekday_index:number;is_working_day:boolean;start_time:string|null;end_time:string|null}>);
+   setLoading(false);
+  }
+  void load();return()=>{active=false;};
+ },[farmId,weekStart]);
+ const names=["شنبه","یکشنبه","دوشنبه","سه‌شنبه","چهارشنبه","پنجشنبه","جمعه"];
+ const working=rows.filter(x=>x.is_working_day);
+ return <section className="specialist-weekly-availability" dir="rtl">
+  <div><span className="eyebrow">FARMER AVAILABILITY</span><h3>روزها و ساعات کاری هفته آینده</h3><p>برای زمان‌بندی اقدام‌ها، برنامه کاری ثبت‌شده کشاورز را در نظر بگیرید.</p></div>
+  {loading?<small>در حال دریافت برنامه کاری…</small>:error?<small>{error}</small>:working.length?<div className="specialist-weekly-availability-days">{working.map(day=><span key={day.weekday_index}><b>{names[day.weekday_index]}</b><small>{String(day.start_time||"").slice(0,5)} تا {String(day.end_time||"").slice(0,5)}</small></span>)}</div>:<small>کشاورز هنوز روزها و ساعات کاری هفته آینده را تنظیم نکرده است.</small>}
+ </section>;
 }
