@@ -1,35 +1,22 @@
 import {useEffect,useMemo,useState} from "react";
-import {CalendarClock,ClipboardCheck,RefreshCw,ShieldCheck,Users} from "lucide-react";
+import {ClipboardCheck,RefreshCw} from "lucide-react";
 import {supabase} from "../lib/supabase";
 import ExpertRecommendationComposer from "./ExpertRecommendationComposer";
 
 type Props={profileId:string;verified:boolean};
 type CaseRow={id:string;requester_user_id:string;farm_id:string|null;subject:string;problem_description:string;priority:string;status:string;created_at:string};
 type AssistantRow={request_id:string;assistant_status:string;completeness_status:string;missing_information:string[];assistant_summary:string|null;received_at:string};
-type ExpertRow={id:string;public_name:string};
-type Availability={availability_status:string;pause_new_cases:boolean;vacation_start:string|null;vacation_end:string|null;substitute_expert_profile_id:string|null;max_open_cases:number;status_note:string|null;working_hours?:Record<string,unknown>};
 type PreparationResult={preparation_status:string;model_invoked:boolean;draft?:Record<string,string[]>;evidence_packet?:{evidence?:{id:string;label:string;value:string;provenance:string}[];coverage?:{missingDomains?:string[]}}};
 const db=supabase as any;
 const statusLabels:Record<string,string>={received:"دریافت‌شده",initial_review:"در بررسی اولیه",needs_information:"نیازمند اطلاعات تکمیلی",awaiting_expert:"در انتظار نظر متخصص",expert_reviewed:"بررسی متخصص انجام شد"};
-const dateTime=(value:string|null)=>value?new Date(value).toISOString().slice(0,16):"";
 export default function ExpertCaseOperationsWorkspace({profileId,verified}:Props){
- const [cases,setCases]=useState<CaseRow[]>([]),[assistant,setAssistant]=useState<Record<string,AssistantRow>>({}),[experts,setExperts]=useState<ExpertRow[]>([]);
- const [availability,setAvailability]=useState<Availability>({availability_status:"available",pause_new_cases:false,vacation_start:null,vacation_end:null,substitute_expert_profile_id:null,max_open_cases:10,status_note:"",working_hours:{}});
- const [vacationStart,setVacationStart]=useState(""),[vacationEnd,setVacationEnd]=useState("");
- const [selectedCase,setSelectedCase]=useState(""),[replacement,setReplacement]=useState(""),[handoverReason,setHandoverReason]=useState("مرخصی یا عدم امکان پاسخ‌گویی متخصص فعلی");
+ const [cases,setCases]=useState<CaseRow[]>([]),[assistant,setAssistant]=useState<Record<string,AssistantRow>>({});
  const [drafts,setDrafts]=useState<Record<string,{status:string;summary:string;missing:string}>>({});
  const [loading,setLoading]=useState(true),[busy,setBusy]=useState(false),[notice,setNotice]=useState("");
  const [aiPreparations,setAiPreparations]=useState<Record<string,PreparationResult>>({});
  const [preparingCase,setPreparingCase]=useState("");
  async function refresh(){
   if(!supabase)return;setLoading(true);
-  const [a,e]=await Promise.all([
-   db.from("expert_availability").select("*").eq("expert_profile_id",profileId).maybeSingle(),
-   db.from("expert_profiles").select("id,public_name").eq("verification_status","verified").in("profile_visibility",["directory","public"]).neq("id",profileId).order("public_name")
-  ]);
-  if(a.error)setNotice(a.error.message);
-  if(a.data){setAvailability(a.data);setVacationStart(dateTime(a.data.vacation_start));setVacationEnd(dateTime(a.data.vacation_end));}
-  setExperts(e.data||[]);
   const q=await db.from("expert_requests").select("id,requester_user_id,farm_id,subject,problem_description,priority,status,created_at").eq("assigned_expert_profile_id",profileId).in("status",["submitted","assigned","in_progress","waiting_user"]).order("created_at",{ascending:false}).limit(60);
   if(q.error)setNotice(q.error.message);
   const rows=(q.data||[]) as CaseRow[];setCases(rows);
@@ -43,15 +30,6 @@ export default function ExpertCaseOperationsWorkspace({profileId,verified}:Props
  }
  useEffect(()=>{void refresh();},[profileId]);
  const openCases=useMemo(()=>cases.filter(c=>!["resolved","closed","cancelled"].includes(c.status)),[cases]);
- async function saveAvailability(e:React.FormEvent){
-  e.preventDefault();if(!supabase)return;setBusy(true);setNotice("");
-  const payload={expert_profile_id:profileId,availability_status:availability.availability_status,pause_new_cases:availability.pause_new_cases,
-   vacation_start:vacationStart?new Date(vacationStart).toISOString():null,vacation_end:vacationEnd?new Date(vacationEnd).toISOString():null,
-   substitute_expert_profile_id:availability.substitute_expert_profile_id||null,max_open_cases:Number(availability.max_open_cases),
-   status_note:availability.status_note||null,working_hours:availability.working_hours||{},updated_at:new Date().toISOString()};
-  const {error}=await db.from("expert_availability").upsert(payload,{onConflict:"expert_profile_id"});
-  setBusy(false);if(error){setNotice(error.message);return;}setNotice("وضعیت حضور و ظرفیت پذیرش پرونده ذخیره شد.");await refresh();
- }
  async function saveCase(c:CaseRow){
   if(!supabase)return;setBusy(true);setNotice("");
   const d=drafts[c.id]||{status:"initial_review",summary:c.problem_description,missing:""};
@@ -67,12 +45,6 @@ export default function ExpertCaseOperationsWorkspace({profileId,verified}:Props
   if(!data?.ok){setNotice("آماده‌سازی هوشمند انجام نشد: "+(data?.code||"خطای نامشخص"));return;}
   setAiPreparations(old=>({...old,[c.id]:data as PreparationResult}));
   setNotice(data.model_invoked?"پیش‌نویس هوشمند آماده شد و فقط برای بازبینی متخصص نمایش داده می‌شود.":"پرونده شواهد آماده شد؛ فراخوانی مدل هنوز فعال نیست.");
- }
- async function requestHandover(e:React.FormEvent){
-  e.preventDefault();if(!supabase||!selectedCase||!replacement)return;const c=cases.find(x=>x.id===selectedCase);if(!c)return;
-  setBusy(true);setNotice("");
-  const {error}=await db.from("expert_case_handovers").insert({request_id:c.id,requester_user_id:c.requester_user_id,from_expert_profile_id:profileId,to_expert_profile_id:replacement,status:"awaiting_farmer_consent",reason:handoverReason.trim()||null});
-  setBusy(false);if(error){setNotice(error.message);return;}setNotice("درخواست جایگزینی برای تأیید کشاورز ارسال شد. تا پیش از رضایت کشاورز و پذیرش متخصص جایگزین، دسترسی پرونده تغییر نمی‌کند.");setSelectedCase("");setReplacement("");await refresh();
  }
  if(!verified)return <section className="expert-panel"><b>این ابزار پس از تأیید صلاحیت متخصص فعال می‌شود.</b></section>;
  return <section className="expert-operations" dir="rtl">
