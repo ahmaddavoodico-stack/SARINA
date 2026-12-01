@@ -1,0 +1,233 @@
+import {useCallback,useEffect,useMemo,useState} from "react";
+import {BadgeCheck,Clipboard,Globe2,Leaf,MessageCircle,Package,RefreshCw,Search,Send,ShieldCheck,Sparkles,Store,Truck} from "lucide-react";
+import {supabase} from "../lib/supabase";
+
+type Farm={id:string;farm_name:string;total_area:number|null;area_unit:string};
+type Cycle={id:string;farm_id:string;crop_label:string|null;variety_label:string|null;expected_harvest_date:string|null;planted_area:number|null;area_unit:string;yield_quantity:number|null;yield_unit:string|null;tree_age_years:number|null;status:string};
+type Seller={id:string;display_name:string;verification_status:string};
+type Offer={id:string;seller_id:string;farm_id:string;crop_cycle_id:string;product_id:string;offer_status:string;availability_state:string;expected_quantity:number|null;unit_label:string;quantity_source:string;quantity_confidence:string;expected_ready_date:string|null;packaging_capabilities:string[];quality_claims:string|null;quality_evidence_status:string;buyer_disclosure_level:string;farmer_approved_at:string|null;product?:any};
+type BuyerNeed={id:string;organization_id:string;buyer_label:string;buyer_type:string;country:string|null;region:string|null;city:string|null;crop_name:string;variety_label:string|null;target_quantity:number|null;unit_label:string;needed_by:string|null;quality_requirements:string|null;packaging_requirements:string|null;certifications:string[];logistics_requirements:string|null;status:string};
+type Outreach={id:string;offer_id:string;recipient_name:string;channel:string;destination:string;subject:string;message_draft:string;status:string;reply_text:string|null;created_at:string};
+const db=supabase as any;
+const faDate=(v:string|null|undefined)=>v?new Date(v+"T12:00:00").toLocaleDateString("fa-IR"):"ثبت نشده";
+const normalize=(v:string)=>v.toLocaleLowerCase().replace(/[ي]/g,"ی").replace(/[ك]/g,"ک").replace(/[\u064B-\u065Fـ]/g,"").replace(/[،؛,;.!؟?()\[\]{}]/g," ").replace(/\s+/g," ").trim();
+const splitTags=(v:string)=>v.split(/[،,;؛\n]+/).map(x=>x.trim()).filter(Boolean).slice(0,20);
+const availabilityLabels:Record<string,string>={pre_harvest:"پیش از برداشت · عرضه برنامه‌ریزی‌شده",ready_for_packaging:"آماده برنامه‌ریزی بسته‌بندی",ready_for_delivery:"آماده تحویل"};
+const offerStatusLabels:Record<string,string>={draft:"پیش‌نویس",pending_review:"در انتظار تأیید فروشندگی",published:"منتشرشده برای خریداران",paused:"متوقف‌شده",closed:"بسته‌شده"};
+const confidenceLabels:Record<string,string>={low:"اطمینان کم",medium:"اطمینان متوسط",high:"اطمینان بالا"};
+const sourceLabels:Record<string,string>={farmer_estimate:"برآورد کشاورز",measurement:"اندازه‌گیری",harvest_history:"سابقه برداشت"};
+
+function matchNeed(offer:Offer,cycle:Cycle,need:BuyerNeed){
+ const crop=normalize(cycle.crop_label||"");const target=normalize(need.crop_name||"");
+ if(!crop||!target||!(crop.includes(target)||target.includes(crop)))return 0;
+ let score=5;
+ if(need.variety_label&&cycle.variety_label&&normalize(need.variety_label).includes(normalize(cycle.variety_label)))score+=3;
+ if(need.needed_by&&offer.expected_ready_date){const diff=Math.abs(new Date(need.needed_by).getTime()-new Date(offer.expected_ready_date).getTime());if(diff<=45*86400000)score+=2;}
+ if(need.target_quantity&&offer.expected_quantity&&need.unit_label===offer.unit_label){const ratio=Math.min(need.target_quantity,offer.expected_quantity)/Math.max(need.target_quantity,offer.expected_quantity);if(ratio>=0.5)score+=2;}
+ return score;
+}
+
+export default function FarmerProduceMarketWorkspace({userId}:{userId:string}){
+ const[farms,setFarms]=useState<Farm[]>([]);const[cycles,setCycles]=useState<Cycle[]>([]);const[seller,setSeller]=useState<Seller|null>(null);
+ const[offers,setOffers]=useState<Offer[]>([]);const[buyers,setBuyers]=useState<BuyerNeed[]>([]);const[outreach,setOutreach]=useState<Outreach[]>([]);
+ const[drafts,setDrafts]=useState<any[]>([]);const[categories,setCategories]=useState<any[]>([]);
+ const[selectedOfferId,setSelectedOfferId]=useState("");const[loading,setLoading]=useState(true);const[busy,setBusy]=useState(false);const[error,setError]=useState("");const[notice,setNotice]=useState("");
+ const[formOpen,setFormOpen]=useState(false);const[form,setForm]=useState({farm_id:"",crop_cycle_id:"",name:"",description:"",expected_quantity:"",unit_label:"kg",expected_ready_date:"",availability_state:"pre_harvest",quantity_source:"farmer_estimate",quantity_confidence:"low",packaging:"",quality_claims:"",quality_evidence_status:"farmer_declared",buyer_disclosure_level:"region_only",image_url:""});
+ const[manusConsent,setManusConsent]=useState(false);const[outreachForm,setOutreachForm]=useState({recipient_name:"",channel:"email",destination:"",subject:"",message_draft:""});
+ const[replyDrafts,setReplyDrafts]=useState<Record<string,string>>({});
+
+ const load=useCallback(async()=>{
+  if(!supabase||!userId){setLoading(false);setError("برای ادامه، ورود به حساب کشاورز لازم است.");return;}
+  setLoading(true);setError("");
+  try{
+   const [farmResult,cycleResult,sellerResult,categoryResult,buyerResult]=await Promise.all([
+    db.from("farms").select("id,farm_name,total_area,area_unit").eq("owner_user_id",userId).eq("status","active").order("created_at",{ascending:false}),
+    db.from("crop_cycles").select("id,farm_id,crop_label,variety_label,expected_harvest_date,planted_area,area_unit,yield_quantity,yield_unit,tree_age_years,status").in("status",["active","planned"]).limit(300),
+    db.from("marketplace_sellers").select("id,display_name,verification_status").eq("owner_user_id",userId).eq("seller_type","farmer").limit(1).maybeSingle(),
+    db.from("marketplace_categories").select("id,name_fa,sort_order").eq("market_section","farmer_products").eq("is_active",true).order("sort_order"),
+    db.from("marketplace_buyer_requirements_public").select("id,organization_id,buyer_label,buyer_type,country,region,city,crop_name,variety_label,target_quantity,unit_label,needed_by,quality_requirements,packaging_requirements,certifications,logistics_requirements,status").eq("status","open").order("created_at",{ascending:false}).limit(100)
+   ]);
+   if(farmResult.error)throw farmResult.error;if(cycleResult.error)throw cycleResult.error;if(sellerResult.error)throw sellerResult.error;if(categoryResult.error)throw categoryResult.error;if(buyerResult.error)throw buyerResult.error;
+   const nextFarms=(farmResult.data||[]) as Farm[];const farmIds=nextFarms.map(f=>f.id);
+   const nextCycles=((cycleResult.data||[]) as Cycle[]).filter(c=>farmIds.includes(c.farm_id));
+   const nextSeller=sellerResult.data as Seller|null;
+   setFarms(nextFarms);setCycles(nextCycles);setSeller(nextSeller);setCategories(categoryResult.data||[]);setBuyers((buyerResult.data||[]) as BuyerNeed[]);
+   if(nextSeller){
+    const offerResult=await db.from("marketplace_produce_offers").select("id,seller_id,farm_id,crop_cycle_id,product_id,offer_status,availability_state,expected_quantity,unit_label,quantity_source,quantity_confidence,expected_ready_date,packaging_capabilities,quality_claims,quality_evidence_status,buyer_disclosure_level,farmer_approved_at").eq("seller_id",nextSeller.id).order("created_at",{ascending:false}).limit(100);
+    if(offerResult.error)throw offerResult.error;
+    const nextOffers=(offerResult.data||[]) as Offer[];const productIds=[...new Set(nextOffers.map(o=>o.product_id))];
+    let products:Record<string,any>={};if(productIds.length){const p=await db.from("marketplace_products").select("id,name,description,image_urls,status,origin_country,origin_region,specifications").in("id",productIds);if(p.error)throw p.error;products=Object.fromEntries((p.data||[]).map((x:any)=>[x.id,x]));}
+    const enriched=nextOffers.map(o=>({...o,product:products[o.product_id]}));setOffers(enriched);
+    if(!selectedOfferId&&enriched.length)setSelectedOfferId(enriched[0].id);
+    const [outreachResult,draftResult]=await Promise.all([
+     db.from("marketplace_external_outreach").select("id,offer_id,recipient_name,channel,destination,subject,message_draft,status,reply_text,created_at").eq("seller_id",nextSeller.id).order("created_at",{ascending:false}).limit(50),
+     db.from("sarina_manus_market_research_drafts").select("id,produce_offer_id,title,summary,recommendations,status,created_at").in("produce_offer_id",nextOffers.map(o=>o.id).length?nextOffers.map(o=>o.id):["00000000-0000-0000-0000-000000000000"]).order("created_at",{ascending:false}).limit(50)
+    ]);
+    if(outreachResult.error)throw outreachResult.error;if(draftResult.error)throw draftResult.error;setOutreach((outreachResult.data||[]) as Outreach[]);setDrafts(draftResult.data||[]);
+   }else{setOffers([]);setOutreach([]);setDrafts([]);}
+  }catch(e){setError(e instanceof Error?e.message:"دریافت اطلاعات بازار محصولات کشاورز انجام نشد.");}
+  finally{setLoading(false);}
+ },[userId,selectedOfferId]);
+ useEffect(()=>{void load();},[load]);
+ const activeOffer=offers.find(o=>o.id===selectedOfferId)||offers[0]||null;
+ const cycleById=useMemo(()=>Object.fromEntries(cycles.map(c=>[c.id,c])) as Record<string,Cycle>,[cycles]);
+ const matchingBuyers=useMemo(()=>activeOffer?buyers.map(b=>({buyer:b,score:matchNeed(activeOffer,cycleById[activeOffer.crop_cycle_id],b)})).filter(x=>x.score>=5).sort((a,b)=>b.score-a.score):[],[activeOffer,buyers,cycleById]);
+
+ function beginNewOffer(){setForm({farm_id:farms[0]?.id||"",crop_cycle_id:"",name:"",description:"",expected_quantity:"",unit_label:"kg",expected_ready_date:"",availability_state:"pre_harvest",quantity_source:"farmer_estimate",quantity_confidence:"low",packaging:"",quality_claims:"",quality_evidence_status:"farmer_declared",buyer_disclosure_level:"region_only",image_url:""});setFormOpen(true);}
+ async function getOrCreateSeller(farm:Farm){
+  if(seller)return seller;
+  const {data,error}=await db.from("marketplace_sellers").insert({owner_user_id:userId,seller_type:"farmer",display_name:farm.farm_name||"تولیدکننده کشاورزی",verification_status:"pending"}).select("id,display_name,verification_status").single();
+  if(error)throw error;const next=data as Seller;setSeller(next);return next;
+ }
+ async function saveOffer(e:React.FormEvent){
+  e.preventDefault();if(!supabase)return;
+  const cycle=cycles.find(c=>c.id===form.crop_cycle_id);const farm=farms.find(f=>f.id===form.farm_id);
+  if(!farm||!cycle||cycle.farm_id!==farm.id){setError("مزرعه و دوره کشت انتخاب‌شده با هم مطابقت ندارند.");return;}
+  if(!form.name.trim()||!categories.length){setError("نام محصول و دسته‌بندی فعال محصولات کشاورزی لازم است.");return;}
+  setBusy(true);setError("");setNotice("");
+  try{
+   const sellerAccount=await getOrCreateSeller(farm);
+   const category=categories[0];
+   const imageUrls=form.image_url.trim()? [form.image_url.trim()]:[];
+   const specifications={crop_cycle_id:cycle.id,crop_name:cycle.crop_label||"",variety:cycle.variety_label||"",farm_name:form.buyer_disclosure_level==="farm_name"?farm.farm_name:null,expected_quantity_source:form.quantity_source,quantity_confidence:form.quantity_confidence};
+   const {data:product,error:productError}=await db.from("marketplace_products").insert({
+    seller_id:sellerAccount.id,category_id:category.id,market_section:"farmer_products",name:form.name.trim(),description:form.description.trim()||null,
+    specifications,pricing_model:"request_quote",price:null,currency:"IRR",unit_label:form.unit_label.trim(),minimum_order_qty:1,stock_qty:null,
+    harvest_at:form.expected_ready_date||cycle.expected_harvest_date||null,origin_region:null,quality_grade:null,image_urls:imageUrls,status:"draft",regulated:false,regulatory_metadata:{}
+   }).select("id").single();
+   if(productError)throw productError;
+   const {data:offer,error:offerError}=await db.from("marketplace_produce_offers").insert({
+    seller_id:sellerAccount.id,farm_id:farm.id,crop_cycle_id:cycle.id,product_id:product.id,offer_status:"draft",availability_state:form.availability_state,
+    expected_quantity:form.expected_quantity?Number(form.expected_quantity):null,unit_label:form.unit_label.trim(),quantity_source:form.quantity_source,quantity_confidence:form.quantity_confidence,
+    expected_ready_date:form.expected_ready_date||cycle.expected_harvest_date||null,packaging_capabilities:splitTags(form.packaging),quality_claims:form.quality_claims.trim()||null,
+    quality_evidence_status:form.quality_evidence_status,buyer_disclosure_level:form.buyer_disclosure_level
+   }).select("id").single();
+   if(offerError)throw offerError;
+   setNotice("پرونده محصول از اطلاعات مزرعه و دوره کشت ساخته شد. پیش‌نویس هنوز برای خریداران منتشر نشده است.");
+   setFormOpen(false);await load();if(offer?.id)setSelectedOfferId(offer.id);
+  }catch(err){setError(err instanceof Error?err.message:"ذخیره پرونده محصول انجام نشد.");}
+  finally{setBusy(false);}
+ }
+ async function approveOffer(offer:Offer){
+  if(!seller||!supabase)return;setBusy(true);setError("");setNotice("");
+  try{
+   const now=new Date().toISOString();
+   if(seller.verification_status==="verified"){
+    const productUpdate=await db.from("marketplace_products").update({status:"published",published_at:now}).eq("id",offer.product_id).eq("seller_id",seller.id);
+    if(productUpdate.error)throw productUpdate.error;
+    const {error}=await db.from("marketplace_produce_offers").update({offer_status:"published",farmer_approved_at:now,farmer_approved_by:userId,updated_at:now}).eq("id",offer.id).eq("seller_id",seller.id);
+    if(error)throw error;setNotice("کشاورز کاتالوگ را تأیید کرد و پیشنهاد برای خریداران منتشر شد.");
+   }else{
+    const {error}=await db.from("marketplace_produce_offers").update({offer_status:"pending_review",farmer_approved_at:now,farmer_approved_by:userId,updated_at:now}).eq("id",offer.id).eq("seller_id",seller.id);
+    if(error)throw error;setNotice("تأیید کشاورز ثبت شد؛ انتشار تا تأیید فروشندگی متوقف می‌ماند.");
+   }
+   await load();
+  }catch(e){setError(e instanceof Error?e.message:"تأیید کاتالوگ انجام نشد.");}
+  finally{setBusy(false);}
+ }
+ async function publishAfterVerification(offer:Offer){
+  if(!seller||seller.verification_status!=="verified"||!offer.farmer_approved_at)return;
+  setBusy(true);setError("");setNotice("");
+  try{const now=new Date().toISOString();const p=await db.from("marketplace_products").update({status:"published",published_at:now}).eq("id",offer.product_id).eq("seller_id",seller.id);if(p.error)throw p.error;const o=await db.from("marketplace_produce_offers").update({offer_status:"published",updated_at:now}).eq("id",offer.id);if(o.error)throw o.error;setNotice("پیشنهاد محصول منتشر شد و برای تطبیق با تقاضای خریداران آماده است.");await load();}
+  catch(e){setError(e instanceof Error?e.message:"انتشار محصول انجام نشد.");}finally{setBusy(false);}
+ }
+ async function setOfferStatus(offer:Offer,status:"paused"|"closed"){
+  if(!seller)return;setBusy(true);setError("");try{const {error}=await db.from("marketplace_produce_offers").update({offer_status:status,updated_at:new Date().toISOString()}).eq("id",offer.id).eq("seller_id",seller.id);if(error)throw error;if(status!=="published")await db.from("marketplace_products").update({status:"draft",published_at:null}).eq("id",offer.product_id).eq("seller_id",seller.id);setNotice(status==="paused"?"عرض محصول متوقف شد.":"پرونده عرضه بسته شد.");await load();}catch(e){setError(e instanceof Error?e.message:"تغییر وضعیت عرضه انجام نشد.");}finally{setBusy(false);}
+ }
+ async function startConversation(need:BuyerNeed){
+  if(!activeOffer)return;setBusy(true);setError("");setNotice("");
+  try{const {data,error}=await db.rpc("create_marketplace_produce_conversation",{p_offer_id:activeOffer.id,p_buyer_requirement_id:need.id});if(error)throw error;setNotice("گفت‌وگوی امن با خریدار در صندوق «پیام خریداران» چت SARINA ایجاد شد.");}
+  catch(e){setError(e instanceof Error?e.message:"شروع گفت‌وگو با خریدار انجام نشد.");}finally{setBusy(false);}
+ }
+ async function shareWithManus(){
+  if(!activeOffer||!seller||!manusConsent)return;const cycle=cycleById[activeOffer.crop_cycle_id];const farm=farms.find(f=>f.id===activeOffer.farm_id);const product=activeOffer.product||{};
+  setBusy(true);setError("");setNotice("");
+  try{
+   const old=await db.from("marketplace_manus_offer_briefs").select("id").eq("offer_id",activeOffer.id).eq("status","shared");
+   if(old.error)throw old.error;if((old.data||[]).length){const ids=(old.data||[]).map((x:any)=>x.id);const revoked=await db.from("marketplace_manus_offer_briefs").update({status:"revoked",revoked_at:new Date().toISOString()}).in("id",ids);if(revoked.error)throw revoked.error;}
+   const snapshot={product_name:product.name||cycle?.crop_label||"محصول کشاورزی",crop:cycle?.crop_label||"",variety:cycle?.variety_label||null,origin_region:activeOffer.buyer_disclosure_level==="anonymous"?null:farm?.farm_name?undefined:null,expected_quantity:activeOffer.expected_quantity,unit:activeOffer.unit_label,quantity_source:activeOffer.quantity_source,quantity_confidence:activeOffer.quantity_confidence,expected_ready_date:activeOffer.expected_ready_date,availability_state:activeOffer.availability_state,packaging:activeOffer.packaging_capabilities,quality_claims:activeOffer.quality_claims,quality_evidence_status:activeOffer.quality_evidence_status,disclosure_level:activeOffer.buyer_disclosure_level,farmer_consent:true};
+   const {error}=await db.from("marketplace_manus_offer_briefs").insert({offer_id:activeOffer.id,seller_id:activeOffer.seller_id,snapshot,status:"shared"});
+   if(error)throw error;
+   const prompt="برای پیشنهاد محصول کشاورزی زیر، تحلیل بازار و تناسب خریدار تهیه کن. فقط منابع قابل راستی‌آزمایی را استفاده کن؛ خریدار یا قیمت ساختگی نساز؛ با هیچ شخص یا شرکتی تماس نگیر؛ هیچ تعهد یا انتشار تجاری ایجاد نکن. خروجی: بازارهای مناسب، دسته‌های خریدار محتمل، الزامات کیفیت/بسته‌بندی، شکاف اطلاعاتی، پرسش‌های لازم از کشاورز و قدم‌های پیشنهادی. هر ادعا را از واقعیت تأییدشده، برآورد و فرضیه جدا کن. اطلاعات محصول: "+JSON.stringify(snapshot);
+   try{await navigator.clipboard.writeText(prompt);}catch{/* User can still copy the displayed brief. */}
+   setNotice("خلاصه محدود محصول با رضایت شما برای Manus به اشتراک گذاشته شد. متن مأموریت نیز برای کپی آماده است؛ اجرای مأموریت هنوز از داخل اتصال Manus آغاز می‌شود.");
+   setManusConsent(false);await load();
+  }catch(e){setError(e instanceof Error?e.message:"اشتراک کنترل‌شده اطلاعات با Manus انجام نشد.");}
+  finally{setBusy(false);}
+ }
+ async function createOutreach(e:React.FormEvent){
+  e.preventDefault();if(!activeOffer||!seller)return;
+  const body=outreachForm.message_draft.trim();if(body.length<20){setError("متن معرفی باید حداقل ۲۰ نویسه داشته باشد.");return;}
+  setBusy(true);setError("");setNotice("");
+  try{const {error}=await db.from("marketplace_external_outreach").insert({offer_id:activeOffer.id,seller_id:seller.id,recipient_name:outreachForm.recipient_name.trim(),channel:outreachForm.channel,destination:outreachForm.destination.trim(),subject:outreachForm.subject.trim(),message_draft:body,status:"draft"});if(error)throw error;setOutreachForm({recipient_name:"",channel:"email",destination:"",subject:"",message_draft:""});setNotice("پیش‌نویس مکاتبه ذخیره شد؛ هنوز هیچ پیامی ارسال نشده است.");await load();}
+  catch(e){setError(e instanceof Error?e.message:"ذخیره پیش‌نویس مکاتبه انجام نشد.");}finally{setBusy(false);}
+ }
+ async function approveOutreach(row:Outreach){
+  if(!seller)return;setBusy(true);setError("");
+  try{const now=new Date().toISOString();const {error}=await db.from("marketplace_external_outreach").update({farmer_consent_at:now,approved_at:now,status:"approved",updated_at:now}).eq("id",row.id).eq("seller_id",seller.id);if(error)throw error;try{await navigator.clipboard.writeText(row.message_draft);}catch{/* The approved text remains visible below. */}setNotice("رضایت و تأیید متن ثبت شد. پیام فقط برای ارسال دستی آماده است؛ SARINA آن را خودکار ارسال نکرده است.");await load();}
+  catch(e){setError(e instanceof Error?e.message:"تأیید مکاتبه انجام نشد.");}finally{setBusy(false);}
+ }
+ async function markManualSent(row:Outreach){
+  if(!seller)return;const {error}=await db.from("marketplace_external_outreach").update({status:"sent_manually",manually_sent_at:new Date().toISOString(),updated_at:new Date().toISOString()}).eq("id",row.id).eq("seller_id",seller.id);if(error)setError(error.message);else{setNotice("ارسال دستی توسط شما ثبت شد.");await load();}
+ }
+ async function saveExternalReply(row:Outreach){
+  if(!seller)return;const reply=(replyDrafts[row.id]||"").trim();if(reply.length<2){setError("متن پاسخ دریافتی را وارد کنید.");return;}
+  const {error}=await db.from("marketplace_external_outreach").update({reply_text:reply,reply_received_at:new Date().toISOString(),status:"reply_recorded",updated_at:new Date().toISOString()}).eq("id",row.id).eq("seller_id",seller.id);if(error)setError(error.message);else{setNotice("پاسخ بیرونی در سوابق ارتباطی پرونده محصول ثبت شد. همگام‌سازی خودکار کانال هنوز فعال نیست.");setReplyDrafts(old=>({...old,[row.id]:""}));await load();}
+ }
+
+ return <section className="farmer-produce-market" dir="rtl">
+  <header className="farmer-produce-head"><div><span className="eyebrow">SARINA · Farmer to Market</span><h2><Leaf size={22}/> بازار محصولات من</h2><p>پرونده محصول از اطلاعات مزرعه ساخته می‌شود؛ پیش‌فروش قبل از برداشت هم ممکن است، بدون اینکه برآورد با موجودی قطعی اشتباه شود.</p></div><button type="button" onClick={()=>void load()} disabled={loading}><RefreshCw size={15}/> تازه‌سازی</button></header>
+  <div className="farmer-produce-guard"><ShieldCheck size={18}/><span>اطلاعات تخمینی با برچسب برآورد نمایش داده می‌شود. انتشار کاتالوگ نیازمند تأیید کشاورز و تأیید فروشندگی است؛ تماس بیرونی فقط پس از رضایت صریح و تأیید متن انجام می‌شود.</span></div>
+  {error&&<div className="marketplace-error" role="alert">{error}</div>}{notice&&<div className="marketplace-buyer-notice">{notice}</div>}
+  {loading?<div className="marketplace-empty">در حال آماده‌سازی پرونده‌های محصول...</div>:<>
+   <div className="farmer-produce-toolbar"><div><strong>پرونده‌های عرضه من</strong><small>{offers.length.toLocaleString("fa-IR")} پرونده</small></div><button type="button" className="marketplace-action" onClick={beginNewOffer} disabled={!farms.length||!cycles.length||!categories.length}>ساخت کاتالوگ محصول</button></div>
+   {!seller&&<p className="farmer-produce-muted">با ساخت اولین پرونده، پروفایل فروشندگی کشاورز به‌صورت پیش‌نویس ایجاد می‌شود و تا تأیید آن، کاتالوگ عمومی نخواهد شد.</p>}
+   {formOpen&&<form className="farmer-produce-form" onSubmit={saveOffer}>
+    <h3>ساخت پرونده محصول از اطلاعات مزرعه</h3>
+    <label>مزرعه<select required value={form.farm_id} onChange={e=>{const farmId=e.target.value;setForm(old=>({...old,farm_id:farmId,crop_cycle_id:""}));}}><option value="">انتخاب مزرعه</option>{farms.map(f=><option key={f.id} value={f.id}>{f.farm_name}</option>)}</select></label>
+    <label>کشت / دوره تولید<select required value={form.crop_cycle_id} onChange={e=>{const c=cycles.find(x=>x.id===e.target.value);setForm(old=>({...old,crop_cycle_id:e.target.value,name:old.name||c?.crop_label||""}));}}><option value="">انتخاب کشت ثبت‌شده</option>{cycles.filter(c=>c.farm_id===form.farm_id).map(c=><option key={c.id} value={c.id}>{c.crop_label||"کشت ثبت‌شده"}{c.variety_label?" · "+c.variety_label:""}</option>)}</select></label>
+    <label>عنوان قابل نمایش محصول<input required minLength={2} maxLength={160} value={form.name} onChange={e=>setForm({...form,name:e.target.value})} placeholder="مثلاً خرمای برحی"/></label>
+    <label>معرفی کوتاه<textarea rows={3} maxLength={2000} value={form.description} onChange={e=>setForm({...form,description:e.target.value})} placeholder="ویژگی‌های محصول و روش تولید، فقط بر اساس اطلاعات قابل بیان"/></label>
+    <div className="farmer-produce-two"><label>مقدار قابل عرضه / برآورد<input type="number" min="0.01" step="0.01" value={form.expected_quantity} onChange={e=>setForm({...form,expected_quantity:e.target.value})}/></label><label>واحد<input maxLength={32} value={form.unit_label} onChange={e=>setForm({...form,unit_label:e.target.value})}/></label></div>
+    <div className="farmer-produce-two"><label>منبع مقدار<select value={form.quantity_source} onChange={e=>setForm({...form,quantity_source:e.target.value})}><option value="farmer_estimate">برآورد کشاورز</option><option value="measurement">اندازه‌گیری</option><option value="harvest_history">سابقه برداشت</option></select></label><label>سطح اطمینان<select value={form.quantity_confidence} onChange={e=>setForm({...form,quantity_confidence:e.target.value})}><option value="low">کم</option><option value="medium">متوسط</option><option value="high">بالا</option></select></label></div>
+    <label>وضعیت عرضه<select value={form.availability_state} onChange={e=>setForm({...form,availability_state:e.target.value})}><option value="pre_harvest">پیش از برداشت · آماده عرضه</option><option value="ready_for_packaging">آماده برنامه‌ریزی بسته‌بندی</option><option value="ready_for_delivery">آماده تحویل</option></select></label>
+    <label>تاریخ مورد انتظار آمادگی<input type="date" value={form.expected_ready_date} onChange={e=>setForm({...form,expected_ready_date:e.target.value})}/></label>
+    <label>امکانات بسته‌بندی / نگهداری<textarea rows={2} value={form.packaging} onChange={e=>setForm({...form,packaging:e.target.value})} placeholder="مثلاً سورت، بسته‌بندی کارتنی، سردخانه"/></label>
+    <label>ادعاهای کیفیت و مشخصات<textarea rows={2} value={form.quality_claims} onChange={e=>setForm({...form,quality_claims:e.target.value})} placeholder="فقط مواردی که می‌توانید مستند یا به‌عنوان اظهار کشاورز معرفی کنید"/></label>
+    <label>وضعیت شواهد کیفیت<select value={form.quality_evidence_status} onChange={e=>setForm({...form,quality_evidence_status:e.target.value})}><option value="farmer_declared">اظهار کشاورز</option><option value="documented">دارای مدرک بارگذاری‌شده</option><option value="specialist_verified">تأیید متخصص</option><option value="not_provided">ارائه نشده</option></select></label>
+    <label>سطح نمایش هویت برای خریدار<select value={form.buyer_disclosure_level} onChange={e=>setForm({...form,buyer_disclosure_level:e.target.value})}><option value="anonymous">بدون نمایش هویت</option><option value="region_only">فقط منطقه</option><option value="farm_name">نام مزرعه</option><option value="producer_name">نام تولیدکننده</option></select></label>
+    <label>نشانی تصویر محصول (اختیاری)<input type="url" value={form.image_url} onChange={e=>setForm({...form,image_url:e.target.value})} placeholder="https://..."/></label>
+    <div className="farmer-produce-form-actions"><button type="submit" className="marketplace-action" disabled={busy}>{busy?"در حال ذخیره...":"ذخیره پیش‌نویس پرونده"}</button><button type="button" onClick={()=>setFormOpen(false)}>انصراف</button></div>
+   </form>}
+   <div className="farmer-produce-offer-list">{offers.map(o=>{const cycle=cycleById[o.crop_cycle_id];const selected=o.id===activeOffer?.id;return <button type="button" key={o.id} className={selected?"farmer-produce-offer active":"farmer-produce-offer"} onClick={()=>setSelectedOfferId(o.id)}><span><b>{o.product?.name||cycle?.crop_label||"محصول کشاورزی"}</b><small>{cycle?.variety_label||cycle?.crop_label||"دوره تولید"} · {offerStatusLabels[o.offer_status]||o.offer_status}</small></span><span>{availabilityLabels[o.availability_state]||o.availability_state}</span></button>;})}{offers.length===0&&!formOpen&&<div className="marketplace-empty"><Package size={28}/><strong>هنوز پرونده محصولی نساخته‌اید</strong><p>با انتخاب یک کشت ثبت‌شده، کاتالوگ اولیه به‌صورت خودکار آماده می‌شود.</p></div>}</div>
+   {activeOffer&&<div className="farmer-produce-detail">
+    <div className="farmer-produce-detail-head"><div><span className="eyebrow">پرونده محصول</span><h3>{activeOffer.product?.name||"محصول کشاورزی"}</h3><p>{cycleById[activeOffer.crop_cycle_id]?.crop_label||"کشت ثبت‌شده"} · {cycleById[activeOffer.crop_cycle_id]?.variety_label||"رقم ثبت نشده"}</p></div><span className="farmer-produce-status">{offerStatusLabels[activeOffer.offer_status]||activeOffer.offer_status}</span></div>
+    <div className="farmer-produce-facts"><span>مقدار: <b>{activeOffer.expected_quantity??"نامشخص"} {activeOffer.unit_label}</b> · {sourceLabels[activeOffer.quantity_source]} · {confidenceLabels[activeOffer.quantity_confidence]}</span><span>آمادگی: <b>{availabilityLabels[activeOffer.availability_state]}</b></span><span>تاریخ مورد انتظار: <b>{faDate(activeOffer.expected_ready_date)}</b></span><span>شواهد کیفیت: <b>{activeOffer.quality_evidence_status==="specialist_verified"?"تأیید متخصص":activeOffer.quality_evidence_status==="documented"?"دارای مدرک":activeOffer.quality_evidence_status==="farmer_declared"?"اظهار کشاورز":"ثبت نشده"}</b></span></div>
+    <div className="farmer-produce-actions">
+     {!activeOffer.farmer_approved_at&&<button type="button" className="marketplace-action" disabled={busy} onClick={()=>void approveOffer(activeOffer)}>بازبینی و تأیید کاتالوگ</button>}
+     {activeOffer.farmer_approved_at&&activeOffer.offer_status==="pending_review"&&seller?.verification_status==="verified"&&<button type="button" className="marketplace-action" disabled={busy} onClick={()=>void publishAfterVerification(activeOffer)}>انتشار پس از تأیید فروشندگی</button>}
+     {activeOffer.offer_status==="published"&&<><button type="button" onClick={()=>void setOfferStatus(activeOffer,"paused")} disabled={busy}>توقف موقت عرضه</button><button type="button" onClick={()=>void setOfferStatus(activeOffer,"closed")} disabled={busy}>بستن پرونده</button></>}
+    </div>
+    {activeOffer.offer_status==="published"&&<section className="farmer-produce-subsection"><h4><Search size={17}/> خریداران متناسب با محصول</h4>{matchingBuyers.length===0?<p>در حال حاضر تقاضای ثبت‌شده و منطبق پیدا نشد. با ثبت نیاز خریداران در SARINA، تطبیق این بخش فعال می‌شود.</p>:matchingBuyers.map(({buyer,score})=><article className="farmer-produce-buyer" key={buyer.id}><div><b>{buyer.buyer_label}</b><small>{buyer.buyer_type} · {[buyer.city,buyer.region,buyer.country].filter(Boolean).join("، ")||"مقصد اعلام نشده"}</small><small>نیاز: {buyer.crop_name}{buyer.variety_label?" · "+buyer.variety_label:""} · {buyer.target_quantity??"مقدار نامشخص"} {buyer.unit_label}</small><small>تاریخ نیاز: {faDate(buyer.needed_by)} · تناسب اولیه: {score}/12</small></div><button type="button" disabled={busy} onClick={()=>void startConversation(buyer)}><MessageCircle size={15}/> گفت‌وگو در SARINA</button></article>)}</section>}
+    <section className="farmer-produce-subsection"><h4><Sparkles size={17}/> تحلیل بازار با Manus</h4><p>فقط خلاصه اطلاعاتی که تأیید می‌کنید برای پژوهش بازار در اختیار Manus قرار می‌گیرد؛ هویت خصوصی، شناسه مزرعه و اطلاعات تماس ارسال نمی‌شود.</p><label className="farmer-produce-consent"><input type="checkbox" checked={manusConsent} onChange={e=>setManusConsent(e.target.checked)}/> با اشتراک خلاصه همین محصول با Manus برای تحلیل بازار موافقم.</label><button type="button" disabled={!manusConsent||busy} onClick={()=>void shareWithManus()}><Globe2 size={15}/> تأیید اشتراک و آماده‌سازی مأموریت</button>{drafts.filter(d=>d.produce_offer_id===activeOffer.id).map(d=><article className="farmer-produce-draft" key={d.id}><b>{d.title}</b><small>{d.status==="pending_review"?"پیش‌نویس Manus · بررسی‌نشده":d.status==="approved"?"تأییدشده برای استفاده":"ردشده"} · {faDate(d.created_at)}</small><p>{d.summary}</p>{Array.isArray(d.recommendations)&&d.recommendations.slice(0,3).map((x:string,i:number)=><small key={i}>• {x}</small>)}</article>)}</section>
+    <section className="farmer-produce-subsection"><h4><Send size={17}/> ارتباط با خریداران بیرونی</h4><p>تا زمان اتصال کانال مجاز ایمیل/پیام، SARINA متن را آماده می‌کند و ارسال به‌صورت دستی توسط شما انجام می‌شود. پاسخ بیرونی را می‌توانید در سوابق همین پرونده ثبت کنید.</p>
+     <form className="farmer-produce-outreach-form" onSubmit={createOutreach}><label>نام خریدار<input required value={outreachForm.recipient_name} onChange={e=>setOutreachForm({...outreachForm,recipient_name:e.target.value})}/></label><label>کانال<select value={outreachForm.channel} onChange={e=>setOutreachForm({...outreachForm,channel:e.target.value})}><option value="email">ایمیل</option><option value="phone">تلفن / پیام‌رسان</option><option value="other">سایر</option></select></label><label>نشانی یا شماره تماس<input required value={outreachForm.destination} onChange={e=>setOutreachForm({...outreachForm,destination:e.target.value})}/></label><label>موضوع<input required value={outreachForm.subject} onChange={e=>setOutreachForm({...outreachForm,subject:e.target.value})} placeholder="معرفی محصول و پیشنهاد همکاری"/></label><label>متن پیام<textarea required rows={4} value={outreachForm.message_draft} onChange={e=>setOutreachForm({...outreachForm,message_draft:e.target.value})} placeholder="متن پیشنهادی معرفی محصول..."/></label><button type="submit" disabled={busy}>ذخیره پیش‌نویس مکاتبه</button></form>
+     {outreach.filter(x=>x.offer_id===activeOffer.id).map(row=><article className="farmer-produce-outreach" key={row.id}><b>{row.recipient_name} · {row.channel}</b><small>{row.destination} · وضعیت: {row.status}</small><p>{row.message_draft}</p>{row.status==="draft"&&<button type="button" disabled={busy} onClick={()=>void approveOutreach(row)}>تأیید متن و رضایت ارسال دستی</button>}{row.status==="approved"&&<button type="button" disabled={busy} onClick={()=>void markManualSent(row)}>ثبت اینکه شخصاً ارسال کردم</button>}{["sent_manually","reply_recorded"].includes(row.status)&&<><label>ثبت پاسخ دریافتی<textarea rows={3} value={replyDrafts[row.id]??row.reply_text??""} onChange={e=>setReplyDrafts(old=>({...old,[row.id]:e.target.value}))}/></label><button type="button" disabled={busy} onClick={()=>void saveExternalReply(row)}>ثبت پاسخ در پرونده</button></>}{row.reply_text&&<blockquote>{row.reply_text}</blockquote>}</article>)}
+    </section>
+   </div>}
+  </>}
+ </section>;
+}
+
+export function MarketplaceBuyerDemandWorkspace({userId}:{userId:string}){
+ const[organizations,setOrganizations]=useState<any[]>([]);const[rows,setRows]=useState<BuyerNeed[]>([]);const[loading,setLoading]=useState(true);const[busy,setBusy]=useState(false);const[error,setError]=useState("");const[notice,setNotice]=useState("");
+ const[form,setForm]=useState({organization_id:"",buyer_label:"",buyer_type:"wholesaler",country:"",region:"",city:"",crop_name:"",variety_label:"",target_quantity:"",unit_label:"kg",needed_by:"",quality_requirements:"",packaging_requirements:"",certifications:"",logistics_requirements:""});
+ const load=useCallback(async()=>{
+  if(!supabase||!userId){setLoading(false);return;}setLoading(true);setError("");
+  try{const m=await db.from("organization_members").select("organization_id").eq("user_id",userId).eq("status","active");if(m.error)throw m.error;const ids=(m.data||[]).map((x:any)=>x.organization_id);let orgs:any[]=[];if(ids.length){const o=await db.from("organizations").select("id,display_name,organization_type,status").in("id",ids).eq("status","active").in("organization_type",["company","supplier"]);if(o.error)throw o.error;orgs=o.data||[];}const q=await db.from("marketplace_buyer_requirements_public").select("id,organization_id,buyer_label,buyer_type,country,region,city,crop_name,variety_label,target_quantity,unit_label,needed_by,quality_requirements,packaging_requirements,certifications,logistics_requirements,status").in("organization_id",orgs.map(o=>o.id).length?orgs.map(o=>o.id):["00000000-0000-0000-0000-000000000000"]).order("created_at",{ascending:false});if(q.error)throw q.error;setOrganizations(orgs);setRows(q.data||[]);if(orgs.length&&!form.organization_id)setForm(old=>({...old,organization_id:orgs[0].id,buyer_label:orgs[0].display_name}));}
+  catch(e){setError(e instanceof Error?e.message:"دریافت نیازهای خرید انجام نشد.");}finally{setLoading(false);}
+ },[userId,form.organization_id]);
+ useEffect(()=>{void load();},[load]);
+ async function submit(e:React.FormEvent){e.preventDefault();setBusy(true);setError("");setNotice("");try{const {error}=await db.from("marketplace_buyer_requirements").insert({...form,target_quantity:form.target_quantity?Number(form.target_quantity):null,certifications:splitTags(form.certifications),status:"open"});if(error)throw error;setNotice("نیاز خرید ثبت شد و برای تطبیق با محصولات کشاورزان آماده است.");setForm(old=>({...old,crop_name:"",variety_label:"",target_quantity:"",needed_by:"",quality_requirements:"",packaging_requirements:"",certifications:"",logistics_requirements:""}));await load();}catch(e){setError(e instanceof Error?e.message:"ثبت نیاز خرید انجام نشد.");}finally{setBusy(false);}}
+ return <section className="farmer-produce-market" dir="rtl"><header className="farmer-produce-head"><div><span className="eyebrow">SARINA · Buyer Requirements</span><h2><Store size={22}/> ثبت نیاز خرید سازمانی</h2><p>شرکت‌ها و تأمین‌کنندگان تأییدشده می‌توانند نیاز واقعی خود را ثبت کنند تا محصولات مناسب کشاورزان به آن‌ها پیشنهاد شود.</p></div><button type="button" onClick={()=>void load()} disabled={loading}><RefreshCw size={15}/> تازه‌سازی</button></header>{error&&<div className="marketplace-error">{error}</div>}{notice&&<div className="marketplace-buyer-notice">{notice}</div>}{loading?<div className="marketplace-empty">در حال دریافت اطلاعات سازمان...</div>:organizations.length===0?<div className="marketplace-empty"><Store size={28}/><strong>سازمان فعال شرکت/تأمین‌کننده پیدا نشد</strong><p>برای ثبت نیاز خرید، حساب باید عضو فعال یک سازمان تأییدشده از نوع شرکت یا تأمین‌کننده باشد.</p></div>:<><form className="farmer-produce-form" onSubmit={submit}><label>سازمان<select value={form.organization_id} onChange={e=>{const org=organizations.find(o=>o.id===e.target.value);setForm({...form,organization_id:e.target.value,buyer_label:org?.display_name||""});}}>{organizations.map(o=><option key={o.id} value={o.id}>{o.display_name}</option>)}</select></label><label>عنوان خریدار<input required value={form.buyer_label} onChange={e=>setForm({...form,buyer_label:e.target.value})}/></label><label>نوع خریدار<select value={form.buyer_type} onChange={e=>setForm({...form,buyer_type:e.target.value})}><option value="importer">واردکننده</option><option value="wholesaler">عمده‌فروش</option><option value="retailer">خرده‌فروش</option><option value="processor">فرآوری‌کننده</option><option value="exporter">صادرکننده</option><option value="other">سایر</option></select></label><label>محصول موردنیاز<input required value={form.crop_name} onChange={e=>setForm({...form,crop_name:e.target.value})}/></label><label>رقم / گونه<input value={form.variety_label} onChange={e=>setForm({...form,variety_label:e.target.value})}/></label><div className="farmer-produce-two"><label>مقدار<input type="number" min="0.01" value={form.target_quantity} onChange={e=>setForm({...form,target_quantity:e.target.value})}/></label><label>واحد<input value={form.unit_label} onChange={e=>setForm({...form,unit_label:e.target.value})}/></label></div><label>کشور مقصد<input value={form.country} onChange={e=>setForm({...form,country:e.target.value})}/></label><label>استان / منطقه<input value={form.region} onChange={e=>setForm({...form,region:e.target.value})}/></label><label>شهر<input value={form.city} onChange={e=>setForm({...form,city:e.target.value})}/></label><label>تاریخ موردنیاز<input type="date" value={form.needed_by} onChange={e=>setForm({...form,needed_by:e.target.value})}/></label><label>الزامات کیفیت<textarea rows={2} value={form.quality_requirements} onChange={e=>setForm({...form,quality_requirements:e.target.value})}/></label><label>بسته‌بندی<textarea rows={2} value={form.packaging_requirements} onChange={e=>setForm({...form,packaging_requirements:e.target.value})}/></label><label>گواهی‌ها / استانداردها<input value={form.certifications} onChange={e=>setForm({...form,certifications:e.target.value})}/></label><label>حمل‌ونقل و لجستیک<textarea rows={2} value={form.logistics_requirements} onChange={e=>setForm({...form,logistics_requirements:e.target.value})}/></label><button className="marketplace-action" type="submit" disabled={busy}>{busy?"در حال ثبت...":"ثبت نیاز خرید"}</button></form><h3>نیازهای ثبت‌شده سازمان</h3><div className="farmer-produce-offer-list">{rows.map(row=><article className="farmer-produce-offer" key={row.id}><span><b>{row.crop_name} · {row.buyer_label}</b><small>{row.target_quantity??"مقدار نامشخص"} {row.unit_label} · {[row.city,row.region,row.country].filter(Boolean).join("، ")}</small></span><span>{row.status==="open"?"باز برای تطبیق":"بسته‌شده"}</span></article>)}</div></>}</section>;
+}
