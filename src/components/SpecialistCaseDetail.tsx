@@ -1,6 +1,7 @@
 import {useCallback,useEffect,useMemo,useState} from "react";
 import {AlertCircle,BookOpen,ClipboardList,FileLock2,Plus,RefreshCw,Send,ShieldCheck,Sparkles} from "lucide-react";
 import {supabase} from "../lib/supabase";
+import PartnershipPactPanel from "./PartnershipPactPanel";
 
 type AssignmentStatus="offered"|"accepted"|"declined"|string;
 type CaseMessage={id:string;sender_user_id:string;message_text:string|null;created_at:string};
@@ -22,7 +23,7 @@ const contextEntries=(value:unknown,prefix=""):Array<{key:string;value:string}>=
 const elapsed=(start:string,end:string)=>{const ms=Math.max(0,new Date(end).getTime()-new Date(start).getTime());const hours=Math.floor(ms/3600000);const days=Math.floor(hours/24);return days?days+" روز و "+(hours%24)+" ساعت":hours?hours+" ساعت":Math.max(1,Math.floor(ms/60000))+" دقیقه";};
 
 export default function SpecialistCaseDetail({requestId,userId,verified,assignmentStatus,messages}:Props){
- const [tab,setTab]=useState<"case"|"secretary"|"assistant">("case");
+ const [tab,setTab]=useState<"case"|"secretary"|"assistant"|"pact">("case");
  const [request,setRequest]=useState<CaseRow|null>(null),[assistant,setAssistant]=useState<AssistantRow|null>(null);
  const [notes,setNotes]=useState<Note[]>([]),[reports,setReports]=useState<Report[]>([]),[impactSignals,setImpactSignals]=useState<ImpactSignal[]>([]);
  const [soilTests,setSoilTests]=useState<TestRow[]>([]),[waterTests,setWaterTests]=useState<TestRow[]>([]);
@@ -109,7 +110,7 @@ export default function SpecialistCaseDetail({requestId,userId,verified,assignme
  if(!request)return <section className="expert-panel specialist-case-detail" dir="rtl"><b>جزئیات پرونده در دسترس نیست.</b>{notice&&<p>{notice}</p>}</section>;
  const canWork=verified&&assignmentStatus==="accepted";
  const waitingForFarmer=["waiting_user","waiting_farmer"].includes(request.status)||assistant?.assistant_status==="needs_information"||assistant?.completeness_status==="missing_information";
- const tabs=[{id:"case",label:"پرونده کارشناسی",icon:ClipboardList},{id:"secretary",label:"خلاصه منشی سارینا",icon:BookOpen},{id:"assistant",label:"دستیار هوشمند",icon:Sparkles}] as const;
+ const tabs=[{id:"case",label:"پرونده کارشناسی",icon:ClipboardList},{id:"secretary",label:"خلاصه منشی سارینا",icon:BookOpen},{id:"assistant",label:"دستیار هوشمند",icon:Sparkles},{id:"pact",label:"پیمان همکاری",icon:ShieldCheck}] as const;
  return <section className="specialist-case-detail" dir="rtl">
   <header className="specialist-detail-heading"><div><span className="eyebrow">پرونده کارشناسی SARINA</span><h2>{request.subject}</h2><p>{request.problem_description}</p></div><div className="specialist-detail-status"><b>{statusLabel(request.status)}</b><small>اولویت: {request.priority==="urgent"?"فوری":request.priority==="high"?"زیاد":request.priority==="low"?"کم":"عادی"}</small></div></header>
   <nav className="specialist-detail-tabs" aria-label="بخش‌های پرونده">{tabs.map(item=>{const Icon=item.icon;return <button type="button" key={item.id} className={tab===item.id?"active":""} onClick={()=>setTab(item.id)}><Icon size={15}/>{item.label}</button>;})}</nav>
@@ -166,6 +167,7 @@ export default function SpecialistCaseDetail({requestId,userId,verified,assignme
    </div>
    <p className="specialist-source-note"><ShieldCheck size={14}/> این خلاصه هنگام بارگذاری و تازه‌سازی از سوابق مجاز موجود ساخته می‌شود؛ جایگزین پرونده اصلی نیست و تشخیص یا توصیه علمی جدید تولید نمی‌کند. برای مشاهده آخرین تغییرات، از «تازه‌سازی جزئیات» استفاده کنید.</p>
   </div>}
+  {tab==="pact"&&<PartnershipPactPanel requestId={requestId}/>}
   {tab==="assistant"&&<div className="specialist-detail-grid">
    <article className="expert-panel"><h3><Sparkles size={16}/> خلاصه دستیار پرونده</h3><p className="specialist-source-note">منشأ مستقیم: فیلد assistant_summary از جدول expert_case_assistant_cases. این نمایش به‌تنهایی به معنی فراخوانی مدل زبانی در همین لحظه نیست.</p><p>{assistant?.assistant_summary||"خلاصه‌ای در پرونده ثبت نشده است."}</p><small>وضعیت: {statusLabel(assistant?.assistant_status||"received")} · دریافت اولیه: {faDate(assistant?.received_at)}</small><p className="specialist-source-note">کامل بودن اطلاعات: {assistant?.completeness_status==="appears_complete"?"اطلاعات اولیه ثبت شده؛ کامل بودن تخصصی تأیید نشده":assistant?.completeness_status==="missing_information"?"اطلاعات تکمیلی لازم است":"هنوز ارزیابی نشده"}</p></article>
    <article className="expert-panel"><h3>منشأ و محدودیت اطلاعات</h3><p>هر مقدار در بخش اطلاعات زمینه‌ای از snapshot رضایت‌محور درخواست آمده است. دستیار نباید داده مفقود را حدس بزند و متخصص باید شواهد را مستقلاً ارزیابی کند.</p><small>منشأ: expert_requests.consented_context_snapshot · آخرین بازبینی: {faDate(assistant?.reviewed_at)}</small></article>
