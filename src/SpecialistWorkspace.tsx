@@ -4,6 +4,7 @@ import type {Session} from "@supabase/supabase-js";
 import {supabase} from "./lib/supabase";
 import {SpecialistGreenCreditsPanel} from "./components/SpecialistEconomyWorkspace";
 import {SpecialistFarmMapView} from "./components/FarmerMapFirstHome";
+import SpecialistFarmAchievements from "./components/SpecialistFarmAchievements";
 
 type SupervisedFarm={
  service_contract_id:string;farm_id:string;farmer_user_id:string;farm_name:string;
@@ -186,6 +187,7 @@ export default function SpecialistWorkspace({session,profileId,embedded=false}:{
        </>}
        {metrics.length===0&&<div className="specialist-chart-empty"><Activity size={25}/><strong>هنوز اندازه‌گیری بهره‌وری ثبت نشده است.</strong><span>با ثبت خط پایه و اندازه‌گیری‌های دوره‌ای، نمودار فعال می‌شود.</span></div>}
       </article>
+      {profileId&&activeFarm&&<SpecialistFarmAchievements farmId={activeFarmId} farmName={activeFarm.farm_name} profileId={profileId} verified points={chartRows} metricLabel={metrics.find(m=>m.code===metricCode)?.label||metricCode||"شاخص بهره‌وری"}/>}
      </div>}
     </details>
     <div className="specialist-kpis">
