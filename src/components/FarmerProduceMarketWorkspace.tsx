@@ -8,6 +8,7 @@ type Seller={id:string;display_name:string;verification_status:string;country_co
 type Offer={id:string;seller_id:string;farm_id:string;crop_cycle_id:string;product_id:string;offer_status:string;availability_state:string;expected_quantity:number|null;unit_label:string;quantity_source:string;quantity_confidence:string;expected_ready_date:string|null;packaging_capabilities:string[];quality_claims:string|null;quality_evidence_status:string;buyer_disclosure_level:string;public_farm_name:string|null;public_producer_name:string|null;external_outreach_allowed:boolean;farmer_approved_at:string|null;product?:any};
 type BuyerNeed={id:string;organization_id:string;buyer_label:string;buyer_type:string;country:string|null;region:string|null;city:string|null;crop_name:string;variety_label:string|null;target_quantity:number|null;unit_label:string;needed_by:string|null;quality_requirements:string|null;packaging_requirements:string|null;certifications:string[];logistics_requirements:string|null;status:string};
 type Outreach={id:string;offer_id:string;recipient_name:string;channel:string;destination:string;subject:string;message_draft:string;status:string;reply_text:string|null;created_at:string};
+type AlbumPhoto={id:string;file_name:string;storage_path:string;mime_type:string;file_size_bytes:number;created_at:string;url:string;media_id?:string;media_path?:string;media_status?:string};
 const db=supabase as any;
 const faDate=(v:string|null|undefined)=>v?new Date(v+"T12:00:00").toLocaleDateString("fa-IR"):"ثبت نشده";
 const normalize=(v:string)=>v.toLocaleLowerCase().replace(/[ي]/g,"ی").replace(/[ك]/g,"ک").replace(/[\u064B-\u065Fـ]/g,"").replace(/[،؛,;.!؟?()\[\]{}]/g," ").replace(/\s+/g," ").trim();
@@ -38,6 +39,7 @@ export default function FarmerProduceMarketWorkspace({userId}:{userId:string}){
  const[formOpen,setFormOpen]=useState(false);const[form,setForm]=useState({farm_id:"",crop_cycle_id:"",category_id:"",name:"",description:"",expected_quantity:"",unit_label:"kg",expected_ready_date:"",availability_state:"pre_harvest",quantity_source:"farmer_estimate",quantity_confidence:"low",packaging:"",quality_claims:"",quality_evidence_status:"farmer_declared",buyer_disclosure_level:"region_only",public_producer_name:"",image_url:""});
  const[manusConsent,setManusConsent]=useState(false);const[manusPrompt,setManusPrompt]=useState("");const[outreachForm,setOutreachForm]=useState({recipient_name:"",channel:"email",destination:"",subject:"",message_draft:""});
  const[replyDrafts,setReplyDrafts]=useState<Record<string,string>>({});
+ const[albumPhotos,setAlbumPhotos]=useState<AlbumPhoto[]>([]);
 
  const load=useCallback(async()=>{
   if(!supabase||!userId){setLoading(false);setError("برای ادامه، ورود به حساب کشاورز لازم است.");return;}
@@ -76,6 +78,25 @@ export default function FarmerProduceMarketWorkspace({userId}:{userId:string}){
  const activeOffer=offers.find(o=>o.id===selectedOfferId)||offers[0]||null;
  const cycleById=useMemo(()=>Object.fromEntries(cycles.map(c=>[c.id,c])) as Record<string,Cycle>,[cycles]);
  const eligibleCycles=useMemo(()=>cycles.filter(c=>c.status==="active"||c.status==="planned"),[cycles]);
+ useEffect(()=>{
+  let cancelled=false;
+  if(!supabase||!activeOffer){setAlbumPhotos([]);return;}
+  (async()=>{
+   const [documents,media]=await Promise.all([
+    db.from("farm_documents").select("id,file_name,storage_path,mime_type,file_size_bytes,created_at").eq("farm_id",activeOffer.farm_id).eq("document_type","farm_photo").order("created_at",{ascending:false}).limit(40),
+    db.from("marketplace_offer_media").select("id,farm_document_id,storage_path,status").eq("offer_id",activeOffer.id)
+   ]);
+   if(documents.error)throw documents.error;if(media.error)throw media.error;
+   const byDocument=new Map((media.data||[]).map((item:any)=>[item.farm_document_id,item]));
+   const rows=await Promise.all((documents.data||[]).map(async(row:any)=>{
+    const signed=await db.storage.from("farmer-documents").createSignedUrl(row.storage_path,3600);
+    const item:any=byDocument.get(row.id);
+    return {...row,url:signed.data?.signedUrl||"",media_id:item?.id,media_path:item?.storage_path,media_status:item?.status};
+   }));
+   if(!cancelled)setAlbumPhotos(rows.filter((row:any)=>row.url));
+  })().catch((e)=>{if(!cancelled)setError(e instanceof Error?"دریافت تصاویر مزرعه انجام نشد: "+e.message:"دریافت تصاویر مزرعه انجام نشد.");});
+  return()=>{cancelled=true;};
+ },[activeOffer?.id,activeOffer?.farm_id]);
  const matchingBuyers=useMemo(()=>activeOffer?buyers.map(b=>({buyer:b,score:matchNeed(activeOffer,cycleById[activeOffer.crop_cycle_id],b)})).filter(x=>x.score>=5).sort((a,b)=>b.score-a.score):[],[activeOffer,buyers,cycleById]);
 
  function beginNewOffer(){setForm({farm_id:farms[0]?.id||"",crop_cycle_id:"",category_id:categories[0]?.id||"",name:"",description:"",expected_quantity:"",unit_label:"kg",expected_ready_date:"",availability_state:"pre_harvest",quantity_source:"farmer_estimate",quantity_confidence:"low",packaging:"",quality_claims:"",quality_evidence_status:"farmer_declared",buyer_disclosure_level:"region_only",public_producer_name:"",image_url:""});setFormOpen(true);}
@@ -112,6 +133,48 @@ export default function FarmerProduceMarketWorkspace({userId}:{userId:string}){
    setNotice("پرونده محصول از اطلاعات مزرعه و دوره کشت ساخته شد. پیش‌نویس هنوز برای خریداران منتشر نشده است.");
    setFormOpen(false);await load();if(offer?.id)setSelectedOfferId(offer.id);
   }catch(err){setError(err instanceof Error?err.message:"ذخیره پرونده محصول انجام نشد.");}
+  finally{setBusy(false);}
+ }
+ async function publishAlbumPhoto(photo:AlbumPhoto){
+  if(!supabase||!seller||!activeOffer)return;
+  if(!["image/jpeg","image/png"].includes(photo.mime_type)||photo.file_size_bytes>5*1024*1024){setError("فقط عکس JPG یا PNG تا حجم ۵ مگابایت قابل انتشار است.");return;}
+  setBusy(true);setError("");setNotice("");
+  let mediaId=photo.media_id||"";let publicPath=photo.media_path||"";let uploaded=false;let addedUrl="";
+  try{
+   if(photo.media_status==="published"){setNotice("این عکس قبلاً در کاتالوگ منتشر شده است.");return;}
+   if(!mediaId||photo.media_status==="revoked"){
+    publicPath=activeOffer.id+"/"+photo.id+"-"+Date.now()+(photo.mime_type==="image/png"?".png":".jpg");
+    const consent=await db.from("marketplace_offer_media").insert({seller_id:seller.id,offer_id:activeOffer.id,farm_document_id:photo.id,storage_path:publicPath,status:"consented",consented_by:userId}).select("id").single();
+    if(consent.error)throw consent.error;mediaId=consent.data.id;
+   }
+   const source=await db.storage.from("farmer-documents").download(photo.storage_path);if(source.error)throw source.error;
+   const copy=await db.storage.from("marketplace-offer-media").upload(publicPath,source.data,{contentType:photo.mime_type,upsert:false});if(copy.error)throw copy.error;uploaded=true;
+   const publicUrl=db.storage.from("marketplace-offer-media").getPublicUrl(publicPath).data.publicUrl;
+   const current=Array.isArray(activeOffer.product?.image_urls)?activeOffer.product.image_urls:[];
+   const next=[...new Set([...current,publicUrl])];
+   const productUpdate=await db.from("marketplace_products").update({image_urls:next}).eq("id",activeOffer.product_id).eq("seller_id",seller.id);if(productUpdate.error)throw productUpdate.error;addedUrl=publicUrl;
+   const published=await db.from("marketplace_offer_media").update({status:"published",published_at:new Date().toISOString()}).eq("id",mediaId).eq("seller_id",seller.id);if(published.error)throw published.error;
+   setNotice("با اجازه شما، یک نسخه مستقل از عکس در کاتالوگ محصول منتشر شد؛ تصویر اصلی آلبوم خصوصی باقی ماند.");await load();
+  }catch(e){
+   if(addedUrl){const current=Array.isArray(activeOffer.product?.image_urls)?activeOffer.product.image_urls:[];await db.from("marketplace_products").update({image_urls:current.filter((url:string)=>url!==addedUrl)}).eq("id",activeOffer.product_id).eq("seller_id",seller.id);}
+   if(uploaded)await db.storage.from("marketplace-offer-media").remove([publicPath]);
+   if(mediaId)await db.from("marketplace_offer_media").update({status:"revoked",revoked_at:new Date().toISOString()}).eq("id",mediaId).eq("seller_id",seller.id);
+   setError(e instanceof Error?e.message:"انتشار تصویر در کاتالوگ انجام نشد.");
+  }finally{setBusy(false);}
+ }
+ async function revokeAlbumPhoto(photo:AlbumPhoto){
+  if(!supabase||!seller||!activeOffer||!photo.media_id||!photo.media_path)return;
+  setBusy(true);setError("");setNotice("");
+  try{
+   const publicUrl=db.storage.from("marketplace-offer-media").getPublicUrl(photo.media_path).data.publicUrl;
+   if(photo.media_status!=="revoked"){
+    const current=Array.isArray(activeOffer.product?.image_urls)?activeOffer.product.image_urls:[];
+    const productUpdate=await db.from("marketplace_products").update({image_urls:current.filter((url:string)=>url!==publicUrl)}).eq("id",activeOffer.product_id).eq("seller_id",seller.id);if(productUpdate.error)throw productUpdate.error;
+    const revoked=await db.from("marketplace_offer_media").update({status:"revoked",revoked_at:new Date().toISOString()}).eq("id",photo.media_id).eq("seller_id",seller.id);if(revoked.error)throw revoked.error;
+   }
+   const removed=await db.storage.from("marketplace-offer-media").remove([photo.media_path]);if(removed.error)throw removed.error;
+   setNotice("عکس از کاتالوگ حذف شد و نسخه عمومی آن نیز پاک شد.");await load();
+  }catch(e){setError(e instanceof Error?"حذف عکس از کاتالوگ کامل نشد: "+e.message:"حذف عکس از کاتالوگ کامل نشد.");}
   finally{setBusy(false);}
  }
  async function approveOffer(offer:Offer){
@@ -255,6 +318,11 @@ export default function FarmerProduceMarketWorkspace({userId}:{userId:string}){
    {activeOffer&&<div className="farmer-produce-detail">
     <div className="farmer-produce-detail-head"><div><span className="eyebrow">پرونده محصول</span><h3>{activeOffer.product?.name||"محصول کشاورزی"}</h3><p>{cycleById[activeOffer.crop_cycle_id]?.crop_label||"کشت ثبت‌شده"} · {cycleById[activeOffer.crop_cycle_id]?.variety_label||"رقم ثبت نشده"}</p></div><span className="farmer-produce-status">{offerStatusLabels[activeOffer.offer_status]||activeOffer.offer_status}</span></div>
     <div className="farmer-produce-facts"><span>مقدار: <b>{activeOffer.expected_quantity??"نامشخص"} {activeOffer.unit_label}</b> · {sourceLabels[activeOffer.quantity_source]} · {confidenceLabels[activeOffer.quantity_confidence]}</span><span>آمادگی: <b>{availabilityLabels[activeOffer.availability_state]}</b></span><span>تاریخ مورد انتظار: <b>{faDate(activeOffer.expected_ready_date)}</b></span><span>سطح زیرکشت: <b>{cycleById[activeOffer.crop_cycle_id]?.planted_area??"ثبت نشده"} {cycleById[activeOffer.crop_cycle_id]?.area_unit||""}</b></span><span>سن درخت/کشت: <b>{cycleById[activeOffer.crop_cycle_id]?.tree_age_years??"ثبت نشده"} سال</b></span><span>شواهد کیفیت: <b>{activeOffer.quality_evidence_status==="specialist_verified"?"تأیید متخصص":activeOffer.quality_evidence_status==="documented"?"دارای مدرک":activeOffer.quality_evidence_status==="farmer_declared"?"اظهار کشاورز":"ثبت نشده"}</b></span></div>
+    <section className="farmer-produce-subsection">
+     <h4><Package size={17}/> تصاویر آلبوم برای کاتالوگ</h4>
+     <p>عکس‌های این بخش از آلبوم خصوصی مزرعه خوانده می‌شوند. فقط با انتخاب دکمه انتشار، نسخه‌ای جداگانه و عمومی برای همین کاتالوگ ساخته می‌شود؛ عکس اصلی خصوصی می‌ماند. حداکثر حجم هر عکس ۵ مگابایت است.</p>
+     {albumPhotos.length===0?<small>در آلبوم این مزرعه هنوز عکسی ثبت نشده است.</small>:<div className="farmer-offer-photo-grid">{albumPhotos.map(photo=><article key={photo.id}><img src={photo.url} alt="پیش‌نمایش عکس مزرعه" loading="lazy"/><small>{photo.file_name.split("__").slice(1).join("__")||"عکس مزرعه"}</small>{photo.media_status==="published"?<><b>منتشرشده در کاتالوگ</b><button type="button" disabled={busy} onClick={()=>void revokeAlbumPhoto(photo)}>لغو اجازه و حذف از کاتالوگ</button></>:photo.media_status==="revoked"?<><small>اجازه قبلی لغو شده</small><button type="button" disabled={busy} onClick={()=>void publishAlbumPhoto(photo)}>اجازه انتشار دوباره</button></>:<button type="button" disabled={busy} onClick={()=>void publishAlbumPhoto(photo)}>اجازه انتشار این عکس</button>}</article>)}</div>}
+    </section>
     <div className="farmer-produce-actions">
      {!activeOffer.farmer_approved_at&&<button type="button" className="marketplace-action" disabled={busy||!cycleById[activeOffer.crop_cycle_id]||!(cycleById[activeOffer.crop_cycle_id].status==="active"||cycleById[activeOffer.crop_cycle_id].status==="planned")} onClick={()=>void approveOffer(activeOffer)}>بازبینی و تأیید کاتالوگ</button>}
      {activeOffer.farmer_approved_at&&activeOffer.offer_status==="pending_review"&&seller?.verification_status==="verified"&&<button type="button" className="marketplace-action" disabled={busy||!cycleById[activeOffer.crop_cycle_id]||!(cycleById[activeOffer.crop_cycle_id].status==="active"||cycleById[activeOffer.crop_cycle_id].status==="planned")} onClick={()=>void publishAfterVerification(activeOffer)}>انتشار پس از تأیید فروشندگی</button>}
