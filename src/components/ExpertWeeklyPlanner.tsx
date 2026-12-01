@@ -64,18 +64,47 @@ export default function ExpertWeeklyPlanner({profileId,sarinaUserId,verified}:{p
  if(!verified)return <section className="expert-panel">برنامه‌ریز پس از تأیید صلاحیت متخصص فعال می‌شود.</section>;
  return <section className="expert-operations" dir="rtl">
   <div className="expert-section-title"><span>منشی هوشمند متخصص</span><h2>برنامه هفتگی متخصص</h2></div>
-  <section className="expert-panel" style={{marginBottom:16}}>
-   <div className="expert-operations-toolbar"><div><b><Sparkles size={16}/> جمع‌بندی منشی</b><small>{openSources.length.toLocaleString("fa-IR")} مورد هنوز وارد برنامه نشده · {overdue.length.toLocaleString("fa-IR")} وظیفه عقب‌افتاده · {cases.length.toLocaleString("fa-IR")} پرونده فعال</small></div><button className="expert-link" onClick={()=>void refresh()}><RefreshCw size={15}/> تازه‌سازی</button></div>
-   <p className="expert-muted">{!configured?"برای چیدمان خودکار، ابتدا روزها و ساعات کاری فعال را در تنظیمات تقویم مشخص کنید.":openSources.length? "موارد جدید شناسایی شده‌اند. منشی آن‌ها را در نزدیک‌ترین زمان آزاد روزهای کاری شما می‌چیند.":"همه موارد شناسایی‌شده در برنامه قرار دارند؛ وضعیت و موعدها همچنان پایش می‌شوند."}</p>
-   <button className="expert-primary" disabled={busy||!configured||!openSources.length} onClick={()=>void autoPlan()}><Sparkles size={16}/> تنظیم برنامه پیشنهادی منشی</button>
-   <section className="expert-panel expert-overdue-summary" style={{marginBottom:16}}>
-    <h3><AlertCircle size={18}/> موارد عقب‌افتاده و نیازمند جابه‌جایی</h3>
-    {overdue.length?overdue.slice(0,4).map(t=><article key={t.id} className="specialist-action-row"><span className="specialist-action-state late"><AlertCircle size={16}/></span><div className="specialist-action-copy"><strong>{t.title}</strong><small>موعد فعلی: {t.due_at?new Date(t.due_at).toLocaleDateString("fa-IR"):"ثبت نشده"}{t.original_due_at?" · موعد اولیه: "+new Date(t.original_due_at).toLocaleDateString("fa-IR"):""}</small></div><button className="expert-link" disabled={busy} onClick={()=>void rescheduleTask(t)}>انتقال به روز کاری بعدی</button></article>):<div className="expert-empty">کار عقب‌افتاده‌ای ثبت نشده است.</div>}
-    {overdue.length>4&&<small className="expert-muted">و {(overdue.length-4).toLocaleString("fa-IR")} مورد دیگر در فهرست پیگیری منشی.</small>}
-   </section>
-  </section>
   {notice&&<div className="expert-alert" role="status">{notice}</div>}
   <section className="expert-panel" style={{marginBottom:16}}>
+   <section className="expert-weekly-assistant">
+    <div className="expert-operations-toolbar">
+     <div><b><Sparkles size={16}/> منشی و موارد نیازمند اقدام</b><small>{openSources.length.toLocaleString("fa-IR")} مورد زمان‌بندی‌نشده · {overdue.length.toLocaleString("fa-IR")} کار عقب‌افتاده · {cases.length.toLocaleString("fa-IR")} پرونده فعال</small></div>
+     <button className="expert-link" onClick={()=>void refresh()}><RefreshCw size={15}/> تازه‌سازی</button>
+    </div>
+    <p className="expert-muted">{!configured?"برای زمان‌بندی خودکار، ساعات کاری هر روز را از همان روز در برنامه تنظیم کنید.":openSources.length?"موارد جدید از پرونده‌ها، توصیه‌ها و اقدامات مزرعه شناسایی شده‌اند؛ منشی آن‌ها را در زمان آزاد روزهای کاری می‌چیند.":"همه موارد شناسایی‌شده در برنامه قرار دارند؛ وضعیت و موعدها همچنان پایش می‌شوند."}</p>
+    <div className="expert-weekly-assistant-actions">
+     <button className="expert-primary" disabled={busy||!configured||(!openSources.length&&!overdue.length)} onClick={()=>void autoPlan()}><Sparkles size={16}/> زمان‌بندی پیشنهادهای منشی</button>
+     <span className="expert-muted">زمان‌بندی فقط پس از تأیید متخصص انجام می‌شود.</span>
+    </div>
+    {openSources.length>0&&<details className="expert-day-add-task" open>
+     <summary><CalendarPlus size={16}/> موارد جدیدِ زمان‌بندی‌نشده ({openSources.length.toLocaleString("fa-IR")})</summary>
+     <div className="expert-weekly-source-list">
+      {openSources.slice(0,8).map(item=><article key={item.kind+":"+item.id} className="specialist-action-row">
+       <span className={"specialist-action-state "+(item.priority==="urgent"?"late":"planned")}><AlertCircle size={16}/></span>
+       <div className="specialist-action-copy"><strong>{item.title}</strong><small>{priorityLabels[item.priority]||item.priority} · {item.due?("مهلت: "+new Date(item.due+"T12:00:00").toLocaleDateString("fa-IR")):"بدون موعد ثبت‌شده"}</small></div>
+      </article>)}
+      {openSources.length>8&&<small className="expert-muted">{(openSources.length-8).toLocaleString("fa-IR")} مورد دیگر نیز آماده زمان‌بندی است.</small>}
+     </div>
+    </details>}
+    {overdue.length>0&&<details className="expert-day-add-task">
+     <summary><AlertCircle size={16}/> کارهای عقب‌افتاده ({overdue.length.toLocaleString("fa-IR")})</summary>
+     <div className="expert-weekly-source-list">
+      {overdue.slice(0,8).map(t=><article key={t.id} className="specialist-action-row">
+       <span className="specialist-action-state late"><AlertCircle size={16}/></span>
+       <div className="specialist-action-copy"><strong>{t.title}</strong><small>موعد فعلی: {t.due_at?new Date(t.due_at).toLocaleDateString("fa-IR"):"ثبت نشده"}{t.original_due_at?" · موعد اولیه: "+new Date(t.original_due_at).toLocaleDateString("fa-IR"):""}</small></div>
+       <button className="expert-link" disabled={busy} onClick={()=>void rescheduleTask(t)}>انتقال به نزدیک‌ترین زمان آزاد</button>
+      </article>)}
+      {overdue.length>8&&<small className="expert-muted">{(overdue.length-8).toLocaleString("fa-IR")} مورد دیگر در فهرست عقب‌افتاده‌ها.</small>}
+     </div>
+    </details>}
+    <details className="expert-day-add-task">
+     <summary><ChevronDown size={16}/> بررسی پرونده‌ها، پیگیری توصیه‌ها و امکانات منشی</summary>
+     <div className="expert-weekly-case-tools">
+      <ExpertCaseOperationsWorkspace profileId={profileId} verified={verified}/>
+      <ExpertRecommendationFollowUp profileId={profileId} sarinaUserId={sarinaUserId} verified={verified}/>
+     </div>
+    </details>
+   </section>
    <div className="expert-weekly-toolbar"><div><h3>نمای هفتگی</h3><small>{dates[0].toLocaleDateString("fa-IR")} تا {dates[6].toLocaleDateString("fa-IR")}</small></div><div className="expert-week-switcher"><button type="button" className="expert-link" onClick={()=>setWeekAnchor(d=>new Date(d.getFullYear(),d.getMonth(),d.getDate()-7))}>هفته قبل</button><button type="button" className="expert-link" onClick={()=>setWeekAnchor(new Date())}>این هفته</button><button type="button" className="expert-link" onClick={()=>setWeekAnchor(d=>new Date(d.getFullYear(),d.getMonth(),d.getDate()+7))}>هفته بعد</button></div></div>
    {loading?<div className="expert-empty">در حال دریافت برنامه…</div>:<>
     <div className="expert-week-grid">{dates.map(d=>{const key=dayKey(d);const list=weekTasks.filter(t=>dayKey(new Date(t.scheduled_start!))===key);const h=hours[String(d.getDay())];return <button type="button" className={"expert-week-day expert-week-day-select "+(dayKey(activeDay)===key?"selected":"")} key={key} aria-pressed={dayKey(activeDay)===key} onClick={()=>{setSelectedDayKey(key);setDate(key);}}><b>{["یکشنبه","دوشنبه","سه‌شنبه","چهارشنبه","پنجشنبه","جمعه","شنبه"][d.getDay()]} · {d.toLocaleDateString("fa-IR")}</b><small>{h?.enabled?"ساعت کاری: "+h.start+" تا "+h.end:"روز غیرکاری"}</small><strong>{list.length.toLocaleString("fa-IR")} وظیفه</strong><small>{list.filter(t=>t.status==="completed").length.toLocaleString("fa-IR")} تکمیل‌شده</small></button>})}</div>
@@ -107,10 +136,6 @@ export default function ExpertWeeklyPlanner({profileId,sarinaUserId,verified}:{p
    </>}
   </section>
 
-  <details className="expert-panel" style={{marginBottom:16}}>
-   <summary style={{cursor:"pointer",fontWeight:700,display:"flex",alignItems:"center",gap:8}}><ChevronDown size={17}/> مدیریت پرونده‌ها، پیگیری تخصصی، حضور و جانشینی</summary>
-   <div style={{paddingTop:14}}><ExpertCaseOperationsWorkspace profileId={profileId} verified={verified}/><ExpertRecommendationFollowUp profileId={profileId} sarinaUserId={sarinaUserId} verified={verified}/></div>
-  </details>
   <p className="expert-muted"><ClipboardList size={15}/> برنامه هفتگی محل زمان‌بندی است؛ نتیجه بازدید، تصاویر، اندازه‌گیری‌ها و گزارش کارشناسی فقط در پرونده واحد همان مزرعه ذخیره می‌شود. منشی پیشنهاد می‌دهد و متخصص تصمیم نهایی را می‌گیرد.</p>
  </section>;
 }
