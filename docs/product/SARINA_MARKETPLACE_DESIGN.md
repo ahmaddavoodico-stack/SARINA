@@ -159,3 +159,13 @@ Before creating a table, route, menu or component, inspect the existing implemen
 - The current Vercel deployment history contains failed builds from the earlier marketplace edits. A subsequent TypeScript build also exposed a pre-existing unused declaration in `ExpertDashboard.tsx`; that unused declaration has been removed. A fresh production build must still complete before deployment.
 - No authenticated browser test has yet been performed for farmer cart operations or company product publication.
 - The cart phase must be tested with actual farmer and organization accounts before the storefront is considered ready.
+
+
+### Remaining Phase 1 work — explicitly not yet complete
+- The storefront is currently scoped to approved company/supplier products, but ranking by the farmer's live farm profile and approved expert/SARINA recommendations is still pending. The current catalog uses category and text filters; it must not be described as fully personalized yet.
+- Company product entry currently supports basic listing fields. Structured crop compatibility, intended use and supported-need metadata should be added before implementing reliable farm-to-product matching.
+- The current live database has no seller/product/cart test records, so end-to-end behavior still needs authenticated farmer and approved-company accounts.
+- The last available Vercel build reached TypeScript and reported one unrelated unused variable in `ExpertDashboard.tsx`; that declaration was removed. A new Vercel deployment could not be started because the Vercel API returned HTTP 402 for the free daily deployment limit (over 100 deployment API calls; retry after 24 hours). No production alias was changed.
+
+### Separate project-wide security observation
+- Supabase security advisors report `public.spatial_ref_sys` with RLS disabled. This is a project-wide PostGIS-related issue, not introduced by the marketplace work. It was intentionally not changed because enabling RLS without a reviewed access policy may break legitimate PostGIS access. It requires a separate security decision and remediation plan.
