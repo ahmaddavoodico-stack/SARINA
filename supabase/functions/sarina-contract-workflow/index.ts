@@ -27,13 +27,13 @@ Deno.serve(async (req: Request) => {
   let input: { contract_id?: string; request_id?: string; action?: string; offer?: Record<string, unknown> };
   try { input = await req.json(); } catch { return reply({ error: "invalid_json" }, 400); }
 
-  if (input.action === "create_offer") {
+  if (input.action === "create_offer" || input.action === "save_draft") {
     if (!isUuid(input.request_id) || !input.offer || typeof input.offer !== "object" || Array.isArray(input.offer)) {
       return reply({ error: "invalid_request" }, 400);
     }
     const { data: contractId, error } = await authClient.rpc("create_expert_partnership_offer", {
       p_request_id: input.request_id,
-      p_offer: input.offer,
+      p_offer: { ...input.offer, submit: input.action === "create_offer" },
     });
     if (error) {
       const code = error.code || "";
@@ -43,7 +43,7 @@ Deno.serve(async (req: Request) => {
       const conflict = code === "23505" || message.includes("open_offer_already_exists");
       return reply({ error: forbidden ? "forbidden" : notFound ? "not_found" : conflict ? "open_offer_exists" : "offer_rejected", message }, forbidden ? 403 : notFound ? 404 : conflict ? 409 : 422);
     }
-    return reply({ ok: true, contract_id: contractId, status: "proposed" }, 201);
+    return reply({ ok: true, contract_id: contractId, status: input.action === "create_offer" ? "proposed" : "draft" }, 201);
   }
 
   if (!isUuid(input.contract_id) || !["propose", "accept", "cancel"].includes(input.action || "")) {
