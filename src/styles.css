@@ -2505,3 +2505,17 @@ button.green-credit-ribbon:active{background:#eaf4e7}
 @media(max-width:600px){.specialist-method-card{flex-direction:column}.specialist-method-card button{width:100%}.expert-impact-metrics{grid-template-columns:1fr}}
 
 .expert-weekly-title-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.expert-secretary-plan-button{display:inline-flex;align-items:center;gap:7px;min-height:34px;padding:7px 12px;font-size:11px}
+
+
+/* Farm-aware marketplace matching and company product compatibility metadata. */
+.marketplace-farm-fit-note{display:grid;gap:6px;margin:12px 0;padding:13px 15px;border:1px solid #dce9d9;border-radius:13px;background:#f6faf4;color:#365b3c}
+.marketplace-farm-fit-note strong{display:block;font-size:13px}
+.marketplace-farm-fit-note p{margin:5px 0 0;color:#526b55;font-size:12px;line-height:1.8}
+.marketplace-farm-fit-note>span{color:#71836f;font-size:11px;line-height:1.7}
+.marketplace-fit-badge{display:inline-flex;align-items:center;padding:4px 7px;border-radius:999px;background:#e8f4e6;color:#356b3e;font-size:10px;font-weight:800}
+.marketplace-fit-reason{display:block;margin-top:5px;color:#527a56;font-size:10px;line-height:1.7}
+.specialist-store-fit-fields{display:grid;gap:9px;padding:13px;border:1px solid #dce9d9;border-radius:12px;background:#f7fbf6}
+.specialist-store-fit-fields>strong{color:#315b40;font-size:13px}
+.specialist-store-fit-fields>p{margin:0;color:#647766;font-size:11px;line-height:1.8}
+.specialist-store-fit-fields>small{color:#7a887a;font-size:10px;line-height:1.7}
+@media(max-width:600px){.marketplace-farm-fit-note{padding:11px}.specialist-store-fit-fields{padding:10px}}
