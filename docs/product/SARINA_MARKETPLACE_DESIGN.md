@@ -173,3 +173,27 @@ Before creating a table, route, menu or component, inspect the existing implemen
 - The order-creation and order-cancellation RPCs have also been revoked for `authenticated` clients during Phase 1. This closes the direct-RPC path to order creation and stock reservation; re-enabling requires a separately approved transaction/payment release.
 
 - Seller governance was tightened: only active owner-members of organizations typed `company` or `supplier` are returned by the company-store organization selector and pass the company seller ownership check. Public `company_supplies` listings are restricted to verified `company` seller profiles. Public/support bodies, laboratories, research centers and buyer organizations are not ordinary company-supplies sellers.
+
+
+## 13. Farm-aware company product matching (2026-12-01)
+
+### Data contract
+- No new marketplace table was necessary for this step. The existing `marketplace_products.specifications` JSONB field stores two optional seller-declared arrays:
+  - `compatible_crops`: crop names/labels the company says the product supports.
+  - `support_topics`: agronomic needs or use cases the company says the product supports.
+- Company product create/edit forms now capture these fields as comma-separated terms. Existing products with empty specifications remain valid and continue to appear in the catalog.
+- The farmer catalog reads only farms owned by the current SARINA profile, active/planned crop cycles for those farms, crop labels/variety labels and crop-catalog common/local names.
+- It also reads only `expert_recommendation_actions` with `status='approved'` for those same farm IDs. It does not use unreviewed AI suggestions or recommendations awaiting specialist approval.
+
+### Matching behavior
+- Products with an exact/contained crop-label match are prioritized first.
+- Products whose seller-declared support topic appears in an approved expert recommendation are also prioritized.
+- Crop match contributes more weight than support-topic match; a product can receive both.
+- The catalog remains visible even when there is no match; unmatched products are not hidden.
+- A match badge is accompanied by a crop label or by a note that the product relates to an approved specialist recommendation.
+- These are transparent text-based matching signals, not an agronomic safety certification, expert endorsement, or automated diagnosis. Seller-entered compatibility is explicitly labeled as seller-provided information.
+
+### Current data readiness
+- Live database audit found 1 farm, 0 crop-cycle records, 0 approved expert recommendation actions, and 0 published company-supply products at the time of this implementation.
+- Consequently, the matching code and data paths are implemented, but no real live product-to-farm match can yet be demonstrated. The first complete end-to-end verification requires an active crop cycle, an approved expert action (if recommendation matching is to be tested), and a published product entered by a verified company with compatibility metadata.
+- No new database migration was required; existing farm ownership RLS and expert-recommendation participant RLS are used.
