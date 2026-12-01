@@ -204,3 +204,22 @@ Before creating a table, route, menu or component, inspect the existing implemen
 - The subsequent source commits adding crop-catalog fallback, UI styles, seller-side product metadata review, documentation and tag delimiter handling are on `main`, but no deployment was created for the latest commit.
 - Vercel reports the latest commit's check as `failure` with `upgradeToPro/build-rate-limit`; a direct deployment request returns HTTP 402, resource `api-deployments-free-per-day`, retry after 24 hours.
 - The custom production domain `sarina-two.vercel.app` remains attached to the earlier production deployment (commit `9849b0fd834fac529fd2baea93a8f4e0cd05dbb1`). No alias was changed. Do not treat the READY no-alias deployment as the current production release.
+
+
+## 14. Phase 2 implementation baseline (2026-12-01)
+
+### Implemented in source and database
+- Added `marketplace_produce_offers`, linked to the farmer's canonical `farms`, `crop_cycles`, existing farmer seller profile and `marketplace_products` record. Farmer offers are separate from supplier storefront listings.
+- Added distinct availability states: `pre_harvest`, `ready_for_packaging`, and `ready_for_delivery`. Estimated volume carries source and confidence; the product inventory remains null and price is quote-based so a pre-harvest estimate is not presented as confirmed stock.
+- Added farmer-controlled approval and disclosure fields. Public projection now exposes only the approved offer fields and applies the selected disclosure level; farm, crop-cycle and seller identifiers are not included in the public view.
+- Added `marketplace_buyer_requirements` for active company/supplier organization members. Buyer identity user IDs are not exposed in the public requirements view. Initial matching uses crop, variety, requested date and volume as transparent signals; it is not a guarantee or commercial commitment.
+- Extended the existing `marketplace_conversations` and `marketplace_messages` path for produce-offer conversations. No parallel generic chat store was introduced. Produce conversations are surfaced in SARINA's existing floating chat under buyer messages.
+- Added consent-gated external outreach drafts. A farmer must approve the text and channel before it is marked ready; the current UI supports manual copy/send and manual reply recording only. No email, SMS or WhatsApp provider has been connected, so automatic dispatch and inbound synchronization are not claimed.
+- Added `marketplace_manus_offer_briefs`, containing only a minimized snapshot after explicit farmer consent. Manus MCP v4 now exposes `get_shared_produce_offer_brief`; `save_market_research_draft` can link a private draft using `produce_offer_id`. Manus still cannot contact buyers, publish listings or make commitments. Mission initiation remains an explicit Manus-side step; the in-app button prepares and copies the brief.
+
+### Current verification boundaries
+- Database migration `20261201203000_marketplace_phase_two_produce_market` and disclosure migration `20261201204500_marketplace_phase_two_public_offer_disclosure` were applied successfully.
+- Supabase Edge Function `sarina-manus-mcp` is ACTIVE at version 4 after the scoped-brief capability was added. A fresh authenticated MCP read/save round-trip has not yet been performed.
+- UI source has been committed to `main`; a fresh TypeScript/build and authenticated farmer/company role tests are still required. Do not treat this source commit as production release until the Vercel production alias is attached and read-after-write verified.
+- Existing live records may still be empty. Functional matching requires at least one farm/crop cycle, an approved farmer seller profile, a published farmer offer, and an open buyer requirement from an active company/supplier organization.
+- External channel automation remains pending provider selection, credentials, consent scopes and webhook verification. Manual handoff is the only supported path in this implementation.
