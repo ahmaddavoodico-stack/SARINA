@@ -58,7 +58,7 @@ export default function FarmerProduceMarketWorkspace({userId}:{userId:string}){
     const nextOffers=(offerResult.data||[]) as Offer[];const productIds=[...new Set(nextOffers.map(o=>o.product_id))];
     let products:Record<string,any>={};if(productIds.length){const p=await db.from("marketplace_products").select("id,name,description,image_urls,status,origin_country,origin_region,specifications").in("id",productIds);if(p.error)throw p.error;products=Object.fromEntries((p.data||[]).map((x:any)=>[x.id,x]));}
     const enriched=nextOffers.map(o=>({...o,product:products[o.product_id]}));setOffers(enriched);
-    if(!selectedOfferId&&enriched.length)setSelectedOfferId(enriched[0].id);
+    if(enriched.length)setSelectedOfferId(current=>current&&enriched.some(o=>o.id===current)?current:enriched[0].id);
     const [outreachResult,draftResult]=await Promise.all([
      db.from("marketplace_external_outreach").select("id,offer_id,recipient_name,channel,destination,subject,message_draft,status,reply_text,created_at").eq("seller_id",nextSeller.id).order("created_at",{ascending:false}).limit(50),
      db.from("sarina_manus_market_research_drafts").select("id,produce_offer_id,title,summary,findings,sources,recommendations,status,created_at").in("produce_offer_id",nextOffers.map(o=>o.id).length?nextOffers.map(o=>o.id):["00000000-0000-0000-0000-000000000000"]).order("created_at",{ascending:false}).limit(50)
@@ -67,7 +67,7 @@ export default function FarmerProduceMarketWorkspace({userId}:{userId:string}){
    }else{setOffers([]);setOutreach([]);setDrafts([]);}
   }catch(e){setError(e instanceof Error?e.message:"دریافت اطلاعات بازار محصولات کشاورز انجام نشد.");}
   finally{setLoading(false);}
- },[userId,selectedOfferId]);
+ },[userId]);
  useEffect(()=>{void load();},[load]);
  useEffect(()=>{setManusConsent(false);setManusPrompt("");},[selectedOfferId]);
  const activeOffer=offers.find(o=>o.id===selectedOfferId)||offers[0]||null;
