@@ -43,7 +43,7 @@ export default function FarmerProduceMarketWorkspace({userId}:{userId:string}){
    const [farmResult,cycleResult,sellerResult,categoryResult,buyerResult]=await Promise.all([
     db.from("farms").select("id,farm_name,total_area,area_unit").eq("owner_user_id",userId).eq("status","active").order("created_at",{ascending:false}),
     db.from("crop_cycles").select("id,farm_id,crop_label,variety_label,expected_harvest_date,planted_area,area_unit,yield_quantity,yield_unit,tree_age_years,status").in("status",["active","planned"]).limit(300),
-    db.from("marketplace_sellers").select("id,display_name,verification_status,country_code,region,city").eq("owner_user_id",userId).eq("seller_type","farmer").limit(1).maybeSingle(),
+    db.from("marketplace_sellers").select("id,display_name,verification_status,country_code,region,city").eq("owner_user_id",userId).eq("seller_type","farmer").eq("is_produce_market_profile",true).limit(1).maybeSingle(),
     db.from("marketplace_categories").select("id,name_fa,sort_order").eq("market_section","farmer_products").eq("is_active",true).order("sort_order"),
     db.from("marketplace_buyer_requirements_public").select("id,organization_id,buyer_label,buyer_type,country,region,city,crop_name,variety_label,target_quantity,unit_label,needed_by,quality_requirements,packaging_requirements,certifications,logistics_requirements,status").eq("status","open").order("created_at",{ascending:false}).limit(100)
    ]);
@@ -77,7 +77,7 @@ export default function FarmerProduceMarketWorkspace({userId}:{userId:string}){
  function beginNewOffer(){setForm({farm_id:farms[0]?.id||"",crop_cycle_id:"",category_id:categories[0]?.id||"",name:"",description:"",expected_quantity:"",unit_label:"kg",expected_ready_date:"",availability_state:"pre_harvest",quantity_source:"farmer_estimate",quantity_confidence:"low",packaging:"",quality_claims:"",quality_evidence_status:"farmer_declared",buyer_disclosure_level:"region_only",image_url:""});setFormOpen(true);}
  async function getOrCreateSeller(farm:Farm){
   if(seller)return seller;
-  const {data,error}=await db.from("marketplace_sellers").insert({owner_user_id:userId,seller_type:"farmer",display_name:"تولیدکننده کشاورزی",verification_status:"pending"}).select("id,display_name,verification_status").single();
+  const {data,error}=await db.from("marketplace_sellers").insert({owner_user_id:userId,seller_type:"farmer",is_produce_market_profile:true,display_name:"تولیدکننده کشاورزی",verification_status:"pending"}).select("id,display_name,verification_status").single();
   if(error)throw error;const next=data as Seller;setSeller(next);return next;
  }
  async function saveOffer(e:React.FormEvent){
@@ -94,7 +94,7 @@ export default function FarmerProduceMarketWorkspace({userId}:{userId:string}){
    const {data:product,error:productError}=await db.from("marketplace_products").insert({
     seller_id:sellerAccount.id,category_id:category.id,market_section:"farmer_products",name:form.name.trim(),description:form.description.trim()||null,
     specifications,pricing_model:"request_quote",price:null,currency:"IRR",unit_label:form.unit_label.trim(),minimum_order_qty:1,stock_qty:null,
-    harvest_at:form.expected_ready_date||cycle.expected_harvest_date||null,origin_country:sellerAccount.country_code||null,origin_region:sellerAccount.region||null,quality_grade:null,image_urls:imageUrls,status:"draft",regulated:false,regulatory_metadata:{}
+    harvest_at:form.expected_ready_date||cycle.expected_harvest_date||null,origin_country:form.buyer_disclosure_level==="anonymous"?null:sellerAccount.country_code||null,origin_region:form.buyer_disclosure_level==="anonymous"?null:sellerAccount.region||null,quality_grade:null,image_urls:imageUrls,status:"draft",regulated:false,regulatory_metadata:{}
    }).select("id").single();
    if(productError)throw productError;
    const {data:offer,error:offerError}=await db.from("marketplace_produce_offers").insert({
