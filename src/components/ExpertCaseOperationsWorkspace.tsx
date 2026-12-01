@@ -76,7 +76,7 @@ export default function ExpertCaseOperationsWorkspace({profileId,verified}:Props
  }
  if(!verified)return <section className="expert-panel"><b>این ابزار پس از تأیید صلاحیت متخصص فعال می‌شود.</b></section>;
  return <section className="expert-operations" dir="rtl">
-  <div className="expert-section-title"><span>مدیریت زمان و اولویت‌ها</span><h2>برنامه هفتگی متخصص</h2><p>مدیریت عملیات اجرایی، مسئولیت‌ها، موانع، موعدها و پیگیری پرونده‌ها در همین مرکز انجام می‌شود. سوابق هر اقدام در پرونده همان مزرعه حفظ می‌شود؛ بازدید و ثبت مشاهده نیز همچنان در پرونده خود مزرعه باقی می‌ماند.</p></div>
+  <div className="expert-section-title"><span>مدیریت پرونده و مسئولیت‌ها</span><h2>رسیدگی تخصصی و هماهنگی پرونده‌ها</h2><p>دریافت اولیه، بررسی اطلاعات ناقص، آماده‌سازی شواهد، تصمیم تخصصی و پیگیری پرونده‌ها از همین بخش انجام می‌شود؛ زمان‌بندی کارها در نمای روزهای برنامه هفتگی قرار دارد.</p></div>
   <div className="expert-section-title expert-operations-subtitle"><span>هماهنگی پرونده‌ها</span><h2>دستیار پرونده‌های متخصص</h2><p>دریافت اولیه، بررسی اطلاعات ناقص و آماده‌سازی شواهد؛ تصمیم تخصصی و گزارش نهایی با متخصص است.</p></div>
   {notice&&<div className="expert-alert">{notice}</div>}
   <div className="expert-operations-toolbar"><div><b>{openCases.length.toLocaleString("fa-IR")} پرونده فعال</b><small>دریافت اولیه، وضعیت بررسی و اطلاعات ناقص</small></div><button className="expert-link" onClick={()=>void refresh()}><RefreshCw size={15}/> تازه‌سازی پرونده‌ها</button></div>
