@@ -137,7 +137,17 @@ export default function FarmerProduceMarketWorkspace({userId}:{userId:string}){
  }
  async function startConversation(need:BuyerNeed){
   if(!activeOffer)return;setBusy(true);setError("");setNotice("");
-  try{const {data,error}=await db.rpc("create_marketplace_produce_conversation",{p_offer_id:activeOffer.id,p_buyer_requirement_id:need.id});if(error)throw error;setNotice("گفت‌وگوی امن با خریدار در صندوق «پیام خریداران» چت SARINA ایجاد شد.");}
+  try{
+   const {data,error}=await db.rpc("create_marketplace_produce_conversation",{p_offer_id:activeOffer.id,p_buyer_requirement_id:need.id});if(error)throw error;
+   const conversationId=String(data);
+   const existing=await db.from("marketplace_messages").select("id").eq("conversation_id",conversationId).limit(1);if(existing.error)throw existing.error;
+   if(!(existing.data||[]).length){
+    const cycle=cycleById[activeOffer.crop_cycle_id];
+    const catalogMessage=["سلام، این پیشنهاد محصول از سوی کشاورز برای بررسی شما ارسال شده است.","محصول: "+(activeOffer.product?.name||cycle?.crop_label||"محصول کشاورزی"),"کشت و رقم: "+[cycle?.crop_label,cycle?.variety_label].filter(Boolean).join(" · "),"وضعیت عرضه: "+(availabilityLabels[activeOffer.availability_state]||activeOffer.availability_state),"مقدار: "+(activeOffer.expected_quantity??"برآورد نشده")+" "+activeOffer.unit_label+" ("+(sourceLabels[activeOffer.quantity_source]||activeOffer.quantity_source)+"؛ "+(confidenceLabels[activeOffer.quantity_confidence]||activeOffer.quantity_confidence)+")","زمان مورد انتظار: "+faDate(activeOffer.expected_ready_date),"شواهد کیفیت: "+(activeOffer.quality_evidence_status==="specialist_verified"?"تأیید متخصص":activeOffer.quality_evidence_status==="documented"?"دارای مدرک":activeOffer.quality_evidence_status==="farmer_declared"?"اظهار کشاورز":"ثبت نشده"),"بسته‌بندی: "+(activeOffer.packaging_capabilities.join("، ")||"هنوز مشخص نشده"),"قیمت و شرایط نهایی پس از گفت‌وگو و بررسی دوطرفه مشخص می‌شود."].join("\\n");
+    const sent=await db.rpc("send_marketplace_produce_message",{p_conversation_id:conversationId,p_message:catalogMessage});if(sent.error)throw sent.error;
+   }
+   setNotice("خلاصه کاتالوگ در گفت‌وگوی امن خریدار قرار گرفت؛ پیام در صندوق «پیام خریداران» چت SARINA قابل پیگیری است.");
+  }
   catch(e){setError(e instanceof Error?e.message:"شروع گفت‌وگو با خریدار انجام نشد.");}finally{setBusy(false);}
  }
  async function shareWithManus(){
