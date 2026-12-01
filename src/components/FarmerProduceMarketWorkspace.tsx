@@ -93,7 +93,7 @@ export default function FarmerProduceMarketWorkspace({userId}:{userId:string}){
    const sellerAccount=await getOrCreateSeller();
    const category=categories.find((item:any)=>item.id===form.category_id)||categories[0];
    const imageUrls=form.image_url.trim()? [form.image_url.trim()]:[];
-   const specifications={crop_cycle_id:cycle.id,crop_name:cycle.crop_label||"",variety:cycle.variety_label||"",farm_name:form.buyer_disclosure_level==="farm_name"?farm.farm_name:null,tree_age_years:cycle.tree_age_years??null,planted_area:cycle.planted_area??null,area_unit:cycle.area_unit??null,previous_yield_quantity:cycle.yield_quantity??null,previous_yield_unit:cycle.yield_unit??null,expected_quantity_source:form.quantity_source,quantity_confidence:form.quantity_confidence};
+   const specifications={crop_name:cycle.crop_label||"",variety:cycle.variety_label||"",farm_name:form.buyer_disclosure_level==="farm_name"?farm.farm_name:null};
    const {data:product,error:productError}=await db.from("marketplace_products").insert({
     seller_id:sellerAccount.id,category_id:category.id,market_section:"farmer_products",name:form.name.trim(),description:form.description.trim()||null,
     specifications,pricing_model:"request_quote",price:null,currency:"IRR",unit_label:form.unit_label.trim(),minimum_order_qty:1,stock_qty:null,
