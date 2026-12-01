@@ -234,3 +234,5 @@ Before creating a table, route, menu or component, inspect the existing implemen
 - Farmer produce seller profiles are isolated from any future farmer storefront profile and use a generic public label. Admin review receives the private account owner identity through the admin-only review RPC; public buyer views do not receive it.
 
 - Farm-album photos remain private in `farmer-documents`. This phase currently accepts an optional product image URL; it does not copy private farm photos into a public marketplace bucket. A later image-publication step must obtain photo-level farmer consent and create a controlled public media asset.
+
+- Buyer-side demand entry and matched published farmer offers are surfaced inside `OrganizationPortal`, not as a separate top-level navigation area. Active members of the buyer organization can participate in the associated produce conversation; the demand creator remains the recorded primary contact.
