@@ -5,7 +5,7 @@ import {supabase} from "../lib/supabase";
 
 type Seller={id:string;display_name:string;description:string|null;country_code:string|null;region:string|null;city:string|null;contact_email:string|null;contact_phone:string|null;verification_status:string;verification_notes:string|null;organization_id:string|null};
 type Category={id:string;code:string;name_fa:string;market_section:string};
-type Product={id:string;name:string;description:string|null;category_id:string;status:string;pricing_model:string;price:number|string|null;currency:string;unit_label:string;minimum_order_qty:number|string;stock_qty:number|string|null;image_urls:unknown;specifications:Record<string,unknown>;created_at:string};
+type Product={id:string;name:string;description:string|null;category_id:string;status:string;pricing_model:string;price:number|string|null;currency:string;unit_label:string;minimum_order_qty:number|string;stock_qty:number|string|null;image_urls:unknown;specifications:Record<string,unknown>;license_reference:string|null;regulated:boolean;regulatory_status:string;created_at:string};
 type Order={id:string;order_number:string;status:string;payment_status:string;fulfillment_status:string;total_amount:number|string;currency:string;placed_at:string};
 
 const db=supabase as any;
@@ -24,7 +24,7 @@ export default function SpecialistStoreWorkspace({userId,enabled,sellerType="spe
  const [error,setError]=useState("");
  const [notice,setNotice]=useState("");
  const [sellerForm,setSellerForm]=useState({display_name:"",description:"",country_code:"",region:"",city:"",contact_email:"",contact_phone:""});
- const [productForm,setProductForm]=useState({name:"",description:"",category_id:"",pricing_model:"fixed",price:"",currency:"USD",unit_label:"unit",minimum_order_qty:"1",stock_qty:"",image_url:"",compatible_crops:"",support_topics:""});
+ const [productForm,setProductForm]=useState({name:"",description:"",category_id:"",pricing_model:"fixed",price:"",currency:"USD",unit_label:"unit",minimum_order_qty:"1",stock_qty:"",image_url:"",compatible_crops:"",support_topics:"",license_reference:""});
  const [showProductForm,setShowProductForm]=useState(false);
  const [editingProductId,setEditingProductId]=useState<string|null>(null);
 
@@ -37,13 +37,13 @@ export default function SpecialistStoreWorkspace({userId,enabled,sellerType="spe
    const own=await ownQuery.maybeSingle();
    if(own.error)throw own.error;
    setSeller(own.data as Seller|null);
-   const cats=await db.from("marketplace_categories").select("id,code,name_fa,market_section").eq("market_section","company_supplies").eq("is_active",true).neq("code","crop_protection").order("sort_order",{ascending:true});
+   const cats=await db.from("marketplace_categories").select("id,code,name_fa,market_section").eq("market_section","company_supplies").eq("is_active",true).order("sort_order",{ascending:true});
    if(cats.error)throw cats.error;
    setCategories((cats.data||[]) as Category[]);
    if(own.data){
     setSellerForm({display_name:own.data.display_name||"",description:own.data.description||"",country_code:own.data.country_code||"",region:own.data.region||"",city:own.data.city||"",contact_email:own.data.contact_email||"",contact_phone:own.data.contact_phone||""});
     const [p,o]=await Promise.all([
-     db.from("marketplace_products").select("id,name,description,category_id,status,pricing_model,price,currency,unit_label,minimum_order_qty,stock_qty,image_urls,specifications,created_at").eq("seller_id",own.data.id).order("created_at",{ascending:false}).limit(100),
+     db.from("marketplace_products").select("id,name,description,category_id,status,pricing_model,price,currency,unit_label,minimum_order_qty,stock_qty,image_urls,specifications,license_reference,regulated,regulatory_status,created_at").eq("seller_id",own.data.id).order("created_at",{ascending:false}).limit(100),
      db.from("marketplace_orders").select("id,order_number,status,payment_status,fulfillment_status,total_amount,currency,placed_at").eq("seller_id",own.data.id).order("placed_at",{ascending:false}).limit(50)
     ]);
     if(p.error)throw p.error;if(o.error)throw o.error;
@@ -78,12 +78,15 @@ export default function SpecialistStoreWorkspace({userId,enabled,sellerType="spe
   try{
    let imageUrls: string[]=[];
    if(productForm.image_url.trim()){const url=new URL(productForm.image_url.trim());if(url.protocol!=="https:")throw new Error("نشانی تصویر باید با HTTPS آغاز شود.");imageUrls=[url.toString()];}
-   const payload={seller_id:seller.id,category_id:productForm.category_id,market_section:"company_supplies",name:productForm.name.trim(),description:productForm.description.trim()||null,specifications:{compatible_crops:splitTags(productForm.compatible_crops),support_topics:splitTags(productForm.support_topics)},pricing_model:productForm.pricing_model,price,currency:productForm.currency,unit_label:productForm.unit_label.trim()||"unit",minimum_order_qty:Number(productForm.minimum_order_qty)||1,stock_qty:productForm.stock_qty.trim()===""?null:Number(productForm.stock_qty),image_urls:imageUrls};
+   const selectedCategory=categories.find(category=>category.id===productForm.category_id);
+   const regulated=selectedCategory?.code==="crop_protection";
+   if(regulated&&!productForm.license_reference.trim())throw new Error("برای ثبت سموم و محصولات حفاظت گیاه، شماره مجوز یا شناسه ثبت را وارد کنید.");
+   const payload={seller_id:seller.id,category_id:productForm.category_id,market_section:"company_supplies",name:productForm.name.trim(),description:productForm.description.trim()||null,specifications:{compatible_crops:splitTags(productForm.compatible_crops),support_topics:splitTags(productForm.support_topics)},pricing_model:productForm.pricing_model,price,currency:productForm.currency,unit_label:productForm.unit_label.trim()||"unit",minimum_order_qty:Number(productForm.minimum_order_qty)||1,stock_qty:productForm.stock_qty.trim()===""?null:Number(productForm.stock_qty),image_urls:imageUrls,regulated,license_reference:regulated?productForm.license_reference.trim():null,regulatory_metadata:regulated?{seller_submitted_license_reference:productForm.license_reference.trim()}:{} ,...(regulated?{regulatory_status:"pending_review"}:{})};
    const result=editingProductId
     ?await db.from("marketplace_products").update(payload).eq("id",editingProductId).eq("seller_id",seller.id)
-    :await db.from("marketplace_products").insert({...payload,status:"draft",regulated:false,regulatory_metadata:{}});
+    :await db.from("marketplace_products").insert({...payload,status:"draft"});
    if(result.error)throw result.error;
-   setProductForm({name:"",description:"",category_id:"",pricing_model:"fixed",price:"",currency:"USD",unit_label:"unit",minimum_order_qty:"1",stock_qty:"",image_url:"",compatible_crops:"",support_topics:""});
+   setProductForm({name:"",description:"",category_id:"",pricing_model:"fixed",price:"",currency:"USD",unit_label:"unit",minimum_order_qty:"1",stock_qty:"",image_url:"",compatible_crops:"",support_topics:"",license_reference:""});
    setEditingProductId(null);setShowProductForm(false);setNotice(editingProductId?"تغییرات محصول ذخیره شد.":"محصول به‌صورت پیش‌نویس ذخیره شد.");await load();
   }catch(e){setError(e instanceof Error?e.message:"ثبت محصول انجام نشد.");}
   finally{setBusy(false);}
@@ -91,12 +94,12 @@ export default function SpecialistStoreWorkspace({userId,enabled,sellerType="spe
 
  function editProduct(product:Product){
   const image=Array.isArray(product.image_urls)?product.image_urls.find(x=>typeof x==="string") as string|undefined:"";
-  setEditingProductId(product.id);setProductForm({name:product.name,description:product.description||"",category_id:product.category_id,pricing_model:product.pricing_model,price:product.price===null?"":String(product.price),currency:product.currency,unit_label:product.unit_label,minimum_order_qty:String(product.minimum_order_qty),stock_qty:product.stock_qty===null?"":String(product.stock_qty),image_url:image||"",compatible_crops:readTags(product.specifications?.compatible_crops),support_topics:readTags(product.specifications?.support_topics)});setShowProductForm(true);
+  setEditingProductId(product.id);setProductForm({name:product.name,description:product.description||"",category_id:product.category_id,pricing_model:product.pricing_model,price:product.price===null?"":String(product.price),currency:product.currency,unit_label:product.unit_label,minimum_order_qty:String(product.minimum_order_qty),stock_qty:product.stock_qty===null?"":String(product.stock_qty),image_url:image||"",compatible_crops:readTags(product.specifications?.compatible_crops),support_topics:readTags(product.specifications?.support_topics),license_reference:product.license_reference||""});setShowProductForm(true);
  }
  async function updateProductStatus(product:Product,status:"published"|"draft"){
   if(!supabase||!seller)return;
   setBusy(true);setError("");setNotice("");
-  try{const {error}=await db.from("marketplace_products").update({status,published_at:status==="published"?new Date().toISOString():null}).eq("id",product.id).eq("seller_id",seller.id);if(error)throw error;setNotice(status==="published"?"درخواست انتشار محصول ثبت شد.":"محصول به پیش‌نویس بازگردانده شد.");await load();}
+  try{const productCategory=categories.find(category=>category.id===product.category_id);if(status==="published"&&(product.regulated||productCategory?.code==="crop_protection")&&product.regulatory_status!=="verified")throw new Error("انتشار این محصول پس از بررسی و تأیید مجوز توسط مدیریت بازارگاه فعال می‌شود.");const {error}=await db.from("marketplace_products").update({status,published_at:status==="published"?new Date().toISOString():null}).eq("id",product.id).eq("seller_id",seller.id);if(error)throw error;setNotice(status==="published"?"درخواست انتشار محصول ثبت شد.":"محصول به پیش‌نویس بازگردانده شد.");await load();}
   catch(e){setError(e instanceof Error?e.message:"تغییر وضعیت محصول انجام نشد.");}
   finally{setBusy(false);}
  }
@@ -123,7 +126,8 @@ export default function SpecialistStoreWorkspace({userId,enabled,sellerType="spe
     <label>نام محصول<input required minLength={2} maxLength={160} value={productForm.name} onChange={e=>setProductForm({...productForm,name:e.target.value})}/></label>
     <label>دسته‌بندی<select required value={productForm.category_id} onChange={e=>setProductForm({...productForm,category_id:e.target.value})}><option value="">انتخاب دسته‌بندی</option>{categories.map(c=><option key={c.id} value={c.id}>{c.name_fa}</option>)}</select></label>
     <label>شرح محصول<textarea rows={3} value={productForm.description} onChange={e=>setProductForm({...productForm,description:e.target.value})}/></label>
-    {sellerType==="company"&&<div className="specialist-store-fit-fields"><strong>اطلاعات سازگاری برای پیشنهاد هوشمند SARINA</strong><p>این موارد به کشاورز کمک می‌کند محصول مناسب کشت و نیاز مزرعه‌اش را زودتر پیدا کند.</p><label>محصولات کشاورزی سازگار<input value={productForm.compatible_crops} onChange={e=>setProductForm({...productForm,compatible_crops:e.target.value})} placeholder="مثلاً خرما، مرکبات، گندم"/></label><label>نیازها و کاربردهای پشتیبانی‌شده<input value={productForm.support_topics} onChange={e=>setProductForm({...productForm,support_topics:e.target.value})} placeholder="مثلاً کمبود پتاسیم، شوری خاک، آبیاری قطره‌ای"/></label><small>عبارت‌ها را با ویرگول جدا کنید. این اطلاعات معرفی فروشنده است و به‌تنهایی تأیید تخصصی SARINA محسوب نمی‌شود.</small></div>}
+    {categories.find(category=>category.id===productForm.category_id)?.code==="crop_protection"&&<div className="specialist-store-regulatory"><strong>اطلاعات الزامی مجوز محصول</strong><p>این محصول پس از بررسی مدارک و تأیید مدیریت بازارگاه قابل انتشار خواهد بود.</p><label>شماره مجوز یا شناسه ثبت<input required value={productForm.license_reference} onChange={e=>setProductForm({...productForm,license_reference:e.target.value})}/></label></div>}
+    {(sellerType==="company"||sellerType==="specialist")&&<div className="specialist-store-fit-fields"><strong>اطلاعات سازگاری برای پیشنهاد هوشمند SARINA</strong><p>این موارد به کشاورز کمک می‌کند محصول مناسب کشت و نیاز مزرعه‌اش را زودتر پیدا کند.</p><label>محصولات کشاورزی سازگار<input value={productForm.compatible_crops} onChange={e=>setProductForm({...productForm,compatible_crops:e.target.value})} placeholder="مثلاً خرما، مرکبات، گندم"/></label><label>نیازها و کاربردهای پشتیبانی‌شده<input value={productForm.support_topics} onChange={e=>setProductForm({...productForm,support_topics:e.target.value})} placeholder="مثلاً کمبود پتاسیم، شوری خاک، آبیاری قطره‌ای"/></label><small>عبارت‌ها را با ویرگول جدا کنید. این اطلاعات معرفی فروشنده است و به‌تنهایی تأیید تخصصی SARINA محسوب نمی‌شود.</small></div>}
     <label>نشانی تصویر محصول (اختیاری)<input type="url" value={productForm.image_url} onChange={e=>setProductForm({...productForm,image_url:e.target.value})} placeholder="https://..."/></label>
     <label>مدل قیمت<select value={productForm.pricing_model} onChange={e=>setProductForm({...productForm,pricing_model:e.target.value})}><option value="fixed">قیمت ثابت</option><option value="request_quote">استعلام قیمت</option></select></label>
     {productForm.pricing_model==="fixed"&&<label>قیمت<input type="number" min="0.01" step="0.01" required value={productForm.price} onChange={e=>setProductForm({...productForm,price:e.target.value})}/></label>}
