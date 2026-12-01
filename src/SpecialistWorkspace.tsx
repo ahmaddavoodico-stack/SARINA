@@ -296,7 +296,7 @@ function SpecialistFarmCaseSummary({farmId,actions,onActionSaved}:{farmId:string
    {error&&<p className="specialist-case-source-note">{error}</p>}
    <section className="specialist-case-subsection specialist-secretary-summary" aria-label="جمع‌بندی منشی پرونده">
     <b>تحلیل منشی · نکات مغفول و پیشنهاد بررسی</b>
-    {analyticalInsights.length?analyticalInsights.map((item,i)=><div className="specialist-case-row" key={item.key}><span>{item.level==="urgent"?"توجه فوری":item.level==="review"?"بازبینی":"نکته تکمیلی"}</span><div><strong>{item.title}</strong><p>{item.reason}</p><small>شواهد: {item.evidence}</small><p><b>قدم پیشنهادی:</b> {item.next}</p></div></div>):<p>در داده‌های فعلی، هشدار قاعده‌محور مشخصی پیدا نشد. این به معنی نبود مشکل نیست؛ تحلیل با ورود داده‌های تازه کامل‌تر می‌شود.</p>}
+    {analyticalInsights.length?analyticalInsights.map(item=><div className="specialist-case-row" key={item.key}><span>{item.level==="urgent"?"توجه فوری":item.level==="review"?"بازبینی":"نکته تکمیلی"}</span><div><strong>{item.title}</strong><p>{item.reason}</p><small>شواهد: {item.evidence}</small><p><b>قدم پیشنهادی:</b> {item.next}</p></div></div>):<p>در داده‌های فعلی، هشدار قاعده‌محور مشخصی پیدا نشد. این به معنی نبود مشکل نیست؛ تحلیل با ورود داده‌های تازه کامل‌تر می‌شود.</p>}
     <p className="specialist-case-source-note">این تحلیل در نسخه فعلی بر قواعد شفاف و داده‌های ثبت‌شده تکیه دارد؛ تشخیص قطعی، انتخاب راهکار و صدور دستور اجرایی فقط با متخصص است.</p>
     <b>جمع‌بندی منشی · اولویت و اقدام بعدی</b>
     <p>{soilSentence}.</p><p>{waterSentence}.</p>
