@@ -1,6 +1,6 @@
 import {useEffect,useMemo,useRef,useState} from "react";
 import type {Session} from "@supabase/supabase-js";
-import {Activity,CalendarDays,ChevronLeft,ChevronRight,Layers,MapPin,Plus,Sprout,LocateFixed,Save,X,Pencil,Trash2} from "lucide-react";
+import {Activity,CalendarDays,ClipboardCheck,ChevronLeft,ChevronRight,Layers,MapPin,Plus,Sprout,LocateFixed,Save,X,Pencil,Trash2} from "lucide-react";
 import {supabase} from "../lib/supabase";
 import GreenCreditRibbon from "./GreenCreditRibbon";
 import FarmerRecommendationTaskPanel from "./FarmerRecommendationTaskPanel";
@@ -9,6 +9,7 @@ import FarmPondsManager from "./FarmPondsManager";
 type Farm={id:string;farm_name:string;total_area:number|null;area_unit:string;water_structures?:unknown[]|null;irrigation_systems?:unknown[]|null;};
 type Field={id:string;farm_id:string;field_name:string;area:number|null;area_unit:string;boundary:any};
 type Recommendation={id:string;request_id:string;farm_id:string;title:string;instructions:string;priority:string;starts_on:string;due_on:string|null;status:string;farmer_note:string|null;field_id:string|null};
+type FollowupCase={id:string;farm_id:string;subject:string;status:string;updated_at:string;assistant_status:string|null;assistant_summary:string|null;missing_information:string[];last_reminded_at:string|null;reminder_count:number;escalated_at:string|null};
 type AIRecommendation={id:string;farm_id:string;field_id:string|null;title:string;recommendation_text:string;recommendation_type:string;confidence_level:string|null;risk_level:string;status:string;valid_until:string|null;requires_expert_review:boolean};
 type CropCycle={id:string;farm_id:string;field_id:string|null;crop_label:string|null;variety_label:string|null;crop_role:string;tree_age_years:number|null;yield_quantity:number|null;yield_unit:string|null;yield_period:string|null;status:string};
  type WeatherRecord=Record<string,any>;
@@ -64,7 +65,7 @@ function IsoFarmMap({fields,crops,irrigation,recommendations,aiRecommendations,a
  </div>;
 }
 export default function FarmerMapFirstHome({session,onOpenFarms,onNavigate}:{session:Session;onOpenFarms:()=>void;onNavigate:(page:"weekly-plan"|"productivity")=>void}){
- const[farms,setFarms]=useState<Farm[]>([]),[fields,setFields]=useState<Field[]>([]),[recommendations,setRecommendations]=useState<Recommendation[]>([]),[aiRecommendations,setAiRecommendations]=useState<AIRecommendation[]>([]),[crops,setCrops]=useState<CropCycle[]>([]),[irrigation,setIrrigation]=useState<IrrigationEvent[]>([]),[weatherRecords,setWeatherRecords]=useState<WeatherRecord[]>([]);
+ const[farms,setFarms]=useState<Farm[]>([]),[fields,setFields]=useState<Field[]>([]),[recommendations,setRecommendations]=useState<Recommendation[]>([]),[aiRecommendations,setAiRecommendations]=useState<AIRecommendation[]>([]),[crops,setCrops]=useState<CropCycle[]>([]),[irrigation,setIrrigation]=useState<IrrigationEvent[]>([]),[weatherRecords,setWeatherRecords]=useState<WeatherRecord[]>([]),[followupCases,setFollowupCases]=useState<FollowupCase[]>([]);
  const[loading,setLoading]=useState(true),[error,setError]=useState(""),[selected,setSelected]=useState(0),[mapSelection,setMapSelection]=useState<MapSelection|null>(null),[selectedTaskId,setSelectedTaskId]=useState<string|null>(null),[weatherLoading,setWeatherLoading]=useState(false),[weatherError,setWeatherError]=useState("");
  const[pondFeatures,setPondFeatures]=useState<FarmPondFeature[]>([]),[pondDrawing,setPondDrawing]=useState(false),[pondDraft,setPondDraft]=useState<AssetPoint[]>([]);
  const[savedRoutes,setSavedRoutes]=useState<FarmRouteFeature[]>([]),[routeDrawing,setRouteDrawing]=useState(false),[routeDraft,setRouteDraft]=useState<AssetPoint[]>([]),[routeBusy,setRouteBusy]=useState(false),[linearFeatureType,setLinearFeatureType]=useState<FarmLinearFeatureType>("farm_route");
@@ -72,12 +73,12 @@ export default function FarmerMapFirstHome({session,onOpenFarms,onNavigate}:{ses
  const touchStart=useRef<number|null>(null);
  useEffect(()=>{let active=true;async function load(){if(!db){setLoading(false);return;}setLoading(true);setError("");try{
   const fr=await db.from("farms").select("id,farm_name,total_area,area_unit,water_structures,irrigation_systems").order("created_at",{ascending:false}).limit(50);if(fr.error)throw fr.error;const rows=(fr.data??[]) as Farm[];if(!active)return;setFarms(rows);
-  if(!rows.length){setFields([]);setRecommendations([]);setAiRecommendations([]);setCrops([]);setIrrigation([]);setWeatherRecords([]);return;}
+  if(!rows.length){setFields([]);setRecommendations([]);setAiRecommendations([]);setCrops([]);setIrrigation([]);setWeatherRecords([]);setFollowupCases([]);return;}
   const ids=rows.map(x=>x.id);
   const [fieldResult,recResult,aiResult,cropResult,waterResult,weatherResult]=await Promise.all([
    db.from("farm_fields").select("id,farm_id,field_name,area,area_unit,boundary").in("farm_id",ids).limit(500),
    db.from("expert_recommendation_actions").select("id,request_id,farm_id,field_id,title,instructions,priority,starts_on,due_on,status,farmer_note").in("farm_id",ids).in("status",["approved","in_progress","completed","needs_review"]).limit(200),
-   db.from("farm_recommendations").select("id,farm_id,field_id,title,recommendation_text,recommendation_type,confidence_level,risk_level,status,valid_until,requires_expert_review").in("farm_id",ids).eq("requires_expert_review",false).in("status",["suggested","accepted","in_progress"]).limit(200),
+   db.from("farm_recommendations").select("id,farm_id,field_id,title,recommendation_text,recommendation_type,confidence_level,risk_level,status,valid_until,requires_expert_review").in("farm_id",ids).eq("requires_expert_review",false).in("status",["suggested","accepted","in_progress","completed"]).limit(200),
    db.from("crop_cycles").select("id,farm_id,field_id,crop_label,variety_label,crop_role,tree_age_years,yield_quantity,yield_unit,yield_period,status").in("farm_id",ids).in("status",["active","planned"]).limit(300),
    db.from("irrigation_events").select("id,farm_id,field_id,irrigation_method,water_source,started_at,notes").in("farm_id",ids).order("started_at",{ascending:false}).limit(200),
    db.from("weather_records").select("*").in("farm_id",ids).order("observed_at",{ascending:false}).limit(100)
@@ -86,7 +87,15 @@ export default function FarmerMapFirstHome({session,onOpenFarms,onNavigate}:{ses
   const recs=(recResult.data??[]) as Recommendation[],reqIds=[...new Set(recs.map(x=>x.request_id))];
   let fieldByRequest:Record<string,string|null>={};if(reqIds.length){const req=await db.from("expert_requests").select("id,field_id").in("id",reqIds);if(!req.error)for(const row of req.data??[])fieldByRequest[row.id]=row.field_id??null;}
   const mapped=recs.map(x=>({...x,field_id:x.field_id??fieldByRequest[x.request_id]??null}));
-  if(!active)return;setFields((fieldResult.data??[]) as Field[]);setRecommendations(mapped);setAiRecommendations(aiResult.error?[]:(aiResult.data??[]) as AIRecommendation[]);setCrops(cropResult.error?[]:(cropResult.data??[]) as CropCycle[]);setIrrigation(waterResult.error?[]:(waterResult.data??[]) as IrrigationEvent[]);setWeatherRecords(weatherResult.error?[]:(weatherResult.data??[]) as WeatherRecord[]);
+  const requestResult=await db.from("expert_requests").select("id,farm_id,subject,status,updated_at").in("farm_id",ids).order("updated_at",{ascending:false}).limit(150);
+  let followupRows:FollowupCase[]=[];
+  if(!requestResult.error&&(requestResult.data??[]).length){
+   const requestIds=(requestResult.data??[]).map((x:any)=>x.id);
+   const assistantResult=await db.from("expert_case_assistant_cases").select("request_id,assistant_status,assistant_summary,missing_information,last_reminded_at,reminder_count,escalated_at").in("request_id",requestIds);
+   const assistantByRequest:Record<string,any>={};(assistantResult.data??[]).forEach((x:any)=>assistantByRequest[x.request_id]=x);
+   followupRows=(requestResult.data??[]).map((x:any)=>{const a=assistantByRequest[x.id]||{};return{id:x.id,farm_id:x.farm_id,subject:x.subject,status:x.status,updated_at:x.updated_at,assistant_status:a.assistant_status||null,assistant_summary:a.assistant_summary||null,missing_information:Array.isArray(a.missing_information)?a.missing_information:[],last_reminded_at:a.last_reminded_at||null,reminder_count:Number(a.reminder_count||0),escalated_at:a.escalated_at||null};});
+  }
+  if(!active)return;setFields((fieldResult.data??[]) as Field[]);setRecommendations(mapped);setAiRecommendations(aiResult.error?[]:(aiResult.data??[]) as AIRecommendation[]);setCrops(cropResult.error?[]:(cropResult.data??[]) as CropCycle[]);setIrrigation(waterResult.error?[]:(waterResult.data??[]) as IrrigationEvent[]);setWeatherRecords(weatherResult.error?[]:(weatherResult.data??[]) as WeatherRecord[]);setFollowupCases(followupRows);
 
  }catch(e){if(active)setError(e instanceof Error?e.message:"دریافت اطلاعات مزرعه انجام نشد.");}finally{if(active)setLoading(false);}}
  void load();return()=>{active=false;};
@@ -112,7 +121,7 @@ export default function FarmerMapFirstHome({session,onOpenFarms,onNavigate}:{ses
  const finishPondDrawing=()=>setPondDrawing(false);
  const cancelPondDrawing=()=>setPondDrawing(false);
  useEffect(()=>{setMapSelection(null);setPondDrawing(false);setPondDraft([]);setRouteDrawing(false);setRouteDraft([]);resetAssetForm();},[selected]);
- const farmFields=useMemo(()=>fields.filter(x=>x.farm_id===farm?.id),[fields,farm?.id]),farmRecommendations=useMemo(()=>recommendations.filter(x=>x.farm_id===farm?.id),[recommendations,farm?.id]),farmAIRecommendations=useMemo(()=>aiRecommendations.filter(x=>x.farm_id===farm?.id&&(!x.valid_until||new Date(x.valid_until).getTime()>Date.now())),[aiRecommendations,farm?.id]),farmCrops=useMemo(()=>crops.filter(x=>x.farm_id===farm?.id),[crops,farm?.id]),farmIrrigation=useMemo(()=>irrigation.filter(x=>x.farm_id===farm?.id),[irrigation,farm?.id]);
+ const farmFields=useMemo(()=>fields.filter(x=>x.farm_id===farm?.id),[fields,farm?.id]),farmRecommendations=useMemo(()=>recommendations.filter(x=>x.farm_id===farm?.id),[recommendations,farm?.id]),farmAIRecommendations=useMemo(()=>aiRecommendations.filter(x=>x.farm_id===farm?.id&&(!x.valid_until||new Date(x.valid_until).getTime()>Date.now())),[aiRecommendations,farm?.id]),farmFollowupCases=useMemo(()=>followupCases.filter(x=>x.farm_id===farm?.id),[followupCases,farm?.id]),farmCrops=useMemo(()=>crops.filter(x=>x.farm_id===farm?.id),[crops,farm?.id]),farmIrrigation=useMemo(()=>irrigation.filter(x=>x.farm_id===farm?.id),[irrigation,farm?.id]);
  const mapBoundaryReady=farmFields.some(f=>boundaryRings(f.boundary).length>0);
  const waterStructureCount=Array.isArray(farm?.water_structures)?farm.water_structures.length:0;
  const irrigationSystemCount=Array.isArray(farm?.irrigation_systems)?farm.irrigation_systems.length:0;
@@ -161,6 +170,34 @@ export default function FarmerMapFirstHome({session,onOpenFarms,onNavigate}:{ses
     <div className="myfarm-live-metrics"><div><small>مساحت مزرعه</small><strong>{farm.total_area===null?"ثبت نشده":n(Number(farm.total_area))+" "+(farm.area_unit==="hectare"?"هکتار":farm.area_unit)}</strong></div><div><small>تعداد قطعات</small><strong>{n(farmFields.length)}</strong></div><div><small>نوع کشت فعال</small><strong>{n(farmCrops.filter(x=>x.status==="active").length)}</strong></div></div>
     {farmCrops.length?farmCrops.map(c=><div className="myfarm-live-line" key={c.id}><span>{c.crop_label||"کشت ثبت‌شده"}{c.variety_label?" · "+c.variety_label:""}</span><b>{c.yield_quantity===null||c.yield_quantity===undefined?"باردهی ثبت نشده":n(Number(c.yield_quantity))+" "+(c.yield_unit||"واحد ثبت‌شده")+(c.yield_period?" / "+c.yield_period:"")}</b></div>):<p className="myfarm-live-muted">اطلاعات محصول در پرونده هنوز ثبت نشده است.</p>}
     <p className="myfarm-live-muted">امتیاز بهره‌وری فقط پس از تکمیل داده‌های عملکرد، نهاده و آب محاسبه می‌شود؛ فعلاً عدد تخمینی نمایش داده نمی‌شود.</p>
+   </article>
+   <article className="myfarm-live-panel myfarm-live-recommendations"><div className="myfarm-live-panel-title"><ClipboardCheck size={17}/><b>نمای کلی توصیه‌ها</b></div>
+    <div className="myfarm-live-summary-counts">
+     <div><strong>{n(farmRecommendations.length+farmAIRecommendations.length)}</strong><small>مجموع توصیه‌ها</small></div>
+     <div><strong>{n(farmRecommendations.filter(x=>x.status==="completed").length)}</strong><small>اقدام تکمیل‌شده</small></div>
+     <div><strong>{n(farmRecommendations.filter(x=>x.status==="in_progress").length+farmAIRecommendations.filter(x=>x.status==="in_progress").length)}</strong><small>در حال اجرا</small></div>
+     <div><strong>{n(farmRecommendations.filter(x=>x.status==="needs_review").length)}</strong><small>نیازمند بازبینی</small></div>
+    </div>
+    {farmRecommendations.slice().sort((a,b)=>{const rank=(x:string)=>x==="needs_review"?0:x==="in_progress"?1:x==="approved"?2:3;return rank(a.status)-rank(b.status);}).slice(0,3).map(x=><div className="myfarm-live-line" key={x.id}><span>{x.title}</span><b>{x.status==="completed"?"تکمیل‌شده":x.status==="in_progress"?"در حال اجرا":x.status==="needs_review"?"نیازمند بازبینی":"آماده اجرا"}{x.due_on?" · "+new Date(x.due_on+"T00:00:00").toLocaleDateString("fa-IR"):""}</b></div>)}
+    {farmAIRecommendations.slice(0,2).map(x=><div className="myfarm-live-line" key={x.id}><span>{x.title}</span><b>{x.requires_expert_review?"نیازمند نظر متخصص":x.status==="in_progress"?"در حال اجرا":x.status==="completed"?"تکمیل‌شده":"پیشنهاد SARINA"}</b></div>)}
+    {!farmRecommendations.length&&!farmAIRecommendations.length&&<p className="myfarm-live-muted">هنوز توصیه‌ای برای این پرونده ثبت نشده است.</p>}
+    <p className="myfarm-live-muted">این نمای کلی، توصیه‌های متخصص و پیشنهادهای SARINA را از پرونده همین مزرعه جمع‌بندی می‌کند؛ پیشنهادهای نیازمند نظر متخصص، توصیه قطعی محسوب نمی‌شوند.</p>
+   </article>
+   <article className="myfarm-live-panel myfarm-live-followup"><div className="myfarm-live-panel-title"><ClipboardCheck size={17}/><b>جمع‌بندی منشی پیگیری</b></div>
+    {(()=>{const activeCases=farmFollowupCases.filter(x=>!["resolved","closed","cancelled"].includes(x.status));const waitingFarmer=activeCases.filter(x=>x.assistant_status==="needs_information"||x.status==="waiting_user");const waitingExpert=activeCases.filter(x=>x.assistant_status==="awaiting_expert"||x.status==="assigned"||x.status==="in_progress");const completed=farmFollowupCases.filter(x=>["resolved","closed"].includes(x.status));const todayKey=new Date().toISOString().slice(0,10);const overdue=farmRecommendations.filter(x=>x.due_on&&x.due_on<todayKey&&x.status!=="completed");const next=waitingFarmer[0]?{title:"تکمیل اطلاعات درخواستی",detail:waitingFarmer[0].missing_information.join("، ")||waitingFarmer[0].subject}:waitingExpert[0]?{title:"انتظار برای بررسی متخصص",detail:waitingExpert[0].subject}:overdue[0]?{title:"پیگیری اقدام دارای موعد گذشته",detail:overdue[0].title}:activeCases[0]?{title:"ادامه پیگیری پرونده",detail:activeCases[0].subject}:null;return <>
+     <div className="myfarm-live-summary-counts">
+      <div><strong>{n(completed.length)}</strong><small>پرونده بسته‌شده</small></div>
+      <div><strong>{n(waitingFarmer.length)}</strong><small>منتظر پاسخ کشاورز</small></div>
+      <div><strong>{n(waitingExpert.length)}</strong><small>در انتظار متخصص</small></div>
+      <div><strong>{n(overdue.length)}</strong><small>اقدام عقب‌افتاده</small></div>
+     </div>
+     {next?<div className="myfarm-live-followup-next"><b>اقدام بعدی</b><strong>{next.title}</strong><span>{next.detail}</span></div>:<p className="myfarm-live-muted">در حال حاضر پیگیری باز یا اقدام عقب‌افتاده‌ای ثبت نشده است.</p>}
+     {farmFollowupCases.slice(0,3).map(x=><div className="myfarm-live-line" key={x.id}><span>{x.subject}</span><b>{x.assistant_status==="needs_information"?"منتظر اطلاعات کشاورز":x.assistant_status==="awaiting_expert"?"در انتظار متخصص":x.assistant_status==="expert_reviewed"?"بررسی متخصص انجام شده":x.assistant_status==="initial_review"?"بررسی اولیه":x.status==="resolved"||x.status==="closed"?"بسته‌شده":"در حال پیگیری"}</b></div>)}
+     {farmFollowupCases.some(x=>x.missing_information.length>0)&&<p className="myfarm-live-muted">اطلاعات درخواستی: {farmFollowupCases.filter(x=>x.missing_information.length>0).slice(0,2).map(x=>x.missing_information.join("، ")).join(" | ")}</p>}
+     {farmFollowupCases.some(x=>x.reminder_count>0)&&<p className="myfarm-live-muted">آخرین یادآوری ثبت‌شده: {new Date(farmFollowupCases.filter(x=>x.last_reminded_at).sort((a,b)=>String(b.last_reminded_at).localeCompare(String(a.last_reminded_at)))[0]?.last_reminded_at||Date.now()).toLocaleDateString("fa-IR")} · یادآوری‌های خودکار برای موارد نیازمند بررسی فعال است.</p>}
+    </>;})()}
+    {!farmFollowupCases.length&&<p className="myfarm-live-muted">هنوز درخواست یا پیگیری تخصصی برای این مزرعه ثبت نشده است.</p>}
+    <p className="myfarm-live-muted">این جمع‌بندی از وضعیت پرونده‌ها و دستیار پیگیری موجود تهیه می‌شود؛ وضعیت یا موعدی که در سامانه ثبت نشده باشد حدس زده نمی‌شود.</p>
    </article>
    <article className="myfarm-live-panel"><div className="myfarm-live-panel-title"><CalendarDays size={17}/><b>برنامه آب و رسیدگی این هفته</b></div>
     <div className="myfarm-live-line"><span>روش‌های آبیاری پرونده</span><b>{Array.isArray(farm.irrigation_systems)&&farm.irrigation_systems.length?farm.irrigation_systems.map((x:any)=>x.method||"ثبت‌شده").join("، "):"ثبت نشده"}</b></div>
