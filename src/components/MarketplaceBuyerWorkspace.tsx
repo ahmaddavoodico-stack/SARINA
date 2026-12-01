@@ -41,12 +41,12 @@ export default function MarketplaceBuyerWorkspace({userId}:{userId:string}){
      nextSellers=Object.fromEntries(((s.data||[]) as Seller[]).map(item=>[item.id,item]));
     }
    }
-   const q=await db.from("marketplace_quote_requests".select("id,seller_id,product_id,quantity,unit_label,message,status,seller_response,created_at").eq("buyer_user_id",userId).order("created_at",{ascending:false}).limit(30)
+   const q=await db.from("marketplace_quote_requests").select("id,seller_id,product_id,quantity,unit_label,message,status,seller_response,created_at").eq("buyer_user_id",userId).order("created_at",{ascending:false}).limit(30)
    if(q.error)throw q.error;
    const allSellerIds=[...new Set([...Object.values(nextProducts).map(item=>item.seller_id),...(q.data||[]).map((item:any)=>item.seller_id)])];
    if(allSellerIds.length){const sellerResult=await db.from("marketplace_sellers").select("id,display_name,verification_status").in("id",allSellerIds);if(sellerResult.error)throw sellerResult.error;nextSellers=Object.fromEntries(((sellerResult.data||[]) as Seller[]).map(item=>[item.id,item]));}
    setCart(nextCart);setProducts(nextProducts);setSellers(nextSellers);setQuotes((q.data||[]) as Quote[]);
-  }catch(e){setError(e instanceof Error?e.message:"دریافت سبد و سفارش‌ها انجام نشد.");}
+  }catch(e){setError(e instanceof Error?e.message:"دریافت سبد خرید انجام نشد.");}
   finally{setLoading(false);}
  },[userId]);
 
