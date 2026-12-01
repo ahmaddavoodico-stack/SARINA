@@ -68,6 +68,11 @@ export default function ExpertWeeklyPlanner({profileId,sarinaUserId,verified}:{p
    <div className="expert-operations-toolbar"><div><b><Sparkles size={16}/> جمع‌بندی منشی</b><small>{openSources.length.toLocaleString("fa-IR")} مورد هنوز وارد برنامه نشده · {overdue.length.toLocaleString("fa-IR")} وظیفه عقب‌افتاده · {cases.length.toLocaleString("fa-IR")} پرونده فعال</small></div><button className="expert-link" onClick={()=>void refresh()}><RefreshCw size={15}/> تازه‌سازی</button></div>
    <p className="expert-muted">{!configured?"برای چیدمان خودکار، ابتدا روزها و ساعات کاری فعال را در تنظیمات تقویم مشخص کنید.":openSources.length? "موارد جدید شناسایی شده‌اند. منشی آن‌ها را در نزدیک‌ترین زمان آزاد روزهای کاری شما می‌چیند.":"همه موارد شناسایی‌شده در برنامه قرار دارند؛ وضعیت و موعدها همچنان پایش می‌شوند."}</p>
    <button className="expert-primary" disabled={busy||!configured||!openSources.length} onClick={()=>void autoPlan()}><Sparkles size={16}/> تنظیم برنامه پیشنهادی منشی</button>
+   <section className="expert-panel expert-overdue-summary" style={{marginBottom:16}}>
+    <h3><AlertCircle size={18}/> موارد عقب‌افتاده و نیازمند جابه‌جایی</h3>
+    {overdue.length?overdue.slice(0,4).map(t=><article key={t.id} className="specialist-action-row"><span className="specialist-action-state late"><AlertCircle size={16}/></span><div className="specialist-action-copy"><strong>{t.title}</strong><small>موعد فعلی: {t.due_at?new Date(t.due_at).toLocaleDateString("fa-IR"):"ثبت نشده"}{t.original_due_at?" · موعد اولیه: "+new Date(t.original_due_at).toLocaleDateString("fa-IR"):""}</small></div><button className="expert-link" disabled={busy} onClick={()=>void rescheduleTask(t)}>انتقال به روز کاری بعدی</button></article>):<div className="expert-empty">کار عقب‌افتاده‌ای ثبت نشده است.</div>}
+    {overdue.length>4&&<small className="expert-muted">و {(overdue.length-4).toLocaleString("fa-IR")} مورد دیگر در فهرست پیگیری منشی.</small>}
+   </section>
   </section>
   {notice&&<div className="expert-alert" role="status">{notice}</div>}
   <section className="expert-panel" style={{marginBottom:16}}>
@@ -100,11 +105,8 @@ export default function ExpertWeeklyPlanner({profileId,sarinaUserId,verified}:{p
      </details>
     </section>
    </>}
-   <section className="expert-panel expert-overdue-summary" style={{marginBottom:16}}>
-    <h3><AlertCircle size={18}/> موارد عقب‌افتاده و نیازمند جابه‌جایی</h3>
-    {overdue.length?overdue.slice(0,4).map(t=><article key={t.id} className="specialist-action-row"><span className="specialist-action-state late"><AlertCircle size={16}/></span><div className="specialist-action-copy"><strong>{t.title}</strong><small>موعد فعلی: {t.due_at?new Date(t.due_at).toLocaleDateString("fa-IR"):"ثبت نشده"}{t.original_due_at?" · موعد اولیه: "+new Date(t.original_due_at).toLocaleDateString("fa-IR"):""}</small></div><button className="expert-link" disabled={busy} onClick={()=>void rescheduleTask(t)}>انتقال به روز کاری بعدی</button></article>):<div className="expert-empty">کار عقب‌افتاده‌ای ثبت نشده است.</div>}
-    {overdue.length>4&&<small className="expert-muted">و {(overdue.length-4).toLocaleString("fa-IR")} مورد دیگر در فهرست پیگیری منشی.</small>}
-   </section>
+  </section>
+
   <details className="expert-panel" style={{marginBottom:16}}>
    <summary style={{cursor:"pointer",fontWeight:700,display:"flex",alignItems:"center",gap:8}}><ChevronDown size={17}/> مدیریت پرونده‌ها، پیگیری تخصصی، حضور و جانشینی</summary>
    <div style={{paddingTop:14}}><ExpertCaseOperationsWorkspace profileId={profileId} verified={verified}/><ExpertRecommendationFollowUp profileId={profileId} sarinaUserId={sarinaUserId} verified={verified}/></div>
