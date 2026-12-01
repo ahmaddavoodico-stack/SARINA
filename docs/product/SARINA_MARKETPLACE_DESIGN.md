@@ -223,3 +223,12 @@ Before creating a table, route, menu or component, inspect the existing implemen
 - UI source has been committed to `main`; a fresh TypeScript/build and authenticated farmer/company role tests are still required. Do not treat this source commit as production release until the Vercel production alias is attached and read-after-write verified.
 - Existing live records may still be empty. Functional matching requires at least one farm/crop cycle, an approved farmer seller profile, a published farmer offer, and an open buyer requirement from an active company/supplier organization.
 - External channel automation remains pending provider selection, credentials, consent scopes and webhook verification. Manual handoff is the only supported path in this implementation.
+
+
+### Live data readiness check (2026-12-01)
+- Active farms: 1.
+- Active/planned crop cycles: 0. The farmer produce form therefore waits for a crop cycle to be registered; it does not invent a crop or ask the farmer to re-enter an existing cycle.
+- Active company/supplier buyer organizations: 0. The buyer-demand workspace is implemented but no eligible buyer account currently exists for end-to-end matching.
+- Active farmer-product categories: 5.
+- New phase-2 offers, buyer requirements, Manus briefs and external outreach records: 0 at the time of this check.
+- Farmer produce seller profiles are isolated from any future farmer storefront profile and use a generic public label. Admin review receives the private account owner identity through the admin-only review RPC; public buyer views do not receive it.
