@@ -19,7 +19,7 @@ export default function FarmerDailyAgenda({farmId,onTaskSelect}:{farmId:string;o
   ]);
   if(recResult.error&&!/does not exist|schema cache/i.test(recResult.error.message))setError("دریافت برنامه امروز کامل نشد: "+recResult.error.message);
   const planRows=(planResult.data||[]) as Plan[];setPlans(planRows);setRecommendations((recResult.data||[]) as Recommendation[]);
-  if(planRows.length){const result=await db.from("farm_improvement_actions").select("id,plan_id,title,status,due_date").in("plan_id",planRows.map(x=>x.id)).neq("status","completed").lte("due_date",today).order("due_date",{ascending:true}).limit(100);if(result.error&&!/does not exist|schema cache/i.test(result.error.message))setError("دریافت کارهای برنامه کامل نشد: "+result.error.message);setActions((result.data||[]) as Action[]);}else setActions([]);
+  if(planRows.length){const result=await db.from("farm_improvement_actions").select("id,plan_id,title,status,due_date").in("plan_id",planRows.map(x=>x.id)).neq("status","completed").or("due_date.is.null,due_date.lte."+today).order("due_date",{ascending:true}).limit(100);if(result.error&&!/does not exist|schema cache/i.test(result.error.message))setError("دریافت کارهای برنامه کامل نشد: "+result.error.message);setActions((result.data||[]) as Action[]);}else setActions([]);
   setLoading(false);
  },[farmId,today]);
  useEffect(()=>{void load();},[load]);
