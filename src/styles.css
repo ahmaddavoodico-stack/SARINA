@@ -2579,3 +2579,6 @@ button.green-credit-ribbon:active{background:#eaf4e7}
 .farmer-produce-buyer-offer small{font-size:12px;color:#6b7b6e;line-height:1.6}
 .farmer-produce-buyer-offer button{display:inline-flex;align-items:center;gap:6px;border:0;border-radius:10px;padding:9px 11px;background:#2f7045;color:#fff;font:inherit;font-size:12px;white-space:nowrap;cursor:pointer}
 @media(max-width:640px){.farmer-produce-demand-head,.farmer-produce-buyer-offer{align-items:flex-start;flex-direction:column}.farmer-produce-buyer-offer button{width:100%;justify-content:center}}
+
+
+.farmer-produce-buyer-image{width:88px;height:68px;object-fit:cover;border-radius:9px;border:1px solid #e0e8e0;margin-bottom:6px}
