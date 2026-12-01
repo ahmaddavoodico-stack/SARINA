@@ -170,6 +170,7 @@ export default function SpecialistWorkspace({session,profileId,sarinaUserId,embe
        </div>
        <p className="specialist-panel-foot">{activeFarm.access_source==="accepted_case"?"این پرونده در مرحله مطالعه و کمک موردی است؛ بدون توافق طرفین، نظارت قراردادی آغاز نمی‌شود.":"اطلاعات این بخش از پرونده اصلی مزرعه و قرارداد خدمات خوانده می‌شود؛ تغییرات پرونده از مسیرهای مجاز SARINA ثبت می‌شوند."}</p>
       </article></div>}
+     <SpecialistFarmCaseSummary farmId={activeFarmId} onActionSaved={()=>void load()}/>
      </details>
     <section className="specialist-productivity-section" aria-label="نمودار بهره‌وری">
      <article className="specialist-panel specialist-chart-panel">
