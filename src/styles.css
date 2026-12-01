@@ -2418,3 +2418,37 @@ button.green-credit-ribbon:active{background:#eaf4e7}
 .expert-week-day{min-height:120px}
 @media(max-width:900px){.expert-week-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
 @media(max-width:560px){.expert-week-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}.expert-week-day{padding:9px;min-height:105px}}
+
+
+/* Specialist farm search and compact map paging */
+.specialist-map-groups{margin:12px 0 8px}
+.specialist-map-groups .specialist-map-switcher-tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.specialist-farm-search{position:relative;display:grid;gap:7px;margin:12px 0 14px;padding:12px 14px;border:1px solid #e1e9df;border-radius:16px;background:linear-gradient(145deg,#fbfdfb,#f4f8f2);z-index:5}
+.specialist-farm-search>label{font-size:13px;font-weight:800;color:#315d42}
+.specialist-farm-search-field{display:flex;align-items:center;gap:9px;min-height:44px;padding:0 12px;border:1px solid #d8e3d6;border-radius:12px;background:#fff;color:#5a7761}
+.specialist-farm-search-field:focus-within{border-color:#5b9a69;box-shadow:0 0 0 3px rgba(76,147,99,.12)}
+.specialist-farm-search-field input{width:100%;min-width:0;border:0;outline:0;background:transparent;color:#263d2d;font:inherit;font-size:14px}
+.specialist-farm-search-field input::placeholder{color:#8a998d}
+.specialist-farm-search-field>button{display:grid;place-items:center;flex:0 0 30px;width:30px;height:30px;border:0;border-radius:9px;background:#edf3ec;color:#54715a;cursor:pointer}
+.specialist-farm-search-results{position:absolute;top:calc(100% - 5px);right:12px;left:12px;display:grid;max-height:260px;overflow:auto;padding:6px;border:1px solid #dce7da;border-radius:12px;background:#fff;box-shadow:0 12px 28px rgba(31,66,39,.14);z-index:20}
+.specialist-farm-search-results>button{display:grid;gap:3px;padding:10px 11px;border:0;border-radius:9px;background:#fff;text-align:right;color:#2d4d35;cursor:pointer}
+.specialist-farm-search-results>button:hover,.specialist-farm-search-results>button[aria-selected="true"]{background:#edf5eb}
+.specialist-farm-search-results>button strong{font-size:13px}
+.specialist-farm-search-results>button small{font-size:11px;color:#78877b;direction:rtl}
+.specialist-farm-search-results>p{margin:0;padding:12px;color:#718078;font-size:13px;text-align:center}
+.specialist-map-stage{display:grid;grid-template-columns:44px minmax(0,1fr);align-items:start;gap:9px;min-width:0;margin-bottom:10px}
+.specialist-map-stage>.specialist-panel{min-width:0;margin:0}
+.specialist-map-pager-rail{position:relative;display:grid;justify-items:center;gap:8px;padding-top:12px}
+.specialist-map-pager-toggle{display:grid;place-items:center;width:40px;height:40px;border:1px solid #dce7da;border-radius:13px;background:#fff;color:#356344;box-shadow:0 3px 10px rgba(38,76,45,.07);cursor:pointer}
+.specialist-map-pager-toggle[aria-expanded="true"]{border-color:#72a47b;background:#eaf4e9}
+.specialist-map-pager-popover{display:grid;justify-items:center;gap:5px;width:40px;padding:6px 3px;border:1px solid #e0e9df;border-radius:12px;background:#fff;box-shadow:0 5px 16px rgba(38,76,45,.08)}
+.specialist-map-pager-popover>button{display:grid;place-items:center;width:30px;height:30px;border:0;border-radius:9px;background:#f0f5ef;color:#315d42;cursor:pointer}
+.specialist-map-pager-popover>button:disabled{opacity:.35;cursor:not-allowed}
+.specialist-map-pager-popover>span{font-size:10px;font-weight:800;color:#637968;white-space:nowrap;writing-mode:vertical-rl}
+@media(max-width:520px){
+ .specialist-map-groups .specialist-map-switcher-tabs button{font-size:12px;padding:8px 5px;gap:5px}
+ .specialist-farm-search{padding:10px;margin:10px 0 12px}
+ .specialist-map-stage{grid-template-columns:38px minmax(0,1fr);gap:6px}
+ .specialist-map-pager-toggle{width:36px;height:38px}
+ .specialist-map-pager-popover{width:36px}
+}
