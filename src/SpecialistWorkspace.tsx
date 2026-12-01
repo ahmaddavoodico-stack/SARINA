@@ -159,7 +159,7 @@ export default function SpecialistWorkspace({session,profileId,sarinaUserId,embe
     {profileId&&<SpecialistGreenCreditsPanel profileId={profileId}/>}
     <SpecialistFarmMapView farmId={activeFarmId} stage={selectedGroup}/>
     <details className="specialist-map-more-details" open>
-     <summary>نمودار بهره‌وری و دستاوردهای متخصص</summary>
+     <summary>نمودار بهره‌وری</summary>
      {activeFarm&&<div className="specialist-detail-grid">
       <article className="specialist-panel">
        <div className="specialist-panel-head"><div><span className="eyebrow">پرونده مزرعه</span><h2>{activeFarm.farm_name}</h2></div><span className="specialist-panel-icon"><ClipboardList size={18}/></span></div>
