@@ -108,3 +108,12 @@ The admin-only `sarina-agent-operations` Edge Function supplies the existing SCI
 - Database migration version `20261126102437` is applied. Runtime and health-event tables are service-role-only; no direct anon/authenticated table privileges are granted.
 - The production frontend deployment for the SCI console is READY on commit `2b2fd1c5cdfdfe039441cb8f052d4415c0a6797f`.
 - At verification time the runtime registry contained no heartbeat rows and the Manus draft store contained no reports. No agent is therefore labelled ready, and the first mission remains linked but awaiting a saved report.
+
+
+## Farmer-consented produce analysis (MCP v4)
+
+- `get_shared_produce_offer_brief` reads one minimized offer snapshot only while a matching `marketplace_manus_offer_briefs` row remains in `shared` state.
+- The snapshot is created only after the farmer explicitly opts in from the offer workspace. It excludes farm/user identifiers, private contact information and conversation history; farm or producer names are included only when the farmer selected that disclosure level.
+- `save_market_research_draft` accepts optional `produce_offer_id`. When supplied, the gateway requires an active farmer-consented brief and links the resulting private draft to that offer. The draft remains `pending_review` and is not published or treated as verified guidance.
+- The farmer can revoke a brief in SARINA; after revocation the MCP read tool no longer returns it. Manus cannot contact buyers, publish products, change price/stock, or make commercial commitments.
+- The in-app flow prepares a research prompt and consented brief; it does not dispatch a Manus mission automatically. The mission must still be started through the configured Manus interface.
