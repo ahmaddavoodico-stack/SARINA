@@ -297,6 +297,7 @@ function SpecialistFarmCaseSummary({farmId,actions,onActionSaved}:{farmId:string
    <section className="specialist-case-subsection specialist-secretary-summary" aria-label="جمع‌بندی منشی پرونده">
     <b>تحلیل منشی · نکات مغفول و پیشنهاد بررسی</b>
     {analyticalInsights.length?analyticalInsights.map(item=><div className="specialist-case-row" key={item.key}><span>{item.level==="urgent"?"توجه فوری":item.level==="review"?"بازبینی":"نکته تکمیلی"}</span><div><strong>{item.title}</strong><p>{item.reason}</p><small>شواهد: {item.evidence}</small><p><b>قدم پیشنهادی:</b> {item.next}</p></div></div>):<p>در داده‌های فعلی، هشدار قاعده‌محور مشخصی پیدا نشد. این به معنی نبود مشکل نیست؛ تحلیل با ورود داده‌های تازه کامل‌تر می‌شود.</p>}
+    <SpecialistSecretaryLearning farmId={farmId} insights={analyticalInsights}/>
     <p className="specialist-case-source-note">این تحلیل در نسخه فعلی بر قواعد شفاف و داده‌های ثبت‌شده تکیه دارد؛ تشخیص قطعی، انتخاب راهکار و صدور دستور اجرایی فقط با متخصص است.</p>
     <b>جمع‌بندی منشی · اولویت و اقدام بعدی</b>
     <p>{soilSentence}.</p><p>{waterSentence}.</p>
@@ -318,6 +319,110 @@ function SpecialistFarmCaseSummary({farmId,actions,onActionSaved}:{farmId:string
    <SpecialistActionComposer farmId={farmId} onSaved={onActionSaved}/>
   </>}
  </section>;
+}
+
+
+
+type SecretaryInsight={key:string;level:"urgent"|"review"|"info";title:string;reason:string;evidence:string;next:string};
+type SecretaryLearningEvent={id:string;insight_key:string;source_fingerprint:string;event_type:"decision"|"outcome";decision_event_id:string|null;decision:string|null;outcome:string|null;note:string|null;created_at:string};
+function secretaryFingerprint(insight:SecretaryInsight){
+ const input=insight.key+"|"+insight.evidence;
+ let hash=2166136261;
+ for(let i=0;i<input.length;i++){hash^=input.charCodeAt(i);hash=Math.imul(hash,16777619);}
+ return insight.key+":"+((hash>>>0).toString(16).padStart(8,"0"));
+}
+function SpecialistSecretaryLearning({farmId,insights}:{farmId:string;insights:SecretaryInsight[]}){
+ const [events,setEvents]=useState<SecretaryLearningEvent[]>([]);
+ const [reviewerId,setReviewerId]=useState("");
+ const [notes,setNotes]=useState<Record<string,string>>({});
+ const [outcomeNotes,setOutcomeNotes]=useState<Record<string,string>>({});
+ const [loading,setLoading]=useState(true);
+ const [saving,setSaving]=useState("");
+ const [error,setError]=useState("");
+ const [notice,setNotice]=useState("");
+ const db=supabase as any;
+ const load=useCallback(async()=>{
+  if(!db||!farmId){setLoading(false);return;}
+  setLoading(true);setError("");
+  const [userResult,eventResult]=await Promise.all([
+   db.rpc("current_sarina_user_id"),
+   db.from("specialist_secretary_learning_events").select("id,insight_key,source_fingerprint,event_type,decision_event_id,decision,outcome,note,created_at").eq("farm_id",farmId).order("created_at",{ascending:false}).limit(150)
+  ]);
+  if(userResult.error||typeof userResult.data!=="string")setError("شناسه متخصص برای ثبت ارزیابی پیدا نشد.");
+  else setReviewerId(userResult.data);
+  if(eventResult.error)setError("سوابق ارزیابی منشی بارگذاری نشد؛ دسترسی متخصص یا اتصال را بررسی کنید.");
+  else setEvents((eventResult.data||[]) as SecretaryLearningEvent[]);
+  setLoading(false);
+ },[farmId]);
+ useEffect(()=>{void load();},[load]);
+ const saveDecision=async(insight:SecretaryInsight,decision:"accepted"|"rejected"|"deferred"|"needs_more_info")=>{
+  if(!reviewerId||!db)return;
+  const fingerprint=secretaryFingerprint(insight),note=(notes[fingerprint]||"").trim();
+  if(decision==="rejected"&&note.length<5){setError("برای رد پیشنهاد، لطفاً دلیل کوتاهی با حداقل ۵ نویسه ثبت کنید.");return;}
+  setSaving(fingerprint);setError("");setNotice("");
+  const {error:insertError}=await db.from("specialist_secretary_learning_events").insert({
+   farm_id:farmId,insight_key:insight.key,source_fingerprint:fingerprint,event_type:"decision",
+   decision,insight_title:insight.title,reason:insight.reason,
+   evidence_snapshot:{evidence:insight.evidence,level:insight.level,rule_version:"secretary-rules-v1"},
+   suggested_next_step:insight.next,note:note||null,reviewer_user_id:reviewerId
+  });
+  setSaving("");
+  if(insertError){setError(insertError.code==="23505"?"برای همین نسخه از پیشنهاد قبلاً تصمیم ثبت شده است.":"ثبت تصمیم انجام نشد؛ ممکن است دسترسی پرونده تغییر کرده باشد.");await load();return;}
+  setNotice("ارزیابی متخصص ثبت شد؛ این تصمیم به‌عنوان بازخورد ذخیره می‌شود، نه حقیقت قطعی علمی.");
+  await load();
+ };
+ const saveOutcome=async(insight:SecretaryInsight,decisionEvent:SecretaryLearningEvent,outcome:"positive"|"no_effect"|"negative"|"mixed"|"not_observed")=>{
+  if(!reviewerId||!db)return;
+  const fingerprint=secretaryFingerprint(insight),note=(outcomeNotes[fingerprint]||"").trim();
+  if(note.length<5){setError("برای ثبت نتیجه، شرح کوتاهی از شواهد یا وضعیت اجرا لازم است.");return;}
+  setSaving(fingerprint);setError("");setNotice("");
+  const {error:insertError}=await db.from("specialist_secretary_learning_events").insert({
+   farm_id:farmId,insight_key:insight.key,source_fingerprint:fingerprint,event_type:"outcome",
+   decision_event_id:decisionEvent.id,outcome,insight_title:insight.title,reason:insight.reason,
+   evidence_snapshot:{evidence:insight.evidence,level:insight.level,rule_version:"secretary-rules-v1"},
+   suggested_next_step:insight.next,note,reviewer_user_id:reviewerId
+  });
+  setSaving("");
+  if(insertError){setError("ثبت نتیجه انجام نشد؛ دسترسی یا ارتباط را بررسی کنید.");return;}
+  setNotice("نتیجه مشاهده‌شده ثبت شد. این داده برای ارزیابی بعدی پیشنهادها نگهداری می‌شود.");
+  await load();
+ };
+ const decisionLabel=(v:string|null)=>({accepted:"پذیرفته شد",rejected:"رد شد",deferred:"به زمان دیگری موکول شد",needs_more_info:"اطلاعات بیشتری لازم است"} as Record<string,string>)[v||""]||"";
+ const outcomeLabel=(v:string|null)=>({positive:"نتیجه مثبت",no_effect:"اثر مشخصی مشاهده نشد",negative:"نتیجه منفی",mixed:"نتیجه ترکیبی",not_observed:"هنوز قابل ارزیابی نیست"} as Record<string,string>)[v||""]||"";
+ if(!insights.length)return null;
+ return <div className="specialist-secretary-learning" aria-label="ثبت ارزیابی و یادگیری منشی">
+  <strong>بازخورد متخصص و پیگیری نتیجه</strong>
+  <p className="specialist-case-source-note">تصمیم متخصص و نتیجه واقعی مزرعه جداگانه ثبت می‌شوند؛ هیچ‌کدام به‌تنهایی تأیید علمی قطعی محسوب نمی‌شوند.</p>
+  {loading?<small>در حال دریافت سوابق ارزیابی…</small>:insights.map(insight=>{
+   const fingerprint=secretaryFingerprint(insight);
+   const decision=events.find(event=>event.event_type==="decision"&&event.insight_key===insight.key&&event.source_fingerprint===fingerprint);
+   const outcomes=decision?events.filter(event=>event.event_type==="outcome"&&event.decision_event_id===decision.id):[];
+   const latestOutcome=outcomes[0];
+   return <div className="specialist-secretary-learning-item" key={fingerprint}>
+    {decision?<div><small>تصمیم ثبت‌شده: <b>{decisionLabel(decision.decision)}</b></small>{decision.note&&<p>{decision.note}</p>}
+      {decision.decision==="accepted"&&<div className="specialist-secretary-outcome">
+       <small>{latestOutcome?"آخرین نتیجه: "+outcomeLabel(latestOutcome.outcome):"پس از اجرا، نتیجه مزرعه را ثبت کنید."}</small>
+       {latestOutcome&&<p>{latestOutcome.note}</p>}
+       <textarea value={outcomeNotes[fingerprint]||""} onChange={event=>setOutcomeNotes(old=>({...old,[fingerprint]:event.target.value}))} placeholder="چه اقدامی انجام شد و چه شواهدی از نتیجه دارید؟" rows={2}/>
+       <div className="specialist-secretary-buttons">
+        {(["positive","no_effect","negative","mixed","not_observed"] as const).map(value=><button type="button" key={value} disabled={saving===fingerprint} onClick={()=>void saveOutcome(insight,decision,value)}>{outcomeLabel(value)}</button>)}
+       </div>
+      </div>}
+    </div>:<div>
+      <small>آیا این نکته در بررسی تخصصی شما مفید است؟</small>
+      <textarea value={notes[fingerprint]||""} onChange={event=>setNotes(old=>({...old,[fingerprint]:event.target.value}))} placeholder="دلیل تصمیم یا نکته تکمیلی (برای رد پیشنهاد الزامی است)" rows={2}/>
+      <div className="specialist-secretary-buttons">
+       <button type="button" disabled={saving===fingerprint} onClick={()=>void saveDecision(insight,"accepted")}>تأیید و بررسی</button>
+       <button type="button" disabled={saving===fingerprint} onClick={()=>void saveDecision(insight,"rejected")}>رد با دلیل</button>
+       <button type="button" disabled={saving===fingerprint} onClick={()=>void saveDecision(insight,"deferred")}>فعلاً بعداً</button>
+       <button type="button" disabled={saving===fingerprint} onClick={()=>void saveDecision(insight,"needs_more_info")}>اطلاعات بیشتر</button>
+      </div>
+    </div>}
+   </div>;
+  })}
+  {error&&<p role="alert" className="specialist-case-source-note">{error}</p>}
+  {notice&&<p role="status" className="specialist-case-source-note">{notice}</p>}
+ </div>;
 }
 
 
