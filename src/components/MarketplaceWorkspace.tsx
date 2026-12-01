@@ -94,7 +94,7 @@ export default function MarketplaceWorkspace({userId,role="farmer"}:{userId:stri
        if(cropIds.length){
         const catalog=await client.from("crop_catalog").select("id,common_name,local_names").in("id",cropIds);
         if(!catalog.error){
-         const catalogNames=(catalog.data||[]).flatMap((item:any)=>[item.common_name,...(item.local_names&&typeof item.local_names==="object"&&!Array.isArray(item.local_names)?Object.values(item.local_names):Array.isArray(item.local_names)?item.local_names:[])]).filter((value:any):value is string=>typeof value==="string"&&value.trim());
+         const catalogNames=(catalog.data||[]).flatMap((item:any)=>[item.common_name,...(item.local_names&&typeof item.local_names==="object"&&!Array.isArray(item.local_names)?Object.values(item.local_names):Array.isArray(item.local_names)?item.local_names:[])]).filter((value:any):value is string=>typeof value==="string"&&value.trim().length>0);
          nextCrops=[...new Set([...nextCrops,...catalogNames])];
         }
        }
