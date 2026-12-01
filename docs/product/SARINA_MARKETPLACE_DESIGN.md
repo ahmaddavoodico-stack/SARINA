@@ -239,3 +239,5 @@ Before creating a table, route, menu or component, inspect the existing implemen
 
 - Farmer-facing offer policy blocks `ready_for_delivery` until a harvest/inventory workflow exists, and blocks farmer self-assertion of `documented` or `specialist_verified` quality evidence. Current farmer claims remain explicitly `farmer_declared` or `not_provided`.
 - External outreach consent is per message and revocable. Approval first enables the offer-level outreach flag; revocation disables it and closes unsent drafts/approvals. Already-sent external messages remain historical records and cannot be recalled.
+
+- External outreach approval is additionally gated on a published offer and verified farmer seller profile. Pausing/closing an offer disables outreach and closes unsent drafts; historical sent messages remain available for reply logging.
