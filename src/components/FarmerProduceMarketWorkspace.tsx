@@ -11,7 +11,8 @@ type Outreach={id:string;offer_id:string;recipient_name:string;channel:string;de
 const db=supabase as any;
 const faDate=(v:string|null|undefined)=>v?new Date(v+"T12:00:00").toLocaleDateString("fa-IR"):"ثبت نشده";
 const normalize=(v:string)=>v.toLocaleLowerCase().replace(/[ي]/g,"ی").replace(/[ك]/g,"ک").replace(/[\u064B-\u065Fـ]/g,"").replace(/[،؛,;.!؟?()\[\]{}]/g," ").replace(/\s+/g," ").trim();
-const splitTags=(v:string)=>v.split(/[،,;؛\n]+/).map(x=>x.trim()).filter(Boolean).slice(0,20);\nconst safeOfferImage=(value:unknown):string|undefined=>Array.isArray(value)?value.find((x):x is string=>typeof x==="string"&&x.startsWith("https://")):undefined;
+const splitTags=(v:string)=>v.split(/[،,;؛\n]+/).map(x=>x.trim()).filter(Boolean).slice(0,20);
+const safeOfferImage=(value:unknown):string|undefined=>Array.isArray(value)?value.find((x):x is string=>typeof x==="string"&&x.startsWith("https://")):undefined;
 const availabilityLabels:Record<string,string>={pre_harvest:"پیش از برداشت · عرضه برنامه‌ریزی‌شده",ready_for_packaging:"آماده برنامه‌ریزی بسته‌بندی",ready_for_delivery:"آماده تحویل"};
 const offerStatusLabels:Record<string,string>={draft:"پیش‌نویس",pending_review:"در انتظار تأیید فروشندگی",published:"منتشرشده برای خریداران",paused:"متوقف‌شده",closed:"بسته‌شده"};
 const confidenceLabels:Record<string,string>={low:"اطمینان کم",medium:"اطمینان متوسط",high:"اطمینان بالا"};
@@ -84,7 +85,8 @@ export default function FarmerProduceMarketWorkspace({userId}:{userId:string}){
   e.preventDefault();if(!supabase)return;
   const cycle=cycles.find(c=>c.id===form.crop_cycle_id);const farm=farms.find(f=>f.id===form.farm_id);
   if(!farm||!cycle||cycle.farm_id!==farm.id||!(cycle.status==="active"||cycle.status==="planned")){setError("مزرعه و دوره کشت انتخاب‌شده با هم مطابقت ندارند.");return;}
-  if(!form.name.trim()||!categories.length){setError("نام محصول و دسته‌بندی فعال محصولات کشاورزی لازم است.");return;}\n  if(form.image_url.trim()&&!form.image_url.trim().startsWith("https://")){setError("برای تصویر محصول فقط نشانی امن HTTPS پذیرفته می‌شود.");return;}
+  if(!form.name.trim()||!categories.length){setError("نام محصول و دسته‌بندی فعال محصولات کشاورزی لازم است.");return;}
+  if(form.image_url.trim()&&!form.image_url.trim().startsWith("https://")){setError("برای تصویر محصول فقط نشانی امن HTTPS پذیرفته می‌شود.");return;}
   setBusy(true);setError("");setNotice("");
   try{
    const sellerAccount=await getOrCreateSeller();
