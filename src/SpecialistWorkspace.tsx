@@ -245,7 +245,7 @@ function SpecialistFarmCaseSummary({farmId,actions,onActionSaved}:{farmId:string
     db.from("farm_productivity_context_observations").select("id,factor_code,numeric_value,text_value,unit_code,observed_at,source_type,quality_label,confidence_score,notes").eq("farm_id",farmId).order("observed_at",{ascending:false}).limit(20)
    ]);
    if(!active)return;
-   const failures=[obs.error,soil.error,water.error,recs.error,cases.error].filter(Boolean);
+   const failures=[obs.error,soil.error,water.error,recs.error,cases.error,context.error].filter(Boolean);
    if(failures.length)setError("بخشی از داده‌های پرونده به‌دلیل محدودیت دسترسی یا نبود منبع بارگذاری نشد؛ اطلاعات موجود نمایش داده شده است.");
    setData({observations:obs.error?[]:obs.data||[],soil:soil.error?null:soil.data?.[0]||null,water:water.error?null:water.data?.[0]||null,recommendations:recs.error?[]:recs.data||[],cases:cases.error?[]:cases.data||[],context:context.error?[]:context.data||[]});
    setLoading(false);
