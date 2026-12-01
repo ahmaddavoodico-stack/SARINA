@@ -2565,3 +2565,17 @@ button.green-credit-ribbon:active{background:#eaf4e7}
 
 .farmer-produce-source-list{display:grid;gap:6px;padding-top:8px;border-top:1px solid #e6ede6;font-size:12px}
 .farmer-produce-source-list a{color:#315f91;text-decoration:underline;overflow-wrap:anywhere}
+
+
+.farmer-produce-demand-card{display:grid;gap:12px;padding:13px;border:1px solid #dfe9df;border-radius:14px;background:#fff}
+.farmer-produce-demand-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
+.farmer-produce-demand-head>span:first-child{display:grid;gap:4px}
+.farmer-produce-demand-head small{color:#6e7c70;font-size:12px;line-height:1.6}
+.farmer-produce-matches{display:grid;gap:8px;padding-top:10px;border-top:1px solid #e8eee8}
+.farmer-produce-matches>b{font-size:13px;color:#365b3d}
+.farmer-produce-matches>small{font-size:12px;color:#788679}
+.farmer-produce-buyer-offer{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px;border:1px solid #e2eae2;border-radius:11px;background:#f9fcf9}
+.farmer-produce-buyer-offer>div{display:grid;gap:4px;min-width:0}
+.farmer-produce-buyer-offer small{font-size:12px;color:#6b7b6e;line-height:1.6}
+.farmer-produce-buyer-offer button{display:inline-flex;align-items:center;gap:6px;border:0;border-radius:10px;padding:9px 11px;background:#2f7045;color:#fff;font:inherit;font-size:12px;white-space:nowrap;cursor:pointer}
+@media(max-width:640px){.farmer-produce-demand-head,.farmer-produce-buyer-offer{align-items:flex-start;flex-direction:column}.farmer-produce-buyer-offer button{width:100%;justify-content:center}}
