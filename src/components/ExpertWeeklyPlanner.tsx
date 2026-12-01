@@ -29,7 +29,7 @@ export default function ExpertWeeklyPlanner({profileId,sarinaUserId,verified,ass
   if(!supabase||!verified){setLoading(false);return;}setLoading(true);setNotice("");
   const [t,c,r,a,farms]=await Promise.all([
    db.from("expert_weekly_tasks").select("*").eq("expert_profile_id",profileId).neq("status","cancelled").order("scheduled_start",{ascending:true}).limit(400),
-   db.from("expert_requests").select("id,subject,farm_id,priority,status").eq("assigned_expert_profile_id",profileId).in("status",["submitted","assigned","in_progress","waiting_user"]).order("created_at",{ascending:true}).limit(150),
+   db.from("expert_requests").select("id,subject,farm_id,priority,status").eq("assigned_expert_profile_id",profileId).in("status",["submitted","assigned","in_progress"]).order("created_at",{ascending:true}).limit(150),
    db.from("expert_recommendation_actions").select("id,request_id,farm_id,title,priority,status,due_on").eq("expert_profile_id",profileId).in("status",["approved","in_progress","needs_review"]).order("due_on",{ascending:true}).limit(300),
    db.from("expert_availability").select("working_hours").eq("expert_profile_id",profileId).maybeSingle(),
    db.from("expert_supervised_farm_dashboard").select("farm_id,farm_name")
