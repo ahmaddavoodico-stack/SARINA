@@ -411,7 +411,7 @@ mcp.tool(
     try {
       const { data, error } = await getAdminClient()
         .from("sarina_manus_market_research_drafts")
-        .select("id,title,market_scope,status,created_at")
+        .select("id,title,market_scope,status,created_at,produce_offer_id")
         .order("created_at", { ascending: false })
         .limit(limit);
       if (error) throw error;
