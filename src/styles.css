@@ -2413,3 +2413,8 @@ button.green-credit-ribbon:active{background:#eaf4e7}
 .expert-week-day .specialist-action-row{margin-top:0!important;padding:7px 0;border-bottom:1px solid #edf1ed}
 @media(min-width:900px){.expert-week-day{grid-template-columns:1fr;}}
 @media(max-width:600px){.specialist-map-summary>summary{align-items:flex-start;flex-wrap:wrap}.specialist-map-summary>summary small{order:3;width:100%;margin:0}.expert-weekly-toolbar{align-items:flex-start;flex-direction:column}.expert-week-switcher{width:100%;display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}.expert-week-switcher button{width:100%;padding-inline:4px}.expert-week-day{min-height:0}}
+
+.expert-week-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px;align-items:stretch}
+.expert-week-day{min-height:120px}
+@media(max-width:900px){.expert-week-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(max-width:560px){.expert-week-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}.expert-week-day{padding:9px;min-height:105px}}
