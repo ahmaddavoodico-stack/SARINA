@@ -2582,3 +2582,14 @@ button.green-credit-ribbon:active{background:#eaf4e7}
 
 
 .farmer-produce-buyer-image{width:88px;height:68px;object-fit:cover;border-radius:9px;border:1px solid #e0e8e0;margin-bottom:6px}
+
+
+/* Farmer-approved photo copies for public produce catalogues */
+.farmer-offer-photo-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(132px,1fr));gap:12px;margin-top:12px}
+.farmer-offer-photo-grid article{display:flex;flex-direction:column;gap:7px;min-width:0;padding:10px;border:1px solid #dfe9df;border-radius:14px;background:#fff}
+.farmer-offer-photo-grid img{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:9px;background:#f2f5f0}
+.farmer-offer-photo-grid small{font-size:11px;color:#66736a;overflow-wrap:anywhere}
+.farmer-offer-photo-grid b{font-size:11px;color:#287343}
+.farmer-offer-photo-grid button{width:100%;border:1px solid #cbdccf;border-radius:9px;padding:8px;background:#f4f8f3;color:#285d39;font:inherit;font-size:12px;font-weight:650;cursor:pointer}
+.farmer-offer-photo-grid button:disabled{opacity:.55;cursor:wait}
+@media(max-width:480px){.farmer-offer-photo-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.farmer-offer-photo-grid article{padding:7px}}
