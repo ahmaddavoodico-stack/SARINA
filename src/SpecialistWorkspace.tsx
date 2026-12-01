@@ -264,7 +264,7 @@ function SpecialistFarmCaseSummary({farmId,actions,onActionSaved}:{farmId:string
  ].sort((a,b)=>a.rank-b.rank);
  const seenSecretaryItems=new Set<string>();
  const topSecretaryItems=secretaryItems.filter(item=>{
-  const key=(item.title+" "+item.body).replace(/\\s+/g," ").trim().toLocaleLowerCase();
+  const key=(item.title+" "+item.body).replace(/\s+/g," ").trim().toLocaleLowerCase();
   if(!key||seenSecretaryItems.has(key))return false;
   seenSecretaryItems.add(key);return true;
  }).slice(0,4);
