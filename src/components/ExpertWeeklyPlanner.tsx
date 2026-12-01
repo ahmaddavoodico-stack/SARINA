@@ -112,7 +112,6 @@ export default function ExpertWeeklyPlanner({profileId,sarinaUserId,verified,ass
     <details className="expert-day-add-task">
      <summary><ChevronDown size={16}/> بررسی پرونده‌ها، پیگیری توصیه‌ها و امکانات منشی</summary>
      <div className="expert-weekly-case-tools">
-      <ExpertCaseOperationsWorkspace profileId={profileId} verified={verified}/>
       <ExpertRecommendationFollowUp profileId={profileId} sarinaUserId={sarinaUserId} verified={verified}/>
      </div>
     </details>
