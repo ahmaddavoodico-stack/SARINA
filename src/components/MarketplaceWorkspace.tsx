@@ -6,6 +6,17 @@ import MarketplaceBuyerWorkspace from "./MarketplaceBuyerWorkspace";
 type Category={id:string;code:string;name_fa:string;name_en:string;market_section:string;sort_order:number};
 type Product={id:string;seller_id:string;category_id:string;market_section:string;name:string;description:string|null;specifications:Record<string,unknown>;pricing_model:string;price:number|string|null;currency:string;unit_label:string;minimum_order_qty:number|string;stock_qty:number|string|null;reserved_qty:number|string;origin_country:string|null;origin_region:string|null;quality_grade:string|null;image_urls:unknown;regulated:boolean;regulatory_status:string;regulatory_reviewed_at:string|null;is_sarina_premium:boolean};
 type Seller={id:string;display_name:string;seller_type:string;country_code:string|null;region:string|null;city:string|null;verification_status:string};
+type FarmCrop={crop_label:string|null;variety_label:string|null;crop_role:string};
+type ProductFit={score:number;cropMatches:string[];topicMatches:string[]};
+function matchText(value:string){return value.toLocaleLowerCase().replace(/[ي]/g,"ی").replace(/[ك]/g,"ک").replace(/[ـ\u064B-\u065F]/g,"").replace(/[،؛,;.!؟?()\[\]{}]/g," ").replace(/\\s+/g," ").trim();}
+function getProductFit(product:Product,crops:string[],recommendations:string[]):ProductFit{
+ const specs=product.specifications||{};
+ const compatible=Array.isArray(specs.compatible_crops)?specs.compatible_crops.filter((x):x is string=>typeof x==="string"):[];
+ const topics=Array.isArray(specs.support_topics)?specs.support_topics.filter((x):x is string=>typeof x==="string"):[];
+ const cropMatches=compatible.filter(tag=>{const target=matchText(tag);return target.length>1&&crops.some(crop=>{const value=matchText(crop);return value.length>1&&(value.includes(target)||target.includes(value));});}).slice(0,3);
+ const topicMatches=topics.filter(topic=>{const target=matchText(topic);return target.length>2&&recommendations.some(text=>text.includes(target));}).slice(0,3);
+ return {score:cropMatches.length*3+topicMatches.length*2,cropMatches,topicMatches};
+}
 
 const currencyLabels:Record<string,string>={IRR:"ریال",USD:"دلار",EUR:"یورو",AED:"درهم",TRY:"لیر",AZN:"منات"};
 
@@ -35,6 +46,9 @@ export default function MarketplaceWorkspace({userId}:{userId:string|null}){
  const[quoteQuantity,setQuoteQuantity]=useState("1");
  const[quoteMessage,setQuoteMessage]=useState("");
  const[refreshedAt,setRefreshedAt]=useState<Date|null>(null);
+ const[farmCropLabels,setFarmCropLabels]=useState<string[]>([]);
+ const[approvedRecommendationText,setApprovedRecommendationText]=useState<string[]>([]);
+ const[farmProfileStatus,setFarmProfileStatus]=useState<"ready"|"no_farms"|"no_crops"|"unavailable">("unavailable");
 
  async function load(){
   if(!supabase){setError("اتصال پایگاه داده در این محیط پیکربندی نشده است.");setLoading(false);return;}
@@ -56,9 +70,31 @@ export default function MarketplaceWorkspace({userId}:{userId:string|null}){
     nextSellers=Object.fromEntries(((data||[]) as Seller[]).map(seller=>[seller.id,seller]));
    }
    setCategories((categoryResult.data||[]) as Category[]);
-   // Never display a product unless its seller record is present and verified.
    setProducts(nextProducts.filter(item=>nextSellers[item.seller_id]?.verification_status==="verified"));
    setSellers(nextSellers);
+
+   let nextCrops:string[]=[];
+   let nextRecommendationText:string[]=[];
+   let profileStatus:"ready"|"no_farms"|"no_crops"|"unavailable"="unavailable";
+   if(userId){
+    const farmResult=await client.from("farms").select("id").eq("owner_user_id",userId).eq("status","active").limit(50);
+    if(!farmResult.error){
+     const farmIds=(farmResult.data||[]).map((farm:any)=>farm.id as string);
+     if(!farmIds.length)profileStatus="no_farms";
+     else{
+      const [cropResult,recommendationResult]=await Promise.all([
+       client.from("crop_cycles").select("farm_id,crop_label,variety_label,crop_role,status").in("farm_id",farmIds).in("status",["active","planned"]).limit(300),
+       client.from("expert_recommendation_actions").select("farm_id,title,instructions,priority").in("farm_id",farmIds).eq("status","approved").limit(100)
+      ]);
+      if(!cropResult.error)nextCrops=[...new Set(((cropResult.data||[]) as FarmCrop[]).flatMap(item=>[item.crop_label,item.variety_label]).filter((value):value is string=>Boolean(value?.trim())))];
+      if(!recommendationResult.error)nextRecommendationText=((recommendationResult.data||[]) as {title:string;instructions:string}[]).map(item=>matchText([item.title,item.instructions].filter(Boolean).join(" "))).filter(Boolean);
+      profileStatus=nextCrops.length?"ready":"no_crops";
+     }
+    }
+   }
+   setFarmCropLabels(nextCrops);
+   setApprovedRecommendationText(nextRecommendationText);
+   setFarmProfileStatus(profileStatus);
    setRefreshedAt(new Date());
   }catch(err){
    setError(err instanceof Error?err.message:"دریافت اطلاعات بازارگاه با مشکل روبه‌رو شد.");
@@ -66,7 +102,8 @@ export default function MarketplaceWorkspace({userId}:{userId:string|null}){
  }
  useEffect(()=>{if(view==="catalog")void load();},[view]);
  const visibleCategories=useMemo(()=>categories.filter(item=>item.market_section==="company_supplies"),[categories]);
- const visibleProducts=useMemo(()=>products.filter(item=>item.market_section==="company_supplies"&&(categoryId==="all"||item.category_id===categoryId)&&[item.name,item.description,item.origin_country,item.origin_region].filter(Boolean).join(" ").toLocaleLowerCase().includes(search.trim().toLocaleLowerCase())),[products,categoryId,search]);
+ const productFits=useMemo(()=>Object.fromEntries(products.map(item=>[item.id,getProductFit(item,farmCropLabels,approvedRecommendationText)])) as Record<string,ProductFit>,[products,farmCropLabels,approvedRecommendationText]);
+ const visibleProducts=useMemo(()=>products.filter(item=>item.market_section==="company_supplies"&&(categoryId==="all"||item.category_id===categoryId)&&[item.name,item.description,item.origin_country,item.origin_region].filter(Boolean).join(" ").toLocaleLowerCase().includes(search.trim().toLocaleLowerCase())).sort((a,b)=>(productFits[b.id]?.score||0)-(productFits[a.id]?.score||0)),[products,categoryId,search,productFits]);
  const categoryNames=useMemo(()=>Object.fromEntries(categories.map(item=>[item.id,item.name_fa])),[categories]);
 
  async function addToCart(product:Product){
@@ -111,6 +148,7 @@ export default function MarketplaceWorkspace({userId}:{userId:string|null}){
   <div className="marketplace-trust-note"><ShieldCheck size={18}/><span>فقط محصولات منتشرشده از فروشندگان تأییدشده نمایش داده می‌شوند. افزودن به سبد و استعلام قیمت در دسترس است؛ ثبت سفارش و پرداخت در فاز بعدی فعال می‌شود.</span></div>
   {error&&<div className="marketplace-error" role="alert">{error}</div>}{notice&&<div className="marketplace-buyer-notice">{notice}</div>}
   <div className="marketplace-tabs" role="status"><span><Store size={18}/> فروشگاه شرکت‌ها و تأمین‌کنندگان تأییدشده</span></div>
+  <div className="marketplace-farm-fit-note"><div><strong>انتخاب‌های مرتبط با مزرعه شما</strong><p>{farmCropLabels.length?`کشت‌های ثبت‌شده: ${farmCropLabels.join("، ")}`:farmProfileStatus==="no_farms"?"برای پیشنهاد دقیق‌تر، ابتدا مزرعه خود را ثبت کنید.":farmProfileStatus==="no_crops"?"کشت فعال یا برنامه‌ریزی‌شده‌ای در پرونده مزرعه ثبت نشده است.":"اطلاعات مزرعه فعلاً برای تطبیق در دسترس نیست."}</p></div><span>{approvedRecommendationText.length?"توصیه‌های تأییدشده متخصص نیز در تطبیق لحاظ می‌شوند.":"با ثبت توصیه تأییدشده متخصص، نیازهای فنی هم در اولویت‌بندی لحاظ می‌شود."}</span></div>
   <div className="marketplace-export-note"><BadgeCheck size={18}/><div><strong>بررسی سازگاری با بازار صادراتی</strong><p>سازگاری یک نهاده با محصول و کشور مقصد باید جداگانه و بر پایه مقررات رسمی ارزیابی شود. در این نسخه هنوز ارزیابی مقصد برای محصولات ثبت نشده است؛ بنابراین هیچ محصولی به‌طور خودکار «مناسب صادرات» تلقی نمی‌شود.</p></div></div>
   <div className="marketplace-filters">
    <label className="marketplace-search"><Search size={17}/><input value={search} onChange={event=>setSearch(event.target.value)} placeholder="جست‌وجوی نام محصول، منطقه یا مبدأ..."/></label>
@@ -120,13 +158,13 @@ export default function MarketplaceWorkspace({userId}:{userId:string|null}){
   {loading?<div className="marketplace-empty"><PackageSearch size={30}/><strong>در حال دریافت فهرست محصولات...</strong><p>اطلاعات فقط از جداول و دسترسی‌های موجود خوانده می‌شود.</p></div>
    :visibleProducts.length===0?<div className="marketplace-empty"><ShoppingBag size={34}/><strong>{search||categoryId!=="all"?"محصولی با این فیلتر پیدا نشد":"هنوز محصول منتشرشده‌ای برای نمایش وجود ندارد"}</strong><p>با تأیید فروشندگان و انتشار محصولات، فهرست این بخش به‌صورت خودکار نمایش داده خواهد شد.</p></div>
    :<div className="marketplace-grid">{visibleProducts.map(product=>{
-    const seller=sellers[product.seller_id];const image=safeImage(product.image_urls);const category=categoryNames[product.category_id]||"سایر محصولات";
+    const seller=sellers[product.seller_id];const image=safeImage(product.image_urls);const category=categoryNames[product.category_id]||"سایر محصولات";const fit=productFits[product.id]||{score:0,cropMatches:[],topicMatches:[]};
     return <article className="marketplace-product-card" key={product.id}>
      <div className="marketplace-product-media">{image?<img src={image} alt={product.name} loading="lazy"/>:<div className="marketplace-product-placeholder"><Leaf size={34}/><span>SARINA</span></div>}{product.is_sarina_premium&&<span className="marketplace-premium">منتخب سارینا</span>}</div>
      <div className="marketplace-product-body">
-      <div className="marketplace-product-meta"><span>{category}</span>{product.regulated&&<span className={product.regulatory_status==="verified"?"marketplace-regulatory-ok":"marketplace-regulatory-pending"}>{product.regulatory_status==="verified"?"بررسی مجوز ثبت شده":"نیازمند بررسی مجوز"}</span>}</div>
+      <div className="marketplace-product-meta"><span>{category}</span>{fit.score>0&&<span className="marketplace-fit-badge">مرتبط با مزرعه شما</span>}{product.regulated&&<span className={product.regulatory_status==="verified"?"marketplace-regulatory-ok":"marketplace-regulatory-pending"}>{product.regulatory_status==="verified"?"بررسی مجوز ثبت شده":"نیازمند بررسی مجوز"}</span>}</div>
       <h3>{product.name}</h3>
-      <p>{product.description||"توضیحات تکمیلی این محصول هنوز ثبت نشده است."}</p>
+      <p>{product.description||"توضیحات تکمیلی این محصول هنوز ثبت نشده است."}</p>{fit.cropMatches.length>0&&<small className="marketplace-fit-reason">سازگار با کشت ثبت‌شده: {fit.cropMatches.join("، ")}</small>}{fit.topicMatches.length>0&&<small className="marketplace-fit-reason">مرتبط با توصیه تأییدشده متخصص</small>}
       <div className="marketplace-seller"><Store size={14}/><span>{seller?.display_name||"فروشنده تأییدشده"}</span>{seller?.verification_status==="verified"&&<BadgeCheck size={14}/>}</div>
       <div className="marketplace-origin">{[product.origin_region,product.origin_country].filter(Boolean).length?"مبدأ اعلامی فروشنده: "+[product.origin_region,product.origin_country].filter(Boolean).join("، "):"مبدأ ثبت نشده"}{product.quality_grade?" · کیفیت اعلامی فروشنده: "+product.quality_grade:""}</div>
       <div className="marketplace-product-footer"><strong>{product.pricing_model==="request_quote"?"قیمت با استعلام":formatPrice(product.price,product.currency,product.unit_label)}</strong><small>حداقل سفارش: {Number(product.minimum_order_qty).toLocaleString("fa-IR")} {product.unit_label}</small></div>
