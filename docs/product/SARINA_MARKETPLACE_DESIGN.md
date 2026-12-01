@@ -171,3 +171,5 @@ Before creating a table, route, menu or component, inspect the existing implemen
 - Supabase security advisors report `public.spatial_ref_sys` with RLS disabled. This is a project-wide PostGIS-related issue, not introduced by the marketplace work. It was intentionally not changed because enabling RLS without a reviewed access policy may break legitimate PostGIS access. It requires a separate security decision and remediation plan.
 
 - The order-creation and order-cancellation RPCs have also been revoked for `authenticated` clients during Phase 1. This closes the direct-RPC path to order creation and stock reservation; re-enabling requires a separately approved transaction/payment release.
+
+- Seller governance was tightened: only active owner-members of organizations typed `company` or `supplier` are returned by the company-store organization selector and pass the company seller ownership check. Public `company_supplies` listings are restricted to verified `company` seller profiles. Public/support bodies, laboratories, research centers and buyer organizations are not ordinary company-supplies sellers.
