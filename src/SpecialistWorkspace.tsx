@@ -262,7 +262,12 @@ function SpecialistFarmCaseSummary({farmId,actions,onActionSaved}:{farmId:string
   ...data.cases.map(x=>({key:"case-"+x.id,rank:priorityRank(x.priority),title:x.subject||"درخواست مرتبط با مزرعه",body:shortText(x.problem_description,150),state:priorityText(x.priority||"normal"),date:date(x.created_at)})),
   ...actions.filter(x=>["planned","in_progress"].includes(x.action_status)).map(x=>({key:"action-"+x.action_id,rank:x.is_overdue?0:priorityRank(x.plan_priority),title:x.action_title||x.plan_title,body:shortText(x.action_description,150),state:x.is_overdue?"اقدام عقب‌افتاده":x.action_status==="in_progress"?"در حال اجرا":"در برنامه عملیاتی",date:x.due_date?("موعد "+date(x.due_date)):""}))
  ].sort((a,b)=>a.rank-b.rank);
- const topSecretaryItems=secretaryItems.slice(0,5);
+ const seenSecretaryItems=new Set<string>();
+ const topSecretaryItems=secretaryItems.filter(item=>{
+  const key=(item.title+" "+item.body).replace(/\\s+/g," ").trim().toLocaleLowerCase();
+  if(!key||seenSecretaryItems.has(key))return false;
+  seenSecretaryItems.add(key);return true;
+ }).slice(0,4);
  const soilSentence=data.soil?["خاک",data.soil.soil_texture?("بافت "+data.soil.soil_texture):"",data.soil.ph!=null?("pH "+data.soil.ph):"",data.soil.ec_ds_m!=null?("EC "+data.soil.ec_ds_m+" dS/m"):"",data.soil.calcium_carbonate_pct!=null?("آهک "+data.soil.calcium_carbonate_pct+"٪"):""].filter(Boolean).join("؛ "):"آزمایش خاک ثبت نشده است";
  const waterSentence=data.water?["آب",data.water.water_source||"",data.water.ph!=null?("pH "+data.water.ph):"",data.water.ec_ds_m!=null?("EC "+data.water.ec_ds_m+" dS/m"):"",data.water.sar!=null?("SAR "+data.water.sar):""].filter(Boolean).join("؛ "):"آزمایش آب ثبت نشده است";
  return <section className="specialist-case-summary" dir="rtl">
