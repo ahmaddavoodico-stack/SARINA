@@ -20,7 +20,7 @@ const statusLabels:Record<string,string>={planned:"برنامه‌ریزی‌ش�
 function weekDates(anchor:Date){const d=new Date(anchor);const offset=(d.getDay()+1)%7;d.setDate(d.getDate()-offset);return Array.from({length:7},(_,i)=>{const x=new Date(d);x.setDate(d.getDate()+i);return x;});}
 export default function ExpertWeeklyPlanner({profileId,sarinaUserId,verified}:{profileId:string;sarinaUserId:string;verified:boolean}){
  const [tasks,setTasks]=useState<Task[]>([]),[cases,setCases]=useState<CaseRow[]>([]),[recommendations,setRecommendations]=useState<Recommendation[]>([]),[farmActions,setFarmActions]=useState<FarmAction[]>([]),[supervisedFarms,setSupervisedFarms]=useState<FarmOption[]>([]);
- const [hours,setHours]=useState<Record<string,Hours>>({}),[weekAnchor,setWeekAnchor]=useState(()=>new Date()),[loading,setLoading]=useState(true),[busy,setBusy]=useState(false),[notice,setNotice]=useState("");
+ const [hours,setHours]=useState<Record<string,Hours>>({}),[weekAnchor,setWeekAnchor]=useState(()=>new Date()),[selectedDayKey,setSelectedDayKey]=useState(()=>dayKey(new Date())),[loading,setLoading]=useState(true),[busy,setBusy]=useState(false),[notice,setNotice]=useState("");
  const [taskType,setTaskType]=useState("follow_up"),[requestId,setRequestId]=useState(""),[selectedFarmId,setSelectedFarmId]=useState(""),[title,setTitle]=useState(""),[description,setDescription]=useState(""),[priority,setPriority]=useState("normal"),[date,setDate]=useState(todayKey()),[start,setStart]=useState("09:00"),[duration,setDuration]=useState(45);
  const refresh=useCallback(async()=>{
   if(!supabase||!verified){setLoading(false);return;}setLoading(true);setNotice("");
@@ -42,6 +42,11 @@ export default function ExpertWeeklyPlanner({profileId,sarinaUserId,verified}:{p
  },[profileId,verified]);
  useEffect(()=>{void refresh();},[refresh]);
  const dates=useMemo(()=>weekDates(weekAnchor),[weekAnchor]);
+ const activeDay=dates.find(d=>dayKey(d)===selectedDayKey)||dates[0];
+ useEffect(()=>{if(!dates.some(d=>dayKey(d)===selectedDayKey)){setSelectedDayKey(dayKey(dates[0]));setDate(dayKey(dates[0]));}},[dates,selectedDayKey]);
+ const activeDayKey=String(activeDay.getDay());
+ const activeHours=hours[activeDayKey]||{enabled:false,start:"09:00",end:"17:00"};
+ const activeDayTasks=tasks.filter(t=>t.scheduled_start&&dayKey(new Date(t.scheduled_start))===dayKey(activeDay));
  const configured=Object.values(hours).some(x=>x.enabled);
  const weekTasks=useMemo(()=>tasks.filter(t=>t.scheduled_start&&dates.some(d=>dayKey(d)===dayKey(new Date(t.scheduled_start!)))),[tasks,dates]);
  const overdue=useMemo(()=>{const now=new Date();return tasks.filter(t=>t.status!=="completed"&&t.status!=="cancelled"&&t.status!=="waiting"&&((t.scheduled_start&&new Date(t.scheduled_start)<now&&(!t.due_at||new Date(t.due_at)<now))||(!t.scheduled_start&&!!t.due_at&&new Date(t.due_at)<now)));},[tasks]);
@@ -67,34 +72,39 @@ export default function ExpertWeeklyPlanner({profileId,sarinaUserId,verified}:{p
   {notice&&<div className="expert-alert" role="status">{notice}</div>}
   <section className="expert-panel" style={{marginBottom:16}}>
    <div className="expert-weekly-toolbar"><div><h3>نمای هفتگی</h3><small>{dates[0].toLocaleDateString("fa-IR")} تا {dates[6].toLocaleDateString("fa-IR")}</small></div><div className="expert-week-switcher"><button type="button" className="expert-link" onClick={()=>setWeekAnchor(d=>new Date(d.getFullYear(),d.getMonth(),d.getDate()-7))}>هفته قبل</button><button type="button" className="expert-link" onClick={()=>setWeekAnchor(new Date())}>این هفته</button><button type="button" className="expert-link" onClick={()=>setWeekAnchor(d=>new Date(d.getFullYear(),d.getMonth(),d.getDate()+7))}>هفته بعد</button></div></div>
-   {loading?<div className="expert-empty">در حال دریافت برنامه…</div>:<div className="expert-week-grid">{dates.map(d=>{const list=weekTasks.filter(t=>dayKey(new Date(t.scheduled_start!))===dayKey(d));return <article className="expert-week-day" key={dayKey(d)}><b>{["یکشنبه","دوشنبه","سه‌شنبه","چهارشنبه","پنجشنبه","جمعه","شنبه"][d.getDay()]} · {d.toLocaleDateString("fa-IR")}</b>{list.length?list.sort((a,b)=>a.scheduled_start!.localeCompare(b.scheduled_start!)).map(t=><article key={t.id} className="specialist-action-row" style={{marginTop:8}}><span className={"specialist-action-state "+(t.status==="completed"?"done":t.priority==="urgent"?"late":"planned")}>{t.status==="completed"?<CheckCircle2 size={16}/>:<Clock3 size={16}/>}</span><div className="specialist-action-copy"><strong>{t.title}</strong><small>{taskLabels[t.task_type]||t.task_type} · {priorityLabels[t.priority]||t.priority} · {t.estimated_minutes} دقیقه{t.original_due_at?" · منتقل‌شده از موعد "+new Date(t.original_due_at).toLocaleDateString("fa-IR"):""}</small>{t.description&&<p>{t.description}</p>}</div><div className="specialist-action-meta"><span>{new Date(t.scheduled_start!).toLocaleTimeString("fa-IR",{hour:"2-digit",minute:"2-digit"})}</span><small>{statusLabels[t.status]||t.status}</small>{t.status!=="completed"&&<button type="button" className="expert-link" disabled={busy} onClick={()=>void updateStatus(t,"completed")}>ثبت انجام</button>}</div></article>):<small className="expert-muted">وظیفه‌ای زمان‌بندی نشده است.</small>}</article>})}</div>}
-  </section>
-  <details className="expert-panel" style={{marginBottom:16}}>
-   <summary style={{cursor:"pointer",fontWeight:700,display:"flex",alignItems:"center",gap:8}}><CalendarDays size={18}/> تنظیم روزها و ساعات کاری</summary><div style={{paddingTop:14}}>
-   <form onSubmit={saveHours}>
-    <div className="expert-form-grid">{weekdays.map(([k,label])=><div key={k} className="expert-panel" style={{padding:10,margin:0}}><label style={{display:"flex",gap:8,alignItems:"center"}}><input type="checkbox" checked={!!hours[k]?.enabled} onChange={e=>setHours(old=>({...old,[k]:{...(old[k]||{start:"09:00",end:"17:00"}),enabled:e.target.checked}}))}/><b>{label}</b></label><div style={{display:"flex",gap:6,marginTop:8}}><input aria-label={"شروع "+label} type="time" value={hours[k]?.start||"09:00"} onChange={e=>setHours(old=>({...old,[k]:{...(old[k]||{enabled:false,end:"17:00"}),start:e.target.value}}))}/><input aria-label={"پایان "+label} type="time" value={hours[k]?.end||"17:00"} onChange={e=>setHours(old=>({...old,[k]:{...(old[k]||{enabled:false,start:"09:00"}),end:e.target.value}}))}/></div></div>)}</div>
-    <button className="expert-primary" disabled={busy}>ذخیره روزها و ساعات کاری</button>
-   </form></div>
-  </details>
-  <details className="expert-panel" style={{marginBottom:16}}>
-   <summary style={{cursor:"pointer",fontWeight:700,display:"flex",alignItems:"center",gap:8}}><CalendarPlus size={18}/> افزودن وظیفه به برنامه</summary><div style={{paddingTop:14}}>
-   <form className="expert-form-grid" onSubmit={addTask}>
-    <label>نوع وظیفه<select value={taskType} onChange={e=>setTaskType(e.target.value)}>{Object.entries(taskLabels).map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></label>
-    <label>پرونده مرتبط<select value={requestId} onChange={e=>{const id=e.target.value;setRequestId(id);const row=cases.find(x=>x.id===id);setSelectedFarmId(row?.farm_id||"");}}><option value="">بدون اتصال مستقیم به پرونده</option>{cases.map(c=><option key={c.id} value={c.id}>{c.subject}</option>)}</select></label>
-    <label>مزرعه مرتبط<select value={selectedFarmId} onChange={e=>{const id=e.target.value;setSelectedFarmId(id);const linked=cases.find(x=>x.id===requestId);if(linked?.farm_id!==id)setRequestId("");}}><option value="">بدون اتصال به مزرعه</option>{Array.from(new Map([...supervisedFarms,...cases.filter(c=>c.farm_id).map(c=>({farm_id:c.farm_id as string,farm_name:c.subject}))].map(x=>[x.farm_id,x] as const)).values()).map(f=><option key={f.farm_id} value={f.farm_id}>{f.farm_name}</option>)}</select></label>
-    <label className="expert-wide">عنوان وظیفه<input required minLength={3} maxLength={180} value={title} onChange={e=>setTitle(e.target.value)} placeholder="مثلاً بازدید و بررسی مسیر زهکشی"/></label>
-    <label className="expert-wide">شرح یا یادداشت<textarea rows={2} maxLength={4000} value={description} onChange={e=>setDescription(e.target.value)} placeholder="شرح مختصر کار؛ گزارش و شواهد نهایی در پرونده مزرعه ثبت می‌شود."/></label>
-    <label>روز انجام<input type="date" value={date} onChange={e=>setDate(e.target.value)} required/></label>
-    <label>ساعت شروع<input type="time" value={start} onChange={e=>setStart(e.target.value)}/></label>
-    <label>مدت (دقیقه)<input type="number" min="5" max="1440" step="5" value={duration} onChange={e=>setDuration(Number(e.target.value))}/></label>
-    <label>اولویت<select value={priority} onChange={e=>setPriority(e.target.value)}>{Object.entries(priorityLabels).map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></label>
-    <button className="expert-primary" disabled={busy||!title.trim()}>ثبت وظیفه</button>
-   </form></div>
-  </details>
-  <section className="expert-panel" style={{marginBottom:16}}>
-   <h3><AlertCircle size={18}/> کارهای عقب‌افتاده</h3>
-   {overdue.length?overdue.map(t=><article key={t.id} className="specialist-action-row"><span className="specialist-action-state late"><AlertCircle size={16}/></span><div className="specialist-action-copy"><strong>{t.title}</strong><small>موعد فعلی: {t.due_at?new Date(t.due_at).toLocaleDateString("fa-IR"):"ثبت نشده"}{t.original_due_at?" · موعد اولیه: "+new Date(t.original_due_at).toLocaleDateString("fa-IR"):""}</small></div><button className="expert-link" disabled={busy} onClick={()=>void rescheduleTask(t)}>انتقال به روز کاری بعدی</button></article>):<div className="expert-empty">کار عقب‌افتاده‌ای ثبت نشده است.</div>}
-  </section>
+   {loading?<div className="expert-empty">در حال دریافت برنامه…</div>:<>
+    <div className="expert-week-grid">{dates.map(d=>{const key=dayKey(d);const list=weekTasks.filter(t=>dayKey(new Date(t.scheduled_start!))===key);const h=hours[String(d.getDay())];return <button type="button" className={"expert-week-day expert-week-day-select "+(dayKey(activeDay)===key?"selected":"")} key={key} aria-pressed={dayKey(activeDay)===key} onClick={()=>{setSelectedDayKey(key);setDate(key);}}><b>{["یکشنبه","دوشنبه","سه‌شنبه","چهارشنبه","پنجشنبه","جمعه","شنبه"][d.getDay()]} · {d.toLocaleDateString("fa-IR")}</b><small>{h?.enabled?"ساعت کاری: "+h.start+" تا "+h.end:"روز غیرکاری"}</small><strong>{list.length.toLocaleString("fa-IR")} وظیفه</strong><small>{list.filter(t=>t.status==="completed").length.toLocaleString("fa-IR")} تکمیل‌شده</small></button>})}</div>
+    <section className="expert-day-workspace">
+     <div className="expert-weekly-toolbar"><div><h3>{["یکشنبه","دوشنبه","سه‌شنبه","چهارشنبه","پنجشنبه","جمعه","شنبه"][activeDay.getDay()]} · {activeDay.toLocaleDateString("fa-IR")}</h3><small>تنظیم ساعت کاری و مدیریت وظایف همین روز</small></div><span className="expert-muted">{activeDayTasks.length.toLocaleString("fa-IR")} وظیفه ثبت‌شده</span></div>
+     <form className="expert-day-hours" onSubmit={saveHours}>
+      <label className="expert-day-working-toggle"><input type="checkbox" checked={!!activeHours.enabled} onChange={e=>setHours(old=>({...old,[activeDayKey]:{...activeHours,enabled:e.target.checked}}))}/><b>این روز، روز کاری من است</b></label>
+      <label>شروع کار<input type="time" value={activeHours.start} disabled={!activeHours.enabled} onChange={e=>setHours(old=>({...old,[activeDayKey]:{...activeHours,start:e.target.value}}))}/></label>
+      <label>پایان کار<input type="time" value={activeHours.end} disabled={!activeHours.enabled} onChange={e=>setHours(old=>({...old,[activeDayKey]:{...activeHours,end:e.target.value}}))}/></label>
+      <button className="expert-primary" disabled={busy}>ذخیره ساعت این روز</button>
+     </form>
+     <div className="expert-day-task-list"><h4><CalendarDays size={16}/> کارهای این روز</h4>
+      {activeDayTasks.length?activeDayTasks.sort((a,b)=>a.scheduled_start!.localeCompare(b.scheduled_start!)).map(t=><article key={t.id} className="specialist-action-row"><span className={"specialist-action-state "+(t.status==="completed"?"done":t.priority==="urgent"?"late":"planned")}>{t.status==="completed"?<CheckCircle2 size={16}/>:<Clock3 size={16}/>}</span><div className="specialist-action-copy"><strong>{t.title}</strong><small>{taskLabels[t.task_type]||t.task_type} · {priorityLabels[t.priority]||t.priority} · {t.estimated_minutes} دقیقه{t.original_due_at?" · منتقل‌شده از موعد "+new Date(t.original_due_at).toLocaleDateString("fa-IR"):""}</small>{t.description&&<p>{t.description}</p>}</div><div className="specialist-action-meta"><span>{new Date(t.scheduled_start!).toLocaleTimeString("fa-IR",{hour:"2-digit",minute:"2-digit"})}</span><small>{statusLabels[t.status]||t.status}</small>{t.status!=="completed"&&<button type="button" className="expert-link" disabled={busy} onClick={()=>void updateStatus(t,"completed")}>ثبت انجام</button>}</div></article>):<div className="expert-empty">برای این روز هنوز وظیفه‌ای ثبت نشده است.</div>}
+     </div>
+     <details className="expert-day-add-task"><summary><CalendarPlus size={16}/> افزودن وظیفه به همین روز</summary>
+      <form className="expert-form-grid" onSubmit={addTask}>
+       <label>نوع وظیفه<select value={taskType} onChange={e=>setTaskType(e.target.value)}>{Object.entries(taskLabels).map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></label>
+       <label>پرونده مرتبط<select value={requestId} onChange={e=>{const id=e.target.value;setRequestId(id);const row=cases.find(x=>x.id===id);setSelectedFarmId(row?.farm_id||"");}}><option value="">بدون اتصال مستقیم به پرونده</option>{cases.map(c=><option key={c.id} value={c.id}>{c.subject}</option>)}</select></label>
+       <label>مزرعه مرتبط<select value={selectedFarmId} onChange={e=>{const id=e.target.value;setSelectedFarmId(id);const linked=cases.find(x=>x.id===requestId);if(linked?.farm_id!==id)setRequestId("");}}><option value="">بدون اتصال به مزرعه</option>{Array.from(new Map([...supervisedFarms,...cases.filter(c=>c.farm_id).map(c=>({farm_id:c.farm_id as string,farm_name:c.subject}))].map(x=>[x.farm_id,x] as const)).values()).map(f=><option key={f.farm_id} value={f.farm_id}>{f.farm_name}</option>)}</select></label>
+       <label className="expert-wide">عنوان وظیفه<input required minLength={3} maxLength={180} value={title} onChange={e=>setTitle(e.target.value)} placeholder="مثلاً بازدید و بررسی مسیر زهکشی"/></label>
+       <label className="expert-wide">شرح یا یادداشت<textarea rows={2} maxLength={4000} value={description} onChange={e=>setDescription(e.target.value)} placeholder="شرح مختصر کار؛ گزارش و شواهد نهایی در پرونده مزرعه ثبت می‌شود."/></label>
+       <label>ساعت شروع<input type="time" value={start} onChange={e=>setStart(e.target.value)} required/></label>
+       <label>مدت (دقیقه)<input type="number" min="5" max="1440" step="5" value={duration} onChange={e=>setDuration(Number(e.target.value))}/></label>
+       <label>اولویت<select value={priority} onChange={e=>setPriority(e.target.value)}>{Object.entries(priorityLabels).map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></label>
+       <button className="expert-primary" disabled={busy||!title.trim()||!activeHours.enabled}>ثبت وظیفه در {activeDay.toLocaleDateString("fa-IR")}</button>
+      </form>
+     </details>
+    </section>
+   </>}
+   <section className="expert-panel expert-overdue-summary" style={{marginBottom:16}}>
+    <h3><AlertCircle size={18}/> موارد عقب‌افتاده و نیازمند جابه‌جایی</h3>
+    {overdue.length?overdue.slice(0,4).map(t=><article key={t.id} className="specialist-action-row"><span className="specialist-action-state late"><AlertCircle size={16}/></span><div className="specialist-action-copy"><strong>{t.title}</strong><small>موعد فعلی: {t.due_at?new Date(t.due_at).toLocaleDateString("fa-IR"):"ثبت نشده"}{t.original_due_at?" · موعد اولیه: "+new Date(t.original_due_at).toLocaleDateString("fa-IR"):""}</small></div><button className="expert-link" disabled={busy} onClick={()=>void rescheduleTask(t)}>انتقال به روز کاری بعدی</button></article>):<div className="expert-empty">کار عقب‌افتاده‌ای ثبت نشده است.</div>}
+    {overdue.length>4&&<small className="expert-muted">و {(overdue.length-4).toLocaleString("fa-IR")} مورد دیگر در فهرست پیگیری منشی.</small>}
+   </section>
   <details className="expert-panel" style={{marginBottom:16}}>
    <summary style={{cursor:"pointer",fontWeight:700,display:"flex",alignItems:"center",gap:8}}><ChevronDown size={17}/> مدیریت پرونده‌ها، پیگیری تخصصی، حضور و جانشینی</summary>
    <div style={{paddingTop:14}}><ExpertCaseOperationsWorkspace profileId={profileId} verified={verified}/><ExpertRecommendationFollowUp profileId={profileId} sarinaUserId={sarinaUserId} verified={verified}/></div>
