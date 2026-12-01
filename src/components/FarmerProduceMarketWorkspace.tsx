@@ -191,7 +191,7 @@ export default function FarmerProduceMarketWorkspace({userId}:{userId:string}){
   catch(e){setError(e instanceof Error?e.message:"ذخیره پیش‌نویس مکاتبه انجام نشد.");}finally{setBusy(false);}
  }
  async function approveOutreach(row:Outreach){
-  if(!seller)return;setBusy(true);setError("");
+  if(!seller||!activeOffer?.farmer_approved_at||seller.verification_status!=="verified"){setError("برای تأیید مکاتبه بیرونی، ابتدا کاتالوگ را تأیید و پروفایل فروشندگی را احراز کنید.");return;}setBusy(true);setError("");
   try{const now=new Date().toISOString();const offerUpdate=await db.from("marketplace_produce_offers").update({external_outreach_allowed:true,updated_at:now}).eq("id",row.offer_id).eq("seller_id",seller.id);if(offerUpdate.error)throw offerUpdate.error;const {error}=await db.from("marketplace_external_outreach").update({farmer_consent_at:now,approved_at:now,status:"approved",updated_at:now}).eq("id",row.id).eq("seller_id",seller.id);if(error)throw error;try{await navigator.clipboard.writeText(row.message_draft);}catch{/* The approved text remains visible below. */}setNotice("رضایت این مکاتبه ثبت شد. پیام فقط برای ارسال دستی آماده است؛ SARINA آن را خودکار ارسال نکرده است.");await load();}
   catch(e){setError(e instanceof Error?e.message:"تأیید مکاتبه انجام نشد.");}finally{setBusy(false);}
  }
