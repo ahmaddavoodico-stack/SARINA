@@ -226,9 +226,9 @@ export default function SpecialistWorkspace({session,profileId,sarinaUserId,embe
  </section>;
 }
 
-type FarmCaseSummaryData={observations:any[];soil:any|null;water:any|null;recommendations:any[];cases:any[]};
+type FarmCaseSummaryData={observations:any[];soil:any|null;water:any|null;recommendations:any[];cases:any[];context:any[]};
 function SpecialistFarmCaseSummary({farmId,actions,onActionSaved}:{farmId:string;actions:ScheduledAction[];onActionSaved:()=>void}){
- const [data,setData]=useState<FarmCaseSummaryData>({observations:[],soil:null,water:null,recommendations:[],cases:[]});
+ const [data,setData]=useState<FarmCaseSummaryData>({observations:[],soil:null,water:null,recommendations:[],cases:[],context:[]});
  const [loading,setLoading]=useState(true),[error,setError]=useState("");
  useEffect(()=>{
   let active=true;
@@ -236,17 +236,18 @@ function SpecialistFarmCaseSummary({farmId,actions,onActionSaved}:{farmId:string
    if(!supabase||!farmId){setLoading(false);return;}
    setLoading(true);setError("");
    const db=supabase as any;
-   const [obs,soil,water,recs,cases]=await Promise.all([
+   const [obs,soil,water,recs,cases,context]=await Promise.all([
     db.from("farm_observations").select("id,observation_type,observed_at,description,severity").eq("farm_id",farmId).order("observed_at",{ascending:false}).limit(4),
     db.from("soil_tests").select("id,sampled_at,soil_texture,ph,ec_ds_m,organic_matter_pct,calcium_carbonate_pct").eq("farm_id",farmId).order("sampled_at",{ascending:false}).limit(1),
     db.from("water_tests").select("id,sampled_at,water_source,ph,ec_ds_m,tds_mg_l,sar,chloride_mg_l").eq("farm_id",farmId).order("sampled_at",{ascending:false}).limit(1),
     db.from("farm_recommendations").select("id,title,recommendation_text,recommendation_type,confidence_level,risk_level,status,valid_until,created_at,requires_expert_review").eq("farm_id",farmId).in("status",["suggested","accepted","in_progress","needs_review"]).order("created_at",{ascending:false}).limit(8),
-    db.from("expert_requests").select("id,subject,problem_description,priority,status,created_at").eq("farm_id",farmId).in("status",["submitted","assigned","in_progress","waiting_user"]).order("created_at",{ascending:false}).limit(4)
+    db.from("expert_requests").select("id,subject,problem_description,priority,status,created_at").eq("farm_id",farmId).in("status",["submitted","assigned","in_progress","waiting_user"]).order("created_at",{ascending:false}).limit(4),
+    db.from("farm_productivity_context_observations").select("id,factor_code,numeric_value,text_value,unit_code,observed_at,source_type,quality_label,confidence_score,notes").eq("farm_id",farmId).order("observed_at",{ascending:false}).limit(20)
    ]);
    if(!active)return;
    const failures=[obs.error,soil.error,water.error,recs.error,cases.error].filter(Boolean);
    if(failures.length)setError("بخشی از داده‌های پرونده به‌دلیل محدودیت دسترسی یا نبود منبع بارگذاری نشد؛ اطلاعات موجود نمایش داده شده است.");
-   setData({observations:obs.error?[]:obs.data||[],soil:soil.error?null:soil.data?.[0]||null,water:water.error?null:water.data?.[0]||null,recommendations:recs.error?[]:recs.data||[],cases:cases.error?[]:cases.data||[]});
+   setData({observations:obs.error?[]:obs.data||[],soil:soil.error?null:soil.data?.[0]||null,water:water.error?null:water.data?.[0]||null,recommendations:recs.error?[]:recs.data||[],cases:cases.error?[]:cases.data||[],context:context.error?[]:context.data||[]});
    setLoading(false);
   }
   void load();return()=>{active=false;};
@@ -270,12 +271,33 @@ function SpecialistFarmCaseSummary({farmId,actions,onActionSaved}:{farmId:string
  }).slice(0,4);
  const soilSentence=data.soil?["خاک",data.soil.soil_texture?("بافت "+data.soil.soil_texture):"",data.soil.ph!=null?("pH "+data.soil.ph):"",data.soil.ec_ds_m!=null?("EC "+data.soil.ec_ds_m+" dS/m"):"",data.soil.calcium_carbonate_pct!=null?("آهک "+data.soil.calcium_carbonate_pct+"٪"):""].filter(Boolean).join("؛ "):"آزمایش خاک ثبت نشده است";
  const waterSentence=data.water?["آب",data.water.water_source||"",data.water.ph!=null?("pH "+data.water.ph):"",data.water.ec_ds_m!=null?("EC "+data.water.ec_ds_m+" dS/m"):"",data.water.sar!=null?("SAR "+data.water.sar):""].filter(Boolean).join("؛ "):"آزمایش آب ثبت نشده است";
+ const analyticalInsights=(()=>{
+  const items:Array<{key:string;level:"urgent"|"review"|"info";title:string;reason:string;evidence:string;next:string}>=[];
+  const now=Date.now(),yearMs=365*86400000;
+  if(!data.soil)items.push({key:"soil-missing",level:"review",title:"خلأ اطلاعات آزمایش خاک",reason:"بدون آزمایش معتبر خاک، ارزیابی تغذیه، شوری و محدودیت‌های خاک با اطمینان کافی ممکن نیست.",evidence:"در پرونده آزمایش خاک ثبت نشده است.",next:"بررسی کنید آیا نمونه‌برداری لازم است و در صورت نیاز آزمایش خاک ثبت شود."});
+  else if(data.soil.sampled_at&&now-new Date(data.soil.sampled_at).getTime()>yearMs)items.push({key:"soil-stale",level:"review",title:"بازبینی تازگی آزمایش خاک",reason:"آخرین آزمایش خاک بیش از یک سال قدمت دارد؛ ممکن است وضعیت فعلی مزرعه را کامل نشان ندهد.",evidence:"تاریخ نمونه‌برداری: "+date(data.soil.sampled_at),next:"متخصص تناسب آزمایش قبلی با وضعیت فعلی و نیاز به نمونه‌برداری مجدد را ارزیابی کند."});
+  if(!data.water)items.push({key:"water-missing",level:"review",title:"خلأ اطلاعات کیفیت آب",reason:"بدون داده آزمایش آب، بررسی اثر احتمالی کیفیت آب بر خاک و گیاه ناقص می‌ماند.",evidence:"در پرونده آزمایش آب ثبت نشده است.",next:"منبع آب و نیاز به آزمایش EC، SAR و یون‌های اصلی بررسی شود."});
+  else if(data.water.sampled_at&&now-new Date(data.water.sampled_at).getTime()>yearMs)items.push({key:"water-stale",level:"review",title:"بازبینی تازگی آزمایش آب",reason:"آخرین آزمایش آب بیش از یک سال قدمت دارد و ممکن است تغییرات منبع آب را منعکس نکند.",evidence:"تاریخ نمونه‌برداری: "+date(data.water.sampled_at),next:"متخصص اعتبار فعلی آزمایش را بررسی کند و در صورت تغییر منبع یا شرایط، نمونه جدید درخواست شود."});
+  const severe=data.observations.filter(o=>["critical","high"].includes(String(o.severity||"").toLowerCase())&&o.observed_at&&now-new Date(o.observed_at).getTime()<=30*86400000);
+  if(severe.length>=2)items.push({key:"repeated-severe-observations",level:"urgent",title:"چند مشاهده با شدت بالا در بازه اخیر",reason:"تکرار مشاهدات شدید می‌تواند نیازمند بازبینی سریع‌تر روند پرونده باشد؛ این الگو به‌تنهایی علت را مشخص نمی‌کند.",evidence:severe.length+" مشاهده با شدت زیاد یا بحرانی در ۳۰ روز اخیر ثبت شده است.",next:"متخصص مشاهدات را کنار هم بررسی کند و در صورت نیاز اطلاعات تکمیلی یا بازدید درخواست کند."});
+  const pending=data.recommendations.filter(x=>x.requires_expert_review||x.status==="needs_review");
+  if(pending.length)items.push({key:"recommendations-review",level:"review",title:"پیشنهادهای نیازمند بازبینی متخصص",reason:"برخی پیشنهادهای ثبت‌شده هنوز به ارزیابی تخصصی نیاز دارند و نباید به‌عنوان دستور اجرایی تلقی شوند.",evidence:pending.length+" پیشنهاد نیازمند بازبینی است.",next:"مبنای شواهد، ریسک و اعتبار زمانی هر پیشنهاد بررسی و تصمیم متخصص ثبت شود."});
+  const overdue=actions.filter(x=>x.is_overdue&&x.action_status!=="completed"&&x.action_status!=="cancelled");
+  if(overdue.length)items.push({key:"overdue-actions",level:"urgent",title:"اقدام عملیاتی عقب‌افتاده",reason:"تأخیر در اقدام ممکن است پیگیری مسئله را مختل کند؛ ابتدا مشخص شود هنوز لازم و قابل اجراست یا خیر.",evidence:overdue.length+" اقدام از موعد خود گذشته است.",next:"متخصص موعد و ضرورت اقدام را بازبینی و در صورت نیاز برنامه را اصلاح کند."});
+  const latestContext=data.context[0];
+  if(latestContext)items.push({key:"context-freshness",level:"info",title:"داده‌های زمینه‌ای مزرعه در تحلیل لحاظ شده‌اند",reason:"اطلاعات زمینه‌ای ثبت‌شده می‌تواند در کنار آزمایش‌ها و مشاهدات، تصویر کامل‌تری از شرایط مزرعه بسازد.",evidence:"آخرین عامل ثبت‌شده: "+String(latestContext.factor_code||"نامشخص")+" · "+date(latestContext.observed_at),next:"در صورت تغییر شرایط مزرعه، داده‌های زمینه‌ای به‌روزرسانی شوند."});
+  const rank={urgent:0,review:1,info:2};
+  return items.sort((a,b)=>rank[a.level]-rank[b.level]).slice(0,5);
+ })();
  return <section className="specialist-case-summary" dir="rtl">
   <div className="specialist-panel-head"><div><span className="eyebrow">پرونده و تحلیل کمکی</span><h2>خلاصه وضعیت مزرعه</h2></div><span className="specialist-panel-icon"><ClipboardList size={18}/></span></div>
    <p className="specialist-case-source-note">این مزرعه نزد متخصص مسئول یک پرونده اختصاصی دارد. درخواست‌های تازه، اطلاعات تکمیلی، آزمایش‌ها، پیام‌ها و گزارش‌های کارشناسی باید به‌عنوان بخش‌ها و سوابق همان پرونده پیگیری شوند؛ نه پرونده‌های موازی برای یک مزرعه.</p>
   {!farmId?<div className="specialist-chart-empty"><ClipboardList size={25}/><strong>هنوز کشاورزی را انتخاب نکرده‌اید</strong><span>پس از انتخاب کشاورز، خلاصه پرونده، آزمایش‌ها، مشاهدات و پیشنهادهای دستیار در این بخش نمایش داده می‌شود.</span></div>:loading?<div className="specialist-chart-empty">در حال گردآوری اطلاعات پرونده…</div>:<>
    {error&&<p className="specialist-case-source-note">{error}</p>}
    <section className="specialist-case-subsection specialist-secretary-summary" aria-label="جمع‌بندی منشی پرونده">
+    <b>تحلیل منشی · نکات مغفول و پیشنهاد بررسی</b>
+    {analyticalInsights.length?analyticalInsights.map((item,i)=><div className="specialist-case-row" key={item.key}><span>{item.level==="urgent"?"توجه فوری":item.level==="review"?"بازبینی":"نکته تکمیلی"}</span><div><strong>{item.title}</strong><p>{item.reason}</p><small>شواهد: {item.evidence}</small><p><b>قدم پیشنهادی:</b> {item.next}</p></div></div>):<p>در داده‌های فعلی، هشدار قاعده‌محور مشخصی پیدا نشد. این به معنی نبود مشکل نیست؛ تحلیل با ورود داده‌های تازه کامل‌تر می‌شود.</p>}
+    <p className="specialist-case-source-note">این تحلیل در نسخه فعلی بر قواعد شفاف و داده‌های ثبت‌شده تکیه دارد؛ تشخیص قطعی، انتخاب راهکار و صدور دستور اجرایی فقط با متخصص است.</p>
     <b>جمع‌بندی منشی · اولویت و اقدام بعدی</b>
     <p>{soilSentence}.</p><p>{waterSentence}.</p>
     {topSecretaryItems.length?topSecretaryItems.map((item,i)=><div className="specialist-case-row" key={item.key}><span>{i===0?"اولویت اول":i===1?"اولویت دوم":"پیگیری"}</span><div><strong>{item.title}</strong>{item.body&&<p>{item.body}</p>}<small>{item.state}{item.date?" · "+item.date:""}</small></div></div>):<p>هنوز توصیه، مشاهده یا درخواست فعالی برای اولویت‌بندی ثبت نشده است؛ با ورود اطلاعات جدید، جمع‌بندی به‌روزرسانی می‌شود.</p>}
