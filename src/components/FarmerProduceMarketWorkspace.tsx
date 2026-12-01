@@ -138,7 +138,13 @@ export default function FarmerProduceMarketWorkspace({userId}:{userId:string}){
   catch(e){setError(e instanceof Error?e.message:"انتشار محصول انجام نشد.");}finally{setBusy(false);}
  }
  async function setOfferStatus(offer:Offer,status:"paused"|"closed"){
-  if(!seller)return;setBusy(true);setError("");try{const {error}=await db.from("marketplace_produce_offers").update({offer_status:status,updated_at:new Date().toISOString()}).eq("id",offer.id).eq("seller_id",seller.id);if(error)throw error;await db.from("marketplace_products").update({status:"draft",published_at:null}).eq("id",offer.product_id).eq("seller_id",seller.id);setNotice(status==="paused"?"عرض محصول متوقف شد.":"پرونده عرضه بسته شد.");await load();}catch(e){setError(e instanceof Error?e.message:"تغییر وضعیت عرضه انجام نشد.");}finally{setBusy(false);}
+  if(!seller)return;setBusy(true);setError("");try{
+   const now=new Date().toISOString();const {error}=await db.from("marketplace_produce_offers").update({offer_status:status,external_outreach_allowed:false,updated_at:now}).eq("id",offer.id).eq("seller_id",seller.id);if(error)throw error;
+   const pending=outreach.filter(x=>x.offer_id===offer.id&&["draft","approved","copied"].includes(x.status)).map(x=>x.id);
+   if(pending.length){const closed=await db.from("marketplace_external_outreach").update({status:"closed",farmer_consent_at:null,approved_at:null,updated_at:now}).in("id",pending);if(closed.error)throw closed.error;}
+   const productUpdate=await db.from("marketplace_products").update({status:"draft",published_at:null}).eq("id",offer.product_id).eq("seller_id",seller.id);if(productUpdate.error)throw productUpdate.error;
+   setNotice(status==="paused"?"عرض محصول و اجازه مکاتبه بیرونی متوقف شد.":"پرونده عرضه و مکاتبات ارسال‌نشده بسته شدند.");await load();
+  }catch(e){setError(e instanceof Error?e.message:"تغییر وضعیت عرضه انجام نشد.");}finally{setBusy(false);}
  }
  async function startConversation(need:BuyerNeed){
   if(!activeOffer)return;setBusy(true);setError("");setNotice("");
