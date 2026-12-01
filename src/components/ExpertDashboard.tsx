@@ -32,7 +32,7 @@ function credentialMime(file:File):string{
  return ({pdf:"application/pdf",jpg:"image/jpeg",jpeg:"image/jpeg",png:"image/png"} as Record<string,string>)[extension]||"";
 }
 function Tag({children,tone="muted"}:{children:ReactNode;tone?:string}){return <span className={`expert-tag ${tone}`}>{children}</span>}
-function SectionTitle({eyebrow,title,description}:{eyebrow:string;title:string;description:string}){return <div className="expert-section-title"><span>{eyebrow}</span><h2>{title}</h2><p>{description}</p>}}
+function SectionTitle({eyebrow,title,description}:{eyebrow:string;title:string;description:string}){return <div className="expert-section-title"><span>{eyebrow}</span><h2>{title}</h2><p>{description}</p>}
 function impactDetail(value:unknown):string{if(!value||typeof value!=="object")return value==null?"":String(value);const row=value as Record<string,unknown>;if(typeof row.description==="string")return row.description;return Object.entries(row).map(([key,item])=>key+": "+(item&&typeof item==="object"?JSON.stringify(item):String(item))).join(" · ")}
 export default function ExpertDashboard({session,sarinaUserId,onLogout,conversationNavigationRequest=0}:Props){
  const credentialInputRef=useRef<HTMLInputElement|null>(null);
