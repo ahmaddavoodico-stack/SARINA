@@ -1,7 +1,7 @@
 import {useCallback,useEffect,useMemo,useRef,useState} from "react";
 import type {FormEvent,ReactNode} from "react";
 import type {Session} from "@supabase/supabase-js";
-import {Activity,AlertCircle,Building2,CalendarDays,Clock3,ArrowLeft,ArrowRight,Award,BriefcaseBusiness,ChevronLeft,FileBadge,GraduationCap,LogOut,Menu,Plus,RefreshCw,ShieldCheck,Sprout,Store,UserRound,X} from "lucide-react";
+import {Activity,Building2,Clock3,ArrowLeft,ArrowRight,Award,BriefcaseBusiness,ChevronLeft,FileBadge,GraduationCap,LogOut,Menu,Plus,RefreshCw,ShieldCheck,Sprout,Store,UserRound,X} from "lucide-react";
 import {supabase} from "../lib/supabase";
 import ExpertPerformanceDashboard from "./ExpertPerformanceDashboard";
 import SpecialistWorkspace from "../SpecialistWorkspace";
@@ -134,8 +134,6 @@ export default function ExpertDashboard({session,sarinaUserId,onLogout,conversat
  const menu=[["overview","نمای کلی",Activity],["store","فروشگاه من",Store],["profile","پروفایل و صلاحیت",UserRound],["cases","پرونده‌ها و مشاوره‌ها",BriefcaseBusiness],["performance","عملکرد و بهره‌وری من",Activity],["credentials","مدارک و تخصص‌ها",GraduationCap],["awards","دستاوردهای من",Award],["earnings","درآمد و قراردادها",BriefcaseBusiness],["jihad-services","خدمات جهاد کشاورزی",Building2]] as const;
  const stats=useMemo(()=>[{label:"پرونده‌های ارجاع‌شده",value:assignments.length,icon:BriefcaseBusiness},{label:"دستاوردهای ثبت‌شده",value:impacts.length,icon:Award},{label:"تقدیرنامه‌های صادرشده",value:awards.filter(x=>x.status==="issued").length,icon:FileBadge}], [assignments,impacts,awards]);
  const activeAssignments=useMemo(()=>assignments.filter(a=>!["declined","cancelled","completed"].includes(a.assignment_status)&&!["resolved","closed","cancelled","completed"].includes(a.expert_requests?.status||"")),[assignments]);
- const urgentAssignments=useMemo(()=>activeAssignments.filter(a=>a.expert_requests?.priority==="urgent"),[activeAssignments]);
- const offeredAssignments=useMemo(()=>activeAssignments.filter(a=>["offered","pending"].includes(a.assignment_status)),[activeAssignments]);
  const earned=settlements.filter(x=>x.status==="paid"&&x.allocation_kind!=="refund");
  const waiting=settlements.filter(x=>["pending","eligible","processing","held"].includes(x.status)&&x.allocation_kind!=="refund");
  const money=(rows:Settlement[])=>{const totals=new Map<string,number>();for(const r of rows)totals.set(r.currency_code,(totals.get(r.currency_code)||0)+Number(r.amount));return [...totals.entries()].map(([currency,total])=>total.toLocaleString("en-US",{maximumFractionDigits:2})+" "+currency).join(" · ")||"0"};
