@@ -158,8 +158,8 @@ export default function SpecialistWorkspace({session,profileId,embedded=false}:{
     {profileId&&<SpecialistGreenCreditsPanel profileId={profileId}/>}
     <SpecialistFarmMapView farmId={activeFarmId} stage={selectedGroup}/>
     <SpecialistFarmCaseSummary farmId={activeFarmId} onActionSaved={()=>void load()}/>
-    <details className="specialist-map-more-details">
-     <summary>جزئیات تکمیلی پرونده و شاخص‌های بهره‌وری</summary>
+    <details className="specialist-map-more-details" open>
+     <summary>نمودار بهره‌وری و دستاوردهای متخصص</summary>
      {activeFarm&&<div className="specialist-detail-grid">
       <article className="specialist-panel">
        <div className="specialist-panel-head"><div><span className="eyebrow">پرونده مزرعه</span><h2>{activeFarm.farm_name}</h2></div><span className="specialist-panel-icon"><ClipboardList size={18}/></span></div>
