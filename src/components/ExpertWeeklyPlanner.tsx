@@ -3,6 +3,7 @@ import {AlertCircle,CalendarDays,CalendarPlus,CheckCircle2,Clock3,RefreshCw,Spar
 import {supabase} from "../lib/supabase";
 import ExpertCaseOperationsWorkspace from "./ExpertCaseOperationsWorkspace";
 import ExpertRecommendationFollowUp from "./ExpertRecommendationFollowUp";
+import ExpertAvailabilityWorkspace from "./ExpertAvailabilityWorkspace";
 
 const db=supabase as any;
 type Task={id:string;request_id:string|null;farm_id:string|null;task_type:string;title:string;description:string|null;priority:string;status:string;scheduled_start:string|null;scheduled_end:string|null;due_at:string|null;estimated_minutes:number;source_kind:string;source_id:string|null;completion_note:string|null;original_due_at?:string|null;rescheduled_at?:string|null};
@@ -127,6 +128,7 @@ export default function ExpertWeeklyPlanner({profileId,sarinaUserId,verified,ass
       <label>پایان کار<input type="time" value={activeHours.end} disabled={!activeHours.enabled} onChange={e=>setHours(old=>({...old,[activeDayKey]:{...activeHours,end:e.target.value}}))}/></label>
       <button className="expert-primary" disabled={busy}>ذخیره ساعت این روز</button>
      </form>
+     <ExpertAvailabilityWorkspace profileId={profileId} verified={verified}/>
      <div className="expert-day-task-list"><h4><CalendarDays size={16}/> کارهای این روز</h4>
       {activeDayTasks.length?activeDayTasks.sort((a,b)=>a.scheduled_start!.localeCompare(b.scheduled_start!)).map(t=><article key={t.id} className="specialist-action-row"><span className={"specialist-action-state "+(t.status==="completed"?"done":t.priority==="urgent"?"late":"planned")}>{t.status==="completed"?<CheckCircle2 size={16}/>:<Clock3 size={16}/>}</span><div className="specialist-action-copy"><strong>{t.title}</strong><small>{taskLabels[t.task_type]||t.task_type} · {priorityLabels[t.priority]||t.priority} · {t.estimated_minutes} دقیقه{t.original_due_at?" · منتقل‌شده از موعد "+new Date(t.original_due_at).toLocaleDateString("fa-IR"):""}</small>{t.description&&<p>{t.description}</p>}</div><div className="specialist-action-meta"><span>{new Date(t.scheduled_start!).toLocaleTimeString("fa-IR",{hour:"2-digit",minute:"2-digit"})}</span><small>{statusLabels[t.status]||t.status}</small>{t.status!=="completed"&&<button type="button" className="expert-link" disabled={busy} onClick={()=>void updateStatus(t,"completed")}>ثبت انجام</button>}</div></article>):<div className="expert-empty">برای این روز هنوز وظیفه‌ای ثبت نشده است.</div>}
      </div>
