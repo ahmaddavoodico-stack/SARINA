@@ -16,7 +16,7 @@ const todayKey=()=>{const d=new Date();return [d.getFullYear(),String(d.getMonth
 const dayKey=(d:Date)=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-");
 const taskLabels:Record<string,string>={farm_visit:"بازدید مزرعه",case_review:"بررسی پرونده",follow_up:"پیگیری",farmer_response:"پاسخ به کشاورز",report:"گزارش کارشناسی",contract_follow_up:"پیگیری قرارداد",administrative:"کار اداری"};
 const priorityLabels:Record<string,string>={urgent:"فوری",high:"زیاد",normal:"عادی",low:"کم"};
-const statusLabels:Record<string,string>={planned:"برنامه‌ریزی‌شده",in_progress:"در حال انجام",waiting:"منتظر پاسخ",overdue:"عقب‌افتاده",completed:"تکمیل‌شده",cancelled:"لغوشده"};
+const statusLabels:Record<string,string>={planned:"برنامه‌ریزی‌شده",in_progress:"در حال انجام",waiting:"منتظر پاسخ",overdue:"عقب‌افتاده",completed:"تکمیل‌شده",cancelled:"لغوشده",offered:"پیشنهاد همکاری",pending:"در انتظار پاسخ",accepted:"پذیرفته‌شده"};
 function weekDates(anchor:Date){const d=new Date(anchor);const offset=(d.getDay()+1)%7;d.setDate(d.getDate()-offset);return Array.from({length:7},(_,i)=>{const x=new Date(d);x.setDate(d.getDate()+i);return x;});}
 export default function ExpertWeeklyPlanner({profileId,sarinaUserId,verified,assignments=[],onOpenCase}:{profileId:string;sarinaUserId:string;verified:boolean;assignments?:any[];onOpenCase?:(assignment:any)=>void}){
  const [tasks,setTasks]=useState<Task[]>([]),[cases,setCases]=useState<CaseRow[]>([]),[recommendations,setRecommendations]=useState<Recommendation[]>([]),[farmActions,setFarmActions]=useState<FarmAction[]>([]),[supervisedFarms,setSupervisedFarms]=useState<FarmOption[]>([]);
@@ -81,7 +81,7 @@ export default function ExpertWeeklyPlanner({profileId,sarinaUserId,verified,ass
     </div>
     <div className="expert-list expert-secretary-assignment-list">
      {activeAssignments.slice().sort((a,b)=>Number(b.expert_requests?.priority==="urgent")-Number(a.expert_requests?.priority==="urgent")||new Date(b.expert_requests?.created_at||b.offered_at).getTime()-new Date(a.expert_requests?.created_at||a.offered_at).getTime()).slice(0,5).map(a=><article key={a.id}>
-      <div><b>{a.expert_requests?.subject||"پرونده بدون عنوان"}</b><p>{a.expert_requests?.priority==="urgent"?"بحرانی":a.expert_requests?.priority==="high"?"اولویت بالا":a.expert_requests?.priority==="normal"?"عادی":"اولویت ثبت‌شده"} · {a.assignment_status} · {a.expert_requests?.status||""}</p><small>ثبت: {a.expert_requests?.created_at?new Date(a.expert_requests.created_at).toLocaleDateString("fa-IR"):a.offered_at?new Date(a.offered_at).toLocaleDateString("fa-IR"):"—"}</small></div>
+      <div><b>{a.expert_requests?.subject||"پرونده بدون عنوان"}</b><p>{a.expert_requests?.priority==="urgent"?"بحرانی":a.expert_requests?.priority==="high"?"اولویت بالا":a.expert_requests?.priority==="normal"?"عادی":"اولویت ثبت‌شده"} · {statusLabels[a.assignment_status]||a.assignment_status} · {statusLabels[a.expert_requests?.status]||a.expert_requests?.status||""}</p><small>ثبت: {a.expert_requests?.created_at?new Date(a.expert_requests.created_at).toLocaleDateString("fa-IR"):a.offered_at?new Date(a.offered_at).toLocaleDateString("fa-IR"):"—"}</small></div>
       {onOpenCase&&<button type="button" className="expert-small-button" onClick={()=>onOpenCase(a)}>باز کردن پرونده</button>}
      </article>)}
      {activeAssignments.length===0&&<div className="expert-empty">در حال حاضر پرونده فعال ارجاع‌شده‌ای برای این حساب ثبت نشده است.</div>}
