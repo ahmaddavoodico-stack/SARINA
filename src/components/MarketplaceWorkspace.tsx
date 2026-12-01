@@ -2,6 +2,7 @@ import {useEffect,useMemo,useState} from "react";
 import {BadgeCheck,Leaf,PackageSearch,RefreshCw,Search,ShieldCheck,ShoppingBag,ShoppingCart,Store} from "lucide-react";
 import {supabase} from "../lib/supabase";
 import MarketplaceBuyerWorkspace from "./MarketplaceBuyerWorkspace";
+import FarmerProduceMarketWorkspace,{MarketplaceBuyerDemandWorkspace} from "./FarmerProduceMarketWorkspace";
 
 type Category={id:string;code:string;name_fa:string;name_en:string;market_section:string;sort_order:number};
 type Product={id:string;seller_id:string;category_id:string;market_section:string;name:string;description:string|null;specifications:Record<string,unknown>;pricing_model:string;price:number|string|null;currency:string;unit_label:string;minimum_order_qty:number|string;stock_qty:number|string|null;reserved_qty:number|string;origin_country:string|null;origin_region:string|null;quality_grade:string|null;image_urls:unknown;regulated:boolean;regulatory_status:string;regulatory_reviewed_at:string|null;is_sarina_premium:boolean};
@@ -31,8 +32,8 @@ function formatPrice(value:number|string|null,currency:string,unit:string){
  return amount.toLocaleString("fa-IR",{maximumFractionDigits:2})+" "+(currencyLabels[currency]||currency)+" / "+unit;
 }
 
-export default function MarketplaceWorkspace({userId}:{userId:string|null}){
- const[view,setView]=useState<"catalog"|"buyer">("catalog");
+export default function MarketplaceWorkspace({userId,role="farmer"}:{userId:string|null;role?:string}){
+ const[view,setView]=useState<"catalog"|"buyer"|"produce"|"demand">("catalog");
  const[categories,setCategories]=useState<Category[]>([]);
  const[products,setProducts]=useState<Product[]>([]);
  const[sellers,setSellers]=useState<Record<string,Seller>>({});
