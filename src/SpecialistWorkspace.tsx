@@ -196,7 +196,7 @@ export default function SpecialistWorkspace({session,profileId,sarinaUserId,embe
        </div>
        <p className="specialist-panel-foot">{activeFarm.access_source==="accepted_case"?"این پرونده در مرحله مطالعه و کمک موردی است؛ بدون توافق طرفین، نظارت قراردادی آغاز نمی‌شود.":"اطلاعات این بخش از پرونده اصلی مزرعه و قرارداد خدمات خوانده می‌شود؛ تغییرات پرونده از مسیرهای مجاز SARINA ثبت می‌شوند."}</p>
       </article></div>}
-     <SpecialistFarmCaseSummary farmId={activeFarmId} onActionSaved={()=>void load()}/>
+     <SpecialistFarmCaseSummary farmId={activeFarmId} actions={actions.filter(action=>action.farm_id===activeFarmId)} onActionSaved={()=>void load()}/>
      {profileId&&activeFarm&&<SpecialistFarmAchievements farmId={activeFarmId} farmName={activeFarm.farm_name} profileId={profileId} verified points={chartRows} metricLabel={metrics.find(m=>m.code===metricCode)?.label||metricCode||"شاخص بهره‌وری"}/>}
      <div className="specialist-kpis"><article className="specialist-kpi"><span className="blue"><Activity size={19}/></span><small>مزارع نیازمند ثبت مشاهده</small><strong>{summary.stale.length.toLocaleString("fa-IR")}</strong><em>شاخص پایش پرونده‌های تحت نظارت</em></article></div>
      </details>
@@ -227,7 +227,7 @@ export default function SpecialistWorkspace({session,profileId,sarinaUserId,embe
 }
 
 type FarmCaseSummaryData={observations:any[];soil:any|null;water:any|null;recommendations:any[];cases:any[]};
-function SpecialistFarmCaseSummary({farmId,onActionSaved}:{farmId:string;onActionSaved:()=>void}){
+function SpecialistFarmCaseSummary({farmId,actions,onActionSaved}:{farmId:string;actions:ScheduledAction[];onActionSaved:()=>void}){
  const [data,setData]=useState<FarmCaseSummaryData>({observations:[],soil:null,water:null,recommendations:[],cases:[]});
  const [loading,setLoading]=useState(true),[error,setError]=useState("");
  useEffect(()=>{
@@ -255,11 +255,12 @@ function SpecialistFarmCaseSummary({farmId,onActionSaved}:{farmId:string;onActio
  const severity=(v:string)=>({critical:"بحرانی",high:"زیاد",medium:"متوسط",low:"کم"} as Record<string,string>)[v]||v||"ثبت نشده";
  const date=(v:string)=>v?faDate(v):"تاریخ ثبت نشده";
  const shortText=(v:any,max=190)=>{const text=String(v||"").replace(/\s+/g," ").trim();return text.slice(0,max)+(text.length>max?"…":"");};
- const priorityRank=(v:string)=>({critical:0,urgent:0,high:1,medium:2,normal:2,low:3}[String(v||"").toLowerCase()]??3);
+ const priorityRank=(v:string)=>(({critical:0,urgent:0,high:1,medium:2,normal:2,low:3} as Record<string,number>)[String(v||"").toLowerCase()]??3);
  const secretaryItems=[
   ...data.recommendations.map(x=>({key:"rec-"+x.id,rank:Math.min(priorityRank(x.risk_level),x.requires_expert_review?1:3),title:x.title||"راهکار پیشنهادی SARINA",body:shortText(x.recommendation_text),state:x.requires_expert_review?"نیازمند بازبینی متخصص":x.status==="accepted"?"پذیرفته‌شده":x.status==="in_progress"?"در حال اجرا":"پیشنهاد اولیه",date:x.valid_until?("اعتبار تا "+date(x.valid_until)):""})),
   ...data.observations.map(x=>({key:"obs-"+x.id,rank:priorityRank(x.severity),title:x.observation_type||"مشاهده مزرعه",body:shortText(x.description,150),state:"شدت "+severity(x.severity),date:date(x.observed_at)})),
-  ...data.cases.map(x=>({key:"case-"+x.id,rank:priorityRank(x.priority),title:x.subject||"درخواست مرتبط با مزرعه",body:shortText(x.problem_description,150),state:priorityText(x.priority||"normal"),date:date(x.created_at)}))
+  ...data.cases.map(x=>({key:"case-"+x.id,rank:priorityRank(x.priority),title:x.subject||"درخواست مرتبط با مزرعه",body:shortText(x.problem_description,150),state:priorityText(x.priority||"normal"),date:date(x.created_at)})),
+  ...actions.filter(x=>["planned","in_progress"].includes(x.action_status)).map(x=>({key:"action-"+x.action_id,rank:x.is_overdue?0:priorityRank(x.plan_priority),title:x.action_title||x.plan_title,body:shortText(x.action_description,150),state:x.is_overdue?"اقدام عقب‌افتاده":x.action_status==="in_progress"?"در حال اجرا":"در برنامه عملیاتی",date:x.due_date?("موعد "+date(x.due_date)):""}))
  ].sort((a,b)=>a.rank-b.rank);
  const topSecretaryItems=secretaryItems.slice(0,5);
  const soilSentence=data.soil?["خاک",data.soil.soil_texture?("بافت "+data.soil.soil_texture):"",data.soil.ph!=null?("pH "+data.soil.ph):"",data.soil.ec_ds_m!=null?("EC "+data.soil.ec_ds_m+" dS/m"):"",data.soil.calcium_carbonate_pct!=null?("آهک "+data.soil.calcium_carbonate_pct+"٪"):""].filter(Boolean).join("؛ "):"آزمایش خاک ثبت نشده است";
