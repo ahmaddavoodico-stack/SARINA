@@ -10,7 +10,7 @@ type Order={id:string;order_number:string;status:string;payment_status:string;fu
 
 const db=supabase as any;
 const currencyLabels:Record<string,string>={IRR:"ریال",USD:"دلار",EUR:"یورو",AED:"درهم",TRY:"لیر",AZN:"منات"};
-const splitTags=(value:string)=>[...new Set(value.split(/[,،؛;\\n]+/).map(item=>item.trim()).filter(Boolean).map(item=>item.slice(0,80)))].slice(0,20);
+const splitTags=(value:string)=>[...new Set(value.split(/[,،؛;\n]+/).map(item=>item.trim()).filter(Boolean).map(item=>item.slice(0,80)))].slice(0,20);
 const readTags=(value:unknown)=>Array.isArray(value)?value.filter((item):item is string=>typeof item==="string").join("، "):"";
 const statusLabels:Record<string,string>={pending:"در انتظار بررسی",verified:"تأییدشده",rejected:"نیازمند اصلاح",suspended:"تعلیق‌شده",draft:"پیش‌نویس",published:"منتشرشده",archived:"بایگانی‌شده",awaiting_payment:"در انتظار پرداخت",paid:"پرداخت‌شده",cancelled:"لغوشده",processing:"در حال آماده‌سازی",shipped:"ارسال‌شده",delivered:"تحویل‌شده"};
 
