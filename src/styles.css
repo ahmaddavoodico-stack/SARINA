@@ -2503,3 +2503,5 @@ button.green-credit-ribbon:active{background:#eaf4e7}
 .expert-impact-metrics b{color:#718072;font-size:10px}
 .expert-impact-metrics span{color:#344f3a;font-size:11px;line-height:1.7;overflow-wrap:anywhere}
 @media(max-width:600px){.specialist-method-card{flex-direction:column}.specialist-method-card button{width:100%}.expert-impact-metrics{grid-template-columns:1fr}}
+
+.expert-weekly-title-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.expert-secretary-plan-button{display:inline-flex;align-items:center;gap:7px;min-height:34px;padding:7px 12px;font-size:11px}
