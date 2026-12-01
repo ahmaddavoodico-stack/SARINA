@@ -2257,3 +2257,29 @@ button.green-credit-ribbon:active{background:#eaf4e7}
 .expert-awards-empty{display:flex;flex-direction:column;align-items:center;gap:9px;padding:34px 20px;text-align:center}
 .expert-awards-empty p{max-width:520px;margin:0;color:#687568;line-height:1.9}
 @media(max-width:600px){.expert-award-card summary{min-height:235px;padding:18px 14px}.expert-awards-intro{align-items:flex-start;padding:14px}}
+
+/* Central expert recognition issuance workspace */
+.admin-recognition-layout{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(260px,.8fr);gap:18px;align-items:start}
+.admin-recognition-heading{display:flex;align-items:center;gap:12px;margin-bottom:18px}
+.admin-recognition-heading>span{display:grid;place-items:center;width:42px;height:42px;border-radius:13px;background:#edf6ed;color:#347347;flex-shrink:0}
+.admin-recognition-heading h2{margin:0;color:#244b30;font-size:17px}
+.admin-recognition-heading p{margin:4px 0 0;color:#748174;font-size:12px}
+.admin-recognition-label{display:block;margin:14px 0 7px;font-size:13px;font-weight:700;color:#425b47}
+.admin-recognition-search{display:flex;align-items:center;gap:8px;padding:0 12px;border:1px solid #dce5dc;border-radius:10px;color:#789078}
+.admin-recognition-search input{width:100%;border:0!important;outline:0!important;padding:11px 0;background:transparent}
+.admin-recognition-select,.admin-recognition-input,.admin-recognition-textarea{width:100%;padding:11px 12px;border:1px solid #dce5dc;border-radius:10px;background:#fff;color:#2c4030;font:inherit}
+.admin-recognition-textarea{resize:vertical;line-height:1.9}
+.admin-recognition-preview{display:flex;flex-direction:column;align-items:center;text-align:center;gap:9px;margin:18px 0;padding:24px 20px;border:6px double #d6bd78;border-radius:13px;background:radial-gradient(circle at 50% 0%,#fff8df,#fff 68%);color:#4b5c4c}
+.admin-recognition-preview-seal{display:grid;place-items:center;width:52px;height:52px;border:1px solid #c8a957;border-radius:50%;color:#9a782a}
+.admin-recognition-preview>span{font-size:11px;color:#92732b}
+.admin-recognition-preview>b{font-size:19px;color:#294c34}
+.admin-recognition-preview>p{margin:0;max-width:560px;font-size:13px;line-height:1.9}
+.admin-recognition-preview>small{font-weight:800;color:#47764c}
+.admin-recognition-issue{display:flex;align-items:center;justify-content:center;gap:9px;width:100%;padding:13px;border:0;border-radius:11px;background:#267342;color:#fff;font:inherit;font-weight:800;cursor:pointer}
+.admin-recognition-issue:disabled{opacity:.5;cursor:not-allowed}
+.admin-recognition-note{display:flex;gap:7px;align-items:flex-start;color:#657668;font-size:11px;line-height:1.8}
+.admin-recognition-policy ul{margin:0;padding:0 19px 0 0;display:grid;gap:15px;color:#526455;font-size:13px;line-height:1.9}
+.admin-recognition-policy li::marker{color:#4e8a55}
+.admin-recognition-history{margin-top:18px}
+.admin-recognition-history .admin-recognition-heading>button{margin-right:auto;display:flex;align-items:center;gap:6px;border:1px solid #dce5dc;background:#fff;border-radius:9px;padding:8px 10px;color:#47664b}
+@media(max-width:760px){.admin-recognition-layout{grid-template-columns:1fr}.admin-recognition-history .admin-recognition-heading{flex-wrap:wrap}}
