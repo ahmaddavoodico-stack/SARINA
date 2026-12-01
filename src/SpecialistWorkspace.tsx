@@ -158,10 +158,9 @@ export default function SpecialistWorkspace({session,profileId,sarinaUserId,embe
     </div>
     {profileId&&<SpecialistGreenCreditsPanel profileId={profileId}/>}
     <SpecialistFarmMapView farmId={activeFarmId} stage={selectedGroup}/>
-    <details className="specialist-map-more-details" open>
-     <summary>نمودار بهره‌وری</summary>
-     {activeFarm&&<div className="specialist-detail-grid">
-      <article className="specialist-panel">
+    <details className="specialist-map-summary">
+     <summary><span>خلاصه پرونده</span><small>اطلاعات مزرعه، آب‌وخاک، توصیه‌ها و پیگیری‌ها</small></summary>
+     {activeFarm&&<div className="specialist-farm-facts"><article className="specialist-panel">
        <div className="specialist-panel-head"><div><span className="eyebrow">پرونده مزرعه</span><h2>{activeFarm.farm_name}</h2></div><span className="specialist-panel-icon"><ClipboardList size={18}/></span></div>
        <div className="specialist-facts">
         <div><small>مساحت</small><strong>{activeFarm.total_area?Number(activeFarm.total_area).toLocaleString("fa-IR")+" "+activeFarm.area_unit:"ثبت نشده"}</strong></div>
@@ -170,8 +169,10 @@ export default function SpecialistWorkspace({session,profileId,sarinaUserId,embe
         <div><small>آخرین مشاهده مزرعه</small><strong>{faDate(activeFarm.latest_farm_observation_at)}</strong></div>
        </div>
        <p className="specialist-panel-foot">{activeFarm.access_source==="accepted_case"?"این پرونده در مرحله مطالعه و کمک موردی است؛ بدون توافق طرفین، نظارت قراردادی آغاز نمی‌شود.":"اطلاعات این بخش از پرونده اصلی مزرعه و قرارداد خدمات خوانده می‌شود؛ تغییرات پرونده از مسیرهای مجاز SARINA ثبت می‌شوند."}</p>
-      </article>
-      <article className="specialist-panel specialist-chart-panel">
+      </article></div>}
+     </details>
+    <section className="specialist-productivity-section" aria-label="نمودار بهره‌وری">
+     <article className="specialist-panel specialist-chart-panel">
        <div className="specialist-panel-head"><div><span className="eyebrow">روند اندازه‌گیری‌ها</span><h2>نمودار بهره‌وری مزرعه</h2></div><span className="specialist-panel-icon"><TrendingUp size={18}/></span></div>
        {metrics.length>0&&<label className="specialist-metric-select">شاخص مورد بررسی<select value={metricCode} onChange={e=>setSelectedMetric(e.target.value)}>{metrics.map(m=><option key={m.code} value={m.code}>{m.label} · {m.unit}</option>)}</select></label>}
        {chartRows.length<2?<div className="specialist-chart-empty"><Activity size={25}/><strong>برای رسم روند، دست‌کم دو اندازه‌گیری لازم است.</strong><span>پس از ثبت داده‌های دوره‌ای، نمودار رشد اینجا نمایش داده می‌شود.</span></div>:<>
@@ -187,11 +188,9 @@ export default function SpecialistWorkspace({session,profileId,sarinaUserId,embe
        </>}
        {metrics.length===0&&<div className="specialist-chart-empty"><Activity size={25}/><strong>هنوز اندازه‌گیری بهره‌وری ثبت نشده است.</strong><span>با ثبت خط پایه و اندازه‌گیری‌های دوره‌ای، نمودار فعال می‌شود.</span></div>}
       </article>
-     </div>}
-    </details>
-    {profileId&&<section id="specialist-weekly-plan" className="specialist-weekly-section"><div className="specialist-section-intro"><span className="eyebrow">برنامه‌ریزی و پیگیری</span><h2>برنامه هفتگی متخصص</h2><p>کارهای روزانه، پیگیری پرونده‌ها و برنامه حضور در همان برنامه هفتگی مدیریت می‌شوند.</p></div><ExpertWeeklyPlanner profileId={profileId} sarinaUserId={sarinaUserId} verified={true}/></section>}
+    </section>
     {profileId&&activeFarm&&<SpecialistFarmAchievements farmId={activeFarmId} farmName={activeFarm.farm_name} profileId={profileId} verified points={chartRows} metricLabel={metrics.find(m=>m.code===metricCode)?.label||metricCode||"شاخص بهره‌وری"}/>}
-    <SpecialistFarmCaseSummary farmId={activeFarmId} onActionSaved={()=>void load()}/>
+    {profileId&&<section id="specialist-weekly-plan" className="specialist-weekly-section"><div className="specialist-section-intro"><span className="eyebrow">برنامه‌ریزی و پیگیری</span><h2>برنامه هفتگی متخصص</h2><p>کارهای روزانه، پیگیری پرونده‌ها و برنامه حضور در همان برنامه هفتگی مدیریت می‌شوند.</p></div><ExpertWeeklyPlanner profileId={profileId} sarinaUserId={sarinaUserId} verified={true}/></section>
     <div className="specialist-kpis">
     <article className="specialist-kpi"><span className="blue"><Activity size={19}/></span><small>مزارع نیازمند ثبت مشاهده</small><strong>{summary.stale.length.toLocaleString("fa-IR")}</strong><em>شاخص پایش پرونده‌های تحت نظارت</em></article>
    </div>
