@@ -25,7 +25,6 @@ export default function MarketplaceWorkspace({userId}:{userId:string|null}){
  const[categories,setCategories]=useState<Category[]>([]);
  const[products,setProducts]=useState<Product[]>([]);
  const[sellers,setSellers]=useState<Record<string,Seller>>({});
- const[section,setSection]=useState<"company_supplies">("company_supplies");
  const[categoryId,setCategoryId]=useState("all");
  const[search,setSearch]=useState("");
  const[loading,setLoading]=useState(true);
@@ -94,7 +93,7 @@ export default function MarketplaceWorkspace({userId}:{userId:string|null}){
   if(!Number.isFinite(quantity)||quantity<Number(product.minimum_order_qty)){setError("مقدار درخواست قیمت نباید از حداقل سفارش محصول کمتر باشد.");return;}
   if(quoteMessage.trim().length<3){setError("برای درخواست قیمت، توضیح کوتاهی بنویسید.");return;}
   setCartBusy(true);setError("");setNotice("");
-  try{const {error}=await (supabase as any).rpc("create_marketplace_quote_request",{p_seller_id:product.seller_id,p_product_id:product.id,p_quantity:quantity,p_unit_label:product.unit_label,p_message:quoteMessage.trim()});if(error)throw error;setQuoteProductId(null);setQuoteMessage("");setQuoteQuantity("1");setNotice("درخواست استعلام قیمت ثبت شد؛ پاسخ فروشنده در بخش سبد و سفارش‌ها نمایش داده می‌شود.");}
+  try{const {error}=await (supabase as any).rpc("create_marketplace_quote_request",{p_seller_id:product.seller_id,p_product_id:product.id,p_quantity:quantity,p_unit_label:product.unit_label,p_message:quoteMessage.trim()});if(error)throw error;setQuoteProductId(null);setQuoteMessage("");setQuoteQuantity("1");setNotice("درخواست استعلام قیمت ثبت شد؛ پاسخ فروشنده در بخش سبد خرید نمایش داده می‌شود.");}
   catch(e){setError(e instanceof Error?e.message:"ثبت درخواست قیمت انجام نشد.");}
   finally{setCartBusy(false);}
  }
@@ -109,10 +108,10 @@ export default function MarketplaceWorkspace({userId}:{userId:string|null}){
    <div><span className="marketplace-eyebrow">بازار مطمئن کشاورزی</span><h1>بازارگاه SARINA</h1><p>محصولات و نهاده‌های شرکت‌های تأییدشده را متناسب با نیاز مزرعه بررسی کنید.</p></div>
    <button className="marketplace-refresh" type="button" onClick={()=>void load()} disabled={loading}><RefreshCw size={16}/>{loading?"در حال به‌روزرسانی":"به‌روزرسانی"}</button>
   </div>
-  <div className="marketplace-trust-note"><ShieldCheck size={18}/><span>فقط محصولات منتشرشده از فروشندگان تأییدشده نمایش داده می‌شوند. ثبت سفارش و درخواست قیمت ممکن است؛ پرداخت آنلاین هنوز فعال نیست.</span></div>
+  <div className="marketplace-trust-note"><ShieldCheck size={18}/><span>فقط محصولات منتشرشده از فروشندگان تأییدشده نمایش داده می‌شوند. افزودن به سبد و استعلام قیمت در دسترس است؛ ثبت سفارش و پرداخت در فاز بعدی فعال می‌شود.</span></div>
   {error&&<div className="marketplace-error" role="alert">{error}</div>}{notice&&<div className="marketplace-buyer-notice">{notice}</div>}
   <div className="marketplace-tabs" role="status"><span><Store size={18}/> فروشگاه شرکت‌ها و تأمین‌کنندگان تأییدشده</span></div>
-  <div className="marketplace-export-note"><BadgeCheck size={18}/><div><strong>بررسی سازگاری با بازار صادراتی</strong><p>سازگاری یک نهاده با محصول و کشور مقصد باید جداگانه و بر پایه مقررات رسمی ارزیابی شود. در این نسخه هنوز ارزیابی مقصد برای محصولات ثبت نشده است؛ بنابراین هیچ محصولی به‌طور خودکار «مناسب صادرات» تلقی نمی‌شود.</p></div></div>}
+  <div className="marketplace-export-note"><BadgeCheck size={18}/><div><strong>بررسی سازگاری با بازار صادراتی</strong><p>سازگاری یک نهاده با محصول و کشور مقصد باید جداگانه و بر پایه مقررات رسمی ارزیابی شود. در این نسخه هنوز ارزیابی مقصد برای محصولات ثبت نشده است؛ بنابراین هیچ محصولی به‌طور خودکار «مناسب صادرات» تلقی نمی‌شود.</p></div></div>
   <div className="marketplace-filters">
    <label className="marketplace-search"><Search size={17}/><input value={search} onChange={event=>setSearch(event.target.value)} placeholder="جست‌وجوی نام محصول، منطقه یا مبدأ..."/></label>
    <label className="marketplace-category"><span>دسته‌بندی</span><select value={categoryId} onChange={event=>setCategoryId(event.target.value)}><option value="all">همه دسته‌ها</option>{visibleCategories.map(item=><option key={item.id} value={item.id}>{item.name_fa}</option>)}</select></label>
