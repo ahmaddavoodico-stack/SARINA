@@ -1,7 +1,6 @@
 import {useEffect,useMemo,useState} from "react";
 import {BadgeCheck,Leaf,PackageSearch,RefreshCw,Search,ShieldCheck,ShoppingBag,ShoppingCart,Store} from "lucide-react";
 import {supabase} from "../lib/supabase";
-import FarmerStoreWorkspace from "./FarmerStoreWorkspace";
 import MarketplaceBuyerWorkspace from "./MarketplaceBuyerWorkspace";
 
 type Category={id:string;code:string;name_fa:string;name_en:string;market_section:string;sort_order:number};
@@ -22,11 +21,11 @@ function formatPrice(value:number|string|null,currency:string,unit:string){
 }
 
 export default function MarketplaceWorkspace({userId}:{userId:string|null}){
- const[view,setView]=useState<"catalog"|"buyer"|"my-store">("catalog");
+ const[view,setView]=useState<"catalog"|"buyer">("catalog");
  const[categories,setCategories]=useState<Category[]>([]);
  const[products,setProducts]=useState<Product[]>([]);
  const[sellers,setSellers]=useState<Record<string,Seller>>({});
- const[section,setSection]=useState<"farmer_products"|"company_supplies">("farmer_products");
+ const[section,setSection]=useState<"company_supplies">("company_supplies");
  const[categoryId,setCategoryId]=useState("all");
  const[search,setSearch]=useState("");
  const[loading,setLoading]=useState(true);
@@ -67,11 +66,10 @@ export default function MarketplaceWorkspace({userId}:{userId:string|null}){
   }finally{setLoading(false);}
  }
  useEffect(()=>{if(view==="catalog")void load();},[view]);
- const visibleCategories=useMemo(()=>categories.filter(item=>item.market_section===section),[categories,section]);
- const visibleProducts=useMemo(()=>products.filter(item=>item.market_section===section&&(categoryId==="all"||item.category_id===categoryId)&&[item.name,item.description,item.origin_country,item.origin_region].filter(Boolean).join(" ").toLocaleLowerCase().includes(search.trim().toLocaleLowerCase())),[products,section,categoryId,search,categories]);
+ const visibleCategories=useMemo(()=>categories.filter(item=>item.market_section==="company_supplies"),[categories]);
+ const visibleProducts=useMemo(()=>products.filter(item=>item.market_section==="company_supplies"&&(categoryId==="all"||item.category_id===categoryId)&&[item.name,item.description,item.origin_country,item.origin_region].filter(Boolean).join(" ").toLocaleLowerCase().includes(search.trim().toLocaleLowerCase())),[products,categoryId,search]);
  const categoryNames=useMemo(()=>Object.fromEntries(categories.map(item=>[item.id,item.name_fa])),[categories]);
 
- function changeSection(next:"farmer_products"|"company_supplies"){setSection(next);setCategoryId("all");setSearch("");}
  async function addToCart(product:Product){
   if(!supabase||!userId){setError("برای افزودن محصول به سبد، ابتدا وارد حساب شوید.");return;}
   const quantity=Math.max(1,Number(product.minimum_order_qty)||1);
@@ -104,20 +102,17 @@ export default function MarketplaceWorkspace({userId}:{userId:string|null}){
   <div className="marketplace-mode-tabs" role="tablist" aria-label="بخش‌های بازارگاه">
    <button type="button" role="tab" aria-selected={view==="catalog"} className={view==="catalog"?"active":""} onClick={()=>setView("catalog")}><ShoppingBag size={17}/>مشاهده بازارگاه</button>
    <button type="button" role="tab" aria-selected={view==="buyer"} className={view==="buyer"?"active":""} onClick={()=>setView("buyer")}><ShoppingCart size={17}/>سبد و سفارش‌ها</button>
-   <button type="button" role="tab" aria-selected={view==="my-store"} className={view==="my-store"?"active":""} onClick={()=>setView("my-store")}><Store size={17}/>محصولات من</button>
+   
   </div>
-  {view==="my-store"?<FarmerStoreWorkspace userId={userId||""} enabled={Boolean(userId)}/>:view==="buyer"?<MarketplaceBuyerWorkspace userId={userId||""}/>:<>
+  {view==="buyer"?<MarketplaceBuyerWorkspace userId={userId||""}/>:<>
   <div className="marketplace-heading">
-   <div><span className="marketplace-eyebrow">بازار مطمئن کشاورزی</span><h1>بازارگاه SARINA</h1><p>محصولات کشاورزان و نهاده‌های تأمین‌کنندگان را در یک فضای شفاف ببینید.</p></div>
+   <div><span className="marketplace-eyebrow">بازار مطمئن کشاورزی</span><h1>بازارگاه SARINA</h1><p>محصولات و نهاده‌های شرکت‌های تأییدشده را متناسب با نیاز مزرعه بررسی کنید.</p></div>
    <button className="marketplace-refresh" type="button" onClick={()=>void load()} disabled={loading}><RefreshCw size={16}/>{loading?"در حال به‌روزرسانی":"به‌روزرسانی"}</button>
   </div>
   <div className="marketplace-trust-note"><ShieldCheck size={18}/><span>فقط محصولات منتشرشده از فروشندگان تأییدشده نمایش داده می‌شوند. ثبت سفارش و درخواست قیمت ممکن است؛ پرداخت آنلاین هنوز فعال نیست.</span></div>
   {error&&<div className="marketplace-error" role="alert">{error}</div>}{notice&&<div className="marketplace-buyer-notice">{notice}</div>}
-  <div className="marketplace-tabs" role="tablist" aria-label="بخش‌های بازارگاه">
-   <button type="button" role="tab" aria-selected={section==="farmer_products"} className={section==="farmer_products"?"active":""} onClick={()=>changeSection("farmer_products")}><Leaf size={18}/>محصولات کشاورزان</button>
-   <button type="button" role="tab" aria-selected={section==="company_supplies"} className={section==="company_supplies"?"active":""} onClick={()=>changeSection("company_supplies")}><Store size={18}/>فروشگاه نهاده‌ها و تجهیزات</button>
-  </div>
-  {section==="company_supplies"&&<div className="marketplace-export-note"><BadgeCheck size={18}/><div><strong>بررسی سازگاری با بازار صادراتی</strong><p>سازگاری یک نهاده با محصول و کشور مقصد باید جداگانه و بر پایه مقررات رسمی ارزیابی شود. در این نسخه هنوز ارزیابی مقصد برای محصولات ثبت نشده است؛ بنابراین هیچ محصولی به‌طور خودکار «مناسب صادرات» تلقی نمی‌شود.</p></div></div>}
+  <div className="marketplace-tabs" role="status"><span><Store size={18}/> فروشگاه شرکت‌ها و تأمین‌کنندگان تأییدشده</span></div>
+  <div className="marketplace-export-note"><BadgeCheck size={18}/><div><strong>بررسی سازگاری با بازار صادراتی</strong><p>سازگاری یک نهاده با محصول و کشور مقصد باید جداگانه و بر پایه مقررات رسمی ارزیابی شود. در این نسخه هنوز ارزیابی مقصد برای محصولات ثبت نشده است؛ بنابراین هیچ محصولی به‌طور خودکار «مناسب صادرات» تلقی نمی‌شود.</p></div></div>}
   <div className="marketplace-filters">
    <label className="marketplace-search"><Search size={17}/><input value={search} onChange={event=>setSearch(event.target.value)} placeholder="جست‌وجوی نام محصول، منطقه یا مبدأ..."/></label>
    <label className="marketplace-category"><span>دسته‌بندی</span><select value={categoryId} onChange={event=>setCategoryId(event.target.value)}><option value="all">همه دسته‌ها</option>{visibleCategories.map(item=><option key={item.id} value={item.id}>{item.name_fa}</option>)}</select></label>
