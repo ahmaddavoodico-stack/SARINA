@@ -96,24 +96,5 @@ export default function ExpertCaseOperationsWorkspace({profileId,verified}:Props
    </div>}
    <div className="expert-case-assistant-actions"><small>{a?.completeness_status==="missing_information"?"پرونده دارای اطلاعات ناقص است":a?.completeness_status==="appears_complete"?"اطلاعات اولیه ثبت شده؛ کامل بودن تخصصی تأیید نشده است":"کنترل کامل بودن هنوز انجام نشده"}</small><button className="expert-link" disabled={preparingCase===c.id||busy} onClick={()=>void prepareCase(c)}>{preparingCase===c.id?"در حال آماده‌سازی...":"تهیه پیش‌نویس هوشمند"}</button><button className="expert-primary" disabled={busy} onClick={()=>void saveCase(c)}><ClipboardCheck size={15}/> ثبت بررسی اولیه</button></div>\n   <ExpertRecommendationComposer requestId={c.id} farmId={c.farm_id} profileId={profileId}/>
   </article>;})}
-  <div className="expert-section-title expert-operations-subtitle"><span>مدیریت حضور و جانشینی</span><h2>حضور، مرخصی و جایگزینی متخصص</h2><p>در زمان مرخصی، پرونده‌ها خودکار و پنهانی منتقل نمی‌شوند؛ ابتدا رضایت کشاورز و سپس پذیرش متخصص جایگزین لازم است.</p></div>
-  <form className="expert-panel expert-form-grid" onSubmit={saveAvailability}>
-   <label>وضعیت حضور<select value={availability.availability_status} onChange={e=>setAvailability({...availability,availability_status:e.target.value})}><option value="available">آماده دریافت پرونده</option><option value="busy">مشغول؛ ظرفیت محدود</option><option value="away">غیرقابل‌دسترس / مرخصی</option></select></label>
-   <label>حداکثر پرونده فعال<input type="number" min="1" max="100" value={availability.max_open_cases} onChange={e=>setAvailability({...availability,max_open_cases:Number(e.target.value)})}/></label>
-   <label>شروع مرخصی<input type="datetime-local" value={vacationStart} onChange={e=>setVacationStart(e.target.value)}/></label>
-   <label>پایان مرخصی<input type="datetime-local" value={vacationEnd} onChange={e=>setVacationEnd(e.target.value)}/></label>
-   <label>متخصص جایگزین پیشنهادی<select value={availability.substitute_expert_profile_id||""} onChange={e=>setAvailability({...availability,substitute_expert_profile_id:e.target.value||null})}><option value="">بدون جایگزین پیشنهادی</option>{experts.map(x=><option key={x.id} value={x.id}>{x.public_name}</option>)}</select></label>
-   <label>پیام وضعیت برای کشاورزان<input value={availability.status_note||""} onChange={e=>setAvailability({...availability,status_note:e.target.value})} placeholder="مثلاً از ۲۰ تا ۲۵ آبان در مرخصی هستم"/></label>
-   <label className="expert-wide expert-check-row"><input type="checkbox" checked={availability.pause_new_cases} onChange={e=>setAvailability({...availability,pause_new_cases:e.target.checked})}/> توقف ارجاع پرونده‌های جدید در این بازه</label>
-   <div className="expert-wide"><button className="expert-primary" disabled={busy}><CalendarClock size={15}/> ذخیره برنامه حضور</button></div>
-  </form>
-  <div className="expert-section-title expert-operations-subtitle"><span>انتقال با رضایت کشاورز</span><h2>درخواست جایگزینی برای پرونده‌های باز</h2><p>متخصص جدید فقط پس از تأیید کشاورز و پذیرش ارجاع، به پرونده دسترسی پیدا می‌کند. در صورت رد، پرونده نزد متخصص فعلی می‌ماند.</p></div>
-  <form className="expert-panel expert-form-grid" onSubmit={requestHandover}>
-   <label>پرونده<select required value={selectedCase} onChange={e=>setSelectedCase(e.target.value)}><option value="">انتخاب پرونده</option>{cases.map(c=><option key={c.id} value={c.id}>{c.subject}</option>)}</select></label>
-   <label>متخصص جایگزین<select required value={replacement} onChange={e=>setReplacement(e.target.value)}><option value="">انتخاب متخصص تأییدشده</option>{experts.map(x=><option key={x.id} value={x.id}>{x.public_name}</option>)}</select></label>
-   <label className="expert-wide">دلیل درخواست<input value={handoverReason} onChange={e=>setHandoverReason(e.target.value)} maxLength={500}/></label>
-   <div className="expert-wide"><button className="expert-primary" disabled={busy||!cases.length}><Users size={15}/> ارسال برای تأیید کشاورز</button></div>
-  </form>
-  <p className="expert-muted"><ShieldCheck size={15}/> انتقال فقط بین متخصصان تأییدشده انجام می‌شود. سوابق درخواست، رضایت کشاورز و پذیرش متخصص جدید برای ممیزی حفظ می‌شود.</p>
  </section>;
 }
