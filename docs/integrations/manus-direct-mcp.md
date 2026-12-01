@@ -110,7 +110,7 @@ The admin-only `sarina-agent-operations` Edge Function supplies the existing SCI
 - At verification time the runtime registry contained no heartbeat rows and the Manus draft store contained no reports. No agent is therefore labelled ready, and the first mission remains linked but awaiting a saved report.
 
 
-## Farmer-consented produce analysis (MCP v4)
+## Farmer-consented produce analysis (MCP gateway version 5)
 
 - `get_shared_produce_offer_brief` reads one minimized offer snapshot only while a matching `marketplace_manus_offer_briefs` row remains in `shared` state.
 - The snapshot is created only after the farmer explicitly opts in from the offer workspace. It excludes farm/user identifiers, private contact information and conversation history; farm or producer names are included only when the farmer selected that disclosure level.
