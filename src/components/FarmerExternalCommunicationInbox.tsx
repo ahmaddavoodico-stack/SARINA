@@ -48,6 +48,7 @@ export default function FarmerExternalCommunicationInbox({userId,channel,onBack}
     items.push(...sellerQuotes.filter((x:any)=>x.buyer_user_id!==userId).map((x:any)=>({...x,channel:"sellers",kind:"quote",direction:"incoming"})));
    }
    if(channel==="all"||channel==="buyers"){
+    items.push(...sellerQuotes.filter((x:any)=>x.buyer_user_id!==userId).map((x:any)=>({...x,channel:"buyers",kind:"quote",direction:"incoming"})));
     items.push(...leads.map((x:any)=>({...x,channel:"buyers",kind:"lead"})));
     items.push(...sellerConversations.map((x:any)=>({...x,channel:"buyers",kind:"produce_conversation",direction:"farmer"})));
     items.push(...(buyerConversations.data||[]).map((x:any)=>({...x,channel:"buyers",kind:"produce_conversation",direction:sellerIds.includes(x.seller_id)?"farmer":"buyer"})));
@@ -70,7 +71,7 @@ export default function FarmerExternalCommunicationInbox({userId,channel,onBack}
  };
  useEffect(()=>{
   const client=supabase;if(!active||!client)return;
-  const shouldWatch=active.kind==="produce_conversation"||(active.kind==="quote"&&(active.channel||channel)==="sellers");
+  const shouldWatch=active.kind==="produce_conversation"||(active.kind==="quote"&&["sellers","buyers"].includes(active.channel||channel));
   if(!shouldWatch)return;
   const conversationId=active.kind==="produce_conversation"?active.id:null;
   let alive=true;let realtime:any=null;
