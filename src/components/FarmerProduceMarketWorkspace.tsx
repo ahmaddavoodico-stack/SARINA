@@ -136,7 +136,7 @@ export default function FarmerProduceMarketWorkspace({userId}:{userId:string}){
   const cycle=cycleById[offer.crop_cycle_id];if(!cycle||!(cycle.status==="active"||cycle.status==="planned")){setError("این دوره کشت تکمیل یا غیرفعال شده است؛ انتشار تازه برای آن مجاز نیست.");return;}
   if(!seller||seller.verification_status!=="verified"||!offer.farmer_approved_at)return;
   setBusy(true);setError("");setNotice("");
-  try{const now=new Date().toISOString();const p=await db.from("marketplace_products").update({status:"published",published_at:now}).eq("id",offer.product_id).eq("seller_id",seller.id);if(p.error)throw p.error;const o=await db.from("marketplace_produce_offers").update({offer_status:"published",updated_at:now}).eq("id",offer.id);if(o.error)throw o.error;setNotice("پیشنهاد محصول منتشر شد و برای تطبیق با تقاضای خریداران آماده است.");await load();}
+  try{const now=new Date().toISOString();const p=await db.from("marketplace_products").update({status:"published",published_at:now}).eq("id",offer.product_id).eq("seller_id",seller.id);if(p.error)throw p.error;const o=await db.from("marketplace_produce_offers").update({offer_status:"published",updated_at:now}).eq("id",offer.id);if(o.error){await db.from("marketplace_products").update({status:"draft",published_at:null}).eq("id",offer.product_id).eq("seller_id",seller.id);throw o.error;}setNotice("پیشنهاد محصول منتشر شد و برای تطبیق با تقاضای خریداران آماده است.");await load();}
   catch(e){setError(e instanceof Error?e.message:"انتشار محصول انجام نشد.");}finally{setBusy(false);}
  }
  async function setOfferStatus(offer:Offer,status:"paused"|"closed"){
