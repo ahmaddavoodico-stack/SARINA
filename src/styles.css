@@ -2186,3 +2186,54 @@ button.green-credit-ribbon:active{background:#eaf4e7}
 .specialist-green-credit-track{display:block;flex:1 1 auto;min-width:24px;height:4px;overflow:hidden;background:transparent}
 .specialist-green-credit-fill{display:block;height:4px;max-width:100%;border-radius:999px;background:#20a464;transition:width .45s ease}
 @media(prefers-reduced-motion:reduce){.specialist-green-credit-fill{transition:none}}
+
+
+/* Farm-scoped specialist achievements: paired with the productivity chart. */
+.specialist-achievements{min-width:0;display:grid;align-content:start;gap:12px;padding:16px;border:1px solid #dfe9df;border-radius:16px;background:linear-gradient(155deg,#fbfefb 0%,#f4f9f3 100%);color:#294b36}
+.specialist-achievements-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.specialist-achievements-head h3{margin:4px 0 5px;font-size:16px;color:#234b32}
+.specialist-achievements-head p{margin:0;color:#718078;font-size:12px;line-height:1.8}
+.specialist-achievement-mark{display:grid;place-items:center;flex:0 0 42px;height:42px;border-radius:13px;background:#e4f1e4;color:#398052}
+.specialist-achievement-trend{display:grid;gap:7px;padding:12px;border-radius:12px;background:#eaf5e9;border:1px solid #d8e9d8}
+.specialist-achievement-trend>div{display:grid;gap:3px}
+.specialist-achievement-trend small,.specialist-achievement-trend span{font-size:11px;color:#58715d}
+.specialist-achievement-trend strong{font-size:24px;color:#267347;direction:ltr;text-align:right}
+.specialist-achievement-trend p,.specialist-achievement-hint{margin:0;color:#66786a;font-size:11px;line-height:1.8}
+.specialist-achievement-hint{display:flex;align-items:flex-start;gap:8px;padding:11px;border:1px dashed #cbdccc;border-radius:11px;background:#fff}
+.specialist-achievement-hint svg{flex:0 0 auto;color:#4b8158}
+.specialist-achievement-actions{display:flex;flex-wrap:wrap;gap:8px}
+.specialist-achievement-actions button,.specialist-achievement-form>button,.specialist-achievement-ip>button,.specialist-achievement-report>button{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:38px;padding:8px 12px;border:1px solid #367a4e;border-radius:10px;background:#347b4e;color:#fff;font:inherit;font-size:12px;font-weight:700;cursor:pointer}
+.specialist-achievement-actions button.secondary,.specialist-achievement-report>button.secondary{background:#fff;color:#34724a;border-color:#cfe0d0}
+.specialist-achievements button:disabled{opacity:.5;cursor:not-allowed}
+.specialist-achievement-form,.specialist-achievement-ip,.specialist-achievement-report{display:grid;gap:10px;padding:12px;border:1px solid #e1eae0;border-radius:12px;background:#fff}
+.specialist-achievement-form label,.specialist-achievement-ip label,.specialist-achievement-report label{display:grid;gap:5px;color:#536b58;font-size:12px;font-weight:650}
+.specialist-achievement-form input,.specialist-achievement-form textarea,.specialist-achievement-form select,.specialist-achievement-ip input,.specialist-achievement-ip textarea,.specialist-achievement-ip select,.specialist-achievement-report input,.specialist-achievement-report textarea,.specialist-achievement-report select{box-sizing:border-box;width:100%;min-width:0;padding:9px 10px;border:1px solid #dce6dc;border-radius:9px;background:#fbfdfb;color:#294b36;font:inherit;font-size:12px;line-height:1.7}
+.specialist-achievement-form textarea,.specialist-achievement-report textarea,.specialist-achievement-ip textarea{resize:vertical}
+.specialist-achievement-subhead{display:flex;align-items:center;justify-content:space-between;gap:8px;color:#315d42;font-size:13px}
+.specialist-achievement-subhead button{display:grid;place-items:center;width:30px;height:30px;border:1px solid #dce7dc;border-radius:8px;background:#fff;color:#4b7653}
+.specialist-achievement-records{display:grid;gap:8px}
+.specialist-achievement-records>article,.specialist-achievement-report>article{display:flex;align-items:flex-start;justify-content:space-between;gap:9px;padding:10px;border:1px solid #e6ede5;border-radius:10px;background:#fff}
+.specialist-achievement-records>article>div{display:grid;gap:5px;min-width:0}
+.specialist-achievement-records>article b,.specialist-achievement-report>article b{font-size:12px;color:#31563d}
+.specialist-achievement-records>article p{margin:0;color:#6b7b6e;font-size:11px;line-height:1.7}
+.specialist-achievement-records>article small,.specialist-achievement-report>article small,.specialist-achievement-ip>small{font-size:10px;color:#7a887c}
+.specialist-achievement-records>article>button{display:inline-flex;align-items:center;gap:5px;flex:0 0 auto;padding:7px 9px;border:1px solid #d1e4d3;border-radius:8px;background:#eff8ef;color:#327349;font:inherit;font-size:10px;font-weight:700}
+.specialist-achievement-records .innovation,.specialist-achievement-records .outcome{width:max-content;padding:3px 7px;border-radius:20px;background:#edf6ed;color:#3b784c;font-size:10px}
+.specialist-achievement-records .innovation{background:#f2effa;color:#68549a}
+.specialist-achievement-ip>summary,.specialist-achievement-report>summary{display:flex;align-items:center;gap:8px;color:#315d42;font-size:12px;font-weight:750;cursor:pointer;list-style:none}
+.specialist-achievement-ip>summary::-webkit-details-marker,.specialist-achievement-report>summary::-webkit-details-marker{display:none}
+.specialist-achievement-ip[open]>summary,.specialist-achievement-report[open]>summary{padding-bottom:8px;border-bottom:1px solid #e8eee8}
+.specialist-achievement-consent{display:flex!important;grid-template-columns:18px minmax(0,1fr);align-items:flex-start;gap:8px!important;line-height:1.8}
+.specialist-achievement-consent input{width:16px!important;min-width:16px!important;margin-top:3px}
+.specialist-achievement-footnote{margin:0;color:#7a6b45;font-size:10px;line-height:1.8}
+.specialist-achievement-awards{display:grid;gap:8px;padding-top:10px;border-top:1px solid #e2ebe1}
+.specialist-achievement-awards>b{display:flex;align-items:center;gap:7px;color:#315d42;font-size:12px}
+.specialist-achievement-awards>article{display:flex;align-items:flex-start;gap:8px;padding:8px;border-radius:9px;background:#fff}
+.specialist-achievement-awards>article svg{color:#3f8755;flex:0 0 auto}
+.specialist-achievement-awards>article div{display:grid;gap:3px}
+.specialist-achievement-awards strong{font-size:12px}
+.specialist-achievement-awards small,.specialist-achievement-awards p{margin:0;color:#738176;font-size:10px;line-height:1.7}
+.specialist-achievement-error,.specialist-achievement-notice{margin:0;padding:9px 10px;border-radius:9px;font-size:11px;line-height:1.8}
+.specialist-achievement-error{background:#fff0ee;color:#a23c34}
+.specialist-achievement-notice{background:#eef7ed;color:#326c42}
+@media(max-width:760px){.specialist-achievements{padding:12px}.specialist-achievement-records>article{flex-direction:column}.specialist-achievement-records>article>button{align-self:flex-start}}
