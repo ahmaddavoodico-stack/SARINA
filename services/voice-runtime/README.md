@@ -12,6 +12,14 @@ This service provides multilingual Persian and Arabic speech-to-text, plus Persi
 - Authentication: validates the caller's existing Supabase access token against SARINA's own Supabase Auth endpoint. This is identity validation, not an AI inference provider.
 - Audio processing: runs locally in this container. Audio is held in a temporary file during transcription and removed afterward; this service does not persist recordings.
 
+## Persian pronunciation overrides
+
+Persian synthesis applies a small, local pronunciation override lexicon immediately before the existing Parisa G2P frontend. The implementation is in `app/pronunciation.py`, and editable entries are in `app/pronunciation_overrides.json`.
+
+Each entry has a written form, a spoken Persian form, an enabled flag, and optional category/note metadata. The spoken form is Persian text (vowel marks may be used after listening review), not IPA; the existing G2P and Parisa synthesis models remain unchanged. Matching is exact and word-bounded, longest phrases are considered first, and replacements run in one pass. Arabic/Persian Yeh and Kaf variants are normalized.
+
+The initial entries only normalize common colloquial spellings and spacing (for example, variants of «می‌خوام»، «می‌تونم» and «می‌شه»). They are not yet claims of improved audio quality. New pronunciation-specific entries must be checked by a native Persian speaker and compared in generated audio before being enabled. The lexicon is authored within SARINA and does not bundle the GPL-licensed KaamelDict dataset. This keeps the current code path compatible with the existing commercial product while licensing is reviewed separately.
+
 The Parisa Persian female model is CC BY 4.0 and requires the attribution above. Its Persian G2P frontend is MIT-licensed. Review the [tiny-ava model card](https://huggingface.co/mehdi-hf/tiny-ava) and [Arabic Piper model card](https://huggingface.co/rhasspy/piper-voices/blob/main/ar/ar_JO/kareem/medium/MODEL_CARD) before redistribution.
 
 ## First-time setup
