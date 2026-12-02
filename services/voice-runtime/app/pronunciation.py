@@ -38,10 +38,10 @@ def _load_entries() -> tuple[dict[str, str], ...]:
 
 
 def apply_pronunciation_overrides(text: str, entries: tuple[dict[str, str], ...] | None = None) -> str:
-    """Apply exact, word-bounded local overrides before Piper's own phonemizer.
+    """Apply exact, word-bounded overrides before the Persian G2P frontend.
 
     The spoken value is replacement Persian text (optionally with vowel marks), not IPA.
-    Piper remains responsible for final grapheme-to-phoneme conversion.
+    The existing Parisa G2P and synthesis models remain responsible for phonemization/audio.
     """
     normalized = normalize_persian_text(text)
     selected = entries if entries is not None else _load_entries()
@@ -59,8 +59,9 @@ def apply_pronunciation_overrides(text: str, entries: tuple[dict[str, str], ...]
         return normalized
 
     # One combined pass prevents a replacement from being re-processed by another entry.
-    alternatives = "|".join(re.escape(item["written"]) for item in sorted(valid, key=lambda item: len(item["written"]), reverse=True))
-    replacements = {item["written"]: item["spoken"] for item in valid}
-    pattern = re.compile(r"(?<!\\w)(?:" + alternatives + r")(?!\\w)")
+    ordered = sorted(valid, key=lambda item: len(item["written"]), reverse=True)
+    alternatives = "|".join(re.escape(item["written"]) for item in ordered)
+    replacements = {item["written"]: item["spoken"] for item in ordered}
+    pattern = re.compile(r"(?<!\w)(?:" + alternatives + r")(?!\w)")
 
     return pattern.sub(lambda match: replacements[match.group(0)], normalized)
