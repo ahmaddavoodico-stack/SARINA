@@ -294,7 +294,7 @@ def _transcribe_file(path: str, language_hint: str | None = None, region: str | 
         path,
         language=language_hint,
         multilingual=True,
-        hotwords=get_persian_asr_hotwords(region) if language_hint == "fa" else None,
+        hotwords=get_persian_asr_hotwords(region) if language_hint == "fa" or region else None,
         beam_size=3,
         # Avoid runtime downloads of optional VAD assets; audio length is
         # bounded before inference and the vendored engine runs fully locally.
