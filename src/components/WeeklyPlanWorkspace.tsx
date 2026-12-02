@@ -56,10 +56,10 @@ export default function WeeklyPlanWorkspace({session}:{session:Session}){
    if(planResult.error)throw planResult.error;
    const planRows=(planResult.data??[]) as Plan[];setPlans(planRows);setPlanId(old=>planRows.some(x=>x.id===old)?old:planRows[0]?.id??"");
    if(planRows.length){
-    const{data:actionRows,error:actionError}=await db.from("farm_improvement_actions").select("id,plan_id,title,status,due_date").in("plan_id",planRows.map(x=>x.id)).gte("due_date",startKey).lte("due_date",endKey).order("due_date",{ascending:true});
+    const{data:actionRows,error:actionError}=await db.from("farm_improvement_actions").select("id,plan_id,title,status,due_date").in("plan_id",planRows.map(x=>x.id)).or("due_date.is.null,due_date.lte."+endKey).order("due_date",{ascending:true});
     if(actionError)throw actionError;setActions((actionRows??[]) as Task[]);
    }else setActions([]);
-   const{data:rd,error:re}=await db.from("expert_recommendation_actions").select("id,request_id,title,instructions,priority,starts_on,due_on,status,expert_profile_id,farmer_note").eq("farm_id",nextFarm).in("status",["approved","in_progress","completed","needs_review"]).lte("starts_on",endKey).or("due_on.is.null,due_on.gte."+startKey).order("due_on",{ascending:true}).limit(150);
+   const{data:rd,error:re}=await db.from("expert_recommendation_actions").select("id,request_id,title,instructions,priority,starts_on,due_on,status,expert_profile_id,farmer_note").eq("farm_id",nextFarm).in("status",["approved","in_progress","completed","needs_review"]).lte("starts_on",endKey).order("due_on",{ascending:true}).limit(150);
    if(re)throw re;
    const recs=(rd??[]) as Recommendation[];setRecommendations(recs);
    setNoteDrafts(old=>{const next={...old};recs.forEach(x=>{if(next[x.id]===undefined)next[x.id]=x.farmer_note||"";});return next;});
@@ -113,6 +113,9 @@ export default function WeeklyPlanWorkspace({session}:{session:Session}){
   finally{setSaving(false);}
  }
  const tasks=actions.filter(x=>x.due_date&&x.due_date>=weekStartKey&&x.due_date<=weekEndKey);
+ const overdueTasks=actions.filter(x=>x.status!=="completed"&&x.due_date&&x.due_date<weekStartKey);
+ const unscheduledTasks=actions.filter(x=>x.status!=="completed"&&!x.due_date);
+ const overdueRecommendations=recommendations.filter(x=>x.status!=="completed"&&x.due_on&&x.due_on<weekStartKey);
  const recommendationDay=(item:Recommendation)=>{
   if(item.due_on&&item.due_on>=weekStartKey&&item.due_on<=weekEndKey)return item.due_on;
   if(item.starts_on>=weekStartKey&&item.starts_on<=weekEndKey)return item.starts_on;
@@ -139,6 +142,15 @@ export default function WeeklyPlanWorkspace({session}:{session:Session}){
     <button type="button" onClick={()=>changeWeek(1)} aria-label="هفته بعد"><ChevronLeft size={19}/></button>
    </div>
    {activeTab==="current"?<>
+    {(overdueTasks.length>0||overdueRecommendations.length>0||unscheduledTasks.length>0)&&<section className="weekly-overdue-actions">
+     <h2>اقدامات باز و عقب‌افتاده</h2>
+     {overdueRecommendations.map(item=><article className="weekly-task weekly-expert-task" key={"overdue-rec-"+item.id}>
+      <span className="weekly-task-origin"><ShieldCheck size={13}/> متخصص</span><span className="weekly-task-copy"><b>{item.title}</b><small>موعد گذشته · {item.due_on?faDate(item.due_on):"بدون موعد"}</small><p>{item.instructions}</p></span>
+      <div className="weekly-task-actions">{item.status==="approved"&&<button type="button" disabled={saving} onClick={()=>void updateRecommendation(item,"in_progress")}>شروع</button>}<button type="button" disabled={saving} onClick={()=>void updateRecommendation(item,"completed")}>انجام شد</button></div>
+     </article>)}
+     {overdueTasks.map(item=><article className="weekly-task" key={"overdue-task-"+item.id}><span className="weekly-task-copy"><b>{item.title}</b><small>کار عقب‌افتاده · موعد {item.due_date?faDate(item.due_date):"ثبت نشده"}</small></span><button type="button" disabled={saving} onClick={()=>void completeTask(item.id)}>انجام شد</button></article>)}
+     {unscheduledTasks.map(item=><article className="weekly-task" key={"unscheduled-task-"+item.id}><span className="weekly-task-copy"><b>{item.title}</b><small>کار بدون موعد · {plans.find(p=>p.id===item.plan_id)?.title||"برنامه مزرعه"}</small></span><button type="button" disabled={saving} onClick={()=>void completeTask(item.id)}>انجام شد</button></article>)}
+    </section>}
     <div className="weekly-days">{weekDays.map((day,index)=>{const k=dateKey(day),dayTasks=tasks.filter(x=>x.due_date===k),dayRecommendations=recommendations.filter(x=>recommendationDay(x)===k);return <article className={"weekly-day "+(k===dateKey(new Date())?"is-today":"")} key={k}>
      <header><strong>{dayNames[index]}</strong><span>{faDate(k)}</span></header>
      {dayTasks.length===0&&dayRecommendations.length===0?<p className="weekly-empty">کاری ثبت نشده</p>:<>
