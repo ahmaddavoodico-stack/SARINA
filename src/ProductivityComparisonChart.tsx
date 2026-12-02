@@ -79,7 +79,7 @@ export function ProductivityMapIndicator({farmId}:{farmId:string}){
  if(!values.length)return null;
  const average=values.reduce((sum,x)=>sum+Number(x.delta),0)/values.length;
  const positive=average>=0;
- return <div style={{display:"flex",alignItems:"center",gap:7,padding:"7px 11px",borderRadius:999,background:positive?"#e8f5ec":"#fff0ef",color:positive?"#23834b":"#c43e3e",fontWeight:800,fontSize:14,width:"fit-content",margin:"0 0 10px auto"}} aria-label={"تغییر بهره‌وری "+(positive?"مثبت ":"منفی ")+fa(Math.abs(average))+" درصد"}>
-  {positive?<TrendingUp size={18}/>:<TrendingDown size={18}/>}<span>{positive?"+":"−"}{fa(Math.abs(average))}٪</span><span style={{fontSize:11,fontWeight:600}}>بهره‌وری</span>
+ return <div className="myfarm-productivity-indicator" style={{position:"absolute",zIndex:6,left:12,bottom:12,pointerEvents:"none",color:positive?"#16813f":"#c52f2f",fontWeight:900,fontSize:"clamp(17px, 3.5vw, 24px)",lineHeight:1.15,padding:"2px 5px",background:"rgba(255,255,255,.28)",textShadow:"0 1px 4px rgba(255,255,255,.9), 0 1px 8px rgba(0,0,0,.18)"}} aria-label={"بهره‌وری "+(positive?"مثبت ":"منفی ")+fa(Math.abs(average))+" درصد"}>
+  {positive?"+":"−"}{fa(Math.abs(average))}٪
  </div>;
 }
