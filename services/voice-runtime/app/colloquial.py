@@ -36,7 +36,7 @@ _SAFE_SPOKEN_FORMS = (
     ("می شه", "می‌شه"),
 )
 _SAFE_SPOKEN_PATTERN = re.compile(
-    r"(?<![\\w])(" + "|".join(re.escape(source) for source, _ in _SAFE_SPOKEN_FORMS) + r")(?![\\w])"
+    r"(?<![\w])(" + "|".join(re.escape(source) for source, _ in _SAFE_SPOKEN_FORMS) + r")(?![\w])"
 )
 _SAFE_SPOKEN_MAP = dict(_SAFE_SPOKEN_FORMS)
 
@@ -45,8 +45,8 @@ def normalize_persian_asr_transcript(text: str) -> str:
     """Apply conservative orthographic cleanup without guessing the speaker's meaning."""
     value = unicodedata.normalize("NFC", text).translate(_PERSIAN_CHAR_MAP)
     value = value.replace("\u0640", "").replace("\u200e", "").replace("\u200f", "")
-    value = re.sub(r"[ \\t]+", " ", value)
-    value = re.sub(r"\\s+([،؛؟,.!?])", r"\\1", value)
+    value = re.sub(r"[ \t]+", " ", value)
+    value = re.sub(r"\s+([،؛؟,.!?])", r"\1", value)
     value = _SAFE_SPOKEN_PATTERN.sub(lambda match: _SAFE_SPOKEN_MAP[match.group(0)], value)
     return value.strip()
 
