@@ -12,7 +12,7 @@ def test_overrides_respect_word_boundaries():
 
 
 def test_arabic_persian_character_variants_are_normalized():
-    assert normalize_persian_text("كيك ي") == "کیی"
+    assert normalize_persian_text("كيك ي") == "کیک ی"
 
 
 def test_custom_override_can_include_vowel_marks():
