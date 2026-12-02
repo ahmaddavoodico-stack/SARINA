@@ -74,7 +74,6 @@ export default function FarmerExpertWorkspace({sarinaUserId,compact=false,onRequ
   setBusy(true);
   let createdRequestId:string|null=null;
   let assignmentCreated=false;
-  let consultationCreated=false;
   try{
    const {data:req,error}=await db.from("expert_requests").insert({
     requester_user_id:sarinaUserId,farm_id:farmId,assigned_expert_profile_id:selected,
@@ -93,7 +92,6 @@ export default function FarmerExpertWorkspace({sarinaUserId,compact=false,onRequ
    assignmentCreated=true;
    const {error:consultationError}=await db.from("expert_consultations").insert({request_id:req.id,consultation_mode:"in_app_message",status:"scheduled"});
    if(consultationError)throw consultationError;
-   consultationCreated=true;
    await refresh();
    const successMessage=`درخواست مطالعه مزرعه با موفقیت ثبت و برای «${selectedExpert.public_name}» ارسال شد. وضعیت: در انتظار تصمیم متخصص. کد پیگیری: ${req.id.slice(0,8)}`;
    setNotice(successMessage);setSubmitFeedback(successMessage);
