@@ -80,11 +80,33 @@ export default function SarinaCompanion({isAdmin=false,role="farmer",userId,unre
  const showNotice=false;
  const[busy,setBusy]=useState(false);
  const[status,setStatus]=useState("");
+ const[unreadMarketCount,setUnreadMarketCount]=useState(0);
  const[farmRegion,setFarmRegion]=useState<string|undefined>(undefined);
  const messagesRef=useRef<ChatMessage[]>([]);
  const pendingVoiceIdRef=useRef<number|null>(null);
 
  function commitMessages(next:ChatMessage[]){messagesRef.current=next;setMessages(next);}
+ async function refreshMarketMessages(markAsRead=false){
+  if(!supabase||!userId)return;
+  try{
+   const{data:rows,error}=await (supabase as any).from("sarina_companion_notifications")
+    .select("id,title,message_text,created_at,read_at")
+    .eq("recipient_user_id",userId).eq("notification_type","market_research_result")
+    .order("created_at",{ascending:true}).limit(30);
+   if(error)throw error;
+   const notifications=(rows??[]) as {id:string;title:string;message_text:string;created_at:string;read_at:string|null}[];
+   const pending=notifications.filter(item=>!item.read_at);
+   setUnreadMarketCount(pending.length);
+   const marketMessages:ChatMessage[]=notifications.map(item=>({id:"market:"+item.id,role:"sarina",text:item.title+"\\n\\n"+item.message_text,created_at:item.created_at}));
+   const existing=messagesRef.current.filter(item=>typeof item.id!=="string"||!item.id.startsWith("market:"));
+   const merged=[...existing,...marketMessages].sort((a,b)=>new Date(a.created_at||0).getTime()-new Date(b.created_at||0).getTime()).slice(-40);
+   commitMessages(merged);
+   if(markAsRead&&pending.length){
+    await (supabase as any).from("sarina_companion_notifications").update({read_at:new Date().toISOString()}).in("id",pending.map(item=>item.id));
+    setUnreadMarketCount(0);
+   }
+  }catch{/* Chat history remains available if the notification service is temporarily unavailable. */}
+ }
  useEffect(()=>{
   let active=true;
   async function restoreHistory(){
@@ -112,6 +134,12 @@ export default function SarinaCompanion({isAdmin=false,role="farmer",userId,unre
  },[]);
 
  useEffect(()=>()=>{for(const message of messagesRef.current){if(message.audioUrl)URL.revokeObjectURL(message.audioUrl);}},[]);
+ useEffect(()=>{
+  if(!historyLoaded||!userId)return;
+  void refreshMarketMessages(open);
+  const timer=window.setInterval(()=>void refreshMarketMessages(false),30000);
+  return()=>window.clearInterval(timer);
+ },[historyLoaded,open,userId]);
  function closePanel(){document.querySelectorAll<HTMLAudioElement>(".sarina-chat-panel audio").forEach(audio=>audio.pause());setOpen(false);}
  function toggleOpen(){
   if(!open&&welcomePending){setWelcomeVisible(true);setWelcomePending(false);try{localStorage.setItem(welcomeSeenKey,"done");}catch{/* Account metadata remains the durable source. */}if(supabase&&userId)void supabase.auth.updateUser({data:{sarina_welcome_seen_v2:true}});}
@@ -233,7 +261,7 @@ export default function SarinaCompanion({isAdmin=false,role="farmer",userId,unre
   <div className="sarina-launcher-wrap">
    <button type="button" className="sarina-launcher-copy" onClick={toggleOpen} aria-expanded={open}><span className="sarina-launcher-title">Add to Chat</span><span className="sarina-launcher-subtitle">{isAdmin?"دستیار مدیر":"ارتباط و راهنمایی"}</span></button>
    <button type="button" className={"sarina-launcher-avatar"+(open?" is-open":"")} onClick={toggleOpen} aria-label={open?"بستن مرکز ارتباط":"بازکردن مرکز ارتباط SARINA"} aria-expanded={open}><SarinaCharacter className="sarina-avatar" large/><span className="sarina-online-dot"/></button>
-   <span className="sarina-launcher-chevron">{open?<ChevronDown size={15}/>:<MessageCircle size={15}/>}</span>{(unreadCount+(welcomePending?1:0))>0&&<span className="sarina-unread-badge" role="status" aria-label={`${unreadCount+(welcomePending?1:0)} پیام خوانده‌نشده`}>{unreadCount+(welcomePending?1:0)>99?"99+":(unreadCount+(welcomePending?1:0)).toLocaleString("fa-IR")}</span>}
+   <span className="sarina-launcher-chevron">{open?<ChevronDown size={15}/>:<MessageCircle size={15}/>}</span>{(unreadCount+unreadMarketCount+(welcomePending?1:0))>0&&<span className="sarina-unread-badge" role="status" aria-label={`${unreadCount+(welcomePending?1:0)} پیام خوانده‌نشده`}>{unreadCount+(welcomePending?1:0)>99?"99+":(unreadCount+unreadMarketCount+(welcomePending?1:0)).toLocaleString("fa-IR")}</span>}
   </div>
  </div>;
 }
