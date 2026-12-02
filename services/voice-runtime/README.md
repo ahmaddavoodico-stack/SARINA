@@ -82,3 +82,19 @@ The voice UI defaults to the same-origin `/api/voice` route, so no separate `VIT
 
 This initial path is deliberately limited to Persian and a single inference at a time for spoken replies; Arabic Piper remains available as a separate synthesis path. It is intended to prove one complete interaction on the current host before later moving the same vendored engines to a stronger server. Voice recordings and chat messages in the floating admin companion are still temporary in-memory UI state at this stage; durable voice history is a separate follow-up.
 
+
+## Lightweight Persian colloquial support (Neyshekar v6.0)
+
+The live ASR path uses a short, local Persian hotword list with faster-whisper's built-in `hotwords` prompt only when the caller explicitly selects Persian. The list is capped at 36 phrases / 420 characters, loaded once and kept in process memory. It does not load audio, add a model, make a network request, or increase the number of inference passes. Arabic and automatic-language detection are unchanged. The list is a conservative starter and should be refined against real SARINA audio before expansion.
+
+Neyshekar v6.0 is CC0-1.0 (DOI: `10.5281/zenodo.22223171`). Its Zenodo metadata file is about 15.2 MB; the separate audio archive is about 8.4 GB. SARINA needs neither the archive nor speaker IDs for this vocabulary task. To build a local, privacy-minimised frequency report from metadata only:
+
+```sh
+curl -L "https://zenodo.org/records/22223171/files/dataset.json?download=1" -o /tmp/neyshekar-v6-dataset.json
+python services/voice-runtime/tools/build_colloquial_lexicon.py --input /tmp/neyshekar-v6-dataset.json --output /tmp/sarina-colloquial-candidates.json
+```
+
+The report contains only counts for a predefined set of common colloquial forms; it does not retain complete utterances, speaker identifiers, or audio. Candidates are review-only and are never automatically promoted to ASR hotwords or Parisa pronunciation overrides. The current compact hotword file is maintained separately at `app/persian_asr_hotwords.json`. This avoids blindly importing noisy corpus spellings into the live voice experience.
+
+Dataset description and license: https://huggingface.co/datasets/shekar-ai/Neyshekar
+Zenodo v6.0 record: https://zenodo.org/records/22223171
