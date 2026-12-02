@@ -8,6 +8,7 @@ import FarmPondsManager from "./FarmPondsManager";
 import FarmerDailyAgenda from "./FarmerDailyAgenda";
 import FarmerFarmAlbum from "./FarmerFarmAlbum";
 import {ProductivityMapIndicator} from "../ProductivityComparisonChart";
+import FarmMapBuilder, {FarmMapLayoutPreview} from "./FarmMapBuilder";
 
 type Farm={id:string;farm_name:string;total_area:number|null;area_unit:string;water_structures?:unknown[]|null;irrigation_systems?:unknown[]|null;};
 type Field={id:string;farm_id:string;field_name:string;area:number|null;area_unit:string;boundary:any};
@@ -165,7 +166,10 @@ export default function FarmerMapFirstHome({session,onOpenFarms,onNavigate}:{ses
   <div className="myfarm-route-tools" role="group" aria-label="ابزار مسیرهای مزرعه"><select aria-label="نوع لایه خطی" value={linearFeatureType} onChange={e=>setLinearFeatureType(e.target.value as FarmLinearFeatureType)}><option value="farm_route">مسیر دسترسی</option><option value="canal">کانال آب</option><option value="drain">زهکش</option><option value="irrigation_pipe">لوله آبیاری</option><option value="irrigation_main">خط اصلی آبیاری</option><option value="irrigation_lateral">خط فرعی آبیاری</option><option value="fence">حصار</option></select><button type="button" className={routeDrawing?"active":""} onClick={()=>{setRouteDrawing(true);setPondDrawing(false);setPondDraft([]);setRouteDraft([]);setMapSelection(null);}}>ترسیم روی نقشه</button><span>{routeDraft.length.toLocaleString("fa-IR")} نقطه</span><button type="button" disabled={routeDraft.length===0||routeBusy} onClick={()=>setRouteDraft(current=>current.slice(0,-1))}>بازگشت</button><button type="button" disabled={routeDraft.length<2||routeBusy} onClick={()=>void saveRoute()}>{routeBusy?"در حال ذخیره…":"ذخیره مسیر"}</button><button type="button" onClick={()=>{setRouteDrawing(false);setRouteDraft([]);}}>لغو</button></div>
   {routeDrawing&&<p className="myfarm-assets-hint">برای ترسیم {mapLinearLabels[linearFeatureType]} حداقل دو نقطه روی نقشه بزن. هندسه اولیه تقریبی و تأییدنشده است.</p>}
   <ProductivityMapIndicator farmId={farm.id}/>
+  <div style={{position:"relative"}}>
   <IsoFarmMap fields={farmFields} crops={farmCrops} irrigation={farmIrrigation} recommendations={farmRecommendations} aiRecommendations={farmAIRecommendations} assets={assets} ponds={pondFeatures} routes={savedRoutes} routeDrawing={routeDrawing} routeDraft={routeDraft} onPlaceRoutePoint={placeRoutePoint} pondDrawing={pondDrawing} pondDraft={pondDraft} onPlacePondPoint={placePondPoint} selection={mapSelection} onSelect={item=>{setMapSelection(item);if(item?.kind==="task")setSelectedTaskId(item.id);}} placing={placingAsset} onPlacePoint={p=>{const containing=findContainingField(farmFields,p.lat,p.lng);if(!containing){setAssetError("لطفاً نقطه را داخل محدوده یکی از قطعات ثبت‌شده انتخاب کن.");return;}if(assetFieldId&&assetFieldId!==containing.id){setAssetError("نقطه انتخاب‌شده داخل قطعه انتخابی نیست؛ قطعه را اصلاح کن یا نقطه دیگری بزن.");return;}setAssetPoint(p);if(!assetFieldId)setAssetFieldId(containing.id);setPlacingAsset(false);setAssetError("");}}/>
+   <FarmMapBuilder farmId={farm.id} farm={farm} crops={farmCrops}/>
+  </div>
   <FarmerDailyAgenda farmId={farm.id} onTaskSelect={task=>{setSelectedTaskId(task.id);setMapSelection({kind:"task",id:task.id,title:task.title,detail:task.detail,fieldId:task.fieldId});}}/>
   <FarmPondsManager farmId={farm.id} fields={farmFields.map(field=>({id:field.id,field_name:field.field_name,boundary:field.boundary}))} userId={session.user.id} itemsChanged={setPondFeatures} drawing={pondDrawing} draftVertices={pondDraft} onStartDrawing={startPondDrawing} onUndoPoint={undoPondPoint} onFinishDrawing={finishPondDrawing} onCancelDrawing={cancelPondDrawing} onClearDraft={()=>setPondDraft([])}/>
   <details className="farmer-all-recommendations"><summary>جزئیات و پیگیری همه توصیه‌ها</summary><FarmerRecommendationTaskPanel farmId={farm.id} recommendations={farmRecommendations} fields={farmFields.map(field=>({id:field.id,field_name:field.field_name}))} selectedTaskId={selectedTaskId} onSelect={task=>{setSelectedTaskId(task.id);setMapSelection({kind:"task",id:task.id,title:task.title,detail:task.instructions,fieldId:task.field_id});}} onUpdated={task=>setRecommendations(current=>current.map(row=>row.id===task.id?{...row,...task}:row))}/></details>
@@ -299,7 +303,10 @@ export function SpecialistFarmMapView({farmId,stage="supervised"}:{farmId:string
  return <section className="specialist-panel" dir="rtl">
   <div className="specialist-panel-head"><div><span className="eyebrow">بوم نقشه ایزومتریک</span><h2>{farm?.farm_name||(stage==="suggested"?"بازدید و مطالعه اولیه مزرعه":"مزرعه تحت نظارت")}</h2></div><span className="specialist-panel-icon"><MapPin size={18}/></span></div>
   {!farmId?<div className="specialist-map-canvas-empty"><div className="specialist-map-empty-mark"><MapPin size={30}/></div><strong>هنوز کشاورزی را انتخاب نکرده‌اید</strong><span>پس از انتخاب پرونده کشاورز، نقشه ایزومتریک و اطلاعات همان مزرعه در این بوم نمایش داده می‌شود.</span></div>:loading?<div className="specialist-chart-empty">در حال دریافت نقشه و لایه‌های ثبت‌شده مزرعه…</div>:error?<div className="notice warning" role="alert">{error}</div>:<>
+   <div style={{position:"relative"}}>
    <IsoFarmMap fields={fields} crops={crops} irrigation={irrigation} recommendations={recommendations} aiRecommendations={aiRecommendations} assets={assets} ponds={ponds} routes={routes} routeDrawing={false} routeDraft={[]} onPlaceRoutePoint={()=>{}} pondDrawing={false} pondDraft={[]} onPlacePondPoint={()=>{}} selection={selection} onSelect={setSelection} placing={false} onPlacePoint={()=>{}}/>
+    <FarmMapLayoutPreview farmId={farmId}/>
+   </div>
    <p className="specialist-source-note">این نمای فقط‌خواندنی از همان مرز قطعات، کشت‌ها، دارایی‌های تأییدشده و اقدامات مجاز پرونده مزرعه استفاده می‌کند. ویرایش نقشه و ثبت موقعیت فقط از کارتابل کشاورز انجام می‌شود.</p>
   </>}
  </section>;
