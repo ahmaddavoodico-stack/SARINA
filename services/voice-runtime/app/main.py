@@ -13,6 +13,7 @@ from typing import Any
 
 from app.pronunciation import apply_pronunciation_overrides
 from app.colloquial import get_persian_asr_hotwords
+from app.regional_lexicon import normalize_region
 
 import httpx
 from fastapi import Depends, FastAPI, File, Form, Header, HTTPException, UploadFile
@@ -287,13 +288,13 @@ def _decode_audio_to_wav(source_path: str, wav_path: str) -> float:
         raise ValueError("Audio duration is invalid")
     return duration
 
-def _transcribe_file(path: str, language_hint: str | None = None) -> dict[str, Any]:
+def _transcribe_file(path: str, language_hint: str | None = None, region: str | None = None) -> dict[str, Any]:
     model = _get_whisper_model()
     segments, info = model.transcribe(
         path,
         language=language_hint,
         multilingual=True,
-        hotwords=get_persian_asr_hotwords() if language_hint == "fa" else None,
+        hotwords=get_persian_asr_hotwords(region) if language_hint == "fa" else None,
         beam_size=3,
         # Avoid runtime downloads of optional VAD assets; audio length is
         # bounded before inference and the vendored engine runs fully locally.
@@ -522,6 +523,7 @@ async def health() -> dict[str, Any]:
 async def transcribe(
     file: UploadFile = File(...),
     language: str = Form(default="auto"),
+    region: str = Form(default=""),
     user: dict[str, Any] = Depends(require_authenticated_user),
 ) -> dict[str, Any]:
     del user
@@ -530,6 +532,9 @@ async def transcribe(
         raise HTTPException(status_code=422, detail="Language must be auto, fa, or ar")
     if language_hint == "auto":
         language_hint = None
+    region_hint = normalize_region(region) if region.strip() else None
+    if region.strip() and region_hint is None:
+        raise HTTPException(status_code=422, detail="Region must be a supported lowercase region key")
     content_type = (file.content_type or "").split(";")[0].lower()
     allowed_types = {
         "audio/webm",
@@ -585,7 +590,7 @@ async def transcribe(
             raise HTTPException(status_code=429, detail="Voice service is busy; retry shortly") from exc
         try:
             try:
-                result = await asyncio.to_thread(_transcribe_file, normalized_path, language_hint)
+                result = await asyncio.to_thread(_transcribe_file, normalized_path, language_hint, region_hint)
             except Exception as exc:
                 logger.exception("voice_transcription_failed")
                 raise HTTPException(status_code=503, detail="Speech recognition is temporarily unavailable") from exc
