@@ -63,7 +63,7 @@ export default function SpecialistStoreWorkspace({userId,enabled,sellerType="spe
   try{
    const {error}=await db.from("marketplace_sellers").insert({seller_type:sellerType,organization_id:sellerType==="company"?organizationId:null,owner_user_id:userId,display_name:sellerForm.display_name.trim(),description:sellerForm.description.trim()||null,country_code:sellerForm.country_code.trim().toUpperCase()||null,region:sellerForm.region.trim()||null,city:sellerForm.city.trim()||null,contact_email:sellerForm.contact_email.trim()||null,contact_phone:sellerForm.contact_phone.trim()||null}).select("id").single();
    if(error)throw error;
-   setNotice("درخواست ایجاد فروشگاه ثبت شد. پس از بررسی و تأیید فروشنده، امکان انتشار محصولات فعال می‌شود.");
+   setNotice("فروشگاه شما ایجاد شد و در انتظار تأیید مجوز فعالیت فروشندگی است. تا زمان تأیید، امکان انتشار محصولات و فعالیت عمومی وجود ندارد.");
    await load();
   }catch(e){setError(e instanceof Error?e.message:"ثبت درخواست فروشگاه انجام نشد.");}
   finally{setBusy(false);}
@@ -104,12 +104,12 @@ export default function SpecialistStoreWorkspace({userId,enabled,sellerType="spe
   finally{setBusy(false);}
  }
 
- if(!enabled)return <section className="specialist-store"><div className="specialist-store-empty"><Store size={34}/><h2>{sellerType==="company"?"فروشگاه سازمانی":"فروشگاه متخصص"}</h2><p>{sellerType==="company"?"برای راه‌اندازی فروشگاه، ابتدا باید سازمان تأییدشده و عضویت فعال در آن داشته باشید.":"این بخش برای حساب‌هایی فعال است که هنگام ثبت‌نام داشتن فروشگاه را تأیید کرده‌اند."}</p></div></section>;
+ if(!enabled)return <section className="specialist-store"><div className="specialist-store-empty"><Store size={34}/><h2>{sellerType==="company"?"فروشگاه سازمانی":"فروشگاه متخصص"}</h2><p>{sellerType==="company"?"برای راه‌اندازی فروشگاه، ابتدا باید سازمان تأییدشده و عضویت فعال در آن داشته باشید.":"برای ایجاد فروشگاه تخصصی، ابتدا باید پروفایل تخصصی شما ثبت شده باشد. مجوز فعالیت فروشندگی جداگانه بررسی می‌شود."}</p></div></section>;
  return <section className="specialist-store" dir="rtl">
   <div className="specialist-store-heading"><div><span>{sellerType==="company"?"کسب‌وکار سازمانی شما":"کسب‌وکار تخصصی شما"}</span><h2><Store size={24}/> {sellerType==="company"?"فروشگاه سازمانی":"فروشگاه من"}</h2><p>محصولات خود را مدیریت کنید و پس از تأیید فروشندگی، آن‌ها را در بازارگاه SARINA عرضه کنید.</p></div><button type="button" onClick={()=>void load()} disabled={loading}><RefreshCw size={15}/> به‌روزرسانی</button></div>
   <div className="specialist-store-trust"><BadgeCheck size={18}/><span>ایجاد فروشگاه به‌معنای تأیید فروشندگی نیست. انتشار کالا پس از تأیید فروشنده و بررسی الزامات محصول انجام می‌شود؛ پرداخت آنلاین هنوز فعال نیست.</span></div>
   {error&&<div className="specialist-store-alert" role="alert">{error}</div>}{notice&&<div className="specialist-store-notice">{notice}</div>}
-  {loading?<div className="specialist-store-empty">در حال دریافت اطلاعات فروشگاه...</div>:!seller?<div className="specialist-store-panel"><h3>راه‌اندازی فروشگاه تخصصی</h3><p>اطلاعات اولیه فروشگاه را ثبت کنید. درخواست شما در وضعیت «در انتظار بررسی» قرار می‌گیرد.</p><form className="specialist-store-form" onSubmit={createSeller}><p>فقط نام فروشگاه الزامی است و با ستاره قرمز مشخص شده؛ سایر اطلاعات برای تکمیل معرفی فروشگاه اختیاری هستند.</p>
+  {loading?<div className="specialist-store-empty">در حال دریافت اطلاعات فروشگاه...</div>:!seller?<div className="specialist-store-panel"><h3>راه‌اندازی فروشگاه تخصصی</h3><p>فروشگاه را ایجاد کنید؛ پس از آن مدیریت بازارگاه مجوز فعالیت فروشندگی را بررسی می‌کند. تا زمان تأیید، می‌توانید اطلاعات و پیش‌نویس محصولات را تکمیل کنید.</p><form className="specialist-store-form" onSubmit={createSeller}><p>فقط نام فروشگاه الزامی است و با ستاره قرمز مشخص شده؛ سایر اطلاعات برای تکمیل معرفی فروشگاه اختیاری هستند.</p>
    <label>نام فروشگاه <span style={{color:"#c43d36"}}>*</span><input required minLength={2} maxLength={120} value={sellerForm.display_name} onChange={e=>setSellerForm({...sellerForm,display_name:e.target.value})} placeholder="نامی که خریداران می‌بینند"/><small>نمونه صحیح: فروشگاه نهاده سبز جنوب</small></label>
    <label>معرفی فروشگاه<textarea rows={3} value={sellerForm.description} onChange={e=>setSellerForm({...sellerForm,description:e.target.value})} placeholder="حوزه محصولات و خدمات فروشگاه"/><small>نمونه: عرضه کودهای کشاورزی و تجهیزات آبیاری (اختیاری)</small></label>
    <label>کشور (کد دوحرفی)<input maxLength={2} value={sellerForm.country_code} onChange={e=>setSellerForm({...sellerForm,country_code:e.target.value})} placeholder="مثلاً IR یا AZ"/><small>نمونه: IR برای ایران (اختیاری)</small></label>
@@ -117,7 +117,7 @@ export default function SpecialistStoreWorkspace({userId,enabled,sellerType="spe
    <label>شهر<input value={sellerForm.city} onChange={e=>setSellerForm({...sellerForm,city:e.target.value})}/><small>نمونه: آبادان (اختیاری)</small></label>
    <label>ایمیل تماس<input type="email" value={sellerForm.contact_email} onChange={e=>setSellerForm({...sellerForm,contact_email:e.target.value})}/><small>نمونه: shop@example.com (اختیاری)</small></label>
    <label>تلفن تماس<input value={sellerForm.contact_phone} onChange={e=>setSellerForm({...sellerForm,contact_phone:e.target.value})}/><small>نمونه: ۰۹۱۲۱۲۳۴۵۶۷ (اختیاری)</small></label>
-   <button type="submit" disabled={busy}>{busy?"در حال ثبت...":"ثبت درخواست ایجاد فروشگاه"}</button>
+   <button type="submit" disabled={busy}>{busy?"در حال ایجاد...":"ایجاد فروشگاه"}</button>
   </form></div>:<>
    <div className="specialist-store-stats"><article><small>وضعیت فروشندگی</small><strong>{statusLabels[seller.verification_status]||seller.verification_status}</strong></article><article><small>محصولات منتشرشده</small><strong>{publishedCount.toLocaleString("fa-IR")}</strong></article><article><small>کل محصولات</small><strong>{products.length.toLocaleString("fa-IR")}</strong></article><article><small>سفارش‌های دریافتی</small><strong>{orders.length.toLocaleString("fa-IR")}</strong></article></div>
    {seller.verification_status!=="verified"&&<div className="specialist-store-pending"><strong>فروشگاه شما هنوز تأیید نشده است</strong><p>{seller.verification_notes||"پس از بررسی اطلاعات فروشگاه، نتیجه در همین بخش نمایش داده می‌شود. تا آن زمان می‌توانید محصولات را به‌صورت پیش‌نویس ثبت کنید."}</p></div>}
