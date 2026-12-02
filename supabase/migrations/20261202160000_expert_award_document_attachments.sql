@@ -19,11 +19,7 @@ create table if not exists public.expert_award_documents (
     (verification_status = 'pending' and reviewed_by_user_id is null and reviewed_at is null)
     or
     (verification_status in ('verified', 'rejected') and reviewed_by_user_id is not null and reviewed_at is not null)
-  ),
-  constraint expert_award_documents_award_profile_match_fk
-    foreign key (award_id, expert_profile_id)
-    references public.expert_recognition_awards(id, expert_profile_id)
-    on delete cascade
+  )
 );
 
 create index if not exists expert_award_documents_profile_created_idx
