@@ -2670,3 +2670,58 @@ button.green-credit-ribbon:active{background:#eaf4e7}
  .marketplace-seller{gap:4px;font-size:8px}
  .marketplace-origin{font-size:7px}
 }
+
+/* Specialist awards album: two-row horizontal gallery */
+.expert-awards-rail{
+ display:grid;
+ grid-auto-flow:column;
+ grid-template-rows:repeat(2,minmax(0,1fr));
+ grid-auto-columns:minmax(230px,270px);
+ gap:14px;
+ max-width:100%;
+ padding:4px 2px 14px;
+ overflow-x:auto;
+ overflow-y:hidden;
+ overscroll-behavior-x:contain;
+ scroll-snap-type:x mandatory;
+ scrollbar-width:thin;
+ scrollbar-color:#b9c9b5 #f1f5ef;
+ direction:rtl;
+}
+.expert-awards-rail::-webkit-scrollbar{height:7px}
+.expert-awards-rail::-webkit-scrollbar-track{background:#f1f5ef;border-radius:99px}
+.expert-awards-rail::-webkit-scrollbar-thumb{background:#b9c9b5;border-radius:99px}
+.expert-awards-rail .expert-award-card{
+ min-width:0;
+ height:100%;
+ scroll-snap-align:start;
+ transition:transform .18s ease,box-shadow .18s ease,border-color .18s ease;
+}
+.expert-awards-rail .expert-award-card:hover{
+ transform:translateY(-2px);
+ border-color:#c9b36f;
+ box-shadow:0 9px 24px rgba(31,73,43,.11);
+}
+.expert-awards-rail .expert-award-card summary{
+ min-height:225px;
+ height:100%;
+ box-sizing:border-box;
+}
+.expert-awards-rail .expert-award-card[open]{
+ border-color:#c7ae66;
+ box-shadow:0 7px 22px rgba(31,73,43,.1);
+}
+.expert-awards-rail .expert-award-card h3{
+ max-width:100%;
+ overflow-wrap:anywhere;
+}
+.expert-awards-rail .expert-award-card summary p{
+ display:-webkit-box;
+ -webkit-line-clamp:3;
+ -webkit-box-orient:vertical;
+ overflow:hidden;
+}
+@media(max-width:600px){
+ .expert-awards-rail{grid-auto-columns:minmax(205px,76vw);gap:10px}
+ .expert-awards-rail .expert-award-card summary{min-height:220px;padding:16px 12px}
+}
