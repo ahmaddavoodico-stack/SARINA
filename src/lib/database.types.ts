@@ -2822,6 +2822,8 @@ export type Database = {
           country_id: string | null
           created_at: string
           farm_name: string
+          farm_province: string | null
+          farm_district: string | null
           id: string
           organization_id: string | null
           owner_user_id: string
@@ -2836,6 +2838,8 @@ export type Database = {
           country_id?: string | null
           created_at?: string
           farm_name: string
+          farm_province?: string | null
+          farm_district?: string | null
           id?: string
           organization_id?: string | null
           owner_user_id: string
@@ -2850,6 +2854,8 @@ export type Database = {
           country_id?: string | null
           created_at?: string
           farm_name?: string
+          farm_province?: string | null
+          farm_district?: string | null
           id?: string
           organization_id?: string | null
           owner_user_id?: string
