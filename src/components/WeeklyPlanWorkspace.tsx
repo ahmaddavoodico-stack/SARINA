@@ -56,7 +56,7 @@ export default function WeeklyPlanWorkspace({session}:{session:Session}){
    if(planResult.error)throw planResult.error;
    const planRows=(planResult.data??[]) as Plan[];setPlans(planRows);setPlanId(old=>planRows.some(x=>x.id===old)?old:planRows[0]?.id??"");
    if(planRows.length){
-    const{data:actionRows,error:actionError}=await db.from("farm_improvement_actions").select("id,plan_id,title,status,due_date").in("plan_id",planRows.map(x=>x.id)).or("due_date.is.null,due_date.lte."+endKey).order("due_date",{ascending:true});
+    const{data:actionRows,error:actionError}=await db.from("farm_improvement_actions").select("id,plan_id,title,status,due_date").in("plan_id",planRows.map(x=>x.id)).or("due_date.is.null,due_date.lte."+endKey).order("due_date",{ascending:true}).limit(300);
     if(actionError)throw actionError;setActions((actionRows??[]) as Task[]);
    }else setActions([]);
    const{data:rd,error:re}=await db.from("expert_recommendation_actions").select("id,request_id,title,instructions,priority,starts_on,due_on,status,expert_profile_id,farmer_note").eq("farm_id",nextFarm).in("status",["approved","in_progress","completed","needs_review"]).lte("starts_on",endKey).order("due_on",{ascending:true}).limit(150);
@@ -122,7 +122,7 @@ export default function WeeklyPlanWorkspace({session}:{session:Session}){
   return weekStartKey;
  };
  const done=tasks.filter(x=>x.status==="completed").length+recommendations.filter(x=>x.status==="completed").length;
- const total=tasks.length+recommendations.length;
+ const total=tasks.length+overdueTasks.length+unscheduledTasks.length+recommendations.length;
  const shiftTaskDate=(value:string)=>setDueDate(value);
  return <section className="weekly-plan-workspace" dir="rtl">
   <div className="page-heading"><span className="eyebrow">SARINA · WEEKLY FARM ROUTINE</span><h1>برنامه هفتگی من</h1><p>برنامه روزانه مزرعه، اقدامات تأییدشده متخصص و ساعات کاری را در یک مسیر دنبال کنید.</p></div>
