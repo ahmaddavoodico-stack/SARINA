@@ -1505,6 +1505,13 @@ export type Database = {
         }
         Relationships: [
           {
+            foreignKeyName: "expert_credentials_owner_user_id_fkey"
+            columns: ["owner_user_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "expert_credentials_expert_profile_id_fkey"
             columns: ["expert_profile_id"]
             isOneToOne: false
