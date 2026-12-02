@@ -53,7 +53,6 @@ function IsoFarmMap({fields,crops,irrigation,recommendations,aiRecommendations,a
    </g>;})}
   </svg>
   {selection&&<div className="myfarm-map-selection"><div><b>{selection.title}</b><p>{selection.detail}</p></div><button type="button" onClick={()=>onSelect(null)}>بستن</button></div>}
-  <div className="myfarm-map-legend"><span><i className="crop"/> کشت ثبت‌شده</span><span><i className="water"/> رویداد آبیاری</span><span><i className="task"/> توصیه و اقدام</span><span><i className="asset"/> موقعیت تقریبی ثبت‌شده</span><span><i className="route"/> مسیر دسترسی</span></div>
  </div>;
 }
 export default function FarmerMapFirstHome({session,onOpenFarms}:{session:Session;onOpenFarms:()=>void;onNavigate:(page:"weekly-plan"|"productivity")=>void}){
