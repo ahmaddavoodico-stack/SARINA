@@ -54,6 +54,7 @@ def apply_pronunciation_overrides(text: str, entries: tuple[dict[str, str], ...]
         and isinstance(item.get("written"), str)
         and item["written"]
         and isinstance(item.get("spoken"), str)
+        and item.get("enabled") is not False
     ]
     if not valid:
         return normalized
