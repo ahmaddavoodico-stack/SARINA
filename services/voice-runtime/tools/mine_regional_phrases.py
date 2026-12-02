@@ -33,18 +33,21 @@ def mine(records: Any, min_count: int = 2) -> dict[str, Any]:
     for record in records:
         if not isinstance(record, dict) or record.get("consent") is not True:
             continue
-        region = normalize(record.get("region", "")).lower().replace(" ", "-")
+        region_value = record.get("region", "")
+        region = normalize(region_value).lower().replace(" ", "-") if isinstance(region_value, str) else ""
         text = record.get("text")
         if not REGION_RE.fullmatch(region) or not isinstance(text, str) or not text.strip():
             continue
         consented += 1
         tokens = [normalize(token) for token in TOKEN_RE.findall(normalize(text))]
         bucket = counts.setdefault(region, Counter())
+        record_phrases = set()
         for size in (2, 3, 4):
             for start in range(max(0, len(tokens) - size + 1)):
                 phrase = " ".join(tokens[start:start + size])
                 if len(phrase) <= 48:
-                    bucket[phrase] += 1
+                    record_phrases.add(phrase)
+        bucket.update(record_phrases)
 
     regions = {}
     for region, counter in sorted(counts.items()):
