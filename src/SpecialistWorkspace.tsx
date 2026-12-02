@@ -153,10 +153,10 @@ export default function SpecialistWorkspace({session,profileId,sarinaUserId,veri
   {loading?<div className="empty-state">در حال دریافت مزارع و برنامه‌های تحت نظارت...</div>:<>
     <section className="specialist-dashboard-card" aria-label="جست‌وجوی مزارع" style={{border:"1px solid var(--expert-border, #dce5dc)",borderRadius:18,padding:16,background:"var(--expert-surface, #fff)",marginBottom:16}}>
      <div className="specialist-dashboard-card-title" style={{display:"flex",alignItems:"center",gap:10,marginBottom:12,color:"#36764a"}}><Search size={19}/><h2>جست‌وجوی مزارع</h2></div>
-     <label htmlFor="specialist-farm-search-input">جست‌وجوی مزارع</label>
+     
      <div className="specialist-farm-search-field">
       <Search size={18} aria-hidden="true"/>
-      <input id="specialist-farm-search-input" type="search" value={farmSearch} onChange={event=>{setFarmSearch(event.target.value);setFarmSearchOpen(true);}} onFocus={()=>setFarmSearchOpen(true)} placeholder="نام مزرعه، شناسه مزرعه یا شناسه کشاورز..." autoComplete="off"/>
+      <input id="specialist-farm-search-input" aria-label="جست‌وجوی مزارع" type="search" value={farmSearch} onChange={event=>{setFarmSearch(event.target.value);setFarmSearchOpen(true);}} onFocus={()=>setFarmSearchOpen(true)} placeholder="نام مزرعه، شناسه مزرعه یا شناسه کشاورز..." autoComplete="off"/>
       {farmSearch&&<button type="button" onClick={()=>{setFarmSearch("");setFarmSearchOpen(false);}} aria-label="پاک کردن جست‌وجو"><X size={16}/></button>}
      </div>
      {farmSearchOpen&&farmSearch.trim()&&<div className="specialist-farm-search-results" role="listbox" aria-label="نتایج جست‌وجوی مزارع">
@@ -167,13 +167,13 @@ export default function SpecialistWorkspace({session,profileId,sarinaUserId,veri
     </section>
     <section className="specialist-dashboard-card specialist-map-groups" dir="rtl" aria-label="فیلتر مزارع" style={{border:"1px solid var(--expert-border, #dce5dc)",borderRadius:18,padding:12,background:"var(--expert-surface, #fff)",marginBottom:16}}>
      <div className="specialist-map-switcher-tabs" role="tablist" aria-label="فیلتر مزارع نقشه">
-      <button type="button" role="tab" aria-selected={selectedGroup==="suggested"} className={selectedGroup==="suggested"?"active":""} onClick={()=>{changeGroup("suggested");setFarmSearch("");setFarmSearchOpen(false);}}><span className="specialist-map-filter-title"><ClipboardList size={15}/> درخواست‌های مطالعه</span><strong className="specialist-map-filter-count">{suggestedFarms.length.toLocaleString("fa-IR")}</strong></button>
+      <button type="button" role="tab" aria-selected={selectedGroup==="suggested"} className={selectedGroup==="suggested"?"active":""} onClick={()=>{changeGroup("suggested");setFarmSearch("");setFarmSearchOpen(false);}}><span className="specialist-map-filter-title" style={{display:"inline-flex",alignItems:"center",gap:6}}><ClipboardList size={15}/> درخواست‌های مطالعه</span><strong className="specialist-map-filter-count">{suggestedFarms.length.toLocaleString("fa-IR")}</strong></button>
       <button type="button" role="tab" aria-selected={selectedGroup==="supervised"} className={selectedGroup==="supervised"?"active":""} onClick={()=>{changeGroup("supervised");setFarmSearch("");setFarmSearchOpen(false);}} title="مزارعی که قرارداد خدمات آن‌ها با توافق طرفین فعال شده است"><span className="specialist-map-filter-title"><FolderOpen size={15}/> مزارع تحت قرارداد</span><strong className="specialist-map-filter-count">{supervisedFarms.length.toLocaleString("fa-IR")}</strong></button>
      </div>
     </section>
 
     <section className="specialist-dashboard-card specialist-map-card" aria-label="نقشه ایزومتریک مزارع" style={{border:"1px solid var(--expert-border, #dce5dc)",borderRadius:18,padding:12,background:"var(--expert-surface, #fff)",marginBottom:16}}>
-     <div className="specialist-dashboard-card-title"><Map size={19}/><h2>نقشه ایزومتریک مزارع</h2></div>
+     <div className="specialist-dashboard-card-title" style={{display:"flex",alignItems:"center",gap:10,marginBottom:12,color:"#36764a"}}><Map size={19}/><h2>نقشه ایزومتریک مزارع</h2></div>
     <div className="specialist-map-stage" dir="rtl">
      <SpecialistFarmMapView farmId={activeFarmId} stage={selectedGroup}/>
      <nav className="specialist-map-pager-bottom" aria-label="ورق‌زدن نقشه مزارع" dir="ltr">
@@ -185,7 +185,7 @@ export default function SpecialistWorkspace({session,profileId,sarinaUserId,veri
     </section>
     {profileId&&<SpecialistGreenCreditsPanel profileId={profileId}/>}
     <section className="specialist-dashboard-card specialist-summary-card" aria-label="خلاصه پرونده" style={{border:"1px solid var(--expert-border, #dce5dc)",borderRadius:18,padding:16,background:"var(--expert-surface, #fff)",marginBottom:16}}>
-     <div className="specialist-dashboard-card-title"><FolderOpen size={19}/><h2>خلاصه پرونده</h2></div>
+     <div className="specialist-dashboard-card-title" style={{display:"flex",alignItems:"center",gap:10,marginBottom:12,color:"#36764a"}}><FolderOpen size={19}/><h2>خلاصه پرونده</h2></div>
      <div className="specialist-map-summary-content">
      {activeFarm&&<div className="specialist-farm-facts"><article className="specialist-panel">
        <div className="specialist-panel-head"><div><span className="eyebrow">پرونده مزرعه</span><h2>{activeFarm.farm_name}</h2></div><span className="specialist-panel-icon"><ClipboardList size={18}/></span></div>
@@ -202,7 +202,7 @@ export default function SpecialistWorkspace({session,profileId,sarinaUserId,veri
       </div>
     </section>
     <section className="specialist-dashboard-card specialist-productivity-section" aria-label="نمودار بهره‌وری" style={{border:"1px solid var(--expert-border, #dce5dc)",borderRadius:18,padding:16,background:"var(--expert-surface, #fff)",marginBottom:16}}>
-     <div className="specialist-dashboard-card-title"><TrendingUp size={19}/><h2>نمودار بهره‌وری</h2></div>
+     <div className="specialist-dashboard-card-title" style={{display:"flex",alignItems:"center",gap:10,marginBottom:12,color:"#36764a"}}><TrendingUp size={19}/><h2>نمودار بهره‌وری</h2></div>
      <article className="specialist-panel specialist-chart-panel">
        <div className="specialist-panel-head"><div><span className="eyebrow">روند اندازه‌گیری‌ها</span><h2>نمودار بهره‌وری مزرعه</h2></div><span className="specialist-panel-icon"><TrendingUp size={18}/></span></div>
        {metrics.length>0&&<label className="specialist-metric-select">شاخص مورد بررسی<select value={metricCode} onChange={e=>setSelectedMetric(e.target.value)}>{metrics.map(m=><option key={m.code} value={m.code}>{m.label} · {m.unit}</option>)}</select></label>}
@@ -221,8 +221,8 @@ export default function SpecialistWorkspace({session,profileId,sarinaUserId,veri
       </article>
     </section>
     
-    {profileId&&<section id="specialist-weekly-plan" className="specialist-dashboard-card specialist-weekly-section" aria-label="برنامه هفتگی" style={{border:"1px solid var(--expert-border, #dce5dc)",borderRadius:18,padding:16,background:"var(--expert-surface, #fff)",marginBottom:16}}><div className="specialist-dashboard-card-title"><CalendarDays size={19}/><h2>برنامه هفتگی</h2></div><ExpertWeeklyPlanner profileId={profileId} sarinaUserId={sarinaUserId} verified={verified} assignments={assignments} onOpenCase={onOpenCase}/></section>}
-    {profileId&&activeFarm&&<section className="specialist-dashboard-card specialist-honors-card" aria-label="آلبوم افتخارات" style={{border:"1px solid var(--expert-border, #dce5dc)",borderRadius:18,padding:16,background:"var(--expert-surface, #fff)",marginBottom:16}}><div className="specialist-dashboard-card-title"><Award size={19}/><h2>آلبوم افتخارات</h2></div><SpecialistFarmAchievements farmId={activeFarmId} farmName={activeFarm.farm_name} profileId={profileId} verified points={chartRows} metricLabel={metrics.find(m=>m.code===metricCode)?.label||metricCode||"شاخص بهره‌وری"}/></section>}
+    {profileId&&<section id="specialist-weekly-plan" className="specialist-dashboard-card specialist-weekly-section" aria-label="برنامه هفتگی" style={{border:"1px solid var(--expert-border, #dce5dc)",borderRadius:18,padding:16,background:"var(--expert-surface, #fff)",marginBottom:16}}><div className="specialist-dashboard-card-title" style={{display:"flex",alignItems:"center",gap:10,marginBottom:12,color:"#36764a"}}><CalendarDays size={19}/><h2>برنامه هفتگی</h2></div><ExpertWeeklyPlanner profileId={profileId} sarinaUserId={sarinaUserId} verified={verified} assignments={assignments} onOpenCase={onOpenCase}/></section>}
+    {profileId&&activeFarm&&<section className="specialist-dashboard-card specialist-honors-card" aria-label="آلبوم افتخارات" style={{border:"1px solid var(--expert-border, #dce5dc)",borderRadius:18,padding:16,background:"var(--expert-surface, #fff)",marginBottom:16}}><div className="specialist-dashboard-card-title" style={{display:"flex",alignItems:"center",gap:10,marginBottom:12,color:"#36764a"}}><Award size={19}/><h2>آلبوم افتخارات</h2></div><SpecialistFarmAchievements farmId={activeFarmId} farmName={activeFarm.farm_name} profileId={profileId} verified points={chartRows} metricLabel={metrics.find(m=>m.code===metricCode)?.label||metricCode||"شاخص بهره‌وری"}/></section>}
     
 
   </>}
