@@ -32,7 +32,7 @@ const faDate=(value:string|null|undefined)=>value?new Date(value).toLocaleDateSt
 const priorityText=(value:string)=>({urgent:"فوری",high:"زیاد",normal:"عادی",low:"کم"} as Record<string,string>)[value]||value;
 const unitText=(value:string)=>value||"واحد ثبت نشده";
 
-export default function SpecialistWorkspace({session,profileId,sarinaUserId,embedded=false,assignments=[],onOpenCase}:{session:Session;profileId?:string|null;sarinaUserId:string;onOpenGreenCredits?:()=>void;embedded?:boolean;assignments?:any[];onOpenCase?:(assignment:any)=>void}){
+export default function SpecialistWorkspace({session,profileId,sarinaUserId,verified=false,embedded=false,assignments=[],onOpenCase}:{session:Session;profileId?:string|null;sarinaUserId:string;verified?:boolean;onOpenGreenCredits?:()=>void;embedded?:boolean;assignments?:any[];onOpenCase?:(assignment:any)=>void}){
  const[farms,setFarms]=useState<SupervisedFarm[]>([]);
  const[urgentFarmIds,setUrgentFarmIds]=useState<string[]>([]);
  const[measurements,setMeasurements]=useState<Measurement[]>([]);
@@ -56,7 +56,7 @@ export default function SpecialistWorkspace({session,profileId,sarinaUserId,embe
    client.from("expert_supervised_farm_dashboard").select("*").order("farm_name",{ascending:true}),
    client.from("expert_farm_productivity_timeline").select("*").order("observed_at",{ascending:false}).limit(600),
    client.from("expert_farm_action_schedule").select("*").order("due_date",{ascending:true}).limit(300),
-   profileId?client.from("expert_request_assignments").select("id,request_id,assignment_status,responded_at,offered_at").eq("expert_profile_id",profileId).eq("assignment_status","accepted").limit(100):Promise.resolve({data:[],error:null})
+   profileId&&verified?client.from("expert_request_assignments").select("id,request_id,assignment_status,responded_at,offered_at").eq("expert_profile_id",profileId).eq("assignment_status","accepted").limit(100):Promise.resolve({data:[],error:null})
   ]);
   const problems=[farmResult.error,measurementResult.error,actionResult.error,assignmentResult.error].filter(Boolean);
   let supervised=(farmResult.data??[]) as SupervisedFarm[];
@@ -219,7 +219,7 @@ export default function SpecialistWorkspace({session,profileId,sarinaUserId,embe
       </article>
     </section>
     
-    {profileId&&<section id="specialist-weekly-plan" className="specialist-weekly-section"><ExpertWeeklyPlanner profileId={profileId} sarinaUserId={sarinaUserId} verified={true} assignments={assignments} onOpenCase={onOpenCase}/></section>}
+    {profileId&&<section id="specialist-weekly-plan" className="specialist-weekly-section"><ExpertWeeklyPlanner profileId={profileId} sarinaUserId={sarinaUserId} verified={verified} assignments={assignments} onOpenCase={onOpenCase}/></section>}
     
 
   </>}
