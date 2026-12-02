@@ -1,5 +1,5 @@
 import {useCallback,useEffect,useMemo,useRef,useState} from "react";
-import type {ChangeEvent,FormEvent,ReactNode} from "react";
+import type {FormEvent,ReactNode} from "react";
 import type {Session} from "@supabase/supabase-js";
 import {Activity,Building2,Clock3,ArrowLeft,ArrowRight,Award,BriefcaseBusiness,ChevronLeft,FileBadge,GraduationCap,LogOut,Menu,Plus,RefreshCw,ShieldCheck,Sprout,Store,UserRound,X} from "lucide-react";
 import {supabase} from "../lib/supabase";
