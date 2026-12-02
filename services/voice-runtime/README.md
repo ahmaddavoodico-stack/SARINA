@@ -22,6 +22,14 @@ The initial entries only normalize common colloquial spellings and spacing (for 
 
 The Parisa Persian female model is CC BY 4.0 and requires the attribution above. Its Persian G2P frontend is MIT-licensed. Review the [tiny-ava model card](https://huggingface.co/mehdi-hf/tiny-ava) and [Arabic Piper model card](https://huggingface.co/rhasspy/piper-voices/blob/main/ar/ar_JO/kareem/medium/MODEL_CARD) before redistribution.
 
+## Regional colloquial learning (privacy-first)
+
+The runtime supports a small, optional regional Persian ASR hint list. POST /v1/transcribe accepts an optional region form field (for example khuzestan); callers should send it only when the user's region is known and appropriate to use. The region value selects only human-reviewed phrases from app/persian_regional_lexicon.json. Unreviewed candidates never enter live recognition.
+
+To mine candidate phrases from a consented, text-only conversation export, run python tools/mine_regional_phrases.py --input consented_transcripts.json --output regional_phrase_candidates.json. Each record must include text, region, and consent: true. The tool aggregates repeated 2–4 word phrases, and does not copy transcript text, user/speaker identifiers, timestamps, or audio into its output. Frequency is not proof of dialect or meaning: a local speaker and agricultural reviewer must validate candidates before an entry is manually added with status=approved to the regional lexicon. Do not export or process private conversations without appropriate consent and authorization. The separate tools/build_colloquial_lexicon.py remains a text/metadata-only Neyshekar frequency report; it does not download audio or auto-approve vocabulary.
+
+Regional hints are capped and loaded only when a region is supplied. This is a bounded ASR prompt hint, not model fine-tuning or autonomous learning. Existing STT/TTS models and live inference footprint remain unchanged.
+
 ## First-time setup
 
 The code is already in SARINA. Model weights are separate large binary assets and are stored on the SARINA host, not in Git. Download them once before starting the service; inference then uses local files only.
