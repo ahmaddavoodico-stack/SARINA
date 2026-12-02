@@ -1,5 +1,5 @@
 import {useEffect,useState} from "react";
-import {BadgeCheck,RefreshCw,Store,XCircle} from "lucide-react";
+import {BadgeCheck,RefreshCw,XCircle} from "lucide-react";
 import {supabase} from "../lib/supabase";
 
 type Seller={
