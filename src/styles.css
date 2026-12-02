@@ -2770,3 +2770,81 @@ button.green-credit-ribbon:active{background:#eaf4e7}
  }
  .role-card{margin:0 auto}
 }
+
+
+/* Unified vertical scrolling for every standalone SARINA workspace and onboarding flow.
+   The main farmer/admin app keeps its dedicated .page-content scroller; expert keeps
+   .expert-main. Standalone shells must own scrolling because body is locked for the app. */
+.auth-shell,
+.admin-shell,
+.org-shell {
+  height: 100vh;
+  height: 100svh;
+  height: 100dvh;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-y;
+}
+.auth-panel {
+  min-height: 100dvh;
+  height: auto;
+  align-items: flex-start;
+  padding-bottom: max(35px, env(safe-area-inset-bottom));
+}
+.auth-card { margin-top: auto; margin-bottom: auto; }
+.admin-shell, .org-shell { display: block; }
+.admin-content, .org-main { min-height: 0; }
+@media (max-width: 760px) {
+  .auth-shell {
+    display: block;
+    min-height: 100dvh;
+    height: 100dvh;
+  }
+  .auth-panel {
+    min-height: 100dvh;
+    padding: 28px 18px max(36px, env(safe-area-inset-bottom));
+  }
+  .auth-card { margin: 0 auto; }
+}
+@media (max-width: 680px) {
+  .welcome-shell {
+    display: block;
+    height: 100vh;
+    height: 100svh;
+    height: 100dvh;
+    min-height: 0;
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
+    -webkit-overflow-scrolling: touch;
+    touch-action: pan-y;
+  }
+  .welcome-side { min-height: 0; overflow: visible; }
+  .role-onboarding {
+    display: block;
+    height: 100vh;
+    height: 100svh;
+    height: 100dvh;
+    min-height: 0;
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
+    -webkit-overflow-scrolling: touch;
+    touch-action: pan-y;
+  }
+  .role-card { margin: 0 auto; }
+  .expert-onboarding {
+    display: block;
+    height: 100vh;
+    height: 100svh;
+    height: 100dvh;
+    min-height: 0;
+    overflow-x: hidden;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    touch-action: pan-y;
+  }
+}
