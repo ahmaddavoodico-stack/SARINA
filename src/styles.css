@@ -2725,3 +2725,23 @@ button.green-credit-ribbon:active{background:#eaf4e7}
  .expert-awards-rail{grid-auto-columns:minmax(205px,76vw);gap:10px}
  .expert-awards-rail .expert-award-card summary{min-height:220px;padding:16px 12px}
 }
+
+/* Private award document preview and upload controls */
+.expert-award-preview{
+ display:block;width:100%;height:118px;object-fit:contain;margin:8px 0 10px;padding:7px;
+ box-sizing:border-box;border:1px solid #e8dfc7;border-radius:12px;
+ background:linear-gradient(145deg,#fffdf7,#f4f0e5);
+}
+.expert-award-document-placeholder{
+ display:flex;min-height:92px;margin:8px 0 10px;align-items:center;justify-content:center;flex-direction:column;
+ gap:7px;color:#9a7a3d;border:1px dashed #d9c99f;border-radius:12px;
+ background:linear-gradient(145deg,#fffdf7,#f7f3e8);font-size:12px;font-weight:700;
+}
+.expert-award-file-row{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-top:10px}
+.expert-award-upload{
+ display:inline-flex;align-items:center;justify-content:center;gap:7px;width:100%;margin-top:10px;padding:10px 12px;
+ border:1px solid #d8c99f;border-radius:10px;background:#fffaf0;color:#80652f;font:inherit;font-size:12px;font-weight:700;cursor:pointer;
+}
+.expert-award-upload input{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden;clip:rect(0,0,0,0)}
+.expert-award-upload:focus-within{outline:2px solid #a88b4a;outline-offset:2px}
+.expert-award-upload:has(input:disabled){opacity:.55;cursor:wait}
