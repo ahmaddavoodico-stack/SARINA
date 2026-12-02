@@ -8,7 +8,7 @@ import FarmPondsManager from "./FarmPondsManager";
 import FarmerDailyAgenda from "./FarmerDailyAgenda";
 import FarmerFarmAlbum from "./FarmerFarmAlbum";
 import {ProductivityMapIndicator} from "../ProductivityComparisonChart";
-import FarmMapBuilder, {FarmMapLayoutPreview} from "./FarmMapBuilder";
+import {FarmMapLayoutPreview} from "./FarmMapBuilder";
 
 type Farm={id:string;farm_name:string;total_area:number|null;area_unit:string;water_structures?:unknown[]|null;irrigation_systems?:unknown[]|null;};
 type Field={id:string;farm_id:string;field_name:string;area:number|null;area_unit:string;boundary:any};
@@ -168,7 +168,7 @@ export default function FarmerMapFirstHome({session,onOpenFarms,onNavigate}:{ses
   <ProductivityMapIndicator farmId={farm.id}/>
   <div style={{position:"relative"}}>
   <IsoFarmMap fields={farmFields} crops={farmCrops} irrigation={farmIrrigation} recommendations={farmRecommendations} aiRecommendations={farmAIRecommendations} assets={assets} ponds={pondFeatures} routes={savedRoutes} routeDrawing={routeDrawing} routeDraft={routeDraft} onPlaceRoutePoint={placeRoutePoint} pondDrawing={pondDrawing} pondDraft={pondDraft} onPlacePondPoint={placePondPoint} selection={mapSelection} onSelect={item=>{setMapSelection(item);if(item?.kind==="task")setSelectedTaskId(item.id);}} placing={placingAsset} onPlacePoint={p=>{const containing=findContainingField(farmFields,p.lat,p.lng);if(!containing){setAssetError("لطفاً نقطه را داخل محدوده یکی از قطعات ثبت‌شده انتخاب کن.");return;}if(assetFieldId&&assetFieldId!==containing.id){setAssetError("نقطه انتخاب‌شده داخل قطعه انتخابی نیست؛ قطعه را اصلاح کن یا نقطه دیگری بزن.");return;}setAssetPoint(p);if(!assetFieldId)setAssetFieldId(containing.id);setPlacingAsset(false);setAssetError("");}}/>
-   <FarmMapBuilder farmId={farm.id} farm={farm} crops={farmCrops} fields={farmFields}/>
+   <FarmMapLayoutPreview farmId={farm.id}/>
   </div>
   <FarmerDailyAgenda farmId={farm.id} onTaskSelect={task=>{setSelectedTaskId(task.id);setMapSelection({kind:"task",id:task.id,title:task.title,detail:task.detail,fieldId:task.fieldId});}}/>
   <FarmPondsManager farmId={farm.id} fields={farmFields.map(field=>({id:field.id,field_name:field.field_name,boundary:field.boundary}))} userId={session.user.id} itemsChanged={setPondFeatures} drawing={pondDrawing} draftVertices={pondDraft} onStartDrawing={startPondDrawing} onUndoPoint={undoPondPoint} onFinishDrawing={finishPondDrawing} onCancelDrawing={cancelPondDrawing} onClearDraft={()=>setPondDraft([])}/>
