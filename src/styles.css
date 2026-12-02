@@ -2745,3 +2745,10 @@ button.green-credit-ribbon:active{background:#eaf4e7}
 .expert-award-upload input{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden;clip:rect(0,0,0,0)}
 .expert-award-upload:focus-within{outline:2px solid #a88b4a;outline-offset:2px}
 .expert-award-upload:has(input:disabled){opacity:.55;cursor:wait}
+
+/* Android/mobile onboarding: use the document scroll instead of a nested scroll area. */
+@media(max-width:680px){
+ .welcome-shell{height:auto;min-height:100dvh;overflow:visible;overflow-x:clip;overflow-y:visible;touch-action:pan-y}
+ .welcome-side{flex:0 0 auto;min-height:0;overflow:visible}
+ .welcome-card{max-height:none}
+}
