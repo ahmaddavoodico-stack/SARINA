@@ -4,25 +4,29 @@ import json
 from functools import lru_cache
 from pathlib import Path
 
+from app.regional_lexicon import get_regional_hotwords
+
 _HOTWORDS_PATH = Path(__file__).with_name("persian_asr_hotwords.json")
 _MAX_HOTWORDS = 36
 _MAX_PROMPT_CHARS = 420
 
 
-@lru_cache(maxsize=1)
-def get_persian_asr_hotwords() -> str | None:
-    """Return a tiny, local Persian phrase hint for Whisper; never loads audio/data."""
+@lru_cache(maxsize=16)
+def get_persian_asr_hotwords(region: str | None = None) -> str | None:
+    """Return a bounded local phrase hint; regional entries must be approved."""
     try:
         values = json.loads(_HOTWORDS_PATH.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError):
-        return None
+        values = []
 
     if not isinstance(values, list):
-        return None
+        values = []
 
+    # Put explicitly selected region terms first; global colloquial hints follow.
+    candidates = list(get_regional_hotwords(region)) + values
     phrases: list[str] = []
     total_chars = 0
-    for value in values:
+    for value in candidates:
         if not isinstance(value, str):
             continue
         phrase = " ".join(value.split()).strip(" ،,؛;")
