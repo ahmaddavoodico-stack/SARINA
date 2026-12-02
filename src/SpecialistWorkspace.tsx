@@ -1,5 +1,5 @@
 import {useCallback,useEffect,useMemo,useState} from "react";
-import {Activity,Award,CalendarDays,CheckCircle2,ChevronLeft,ChevronRight,ClipboardList,FolderOpen,Map,RefreshCw,Search,TrendingUp,X} from "lucide-react";
+import {Activity,Award,CalendarDays,CheckCircle2,ChevronLeft,ChevronRight,ClipboardList,FolderOpen,Map as MapIcon,RefreshCw,Search,TrendingUp,X} from "lucide-react";
 import type {Session} from "@supabase/supabase-js";
 import {supabase} from "./lib/supabase";
 import {SpecialistGreenCreditsPanel} from "./components/SpecialistEconomyWorkspace";
@@ -113,10 +113,6 @@ export default function SpecialistWorkspace({session,profileId,sarinaUserId,veri
   return activeGroupFarms.filter(f=>[f.farm_name,f.farm_id,f.farmer_user_id].some(value=>String(value||"").toLocaleLowerCase().includes(query))).slice(0,8);
  },[activeGroupFarms,farmSearch]);
  const activeFarmIndex=activeGroupFarms.findIndex(f=>f.farm_id===activeFarmId);
- const urgentFarmCount=(group:"suggested"|"supervised")=>{
-  const groupFarms=group==="suggested"?suggestedFarms:supervisedFarms;
-  return groupFarms.filter(f=>urgentFarmIds.includes(f.farm_id)||Number(f.overdue_action_count||0)>0||actions.some(a=>a.farm_id===f.farm_id&&a.is_overdue&&a.action_status!=="completed")).length;
- };
  const changeGroup=(group:"suggested"|"supervised")=>{setSelectedGroup(group);const next=group==="suggested"?suggestedFarms:supervisedFarms;setSelectedFarm(next[0]?.farm_id||"");};
  const shiftFarm=(direction:number)=>{const next=activeGroupFarms[activeFarmIndex+direction];if(next)setSelectedFarm(next.farm_id);};
  const farmMeasurements=useMemo(()=>measurements.filter(m=>m.farm_id===activeFarmId),[measurements,activeFarmId]);
@@ -173,7 +169,7 @@ export default function SpecialistWorkspace({session,profileId,sarinaUserId,veri
     </section>
 
     <section className="specialist-dashboard-card specialist-map-card" aria-label="نقشه ایزومتریک مزارع" style={{border:"1px solid var(--expert-border, #dce5dc)",borderRadius:18,padding:12,background:"var(--expert-surface, #fff)",marginBottom:16}}>
-     <div className="specialist-dashboard-card-title" style={{display:"flex",alignItems:"center",gap:10,marginBottom:12,color:"#36764a"}}><Map size={19}/><h2>نقشه ایزومتریک مزارع</h2></div>
+     <div className="specialist-dashboard-card-title" style={{display:"flex",alignItems:"center",gap:10,marginBottom:12,color:"#36764a"}}><MapIcon size={19}/><h2>نقشه ایزومتریک مزارع</h2></div>
     <div className="specialist-map-stage" dir="rtl">
      <SpecialistFarmMapView farmId={activeFarmId} stage={selectedGroup}/>
      <nav className="specialist-map-pager-bottom" aria-label="ورق‌زدن نقشه مزارع" dir="ltr">
