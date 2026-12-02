@@ -2848,3 +2848,35 @@ button.green-credit-ribbon:active{background:#eaf4e7}
     touch-action: pan-y;
   }
 }
+
+
+/* Refined specialist farm filters, full-width map and bottom-corner paging */
+.specialist-map-groups{margin:12px 0 8px}
+.specialist-map-groups .specialist-map-switcher-tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.specialist-map-groups .specialist-map-switcher-tabs>button{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0;min-height:48px;padding:9px 13px;border:1px solid #dfe9df;border-radius:14px;background:linear-gradient(145deg,#fff,#f8fbf7);color:#48604e;font:inherit;cursor:pointer;box-shadow:0 2px 8px rgba(37,76,45,.035);transition:background .18s,border-color .18s,box-shadow .18s}
+.specialist-map-groups .specialist-map-switcher-tabs>button.active{border-color:#6d9d76;background:linear-gradient(145deg,#f0f8ef,#e7f2e7);color:#245b37;box-shadow:0 3px 12px rgba(53,105,64,.09),inset 0 0 0 1px rgba(86,145,96,.18)}
+.specialist-map-filter-title{min-width:0;font-size:12px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.specialist-map-filter-count{display:grid;place-items:center;flex:0 0 27px;width:27px;height:27px;border-radius:9px;background:#edf3ed;color:#315d3d;font-size:12px;font-weight:900;line-height:1}
+.specialist-map-switcher-tabs button.active .specialist-map-filter-count{background:#d5ead6;color:#205d36}
+.specialist-map-stage{display:flex;flex-direction:column;gap:9px;min-width:0;margin:0 0 14px;padding:10px;border:1px solid #e1eae0;border-radius:19px;background:linear-gradient(150deg,#fff,#f9fcf8);box-shadow:0 5px 18px rgba(36,75,43,.045)}
+.specialist-map-stage>.specialist-panel{width:100%;min-width:0;margin:0;border:0;border-radius:13px;box-shadow:none}
+.specialist-map-pager-bottom{display:grid;grid-template-columns:38px minmax(0,1fr) 38px;align-items:center;gap:10px;width:100%;padding:2px 2px 0;box-sizing:border-box}
+.specialist-map-pager-bottom>button{display:grid;place-items:center;width:36px;height:34px;border:1px solid #dce8dc;border-radius:11px;background:#f7fbf6;color:#356344;cursor:pointer;transition:background .15s,border-color .15s}
+.specialist-map-pager-bottom>button:not(:disabled):active{background:#e8f3e7;border-color:#9cbea0}
+.specialist-map-pager-bottom>button:disabled{opacity:.32;cursor:not-allowed}
+.specialist-map-pager-bottom>span{justify-self:center;color:#718174;font-size:11px;font-weight:800;letter-spacing:.1px}
+.specialist-map-summary,.specialist-productivity-section,.specialist-weekly-section{border:1px solid #e1eae0;border-radius:18px;background:linear-gradient(155deg,#fff,#fcfefb);box-shadow:0 4px 16px rgba(39,77,46,.035)}
+.specialist-map-summary{margin:14px 0}
+.specialist-productivity-section{margin:14px 0;padding:12px}
+.specialist-productivity-section>.specialist-chart-panel{border:0;box-shadow:none}
+.specialist-weekly-section{margin:14px 0;padding:15px}
+@media(max-width:520px){
+ .specialist-map-groups .specialist-map-switcher-tabs{gap:7px}
+ .specialist-map-groups .specialist-map-switcher-tabs>button{min-height:44px;padding:8px 9px;border-radius:12px}
+ .specialist-map-filter-title{font-size:11px}
+ .specialist-map-filter-count{flex-basis:25px;width:25px;height:25px;font-size:11px}
+ .specialist-map-stage{gap:7px;padding:7px;border-radius:16px}
+ .specialist-map-pager-bottom>button{width:34px;height:32px}
+ .specialist-productivity-section{padding:9px}
+ .specialist-weekly-section{padding:11px}
+}
