@@ -61,7 +61,7 @@ export default function ProductivityComparisonChart({farmId}:{farmId:string}){
       <div style={{height:11,background:"#edf1ed",borderRadius:20,overflow:"hidden"}}><div style={{height:"100%",width:Math.max(3,reported.value/max*100)+"%",background:"#4c9565",borderRadius:20}}/></div>
      </div>
      <strong style={{whiteSpace:"nowrap"}}>{fa(reported.value)} {reported.unit}</strong>
-    </div>:<p style={{fontSize:13,color:"#64756b",margin:"8px 0"}}>مقدار برداشت این محصول هنوز گزارش نشده است؛ SARINA در زمان مناسب برداشت، فقط همین اطلاعات لازم را از کشاورز می‌پرسد.</p>}
+    </div>:<p style={{fontSize:13,color:"#64756b",margin:"8px 0"}}>مقدار برداشت این محصول هنوز گزارش نشده است؛ این پرسش باید هنگام برداشت و از طریق گفت‌وگوی SARINA مطرح شود، نه با فرم‌ پرکردن در این صفحه.</p>}
     {benchmark&&reported?<div style={{display:"grid",gridTemplateColumns:"minmax(0,1fr) auto",gap:12,alignItems:"center",marginTop:9}}>
      <div><div style={{fontSize:12,color:"#64756b",marginBottom:5}}>مقدار معمول مستند · {benchmark.geographic_resolution||benchmark.region_code||benchmark.country_code||"منبع عمومی"}</div><div style={{height:11,background:"#edf1ed",borderRadius:20,overflow:"hidden"}}><div style={{height:"100%",width:Math.max(3,benchmark.metric_value/max*100)+"%",background:"#d9a441",borderRadius:20}}/></div></div>
      <strong style={{whiteSpace:"nowrap"}}>{fa(benchmark.metric_value)} {benchmark.unit_code}</strong>
