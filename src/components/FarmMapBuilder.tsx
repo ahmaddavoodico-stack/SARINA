@@ -6,7 +6,8 @@ type Item={id:string;kind:string;label:string;emoji:string;x:number;y:number;siz
 type FarmLike={farm_name?:string;water_structures?:any[]|null;irrigation_systems?:any[]|null};
 type CropLike={crop_label:string|null;variety_label:string|null;crop_role:string};
 const db=supabase as any;
-const baseTools=[
+type Tool={kind:string;label:string;emoji:string};
+const baseTools:Tool[]=[
  {kind:"house",label:"خانه",emoji:"🏠"},
  {kind:"warehouse",label:"انبار",emoji:"🏚️"},
  {kind:"road",label:"جاده",emoji:"🛣️"},
@@ -21,10 +22,10 @@ const baseTools=[
  {kind:"other",label:"سایر",emoji:"📍"}
 ];
 export default function FarmMapBuilder({farmId,farm,crops}:{farmId:string;farm:FarmLike;crops:CropLike[]}){
- const [items,setItems]=useState<Item[]>([]),[open,setOpen]=useState(false),[loading,setLoading]=useState(true),[saving,setSaving]=useState(false),[error,setError]=useState(""),[tool,setTool]=useState<typeof baseTools[number]|null>(null),[selected,setSelected]=useState<string|null>(null);
+ const [items,setItems]=useState<Item[]>([]),[open,setOpen]=useState(false),[loading,setLoading]=useState(true),[saving,setSaving]=useState(false),[error,setError]=useState(""),[tool,setTool]=useState<Tool|null>(null),[selected,setSelected]=useState<string|null>(null);
  const board=useRef<HTMLDivElement>(null),drag=useRef<{id:string;pointer:number}|null>(null);
  const tools=useMemo(()=>{
-  const list=[...baseTools];
+  const list:Tool[]=[...baseTools];
   (farm.water_structures||[]).forEach((w:any)=>{const label=String(w?.name||w?.type||"استخر");list.push({kind:"pond",label,emoji:"💧"});});
   (farm.irrigation_systems||[]).forEach((w:any)=>{const label=String(w?.name||w?.method||"تجهیز آبیاری");list.push({kind:"pump",label,emoji:"🚿"});});
   crops.forEach(c=>{const label=[c.crop_label,c.variety_label].filter(Boolean).join(" · ");if(label)list.push({kind:"crop",label,emoji:c.crop_role==="main"?"🌴":"🌱"});});
@@ -48,7 +49,7 @@ export default function FarmMapBuilder({farmId,farm,crops}:{farmId:string;farm:F
    <div ref={board} onPointerDown={e=>{if(drag.current)return;if(tool){const p=point(e);addAt(p.x,p.y);}else setSelected(null);}} style={{position:"relative",flex:1,minHeight:0,overflow:"hidden",touchAction:"none",background:"linear-gradient(145deg,#c8e5bb,#8fc18b 55%,#6ca77a)"}}>
     <div style={{position:"absolute",inset:"-20%",transform:"rotateX(58deg) rotateZ(-35deg) scale(1.25)",backgroundImage:"linear-gradient(#ffffff45 1px,transparent 1px),linear-gradient(90deg,#ffffff45 1px,transparent 1px)",backgroundSize:"42px 42px",opacity:.75}}/>
     <div style={{position:"absolute",inset:"12% 9%",border:"3px dashed #fff9",borderRadius:"10% 18% 12% 20%",transform:"skewY(-12deg)",pointerEvents:"none"}}/>
-    {items.map(i=><button key={i.id} type="button" onPointerDown={e=>{e.stopPropagation();e.currentTarget.setPointerCapture(e.pointerId);drag.current={id:i.id,pointer:e.pointerId};setSelected(i.id);}} onPointerMove={e=>{if(drag.current?.id===i.id&&drag.current.pointer===e.pointerId){const p=point(e);update(i.id,{x:p.x,y:p.y});}}} onPointerUp={e=>{if(drag.current?.id===i.id)drag.current=null;}} onPointerCancel={()=>{drag.current=null;}} style={{position:"absolute",left:i.x+"%",top:i.y+"%",transform:"translate(-50%,-50%)",width:i.size,height:i.size,border:selected===i.id?"2px solid #e99b22":"1px solid #ffffff99",borderRadius:14,background:selected===i.id?"#ffffffd9":"#ffffffb8",boxShadow:"0 3px 8px #2344",display:"flex",alignItems:"center",justifyContent:"center",flexDirection:"column",touchAction:"none",zIndex:selected===i.id?3:2}}>
+    {items.map(i=><button key={i.id} type="button" onPointerDown={e=>{e.stopPropagation();e.currentTarget.setPointerCapture(e.pointerId);drag.current={id:i.id,pointer:e.pointerId};setSelected(i.id);}} onPointerMove={e=>{if(drag.current?.id===i.id&&drag.current.pointer===e.pointerId){const p=point(e);update(i.id,{x:p.x,y:p.y});}}} onPointerUp={e=>{if(drag.current?.id===i.id)drag.current=null;}} onPointerCancel={()=>{drag.current=null;}} style={{position:"absolute",left:i.x+"%",top:i.y+"%",transform:"translate(-50%,-50%) rotate("+i.rotation+"deg)",width:i.size,height:i.size,border:selected===i.id?"2px solid #e99b22":"1px solid #ffffff99",borderRadius:14,background:selected===i.id?"#ffffffd9":"#ffffffb8",boxShadow:"0 3px 8px #2344",display:"flex",alignItems:"center",justifyContent:"center",flexDirection:"column",touchAction:"none",zIndex:selected===i.id?3:2}}>
       <span style={{fontSize:i.size*.48,lineHeight:1}}>{i.emoji}</span><small style={{fontSize:9,color:"#254735",maxWidth:"100%",overflow:"hidden",whiteSpace:"nowrap",textOverflow:"ellipsis"}}>{i.label}</small>
      </button>)}
     {!items.length&&<div style={{position:"absolute",top:"42%",left:0,right:0,textAlign:"center",color:"#24543b",fontWeight:700,pointerEvents:"none"}}>از نوار پایین یک آیکون انتخاب کن و روی زمین بگذار</div>}
@@ -67,4 +68,10 @@ export default function FarmMapBuilder({farmId,farm,crops}:{farmId:string;farm:F
    <div style={{fontSize:10,textAlign:"center",padding:"4px 8px",background:"#fff",color:"#718176"}}>برای جابه‌جایی، آیکون را بکش · برای تغییر اندازه، آیکون را انتخاب کن</div>
   </div>}
  </div>;
+}
+
+export function FarmMapLayoutPreview({farmId}:{farmId:string}){
+ const [items,setItems]=useState<Item[]>([]);
+ useEffect(()=>{let active=true;async function load(){const r=await db.from("farm_map_layouts").select("layout").eq("farm_id",farmId).maybeSingle();if(active&&!r.error)setItems(Array.isArray(r.data?.layout?.items)?r.data.layout.items:[]);}void load();return()=>{active=false;};},[farmId]);
+ return <>{items.map(i=><div key={i.id} title={i.label} style={{position:"absolute",left:i.x+"%",top:i.y+"%",transform:"translate(-50%,-50%) rotate("+i.rotation+"deg)",fontSize:Math.max(20,i.size*.55),filter:"drop-shadow(0 2px 2px #0005)",pointerEvents:"none",zIndex:7}}>{i.emoji}</div>)}</>;
 }
