@@ -1,0 +1,107 @@
+[
+  {
+    "written": "میخوام",
+    "spoken": "می‌خوام",
+    "enabled": true,
+    "category": "colloquial_spacing",
+    "note": "یکنواخت‌سازی نوشتار محاوره‌ای"
+  },
+  {
+    "written": "می خوام",
+    "spoken": "می‌خوام",
+    "enabled": true,
+    "category": "colloquial_spacing",
+    "note": "یکنواخت‌سازی فاصله در گفتار محاوره‌ای"
+  },
+  {
+    "written": "میخای",
+    "spoken": "می‌خوای",
+    "enabled": true,
+    "category": "colloquial_spacing",
+    "note": "یکنواخت‌سازی نوشتار محاوره‌ای"
+  },
+  {
+    "written": "می خوای",
+    "spoken": "می‌خوای",
+    "enabled": true,
+    "category": "colloquial_spacing",
+    "note": "یکنواخت‌سازی فاصله در گفتار محاوره‌ای"
+  },
+  {
+    "written": "میخواد",
+    "spoken": "می‌خواد",
+    "enabled": true,
+    "category": "colloquial_spacing",
+    "note": "یکنواخت‌سازی نوشتار محاوره‌ای"
+  },
+  {
+    "written": "می خواد",
+    "spoken": "می‌خواد",
+    "enabled": true,
+    "category": "colloquial_spacing",
+    "note": "یکنواخت‌سازی فاصله در گفتار محاوره‌ای"
+  },
+  {
+    "written": "میخایم",
+    "spoken": "می‌خوایم",
+    "enabled": true,
+    "category": "colloquial_spacing",
+    "note": "یکنواخت‌سازی نوشتار محاوره‌ای"
+  },
+  {
+    "written": "می خوایم",
+    "spoken": "می‌خوایم",
+    "enabled": true,
+    "category": "colloquial_spacing",
+    "note": "یکنواخت‌سازی فاصله در گفتار محاوره‌ای"
+  },
+  {
+    "written": "نمیخوام",
+    "spoken": "نمی‌خوام",
+    "enabled": true,
+    "category": "colloquial_spacing",
+    "note": "یکنواخت‌سازی نوشتار محاوره‌ای"
+  },
+  {
+    "written": "نمی خوام",
+    "spoken": "نمی‌خوام",
+    "enabled": true,
+    "category": "colloquial_spacing",
+    "note": "یکنواخت‌سازی فاصله در گفتار محاوره‌ای"
+  },
+  {
+    "written": "میتونم",
+    "spoken": "می‌تونم",
+    "enabled": true,
+    "category": "colloquial_spacing",
+    "note": "یکنواخت‌سازی نوشتار محاوره‌ای"
+  },
+  {
+    "written": "می تونم",
+    "spoken": "می‌تونم",
+    "enabled": true,
+    "category": "colloquial_spacing",
+    "note": "یکنواخت‌سازی فاصله در گفتار محاوره‌ای"
+  },
+  {
+    "written": "میشه",
+    "spoken": "می‌شه",
+    "enabled": true,
+    "category": "colloquial_spacing",
+    "note": "یکنواخت‌سازی نوشتار محاوره‌ای"
+  },
+  {
+    "written": "می شه",
+    "spoken": "می‌شه",
+    "enabled": true,
+    "category": "colloquial_spacing",
+    "note": "یکنواخت‌سازی فاصله در گفتار محاوره‌ای"
+  },
+  {
+    "written": "نمیشه",
+    "spoken": "نمی‌شه",
+    "enabled": true,
+    "category": "colloquial_spacing",
+    "note": "یکنواخت‌سازی نوشتار محاوره‌ای"
+  }
+]
