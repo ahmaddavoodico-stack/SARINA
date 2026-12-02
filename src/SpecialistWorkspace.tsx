@@ -1,5 +1,5 @@
 import {useCallback,useEffect,useMemo,useState} from "react";
-import {Activity,CheckCircle2,ChevronLeft,ChevronRight,ClipboardList,Layers,RefreshCw,Search,TrendingUp,X} from "lucide-react";
+import {Activity,CheckCircle2,ChevronLeft,ChevronRight,ClipboardList,RefreshCw,Search,TrendingUp,X} from "lucide-react";
 import type {Session} from "@supabase/supabase-js";
 import {supabase} from "./lib/supabase";
 import {SpecialistGreenCreditsPanel} from "./components/SpecialistEconomyWorkspace";
@@ -34,7 +34,6 @@ const unitText=(value:string)=>value||"واحد ثبت نشده";
 
 export default function SpecialistWorkspace({session,profileId,sarinaUserId,verified=false,embedded=false,assignments=[],onOpenCase}:{session:Session;profileId?:string|null;sarinaUserId:string;verified?:boolean;onOpenGreenCredits?:()=>void;embedded?:boolean;assignments?:any[];onOpenCase?:(assignment:any)=>void}){
  const[farms,setFarms]=useState<SupervisedFarm[]>([]);
- const[urgentFarmIds,setUrgentFarmIds]=useState<string[]>([]);
  const[measurements,setMeasurements]=useState<Measurement[]>([]);
  const[actions,setActions]=useState<ScheduledAction[]>([]);
  const[selectedFarm,setSelectedFarm]=useState("");
