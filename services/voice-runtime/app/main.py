@@ -11,6 +11,8 @@ import wave
 from pathlib import Path
 from typing import Any
 
+from app.pronunciation import apply_pronunciation_overrides
+
 import httpx
 from fastapi import Depends, FastAPI, File, Form, Header, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
@@ -422,6 +424,7 @@ def _get_tiny_ava_sessions() -> tuple[Any, Any, Any, dict[str, Any]]:
 
 
 def _synthesize_persian_female(text: str, output_path: str) -> None:
+    text = apply_pronunciation_overrides(text)
     import numpy as np
     import wave
 
