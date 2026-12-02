@@ -36,7 +36,7 @@ export default function SpecialistWorkspace({session,profileId,sarinaUserId,veri
  const[farms,setFarms]=useState<SupervisedFarm[]>([]);
  const[measurements,setMeasurements]=useState<Measurement[]>([]);
  const[actions,setActions]=useState<ScheduledAction[]>([]);
- const[urgentFarmIds,setUrgentFarmIds]=useState<string[]>([]);
+ const[,setUrgentFarmIds]=useState<string[]>([]);
  const[selectedFarm,setSelectedFarm]=useState("");
  const[farmSearch,setFarmSearch]=useState("");
  const[farmSearchOpen,setFarmSearchOpen]=useState(false);
