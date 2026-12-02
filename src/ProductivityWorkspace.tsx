@@ -3,6 +3,7 @@ import type {FormEvent} from "react";
 import type {Session} from "@supabase/supabase-js";
 import {ArrowUpRight,BarChart3,CheckCircle2,ClipboardList,Plus,RefreshCw,Target,TrendingUp} from "lucide-react";
 import {supabase} from "./lib/supabase";
+import ProductivityComparisonChart from "./ProductivityComparisonChart";
 
 type Farm={id:string;farm_name:string;total_area:number|null;area_unit:string};
 type Metric={metric_code:string;metric_family:string;label_fa:string;label_en:string;default_unit:string;description_fa:string;is_core:boolean;sort_order:number};
@@ -96,6 +97,7 @@ export default function ProductivityWorkspace({session}:{session:Session}){
   {error&&<div className="notice warning" role="alert">{error}</div>}{notice&&<div className="notice" role="status">{notice}</div>}
   {loading?<div className="empty-state">در حال بارگذاری پرونده بهره‌وری...</div>:farms.length===0?<div className="empty-state"><Target size={34}/><strong>ابتدا پرونده مزرعه را بسازید</strong><p>برای ثبت خط پایه و سنجش پیشرفت، ابتدا در بخش «مزارع من» یک مزرعه ثبت کنید.</p></div>:<>
    <div className="productivity-farm-select"><label>مزرعه مورد بررسی<select value={farmId} onChange={e=>{setFarmId(e.target.value);void load(e.target.value);}}>{farms.map(f=><option key={f.id} value={f.id}>{f.farm_name}</option>)}</select></label><button className="text-button" onClick={()=>void load()} disabled={saving}><RefreshCw size={15}/> تازه‌سازی</button></div>
+   <ProductivityComparisonChart farmId={farmId}/>
    <div className="productivity-stats">
     <article className="panel"><span className="round-icon"><BarChart3/></span><small>شاخص‌های ثبت‌شده</small><strong>{latestByMetric.size.toLocaleString("fa-IR")} از {metrics.length.toLocaleString("fa-IR")}</strong><p>فقط مقادیر دارای منبع و واحد ثبت‌شده شمرده می‌شوند.</p></article>
     <article className="panel"><span className="round-icon"><Target/></span><small>تکمیل خط پایه</small><strong>{latestBaseline?Number(latestBaseline.completeness_percent).toLocaleString("fa-IR")+"٪":"هنوز ثبت نشده"}</strong><p>{latestBaseline?"آخرین خط پایه · "+date(latestBaseline.baseline_date):"با داده‌های موجود یک خط پایه اولیه بسازید."}</p></article>
