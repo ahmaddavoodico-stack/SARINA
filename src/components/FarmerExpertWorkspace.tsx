@@ -9,7 +9,7 @@ type Props={sarinaUserId:string;compact?:boolean;onRequestCreated?:()=>void};
 const db=supabase as any;
 export default function FarmerExpertWorkspace({sarinaUserId,compact=false,onRequestCreated}:Props){
  const [experts,setExperts]=useState<Expert[]>([]),[farms,setFarms]=useState<Farm[]>([]),[specialties,setSpecialties]=useState<any[]>([]);
- const [selected,setSelected]=useState(""),[farmId,setFarmId]=useState(""),[subject,setSubject]=useState(""),[problem,setProblem]=useState(""),[category,setCategory]=useState(""),[filter,setFilter]=useState("");
+ const [selected,setSelected]=useState(""),[specialistSearch,setSpecialistSearch]=useState(""),[farmId,setFarmId]=useState(""),[subject,setSubject]=useState(""),[problem,setProblem]=useState(""),[category,setCategory]=useState(""),[filter,setFilter]=useState("");
  const [referralMode,setReferralMode]=useState<"farmer_selected"|"sarina_suggested">("sarina_suggested");
  const [originFilter,setOriginFilter]=useState<"all"|"domestic"|"foreign"|"unknown">("all");
  const [requests,setRequests]=useState<any[]>([]),[notifications,setNotifications]=useState<any[]>([]),[handovers,setHandovers]=useState<any[]>([]),[activeConsultation,setActiveConsultation]=useState<string|null>(null),[activeRequestId,setActiveRequestId]=useState<string|null>(null),[messages,setMessages]=useState<any[]>([]),[messageText,setMessageText]=useState(""),[busy,setBusy]=useState(false),[notice,setNotice]=useState(""),[loading,setLoading]=useState(true);
@@ -83,7 +83,7 @@ export default function FarmerExpertWorkspace({sarinaUserId,compact=false,onRequ
    const {error:consultationError}=await db.from("expert_consultations").insert({request_id:req.id,consultation_mode:"in_app_message",status:"scheduled"});
    if(consultationError)throw consultationError;
    setNotice("درخواست مطالعه مزرعه ثبت و برای متخصص ارسال شد. پس از پذیرش درخواست، او می‌تواند نقشه و اطلاعات به‌اشتراک‌گذاشته‌شده را بررسی کند.");
-   setSubject("");setProblem("");setSelected("");await refresh();onRequestCreated?.();
+   setSubject("");setProblem("");setSelected("");setSpecialistSearch("");await refresh();onRequestCreated?.();
   }catch(err){setNotice(err instanceof Error?err.message:"ثبت درخواست مشاوره انجام نشد.");}
   finally{setBusy(false);}
  }
@@ -93,7 +93,7 @@ export default function FarmerExpertWorkspace({sarinaUserId,compact=false,onRequ
  async function respondHandover(id:string,accept:boolean){if(!supabase)return;setBusy(true);setNotice("");const {error}=await db.rpc("respond_to_expert_case_handover",{p_handover_id:id,p_accept:accept});setBusy(false);if(error){setNotice(error.message);return;}setNotice(accept?"رضایت شما ثبت شد؛ اکنون متخصص جایگزین باید ارجاع را بپذیرد.":"درخواست جایگزینی رد شد و پرونده نزد متخصص فعلی باقی می‌ماند.");await refresh();}
  return <section className="farmer-expert-workspace" dir="rtl">
   <div className="page-heading"><span className="eyebrow">شبکه متخصصان تأییدشده</span><h1>درخواست مطالعه مزرعه</h1><p>متخصص موردنیازتان را انتخاب کنید تا اطلاعات اولیه و نقشه مزرعه را بررسی کند و راهنمایی مناسب ارائه دهد.</p></div>
-  <div className="expert-referral-mode" role="group" aria-label="روش انتخاب متخصص"><button type="button" className={referralMode==="sarina_suggested"?"expert-primary":"expert-link"} onClick={()=>{setReferralMode("sarina_suggested");setSelected("");}}>پیشنهاد سارینا</button><button type="button" className={referralMode==="farmer_selected"?"expert-primary":"expert-link"} onClick={()=>{setReferralMode("farmer_selected");setSelected("");}}>انتخاب مستقیم من</button><small>{referralMode==="sarina_suggested"?"سارینا گزینه‌ها را با معیارهای ثبت‌شده تخصص، زبان، وضعیت پذیرش پرونده و سابقه مرتب می‌کند؛ ارسال درخواست فقط پس از انتخاب و تأیید شما انجام می‌شود.":"فهرست را خودتان بررسی می‌کنید و متخصص موردنظر را مستقیماً انتخاب می‌کنید."}</small></div>
+
   {notice&&<div className="notice">{notice}</div>}
   <div className="expert-directory-layout">
    <div className="expert-directory-main">
@@ -104,7 +104,7 @@ export default function FarmerExpertWorkspace({sarinaUserId,compact=false,onRequ
       <div className="service-top"><span className="farmer-expert-list-avatar">{ex.avatar_path&&supabase?<img src={supabase.storage.from("expert-avatars").getPublicUrl(ex.avatar_path).data.publicUrl} alt={"تصویر "+ex.public_name}/>:<UserRound size={20}/>}</span><span className="verified"><ShieldCheck size={14}/> تأیید صلاحیت</span><span className="expert-origin-tag">{originForExpert(ex)==="domestic"?"داخلی":originForExpert(ex)==="foreign"?"خارجی":"کشور نامشخص"}</span>{referralMode==="sarina_suggested"&&index<5&&<span className="verified">پیشنهاد سارینا · رتبه {index+1}</span>}</div>
       <h3>{ex.public_name}</h3><p>{ex.biography||"معرفی تخصصی هنوز تکمیل نشده است."}</p>
       <div className="service-meta"><span>{ex.years_experience??"—"} سال سابقه</span><span>{(Array.isArray(ex.languages)?ex.languages:[]).join("، ")||"زبان اعلام‌نشده"}</span></div>{(ex.specialties?.length??0)>0&&<small>حوزه‌ها: {ex.specialties?.map(x=>x.display_name).join("، ")}</small>}{referralMode==="sarina_suggested"&&index<5&&<small>دلایل پیشنهاد: {recommendationReasons(ex).map(x=>({specialty_match:"تطبیق تخصص",language_match:"تطبیق زبان",availability_confirmed:"پذیرش پرونده",experience_recorded:"سابقه ثبت‌شده"} as Record<string,string>)[x]).join(" · ")||"اطلاعات تکمیلی برای رتبه‌بندی محدود است"}</small>}
-      <button className="expert-primary" onClick={()=>setSelected(ex.id)}>انتخاب برای مطالعه مزرعه <ArrowLeft size={15}/></button>
+      <button className="expert-primary" onClick={()=>{setSelected(ex.id);setSpecialistSearch(ex.public_name);setReferralMode("farmer_selected");}}>انتخاب برای مطالعه مزرعه <ArrowLeft size={15}/></button>
     </article>)}</div>}
    </div>
    <aside className="expert-request-panel"><h2>ارسال درخواست مطالعه مزرعه</h2><p>با ارسال درخواست، متخصص منتخب می‌تواند نقشه و اطلاعات اولیه‌ای را که برای بررسی این پرونده مجاز کرده‌اید مشاهده کند. این درخواست به‌معنی عقد قرارداد یا شروع نظارت نیست.</p>
