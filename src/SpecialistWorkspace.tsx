@@ -40,7 +40,6 @@ export default function SpecialistWorkspace({session,profileId,sarinaUserId,veri
  const[selectedFarm,setSelectedFarm]=useState("");
  const[farmSearch,setFarmSearch]=useState("");
  const[farmSearchOpen,setFarmSearchOpen]=useState(false);
- const[pagerOpen,setPagerOpen]=useState(false);
  const[selectedGroup,setSelectedGroup]=useState<"suggested"|"supervised">("suggested");
  const[selectedMetric,setSelectedMetric]=useState("");
  const[loading,setLoading]=useState(true);
@@ -154,9 +153,9 @@ export default function SpecialistWorkspace({session,profileId,sarinaUserId,veri
   {notice&&!error&&<div className="specialist-data-note"><CheckCircle2 size={15}/>{notice}</div>}
   {loading?<div className="empty-state">در حال دریافت مزارع و برنامه‌های تحت نظارت...</div>:<>
     <div className="specialist-map-groups" dir="rtl">
-     <div className="specialist-map-switcher-tabs" role="tablist" aria-label="نوع مزارع قابل نمایش">
-      <button type="button" role="tab" aria-selected={selectedGroup==="suggested"} className={selectedGroup==="suggested"?"active":""} onClick={()=>{changeGroup("suggested");setFarmSearch("");setFarmSearchOpen(false);}}>مزارع پیشنهادی <span>{suggestedFarms.length.toLocaleString("fa-IR")}</span>{urgentFarmCount("suggested")>0&&<strong className="specialist-urgent-count" title="پرونده‌های دارای درخواست فوری یا اقدام عقب‌افتاده">{urgentFarmCount("suggested").toLocaleString("fa-IR")}</strong>}</button>
-      <button type="button" role="tab" aria-selected={selectedGroup==="supervised"} className={selectedGroup==="supervised"?"active":""} onClick={()=>{changeGroup("supervised");setFarmSearch("");setFarmSearchOpen(false);}} title="فقط مزارعی که قرارداد خدمات آن‌ها با توافق طرفین فعال شده است">مزارع تحت نظارت <small>قراردادهای توافق‌شده</small> <span>{supervisedFarms.length.toLocaleString("fa-IR")}</span>{urgentFarmCount("supervised")>0&&<strong className="specialist-urgent-count" title="پرونده‌های دارای درخواست فوری یا اقدام عقب‌افتاده">{urgentFarmCount("supervised").toLocaleString("fa-IR")}</strong>}</button>
+     <div className="specialist-map-switcher-tabs" role="tablist" aria-label="فیلتر مزارع نقشه">
+      <button type="button" role="tab" aria-selected={selectedGroup==="suggested"} className={selectedGroup==="suggested"?"active":""} onClick={()=>{changeGroup("suggested");setFarmSearch("");setFarmSearchOpen(false);}}><span className="specialist-map-filter-title">درخواست‌های مطالعه</span><strong className="specialist-map-filter-count">{suggestedFarms.length.toLocaleString("fa-IR")}</strong></button>
+      <button type="button" role="tab" aria-selected={selectedGroup==="supervised"} className={selectedGroup==="supervised"?"active":""} onClick={()=>{changeGroup("supervised");setFarmSearch("");setFarmSearchOpen(false);}} title="مزارعی که قرارداد خدمات آن‌ها با توافق طرفین فعال شده است"><span className="specialist-map-filter-title">مزارع تحت قرارداد</span><strong className="specialist-map-filter-count">{supervisedFarms.length.toLocaleString("fa-IR")}</strong></button>
      </div>
     </div>
     {profileId&&<SpecialistGreenCreditsPanel profileId={profileId}/>}
@@ -174,15 +173,12 @@ export default function SpecialistWorkspace({session,profileId,sarinaUserId,veri
      </div>}
     </section>
     <div className="specialist-map-stage" dir="rtl">
-     <aside className="specialist-map-pager-rail">
-      <button type="button" className="specialist-map-pager-toggle" onClick={()=>setPagerOpen(value=>!value)} aria-label="نمایش کنترل ورق‌زدن نقشه‌ها" aria-expanded={pagerOpen} title="ورق‌زدن نقشه‌ها"><Layers size={19}/></button>
-      {pagerOpen&&<div className="specialist-map-pager-popover">
-       <button type="button" onClick={()=>shiftFarm(-1)} disabled={activeFarmIndex<=0} aria-label="مزرعه قبلی"><ChevronRight size={18}/></button>
-       <span>{activeGroupFarms.length?((activeFarmIndex+1).toLocaleString("fa-IR")+" از "+activeGroupFarms.length.toLocaleString("fa-IR")):"—"}</span>
-       <button type="button" onClick={()=>shiftFarm(1)} disabled={activeFarmIndex<0||activeFarmIndex>=activeGroupFarms.length-1} aria-label="مزرعه بعدی"><ChevronLeft size={18}/></button>
-      </div>}
-     </aside>
      <SpecialistFarmMapView farmId={activeFarmId} stage={selectedGroup}/>
+     <nav className="specialist-map-pager-bottom" aria-label="ورق‌زدن نقشه مزارع" dir="ltr">
+      <button type="button" onClick={()=>shiftFarm(-1)} disabled={activeFarmIndex<=0} aria-label="مزرعه قبلی"><ChevronLeft size={19}/></button>
+      <span>{activeGroupFarms.length?((activeFarmIndex+1).toLocaleString("fa-IR")+" از "+activeGroupFarms.length.toLocaleString("fa-IR")):"۰ مزرعه"}</span>
+      <button type="button" onClick={()=>shiftFarm(1)} disabled={activeFarmIndex<0||activeFarmIndex>=activeGroupFarms.length-1} aria-label="مزرعه بعدی"><ChevronRight size={19}/></button>
+     </nav>
     </div>
     <details className="specialist-map-summary">
      <summary><span>خلاصه پرونده</span><small>اطلاعات مزرعه، آب‌وخاک، توصیه‌ها و پیگیری‌ها</small></summary>
