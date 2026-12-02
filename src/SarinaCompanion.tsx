@@ -17,6 +17,9 @@ type SarinaRole="admin"|"expert"|"farmer"|"organization"|"livestock_keeper";
 type SarinaCompanionProps={isAdmin?:boolean;role?:SarinaRole;userId?:string;unreadCount?:number;onNavigate?:(destination:NavTarget)=>void};
 type VoicePayload={audio:Blob;mimeType:string};
 
+const voiceRegionAliases:Record<string,string>={"خوزستان":"khuzestan","khuzestan":"khuzestan","فارس":"fars","fars":"fars","آذربایجان شرقی":"east-azerbaijan","east azerbaijan":"east-azerbaijan","آذربایجان غربی":"west-azerbaijan","west azerbaijan":"west-azerbaijan","کرمان":"kerman","kerman":"kerman","خراسان رضوی":"khorasan-razavi","razavi khorasan":"khorasan-razavi","khorasan razavi":"khorasan-razavi"};
+function resolveVoiceRegion(value?:string|null){if(!value)return undefined;const key=value.trim().replace(/[يى]/g,"ی").replace(/ك/g,"ک").replace(/\s+/g," ").toLowerCase();return voiceRegionAliases[key];}
+
 function welcomeAudioAlreadyGenerated(userId?:string){try{return localStorage.getItem("sarina-welcome-audio-v1:"+(userId||"anonymous"))==="done";}catch{return false;}}
 function welcomeAudioAlreadyPlayed(userId?:string){try{return localStorage.getItem("sarina-welcome-played-v1:"+(userId||"anonymous"))==="done";}catch{return false;}}
 
@@ -38,6 +41,7 @@ export default function SarinaCompanion({isAdmin=false,role="farmer",userId,unre
  const[conversationMode,setConversationMode]=useState<"sarina"|"specialist"|"inbox"|"expert">("sarina");
  const[expertChatProfile,setExpertChatProfile]=useState<{id:string;verification_status:string}|null>(null);
  useEffect(()=>{if(role!=="expert"||!userId||!supabase){setExpertChatProfile(null);return;}let active=true;void supabase.from("expert_profiles").select("id,verification_status").eq("user_id",userId).maybeSingle().then(({data,error})=>{if(active&&!error)setExpertChatProfile(data as {id:string;verification_status:string}|null);});return()=>{active=false;};},[role,userId]);
+ useEffect(()=>{if(role!=="farmer"||!userId||!supabase){setFarmRegion(undefined);return;}let active=true;void supabase.from("farms").select("farm_province").eq("owner_user_id",userId).eq("status","active").order("created_at",{ascending:false}).limit(2).then(({data,error})=>{if(!active)return;const province=!error&&data?.length===1?data[0]?.farm_province:null;setFarmRegion(resolveVoiceRegion(province));});return()=>{active=false;};},[role,userId]);
  const[inboxChannel,setInboxChannel]=useState<InboxChannel>("all");
  const[draft,setDraft]=useState("");
  const[messages,setMessages]=useState<ChatMessage[]>([]);
@@ -51,6 +55,7 @@ export default function SarinaCompanion({isAdmin=false,role="farmer",userId,unre
  const showNotice=false;
  const[busy,setBusy]=useState(false);
  const[status,setStatus]=useState("");
+ const[farmRegion,setFarmRegion]=useState<string|undefined>(undefined);
  const messagesRef=useRef<ChatMessage[]>([]);
  const pendingVoiceIdRef=useRef<number|null>(null);
 
@@ -184,7 +189,7 @@ export default function SarinaCompanion({isAdmin=false,role="farmer",userId,unre
      {status&&<div className="sarina-prototype-note" role="status">{status}</div>}
     </div>
     <form className={"sarina-chat-compose"+(isAdmin?" sarina-chat-compose-admin":"")} onSubmit={send}>
-     <VoiceMessageControls onVoiceMessage={receiveVoiceMessage} onTranscription={receiveTranscription} textToSpeak={welcomeAudioNeeded?welcomeText:latestSarinaReplyMessage?.audioUrl?undefined:latestSarinaReply} speechRequestId={welcomeAudioNeeded?welcomeAudioId:latestSarinaReplyMessage?.id} speechLanguage="fa" autoGenerateAudio onVoiceReplyAudio={receiveVoiceReplyAudio} onAudioGenerationComplete={(success)=>{if(welcomeAudioTargetRef.current&&!success)welcomeAudioTargetRef.current=false;}} disabled={busy||!historyLoaded}/>
+     <VoiceMessageControls region={farmRegion} onVoiceMessage={receiveVoiceMessage} onTranscription={receiveTranscription} textToSpeak={welcomeAudioNeeded?welcomeText:latestSarinaReplyMessage?.audioUrl?undefined:latestSarinaReply} speechRequestId={welcomeAudioNeeded?welcomeAudioId:latestSarinaReplyMessage?.id} speechLanguage="fa" autoGenerateAudio onVoiceReplyAudio={receiveVoiceReplyAudio} onAudioGenerationComplete={(success)=>{if(welcomeAudioTargetRef.current&&!success)welcomeAudioTargetRef.current=false;}} disabled={busy||!historyLoaded}/>
      <input value={draft} onChange={e=>setDraft(e.target.value)} placeholder="اینجا برای سارینا بنویس..." aria-label="پیام شما به سارینا" maxLength={2000} disabled={busy||!historyLoaded}/>
      <button type="submit" disabled={!draft.trim()||busy||!historyLoaded} aria-label="ارسال پیام">{busy?<span className="sarina-chat-spinner"/>:<ArrowUp size={18}/>}</button>
     </form>
