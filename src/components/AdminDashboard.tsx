@@ -6,6 +6,7 @@ import MarketplaceAdminReviewWorkspace from "./MarketplaceAdminReviewWorkspace";
 
 type Props={session:Session;onLogout:()=>void};
 type AdminUser={id:string;full_name:string|null;email:string|null;account_status:string;created_at:string;role_codes:string[]};
+type MarketDraft={id:string;title:string;market_scope:string;summary:string;findings:string[];sources:{title:string;url:string;publisher?:string}[];recommendations:string[];status:string;created_at:string;produce_offer_id:string|null};
 const roleOptions=[
  {code:"farmer",label:"کشاورز"},
  {code:"livestock_keeper",label:"دامدار / پرورش‌دهنده"},
@@ -23,6 +24,9 @@ export default function AdminDashboard({session,onLogout}:Props){
  const[notice,setNotice]=useState("");
  const[busyStatus,setBusyStatus]=useState<string|null>(null);
  const[search,setSearch]=useState("");
+ const[marketDrafts,setMarketDrafts]=useState<MarketDraft[]>([]);
+ const[marketLoading,setMarketLoading]=useState(true);
+ const[marketBusy,setMarketBusy]=useState<string|null>(null);
  const[drafts,setDrafts]=useState<Record<string,string[]>>({});
  const load=useCallback(async(silent=false)=>{
   if(!supabase)return;if(!silent)setLoading(true);setError("");
@@ -32,7 +36,21 @@ export default function AdminDashboard({session,onLogout}:Props){
   setUsers(rows);setDrafts(Object.fromEntries(rows.map(user=>[user.id,(user.role_codes??[])])));
   setLoading(false);
  },[]);
- useEffect(()=>{void load();},[load]);
+ const loadMarketDrafts=useCallback(async()=>{
+  if(!supabase)return;setMarketLoading(true);
+  const{data,error}=await (supabase as any).rpc("admin_list_sarina_market_research_drafts");
+  if(!error&&Array.isArray(data))setMarketDrafts(data as MarketDraft[]);
+  setMarketLoading(false);
+ },[]);
+ useEffect(()=>{void load();void loadMarketDrafts();},[load,loadMarketDrafts]);
+ async function reviewMarketDraft(draft:MarketDraft,decision:"approved"|"rejected"){
+  if(!supabase)return;setMarketBusy(draft.id);setError("");setNotice("");
+  const{data,error}=await (supabase as any).rpc("admin_review_sarina_market_research_draft",{p_draft_id:draft.id,p_decision:decision});
+  setMarketBusy(null);
+  if(error||!data?.ok){setError(error?.message||"بررسی گزارش بازاریابی انجام نشد.");return;}
+  setNotice(decision==="approved"?"گزارش تأیید شد و پیام آن به چت‌باکس صاحب محصول ارسال شد.":"گزارش بازاریابی رد شد و برای کشاورز ارسال نشد.");
+  await loadMarketDrafts();
+ }
  const filtered=useMemo(()=>users.filter(user=>[user.full_name,user.email,user.id].filter(Boolean).join(" ").toLocaleLowerCase().includes(search.toLocaleLowerCase())),[users,search]);
  function toggle(userId:string,code:string){setDrafts(current=>{const selected=current[userId]??[];return {...current,[userId]:selected.includes(code)?selected.filter(item=>item!==code):[...selected,code]};});}
  async function changeStatus(user:AdminUser,status:"active"|"suspended"){if(!supabase||(user.role_codes??[]).includes("admin"))return;setBusyStatus(user.id);setError("");setNotice("");const{error:statusError}=await (supabase as any).rpc("admin_set_sarina_user_status",{p_target_user_id:user.id,p_status:status});setBusyStatus(null);if(statusError){setError(`تغییر وضعیت حساب ناموفق بود: ${statusError.message}${statusError.code?` (کد: ${statusError.code})`:""}`);return;}setUsers(current=>current.map(item=>item.id===user.id?{...item,account_status:status}:item));setNotice(status==="active"?"حساب کاربر تأیید و فعال شد؛ از وضعیت انتظار خارج شد.":"حساب کاربر تعلیق شد.");void load(true);}
@@ -49,6 +67,17 @@ export default function AdminDashboard({session,onLogout}:Props){
    <div className="admin-heading"><div><span className="admin-eyebrow">مدیریت سامانه</span><h1>کاربران و نقش‌ها</h1><p>مدیریت نوع فعالیت حساب‌ها؛ بدون ساخت حساب جدید یا تغییر سوابق کاربر.</p></div><div className="admin-count"><Users size={20}/><strong>{users.length.toLocaleString("fa-IR")}</strong><small>حساب ثبت‌شده</small></div></div>
    <div className="admin-principle"><ShieldCheck size={19}/><p>نقش مدیر مرکزی از این پنل قابل اعطا یا حذف نیست. تغییرات نقش‌ها فقط از مسیر مجاز مدیر انجام می‌شود و در گزارش ممیزی ثبت خواهد شد.</p></div>
    {error&&<div className="admin-alert error">{error}</div>}{notice&&<div className="admin-alert success">{notice}</div>}
+   <section className="admin-panel">
+    <div className="admin-list-head"><div><h2>گزارش‌های مشتری‌یابی مانس</h2><small>گزارش‌ها پس از بررسی مدیر، به‌صورت پیام مستقیم در چت‌باکس صاحب محصول ارسال می‌شوند.</small></div><button className="admin-refresh" onClick={()=>void loadMarketDrafts()} disabled={marketLoading}><RefreshCw size={16}/> به‌روزرسانی</button></div>
+    {marketLoading?<div className="admin-empty">در حال دریافت گزارش‌ها...</div>:marketDrafts.filter(d=>d.status==="pending_review").length===0?<div className="admin-empty">گزارش بازاریابی در انتظار بررسی وجود ندارد.</div>:<div className="admin-user-list">{marketDrafts.filter(d=>d.status==="pending_review").map(draft=><article className="admin-user-card" key={draft.id}>
+      <div className="admin-user-info"><strong>{draft.title}</strong><span>{draft.market_scope}</span><small>{new Date(draft.created_at).toLocaleString("fa-IR")}</small></div>
+      <p>{draft.summary}</p>
+      {draft.findings?.length>0&&<div><b>یافته‌ها</b><ul>{draft.findings.map((item,i)=><li key={i}>{item}</li>)}</ul></div>}
+      {draft.recommendations?.length>0&&<div><b>پیشنهادها</b><ul>{draft.recommendations.map((item,i)=><li key={i}>{item}</li>)}</ul></div>}
+      <div className="admin-user-actions"><button className="primary-button" onClick={()=>void reviewMarketDraft(draft,"approved")} disabled={marketBusy===draft.id||!draft.produce_offer_id}>{marketBusy===draft.id?"در حال ثبت...":"تأیید و ارسال پیام به کشاورز"}</button><button className="danger-action" onClick={()=>void reviewMarketDraft(draft,"rejected")} disabled={marketBusy===draft.id}>{marketBusy===draft.id?"در حال ثبت...":"رد گزارش"}</button></div>
+      {!draft.produce_offer_id&&<small>این گزارش به یک محصول مشخص متصل نیست و قابل ارسال به کشاورز نیست.</small>}
+    </article>)}</div>}
+   </section>
    <section className="admin-panel">
     <div className="admin-list-head"><div><h2>فهرست حساب‌ها</h2><small>نقش‌های عمومی هر حساب را انتخاب و ذخیره کنید.</small></div><button className="admin-refresh" onClick={()=>void load()} disabled={loading}><RefreshCw size={16}/> به‌روزرسانی</button></div>
     <label className="admin-search"><Search size={17}/><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="جست‌وجو بر اساس نام، ایمیل یا شناسه..."/></label>
