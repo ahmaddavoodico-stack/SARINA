@@ -28,7 +28,7 @@ function buildRows(crops:Crop[],measurements:Measurement[],benchmarks:Benchmark[
   const reported=m?{value:Number(m.metric_value),unit:m.unit_code,source:m.source_type,quality:m.quality_label,date:m.observed_at}:cycleIsPerTree&&c.yield_quantity!==null?{value:Number(c.yield_quantity),unit:c.yield_unit||"kg/tree/season",source:"farmer_reported",quality:"unknown",date:""}:null;
   const benchmark=reported?benchmarks.filter(b=>matchBenchmark(b,c,farm)&&b.unit_code===reported.unit).sort((a,b)=>Number(b.crop_age_min_years||0)-Number(a.crop_age_min_years||0)||String(b.period_end||"").localeCompare(String(a.period_end||"")))[0]||null:null;
   const expected=benchmark?Number(benchmark.metric_value):reported?reported.value*1.2:null;
-  const delta=reported&&expected&&expected>0?(reported.value-expected)/expected*100:null;
+  const delta=reported&&expected&&expected>0?(benchmark?(reported.value-expected)/expected*100:-20):null;
   return {crop:c,reported,benchmark,expected,delta,fallback:!!reported&&!benchmark};
  });
 }
