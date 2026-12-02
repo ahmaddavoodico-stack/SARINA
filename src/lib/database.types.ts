@@ -1457,7 +1457,7 @@ export type Database = {
           credential_ref: string | null
           credential_type: string
           document_ref: string | null
-          expert_profile_id?: string | null | null
+          expert_profile_id: string | null
           expires_on: string | null
           id: string
           owner_user_id: string
@@ -1477,7 +1477,6 @@ export type Database = {
           expert_profile_id?: string | null
           expires_on?: string | null
           id?: string
-          owner_user_id?: string
           owner_user_id: string
           issued_on?: string | null
           issuing_body?: string | null
@@ -1492,9 +1491,10 @@ export type Database = {
           credential_ref?: string | null
           credential_type?: string
           document_ref?: string | null
-          expert_profile_id?: string
+          expert_profile_id?: string | null
           expires_on?: string | null
           id?: string
+          owner_user_id?: string
           issued_on?: string | null
           issuing_body?: string | null
           review_note?: string | null
