@@ -41,11 +41,12 @@ export default function SarinaCompanion({isAdmin=false,role="farmer",userId,unre
  const[currentDisplayName,setCurrentDisplayName]=useState("");
  useEffect(()=>{
   let active=true;
-  if(!supabase||!userId){setCurrentAvatarUrl(null);return;}
-  void (supabase as any).from("users").select("full_name,avatar_path").eq("auth_user_id",userId).maybeSingle().then(({data,error}:any)=>{
+  const client=supabase;
+  if(!client||!userId){setCurrentAvatarUrl(null);return;}
+  void (client as any).from("users").select("full_name,avatar_path").eq("auth_user_id",userId).maybeSingle().then(({data,error}:any)=>{
    if(!active||error||!data)return;
    setCurrentDisplayName(data.full_name||"");
-   if(data.avatar_path){const {data:publicData}=supabase.storage.from("profile-avatars").getPublicUrl(data.avatar_path);setCurrentAvatarUrl(publicData.publicUrl);}
+   if(data.avatar_path){const {data:publicData}=client.storage.from("profile-avatars").getPublicUrl(data.avatar_path);setCurrentAvatarUrl(publicData.publicUrl);}
    else setCurrentAvatarUrl(null);
   });
   return()=>{active=false;};
