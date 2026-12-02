@@ -67,7 +67,7 @@ export default function ProductivityComparisonChart({farmId}:{farmId:string}){
   <div style={{fontSize:11,color:"#78837b",marginTop:10}}>عدد مثبت و سبز یعنی عملکرد بالاتر از پایه؛ عدد منفی و قرمز یعنی پایین‌تر از پایه. مقدار پایه بر اساس منابع هم‌شرایط و سن درخت انتخاب می‌شود؛ در نبود منبع، برآورد موقت ۲۰٪ بالاتر از برداشت اعلامی است.</div>
  </section>;
 }
-export function ProductivityMapIndicator({farmId}:{farmId:string}){
+export function ProductivityMapIndicator({farmId,position}:{farmId:string;position?:{x:number;y:number}}){
  const[rows,setRows]=useState<ReturnType<typeof buildRows>>([]);
  useEffect(()=>{let active=true;(async()=>{if(!farmId)return;const [farmResult,cropResult,measurementResult,benchmarkResult]=await Promise.all([
   db.from("farms").select("*").eq("id",farmId).maybeSingle(),
@@ -79,7 +79,7 @@ export function ProductivityMapIndicator({farmId}:{farmId:string}){
  if(!values.length)return null;
  const average=values.reduce((sum,x)=>sum+Number(x.delta),0)/values.length;
  const positive=average>=0;
- return <div className="myfarm-productivity-indicator" style={{position:"absolute",zIndex:6,left:12,bottom:12,pointerEvents:"none",color:positive?"#16813f":"#c52f2f",fontWeight:900,fontSize:"clamp(17px, 3.5vw, 24px)",lineHeight:1.15,padding:"2px 5px",background:"rgba(255,255,255,.28)",textShadow:"0 1px 4px rgba(255,255,255,.9), 0 1px 8px rgba(0,0,0,.18)"}} aria-label={"بهره‌وری "+(positive?"مثبت ":"منفی ")+fa(Math.abs(average))+" درصد"}>
+ return <div className="myfarm-productivity-indicator" style={{position:"absolute",zIndex:8,left:position?position.x+"%":12,top:position?position.y+"%":undefined,bottom:position?undefined:12,pointerEvents:"none",color:positive?"#16813f":"#c52f2f",fontWeight:900,fontSize:"clamp(17px, 3.5vw, 24px)",lineHeight:1.15,padding:"2px 5px",background:"rgba(255,255,255,.28)",textShadow:"0 1px 4px rgba(255,255,255,.9), 0 1px 8px rgba(0,0,0,.18)"}} aria-label={"بهره‌وری "+(positive?"مثبت ":"منفی ")+fa(Math.abs(average))+" درصد"}>
   {positive?"+":"−"}{fa(Math.abs(average))}٪
  </div>;
 }
