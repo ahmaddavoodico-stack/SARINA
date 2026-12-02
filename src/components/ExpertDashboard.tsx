@@ -60,7 +60,7 @@ export default function ExpertDashboard({session,sarinaUserId,onLogout,conversat
    setHasShop(typeof shopPreference.data?.has_shop==="boolean"?shopPreference.data.has_shop:null);
    if(!p.data){setLoading(false);return;}
    const id=p.data.id;
-   const [i,a,w,c,ip,rr,st,ct,nn]=await Promise.all([
+   const [i,a,w,ip,rr,st,ct,nn]=await Promise.all([
     db.from("expert_impact_records").select("id,record_kind,title,summary,status,innovation_details,problem_context,baseline_metrics,outcome_metrics,expert_contribution,submitted_at,created_at").eq("expert_profile_id",id).order("created_at",{ascending:false}).limit(50),
     db.from("expert_request_assignments").select("id,request_id,assignment_status,offered_at,responded_at,expert_requests!inner(id,subject,problem_description,request_type,priority,status,created_at)").eq("expert_profile_id",id).order("offered_at",{ascending:false}).limit(50),
     db.from("expert_recognition_awards").select("id,title,citation,award_level,status,issued_at,issuer_name").eq("expert_profile_id",id).order("created_at",{ascending:false}).limit(30),
@@ -70,7 +70,7 @@ export default function ExpertDashboard({session,sarinaUserId,onLogout,conversat
     db.from("service_contracts").select("id,contract_code,title,status,base_amount,currency_code,created_at").eq("expert_profile_id",id).order("created_at",{ascending:false}).limit(100),
     db.from("expert_case_notifications").select("id,event_type,preview,created_at,read_at,request_id,consultation_id").eq("recipient_user_id",sarinaUserId).order("created_at",{ascending:false}).limit(30)
    ]);
-   for(const r of [i,a,w,c,ip,rr,st,ct,nn])if(r.error)throw r.error;
+   for(const r of [i,a,w,ip,rr,st,ct,nn])if(r.error)throw r.error;
    setImpacts(i.data||[]);setAssignments(a.data||[]);setAwards(w.data||[]);
    const awardDocs=await db.from("expert_award_documents").select("id,award_id,expert_profile_id,storage_path,original_file_name,mime_type,file_size_bytes,verification_status,review_note,created_at").eq("expert_profile_id",id).order("created_at",{ascending:false});
    if(awardDocs.error){const missing=awardDocs.error.code==="PGRST205"||awardDocs.error.code==="42P01"||/schema cache|does not exist/i.test(awardDocs.error.message||"");if(missing){setAwardDocuments([]);setAwardDocumentFeatureAvailable(false);}else throw awardDocs.error;}else{setAwardDocumentFeatureAvailable(true);const withPreviews=await Promise.all((awardDocs.data||[]).map(async(doc:any)=>{if(!supabase)return {...doc,preview_url:null};const signed=await supabase.storage.from("expert-credentials").createSignedUrl(doc.storage_path,3600);return {...doc,preview_url:signed.error?null:signed.data.signedUrl};}));setAwardDocuments(withPreviews);}
@@ -128,7 +128,7 @@ export default function ExpertDashboard({session,sarinaUserId,onLogout,conversat
   setBusy(true);let uploadedPath:string|undefined;let stage:"upload"|"record"="upload";
   try{
    const ext=selectedFile.name.split(".").pop()?.toLowerCase()||"bin";
-   uploadedPath=profile.id+"/"+sarinaUserId+"/"+crypto.randomUUID()+"."+ext;
+   uploadedPath=sarinaUserId+"/"+crypto.randomUUID()+"."+ext;
    const upload=await supabase.storage.from("expert-credentials").upload(uploadedPath,selectedFile,{contentType,upsert:false});
    if(upload.error)throw upload.error;
    stage="record";
