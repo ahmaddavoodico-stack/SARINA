@@ -40,7 +40,13 @@ export default function SarinaCompanion({isAdmin=false,role="farmer",userId,unre
  const welcomeSeenKey="sarina-welcome-seen-v2:"+(userId||"anonymous");
  const[welcomePending,setWelcomePending]=useState(()=>{try{return localStorage.getItem(welcomeSeenKey)!=="done";}catch{return true;}});
  const[welcomeVisible,setWelcomeVisible]=useState(false);
- useEffect(()=>{try{setWelcomePending(localStorage.getItem(welcomeSeenKey)!=="done");}catch{setWelcomePending(true);}setWelcomeVisible(false);},[welcomeSeenKey]);
+ useEffect(()=>{
+  let active=true;
+  try{setWelcomePending(localStorage.getItem(welcomeSeenKey)!=="done");}catch{setWelcomePending(true);}
+  setWelcomeVisible(false);
+  if(supabase&&userId){void supabase.auth.getUser().then(({data,error})=>{if(!active||error)return;if(data.user?.user_metadata?.sarina_welcome_seen_v2===true){setWelcomePending(false);try{localStorage.setItem(welcomeSeenKey,"done");}catch{/* Account metadata remains the durable source. */}}});}
+  return()=>{active=false;};
+ },[welcomeSeenKey,userId]);
  const[drawerOpen,setDrawerOpen]=useState(true);
  const[conversationMode,setConversationMode]=useState<"sarina"|"specialist"|"inbox"|"expert">("sarina");
  const[expertChatProfile,setExpertChatProfile]=useState<{id:string;verification_status:string}|null>(null);
@@ -93,7 +99,7 @@ export default function SarinaCompanion({isAdmin=false,role="farmer",userId,unre
  useEffect(()=>()=>{for(const message of messagesRef.current){if(message.audioUrl)URL.revokeObjectURL(message.audioUrl);}},[]);
  function closePanel(){document.querySelectorAll<HTMLAudioElement>(".sarina-chat-panel audio").forEach(audio=>audio.pause());setOpen(false);}
  function toggleOpen(){
-  if(!open&&welcomePending){setWelcomeVisible(true);setWelcomePending(false);try{localStorage.setItem(welcomeSeenKey,"done");}catch{/* The greeting remains visible for this session. */}}
+  if(!open&&welcomePending){setWelcomeVisible(true);setWelcomePending(false);try{localStorage.setItem(welcomeSeenKey,"done");}catch{/* Account metadata remains the durable source. */}if(supabase&&userId)void supabase.auth.updateUser({data:{sarina_welcome_seen_v2:true}});}
   else if(!open){setWelcomeVisible(false);}
   if(!open&&role==="farmer"&&userId&&unreadCount>0)setConversationMode("specialist");
   setOpen(value=>!value);
