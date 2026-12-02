@@ -8,7 +8,7 @@ type Benchmark={id:string;crop_code:string|null;variety_code:string|null;country
 const db=supabase as any;
 const fa=(v:number)=>Number(v).toLocaleString("fa-IR",{maximumFractionDigits:2});
 const norm=(v:string|null|undefined)=>(v||"").trim().toLocaleLowerCase("fa");
-function aliases(label:string){const v=norm(label);if(["خرما","نخل خرما","date","dates","phoenix dactylifera"].includes(v))return ["577","date","dates","خرما","phoenix dactylifera"];return [v];}
+function aliases(label:string|null|undefined){const v=norm(label);if(["خرما","نخل خرما","date","dates","phoenix dactylifera"].includes(v))return ["577","date","dates","خرما","phoenix dactylifera"];return [v];}
 function matchBenchmark(b:Benchmark,c:Crop,farm:any){
  const cropAliases=aliases(c.crop_label);
  if(!b.crop_code||!cropAliases.includes(norm(b.crop_code)))return false;
