@@ -139,122 +139,21 @@ export default function FarmerMapFirstHome({session,onOpenFarms,onNavigate}:{ses
  const completedMapStages=farmMapStages.filter(stage=>stage.done).length;
  const shift=(delta:number)=>{setSelected(v=>Math.min(Math.max(v+delta,0),Math.max(0,farms.length-1)));setMapSelection(null);};
  return <section className="farmer-map-first-home" dir="rtl">
-  <div className="myfarm-heading"><div><span className="eyebrow">فضای اصلی مدیریت مزرعه</span><h2>مزرعه من</h2></div>{farm&&<span className="myfarm-count">مزرعه {n(selected+1)} از {n(farms.length)}</span>}</div>
-   <GreenCreditRibbon variant="farmer"/>
-  {loading?<div className="empty-state">در حال دریافت مزارع شما…</div>:error?<div className="notice warning" role="alert">{error}</div>:!farm?<div className="myfarm-empty">
-   <div className="myfarm-empty-map" aria-label="بوم نمایشی اولیه مزرعه؛ هنوز موقعیت واقعی ثبت نشده است">
-    <div className="myfarm-empty-map-label"><Sprout size={15}/> بوم آغاز مزرعه <span>نمای شماتیک</span></div>
-    <svg viewBox="0 0 600 300" role="img" aria-label="طرح شماتیک زمین کشاورزی، ردیف‌های کشت و مسیر آب">
-     <defs><linearGradient id="emptyFarmTop" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#d9eacb"/><stop offset="1" stopColor="#9dc58e"/></linearGradient><linearGradient id="emptyFarmSide" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#78a978"/><stop offset="1" stopColor="#4c805e"/></linearGradient><pattern id="emptyFarmRows" width="22" height="22" patternUnits="userSpaceOnUse" patternTransform="skewY(-18)"><path d="M0 0H22" stroke="#fff" strokeOpacity=".48" strokeWidth="3"/></pattern></defs>
-     <ellipse cx="300" cy="258" rx="230" ry="24" fill="#315b3d" opacity=".12"/>
-     <polygon points="90,125 305,42 510,128 295,215" fill="url(#emptyFarmSide)" opacity=".95"/>
-     <polygon points="90,105 305,22 510,108 295,195" fill="url(#emptyFarmTop)" stroke="#5b9867" strokeWidth="2"/>
-     <polygon points="90,105 305,22 510,108 295,195" fill="url(#emptyFarmRows)"/>
-     <path d="M118 106L298 36M157 121L337 51M196 137L376 67M235 152L415 82M274 168L454 98" stroke="#fff" strokeOpacity=".45" strokeWidth="3" strokeLinecap="round"/>
-     <path d="M105 177L295 254L493 174" fill="none" stroke="#76a9c2" strokeWidth="9" strokeLinecap="round" opacity=".8"/>
-     <path d="M105 177L295 254L493 174" fill="none" stroke="#e4f4fa" strokeWidth="2" strokeDasharray="7 10" opacity=".9"/>
-     <g fill="#4d8053"><circle cx="180" cy="88" r="10"/><circle cx="226" cy="69" r="10"/><circle cx="272" cy="50" r="10"/><circle cx="319" cy="69" r="10"/><circle cx="365" cy="88" r="10"/><circle cx="411" cy="107" r="10"/></g>
-     <g fill="#d5e8c9"><circle cx="180" cy="84" r="5"/><circle cx="226" cy="65" r="5"/><circle cx="272" cy="46" r="5"/><circle cx="319" cy="65" r="5"/><circle cx="365" cy="84" r="5"/><circle cx="411" cy="103" r="5"/></g>
-    </svg>
-    <div className="myfarm-empty-map-note"><span/> با ثبت مرز زمین، این بوم به نقشه اختصاصی مزرعه‌ات تبدیل می‌شود.</div>
+  {loading?<div className="empty-state">در حال دریافت نقشه مزرعه…</div>:error?<div className="notice warning" role="alert">{error}</div>:!farm?<div className="myfarm-empty">
+   <div className="myfarm-empty-map" aria-label="نقشه هنوز ساخته نشده است">
+    <div className="myfarm-empty-map-label"><Sprout size={15}/> نقشه مزرعه</div>
+    <svg viewBox="0 0 600 300" role="img" aria-label="طرح شماتیک مزرعه"><polygon points="90,105 305,22 510,108 295,195" fill="#78a978" stroke="#4c805e" strokeWidth="3"/><path d="M118 106L298 36M157 121L337 51M196 137L376 67M235 152L415 82M274 168L454 98" stroke="#fff" strokeOpacity=".5" strokeWidth="4"/></svg>
    </div>
-   <div className="myfarm-empty-copy"><h3>هنوز مزرعه‌ای ثبت نکرده‌ای</h3><p>این بوم نقطه شروع توست؛ فعلاً فقط یک طرح نمایشی است و هیچ مرز یا موقعیت واقعی را نشان نمی‌دهد.</p><button type="button" onClick={onOpenFarms}><Plus size={16}/> ثبت نخستین مزرعه</button></div>
-  </div>:<article className="myfarm-card" onTouchStart={e=>{if(!(e.target as HTMLElement).closest(".myfarm-map-wrap,.myfarm-iso-stage,.myfarm-assets"))touchStart.current=e.touches[0]?.clientX??null;}} onTouchEnd={e=>{if(touchStart.current===null)return;const delta=e.changedTouches[0]?.clientX-touchStart.current;touchStart.current=null;if(Math.abs(delta)>65)shift(delta<0?1:-1);}}>
-  <div className="myfarm-card-top"><div><b>{farm.farm_name}</b><span>{farm.total_area===null?"مساحت ثبت نشده":n(Number(farm.total_area))+" "+(farm.area_unit==="hectare"?"هکتار":farm.area_unit)}</span></div><button type="button" onClick={onOpenFarms}>ویرایش اطلاعات مزرعه</button></div>
-  <div className="myfarm-map-scene">
-  <div className="myfarm-route-tools" role="group" aria-label="ابزار مسیرهای مزرعه"><select aria-label="نوع لایه خطی" value={linearFeatureType} onChange={e=>setLinearFeatureType(e.target.value as FarmLinearFeatureType)}><option value="farm_route">مسیر دسترسی</option><option value="canal">کانال آب</option><option value="drain">زهکش</option><option value="irrigation_pipe">لوله آبیاری</option><option value="irrigation_main">خط اصلی آبیاری</option><option value="irrigation_lateral">خط فرعی آبیاری</option><option value="fence">حصار</option></select><button type="button" className={routeDrawing?"active":""} onClick={()=>{setRouteDrawing(true);setPondDrawing(false);setPondDraft([]);setRouteDraft([]);setMapSelection(null);}}>ترسیم روی نقشه</button><span>{routeDraft.length.toLocaleString("fa-IR")} نقطه</span><button type="button" disabled={routeDraft.length===0||routeBusy} onClick={()=>setRouteDraft(current=>current.slice(0,-1))}>بازگشت</button><button type="button" disabled={routeDraft.length<2||routeBusy} onClick={()=>void saveRoute()}>{routeBusy?"در حال ذخیره…":"ذخیره مسیر"}</button><button type="button" onClick={()=>{setRouteDrawing(false);setRouteDraft([]);}}>لغو</button></div>
-  {routeDrawing&&<p className="myfarm-assets-hint">برای ترسیم {mapLinearLabels[linearFeatureType]} حداقل دو نقطه روی نقشه بزن. هندسه اولیه تقریبی و تأییدنشده است.</p>}
-  <div style={{position:"relative"}}>
-  <IsoFarmMap fields={farmFields} crops={farmCrops} irrigation={farmIrrigation} recommendations={farmRecommendations} aiRecommendations={farmAIRecommendations} assets={assets} ponds={pondFeatures} routes={savedRoutes} routeDrawing={routeDrawing} routeDraft={routeDraft} onPlaceRoutePoint={placeRoutePoint} pondDrawing={pondDrawing} pondDraft={pondDraft} onPlacePondPoint={placePondPoint} selection={mapSelection} onSelect={item=>{setMapSelection(item);if(item?.kind==="task")setSelectedTaskId(item.id);}} placing={placingAsset} onPlacePoint={p=>{const containing=findContainingField(farmFields,p.lat,p.lng);if(!containing){setAssetError("لطفاً نقطه را داخل محدوده یکی از قطعات ثبت‌شده انتخاب کن.");return;}if(assetFieldId&&assetFieldId!==containing.id){setAssetError("نقطه انتخاب‌شده داخل قطعه انتخابی نیست؛ قطعه را اصلاح کن یا نقطه دیگری بزن.");return;}setAssetPoint(p);if(!assetFieldId)setAssetFieldId(containing.id);setPlacingAsset(false);setAssetError("");}}/>
-   <FarmMapLayoutPreview farmId={farm.id}/>
-  </div>
-  <FarmerDailyAgenda farmId={farm.id} onTaskSelect={task=>{setSelectedTaskId(task.id);setMapSelection({kind:"task",id:task.id,title:task.title,detail:task.detail,fieldId:task.fieldId});}}/>
-  <FarmPondsManager farmId={farm.id} fields={farmFields.map(field=>({id:field.id,field_name:field.field_name,boundary:field.boundary}))} userId={session.user.id} itemsChanged={setPondFeatures} drawing={pondDrawing} draftVertices={pondDraft} onStartDrawing={startPondDrawing} onUndoPoint={undoPondPoint} onFinishDrawing={finishPondDrawing} onCancelDrawing={cancelPondDrawing} onClearDraft={()=>setPondDraft([])}/>
-  <details className="farmer-all-recommendations"><summary>جزئیات و پیگیری همه توصیه‌ها</summary><FarmerRecommendationTaskPanel farmId={farm.id} recommendations={farmRecommendations} fields={farmFields.map(field=>({id:field.id,field_name:field.field_name}))} selectedTaskId={selectedTaskId} onSelect={task=>{setSelectedTaskId(task.id);setMapSelection({kind:"task",id:task.id,title:task.title,detail:task.instructions,fieldId:task.field_id});}} onUpdated={task=>setRecommendations(current=>current.map(row=>row.id===task.id?{...row,...task}:row))}/></details>
-  <details className="myfarm-live-summary">
-   <summary style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:10,padding:"11px 14px",border:"1px solid #dfe9dc",borderRadius:14,background:"#f7fbf5",color:"#315d42",cursor:"pointer",listStyle:"none"}}><span style={{display:"inline-flex",alignItems:"center",gap:9}}><Activity size={18}/><b>خلاصه وضعیت پرونده</b></span><span style={{fontSize:12,opacity:.75}}>برای مشاهده لمس کنید</span></summary>
-<section className="myfarm-live-panels" aria-label="خلاصه وضعیت مزرعه">
-   <article className="myfarm-live-panel"><div className="myfarm-live-panel-title"><Activity size={17}/><b>بهره‌وری و عملکرد ثبت‌شده</b></div>
-    <div className="myfarm-live-metrics"><div><small>مساحت مزرعه</small><strong>{farm.total_area===null?"ثبت نشده":n(Number(farm.total_area))+" "+(farm.area_unit==="hectare"?"هکتار":farm.area_unit)}</strong></div><div><small>تعداد قطعات</small><strong>{n(farmFields.length)}</strong></div><div><small>نوع کشت فعال</small><strong>{n(farmCrops.filter(x=>x.status==="active").length)}</strong></div></div>
-    {farmCrops.length?farmCrops.map(c=><div className="myfarm-live-line" key={c.id}><span>{c.crop_label||"کشت ثبت‌شده"}{c.variety_label?" · "+c.variety_label:""}</span><b>{c.yield_quantity===null||c.yield_quantity===undefined?"باردهی ثبت نشده":n(Number(c.yield_quantity))+" "+(c.yield_unit||"واحد ثبت‌شده")+(c.yield_period?" / "+c.yield_period:"")}</b></div>):<p className="myfarm-live-muted">اطلاعات محصول در پرونده هنوز ثبت نشده است.</p>}
-    <p className="myfarm-live-muted">میزان بهره‌وری بر اساس برداشت هر درخت و معیار متناسب با سن، رقم و منطقه ارزیابی می‌شود.</p>
-   </article>
-   <article className="myfarm-live-panel myfarm-live-recommendations"><div className="myfarm-live-panel-title"><ClipboardCheck size={17}/><b>نمای کلی توصیه‌ها</b></div>
-    <div className="myfarm-live-summary-counts">
-     <div><strong>{n(farmRecommendations.length+farmAIRecommendations.length)}</strong><small>مجموع توصیه‌ها</small></div>
-     <div><strong>{n(farmRecommendations.filter(x=>x.status==="completed").length)}</strong><small>اقدام تکمیل‌شده</small></div>
-     <div><strong>{n(farmRecommendations.filter(x=>x.status==="in_progress").length+farmAIRecommendations.filter(x=>x.status==="in_progress").length)}</strong><small>در حال اجرا</small></div>
-     <div><strong>{n(farmRecommendations.filter(x=>x.status==="needs_review").length)}</strong><small>نیازمند بازبینی</small></div>
+   <div className="myfarm-empty-copy"><h3>هنوز مزرعه‌ای ثبت نکرده‌ای</h3><button type="button" onClick={onOpenFarms}><Plus size={16}/> ثبت نخستین مزرعه</button></div>
+  </div>:<article className="myfarm-card" style={{padding:0,border:0,boxShadow:"none",background:"transparent"}}>
+   <div style={{position:"relative",width:"100%"}}>
+    <IsoFarmMap fields={farmFields} crops={farmCrops} irrigation={farmIrrigation} recommendations={[]} aiRecommendations={[]} assets={assets} ponds={pondFeatures} routes={savedRoutes} routeDrawing={false} routeDraft={[]} onPlaceRoutePoint={()=>{}} pondDrawing={false} pondDraft={[]} onPlacePondPoint={()=>{}} selection={null} onSelect={()=>{}} placing={false} onPlacePoint={()=>{}}/>
+    <FarmMapLayoutPreview farmId={farm.id}/>
+    <div aria-label={mapBoundaryReady&&farmCrops.length>0&&(waterStructureCount>0||irrigationSystemCount>0)?"پرونده کامل":"پرونده ناقص"} title={mapBoundaryReady&&farmCrops.length>0&&(waterStructureCount>0||irrigationSystemCount>0)?"پرونده کامل":"پرونده ناقص"} style={{position:"absolute",right:10,top:10,zIndex:10,pointerEvents:"none",display:"inline-flex",alignItems:"center",gap:5,padding:"3px 7px",borderRadius:999,background:"rgba(255,255,255,.55)",color:mapBoundaryReady&&farmCrops.length>0&&(waterStructureCount>0||irrigationSystemCount>0)?"#167342":"#a15b12",fontSize:12,fontWeight:800}}>
+     <span>{mapBoundaryReady&&farmCrops.length>0&&(waterStructureCount>0||irrigationSystemCount>0)?"✓":"!"}</span>
+     <span>{mapBoundaryReady&&farmCrops.length>0&&(waterStructureCount>0||irrigationSystemCount>0)?"کامل":"ناقص"}</span>
     </div>
-    {farmRecommendations.slice().sort((a,b)=>{const rank=(x:string)=>x==="needs_review"?0:x==="in_progress"?1:x==="approved"?2:3;return rank(a.status)-rank(b.status);}).slice(0,3).map(x=><div className="myfarm-live-line" key={x.id}><span>{x.title}</span><b>{x.status==="completed"?"تکمیل‌شده":x.status==="in_progress"?"در حال اجرا":x.status==="needs_review"?"نیازمند بازبینی":"آماده اجرا"}{x.due_on?" · "+new Date(x.due_on+"T00:00:00").toLocaleDateString("fa-IR"):""}</b></div>)}
-    {farmAIRecommendations.slice(0,2).map(x=><div className="myfarm-live-line" key={x.id}><span>{x.title}</span><b>{x.requires_expert_review?"نیازمند نظر متخصص":x.status==="in_progress"?"در حال اجرا":x.status==="completed"?"تکمیل‌شده":"پیشنهاد SARINA"}</b></div>)}
-    {!farmRecommendations.length&&!farmAIRecommendations.length&&<p className="myfarm-live-muted">هنوز توصیه‌ای برای این پرونده ثبت نشده است.</p>}
-    <p className="myfarm-live-muted">این نمای کلی، توصیه‌های متخصص و پیشنهادهای SARINA را از پرونده همین مزرعه جمع‌بندی می‌کند؛ پیشنهادهای نیازمند نظر متخصص، توصیه قطعی محسوب نمی‌شوند.</p>
-   </article>
-   <article className="myfarm-live-panel myfarm-live-followup"><div className="myfarm-live-panel-title"><ClipboardCheck size={17}/><b>جمع‌بندی منشی پیگیری</b></div>
-    {(()=>{const activeCases=farmFollowupCases.filter(x=>!["resolved","closed","cancelled"].includes(x.status));const waitingFarmer=activeCases.filter(x=>x.assistant_status==="needs_information"||x.status==="waiting_user");const waitingExpert=activeCases.filter(x=>x.assistant_status==="awaiting_expert"||x.status==="submitted"||x.status==="assigned"||x.status==="in_progress");const completed=farmFollowupCases.filter(x=>["resolved","closed"].includes(x.status));const recentActiveFollowups=[...activeCases].sort((a,b)=>String(b.updated_at||"").localeCompare(String(a.updated_at||"")));const today=new Date();const todayKey=[today.getFullYear(),String(today.getMonth()+1).padStart(2,"0"),String(today.getDate()).padStart(2,"0")].join("-");const overdue=farmRecommendations.filter(x=>x.due_on&&x.due_on<todayKey&&x.status!=="completed"&&x.status!=="cancelled").sort((a,b)=>a.due_on!.localeCompare(b.due_on!)||({urgent:0,high:1,normal:2,low:3}[a.priority]??2)-({urgent:0,high:1,normal:2,low:3}[b.priority]??2));const latestWaitingFarmer=[...waitingFarmer].sort((a,b)=>String(b.updated_at||"").localeCompare(String(a.updated_at||"")))[0];const latestWaitingExpert=[...waitingExpert].sort((a,b)=>String(b.updated_at||"").localeCompare(String(a.updated_at||"")))[0];const latestActiveCase=[...activeCases].sort((a,b)=>String(b.updated_at||"").localeCompare(String(a.updated_at||"")))[0];const next=overdue[0]?{title:"پیگیری اقدام دارای موعد گذشته",detail:overdue[0].title}:latestWaitingFarmer?{title:"تکمیل اطلاعات درخواستی",detail:(latestWaitingFarmer.missing_information||[]).join("، ")||latestWaitingFarmer.subject}:latestWaitingExpert?{title:"انتظار برای بررسی متخصص",detail:latestWaitingExpert.subject}:latestActiveCase?{title:"ادامه پیگیری پرونده",detail:latestActiveCase.subject}:null;return <>
-     <div className="myfarm-live-summary-counts">
-      <div><strong>{n(completed.length)}</strong><small>پرونده بسته‌شده</small></div>
-      <div><strong>{n(waitingFarmer.length)}</strong><small>منتظر پاسخ کشاورز</small></div>
-      <div><strong>{n(waitingExpert.length)}</strong><small>در انتظار متخصص</small></div>
-      <div><strong>{n(overdue.length)}</strong><small>اقدام عقب‌افتاده</small></div>
-     </div>
-     {next?<div className="myfarm-live-followup-next"><b>اقدام بعدی</b><strong>{next.title}</strong><span>{next.detail}</span></div>:<p className="myfarm-live-muted">در حال حاضر پیگیری باز یا اقدام عقب‌افتاده‌ای ثبت نشده است.</p>}
-     {recentActiveFollowups.slice(0,3).map(x=><div className="myfarm-live-followup-case" key={x.id}><div className="myfarm-live-line"><span>{x.subject}</span><b>{x.assistant_status==="needs_information"?"منتظر اطلاعات کشاورز":x.assistant_status==="awaiting_expert"?"در انتظار متخصص":x.assistant_status==="expert_reviewed"?"بررسی متخصص انجام شده":x.assistant_status==="initial_review"?"بررسی اولیه":x.status==="resolved"||x.status==="closed"?"بسته‌شده":"در حال پیگیری"}</b></div>{x.assistant_summary&&<p className="myfarm-live-muted">جمع‌بندی منشی: {x.assistant_summary}</p>}</div>)}
-     {recentActiveFollowups.some(x=>(x.missing_information||[]).length>0)&&<p className="myfarm-live-muted">اطلاعات درخواستی: {recentActiveFollowups.filter(x=>(x.missing_information||[]).length>0).slice(0,2).map(x=>x.missing_information.join("، ")).join(" | ")}</p>}
-     {farmFollowupCases.some(x=>x.last_reminded_at)&&<p className="myfarm-live-muted">آخرین یادآوری ثبت‌شده: {new Date(farmFollowupCases.filter(x=>x.last_reminded_at).sort((a,b)=>String(b.last_reminded_at).localeCompare(String(a.last_reminded_at)))[0].last_reminded_at!).toLocaleDateString("fa-IR")} · تعداد یادآوری‌ها: {n(farmFollowupCases.reduce((sum,x)=>sum+x.reminder_count,0))}</p>}
-     {farmFollowupCases.some(x=>x.escalated_at)&&<p className="myfarm-live-muted">برخی پرونده‌ها برای بررسی بیشتر ارجاع شده‌اند.</p>}
-    </>;})()}
-    {!farmFollowupCases.length&&<p className="myfarm-live-muted">هنوز درخواست یا پیگیری تخصصی برای این مزرعه ثبت نشده است.</p>}
-    <p className="myfarm-live-muted">این جمع‌بندی از وضعیت پرونده‌ها و دستیار پیگیری موجود تهیه می‌شود؛ وضعیت یا موعدی که در سامانه ثبت نشده باشد حدس زده نمی‌شود.</p>
-   </article>
-   <article className="myfarm-live-panel"><div className="myfarm-live-panel-title"><CalendarDays size={17}/><b>برنامه آب و رسیدگی این هفته</b></div>
-    <div className="myfarm-live-line"><span>روش‌های آبیاری پرونده</span><b>{Array.isArray(farm.irrigation_systems)&&farm.irrigation_systems.length?farm.irrigation_systems.map((x:any)=>x.method||"ثبت‌شده").join("، "):"ثبت نشده"}</b></div>
-    <div className="myfarm-live-line"><span>آخرین آبیاری ثبت‌شده</span><b>{farmIrrigation[0]?new Date(farmIrrigation[0].started_at).toLocaleDateString("fa-IR"):"ثبت نشده"}</b></div>
-    {farmRecommendations.filter(x=>x.status!=="completed").slice(0,3).map(x=><div className="myfarm-live-line" key={x.id}><span>{x.title}</span><b>{x.due_on?new Date(x.due_on).toLocaleDateString("fa-IR"):"بدون موعد"}</b></div>)}
-    {!farmRecommendations.some(x=>x.status!=="completed")&&<p className="myfarm-live-muted">دستور تأییدشده‌ای برای نمایش در برنامه این هفته وجود ندارد.</p>}
-    <p className="myfarm-live-muted">برنامه آبیاری پیشنهادی پس از تکمیل اطلاعات خاک، منبع آب و داده هواشناسی ارائه می‌شود؛ زمان‌بندی خودکار از روی حدس ساخته نمی‌شود.</p>
-   </article>
-   <article className="myfarm-live-panel"><div className="myfarm-live-panel-title"><Sprout size={17}/><b>هواشناسی مزرعه</b></div>
-    {weatherLoading&&!farmWeatherRecords.length?<p className="myfarm-live-muted">در حال دریافت پیش‌بینی منطقه مزرعه…</p>:null}
-    {weatherError?<p className="myfarm-live-muted">دریافت خودکار هواشناسی کامل نشد: {weatherError}</p>:null}
-    {currentWeather&&<div className="myfarm-live-line"><span>وضعیت فعلی مدل</span><b>{weatherField(currentWeather.raw_payload,["temperature_c"])===null?"—":n(Number(weatherField(currentWeather.raw_payload,["temperature_c"])))+"°C"} · رطوبت {weatherField(currentWeather.raw_payload,["relative_humidity_pct"])===null?"—":n(Number(weatherField(currentWeather.raw_payload,["relative_humidity_pct"])))+"٪"} · باد {weatherField(currentWeather.raw_payload,["wind_speed_m_s"])===null?"—":n(Number(weatherField(currentWeather.raw_payload,["wind_speed_m_s"])))+" m/s"}</b></div>}
-    {dailyWeather.slice(0,7).map((w:any,i:number)=><div className="myfarm-live-line" key={w.id||i}><span>{weatherDate(w.raw_payload)}</span><b>{weatherField(w.raw_payload,["max_c"])===null?"—":n(Number(weatherField(w.raw_payload,["max_c"])))+"°"} / {weatherField(w.raw_payload,["min_c"])===null?"—":n(Number(weatherField(w.raw_payload,["min_c"])))+"°"} · بارش {weatherField(w.raw_payload,["precipitation_mm"])===null?"—":n(Number(weatherField(w.raw_payload,["precipitation_mm"])))+" mm"}</b></div>)}
-    {!weatherLoading&&!currentWeather&&!dailyWeather.length&&!weatherError&&<p className="myfarm-live-muted">هنوز داده هواشناسی برای این مزرعه دریافت نشده است.</p>}
-    <p className="myfarm-live-muted">منبع: MET Norway · پیش‌بینی مدل، نه اندازه‌گیری حسگر داخل مزرعه · به‌روزرسانی خودکار با فاصله حداقل ۳ ساعت</p>
-   </article>
-  </section>
-  </details>
-  <nav className="myfarm-map-tools" aria-label="دسترسی سریع از نقشه مزرعه">
-   <button type="button" onClick={()=>onNavigate("weekly-plan")}><CalendarDays size={16}/><span><b>برنامه هفتگی</b><small>دستورهای تأییدشده و کارهای پیش‌رو</small></span></button>
-   <button type="button" onClick={()=>onNavigate("productivity")}><Activity size={16}/><span><b>بهره‌وری مزرعه</b><small>شاخص‌ها و روند عملکرد ثبت‌شده</small></span></button>
-   <button type="button" onClick={onOpenFarms}><Layers size={16}/><span><b>تکمیل پرونده و لایه‌ها</b><small>قطعات، کشت، آب و تجهیزات</small></span></button>
-  </nav>
-
-  </div>  <details className="myfarm-map-progress">
-   <summary><span><b>وضعیت تکمیل پرونده مزرعه</b><small>بخش‌های ثبت‌شده روی بوم نقشه</small></span><strong>{n(completedMapStages)} از {n(farmMapStages.length)} مرحله</strong></summary>
-   <div className="myfarm-map-progress-track"><span style={{width:(completedMapStages/farmMapStages.length*100)+"%"}}/></div>
-   <div className="myfarm-map-stages">{farmMapStages.map((stage,index)=><div className={"myfarm-map-stage"+(stage.done?" is-complete":"")} key={stage.key}><span className="myfarm-map-stage-number">{stage.done?"✓":n(index+1)}</span><div><b>{stage.title}</b><small>{stage.done?stage.detail+" · "+n(stage.count)+" مورد":"در انتظار ثبت اطلاعات"}</small></div></div>)}</div>
-  </details>
-
-  <section className="myfarm-assets" aria-label="مدیریت تجهیزات و نقاط مهم مزرعه">
-   <div className="myfarm-assets-head"><div><b>تجهیزات و نقاط مهم مزرعه</b><small>موقعیت‌ها تقریبی هستند؛ ثبت تک‌تک درختان در این مرحله لازم نیست.</small></div><button type="button" disabled={assetTableReady===false} onClick={()=>{setAssetFormOpen(true);setEditingAsset(null);setAssetPoint(null);setAssetName("");setAssetNotes("");setAssetFieldId("");setAssetType("other");setAssetError("");}}><Plus size={15}/> افزودن موقعیت</button></div>
-   {assetTableReady===false?<p className="myfarm-assets-hint">زیرساخت ثبت موقعیت در انتظار انتشار و فعال‌سازی Migration است؛ هنوز هیچ مختصاتی ذخیره نمی‌شود.</p>:assetTableReady===null?<p className="myfarm-assets-hint">در حال بررسی موقعیت‌های ثبت‌شده…</p>:null}
-   {assetError&&<p className="myfarm-assets-error" role="alert">{assetError}</p>}
-   {assetFormOpen&&<div className="myfarm-asset-form">
-    <div className="myfarm-asset-form-head"><b>{editingAsset?"ویرایش موقعیت":"ثبت موقعیت جدید"}</b><button type="button" onClick={resetAssetForm} aria-label="بستن"><X size={17}/></button></div>
-    <label>نوع دارایی<select value={assetType} onChange={e=>setAssetType(e.target.value as FarmAssetType)}><option value="irrigation_valve">شیر آبیاری</option><option value="irrigation_pump">پمپ</option><option value="irrigation_line">خط آبیاری</option><option value="water_tank">مخزن آب</option><option value="canal">کانال</option><option value="drainage">زهکش</option><option value="building">ساختمان</option><option value="sensor">حسگر</option><option value="other">سایر</option></select></label>
-    <label>نام یا شناسه<input value={assetName} onChange={e=>setAssetName(e.target.value)} placeholder="مثلاً پمپ اصلی یا مخزن آب" maxLength={120}/></label>
-    <label>قطعه مربوط (اختیاری)<select value={assetFieldId} onChange={e=>setAssetFieldId(e.target.value)}><option value="">بدون تعیین قطعه</option>{farmFields.map(f=><option key={f.id} value={f.id}>{f.field_name}</option>)}</select></label>
-    <div className="myfarm-asset-location"><b>موقعیت مکانی</b><span>{assetPoint?assetPoint.lat.toFixed(6)+", "+assetPoint.lng.toFixed(6)+(assetPoint.accuracy?" · دقت حدود "+n(assetPoint.accuracy)+" متر":" · نقطه انتخابی روی نقشه"):"هنوز نقطه‌ای انتخاب نشده"}</span><div><button type="button" onClick={()=>{setPlacingAsset(true);setAssetPoint(null);setAssetError("");}}><MapPin size={14}/> انتخاب روی نقشه</button><button type="button" onClick={captureGps} disabled={assetBusy}><LocateFixed size={14}/> دریافت GPS</button></div></div>
-    <label>یادداشت (اختیاری)<textarea value={assetNotes} onChange={e=>setAssetNotes(e.target.value)} rows={2} maxLength={1000}/></label>
-    <p className="myfarm-assets-hint">این نقطه برای نمایش تقریبی روی نقشه است؛ نیازی به تعیین مختصات دقیق یا اندازه‌گیری تخصصی نیست.</p>
-    <div className="myfarm-asset-form-actions"><button type="button" onClick={resetAssetForm}>انصراف</button><button type="button" onClick={saveAsset} disabled={assetBusy||!assetPoint||!assetName.trim()}><Save size={14}/> تأیید و ذخیره</button></div>
-   </div>}
-   {assetTableReady&&assets.filter(a=>a.status==="active").length>0&&<div className="myfarm-asset-list">{assets.filter(a=>a.status==="active").map(a=><div key={a.id}><span className="myfarm-asset-dot"/><div><b>{a.asset_name}</b><small>{assetTypeFa(a.asset_type)} · موقعیت تقریبی ثبت‌شده توسط کشاورز</small></div><button type="button" onClick={()=>editAsset(a)} aria-label="ویرایش موقعیت"><Pencil size={14}/></button><button type="button" disabled={assetBusy} onClick={()=>retireAsset(a)} aria-label="غیرفعال‌کردن"><Trash2 size={14}/></button></div>)}</div>}
-  </section>
-  <div className="myfarm-switch"><button type="button" onClick={()=>shift(-1)} disabled={selected===0} aria-label="مزرعه قبلی"><ChevronRight/></button><div>{farms.map((f,i)=><button type="button" key={f.id} className={i===selected?"active":""} onClick={()=>setSelected(i)} aria-label={"نمایش "+f.farm_name}/>)}</div><button type="button" onClick={()=>shift(1)} disabled={selected>=farms.length-1} aria-label="مزرعه بعدی"><ChevronLeft/></button></div>
-  <FarmerFarmAlbum farmId={farm.id} session={session}/>
+   </div>
   </article>}
  </section>;
 }
