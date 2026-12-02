@@ -11,7 +11,7 @@ const SHELL=[
 ];
 
 self.addEventListener("install",event=>{
- event.waitUntil((async()=>{const cache=await caches.open(CACHE);await cache.addAll(SHELL);await self.skipWaiting();})());
+ event.waitUntil((async()=>{const cache=await caches.open(CACHE);await cache.addAll(SHELL);// Keep the new worker waiting until the user chooses to update.})());
 });
 
 self.addEventListener("activate",event=>{
