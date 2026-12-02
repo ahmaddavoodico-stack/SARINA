@@ -22,7 +22,7 @@ function matchBenchmark(b:Benchmark,c:Crop,farm:any){
 }
 function buildRows(crops:Crop[],measurements:Measurement[],benchmarks:Benchmark[],farm:any){
  return crops.filter(c=>c.status==="active").map(c=>{
-  const m=measurements.find(x=>x.crop_cycle_id===c.id&&["yield_per_tree","marketable_yield_per_tree"].includes(x.metric_code));
+  const m=measurements.find(x=>x.crop_cycle_id===c.id&&["yield_per_tree","marketable_yield_per_tree","marketable_yield"].includes(x.metric_code)&&(x.measurement_basis==="individual_tree"||x.measurement_basis==="sample_trees"||norm(x.unit_code).includes("tree")||norm(x.unit_code).includes("درخت")));
   const cycleUnit=norm(c.yield_unit);
   const cycleIsPerTree=cycleUnit.includes("tree")||cycleUnit.includes("درخت");
   const reported=m?{value:Number(m.metric_value),unit:m.unit_code,source:m.source_type,quality:m.quality_label,date:m.observed_at}:cycleIsPerTree&&c.yield_quantity!==null?{value:Number(c.yield_quantity),unit:c.yield_unit||"kg/tree/season",source:"farmer_reported",quality:"unknown",date:""}:null;
@@ -40,7 +40,7 @@ export default function ProductivityComparisonChart({farmId}:{farmId:string}){
   const [farmResult,cropResult,measurementResult,benchmarkResult]=await Promise.all([
    db.from("farms").select("*").eq("id",farmId).maybeSingle(),
    db.from("crop_cycles").select("id,crop_label,variety_label,tree_age_years,yield_quantity,yield_unit,yield_period,status").eq("farm_id",farmId).in("status",["active","planned"]).limit(100),
-   db.from("farm_productivity_measurements").select("id,crop_cycle_id,metric_code,metric_value,unit_code,observed_at,source_type,quality_label,measurement_basis,sample_size").eq("farm_id",farmId).in("metric_code",["yield_per_tree","marketable_yield_per_tree"]).order("observed_at",{ascending:false}).limit(200),
+   db.from("farm_productivity_measurements").select("id,crop_cycle_id,metric_code,metric_value,unit_code,observed_at,source_type,quality_label,measurement_basis,sample_size").eq("farm_id",farmId).in("metric_code",["yield_per_tree","marketable_yield_per_tree","marketable_yield"]).order("observed_at",{ascending:false}).limit(200),
    db.from("farm_productivity_benchmarks").select("id,crop_code,variety_code,country_code,region_code,metric_value,unit_code,crop_age_min_years,crop_age_max_years,period_start,period_end,sample_size,source_name,source_url,quality_label,geographic_resolution").in("metric_code",["yield_per_tree","marketable_yield_per_tree"]).eq("status","published").limit(500)
   ]);
   if(farmResult.error||cropResult.error||measurementResult.error||benchmarkResult.error)setError([farmResult.error?.message,cropResult.error?.message,measurementResult.error?.message,benchmarkResult.error?.message].filter(Boolean).join(" · "));
