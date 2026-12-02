@@ -1,6 +1,7 @@
 import {useEffect,useMemo,useRef,useState} from "react";
 import {Maximize2,Save,X,Trash2,Plus,Minus,RotateCw} from "lucide-react";
 import {supabase} from "../lib/supabase";
+import {ProductivityMapIndicator} from "../ProductivityComparisonChart";
 
 type Item={id:string;kind:string;label:string;emoji:string;x:number;y:number;size:number;rotation:number};
 type FarmLike={farm_name?:string;water_structures?:any[]|null;irrigation_systems?:any[]|null};
@@ -73,5 +74,5 @@ export default function FarmMapBuilder({farmId,farm,crops,fields}:{farmId:string
 export function FarmMapLayoutPreview({farmId}:{farmId:string}){
  const [items,setItems]=useState<Item[]>([]);
  useEffect(()=>{let active=true;async function load(){const r=await db.from("farm_map_layouts").select("layout").eq("farm_id",farmId).maybeSingle();if(active&&!r.error)setItems(Array.isArray(r.data?.layout?.items)?r.data.layout.items:[]);}void load();return()=>{active=false;};},[farmId]);
- return <>{items.map(i=><div key={i.id} title={i.label} style={{position:"absolute",left:i.x+"%",top:i.y+"%",transform:"translate(-50%,-50%) rotate("+i.rotation+"deg)",fontSize:Math.max(20,i.size*.55),filter:"drop-shadow(0 2px 2px #0005)",pointerEvents:"none",zIndex:7}}>{i.emoji}</div>)}</>;
+ return <>{items.map(i=>i.kind==="productivity"?<ProductivityMapIndicator key={i.id} farmId={farmId} position={{x:i.x,y:i.y}}/>:<div key={i.id} title={i.label} style={{position:"absolute",left:i.x+"%",top:i.y+"%",transform:"translate(-50%,-50%) rotate("+i.rotation+"deg)",fontSize:Math.max(20,i.size*.55),filter:"drop-shadow(0 2px 2px #0005)",pointerEvents:"none",zIndex:7}}>{i.emoji}</div>)}</>;
 }
