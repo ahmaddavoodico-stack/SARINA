@@ -144,3 +144,11 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,
 .farm-layout-canvas g:active{cursor:grabbing!important}
 .farm-layout-actions{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
 @media(max-width:600px){.farm-layout-palette{grid-template-columns:repeat(2,minmax(0,1fr))}.farm-layout-tool{padding:8px}.farm-layout-canvas{min-height:190px}.farm-layout-actions>*{flex:1;justify-content:center}}
+
+/* Farm study request: keep the form first, with the directory below it */
+.farmer-study-request-layout{display:flex!important;flex-direction:column!important;align-items:stretch;gap:22px}
+.farmer-study-request-layout>.expert-request-panel{order:0;width:100%;max-width:none}
+.farmer-study-request-layout>.expert-directory-main{order:1;width:100%;min-width:0}
+.farmer-study-request-layout .expert-selector-group{display:grid;gap:10px;padding:14px;border:1px solid var(--sarina-line);border-radius:15px;background:var(--sarina-canvas,#f7f9f5)}
+.farmer-study-request-layout .expert-selector-group h3{margin:0;color:var(--sarina-ink);font-size:14px}
+.farmer-study-request-layout .expert-selector-group small{color:var(--sarina-muted,#718078);font-size:11px;line-height:1.7}
