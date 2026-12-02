@@ -12,7 +12,7 @@ export default function FarmerExpertWorkspace({sarinaUserId,compact=false,onRequ
  const [selected,setSelected]=useState(""),[specialistSearch,setSpecialistSearch]=useState(""),[farmId,setFarmId]=useState(""),[subject,setSubject]=useState(""),[problem,setProblem]=useState(""),[category,setCategory]=useState(""),[filter,setFilter]=useState("");
  const [referralMode,setReferralMode]=useState<"farmer_selected"|"sarina_suggested">("sarina_suggested");
  const [originFilter,setOriginFilter]=useState<"all"|"domestic"|"foreign"|"unknown">("all");
- const [requests,setRequests]=useState<any[]>([]),[notifications,setNotifications]=useState<any[]>([]),[handovers,setHandovers]=useState<any[]>([]),[activeConsultation,setActiveConsultation]=useState<string|null>(null),[activeRequestId,setActiveRequestId]=useState<string|null>(null),[messages,setMessages]=useState<any[]>([]),[messageText,setMessageText]=useState(""),[busy,setBusy]=useState(false),[notice,setNotice]=useState(""),[loading,setLoading]=useState(true);
+ const [requests,setRequests]=useState<any[]>([]),[notifications,setNotifications]=useState<any[]>([]),[handovers,setHandovers]=useState<any[]>([]),[activeConsultation,setActiveConsultation]=useState<string|null>(null),[activeRequestId,setActiveRequestId]=useState<string|null>(null),[messages,setMessages]=useState<any[]>([]),[messageText,setMessageText]=useState(""),[busy,setBusy]=useState(false),[notice,setNotice]=useState(""),[submitFeedback,setSubmitFeedback]=useState(""),[loading,setLoading]=useState(true);
  async function refresh(){
   if(!supabase)return;setLoading(true);
   const [e,f,c,r,n]=await Promise.all([
@@ -63,14 +63,23 @@ export default function FarmerExpertWorkspace({sarinaUserId,compact=false,onRequ
  const activeAssignment=activeRequest?.expert_request_assignments?.find((a:any)=>a.assignment_status!=="cancelled")||activeRequest?.expert_request_assignments?.[0];
  const activeExpert=activeAssignment?.expert_profiles;
  async function submit(e:React.FormEvent){
-  e.preventDefault();if(!selected||!farmId||!subject.trim()||!problem.trim()||!supabase)return;
-  if(referralMode==="sarina_suggested"&&!visible.slice(0,5).some(x=>x.id===selected)){setNotice("برای مسیر پیشنهاد سارینا، یکی از پنج گزینه نخست فهرست پیشنهادی را انتخاب کنید.");return;}
-  setBusy(true);setNotice("");
+  e.preventDefault();
+  setNotice("");setSubmitFeedback("");
+  if(!supabase){setSubmitFeedback("اتصال به سامانه برقرار نیست؛ درخواست ارسال نشد.");return;}
+  if(!subject.trim()||!problem.trim()||!farmId){setSubmitFeedback("لطفاً موضوع، شرح مسئله و مزرعه را کامل کنید.");return;}
+  if(!selected){setSubmitFeedback("ابتدا یک متخصص را از یکی از دو فهرست انتخاب کنید.");return;}
+  if(!selectedExpert){setSubmitFeedback("متخصص انتخاب‌شده در فهرست تأییدشده پیدا نشد؛ دوباره انتخاب کنید.");return;}
+  if(expertUnavailable(selectedExpert)){setSubmitFeedback("این متخصص در حال حاضر پذیرش پرونده جدید را متوقف کرده است.");return;}
+  if(referralMode==="sarina_suggested"&&!visible.slice(0,5).some(x=>x.id===selected)){setSubmitFeedback("برای مسیر پیشنهاد سارینا، یکی از پنج گزینه نخست فهرست پیشنهادی را انتخاب کنید.");return;}
+  setBusy(true);
+  let createdRequestId:string|null=null;
+  let assignmentCreated=false;
+  let consultationCreated=false;
   try{
    const {data:req,error}=await db.from("expert_requests").insert({
     requester_user_id:sarinaUserId,farm_id:farmId,assigned_expert_profile_id:selected,
     referral_source:referralMode,
-    referral_context:{version:1,selection_mode:referralMode,origin_classification:originForExpert(selectedExpert!),farm_country_id:selectedFarm?.country_id||null,expert_country_id:selectedExpert?.country_id||null,request_category:category||"general",rule_based_score:referralMode==="sarina_suggested"?scoreExpert(selectedExpert!):null,rule_codes:referralMode==="sarina_suggested"?recommendationReasons(selectedExpert!):[]},
+    referral_context:{version:1,selection_mode:referralMode,origin_classification:originForExpert(selectedExpert),farm_country_id:selectedFarm?.country_id||null,expert_country_id:selectedExpert.country_id||null,request_category:category||"general",rule_based_score:referralMode==="sarina_suggested"?scoreExpert(selectedExpert):null,rule_codes:referralMode==="sarina_suggested"?recommendationReasons(selectedExpert):[]},
     subject:subject.trim(),problem_description:problem.trim(),request_type:category||"general",
     priority:"normal",status:"submitted",preferred_language:document.documentElement.lang||"fa",
     requested_mode:"in_app_message",consent_at:new Date().toISOString(),
@@ -78,14 +87,27 @@ export default function FarmerExpertWorkspace({sarinaUserId,compact=false,onRequ
     consented_context_snapshot:{source:"farmer_expert_directory",purpose:"farm_study",purpose_label:"درخواست مطالعه مزرعه",referral_source:referralMode,captured_at:new Date().toISOString()}
    }).select("id").single();
    if(error)throw error;
+   createdRequestId=req.id;
    const {error:assignmentError}=await db.from("expert_request_assignments").insert({request_id:req.id,expert_profile_id:selected,assignment_status:"offered"});
    if(assignmentError)throw assignmentError;
+   assignmentCreated=true;
    const {error:consultationError}=await db.from("expert_consultations").insert({request_id:req.id,consultation_mode:"in_app_message",status:"scheduled"});
    if(consultationError)throw consultationError;
-   setNotice("درخواست مطالعه مزرعه ثبت و برای متخصص ارسال شد. پس از پذیرش درخواست، او می‌تواند نقشه و اطلاعات به‌اشتراک‌گذاشته‌شده را بررسی کند.");
-   setSubject("");setProblem("");setSelected("");setSpecialistSearch("");await refresh();onRequestCreated?.();
-  }catch(err){setNotice(err instanceof Error?err.message:"ثبت درخواست مشاوره انجام نشد.");}
-  finally{setBusy(false);}
+   consultationCreated=true;
+   await refresh();
+   const successMessage=`درخواست مطالعه مزرعه با موفقیت ثبت و برای «${selectedExpert.public_name}» ارسال شد. وضعیت: در انتظار تصمیم متخصص. کد پیگیری: ${req.id.slice(0,8)}`;
+   setNotice(successMessage);setSubmitFeedback(successMessage);
+   setSubject("");setProblem("");setSelected("");setSpecialistSearch("");
+   onRequestCreated?.();
+  }catch(err){
+   const detail=(err as any)?.message||"خطای نامشخص در ارتباط با پایگاه داده";
+   const message=createdRequestId
+    ? assignmentCreated
+      ? `درخواست با کد ${createdRequestId.slice(0,8)} ثبت شده، اما ایجاد گفت‌وگو کامل نشد. درخواست هنوز برای ادامه نیازمند بررسی است: ${detail}`
+      : `یک رکورد اولیه با کد ${createdRequestId.slice(0,8)} ایجاد شد، اما ارجاع به متخصص انجام نشد؛ درخواست ارسال‌شده محسوب نمی‌شود: ${detail}`
+    : `درخواست ثبت نشد و به متخصص ارسال نشده است: ${detail}`;
+   setNotice(message);setSubmitFeedback(message);
+  }finally{setBusy(false);}
  }
  async function openConversation(requestId:string){if(!supabase)return;const {data,error}=await db.from("expert_consultations").select("id").eq("request_id",requestId).order("created_at",{ascending:false}).limit(1).maybeSingle();if(error){setNotice(error.message);return;}if(!data?.id){setNotice("گفت‌وگوی این پرونده هنوز ایجاد نشده است.");return;}const {data:items,error:messageError}=await db.from("expert_consultation_messages").select("id,sender_user_id,message_text,content_parts,created_at,first_human_viewed_at,deleted_at").eq("consultation_id",data.id).order("created_at",{ascending:true}).limit(100);if(messageError){setNotice(messageError.message);return;}const incoming=(items||[]).filter((x:any)=>x.sender_user_id!==sarinaUserId&&!x.first_human_viewed_at&&!x.deleted_at).map((x:any)=>x.id);if(incoming.length){const viewed=await db.rpc("mark_expert_consultation_messages_viewed",{p_message_ids:incoming});if(viewed.error)setNotice("ثبت مشاهده پیام‌ها انجام نشد: "+viewed.error.message);}setActiveConsultation(data.id);setActiveRequestId(requestId);setMessages(items||[]);}
  async function sendFarmerMessage(e:React.FormEvent){e.preventDefault();if(!supabase||!activeConsultation||!messageText.trim())return;const {error}=await db.from("expert_consultation_messages").insert({consultation_id:activeConsultation,sender_user_id:sarinaUserId,message_text:messageText.trim(),content_parts:[]});if(error){setNotice(error.message);return;}setMessageText("");}
@@ -110,6 +132,7 @@ export default function FarmerExpertWorkspace({sarinaUserId,compact=false,onRequ
      <label>مزرعه مرتبط<select required value={farmId} onChange={e=>{setFarmId(e.target.value);setOriginFilter("all");setSelected("");setSpecialistSearch("");}}><option value="">انتخاب مزرعه</option>{farms.map(f=><option key={f.id} value={f.id}>{f.farm_name||"مزرعه بدون نام"}</option>)}</select></label>
      <label>حوزه درخواست<select value={category} onChange={e=>setCategory(e.target.value)}><option value="">عمومی</option>{specialties.map(x=><option key={x.id} value={x.category_code}>{x.display_name}</option>)}</select></label>
      <div className="secure-note"><CheckCircle2 size={15}/> با ارسال درخواست، رضایت شما برای اشتراک اطلاعات انتخاب‌شده با متخصص ثبت می‌شود؛ مسیر انتخاب نیز در پرونده می‌ماند.</div>
+     {submitFeedback&&<div className="notice farmer-study-submit-feedback" role="alert" aria-live="assertive">{submitFeedback}</div>}
      <button className="expert-primary" disabled={busy||!farms.length||!selected||expertUnavailable(selectedExpert)}>{busy?"در حال ارسال...":expertUnavailable(selectedExpert)?"متخصص فعلاً پرونده نمی‌پذیرد":"ارسال درخواست مطالعه مزرعه"} <ArrowLeft size={16}/></button>
      {!farms.length&&<small>برای ثبت درخواست ابتدا یک مزرعه در بخش «مزارع من» ثبت کنید.</small>}
     </form>
