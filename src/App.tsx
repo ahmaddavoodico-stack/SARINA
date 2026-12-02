@@ -166,7 +166,7 @@ const labels=roles.includes("admin")?"مدیر سامانه":roles.includes("org
 return <main className="role-onboarding"><section className="role-card"><Brand/><span className="eyebrow">فضای کاربری شما</span><h1>{labels}</h1><p>{roles.includes("admin")?"دسترسی مدیریتی حساب شما شناسایی شد؛ پنل اختصاصی مدیریت در این نسخه به این مسیر متصل نشده است.":"انتخاب شما با موفقیت ثبت شده است. بخش اختصاصی این گروه در حال آماده‌سازی است و هنوز به‌صورت عمومی فعال نشده؛ اطلاعات و نقش شما محفوظ می‌ماند."}</p><div className="role-notice-actions">{!roles.includes("admin")&&<button className="primary-button" onClick={onChangeRole}>تغییر نوع فعالیت</button>}<button className="role-secondary" onClick={onLogout}>خروج از حساب</button></div></section></main>}
 
 function Heading({eyebrow,title,description}:{eyebrow:string;title:string;description:string}){return <div className="page-heading"><span className="eyebrow">{eyebrow}</span><h1>{title}</h1><p>{description}</p></div>}
-function HomePage({session,sarinaUserId,go}:{session:Session;sarinaUserId:string|null;requests:RequestRow[];services:Service[];loading:boolean;go:(p:Page)=>void}){
+function HomePage({session,go}:{session:Session;sarinaUserId:string|null;requests:RequestRow[];services:Service[];loading:boolean;go:(p:Page)=>void}){
  const first=session.user.user_metadata?.full_name?.split(" ")[0]||"کشاورز عزیز";
  return <section className="farmer-home farmer-home-map-first" dir="rtl">
   <header className="farmer-welcome-header">
