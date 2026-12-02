@@ -96,6 +96,22 @@ export default function FarmerExpertWorkspace({sarinaUserId,compact=false,onRequ
 
   {notice&&<div className="notice">{notice}</div>}
   <div className="expert-directory-layout">
+   <aside className="expert-request-panel"><h2>ارسال درخواست مطالعه مزرعه</h2><p>ابتدا موضوع و شرح مسئله را ثبت کنید؛ سپس متخصص دلخواه یا پیشنهاد سارینا را انتخاب کنید. این درخواست به‌معنی عقد قرارداد یا شروع نظارت نیست.</p>
+    <form onSubmit={submit}>
+     <label>موضوع درخواست<input required minLength={4} maxLength={160} value={subject} onChange={e=>setSubject(e.target.value)} placeholder="مثلاً بررسی زردی برگ‌های نخل"/></label>
+     <label>شرح مسئله<textarea required minLength={10} maxLength={6000} rows={5} value={problem} onChange={e=>setProblem(e.target.value)} placeholder="علائم، زمان شروع و اقدام‌هایی که انجام داده‌اید..."/></label>
+     <label>مزرعه مرتبط<select required value={farmId} onChange={e=>{setFarmId(e.target.value);setOriginFilter("all");setSelected("");setSpecialistSearch("");}}><option value="">انتخاب مزرعه</option>{farms.map(f=><option key={f.id} value={f.id}>{f.farm_name||"مزرعه بدون نام"}</option>)}</select></label>
+     <label>حوزه درخواست<select value={category} onChange={e=>setCategory(e.target.value)}><option value="">عمومی</option>{specialties.map(x=><option key={x.id} value={x.category_code}>{x.display_name}</option>)}</select></label>
+     <div className="expert-selector-group"><h3>انتخاب متخصص</h3>
+      <label>جست‌وجوی متخصص موردنظر<input list="farmer-expert-search-options" value={specialistSearch} onChange={e=>{setSpecialistSearch(e.target.value);const match=experts.find(x=>x.public_name===e.target.value);setSelected(match?.id||"");if(match)setReferralMode("farmer_selected");}} placeholder="نام متخصص را جست‌وجو کنید..."/><datalist id="farmer-expert-search-options">{experts.map(x=><option key={x.id} value={x.public_name}/>)}</datalist></label>
+      <label>متخصص پیشنهادی سارینا<select value={referralMode==="sarina_suggested"?selected:""} onChange={e=>{setSelected(e.target.value);setSpecialistSearch("");setReferralMode("sarina_suggested");}}><option value="">انتخاب از پیشنهادهای سارینا</option>{[...experts].sort((a,b)=>scoreExpert(b)-scoreExpert(a)).slice(0,5).map((x,i)=><option key={x.id} value={x.id}>{x.public_name} · پیشنهاد {i+1}</option>)}</select></label>
+      <small>می‌توانید متخصص دلخواهتان را جست‌وجو کنید یا یکی از پیشنهادهای سارینا را برگزینید.</small>
+     </div>
+     <div className="secure-note"><CheckCircle2 size={15}/> با ارسال درخواست، رضایت شما برای اشتراک اطلاعات انتخاب‌شده با متخصص ثبت می‌شود؛ مسیر انتخاب نیز در پرونده می‌ماند.</div>
+     <button className="expert-primary" disabled={busy||!farms.length||!selected||expertUnavailable(selectedExpert)}>{busy?"در حال ارسال...":expertUnavailable(selectedExpert)?"متخصص فعلاً پرونده نمی‌پذیرد":"ارسال درخواست مطالعه مزرعه"} <ArrowLeft size={16}/></button>
+     {!farms.length&&<small>برای ثبت درخواست ابتدا یک مزرعه در بخش «مزارع من» ثبت کنید.</small>}
+    </form>
+   </aside>
    <div className="expert-directory-main">
     <div className="expert-origin-filters" role="group" aria-label="تفکیک کشور متخصص"><button type="button" className={originFilter==="all"?"expert-primary":"expert-link"} onClick={()=>setOriginFilter("all")}>همه متخصصان</button><button type="button" className={originFilter==="domestic"?"expert-primary":"expert-link"} disabled={!selectedFarm?.country_id} onClick={()=>setOriginFilter("domestic")}>متخصصان داخلی</button><button type="button" className={originFilter==="foreign"?"expert-primary":"expert-link"} disabled={!selectedFarm?.country_id} onClick={()=>setOriginFilter("foreign")}>متخصصان خارجی</button><button type="button" className={originFilter==="unknown"?"expert-primary":"expert-link"} onClick={()=>setOriginFilter("unknown")}>کشور نامشخص</button></div>
     {!selectedFarm?.country_id&&<div className="secure-note">برای تفکیک قطعی داخلی و خارجی، کشور مزرعه باید در پرونده آن ثبت شود. تا آن زمان هیچ متخصصی به‌صورت حدسی در یکی از دو گروه قرار نمی‌گیرد.</div>}
@@ -107,18 +123,6 @@ export default function FarmerExpertWorkspace({sarinaUserId,compact=false,onRequ
       <button className="expert-primary" onClick={()=>{setSelected(ex.id);setSpecialistSearch(ex.public_name);setReferralMode("farmer_selected");}}>انتخاب برای مطالعه مزرعه <ArrowLeft size={15}/></button>
     </article>)}</div>}
    </div>
-   <aside className="expert-request-panel"><h2>ارسال درخواست مطالعه مزرعه</h2><p>با ارسال درخواست، متخصص منتخب می‌تواند نقشه و اطلاعات اولیه‌ای را که برای بررسی این پرونده مجاز کرده‌اید مشاهده کند. این درخواست به‌معنی عقد قرارداد یا شروع نظارت نیست.</p>
-    <form onSubmit={submit}>
-     <label>کارشناس منتخب<select required value={selected} onChange={e=>setSelected(e.target.value)}><option value="">انتخاب کارشناس</option>{experts.map(e=><option key={e.id} value={e.id}>{e.public_name}</option>)}</select></label>
-     <label>مزرعه مرتبط<select required value={farmId} onChange={e=>{setFarmId(e.target.value);setOriginFilter("all");setSelected("");}}><option value="">انتخاب مزرعه</option>{farms.map(f=><option key={f.id} value={f.id}>{f.farm_name||"مزرعه بدون نام"}</option>)}</select></label>
-     <label>حوزه درخواست<select value={category} onChange={e=>setCategory(e.target.value)}><option value="">عمومی</option>{specialties.map(s=><option key={s.id} value={s.category_code}>{s.display_name}</option>)}</select></label>
-     <label>موضوع<input required minLength={4} maxLength={160} value={subject} onChange={e=>setSubject(e.target.value)} placeholder="مثلاً بررسی زردی برگ‌های نخل"/></label>
-     <label>شرح مسئله<textarea required minLength={10} maxLength={6000} rows={5} value={problem} onChange={e=>setProblem(e.target.value)} placeholder="علائم، زمان شروع و اقدام‌هایی که انجام داده‌اید..."/></label>
-     <div className="secure-note"><CheckCircle2 size={15}/> با ارسال درخواست، رضایت شما برای اشتراک همین اطلاعات با کارشناس منتخب ثبت می‌شود. مسیر انتخاب متخصص نیز در پرونده ثبت خواهد شد.</div>
-     <button className="expert-primary" disabled={busy||!farms.length||expertUnavailable(selectedExpert)}>{busy?"در حال ارسال...":expertUnavailable(selectedExpert)?"متخصص فعلاً پرونده نمی‌پذیرد":"ارسال درخواست مطالعه مزرعه"} <ArrowLeft size={16}/></button>
-     {!farms.length&&<small>برای ثبت درخواست ابتدا یک مزرعه در بخش «مزارع من» ثبت کنید.</small>}
-    </form>
-   </aside>
   </div>
 {!compact&&<>
   <div className="section-title"><div><span className="eyebrow">پیگیری درخواست‌های مطالعه</span><h2>درخواست‌های مطالعه مزرعه من</h2></div><button className="expert-link" onClick={()=>void refresh()}><RefreshCw size={15}/> تازه‌سازی</button></div>
