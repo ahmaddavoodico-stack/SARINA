@@ -61,7 +61,7 @@ export default function SpecialistStoreWorkspace({userId,enabled,sellerType="spe
   e.preventDefault();if(!supabase||!enabled)return;
   setBusy(true);setError("");setNotice("");
   try{
-   const {error}=await db.from("marketplace_sellers").insert({seller_type:sellerType,organization_id:sellerType==="company"?organizationId:null,owner_user_id:userId,display_name:sellerForm.display_name.trim(),description:sellerForm.description.trim()||null,country_code:sellerForm.country_code.trim().toUpperCase()||null,region:sellerForm.region.trim()||null,city:sellerForm.city.trim()||null,contact_email:sellerForm.contact_email.trim()||null,contact_phone:sellerForm.contact_phone.trim()||null}).select("id").single();
+   const {error}=await db.from("marketplace_sellers").insert({seller_type:sellerType,organization_id:sellerType==="company"?organizationId:null,owner_user_id:userId,display_name:sellerForm.display_name.trim(),description:sellerForm.description.trim()||null,country_code:sellerForm.country_code.trim().toUpperCase()||null,region:sellerForm.region.trim()||null,city:sellerForm.city.trim()||null,contact_email:sellerForm.contact_email.trim()||null,contact_phone:sellerForm.contact_phone.trim()||null});
    if(error)throw error;
    setNotice("فروشگاه شما ایجاد شد و در انتظار تأیید مجوز فعالیت فروشندگی است. تا زمان تأیید، امکان انتشار محصولات و فعالیت عمومی وجود ندارد.");
    await load();
