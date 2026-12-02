@@ -95,7 +95,7 @@ export default function FarmerExpertWorkspace({sarinaUserId,compact=false,onRequ
   <div className="page-heading"><span className="eyebrow">شبکه متخصصان تأییدشده</span><h1>درخواست مطالعه مزرعه</h1><p>متخصص موردنیازتان را انتخاب کنید تا اطلاعات اولیه و نقشه مزرعه را بررسی کند و راهنمایی مناسب ارائه دهد.</p></div>
 
   {notice&&<div className="notice">{notice}</div>}
-  <div className="expert-directory-layout">
+  <div className="expert-directory-layout farmer-study-request-layout">
    <aside className="expert-request-panel"><h2>ارسال درخواست مطالعه مزرعه</h2><p>ابتدا موضوع و شرح مسئله را ثبت کنید؛ سپس متخصص دلخواه یا پیشنهاد سارینا را انتخاب کنید. این درخواست به‌معنی عقد قرارداد یا شروع نظارت نیست.</p>
     <form onSubmit={submit}>
      <label>موضوع درخواست<input required minLength={4} maxLength={160} value={subject} onChange={e=>setSubject(e.target.value)} placeholder="مثلاً بررسی زردی برگ‌های نخل"/></label>
