@@ -10,6 +10,7 @@ type Props={
   textToSpeak?:string;
   speechRequestId?:string|number;
   speechLanguage?:"fa"|"ar";
+  region?:string;
   disabled?:boolean;
   autoGenerateAudio?:boolean;
   onVoiceReplyAudio:(payload:VoicePayload)=>void|Promise<void>;
@@ -39,7 +40,7 @@ async function accessToken():Promise<string>{
   return data.session.access_token;
 }
 
-export default function VoiceMessageControls({onTranscription,onVoiceMessage,textToSpeak,speechRequestId,speechLanguage="fa",disabled=false,autoGenerateAudio=false,onVoiceReplyAudio,onAudioGenerationComplete}:Props){
+export default function VoiceMessageControls({onTranscription,onVoiceMessage,textToSpeak,speechRequestId,speechLanguage="fa",region,disabled=false,autoGenerateAudio=false,onVoiceReplyAudio,onAudioGenerationComplete}:Props){
   const [recording,setRecording]=useState(false);
   const [processing,setProcessing]=useState(false);
   const [notice,setNotice]=useState("");
@@ -57,6 +58,7 @@ export default function VoiceMessageControls({onTranscription,onVoiceMessage,tex
     const extension=normalizedMime.includes("ogg")?"ogg":normalizedMime.includes("mp4")?"m4a":normalizedMime.includes("aac")?"aac":normalizedMime.includes("wav")?"wav":normalizedMime.includes("mpeg")?"mp3":"webm";
     form.append("file",blob,"sarina-voice."+extension);
     form.append("language","fa");
+    if(region)form.append("region",region);
     const response=await fetchVoice(apiBase+"/v1/transcribe",{method:"POST",headers:{Authorization:"Bearer "+token},body:form});
     if(!response.ok){const payload=await response.json().catch(()=>({}));throw new Error(payload.detail||"تبدیل صدا به متن انجام نشد.");}
     const payload=await response.json();
