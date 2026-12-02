@@ -2752,3 +2752,21 @@ button.green-credit-ribbon:active{background:#eaf4e7}
  .welcome-side{flex:0 0 auto;min-height:0;overflow:visible}
  .welcome-card{max-height:none}
 }
+
+
+/* Fix the actual role-selection screen on small touch devices. */
+@media(max-width:680px){
+ .role-onboarding{
+  display:block;
+  height:100vh;
+  height:100dvh;
+  min-height:0;
+  overflow-x:hidden;
+  overflow-y:auto;
+  -webkit-overflow-scrolling:touch;
+  overscroll-behavior-y:contain;
+  touch-action:pan-y;
+  padding:20px 16px max(32px,env(safe-area-inset-bottom));
+ }
+ .role-card{margin:0 auto}
+}
