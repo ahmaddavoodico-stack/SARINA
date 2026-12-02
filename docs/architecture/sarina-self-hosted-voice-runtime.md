@@ -46,3 +46,13 @@ The parent chat must persist the audio in private storage and link it to the aut
 6. Test farmer/specialist participant authorization, reassignment and revoked-specialist access, plus cross-user isolation, expired tokens, unsupported media, oversize recordings, retries and mobile microphone permissions.
 
 No Supabase migration, RLS change, production deployment, DNS change, server operation, or paid API was performed by this repository change.
+
+## Regional colloquial learning
+
+The first regional-learning increment is deliberately conservative and does not fine-tune Whisper or retain raw conversation audio.
+
+- services/voice-runtime/tools/mine_regional_phrases.py mines repeated 2–4 word phrase candidates from explicitly consented, text-only transcript exports. It retains only region-scoped phrase counts in its output, not transcripts, speaker identifiers, timestamps, or audio.
+- Candidate entries remain pending_review; frequency alone never establishes dialect meaning. A local speaker and agricultural reviewer must approve a phrase before it is added to app/persian_regional_lexicon.json with status=approved.
+- POST /v1/transcribe accepts an optional region key. Only approved phrases for that region are added to the existing bounded Whisper hotword hint. The existing model, CPU inference limit, and TTS path are unchanged.
+- Region is optional and must be provided only from a reliable, consented user profile/context. Invalid region values are rejected. No automatic location inference is performed by the voice runtime.
+- This is a lexical adaptation layer, not model training. The next integration step is a governed, consent-aware handoff from SARINA's chat layer to the offline candidate-mining workflow; it is not currently automatic.
