@@ -1950,6 +1950,83 @@ export type Database = {
           },
         ]
       }
+      expert_award_documents: {
+        Row: {
+          id: string
+          award_id: string
+          expert_profile_id: string
+          storage_path: string
+          original_file_name: string
+          mime_type: string
+          file_size_bytes: number
+          uploaded_by_user_id: string
+          verification_status: string
+          reviewed_by_user_id: string | null
+          reviewed_at: string | null
+          review_note: string | null
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          award_id: string
+          expert_profile_id: string
+          storage_path: string
+          original_file_name: string
+          mime_type: string
+          file_size_bytes: number
+          uploaded_by_user_id: string
+          verification_status?: string
+          reviewed_by_user_id?: string | null
+          reviewed_at?: string | null
+          review_note?: string | null
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          award_id?: string
+          expert_profile_id?: string
+          storage_path?: string
+          original_file_name?: string
+          mime_type?: string
+          file_size_bytes?: number
+          uploaded_by_user_id?: string
+          verification_status?: string
+          reviewed_by_user_id?: string | null
+          reviewed_at?: string | null
+          review_note?: string | null
+          created_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "expert_award_documents_award_id_fkey"
+            columns: ["award_id"]
+            isOneToOne: false
+            referencedRelation: "expert_recognition_awards"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "expert_award_documents_expert_profile_id_fkey"
+            columns: ["expert_profile_id"]
+            isOneToOne: false
+            referencedRelation: "expert_profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "expert_award_documents_reviewed_by_user_id_fkey"
+            columns: ["reviewed_by_user_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "expert_award_documents_uploaded_by_user_id_fkey"
+            columns: ["uploaded_by_user_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       expert_recognition_requests: {
         Row: {
           created_at: string
