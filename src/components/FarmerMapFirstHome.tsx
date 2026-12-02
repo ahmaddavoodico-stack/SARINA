@@ -7,17 +7,13 @@ import {FarmMapLayoutPreview} from "./FarmMapBuilder";
 type Farm={id:string;farm_name:string;total_area:number|null;area_unit:string;water_structures?:unknown[]|null;irrigation_systems?:unknown[]|null;};
 type Field={id:string;farm_id:string;field_name:string;area:number|null;area_unit:string;boundary:any};
 type Recommendation={id:string;request_id:string;farm_id:string;title:string;instructions:string;priority:string;starts_on:string;due_on:string|null;status:string;farmer_note:string|null;field_id:string|null};
-type FollowupCase={id:string;farm_id:string;subject:string;status:string;updated_at:string;assistant_status:string|null;assistant_summary:string|null;missing_information:string[];last_reminded_at:string|null;reminder_count:number;escalated_at:string|null};
 type AIRecommendation={id:string;farm_id:string;field_id:string|null;title:string;recommendation_text:string;recommendation_type:string;confidence_level:string|null;risk_level:string;status:string;valid_until:string|null;requires_expert_review:boolean};
 type CropCycle={id:string;farm_id:string;field_id:string|null;crop_label:string|null;variety_label:string|null;crop_role:string;tree_age_years:number|null;yield_quantity:number|null;yield_unit:string|null;yield_period:string|null;status:string};
- type WeatherRecord=Record<string,any>;
 type IrrigationEvent={id:string;farm_id:string;field_id:string|null;irrigation_method:string;water_source:string|null;started_at:string;notes:string|null};
 type FarmAssetType="tree"|"irrigation_valve"|"irrigation_pump"|"irrigation_line"|"water_tank"|"canal"|"drainage"|"building"|"sensor"|"other";
 type FarmAsset={id:string;farm_id:string;field_id:string|null;asset_type:FarmAssetType;asset_name:string;location:any;location_source:string;position_accuracy_m:number|null;is_location_confirmed:boolean;status:string;notes:string|null};
 type FarmPondFeature={id:string;farm_id:string;field_id:string|null;feature_type:"pond"|"reservoir";geometry:any;is_geometry_confirmed:boolean;status:string;width_m:number|null;depth_m:number|null;length_m:number|null;capacity_value:number|null;capacity_unit:string|null;attributes:Record<string,any>};
 type FarmRouteFeature={id:string;feature_type:string;geometry:any;attributes:Record<string,any>;status:string};
-type FarmLinearFeatureType="farm_route"|"canal"|"drain"|"irrigation_pipe"|"irrigation_main"|"irrigation_lateral"|"fence";
-const mapLinearLabels:Record<FarmLinearFeatureType,string>={farm_route:"مسیر دسترسی",canal:"کانال آب",drain:"زهکش",irrigation_pipe:"لوله آبیاری",irrigation_main:"خط اصلی آبیاری",irrigation_lateral:"خط فرعی آبیاری",fence:"حصار"};
 type AssetPoint={lat:number;lng:number;accuracy:number|null;source:"farmer_pin"|"device_gps"};
 declare global{interface Window{L?:any}}
 const db=supabase as any;
@@ -25,9 +21,6 @@ const assetTypeFa=(t:FarmAssetType)=>({tree:"درخت",irrigation_valve:"شیر 
 const n=(v:number)=>v.toLocaleString("fa-IR",{maximumFractionDigits:2});
 function boundaryRings(value:any):[number,number][][]{try{const g=typeof value==="string"?JSON.parse(value):value;if(!g?.coordinates)return[];const polygons=g.type==="MultiPolygon"?g.coordinates:g.type==="Polygon"?[g.coordinates]:[];return polygons.flatMap((p:any[])=>p.filter((r:any)=>Array.isArray(r)&&r.length>=4).map((r:any)=>r.map((xy:any)=>[Number(xy[1]),Number(xy[0])] as [number,number])));}catch{return[];}}
 type MapSelection={kind:"field"|"crop"|"water"|"task"|"pond";id:string;title:string;detail:string;fieldId:string|null};
-function findContainingField(fields:Field[],lat:number,lng:number):Field|null{
- for(const field of fields){const ring=boundaryRings(field.boundary)[0];if(!ring?.length)continue;let inside=false;for(let i=0,j=ring.length-1;i<ring.length;j=i++){const [yi,xi]=ring[i],[yj,xj]=ring[j];const cross=((yi>lat)!==(yj>lat))&&(lng<(xj-xi)*(lat-yi)/(yj-yi||1e-12)+xi);if(cross)inside=!inside;}if(inside)return field;}return null;
-}
 function projectRing(ring:[number,number][],bounds:{minLat:number;maxLat:number;minLng:number;maxLng:number}){
  const meanLat=(bounds.minLat+bounds.maxLat)/2*Math.PI/180,cosLat=Math.max(Math.cos(meanLat),0.05),centerLat=(bounds.minLat+bounds.maxLat)/2,centerLng=(bounds.minLng+bounds.maxLng)/2,span=Math.max((bounds.maxLng-bounds.minLng)*cosLat,bounds.maxLat-bounds.minLat,0.00001);
  return ring.map(([lat,lng])=>{const x=(lng-centerLng)*cosLat/span,y=(lat-centerLat)/span;return [300+(x-y)*215,165+(x+y)*108] as [number,number];});
