@@ -7,7 +7,6 @@ import FarmerRecommendationTaskPanel from "./FarmerRecommendationTaskPanel";
 import FarmPondsManager from "./FarmPondsManager";
 import FarmerDailyAgenda from "./FarmerDailyAgenda";
 import FarmerFarmAlbum from "./FarmerFarmAlbum";
-import {ProductivityMapIndicator} from "../ProductivityComparisonChart";
 import {FarmMapLayoutPreview} from "./FarmMapBuilder";
 
 type Farm={id:string;farm_name:string;total_area:number|null;area_unit:string;water_structures?:unknown[]|null;irrigation_systems?:unknown[]|null;};
@@ -165,7 +164,6 @@ export default function FarmerMapFirstHome({session,onOpenFarms,onNavigate}:{ses
   <div className="myfarm-map-scene">
   <div className="myfarm-route-tools" role="group" aria-label="ابزار مسیرهای مزرعه"><select aria-label="نوع لایه خطی" value={linearFeatureType} onChange={e=>setLinearFeatureType(e.target.value as FarmLinearFeatureType)}><option value="farm_route">مسیر دسترسی</option><option value="canal">کانال آب</option><option value="drain">زهکش</option><option value="irrigation_pipe">لوله آبیاری</option><option value="irrigation_main">خط اصلی آبیاری</option><option value="irrigation_lateral">خط فرعی آبیاری</option><option value="fence">حصار</option></select><button type="button" className={routeDrawing?"active":""} onClick={()=>{setRouteDrawing(true);setPondDrawing(false);setPondDraft([]);setRouteDraft([]);setMapSelection(null);}}>ترسیم روی نقشه</button><span>{routeDraft.length.toLocaleString("fa-IR")} نقطه</span><button type="button" disabled={routeDraft.length===0||routeBusy} onClick={()=>setRouteDraft(current=>current.slice(0,-1))}>بازگشت</button><button type="button" disabled={routeDraft.length<2||routeBusy} onClick={()=>void saveRoute()}>{routeBusy?"در حال ذخیره…":"ذخیره مسیر"}</button><button type="button" onClick={()=>{setRouteDrawing(false);setRouteDraft([]);}}>لغو</button></div>
   {routeDrawing&&<p className="myfarm-assets-hint">برای ترسیم {mapLinearLabels[linearFeatureType]} حداقل دو نقطه روی نقشه بزن. هندسه اولیه تقریبی و تأییدنشده است.</p>}
-  <ProductivityMapIndicator farmId={farm.id}/>
   <div style={{position:"relative"}}>
   <IsoFarmMap fields={farmFields} crops={farmCrops} irrigation={farmIrrigation} recommendations={farmRecommendations} aiRecommendations={farmAIRecommendations} assets={assets} ponds={pondFeatures} routes={savedRoutes} routeDrawing={routeDrawing} routeDraft={routeDraft} onPlaceRoutePoint={placeRoutePoint} pondDrawing={pondDrawing} pondDraft={pondDraft} onPlacePondPoint={placePondPoint} selection={mapSelection} onSelect={item=>{setMapSelection(item);if(item?.kind==="task")setSelectedTaskId(item.id);}} placing={placingAsset} onPlacePoint={p=>{const containing=findContainingField(farmFields,p.lat,p.lng);if(!containing){setAssetError("لطفاً نقطه را داخل محدوده یکی از قطعات ثبت‌شده انتخاب کن.");return;}if(assetFieldId&&assetFieldId!==containing.id){setAssetError("نقطه انتخاب‌شده داخل قطعه انتخابی نیست؛ قطعه را اصلاح کن یا نقطه دیگری بزن.");return;}setAssetPoint(p);if(!assetFieldId)setAssetFieldId(containing.id);setPlacingAsset(false);setAssetError("");}}/>
    <FarmMapLayoutPreview farmId={farm.id}/>
