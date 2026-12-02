@@ -12,7 +12,7 @@ def test_hotwords_are_small_and_persian():
 
 
 def test_normalize_arabic_persian_variants():
-    assert normalize("ميخوام كيك") == "ميخوام کیک" or normalize("ميخوام كيك") == "میخوام کیک"
+    assert normalize("ميخوام كيك") == "میخوام کیک"
 
 
 def test_records_support_flat_and_split_exports():
