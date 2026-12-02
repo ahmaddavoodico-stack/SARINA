@@ -97,7 +97,7 @@ export default function SarinaCompanion({isAdmin=false,role="farmer",userId,unre
    const notifications=(rows??[]) as {id:string;title:string;message_text:string;created_at:string;read_at:string|null}[];
    const pending=notifications.filter(item=>!item.read_at);
    setUnreadMarketCount(pending.length);
-   const marketMessages:ChatMessage[]=notifications.map(item=>({id:"market:"+item.id,role:"sarina",text:item.title+"\\n\\n"+item.message_text,created_at:item.created_at}));
+   const marketMessages:ChatMessage[]=notifications.map(item=>({id:"market:"+item.id,role:"sarina",text:item.title+"\n\n"+item.message_text,created_at:item.created_at}));
    const existing=messagesRef.current.filter(item=>typeof item.id!=="string"||!item.id.startsWith("market:"));
    const merged=[...existing,...marketMessages].sort((a,b)=>new Date(a.created_at||0).getTime()-new Date(b.created_at||0).getTime()).slice(-40);
    commitMessages(merged);
@@ -261,7 +261,7 @@ export default function SarinaCompanion({isAdmin=false,role="farmer",userId,unre
   <div className="sarina-launcher-wrap">
    <button type="button" className="sarina-launcher-copy" onClick={toggleOpen} aria-expanded={open}><span className="sarina-launcher-title">Add to Chat</span><span className="sarina-launcher-subtitle">{isAdmin?"دستیار مدیر":"ارتباط و راهنمایی"}</span></button>
    <button type="button" className={"sarina-launcher-avatar"+(open?" is-open":"")} onClick={toggleOpen} aria-label={open?"بستن مرکز ارتباط":"بازکردن مرکز ارتباط SARINA"} aria-expanded={open}><SarinaCharacter className="sarina-avatar" large/><span className="sarina-online-dot"/></button>
-   <span className="sarina-launcher-chevron">{open?<ChevronDown size={15}/>:<MessageCircle size={15}/>}</span>{(unreadCount+unreadMarketCount+(welcomePending?1:0))>0&&<span className="sarina-unread-badge" role="status" aria-label={`${unreadCount+(welcomePending?1:0)} پیام خوانده‌نشده`}>{unreadCount+(welcomePending?1:0)>99?"99+":(unreadCount+unreadMarketCount+(welcomePending?1:0)).toLocaleString("fa-IR")}</span>}
+   <span className="sarina-launcher-chevron">{open?<ChevronDown size={15}/>:<MessageCircle size={15}/>}</span>{(unreadCount+unreadMarketCount+(welcomePending?1:0))>0&&<span className="sarina-unread-badge" role="status" aria-label={`${unreadCount+unreadMarketCount+(welcomePending?1:0)} پیام خوانده‌نشده`}>{unreadCount+unreadMarketCount+(welcomePending?1:0)>99?"99+":(unreadCount+unreadMarketCount+(welcomePending?1:0)).toLocaleString("fa-IR")}</span>}
   </div>
  </div>;
 }
