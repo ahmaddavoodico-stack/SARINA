@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import Any
 
 from app.pronunciation import apply_pronunciation_overrides
-from app.colloquial import get_persian_asr_hotwords
+from app.colloquial import get_persian_asr_hotwords, normalize_persian_asr_transcript
 from app.regional_lexicon import normalize_region
 
 import httpx
@@ -307,9 +307,12 @@ def _transcribe_file(path: str, language_hint: str | None = None, region: str | 
         if text:
             collected.append(text)
     transcript = " ".join(collected).strip()
+    detected_language = getattr(info, "language", None)
+    if detected_language == "fa" or language_hint == "fa":
+        transcript = normalize_persian_asr_transcript(transcript)
     return {
         "transcript": transcript,
-        "language": getattr(info, "language", None),
+        "language": detected_language,
         "language_probability": getattr(info, "language_probability", None),
         "duration_seconds": getattr(info, "duration", None),
         "segments_count": len(collected),
