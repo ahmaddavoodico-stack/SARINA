@@ -39,11 +39,15 @@ export default function MarketplaceAdminReviewWorkspace(){
  async function reviewSeller(item:PendingSeller,status:"verified"|"rejected"){
   if(!supabase)return;
   setBusy("seller:"+item.id);setError("");setNotice("");
-  const{error:rpcError}=await (supabase as any).rpc("admin_review_marketplace_seller",{
+  const{data:reviewResult,error:rpcError}=await (supabase as any).rpc("admin_review_marketplace_seller",{
    p_seller_id:item.id,p_status:status,p_notes:null
   });
   setBusy(null);
   if(rpcError){setError("ثبت نتیجه بررسی فروشنده انجام نشد: "+rpcError.message);return;}
+  if(reviewResult?.success!==true){
+   setError("پایگاه داده نتیجه بررسی فروشنده را تأیید نکرد؛ وضعیت تغییری نکرده است.");
+   return;
+  }
   setNotice(status==="verified"?"فروشنده تأیید شد؛ محصولات او همچنان جداگانه باید شرایط انتشار را داشته باشند.":"درخواست فروشندگی رد شد.");
   await load();
  }
