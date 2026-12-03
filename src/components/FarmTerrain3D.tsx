@@ -46,6 +46,16 @@ function triangulate(poly:P2[]):number[]{
 function makeMesh(rings:P2[][]){
  const positions:number[]=[],colors:number[]=[];
  const tri=(a:P3,b:P3,c:P3,color:[number,number,number])=>{for(const p of [a,b,c]){positions.push(...p);colors.push(...color);}};
+ // A continuous lower soil surface surrounds the raised farm parcel.
+ // Subtle deterministic color variation gives the earth a natural, non-flat appearance.
+ const cells=32,extent=4.2,groundY=-.16,step=(extent*2)/cells;
+ for(let iz=0;iz<cells;iz++)for(let ix=0;ix<cells;ix++){
+  const x=-extent+ix*step,z=-extent+iz*step;
+  const n=((ix*37+iz*71+(ix*iz*13))%17)/100;
+  const base:[number,number,number]=[.34+n,.235+n*.72,.145+n*.48];
+  const a:P3=[x,groundY,z],b:P3=[x+step,groundY,z],c:P3=[x+step,groundY,z+step],d:P3=[x,groundY,z+step];
+  tri(a,b,c,base);tri(a,c,d,[base[0]*.97,base[1]*.97,base[2]*.96]);
+ }
  const top:[number,number,number]=[0.34,0.53,0.23],sideA:[number,number,number]=[0.34,0.19,0.105],sideB:[number,number,number]=[0.25,0.135,0.075];
  rings.forEach((ring)=>{
   const ids=triangulate(ring);
