@@ -78,7 +78,7 @@ function viewMatrix(yaw:number,pitch:number,dist:number){
  return new Float32Array([rx,ux,-fx,0,0,uy,-fy,0,rz,uz,-fz,0,-(rx*ex+rz*ez),-(ux*ex+uy*ey+uz*ez),(fx*ex+fy*ey+fz*ez),1]);
 }
 export default function FarmTerrain3D({fields,onClose}:{fields:FieldLike[];onClose:()=>void}){
- const canvas=useRef<HTMLCanvasElement>(null),[error,setError]=useState("");
+ const canvas=useRef<HTMLCanvasElement>(null),compass=useRef<HTMLDivElement>(null),[error,setError]=useState("");
  const rings=useMemo(()=>parseRings(fields),[fields]),mesh=useMemo(()=>makeMesh(rings),[rings]);
  useEffect(()=>{
   const el=canvas.current;if(!el||!mesh.positions.length)return;
@@ -94,7 +94,7 @@ export default function FarmTerrain3D({fields,onClose}:{fields:FieldLike[];onClo
   gl.bindBuffer(gl.ARRAY_BUFFER,col);gl.enableVertexAttribArray(ac);gl.vertexAttribPointer(ac,3,gl.FLOAT,false,0,0);
   const loc=gl.getUniformLocation(program,"uMVP");gl.enable(gl.DEPTH_TEST);gl.disable(gl.CULL_FACE);gl.clearColor(.055,.067,.075,1);
   let yaw=-.55,pitch=.72,dist=4.2,frame=0,down=false,lastX=0,lastY=0;
-  const draw=()=>{const w=el.clientWidth,h=el.clientHeight,dpr=Math.min(window.devicePixelRatio||1,2);const W=Math.max(1,Math.floor(w*dpr)),H=Math.max(1,Math.floor(h*dpr));if(el.width!==W||el.height!==H){el.width=W;el.height=H;}gl.viewport(0,0,W,H);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);const m=multiply(perspective(.72,W/H,.1,30),viewMatrix(yaw,pitch,dist));gl.uniformMatrix4fv(loc,false,m);gl.drawArrays(gl.TRIANGLES,0,mesh.positions.length/3);};
+  const draw=()=>{if(compass.current)compass.current.style.transform=`rotate(${180+yaw*180/Math.PI}deg)`;const w=el.clientWidth,h=el.clientHeight,dpr=Math.min(window.devicePixelRatio||1,2);const W=Math.max(1,Math.floor(w*dpr)),H=Math.max(1,Math.floor(h*dpr));if(el.width!==W||el.height!==H){el.width=W;el.height=H;}gl.viewport(0,0,W,H);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);const m=multiply(perspective(.72,W/H,.1,30),viewMatrix(yaw,pitch,dist));gl.uniformMatrix4fv(loc,false,m);gl.drawArrays(gl.TRIANGLES,0,mesh.positions.length/3);};
   const downFn=(e:PointerEvent)=>{down=true;lastX=e.clientX;lastY=e.clientY;el.setPointerCapture(e.pointerId);};
   const moveFn=(e:PointerEvent)=>{if(!down)return;yaw+=(e.clientX-lastX)*.009;pitch=Math.max(.18,Math.min(1.38,pitch+(e.clientY-lastY)*.008));lastX=e.clientX;lastY=e.clientY;};
   const upFn=()=>{down=false;};
@@ -105,7 +105,7 @@ export default function FarmTerrain3D({fields,onClose}:{fields:FieldLike[];onClo
  },[mesh]);
  return <div dir="rtl" style={{position:"fixed",inset:0,zIndex:20000,background:"#0e1114",display:"flex",flexDirection:"column",color:"#fff"}}>
   <header style={{height:58,flexShrink:0,display:"flex",alignItems:"center",justifyContent:"space-between",padding:"0 16px",background:"#171c20",borderBottom:"1px solid #30383e"}}><div><b style={{fontSize:15}}>مدل سه‌بعدی زمین</b><div style={{fontSize:11,color:"#aeb9bf"}}>هندسه ساخته‌شده از مرز ثبت‌شدهٔ مزرعه</div></div><button onClick={onClose} aria-label="بستن" style={{border:0,borderRadius:20,padding:9,background:"#2c343a",color:"#fff"}}><X size={18}/></button></header>
-  <div style={{position:"relative",flex:1,minHeight:0,background:"#0e1114"}}><canvas ref={canvas} style={{width:"100%",height:"100%",display:"block",touchAction:"none",cursor:"grab"}}/>{!rings.length?<div style={{position:"absolute",inset:0,display:"grid",placeItems:"center",color:"#e5e7eb"}}>برای نمایش، ابتدا مرز واقعی زمین را ثبت کنید.</div>:null}{error?<div style={{position:"absolute",inset:0,display:"grid",placeItems:"center",color:"#ffb4a9"}}>{error}</div>:null}</div>
+  <div style={{position:"relative",flex:1,minHeight:0,background:"#0e1114"}}><canvas ref={canvas} style={{width:"100%",height:"100%",display:"block",touchAction:"none",cursor:"grab"}}/><div ref={compass} aria-label="جهت‌های جغرافیایی" style={{position:"absolute",top:18,left:18,width:88,height:88,pointerEvents:"none",color:"#fff",fontSize:12,fontWeight:700,textShadow:"0 1px 4px rgba(0,0,0,.95)",transform:"rotate(180deg)"}}><span style={{position:"absolute",top:0,left:"50%",transform:"translateX(-50%)"}}>شمال</span><span style={{position:"absolute",bottom:0,left:"50%",transform:"translateX(-50%)"}}>جنوب</span><span style={{position:"absolute",top:"50%",right:0,transform:"translateY(-50%)"}}>شرق</span><span style={{position:"absolute",top:"50%",left:0,transform:"translateY(-50%)"}}>غرب</span><span style={{position:"absolute",top:"50%",left:"50%",width:5,height:5,borderRadius:"50%",background:"#f5c46b",transform:"translate(-50%,-50%)"}}/></div>{!rings.length?<div style={{position:"absolute",inset:0,display:"grid",placeItems:"center",color:"#e5e7eb"}}>برای نمایش، ابتدا مرز واقعی زمین را ثبت کنید.</div>:null}{error?<div style={{position:"absolute",inset:0,display:"grid",placeItems:"center",color:"#ffb4a9"}}>{error}</div>:null}</div>
   <footer style={{padding:"10px 14px calc(10px + env(safe-area-inset-bottom))",background:"#171c20",fontSize:12,color:"#c4cdd2",textAlign:"center"}}>برای چرخاندن زمین بکشید · برای نزدیک و دور شدن اسکرول کنید</footer>
  </div>;
 }
