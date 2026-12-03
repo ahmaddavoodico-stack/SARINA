@@ -26,9 +26,12 @@ export default function AccountProfileControl({userId,fullName,roleLabel,fallbac
   return()=>{active=false;};
  },[userId,fallbackAvatarPath,fallbackAvatarBucket]);
  async function chooseFile(file:File|null){
-  if(!file||!supabase||busy)return;
+  if(!file||busy)return;
+  if(!supabase){setNotice("اتصال امن به سامانه در دسترس نیست؛ پس از برقراری اتصال دوباره تلاش کنید.");return;}
   const extension=(file.name.split(".").pop()||"").toLowerCase();
-  const contentType=file.type==="image/jpg"?"image/jpeg":file.type||({jpg:"image/jpeg",jpeg:"image/jpeg",png:"image/png",webp:"image/webp"} as Record<string,string>)[extension]||"";
+  const declaredType=file.type==="image/jpg"?"image/jpeg":file.type;
+  const extensionType=({jpg:"image/jpeg",jpeg:"image/jpeg",png:"image/png",webp:"image/webp"} as Record<string,string>)[extension]||"";
+  const contentType=["image/jpeg","image/png","image/webp"].includes(declaredType)?declaredType:extensionType;
   if(!["image/jpeg","image/png","image/webp"].includes(contentType)||file.size>5*1024*1024){
    setNotice("تصویر باید JPG، PNG یا WebP و حداکثر ۵ مگابایت باشد. نوع فایل دریافت‌شده: "+(file.type||extension||"نامشخص"));return;
   }
