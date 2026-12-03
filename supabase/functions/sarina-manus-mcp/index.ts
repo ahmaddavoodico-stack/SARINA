@@ -4,7 +4,7 @@ import { McpServer, StreamableHttpTransport } from "mcp-lite";
 import { z } from "zod";
 
 const SERVER_NAME = "sarina-manus-mcp";
-const SERVER_VERSION = "0.1.0";
+const SERVER_VERSION = "0.2.0";
 const MAX_REQUEST_BYTES = 256 * 1024;
 
 function jsonResponse(status: number, body: Record<string, unknown>) {
@@ -51,6 +51,9 @@ const MANUS_CAPABILITIES = [
   "get_market_research_draft",
   "get_shared_produce_offer_brief",
   "sarina_agent_heartbeat",
+  "list_pending_catalog_tasks",
+  "get_catalog_production_task",
+  "save_catalog_draft",
 ] as const;
 
 async function recordManusHeartbeat(input: {
@@ -187,6 +190,9 @@ mcp.tool(
           { tool: "save_market_research_draft", access: "insert-only; human review required" },
           { tool: "list_market_research_drafts", access: "read-only; own integration workspace" },
           { tool: "get_market_research_draft", access: "read-only; own integration workspace" },
+          { tool: "list_pending_catalog_tasks", access: "read-only; farmer-consented product briefs only" },
+          { tool: "get_catalog_production_task", access: "read-only; claims one queued task for production" },
+          { tool: "save_catalog_draft", access: "insert/update private catalog draft only; never publish" },
           { tool: "get_shared_produce_offer_brief", access: "read-only; only farmer-consented snapshots" },
         ],
         prohibited: [
@@ -197,7 +203,7 @@ mcp.tool(
           "contact companies or publish external content",
           "change production configuration",
         ],
-        approval_rule: "All market research remains a draft until an authorized SARINA reviewer approves it.",
+        approval_rule: "All catalog and market research outputs remain private drafts until farmer and, when assigned, specialist approval. No buyer contact or publication is authorized.",
       }),
     }],
   })
@@ -444,6 +450,105 @@ mcp.tool(
       return { isError: true, content: [{ type: "text", text: "Could not retrieve the research draft from SARINA." }] };
     }
   }
+  }
+);
+
+
+mcp.tool(
+  "list_pending_catalog_tasks",
+  {
+    description: "List SARINA catalog-production tasks that farmers have explicitly shared with Manus. Return only the minimized consented product snapshots. Do not contact buyers or publish anything.",
+    inputSchema: z.object({ limit: z.number().int().min(1).max(20).default(10) }),
+    handler: async ({ limit }) => {
+      try {
+        const { data, error } = await getAdminClient()
+          .from("sarina_manus_catalog_tasks")
+          .select("id,produce_offer_id,status,source_snapshot,created_at,updated_at")
+          .in("status", ["queued", "revision_requested"])
+          .order("created_at", { ascending: true })
+          .limit(limit);
+        if (error) throw error;
+        return { content: [{ type: "text", text: JSON.stringify({ ok: true, tasks: data ?? [], instruction: "Create a professional product catalog using only supplied facts. Mark unverified claims as unverified. Save a private draft; do not publish or contact buyers." }) }] };
+      } catch {
+        return { isError: true, content: [{ type: "text", text: "Could not read pending catalog tasks from SARINA." }] };
+      }
+    },
+  }
+);
+
+mcp.tool(
+  "get_catalog_production_task",
+  {
+    description: "Claim one queued SARINA catalog task and read its farmer-consented snapshot. This does not grant access to the full farm record or private conversations.",
+    inputSchema: z.object({ task_id: z.string().uuid() }),
+    handler: async ({ task_id }) => {
+      try {
+        const client = getAdminClient();
+        const { data: task, error } = await client
+          .from("sarina_manus_catalog_tasks")
+          .select("id,produce_offer_id,status,source_snapshot,created_at")
+          .eq("id", task_id)
+          .maybeSingle();
+        if (error) throw error;
+        if (!task) return { isError: true, content: [{ type: "text", text: "Catalog task not found." }] };
+        if (!["queued", "revision_requested", "in_progress"].includes(task.status)) {
+          return { isError: true, content: [{ type: "text", text: "This catalog task is not available for production." }] };
+        }
+        if (task.status !== "in_progress") {
+          const { error: updateError } = await client.from("sarina_manus_catalog_tasks")
+            .update({ status: "in_progress", updated_at: new Date().toISOString() })
+            .eq("id", task_id)
+            .in("status", ["queued", "revision_requested"]);
+          if (updateError) throw updateError;
+        }
+        return { content: [{ type: "text", text: JSON.stringify({ ok: true, task_id: task.id, produce_offer_id: task.produce_offer_id, source_snapshot: task.source_snapshot, instructions: "Create a Persian-first, professionally structured catalog with clear sections, product story, factual specifications, availability and contact/disclosure fields only when present. Do not invent certifications, quality grades, quantities, prices, origin details, or images. Label estimates and missing evidence clearly. Return a responsive HTML catalog and structured JSON. Keep it private for SARINA review." }) }] };
+      } catch {
+        return { isError: true, content: [{ type: "text", text: "Could not claim or retrieve the catalog task." }] };
+      }
+    },
+  }
+);
+
+mcp.tool(
+  "save_catalog_draft",
+  {
+    description: "Save the completed professional catalog as a private SARINA draft for farmer and assigned-specialist review. This tool cannot publish the catalog.",
+    inputSchema: z.object({
+      task_id: z.string().uuid(),
+      catalog_title: z.string().min(2).max(200),
+      catalog_summary: z.string().min(1).max(3000),
+      catalog_content: z.record(z.string(), z.unknown()),
+      catalog_html: z.string().min(100).max(120000).refine(
+        (value) => !/<\\s*(script|iframe|object|embed|form|input|button)\\b|\\bon[a-z]+\\s*=|javascript:/i.test(value),
+        { message: "Catalog HTML contains active or unsafe content." },
+      ),
+      quality_notes: z.array(z.string().min(1).max(1000)).max(30).default([]),
+    }),
+    handler: async (args) => {
+      try {
+        const { data, error } = await getAdminClient()
+          .from("sarina_manus_catalog_tasks")
+          .update({
+            catalog_title: args.catalog_title,
+            catalog_summary: args.catalog_summary,
+            catalog_content: args.catalog_content,
+            catalog_html: args.catalog_html,
+            quality_notes: args.quality_notes,
+            status: "draft_ready",
+            completed_at: new Date().toISOString(),
+            updated_at: new Date().toISOString(),
+          })
+          .eq("id", args.task_id)
+          .eq("status", "in_progress")
+          .select("id,produce_offer_id,status,catalog_title,catalog_summary,quality_notes,completed_at")
+          .maybeSingle();
+        if (error) throw error;
+        if (!data) return { isError: true, content: [{ type: "text", text: "Task was not in progress or could not be updated. No catalog draft was saved." }] };
+        return { content: [{ type: "text", text: JSON.stringify({ ok: true, saved_as: "private_catalog_draft", catalog: data, next_step: "SARINA must present the draft to the farmer and assigned specialist for approval. Do not publish or initiate buyer contact." }) }] };
+      } catch {
+        return { isError: true, content: [{ type: "text", text: "Could not save the private catalog draft." }] };
+      }
+    },
   }
 );
 
