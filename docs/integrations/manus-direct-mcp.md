@@ -1,6 +1,6 @@
 # SARINA ↔ Manus direct MCP integration
 
-**Status:** Deployed and previously connection-checked; research-draft write/read acceptance and automated SCI dispatch are not yet proven.
+**Status:** Manus catalog queue and private draft-save tools are deployed. Farmer/expert chat delivery and automated SCI-to-Manus dispatch remain incomplete; do not describe the end-to-end workflow as live yet.
 **First adapter:** Manus for the Market Intelligence specialist role.
 **Authority:** SARINA Central Intelligence (SCI).
 
@@ -73,7 +73,7 @@ The first report is intentionally presented to the project owner for a one-time 
 - The first mission's report quality and Manus performance have not yet been assessed.
 - The current MCP flow is Manus → SARINA (tool calls and draft submission). A secure SCI → Manus mission-dispatch path has not yet been demonstrated.
 - The SCI durable queue primitives exist, but a production worker does not yet consume them.
-- The current specialist collaboration planner and aggregator still require human review; exception-based automated quality review is a target operating policy, not an active runtime feature.
+- The current specialist collaboration planner and aggregator still require human review; exception-based automated quality review is a target operating policy, not an active runtime feature.\n- Catalog queue records are created automatically when a farmer shares a produce brief with Manus. Manus must call the new list/get/save tools to consume and complete the task. This is pull-based MCP task pickup, not a push notification or background worker.\n- A saved catalog is private and not yet attached to farmer/expert chat messages. The chat approval workflow and the rule that both parties approve before marketing starts still need implementation.
 - No Manus heartbeat/capacity report has yet been received to support a truthful `ready` status.
 
 ## Required server secrets
@@ -117,3 +117,13 @@ The admin-only `sarina-agent-operations` Edge Function supplies the existing SCI
 - `save_market_research_draft` accepts optional `produce_offer_id`. When supplied, the gateway requires an active farmer-consented brief and links the resulting private draft to that offer. The draft remains `pending_review` and is not published or treated as verified guidance.
 - The farmer can revoke a brief in SARINA; after revocation the MCP read tool no longer returns it. Manus cannot contact buyers, publish products, change price/stock, or make commercial commitments.
 - The in-app flow prepares a research prompt and consented brief; it does not dispatch a Manus mission automatically. The mission must still be started through the configured Manus interface.
+
+
+## Catalog production queue (2026-12-03)
+
+- Database migration: `20261203060000_sarina_manus_catalog_production_queue`.
+- A private `sarina_manus_catalog_tasks` row is created when a farmer-consented `marketplace_manus_offer_briefs` row enters `shared`; existing shared briefs were backfilled.
+- Manus receives only the minimized consent snapshot. It does not receive farm records, user identities, private conversations, or the live product catalog.
+- Gateway version 0.2.0 exposes `list_pending_catalog_tasks`, `get_catalog_production_task`, and `save_catalog_draft`. Catalog HTML is stored as a private draft and rejects active script/form/embed content.
+- The former admin-only Manus research-draft review panel has been removed from the central admin dashboard. Seller and product regulatory review remains a separate administrative responsibility.
+- The gateway has no push dispatch worker. Manus must refresh its MCP tool list and call the pending-task tool to pick up queued work. Farmer/expert chat delivery, approval actions, and campaign start gates remain pending; no catalog is published and no buyer outreach is authorized by this queue.
