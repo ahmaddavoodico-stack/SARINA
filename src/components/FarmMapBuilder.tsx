@@ -2,6 +2,7 @@ import {useEffect,useMemo,useRef,useState} from "react";
 import {Maximize2,Save,X,Trash2,Plus,Minus,RotateCw} from "lucide-react";
 import {supabase} from "../lib/supabase";
 import {ProductivityMapIndicator} from "../ProductivityComparisonChart";
+import FarmTerrain3D from "./FarmTerrain3D";
 
 type Item={id:string;kind:string;label:string;emoji?:string;x:number;y:number;size:number;rotation:number};
 type Feature={id:string;kind:"road"|"dirt_road"|"pond"|"irrigation"|"drainage"|"plot"|"furrow_plot";label:string;points?:{x:number;y:number}[];x?:number;y?:number;w?:number;h?:number};
@@ -109,6 +110,7 @@ export default function FarmMapBuilder({farmId,farm,crops,fields}:{farmId:string
    </div>
    <div style={{fontSize:10,textAlign:"center",padding:"4px 8px",background:"#fff",color:"#718176"}}>جاده، آب و زه‌کش را بکش و امتداد بده · قطعات کشت را با انگشت محدوده‌بندی کن</div>
   </div>}
+  {open&&<FarmTerrain3D fields={fields} onClose={()=>setOpen(false)}/>}
  </div>;
 }
 export function FarmMapLayoutPreview({farmId}:{farmId:string}){
