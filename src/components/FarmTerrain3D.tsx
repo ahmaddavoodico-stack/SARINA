@@ -68,7 +68,7 @@ function viewMatrix(yaw:number,pitch:number,dist:number){
  return new Float32Array([rx,ux,-fx,0,0,uy,-fy,0,rz,uz,-fz,0,-(rx*ex+rz*0),-(ux*ex+uy*ey+uz*ez),fx*ex+fz*ez,1]);
 }
 export default function FarmTerrain3D({fields,onClose}:{fields:FieldLike[];onClose:()=>void}){
- const canvas=useRef<HTMLCanvasElement>(null),[error,setError]=useState(""),
+ const canvas=useRef<HTMLCanvasElement>(null),[error,setError]=useState("");
  const rings=useMemo(()=>parseRings(fields),[fields]),mesh=useMemo(()=>makeMesh(rings),[rings]);
  useEffect(()=>{
   const el=canvas.current;if(!el||!mesh.positions.length)return;
