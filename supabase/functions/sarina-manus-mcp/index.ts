@@ -494,17 +494,20 @@ mcp.tool(
           .maybeSingle();
         if (error) throw error;
         if (!task) return { isError: true, content: [{ type: "text", text: "Catalog task not found." }] };
-        if (!["queued", "revision_requested", "in_progress"].includes(task.status)) {
-          return { isError: true, content: [{ type: "text", text: "This catalog task is not available for production." }] };
+        if (!["queued", "revision_requested"].includes(task.status)) {
+          return { isError: true, content: [{ type: "text", text: "This catalog task is not available for production or has already been claimed." }] };
         }
-        if (task.status !== "in_progress") {
-          const { error: updateError } = await client.from("sarina_manus_catalog_tasks")
-            .update({ status: "in_progress", updated_at: new Date().toISOString() })
-            .eq("id", task_id)
-            .in("status", ["queued", "revision_requested"]);
-          if (updateError) throw updateError;
+        const { data: claimed, error: updateError } = await client.from("sarina_manus_catalog_tasks")
+          .update({ status: "in_progress", updated_at: new Date().toISOString() })
+          .eq("id", task_id)
+          .in("status", ["queued", "revision_requested"])
+          .select("id,produce_offer_id,source_snapshot")
+          .maybeSingle();
+        if (updateError) throw updateError;
+        if (!claimed) {
+          return { isError: true, content: [{ type: "text", text: "Another Manus worker already claimed this catalog task." }] };
         }
-        return { content: [{ type: "text", text: JSON.stringify({ ok: true, task_id: task.id, produce_offer_id: task.produce_offer_id, source_snapshot: task.source_snapshot, instructions: "Create a Persian-first, professionally structured catalog with clear sections, product story, factual specifications, availability and contact/disclosure fields only when present. Do not invent certifications, quality grades, quantities, prices, origin details, or images. Label estimates and missing evidence clearly. Return a responsive HTML catalog and structured JSON. Keep it private for SARINA review." }) }] };
+        return { content: [{ type: "text", text: JSON.stringify({ ok: true, task_id: claimed.id, produce_offer_id: claimed.produce_offer_id, source_snapshot: claimed.source_snapshot, instructions: "Create a Persian-first, professionally structured catalog with clear sections, product story, factual specifications, availability and contact/disclosure fields only when present. Do not invent certifications, quality grades, quantities, prices, origin details, or images. Label estimates and missing evidence clearly. Return a responsive HTML catalog and structured JSON. Keep it private for SARINA review." }) }] };
       } catch {
         return { isError: true, content: [{ type: "text", text: "Could not claim or retrieve the catalog task." }] };
       }
