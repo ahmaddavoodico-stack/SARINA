@@ -54,15 +54,18 @@ export default function ExpertPerformanceDashboard({profileId,verified}:Props){
   const needsReview=recommendations.filter(x=>x.status==="needs_review");
   const verifiedReviews=reviews.filter(x=>x.outcome_status==="verified");
   const evidenceReported=recommendations.filter(x=>!!x.farmer_note||(Array.isArray(x.evidence)&&x.evidence.length>0));
-  return {total:assignments.length,responded:responded.length,accepted:accepted.length,declined:declined.length,average,active:active.length,urgent:urgent.length,completed:completed.length,totalRecommendations:recommendations.length,overdue:overdue.length,needsReview:needsReview.length,verifiedReviews:verifiedReviews.length,totalReviews:reviews.length,evidenceReported:evidenceReported.length};
+  const scoreParts=[{value:pct(completed.length,recommendations.length),weight:40},{value:pct(evidenceReported.length,recommendations.length),weight:30},{value:pct(verifiedReviews.length,reviews.length),weight:30}].filter((part):part is {value:number;weight:number}=>part.value!==null);
+  const missionScore=scoreParts.length?Math.round(scoreParts.reduce((sum,part)=>sum+part.value*part.weight,0)/scoreParts.reduce((sum,part)=>sum+part.weight,0)):null;
+  return {total:assignments.length,responded:responded.length,accepted:accepted.length,declined:declined.length,average,active:active.length,urgent:urgent.length,completed:completed.length,totalRecommendations:recommendations.length,overdue:overdue.length,needsReview:needsReview.length,verifiedReviews:verifiedReviews.length,totalReviews:reviews.length,evidenceReported:evidenceReported.length,missionScore};
  },[assignments,recommendations,reviews]);
  if(!verified)return <section className="expert-panel"><b>شاخص‌های عملکرد پس از تأیید صلاحیت متخصص فعال می‌شوند.</b></section>;
  return <section className="expert-performance-workspace" dir="rtl">
-  <div className="expert-section-title"><span>گزارش شفاف عملکرد</span><h2>عملکرد و بهره‌وری تخصصی</h2><p>شاخص‌ها فقط از پرونده‌ها، زمان‌های ثبت‌شده، توصیه‌ها و بازبینی‌های قابل مشاهده برای حساب شما محاسبه می‌شوند؛ هیچ اثر کشاورزی بدون شواهد به توصیه شما نسبت داده نمی‌شود.</p></div>
+  <div className="expert-section-title"><span>گزارش شفاف عملکرد</span><h2>عملکرد و بهره‌وری تخصصی</h2><p>شاخص‌ها از پرونده‌ها، توصیه‌های تکمیل‌شده، شواهد اجرای کشاورز و بازبینی نتایج محاسبه می‌شوند؛ امتیاز اجرای مأموریت در نسخه اولیه بر پایه داده‌های موجود است و هیچ اثر کشاورزی بدون شواهد به توصیه شما نسبت داده نمی‌شود.</p></div>
   {error&&<div className="expert-alert" role="status">{error}</div>}
   <div className="expert-operations-toolbar"><div><b>نمای کلی عملکرد</b><small>مبتنی بر سوابق ثبت‌شده در SARINA</small></div><button className="expert-link" type="button" onClick={()=>void refresh()} disabled={loading}><RefreshCw size={15}/> {loading?"در حال دریافت...":"به‌روزرسانی"}</button></div>
   {loading?<div className="expert-empty">در حال محاسبه شاخص‌های عملکرد...</div>:<>
    <div className="expert-stats expert-performance-grid">
+    <Metric label="شاخص اجرای مأموریت" value={metrics.missionScore===null?"هنوز داده کافی نیست":number(metrics.missionScore)+" از ۱۰۰"} detail="۴۰٪ تکمیل توصیه‌ها · ۳۰٪ شواهد اجرا · ۳۰٪ نتایج تأییدشده" icon={ShieldCheck}/>
     <Metric label="پرونده‌های ارجاع‌شده" value={number(metrics.total)} detail={number(metrics.active)+" پرونده پذیرفته‌شده و فعال"} icon={Activity}/>
     <Metric label="پرونده‌های بحرانی فعال" value={number(metrics.urgent)} detail="اولویت بحرانی ثبت‌شده در پرونده" icon={AlertCircle} attention={metrics.urgent>0}/>
     <Metric label="نرخ پاسخ‌گویی به ارجاع‌ها" value={pct(metrics.responded,metrics.total)===null?"—":number(pct(metrics.responded,metrics.total)!)+"٪"} detail={number(metrics.responded)+" پاسخ از "+number(metrics.total)+" ارجاع" } icon={CheckCircle2}/>
