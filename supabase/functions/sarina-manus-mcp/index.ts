@@ -225,7 +225,10 @@ mcp.tool(
         "get_market_research_draft",
         "sarina_agent_heartbeat",
         "get_shared_produce_offer_brief",
-      ])).max(7),
+        "list_pending_catalog_tasks",
+        "get_catalog_production_task",
+        "save_catalog_draft",
+      ])).max(10),
     }),
     handler: async ({ active_task_count, capacity, capabilities }) => {
       try {
@@ -519,7 +522,7 @@ mcp.tool(
       catalog_summary: z.string().min(1).max(3000),
       catalog_content: z.record(z.string(), z.unknown()),
       catalog_html: z.string().min(100).max(120000).refine(
-        (value) => !/<\\s*(script|iframe|object|embed|form|input|button)\\b|\\bon[a-z]+\\s*=|javascript:/i.test(value),
+        (value) => !/<\s*(script|iframe|object|embed|form|input|button)\b|\bon[a-z]+\s*=|javascript:/i.test(value),
         { message: "Catalog HTML contains active or unsafe content." },
       ),
       quality_notes: z.array(z.string().min(1).max(1000)).max(30).default([]),
