@@ -91,7 +91,7 @@ export default function FarmerMapFirstHome({session,onOpenFarms}:{session:Sessio
  const completeWater=(Array.isArray(farm?.water_structures)&&farm.water_structures.length>0)||(Array.isArray(farm?.irrigation_systems)&&farm.irrigation_systems.length>0);
  const complete=completeBoundary&&completeCrops&&completeWater;
  return <section className="farmer-map-first-home" dir="rtl">
-  <div className="farmer-map-heading"><span className="eyebrow">نقشه و وضعیت مزرعه</span><h2>نمای ایزومتریک مزرعه من</h2><p>نمای شماتیک قطعات، کشت‌ها و زیرساخت‌های ثبت‌شده</p></div>
+  <div className="farmer-map-heading"><h2>نقشه مزرعه</h2></div>
   {loading?<div className="empty-state">در حال دریافت نقشه مزرعه…</div>:error?<div className="notice warning" role="alert">{error}</div>:!farm?<div className="myfarm-empty">
    <div className="myfarm-empty-map" aria-label="نقشه هنوز ساخته نشده است">
     <div className="myfarm-empty-map-label"><Sprout size={15}/> نقشه مزرعه</div>
