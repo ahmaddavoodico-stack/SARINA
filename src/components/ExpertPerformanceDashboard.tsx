@@ -28,11 +28,12 @@ export default function ExpertPerformanceDashboard({profileId,verified}:Props){
  const refresh=useCallback(async()=>{
   if(!supabase||!verified){setAssignments([]);setRecommendations([]);setReviews([]);setLoading(false);return;}
   setLoading(true);setError("");
-  const [a,r,v]=await Promise.all([
+  const [a,r]=await Promise.all([
    db.from("expert_request_assignments").select("id,request_id,assignment_status,offered_at,responded_at,expert_requests!inner(id,priority,status,created_at)").eq("expert_profile_id",profileId).order("offered_at",{ascending:false}).limit(500),
-   db.from("expert_recommendation_actions").select("id,request_id,status,approved_at,completed_at,due_on,farmer_note,evidence,updated_at").eq("expert_profile_id",profileId).order("updated_at",{ascending:false}).limit(500),
-   db.from("expert_recommendation_reviews").select("recommendation_id,outcome_status,reviewed_at").order("reviewed_at",{ascending:false}).limit(500)
+   db.from("expert_recommendation_actions").select("id,request_id,status,approved_at,completed_at,due_on,farmer_note,evidence,updated_at").eq("expert_profile_id",profileId).order("updated_at",{ascending:false}).limit(500)
   ]);
+  const recommendationIds=(r.data||[]).map((item:Recommendation)=>item.id);
+  const v=recommendationIds.length?await db.from("expert_recommendation_reviews").select("recommendation_id,outcome_status,reviewed_at").in("recommendation_id",recommendationIds).order("reviewed_at",{ascending:false}).limit(500):{data:[],error:null};
   const failures=[a.error,r.error,v.error].filter(Boolean);
   if(failures.length){setError("بخشی از شاخص‌ها به‌دلیل محدودیت دسترسی یا خطای دریافت بارگذاری نشد. لطفاً دوباره تلاش کنید.");}
   setAssignments(a.error?[]:(a.data||[]) as Assignment[]);
