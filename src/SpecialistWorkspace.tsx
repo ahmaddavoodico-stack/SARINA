@@ -2,7 +2,6 @@ import {useCallback,useEffect,useMemo,useState} from "react";
 import {Activity,Award,CalendarDays,CheckCircle2,ChevronLeft,ChevronRight,ClipboardList,FolderOpen,Map as MapIcon,RefreshCw,Search,TrendingUp,X} from "lucide-react";
 import type {Session} from "@supabase/supabase-js";
 import {supabase} from "./lib/supabase";
-import {SpecialistGreenCreditsPanel} from "./components/SpecialistEconomyWorkspace";
 import {SpecialistFarmMapView} from "./components/FarmerMapFirstHome";
 import SpecialistFarmAchievements from "./components/SpecialistFarmAchievements";
 import ExpertWeeklyPlanner from "./components/ExpertWeeklyPlanner";
