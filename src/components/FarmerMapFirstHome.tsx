@@ -3,7 +3,7 @@ import FarmerDailyAgenda from "./FarmerDailyAgenda";
 import type {Session} from "@supabase/supabase-js";
 import {MapPin,Plus,Sprout} from "lucide-react";
 import {supabase} from "../lib/supabase";
-import {FarmMapLayoutPreview} from "./FarmMapBuilder";
+import FarmMapBuilder,{FarmMapLayoutPreview} from "./FarmMapBuilder";
 
 type Farm={id:string;farm_name:string;total_area:number|null;area_unit:string;water_structures?:unknown[]|null;irrigation_systems?:unknown[]|null;};
 type Field={id:string;farm_id:string;field_name:string;area:number|null;area_unit:string;boundary:any};
@@ -101,6 +101,7 @@ export default function FarmerMapFirstHome({session,onOpenFarms}:{session:Sessio
   </div>:<div style={{position:"relative",width:"100%"}}>
    <IsoFarmMap fields={fields} crops={crops} irrigation={irrigation} recommendations={[]} aiRecommendations={[]} assets={assets} ponds={ponds} routes={routes} routeDrawing={false} routeDraft={[]} onPlaceRoutePoint={()=>{}} pondDrawing={false} pondDraft={[]} onPlacePondPoint={()=>{}} selection={null} onSelect={()=>{}} placing={false} onPlacePoint={()=>{}}/>
    <FarmMapLayoutPreview farmId={farm.id}/>
+   <FarmMapBuilder farmId={farm.id} farm={farm} crops={crops} fields={fields}/>
    <div aria-label={complete?"پرونده کامل":"پرونده ناقص"} title={complete?"پرونده کامل":"پرونده ناقص"} style={{position:"absolute",right:10,top:10,zIndex:10,pointerEvents:"none",display:"inline-flex",alignItems:"center",gap:5,padding:"3px 7px",borderRadius:999,background:"rgba(255,255,255,.55)",color:complete?"#167342":"#a15b12",fontSize:12,fontWeight:800}}>
     <span>{complete?"✓":"!"}</span><span>{complete?"کامل":"ناقص"}</span>
    </div>
