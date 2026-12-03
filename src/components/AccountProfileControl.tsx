@@ -15,35 +15,42 @@ export default function AccountProfileControl({userId,fullName,roleLabel,fallbac
   async function load(){
    if(!supabase||!userId)return;
    const {data,error}=await (supabase as any).from("users").select("avatar_path").eq("auth_user_id",userId).maybeSingle();
-   if(!active||error)return;
+   if(!active)return;
+   if(error){setNotice("دریافت نشانی عکس پروفایل از پایگاه داده انجام نشد: "+error.message);return;}
    const path=(data?.avatar_path as string|null)||null;
    setAvatarPath(path);
-   if(path){const {data:publicData}=supabase.storage.from("profile-avatars").getPublicUrl(path);if(active)setAvatarUrl(publicData.publicUrl);}
-   else if(fallbackAvatarPath){const {data:publicData}=supabase.storage.from(fallbackAvatarBucket).getPublicUrl(fallbackAvatarPath);if(active)setAvatarUrl(publicData.publicUrl);}
+   if(path){const {data:publicData}=supabase.storage.from("profile-avatars").getPublicUrl(path);if(active)setAvatarUrl(publicData.publicUrl+"?v="+Date.now());}
+   else if(fallbackAvatarPath){const {data:publicData}=supabase.storage.from(fallbackAvatarBucket).getPublicUrl(fallbackAvatarPath);if(active)setAvatarUrl(publicData.publicUrl+"?v="+Date.now());}
   }
   void load();
   return()=>{active=false;};
  },[userId,fallbackAvatarPath,fallbackAvatarBucket]);
  async function chooseFile(file:File|null){
   if(!file||!supabase||busy)return;
-  if(!["image/jpeg","image/png","image/webp"].includes(file.type)||file.size>5*1024*1024){
-   setNotice("تصویر باید JPG، PNG یا WebP و حداکثر ۵ مگابایت باشد.");return;
+  const extension=(file.name.split(".").pop()||"").toLowerCase();
+  const contentType=file.type==="image/jpg"?"image/jpeg":file.type||({jpg:"image/jpeg",jpeg:"image/jpeg",png:"image/png",webp:"image/webp"} as Record<string,string>)[extension]||"";
+  if(!["image/jpeg","image/png","image/webp"].includes(contentType)||file.size>5*1024*1024){
+   setNotice("تصویر باید JPG، PNG یا WebP و حداکثر ۵ مگابایت باشد. نوع فایل دریافت‌شده: "+(file.type||extension||"نامشخص"));return;
   }
-  setBusy(true);setNotice("");
-  const path=userId+"/"+crypto.randomUUID()+"."+((file.name.split(".").pop()||"jpg").toLowerCase());
+  setBusy(true);setNotice("در حال بارگذاری تصویر در فضای امن...");
+  const safeExtension=["jpg","jpeg","png","webp"].includes(extension)?extension:(contentType==="image/png"?"png":contentType==="image/webp"?"webp":"jpg");
+  const path=userId+"/"+crypto.randomUUID()+"."+safeExtension;
+  let uploaded=false;
   try{
-   const upload=await supabase.storage.from("profile-avatars").upload(path,file,{contentType:file.type,upsert:false});
-   if(upload.error)throw upload.error;
+   const upload=await supabase.storage.from("profile-avatars").upload(path,file,{contentType,upsert:false});
+   if(upload.error)throw new Error("بارگذاری فایل انجام نشد: "+upload.error.message);
+   uploaded=true;
+   setNotice("تصویر بارگذاری شد؛ در حال ثبت نشانی آن در پرونده کاربری...");
    const {error}=await (supabase as any).rpc("set_my_sarina_avatar",{p_avatar_path:path});
-   if(error)throw error;
+   if(error)throw new Error("فایل بارگذاری شد اما ارتباط آن با پروفایل ثبت نشد: "+error.message);
    const oldPath=avatarPath;
    setAvatarPath(path);
    const {data}=supabase.storage.from("profile-avatars").getPublicUrl(path);
    setAvatarUrl(data.publicUrl+"?v="+Date.now());
-   setNotice("تصویر پروفایل ذخیره شد.");
-   if(oldPath)await supabase.storage.from("profile-avatars").remove([oldPath]);
+   setNotice("تصویر پروفایل بارگذاری و به پرونده کاربری متصل شد.");
+   if(oldPath&&oldPath!==path)await supabase.storage.from("profile-avatars").remove([oldPath]);
   }catch(error){
-   await supabase.storage.from("profile-avatars").remove([path]);
+   if(uploaded)await supabase.storage.from("profile-avatars").remove([path]);
    setNotice(error instanceof Error?error.message:"ذخیره تصویر پروفایل انجام نشد.");
   }finally{setBusy(false);if(inputRef.current)inputRef.current.value="";}
  }
