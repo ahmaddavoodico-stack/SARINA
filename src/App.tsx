@@ -171,7 +171,7 @@ function HomePage({session,go}:{session:Session;sarinaUserId:string|null;request
  return <section className="farmer-home farmer-home-map-first" dir="rtl">
   <header className="farmer-welcome-header">
    <Brand/>
-   <div className="farmer-welcome-copy" style={{display:"flex",alignItems:"center",gap:12}}><AccountProfileControl userId={session.user.id} fullName={session.user.user_metadata?.full_name||"کشاورز عزیز"} roleLabel="کشاورز"/><div style={{minWidth:0}}><span className="eyebrow">نمای کلی مزرعه</span><h1>{first} عزیز 🌱</h1><p>وضعیت مزرعه و گام بعدی فعالیت‌هایت را از اینجا دنبال کن.</p></div></div>
+   <div className="farmer-welcome-copy" style={{display:"flex",alignItems:"center",gap:12,flexWrap:"wrap"}}><AccountProfileControl userId={session.user.id} fullName={session.user.user_metadata?.full_name||"کشاورز عزیز"} roleLabel="کشاورز"/><button type="button" onClick={()=>go("credits")} aria-label="اعتبار سبز" className="farmer-green-credit-link">اعتبار سبز</button><div style={{minWidth:0}}><span className="eyebrow">نمای کلی مزرعه</span><h1>{first} عزیز 🌱</h1><p>وضعیت مزرعه و گام بعدی فعالیت‌هایت را از اینجا دنبال کن.</p></div></div>
   </header>
   <FarmerMapFirstHome session={session} onOpenFarms={()=>go("farms")} onNavigate={go}/>
   {/* The single global SARINA chat launcher is mounted by App below. */}
