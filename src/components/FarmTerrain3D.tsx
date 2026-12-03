@@ -65,7 +65,7 @@ function multiply(a:Float32Array,b:Float32Array){const o=new Float32Array(16);fo
 function viewMatrix(yaw:number,pitch:number,dist:number){
  const ex=Math.sin(yaw)*Math.cos(pitch)*dist,ey=Math.sin(pitch)*dist,ez=Math.cos(yaw)*Math.cos(pitch)*dist;
  const fx=-ex/dist,fy=-ey/dist,fz=-ez/dist,rx=fz,rz=-fx,rl=Math.hypot(rx,rz)||1,ux=fy*rz/rl,uy=(fz*rx-fx*rz)/rl,uz=-fy*rx/rl;
- return new Float32Array([rx,ux,-fx,0,0,uy,-fy,0,rz,uz,-fz,0,-(rx*ex+rz*ez),-(ux*ex+uy*ey+uz*ez),-(fx*ex+fy*ey+fz*ez),1]);
+ return new Float32Array([rx,ux,-fx,0,0,uy,-fy,0,rz,uz,-fz,0,-(rx*ex+rz*ez),-(ux*ex+uy*ey+uz*ez),(fx*ex+fy*ey+fz*ez),1]);
 }
 export default function FarmTerrain3D({fields,onClose}:{fields:FieldLike[];onClose:()=>void}){
  const canvas=useRef<HTMLCanvasElement>(null),[error,setError]=useState("");
