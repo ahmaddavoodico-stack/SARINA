@@ -1,6 +1,6 @@
 import {useEffect,useRef,useState} from "react";
 import type {FormEvent} from "react";
-import {ArrowUp,Building2,ChevronDown,ChevronLeft,CircleHelp,ClipboardList,Leaf,MessageCircle,PlayCircle,ShoppingBag,Sparkles,Store,UserRound,X,PanelRightClose,PanelRightOpen} from "lucide-react";
+import {ArrowUp,BookOpen,Building2,ChevronDown,ChevronLeft,CircleHelp,ClipboardList,Leaf,MessageCircle,PlayCircle,ShoppingBag,Sparkles,Store,UserRound,X,PanelRightClose,PanelRightOpen} from "lucide-react";
 import {supabase} from "./lib/supabase";
 import {loadChatAudio,moveChatAudio,pruneChatAudio,saveChatAudio} from "./lib/sarina-chat-audio";
 import SarinaCharacter from "./components/SarinaCharacter";
@@ -11,7 +11,7 @@ import FarmerExternalCommunicationInbox from "./components/FarmerExternalCommuni
 import "./components/sarina-communication-center.css";
 
 type ChatMessage={id:string|number;role:"farmer"|"sarina";text:string;internalText?:string;audioUrl?:string;created_at?:string};
-type NavTarget="learning"|"experts"|"expert-chat"|"companies"|"marketplace"|"institutions"|"farms";
+type NavTarget="learning"|"experts"|"expert-chat"|"companies"|"marketplace"|"institutions"|"farms"|"expert-guide";
 type InboxChannel="all"|"sellers"|"buyers"|"institutions";
 type SarinaRole="admin"|"expert"|"farmer"|"organization"|"livestock_keeper";
 type SarinaCompanionProps={isAdmin?:boolean;role?:SarinaRole;userId?:string;unreadCount?:number;onNavigate?:(destination:NavTarget)=>void};
@@ -27,6 +27,7 @@ const guideItems:{title:string;description:string;icon:any;target:NavTarget|null
  {title:"گفت‌وگو با سارینا",description:"پاسخ‌گویی هوشمند و همراهی روزانه",icon:Leaf,target:null},
  {title:"گفت‌وگو با متخصصان",description:"نمایش گفتگوهای متخصصان؛ انتخاب متخصص در منوی مستقل",icon:UserRound,target:null,mode:"specialist"},
  {title:"مکالمات با کشاورزان",description:"نمایش مکالمات پرونده‌های ارجاع‌شده به شما",icon:UserRound,target:null,mode:"expert"},
+ {title:"راهنمای مأموریت‌های متخصص",description:"آموزش شش مأموریت و ابزارهای SARINA",icon:BookOpen,target:"expert-guide"},
  {title:"پیام شرکت‌ها و فروشندگان",description:"فقط پیام‌ها و گفتگوهای فروشندگان",icon:Store,target:null,mode:"inbox",channel:"sellers"},
  {title:"پیام خریداران",description:"فقط پیام‌ها و گفتگوهای خریداران",icon:ShoppingBag,target:null,mode:"inbox",channel:"buyers"},
  {title:"پیام سازمان‌ها",description:"فقط مکاتبات و گفتگوهای سازمانی",icon:Building2,target:null,mode:"inbox",channel:"institutions"},
@@ -219,7 +220,7 @@ export default function SarinaCompanion({isAdmin=false,role="farmer",userId,unre
   setStatus("سارینا در حال آماده‌کردن پاسخ پیام صوتی شماست…");void requestSarinaReply(next);
  }
 
- const activeGuideItems=role==="expert"?[guideItems[0],guideItems.find(item=>item.mode==="expert")!,guideItems[4],guideItems[5]]:role==="farmer"?guideItems.filter(item=>item.mode!=="expert"):guideItems;
+ const activeGuideItems=role==="expert"?[guideItems[0],guideItems.find(item=>item.mode==="expert")!,guideItems.find(item=>item.target==="expert-guide")!,guideItems[4],guideItems[5]]:role==="farmer"?guideItems.filter(item=>item.mode!=="expert"):guideItems;
  const latestSarinaReplyMessage=[...messages].reverse().find(message=>message.role==="sarina");
  const welcomeAudioNeeded=welcomeVisible&&!welcomeAudioUrl&&!welcomeAudioAlreadyGenerated(userId);
  const latestSarinaReply=welcomeVisible?welcomeText:latestSarinaReplyMessage?.text;
