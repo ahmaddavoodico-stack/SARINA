@@ -47,7 +47,7 @@ function makeMesh(rings:P2[][]){
  const positions:number[]=[],colors:number[]=[];
  const tri=(a:P3,b:P3,c:P3,color:[number,number,number])=>{for(const p of [a,b,c]){positions.push(...p);colors.push(...color);}};
  const top:[number,number,number]=[0.34,0.53,0.23],sideA:[number,number,number]=[0.34,0.19,0.105],sideB:[number,number,number]=[0.25,0.135,0.075];
- rings.forEach((ring,ri)=>{
+ rings.forEach((ring)=>{
   const ids=triangulate(ring);
   for(let i=0;i<ids.length;i+=3){const a=ring[ids[i]],b=ring[ids[i+1]],c=ring[ids[i+2]];tri([a.x,0.12,a.z],[b.x,0.12,b.z],[c.x,0.12,c.z],top);}
   for(let i=0;i<ring.length;i++){
