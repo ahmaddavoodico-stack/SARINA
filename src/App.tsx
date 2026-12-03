@@ -169,9 +169,10 @@ function Heading({eyebrow,title,description}:{eyebrow:string;title:string;descri
 function HomePage({session,go}:{session:Session;sarinaUserId:string|null;requests:RequestRow[];services:Service[];loading:boolean;go:(p:Page)=>void}){
  const first=session.user.user_metadata?.full_name?.split(" ")[0]||"کشاورز عزیز";
  return <section className="farmer-home farmer-home-map-first" dir="rtl">
+  <style>{` .farmer-green-credit-link{display:inline-flex;align-items:center;justify-content:center;white-space:nowrap;border:1px solid #d5e8d2;border-radius:999px;padding:8px 12px;background:#eff8ed;color:#28643b;font:inherit;font-weight:800;font-size:12px;cursor:pointer}`}</style>
   <header className="farmer-welcome-header">
    <Brand/>
-   <div className="farmer-welcome-copy" style={{display:"flex",alignItems:"center",gap:12,flexWrap:"wrap"}}><AccountProfileControl userId={session.user.id} fullName={session.user.user_metadata?.full_name||"کشاورز عزیز"} roleLabel="کشاورز"/><button type="button" onClick={()=>go("credits")} aria-label="اعتبار سبز" className="farmer-green-credit-link">اعتبار سبز</button><div style={{minWidth:0}}><span className="eyebrow">نمای کلی مزرعه</span><h1>{first} عزیز 🌱</h1><p>وضعیت مزرعه و گام بعدی فعالیت‌هایت را از اینجا دنبال کن.</p></div></div>
+   <div className="farmer-welcome-copy" style={{display:"flex",alignItems:"center",gap:12,flexWrap:"wrap"}}><button type="button" onClick={()=>go("credits")} aria-label="اعتبار سبز" className="farmer-green-credit-link">اعتبار سبز</button><AccountProfileControl userId={session.user.id} fullName={session.user.user_metadata?.full_name||"کشاورز عزیز"} roleLabel="کشاورز"/><div style={{minWidth:0}}><span className="eyebrow">نمای کلی مزرعه</span><h1>{first} عزیز 🌱</h1><p>وضعیت مزرعه و گام بعدی فعالیت‌هایت را از اینجا دنبال کن.</p></div></div>
   </header>
   <FarmerMapFirstHome session={session} onOpenFarms={()=>go("farms")} onNavigate={go}/>
   {/* The single global SARINA chat launcher is mounted by App below. */}
