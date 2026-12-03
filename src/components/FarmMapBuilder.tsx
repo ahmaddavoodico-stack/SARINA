@@ -1,5 +1,5 @@
 import {useEffect,useMemo,useRef,useState} from "react";
-import {Maximize2,Save,X,Trash2,Plus,Minus,RotateCw,Undo2} from "lucide-react";
+import {Maximize2,Save,X,Trash2,Plus,Minus,RotateCw} from "lucide-react";
 import {supabase} from "../lib/supabase";
 import {ProductivityMapIndicator} from "../ProductivityComparisonChart";
 
@@ -19,7 +19,6 @@ const baseTools:Tool[]=[
  {kind:"fence",label:"حصار",emoji:"🪵"},{kind:"crop",label:"قطعه کشت",emoji:"🌱"}
 ];
 function AssetArt({kind,size=76}:{kind:string;size?:number}){
- const common={stroke:"#315b43",strokeWidth:2,strokeLinejoin:"round" as const};
  if(kind==="tree"||kind==="crop")return <svg width={size} height={size} viewBox="0 0 100 100"><ellipse cx="50" cy="84" rx="31" ry="9" fill="#244b36" opacity=".18"/><path d="M47 80L51 48L59 45L56 82Z" fill="#98623d" stroke="#67452f" strokeWidth="2"/><path d="M50 54Q26 47 28 29Q44 30 51 46Q48 20 64 12Q76 32 58 49Q77 34 85 43Q76 64 55 58Z" fill={kind==="tree"?"#34884d":"#70ae50"} stroke="#23653c" strokeWidth="2"/><path d="M35 32Q43 38 49 48M65 20Q61 34 55 48" fill="none" stroke="#a9d77c" strokeWidth="3" strokeLinecap="round"/></svg>;
  if(kind==="house"||kind==="warehouse"||kind==="livestock"||kind==="greenhouse")return <svg width={size} height={size} viewBox="0 0 100 100"><ellipse cx="50" cy="85" rx="38" ry="9" fill="#244b36" opacity=".2"/><path d="M17 45L50 20L83 45V78L50 91L17 76Z" fill="#c99b66" stroke="#6b543c" strokeWidth="2"/><path d="M17 45L50 58L83 45L50 20Z" fill={kind==="greenhouse"?"#9bd8d0":"#d9b17d"} stroke="#755a3c" strokeWidth="2"/><path d="M50 58V91M17 45L50 58L83 45" fill="none" stroke="#8c6947" strokeWidth="2"/><path d="M12 43L50 13L88 43L81 48L50 25L19 49Z" fill={kind==="warehouse"?"#8b6651":kind==="greenhouse"?"#78b8a7":"#a94e3d"} stroke="#684332" strokeWidth="2"/><rect x="42" y="64" width="15" height="27" rx="2" fill="#654b36"/><rect x="23" y="55" width="12" height="11" fill="#b9e2e8" stroke="#527b75"/><rect x="64" y="54" width="12" height="11" fill="#b9e2e8" stroke="#527b75"/></svg>;
  if(kind==="pump"||kind==="well")return <svg width={size} height={size} viewBox="0 0 100 100"><ellipse cx="50" cy="84" rx="31" ry="8" fill="#244b36" opacity=".18"/><path d="M25 67L50 78L76 66L51 55Z" fill="#4d8caa" stroke="#315b72" strokeWidth="2"/><path d="M25 67V78L50 90V78Z" fill="#39718e"/><path d="M50 78V90L76 78V66Z" fill="#2d627e"/><rect x="40" y="31" width="20" height="34" rx="4" fill="#d9e2d7" stroke="#596c5c" strokeWidth="2"/><path d="M36 31H64L60 23H40Z" fill="#d29b43" stroke="#80602c" strokeWidth="2"/><path d="M50 23V12H71V18H56" fill="none" stroke="#607c72" strokeWidth="5" strokeLinecap="round"/></svg>;
