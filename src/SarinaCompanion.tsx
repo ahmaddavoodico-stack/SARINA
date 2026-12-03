@@ -52,14 +52,15 @@ export default function SarinaCompanion({isAdmin=false,role="farmer",userId,unre
   return()=>{active=false;};
  },[userId]);
 
- const welcomeSeenKey="sarina-welcome-seen-v2:"+(userId||"anonymous");
+ const welcomeSeenMetadataKey=role==="expert"?"sarina_expert_mission_welcome_v1":"sarina_welcome_seen_v2";
+ const welcomeSeenKey=(role==="expert"?"sarina-expert-mission-welcome-v1:":"sarina-welcome-seen-v2:")+(userId||"anonymous");
  const[welcomePending,setWelcomePending]=useState(()=>{try{return localStorage.getItem(welcomeSeenKey)!=="done";}catch{return true;}});
  const[welcomeVisible,setWelcomeVisible]=useState(false);
  useEffect(()=>{
   let active=true;
   try{setWelcomePending(localStorage.getItem(welcomeSeenKey)!=="done");}catch{setWelcomePending(true);}
   setWelcomeVisible(false);
-  if(supabase&&userId){void supabase.auth.getUser().then(({data,error})=>{if(!active||error)return;if(data.user?.user_metadata?.sarina_welcome_seen_v2===true){setWelcomePending(false);try{localStorage.setItem(welcomeSeenKey,"done");}catch{/* Account metadata remains the durable source. */}}});}
+  if(supabase&&userId){void supabase.auth.getUser().then(({data,error})=>{if(!active||error)return;if(data.user?.user_metadata?.[welcomeSeenMetadataKey]===true){setWelcomePending(false);try{localStorage.setItem(welcomeSeenKey,"done");}catch{/* Account metadata remains the durable source. */}}});}
   return()=>{active=false;};
  },[welcomeSeenKey,userId]);
  const[drawerOpen,setDrawerOpen]=useState(true);
@@ -76,7 +77,7 @@ export default function SarinaCompanion({isAdmin=false,role="farmer",userId,unre
  const welcomeAudioId="sarina-welcome-"+(userId||"anonymous");
  const welcomeAudioTargetRef=useRef(false);
  const welcomeAudioPlayedRef=useRef(welcomeAudioAlreadyPlayed(userId));
- const welcomeText=isAdmin?"سلام! به مرکز مدیریت SARINA خوش آمدید. من در پایش سامانه، کاربران و هماهنگی خدمات همراه شما هستم.":role==="expert"?"سلام! به فضای تخصصی SARINA خوش آمدید. من در بررسی پرونده‌ها، تصمیم‌های تخصصی و همراهی کشاورزان کنار شما هستم.":role==="organization"?"سلام! به SARINA خوش آمدید. من برای پیگیری خدمات و همکاری‌های سازمانی در کنار شما هستم.":role==="livestock_keeper"?"سلام! به SARINA خوش آمدید. من در مدیریت دامداری و فعالیت‌های مزرعه همراه شما هستم.":"سلام! به سارینا خوش آمدید. من همراه شما در مسیر مراقبت از مزرعه هستم. هر زمان پرسشی داشتید یا به راهنمایی نیاز داشتید، کافی است با من صحبت کنید. هیچ کشاورزی تنها نیست.";
+ const welcomeText=isAdmin?"سلام! به مرکز مدیریت SARINA خوش آمدید. من در پایش سامانه، کاربران و هماهنگی خدمات همراه شما هستم.":role==="expert"?"به خانواده متخصصان SARINA خوش آمدید. 🌱\n\nمأموریت شما فراتر از پاسخ‌گویی به پرسش‌هاست: بررسی مزرعه و افزایش بهره‌وری؛ کمک به کاهش مصرف غیرضروری سموم و کودهای شیمیایی؛ شناسایی فرصت‌های کشت ترکیبی؛ کاهش ضایعات؛ راهنمایی در انتخاب بذر، نهاده و ابزار مناسب؛ و کمک به شناخت بازار و فروش محصول.\n\nدر هر پرونده، دانش خود را به اقدام روشن و قابل پیگیری تبدیل کنید، نتیجه را با شواهد بسنجید و تصمیم نهایی را به کشاورز بسپارید. منشی تخصصی، برنامه‌ریزی و پیگیری کارها را آسان می‌کند و هوش کشاورزی و هوش بازار در گردآوری شواهد و شناخت فرصت‌ها همراه شما هستند.\n\nبرای یادگیری روش انجام این مأموریت‌ها، از بخش «راهنمای مأموریت‌ها» در کارتابل متخصص دیدن کنید.\n\nبا احترام، مدیریت SARINA\nهیچ کشاورزی تنها نیست.":role==="organization"?"سلام! به SARINA خوش آمدید. من برای پیگیری خدمات و همکاری‌های سازمانی در کنار شما هستم.":role==="livestock_keeper"?"سلام! به SARINA خوش آمدید. من در مدیریت دامداری و فعالیت‌های مزرعه همراه شما هستم.":"سلام! به سارینا خوش آمدید. من همراه شما در مسیر مراقبت از مزرعه هستم. هر زمان پرسشی داشتید یا به راهنمایی نیاز داشتید، کافی است با من صحبت کنید. هیچ کشاورزی تنها نیست.";
  const showNotice=false;
  const[busy,setBusy]=useState(false);
  const[status,setStatus]=useState("");
@@ -142,7 +143,7 @@ export default function SarinaCompanion({isAdmin=false,role="farmer",userId,unre
  },[historyLoaded,open,userId]);
  function closePanel(){document.querySelectorAll<HTMLAudioElement>(".sarina-chat-panel audio").forEach(audio=>audio.pause());setOpen(false);}
  function toggleOpen(){
-  if(!open&&welcomePending){setWelcomeVisible(true);setWelcomePending(false);try{localStorage.setItem(welcomeSeenKey,"done");}catch{/* Account metadata remains the durable source. */}if(supabase&&userId)void supabase.auth.updateUser({data:{sarina_welcome_seen_v2:true}});}
+  if(!open&&welcomePending){setWelcomeVisible(true);setWelcomePending(false);try{localStorage.setItem(welcomeSeenKey,"done");}catch{/* Account metadata remains the durable source. */}if(supabase&&userId)void supabase.auth.updateUser({data:{[welcomeSeenMetadataKey]:true}});}
   else if(!open){setWelcomeVisible(false);}
   if(!open&&role==="farmer"&&userId&&unreadCount>0)setConversationMode("specialist");
   setOpen(value=>!value);
