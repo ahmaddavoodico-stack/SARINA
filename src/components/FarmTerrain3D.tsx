@@ -57,7 +57,7 @@ function makeMesh(rings:P2[][]){
  });
  return {positions:new Float32Array(positions),colors:new Float32Array(colors)};
 }
-const vs=`attribute vec3 aPosition;attribute vec3 aColor;uniform mat4 uMVP;varying vec3 vColor;varying float vLight;void main(){gl_Position=uMVP*vec4(aPosition,1.0);vColor=aColor;vec3 n=normalize(cross(dFdx(vec3(aPosition)),dFdy(vec3(aPosition))));vLight=0.78+0.22*max(0.0,dot(normalize(n),normalize(vec3(-0.4,0.9,0.35))));}`;
+const vs=`attribute vec3 aPosition;attribute vec3 aColor;uniform mat4 uMVP;varying vec3 vColor;varying float vLight;void main(){gl_Position=uMVP*vec4(aPosition,1.0);vColor=aColor;vLight=0.92;}`;
 const fs=`precision mediump float;varying vec3 vColor;varying float vLight;void main(){gl_FragColor=vec4(vColor*vLight,1.0);}`;
 function shader(gl:WebGLRenderingContext,type:number,src:string){const s=gl.createShader(type)!;gl.shaderSource(s,src);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw new Error(gl.getShaderInfoLog(s)||"shader");return s;}
 function perspective(f:number,aspect:number,n:number,far:number){const t=1/Math.tan(f/2),nf=1/(n-far);return new Float32Array([t/aspect,0,0,0,0,t,0,0,0,0,(far+n)*nf,-1,0,0,2*far*n*nf,0]);}
@@ -68,7 +68,7 @@ function viewMatrix(yaw:number,pitch:number,dist:number){
  return new Float32Array([rx,ux,-fx,0,0,uy,-fy,0,rz,uz,-fz,0,-(rx*ex+rz*0),-(ux*ex+uy*ey+uz*ez),fx*ex+fz*ez,1]);
 }
 export default function FarmTerrain3D({fields,onClose}:{fields:FieldLike[];onClose:()=>void}){
- const canvas=useRef<HTMLCanvasElement>(null),[error,setError]=useState(""),[rotation,setRotation]=useState("drag");
+ const canvas=useRef<HTMLCanvasElement>(null),[error,setError]=useState(""),
  const rings=useMemo(()=>parseRings(fields),[fields]),mesh=useMemo(()=>makeMesh(rings),[rings]);
  useEffect(()=>{
   const el=canvas.current;if(!el||!mesh.positions.length)return;
@@ -82,7 +82,7 @@ export default function FarmTerrain3D({fields,onClose}:{fields:FieldLike[];onClo
   const ap=gl.getAttribLocation(program,"aPosition"),ac=gl.getAttribLocation(program,"aColor");
   gl.bindBuffer(gl.ARRAY_BUFFER,pos);gl.enableVertexAttribArray(ap);gl.vertexAttribPointer(ap,3,gl.FLOAT,false,0,0);
   gl.bindBuffer(gl.ARRAY_BUFFER,col);gl.enableVertexAttribArray(ac);gl.vertexAttribPointer(ac,3,gl.FLOAT,false,0,0);
-  const loc=gl.getUniformLocation(program,"uMVP");gl.enable(gl.DEPTH_TEST);gl.enable(gl.CULL_FACE);gl.clearColor(.055,.067,.075,1);
+  const loc=gl.getUniformLocation(program,"uMVP");gl.enable(gl.DEPTH_TEST);gl.disable(gl.CULL_FACE);gl.clearColor(.055,.067,.075,1);
   let yaw=-.55,pitch=.72,dist=4.2,frame=0,down=false,lastX=0,lastY=0;
   const draw=()=>{const w=el.clientWidth,h=el.clientHeight,dpr=Math.min(window.devicePixelRatio||1,2);const W=Math.max(1,Math.floor(w*dpr)),H=Math.max(1,Math.floor(h*dpr));if(el.width!==W||el.height!==H){el.width=W;el.height=H;}gl.viewport(0,0,W,H);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);const m=multiply(perspective(.72,W/H,.1,30),viewMatrix(yaw,pitch,dist));gl.uniformMatrix4fv(loc,false,m);gl.drawArrays(gl.TRIANGLES,0,mesh.positions.length/3);};
   const downFn=(e:PointerEvent)=>{down=true;lastX=e.clientX;lastY=e.clientY;el.setPointerCapture(e.pointerId);};
