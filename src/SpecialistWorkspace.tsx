@@ -180,9 +180,9 @@ export default function SpecialistWorkspace({session,profileId,sarinaUserId,veri
      </nav>
     </div>
     </section>
-    {profileId&&<SpecialistGreenCreditsPanel profileId={profileId}/>}
-    <section className="specialist-dashboard-card specialist-summary-card" aria-label="خلاصه پرونده" style={{border:"1px solid var(--expert-border, #dce5dc)",borderRadius:18,padding:16,background:"var(--expert-surface, #fff)",marginBottom:16}}>
-     <div className="specialist-dashboard-card-title" style={{display:"flex",alignItems:"center",gap:10,marginBottom:12,color:"#36764a"}}><FolderOpen size={19}/><h2>خلاصه پرونده</h2></div>
+    
+    <details className="specialist-dashboard-card specialist-summary-card" aria-label="خلاصه پرونده" style={{border:"1px solid var(--expert-border, #dce5dc)",borderRadius:18,padding:16,background:"var(--expert-surface, #fff)",marginBottom:16}}>
+     <summary className="specialist-dashboard-card-title" style={{display:"flex",alignItems:"center",gap:10,marginBottom:0,color:"#36764a",cursor:"pointer",listStyle:"none"}}><FolderOpen size={19}/><h2 style={{margin:0}}>خلاصه پرونده</h2><span style={{marginInlineStart:"auto",fontSize:12,color:"#718174"}}>برای مشاهده باز کنید⌄</span></summary>
      <div className="specialist-map-summary-content">
      {activeFarm&&<div className="specialist-farm-facts"><article className="specialist-panel">
        <div className="specialist-panel-head"><div><span className="eyebrow">پرونده مزرعه</span><h2>{activeFarm.farm_name}</h2></div><span className="specialist-panel-icon"><ClipboardList size={18}/></span></div>
@@ -197,7 +197,7 @@ export default function SpecialistWorkspace({session,profileId,sarinaUserId,veri
      <SpecialistFarmCaseSummary farmId={activeFarmId} actions={actions.filter(action=>action.farm_id===activeFarmId)} onActionSaved={()=>void load()}/>
      <div className="specialist-kpis"><article className="specialist-kpi"><span className="blue"><Activity size={19}/></span><small>مزارع نیازمند ثبت مشاهده</small><strong>{summary.stale.length.toLocaleString("fa-IR")}</strong><em>شاخص پایش پرونده‌های تحت نظارت</em></article></div>
       </div>
-    </section>
+    </details>
     <section className="specialist-dashboard-card specialist-productivity-section" aria-label="نمودار بهره‌وری" style={{border:"1px solid var(--expert-border, #dce5dc)",borderRadius:18,padding:16,background:"var(--expert-surface, #fff)",marginBottom:16}}>
      <div className="specialist-dashboard-card-title" style={{display:"flex",alignItems:"center",gap:10,marginBottom:12,color:"#36764a"}}><TrendingUp size={19}/><h2>نمودار بهره‌وری</h2></div>
      <article className="specialist-panel specialist-chart-panel">
