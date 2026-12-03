@@ -65,6 +65,7 @@ drop trigger if exists marketplace_manus_brief_enqueue_catalog on public.marketp
 create trigger marketplace_manus_brief_enqueue_catalog
 after insert or update of status, snapshot on public.marketplace_manus_offer_briefs
 for each row execute function public.enqueue_sarina_manus_catalog_task();
+revoke all on function public.enqueue_sarina_manus_catalog_task() from public, anon, authenticated;
 
 insert into public.sarina_manus_catalog_tasks
   (produce_offer_id, seller_id, farm_id, owner_user_id, consent_brief_id, source_snapshot, status)
