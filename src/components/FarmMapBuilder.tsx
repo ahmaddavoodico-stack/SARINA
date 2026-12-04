@@ -52,7 +52,7 @@ export default function FarmMapBuilder({farmId,farm,crops,fields}:{farmId:string
    <header style={{display:"flex",alignItems:"center",justifyContent:"space-between",padding:"12px 14px",background:"#fff",boxShadow:"0 1px 8px #0001",gap:8}}>
     <div><b style={{fontSize:16}}>شهرسازی مزرعه</b><div style={{fontSize:11,color:"#60756a"}}>{farm.farm_name||"مزرعه"} · زمین را بکش و بساز</div></div>
     <button type="button" onClick={()=>setShow3D(true)} style={{border:0,borderRadius:18,background:"#e8f3eb",color:"#176b45",padding:"9px 12px",fontWeight:700,whiteSpace:"nowrap"}}>نمایش سه‌بعدی</button>
-    <div style={{display:"flex",gap:8}}><button type="button" onClick={()=>void save()} disabled={saving||loading} style={{border:0,borderRadius:18,background:"#176b45",color:"#fff",padding:"9px 14px",fontWeight:700,display:"flex",gap:6,alignItems:"center"}}><Save size={15}/>{saving?"در حال ذخیره":"ذخیره نقشه"}</button><button type="button" onClick={()=>setOpen(false)} aria-label="بستن" style={{border:0,borderRadius:18,background:"#edf1ed",padding:9}}><X size={18}/></button></div>
+    <div style={{display:"flex",gap:8}}><button type="button" onClick={()=>void save()} disabled={saving||loading} style={{border:0,borderRadius:18,background:"#176b45",color:"#fff",padding:"9px 14px",fontWeight:700,display:"flex",gap:6,alignItems:"center"}}><Save size={15}/>{saving?"در حال ذخیره":"ذخیره نقشه"}</button><button type="button" onClick={()=>{setShow3D(false);setOpen(false);}} aria-label="بستن" style={{border:0,borderRadius:18,background:"#edf1ed",padding:9}}><X size={18}/></button></div>
    </header>
    {error&&<div role="alert" style={{padding:8,color:"#a32222",background:"#fff0ef",fontSize:12}}>{error}</div>}
    <div ref={board} onPointerDown={startDraw} onPointerMove={moveDraw} onPointerUp={endDraw} onPointerCancel={endDraw} onClick={e=>{if(tool&&!["road","dirt_road","irrigation","drainage","pond","plot","furrow_plot"].includes(tool.kind)){addAt(point(e));}else if(!tool){setSelected(null);}}} style={{position:"relative",flex:1,minHeight:0,overflow:"hidden",touchAction:"none",paddingBottom:160,boxSizing:"border-box",background:"linear-gradient(180deg,#b9e2ef 0%,#dcebd0 24%,#8fbd79 48%,#6f9e5e 100%)"}}>
@@ -113,7 +113,7 @@ export default function FarmMapBuilder({farmId,farm,crops,fields}:{farmId:string
    <div style={{fontSize:10,textAlign:"center",padding:"4px 8px 8px",background:"transparent",color:"#718176"}}>ابزارها را افقی ورق بزن · جاده، آب و زه‌کش را بکش</div>
    </div>
   </div>}
-  {open&&<FarmTerrain3D fields={fields} items={items} features={features} onClose={()=>setShow3D(false)}/>}
+  {show3D&&open&&<FarmTerrain3D fields={fields} items={items} features={features} onClose={()=>setShow3D(false)}/>}
  </div>;
 }
 export function FarmMapLayoutPreview({farmId}:{farmId:string}){
