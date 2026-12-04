@@ -299,7 +299,7 @@ export async function handlePublicConversationHistory(input: {
   if (!conversation) {
     const { data: registrationDraft } = await serviceClient.from("sarina_farm_registration_drafts")
       .select("status,draft,extracted_fields,missing_fields,confidence,updated_at")
-      .eq("owner_user_id", profile.id).maybeSingle();
+      .eq("owner_user_id", profile.id).order("updated_at", { ascending: false }).limit(1).maybeSingle();
     return json(200, { ok: true, conversation_id: null, messages: [], farm_registration: registrationDraft ?? null });
   }
   const { data: rows, error: messagesError } = await serviceClient.from("ai_messages")
