@@ -63,7 +63,7 @@ export default function FarmMapBuilder({farmId,farm,crops,fields}:{farmId:string
     const kind=mapAssetKind(row);
     return [{id:"farm-asset-"+row.id,kind,label:String(row.asset_name||"دارایی مزرعه"),x:position.x,y:position.y,size:76,rotation:0,geo:{type:"Point",coordinates},source:row.location_source||"farmer_pin",placement_status:row.is_location_confirmed?"confirmed":"proposed",source_record_table:"farm_assets",source_record_id:row.id,location_hint:typeof row.metadata?.location_hint==="string"?row.metadata.location_hint:undefined}];
    });
-   const knownFeatureIds=new Set([...loadedFeatures.filter((feature:any)=>feature.source_record_table==="farm_map_features").map((feature:any)=>feature.source_record_id)]);
+   const knownFeatureIds=new Set([...loadedFeatures.filter((feature:any)=>feature.source_record_table==="farm_map_features").map((feature:any)=>feature.source_record_id),...loadedItems.filter((item:any)=>item.source_record_table==="farm_map_features").map((item:any)=>item.source_record_id)]);
    const importedFeatureItems:Item[]=[];
    const importedFeatureLines:Feature[]=[];
    for(const row of featureResult.data||[]){
@@ -117,7 +117,7 @@ export default function FarmMapBuilder({farmId,farm,crops,fields}:{farmId:string
     const {data:inserted,error:insertError}=await db.from("farm_assets").insert(payload).select("id,metadata");
     if(insertError)throw new Error("ثبت درختان یا دارایی‌های مکانی در پرونده مزرعه انجام نشد: "+insertError.message);
     const ids=new Map((inserted||[]).map((row:any)=>[row.metadata?.layout_item_id,row.id]));
-    confirmedItems=confirmedItems.map(item=>ids.has(item.id)?{...item,source_record_table:"farm_assets",source_record_id:ids.get(item.id)}:item);
+    confirmedItems=confirmedItems.map(item=>ids.has(item.id)?{...item,source_record_table:"farm_assets" as const,source_record_id:String(ids.get(item.id))}:item);
     setItems(confirmedItems);
    }
    const newPondItems=confirmedItems.filter(item=>!item.source_record_id&&item.kind==="pond"&&item.geo?.type==="Point");
@@ -126,7 +126,7 @@ export default function FarmMapBuilder({farmId,farm,crops,fields}:{farmId:string
     const {data:inserted,error:insertError}=await db.from("farm_map_features").insert(payload).select("id,attributes");
     if(insertError)throw new Error("ثبت موقعیت استخر در لایه مکانی انجام نشد: "+insertError.message);
     const ids=new Map((inserted||[]).map((row:any)=>[row.attributes?.layout_item_id,row.id]));
-    confirmedItems=confirmedItems.map(item=>ids.has(item.id)?{...item,source_record_table:"farm_map_features",source_record_id:ids.get(item.id)}:item);
+    confirmedItems=confirmedItems.map(item=>ids.has(item.id)?{...item,source_record_table:"farm_map_features" as const,source_record_id:String(ids.get(item.id))}:item);
     setItems(confirmedItems);
    }
    const newLineFeatures=confirmedFeatures.filter(feature=>!feature.source_record_id&&feature.geo&&(feature.geo.type==="LineString"||feature.geo.type==="MultiLineString"));
@@ -135,7 +135,7 @@ export default function FarmMapBuilder({farmId,farm,crops,fields}:{farmId:string
     const {data:inserted,error:insertError}=await db.from("farm_map_features").insert(payload).select("id,attributes");
     if(insertError)throw new Error("ثبت جاده، کانال یا زه‌کش در لایه مکانی انجام نشد: "+insertError.message);
     const ids=new Map((inserted||[]).map((row:any)=>[row.attributes?.layout_feature_id,row.id]));
-    confirmedFeatures=confirmedFeatures.map(feature=>ids.has(feature.id)?{...feature,source_record_table:"farm_map_features",source_record_id:ids.get(feature.id)}:feature);
+    confirmedFeatures=confirmedFeatures.map(feature=>ids.has(feature.id)?{...feature,source_record_table:"farm_map_features" as const,source_record_id:String(ids.get(feature.id))}:feature);
     setFeatures(confirmedFeatures);
    }
    const payload={version:5,spatialReference:"EPSG:4326",imagery:{provider:"Esri World Imagery",attribution:"Esri, Maxar, Earthstar Geographics, GIS User Community",imageryDate:"not-provided-by-provider"},scene:{type:"farm-terrain-3d",terrain:"raised-farm-parcel",boundarySource:"farm_fields",renderMode:"webgl",fieldNames:fields.map(f=>f.field_name)},items:confirmedItems,features:confirmedFeatures};
