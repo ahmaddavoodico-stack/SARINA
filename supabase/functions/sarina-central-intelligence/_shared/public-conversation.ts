@@ -435,9 +435,11 @@ Use nulls and empty arrays when no new facts are stated. Omit unknown scalar key
     }
     const code = error instanceof Error ? error.message : "AI_PROVIDER_REQUEST_FAILED";
     console.error("SARINA public chat provider error", code);
+    const visionProviderFailed = isVisionRequest && code.startsWith("QWEN_VISION");
     return json(code === "GROQ_HTTP_429" ? 429 : 502, {
       ok: false,
-      code: code === "GROQ_HTTP_429" ? "AI_PROVIDER_RATE_LIMITED" : "AI_PROVIDER_UNAVAILABLE",
+      code: code === "GROQ_HTTP_429" ? "AI_PROVIDER_RATE_LIMITED"
+        : visionProviderFailed ? "VISION_PROVIDER_UNAVAILABLE" : "AI_PROVIDER_UNAVAILABLE",
     });
   }
 }
