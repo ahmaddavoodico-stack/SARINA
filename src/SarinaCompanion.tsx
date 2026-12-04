@@ -265,6 +265,8 @@ export default function SarinaCompanion({isAdmin=false,role="farmer",userId,unre
        {Array.isArray(farmRegistration.draft?.infrastructure)&&farmRegistration.draft.infrastructure.length>0&&<div>بناها و تجهیزات: <b>{farmRegistration.draft.infrastructure.map((x:any)=>String(x.name||"")).join("، ")}</b></div>}
        <div>اطلاعات دریافت‌شده: <b>{farmRegistration.extracted_fields?.length||0}</b> مورد</div>
        {(farmRegistration.missing_fields?.length??0)>0&&<div style={{color:"#6b7058"}}>موارد تکمیل‌نشده: {farmRegistration.missing_fields?.length??0} مورد؛ سارینا آن‌ها را به‌تدریج می‌پرسد.</div>}
+       {farmRegistration.status==="ready_for_review"&&<div style={{marginTop:6,fontWeight:600}}>اگر اطلاعات درست است، بنویس: «تأیید و ثبت کن».</div>}
+       {farmRegistration.status==="confirmed"&&<div style={{marginTop:6,fontWeight:600}}>پرونده اولیه ثبت شده است؛ مرز و موقعیت دقیق اجزای مزرعه در مرحله نقشه تکمیل می‌شود.</div>}
       </div>
      </section>}
      {showNotice&&<div className="sarina-prototype-note">{role==="farmer"?"پیامت در این پیش‌نمایش ثبت شد. اتصال پاسخ‌گوی هوشمند برای این نقش هنوز فعال نشده است.":"گفت‌وگوی عمومی این نقش هنوز به منبع پیام‌رسانی تأییدشده متصل نشده است؛ از نمایش یا ثبت پیام غیرواقعی خودداری می‌شود."}</div>}
