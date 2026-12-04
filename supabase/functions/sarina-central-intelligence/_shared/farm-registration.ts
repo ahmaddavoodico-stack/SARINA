@@ -148,8 +148,8 @@ export async function confirmFarmRegistration(input:{serviceClient:SupabaseClien
  const unmatched=matched.filter(x=>!x.found).map(x=>x.name);
  if(unmatched.length)return {ok:false,reason:"CROP_NOT_IN_CATALOG",unmatchedCrops:unmatched};
  const water=Array.isArray(draft.water_structures)?draft.water_structures:[];
- const irrigation=farm.irrigation_notes||farm.water_source_description
-  ?[{method:farm.irrigation_notes||null,water_source:farm.water_source_description||null}]:[];
+ const irrigation=farm.irrigation_method||farm.irrigation_notes||farm.water_source_description
+  ?[{method:farm.irrigation_method||farm.irrigation_notes||null,water_source:farm.water_source_description||null,equipment:Array.isArray(farm.irrigation_equipment)?farm.irrigation_equipment:[]}]:[];
  const payload={
   owner_user_id:ownerUserId,farm_name:farmName,total_area:areaHa,area_unit:"hectare",status:"active",
   farm_province:txt(farm.province,120),farm_district:txt(farm.district,120),
