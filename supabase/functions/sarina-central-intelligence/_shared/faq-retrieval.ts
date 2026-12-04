@@ -8,6 +8,10 @@ export type FaqCandidate = {
   answer_mode: "auto_answer" | "answer_with_caution" | "must_escalate";
   confidence: number;
   retrieval_score: number;
+  canonical_question: string;
+  answer_short: string;
+  answer_markdown: string;
+  source_references: Array<{ title: string; uri: string; publisher?: string | null; locator?: string | null; valid_until?: string | null }>;
 };
 export type FaqRetrievalResult = {
   status: "matched" | "no_match" | "unavailable";
@@ -42,7 +46,13 @@ function isCandidate(value: unknown): value is FaqCandidate {
     typeof value.confidence === "number" && Number.isFinite(value.confidence) &&
     value.confidence >= 0 && value.confidence <= 1 &&
     typeof value.retrieval_score === "number" && Number.isFinite(value.retrieval_score) &&
-    value.retrieval_score >= 0;
+    value.retrieval_score >= 0 &&
+    typeof value.canonical_question === "string" &&
+    typeof value.answer_short === "string" &&
+    typeof value.answer_markdown === "string" &&
+    Array.isArray(value.source_references) &&
+    value.source_references.every((source) => isRecord(source) &&
+      typeof source.title === "string" && typeof source.uri === "string");
 }
 
 export async function retrieveFaqCandidates(
@@ -80,4 +90,23 @@ export async function retrieveFaqCandidates(
     // block the ordinary SCI path.
     return { status: "unavailable", candidates: [] };
   }
+}
+
+
+/** Source-attributed FAQ context. Only published, in-date candidates returned by the database RPC reach this formatter. */
+export function buildFaqPromptContext(candidates: FaqCandidate[]): string {
+  return candidates.slice(0, 3).map((candidate) => {
+    const sources = candidate.source_references.slice(0, 3).map((source) =>
+      [source.title, source.publisher, source.locator, source.uri].filter(Boolean).join(" | ")
+    ).join("\\n");
+    return [
+      "Matched FAQ topic: " + candidate.topic_slug,
+      "Canonical question: " + candidate.canonical_question,
+      "Risk / answer mode / confidence / retrieval score: " +
+        [candidate.risk_level, candidate.answer_mode, candidate.confidence, candidate.retrieval_score].join(" / "),
+      "Approved short answer: " + candidate.answer_short.slice(0, 1200),
+      "Approved detailed answer: " + candidate.answer_markdown.slice(0, 3000),
+      "Sources:\\n" + (sources || "No source reference attached."),
+    ].join("\\n");
+  }).join("\\n\\n").slice(0, 5000);
 }
