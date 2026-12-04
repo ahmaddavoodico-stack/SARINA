@@ -104,7 +104,7 @@ export default function FarmMapBuilder({farmId,farm,crops,fields}:{farmId:string
    }
    for(const item of confirmedItems.filter(item=>item.source_record_table==="farm_map_features"&&item.source_record_id&&item.position_changed&&item.kind==="pond"&&item.geo?.type==="Point")){
     const width=item.width_m||5,length=item.length_m||5;
-    const {error:updateError}=await db.from("farm_map_features").update({geometry:squareAroundPoint(item.geo.coordinates,width,length),geometry_source:"farmer_drawn",is_geometry_confirmed:false,geometry_confirmed_at:null,width_m:width,length_m:length,updated_at:now}).eq("id",item.source_record_id).eq("farm_id",farmId);
+    const {error:updateError}=await db.from("farm_map_features").update({geometry:squareAroundPoint(item.geo!.coordinates,width,length),geometry_source:"farmer_drawn",is_geometry_confirmed:false,geometry_confirmed_at:null,width_m:width,length_m:length,updated_at:now}).eq("id",item.source_record_id).eq("farm_id",farmId);
     if(updateError)throw new Error("به‌روزرسانی موقعیت استخر انجام نشد: "+updateError.message);
    }
    for(const feature of confirmedFeatures.filter(feature=>feature.source_record_table==="farm_map_features"&&feature.source_record_id&&feature.placement_status==="confirmed")){
