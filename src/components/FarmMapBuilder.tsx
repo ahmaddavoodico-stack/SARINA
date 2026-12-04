@@ -89,7 +89,62 @@ export default function FarmMapBuilder({farmId,farm,crops,fields}:{farmId:string
   return()=>{active=false;};
  },[farmId,fields]);
  const insideFarm=(p:{x:number;y:number})=>{if(!fieldPolygons.length)return false;const x=p.x*10,y=p.y*6;return fieldPolygons.some(field=>{let inside=false;const pts=field.pts;for(let i=0,j=pts.length-1;i<pts.length;j=i++){const a=pts[i],b=pts[j];if(((a.y>y)!==(b.y>y))&&(x<(b.x-a.x)*(y-a.y)/(b.y-a.y)+a.x))inside=!inside;}return inside;});};
- const save=async()=>{setSaving(true);setError("");const confirmedItems=items.map(item=>({...item,placement_status:"confirmed" as const}));const confirmedFeatures=features.map(feature=>({...feature,placement_status:"confirmed" as const}));const payload={version:4,spatialReference:"EPSG:4326",imagery:{provider:"Esri World Imagery",attribution:"Esri, Maxar, Earthstar Geographics, GIS User Community",imageryDate:"not-provided-by-provider"},scene:{type:"farm-terrain-3d",terrain:"raised-farm-parcel",boundarySource:"farm_fields",renderMode:"webgl",fieldNames:fields.map(f=>f.field_name)},items:confirmedItems,features:confirmedFeatures};const r=await db.from("farm_map_layouts").upsert({farm_id:farmId,layout:payload,updated_by_auth_user_id:(await db.auth.getUser()).data?.user?.id??null},{onConflict:"farm_id"});if(r.error)setError("ذخیره نقشه انجام نشد: "+r.error.message);else{setOpen(false);announceMapEditor(false);}setSaving(false);};
+ const save=async()=>{
+  setSaving(true);setError("");
+  try{
+   const authUser=(await db.auth.getUser()).data?.user;
+   const now=new Date().toISOString();
+   let confirmedItems=items.map(item=>({...item,placement_status:"confirmed" as const}));
+   let confirmedFeatures=features.map(feature=>({...feature,placement_status:feature.placement_status||"confirmed" as const}));
+   for(const item of confirmedItems.filter(item=>item.source_record_table==="farm_assets"&&item.source_record_id&&item.geo?.type==="Point")){
+    const validSources=["farmer_pin","device_gps","surveyed","imported_verified"];
+    const locationSource=validSources.includes(String(item.source))?item.source:"farmer_pin";
+    const {error:updateError}=await db.from("farm_assets").update({location:item.geo,location_source:locationSource,is_location_confirmed:true,location_confirmed_at:now,updated_at:now}).eq("id",item.source_record_id).eq("farm_id",farmId);
+    if(updateError)throw new Error("به‌روزرسانی موقعیت یکی از دارایی‌های مزرعه انجام نشد: "+updateError.message);
+   }
+   for(const item of confirmedItems.filter(item=>item.source_record_table==="farm_map_features"&&item.source_record_id&&item.position_changed&&item.kind==="pond"&&item.geo?.type==="Point")){
+    const width=item.width_m||5,length=item.length_m||5;
+    const {error:updateError}=await db.from("farm_map_features").update({geometry:squareAroundPoint(item.geo.coordinates,width,length),geometry_source:"farmer_drawn",is_geometry_confirmed:false,geometry_confirmed_at:null,width_m:width,length_m:length,updated_at:now}).eq("id",item.source_record_id).eq("farm_id",farmId);
+    if(updateError)throw new Error("به‌روزرسانی موقعیت استخر انجام نشد: "+updateError.message);
+   }
+   for(const feature of confirmedFeatures.filter(feature=>feature.source_record_table==="farm_map_features"&&feature.source_record_id&&feature.placement_status==="confirmed")){
+    const {error:updateError}=await db.from("farm_map_features").update({is_geometry_confirmed:true,geometry_confirmed_at:now,updated_at:now}).eq("id",feature.source_record_id).eq("farm_id",farmId);
+    if(updateError)throw new Error("تأیید مسیر ثبت‌شده انجام نشد: "+updateError.message);
+   }
+   const newAssetItems=confirmedItems.filter(item=>!item.source_record_id&&item.kind!=="pond"&&item.geo?.type==="Point");
+   if(newAssetItems.length){
+    const payload=newAssetItems.map(item=>({farm_id:farmId,asset_type:item.kind==="well"?"well":item.kind==="pump"?"irrigation_pump":item.kind==="sensor"?"sensor":"other",asset_name:String(item.label||"دارایی مزرعه").slice(0,120),location:item.geo,location_source:item.source==="spacing_grid"?"imported_verified":"farmer_pin",is_location_confirmed:true,location_confirmed_at:now,status:"active",metadata:{kind:item.kind,layout_item_id:item.id,placement_method:item.source||"map_click",location_hint:item.location_hint||null},created_by_auth_user_id:authUser?.id??null}));
+    const {data:inserted,error:insertError}=await db.from("farm_assets").insert(payload).select("id,metadata");
+    if(insertError)throw new Error("ثبت درختان یا دارایی‌های مکانی در پرونده مزرعه انجام نشد: "+insertError.message);
+    const ids=new Map((inserted||[]).map((row:any)=>[row.metadata?.layout_item_id,row.id]));
+    confirmedItems=confirmedItems.map(item=>ids.has(item.id)?{...item,source_record_table:"farm_assets",source_record_id:ids.get(item.id)}:item);
+    setItems(confirmedItems);
+   }
+   const newPondItems=confirmedItems.filter(item=>!item.source_record_id&&item.kind==="pond"&&item.geo?.type==="Point");
+   if(newPondItems.length){
+    const payload=newPondItems.map(item=>{const width=item.width_m||5,length=item.length_m||5;return {farm_id:farmId,feature_type:"pond",geometry:squareAroundPoint(item.geo!.coordinates,width,length),geometry_source:"farmer_drawn",is_geometry_confirmed:false,geometry_confirmed_at:null,status:"active",width_m:width,length_m:length,attributes:{layout_item_id:item.id,name:item.label,layout_kind:"pond",footprint_estimated:true,center_point_only:true,location_hint:item.location_hint||null},created_by_auth_user_id:authUser?.id??null};});
+    const {data:inserted,error:insertError}=await db.from("farm_map_features").insert(payload).select("id,attributes");
+    if(insertError)throw new Error("ثبت موقعیت استخر در لایه مکانی انجام نشد: "+insertError.message);
+    const ids=new Map((inserted||[]).map((row:any)=>[row.attributes?.layout_item_id,row.id]));
+    confirmedItems=confirmedItems.map(item=>ids.has(item.id)?{...item,source_record_table:"farm_map_features",source_record_id:ids.get(item.id)}:item);
+    setItems(confirmedItems);
+   }
+   const newLineFeatures=confirmedFeatures.filter(feature=>!feature.source_record_id&&feature.geo&&(feature.geo.type==="LineString"||feature.geo.type==="MultiLineString"));
+   if(newLineFeatures.length){
+    const payload=newLineFeatures.map(feature=>({farm_id:farmId,feature_type:feature.kind==="drainage"?"drain":feature.kind==="irrigation"?"irrigation_pipe":feature.kind==="fence"?"fence":"farm_route",geometry:feature.geo,geometry_source:"farmer_drawn",is_geometry_confirmed:true,geometry_confirmed_at:now,status:"active",attributes:{layout_feature_id:feature.id,name:feature.label,layout_kind:feature.kind,location_hint:feature.location_hint||null},created_by_auth_user_id:authUser?.id??null}));
+    const {data:inserted,error:insertError}=await db.from("farm_map_features").insert(payload).select("id,attributes");
+    if(insertError)throw new Error("ثبت جاده، کانال یا زه‌کش در لایه مکانی انجام نشد: "+insertError.message);
+    const ids=new Map((inserted||[]).map((row:any)=>[row.attributes?.layout_feature_id,row.id]));
+    confirmedFeatures=confirmedFeatures.map(feature=>ids.has(feature.id)?{...feature,source_record_table:"farm_map_features",source_record_id:ids.get(feature.id)}:feature);
+    setFeatures(confirmedFeatures);
+   }
+   const payload={version:5,spatialReference:"EPSG:4326",imagery:{provider:"Esri World Imagery",attribution:"Esri, Maxar, Earthstar Geographics, GIS User Community",imageryDate:"not-provided-by-provider"},scene:{type:"farm-terrain-3d",terrain:"raised-farm-parcel",boundarySource:"farm_fields",renderMode:"webgl",fieldNames:fields.map(f=>f.field_name)},items:confirmedItems,features:confirmedFeatures};
+   const result=await db.from("farm_map_layouts").upsert({farm_id:farmId,layout:payload,updated_by_auth_user_id:authUser?.id??null},{onConflict:"farm_id"});
+   if(result.error)throw new Error("ذخیره چیدمان سه‌بعدی انجام نشد: "+result.error.message);
+   setItems(confirmedItems);setFeatures(confirmedFeatures);setOpen(false);announceMapEditor(false);
+  }catch(saveError){setError(saveError instanceof Error?saveError.message:"ذخیره نقشه انجام نشد.");}
+  finally{setSaving(false);}
+ };
  const geoBounds=useMemo(()=>farmGeoBounds(fields),[fields]);
  const fieldPolygons=useMemo(()=>{const entries:{id:string;ring:any[]}[]=fields.flatMap(f=>{try{const g=typeof f.boundary==="string"?JSON.parse(f.boundary):f.boundary;const polys=g?.type==="MultiPolygon"?g.coordinates:g?.type==="Polygon"?[g.coordinates]:[];return polys.map((poly:any[])=>({id:f.field_name,ring:poly[0]||[]})).filter((x:{id:string;ring:any[]})=>x.ring.length>=3);}catch{return[];}});const all=entries.flatMap(x=>x.ring);if(!all.length)return[];const xs=all.map((p:any)=>Number(p[0])),ys=all.map((p:any)=>Number(p[1])),minX=Math.min(...xs),maxX=Math.max(...xs),minY=Math.min(...ys),maxY=Math.max(...ys);return entries.map((entry,i)=>{const pts:{x:number;y:number}[]=entry.ring.map((xy:any)=>{const nx=(Number(xy[0])-minX)/Math.max(maxX-minX,1e-8),ny=(Number(xy[1])-minY)/Math.max(maxY-minY,1e-8);return {x:500+(nx-ny)*420,y:300+(nx+ny-1)*180};});const points=pts.map((p:{x:number;y:number})=>p.x+","+p.y).join(" ");const lowerPoints=pts.map((p:{x:number;y:number})=>p.x+","+(p.y+54)).join(" ");return{id:"field-"+i,label:entry.id,pts,points,lowerPoints};});},[fields]);
  return <div style={{position:"absolute",inset:0,pointerEvents:"none",zIndex:8}}>
