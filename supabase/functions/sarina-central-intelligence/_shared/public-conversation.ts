@@ -151,7 +151,7 @@ export async function handlePublicConversation(input: {
 
   const isVisionRequest = Boolean(imageDataUrl);
   const groqApiKey = Deno.env.get("GROQ_API_KEY");
-  const visionBaseUrl = Deno.env.get("SARINA_QWEN_VISION_BASE_URL")?.trim().replace(/\\/+$/, "");
+  const rawVisionBaseUrl = Deno.env.get("SARINA_QWEN_VISION_BASE_URL")?.trim() || "";\n  const visionBaseUrl = rawVisionBaseUrl.endsWith("/") ? rawVisionBaseUrl.slice(0, -1) : rawVisionBaseUrl;
   const visionApiKey = Deno.env.get("SARINA_QWEN_VISION_API_KEY")?.trim();
   const visionModel = Deno.env.get("SARINA_QWEN_VISION_MODEL")?.trim() || VISION_MODEL;
   let visionEndpoint = "";
@@ -164,7 +164,7 @@ export async function handlePublicConversation(input: {
       const parsed = new URL(visionBaseUrl);
       const localDevelopmentHost = parsed.hostname === "localhost" || parsed.hostname === "127.0.0.1";
       if ((parsed.protocol !== "https:" && !localDevelopmentHost) ||
-          !parsed.pathname.replace(/\\/+$/, "").endsWith("/v1") ||
+          !(parsed.pathname.endsWith("/") ? parsed.pathname.slice(0, -1) : parsed.pathname).endsWith("/v1") ||
           parsed.username || parsed.password || parsed.search || parsed.hash) {
         throw new Error("INVALID_VISION_ENDPOINT");
       }
