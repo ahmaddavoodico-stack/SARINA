@@ -384,9 +384,9 @@ export async function handlePublicConversationHistory(input: {
   const { data: rows, error: messagesError } = await serviceClient.from("ai_messages")
     .select("id,sender_type,message_text,created_at").eq("conversation_id", conversation.id)
     .gte("created_at", cutoff).in("sender_type", ["user", "assistant"])
-    .not("message_text", "is", null).order("created_at", { ascending: true }).limit(12);
+    .not("message_text", "is", null).order("created_at", { ascending: false }).limit(12);
   if (messagesError) return json(503, { ok: false, code: "CHAT_HISTORY_UNAVAILABLE" });
-  const messages = (rows ?? []).map((row: StoredMessage) => ({
+  const messages = (rows ?? []).reverse().map((row: StoredMessage) => ({
     id: row.id, role: row.sender_type === "user" ? "farmer" : "sarina",
     text: row.message_text ?? "", created_at: row.created_at,
   }));
