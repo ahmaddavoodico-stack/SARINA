@@ -2,7 +2,7 @@ import type { SupabaseClient, User } from "https://esm.sh/@supabase/supabase-js@
 import { buildSarinaLanguageGuide, detectSarinaMessageLanguage, type SarinaDictionaryLanguage } from "../../_shared/sarina-dictionary.ts";
 import { buildSarinaConversationPhraseGuide } from "../../_shared/sarina-conversation-phrases.ts";
 import { buildSarinaConversationBehaviorGuide } from "../../_shared/sarina-conversation-behavior.ts";
-import { extractAndSaveFarmRegistration } from "./farm-registration.ts";
+import { confirmFarmRegistration, extractAndSaveFarmRegistration } from "./farm-registration.ts";
 
 const MODEL = "openai/gpt-oss-20b";
 const MAX_MESSAGES = 8;
@@ -180,6 +180,8 @@ export async function handlePublicConversation(input: {
       throw new Error("GROQ_INVALID_RESPONSE");
     }
     let farmRegistration: Awaited<ReturnType<typeof extractAndSaveFarmRegistration>> | null = null;
+    let farmCommit: Awaited<ReturnType<typeof confirmFarmRegistration>> | null = null;
+    let finalAnswer = answer.trim();
     let totalInputTokens = usage.prompt_tokens as number;
     let totalOutputTokens = usage.completion_tokens as number;
     if (roleCodes.includes("farmer")) {
@@ -196,6 +198,25 @@ export async function handlePublicConversation(input: {
       } catch (registrationError) {
         console.error("SARINA farm registration extraction failed", registrationError instanceof Error ? registrationError.message : "UNKNOWN");
       }
+      const confirmationText = latestUserMessage.content.trim().toLowerCase();
+      const explicitConfirmation = confirmationText.length <= 80 &&
+        /^(تایید|تأیید|بله|آره|درسته|ثبت کن|ثبتش کن|ثبتش کن لطفا|تمام|تموم|موافقم)([.!؟،\\s]|$)/.test(confirmationText);
+      if (explicitConfirmation) {
+        if (farmRegistration) {
+          farmCommit = await confirmFarmRegistration({ serviceClient, ownerUserId: profile.id, conversationId });
+          if (farmCommit.ok) {
+            finalAnswer = "پرونده اولیه مزرعه با موفقیت ثبت شد. 🌱 اطلاعات پایه و محصولات در پرونده قرار گرفتند. مرز دقیق زمین و موقعیت استخرها، ساختمان‌ها و مسیرها هنوز باید با نقشه و تأیید شما تکمیل شوند؛ چیزی را به‌صورت حدسی روی نقشه ثبت نمی‌کنم.";
+          } else if (farmCommit.reason === "CROP_NOT_IN_CATALOG") {
+            finalAnswer = "پیش از ثبت نهایی باید نام این محصول را با فهرست محصولات SARINA تطبیق بدهم: " + (farmCommit.unmatchedCrops ?? []).join("، ") + ". لطفاً نام رایج یا نام دیگری از آن را بگویید.";
+          } else if (farmCommit.reason === "REGISTRATION_INCOMPLETE") {
+            finalAnswer = "هنوز چند داده پایه برای تشکیل پرونده لازم است؛ نام مزرعه، مساحت و دست‌کم یک محصول باید مشخص باشند. عجله‌ای نیست، قدم‌به‌قدم تکمیلشان می‌کنیم.";
+          } else {
+            finalAnswer = "ثبت نهایی فعلاً انجام نشد و اطلاعات گفت‌وگو در پیش‌نویس امن باقی مانده است. کمی بعد دوباره تلاش می‌کنیم.";
+          }
+        } else {
+          finalAnswer = "اطلاعات گفت‌وگو هنوز برای ثبت نهایی آماده نیست. اطلاعاتی که تا اینجا گفتید در حال جمع‌آوری است و مورد نامشخص را از شما می‌پرسم.";
+        }
+      }
     }
     const { error: settleError } = await serviceClient.rpc("sarina_settle_public_chat_budget", {
       p_request_id: requestId,
@@ -209,7 +230,7 @@ export async function handlePublicConversation(input: {
       return json(503, { ok: false, code: "AI_USAGE_SETTLEMENT_FAILED" });
     }
     const { data: savedAssistantMessage, error: saveAssistantError } = await serviceClient.from("ai_messages")
-      .insert({ conversation_id: conversationId, sender_type: "assistant", message_text: answer.trim(), status: "complete" })
+      .insert({ conversation_id: conversationId, sender_type: "assistant", message_text: finalAnswer, status: "complete" })
       .select("id").single();
     if (saveAssistantError || !savedAssistantMessage) {
       console.error("SARINA assistant message persistence failed", saveAssistantError?.code ?? "UNKNOWN");
@@ -222,14 +243,15 @@ export async function handlePublicConversation(input: {
       conversation_id: conversationId,
       user_message_id: savedUserMessage.id,
       assistant_message_id: savedAssistantMessage.id,
-      answer: answer.trim(),
+      answer: finalAnswer,
       provider: "groq",
       model: MODEL,
       role: roleCodes,
       language,
       usage: { input_tokens: totalInputTokens, output_tokens: totalOutputTokens },
+      farm_commit: farmCommit,
       farm_registration: farmRegistration ? {
-        status: typeof (farmRegistration.draft.farm as Record<string, unknown> | undefined)?.farm_name === "string" && typeof (farmRegistration.draft.farm as Record<string, unknown> | undefined)?.total_area === "number" && Array.isArray(farmRegistration.draft.crops) && (farmRegistration.draft.crops as unknown[]).length > 0 ? "ready_for_review" : "in_progress",
+        status: farmCommit?.ok ? "confirmed" : typeof (farmRegistration.draft.farm as Record<string, unknown> | undefined)?.farm_name === "string" && typeof (farmRegistration.draft.farm as Record<string, unknown> | undefined)?.total_area === "number" && Array.isArray(farmRegistration.draft.crops) && (farmRegistration.draft.crops as unknown[]).length > 0 ? "ready_for_review" : "in_progress",
         draft: farmRegistration.draft,
         extracted_fields: farmRegistration.extractedFields,
         missing_fields: farmRegistration.missingFields,
