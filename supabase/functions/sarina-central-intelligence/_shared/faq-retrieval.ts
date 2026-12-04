@@ -98,7 +98,7 @@ export function buildFaqPromptContext(candidates: FaqCandidate[]): string {
   return candidates.slice(0, 3).map((candidate) => {
     const sources = candidate.source_references.slice(0, 3).map((source) =>
       [source.title, source.publisher, source.locator, source.uri].filter(Boolean).join(" | ")
-    ).join("\\n");
+    ).join("\n");
     return [
       "Matched FAQ topic: " + candidate.topic_slug,
       "Canonical question: " + candidate.canonical_question,
@@ -107,6 +107,6 @@ export function buildFaqPromptContext(candidates: FaqCandidate[]): string {
       "Approved short answer: " + candidate.answer_short.slice(0, 1200),
       "Approved detailed answer: " + candidate.answer_markdown.slice(0, 3000),
       "Sources:\\n" + (sources || "No source reference attached."),
-    ].join("\\n");
+    ].join("\n");
   }).join("\\n\\n").slice(0, 5000);
 }
