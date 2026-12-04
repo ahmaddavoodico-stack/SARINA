@@ -231,7 +231,7 @@ Use nulls and empty arrays when no new facts are stated. Keep the answer concise
       }
       const confirmationText = latestUserMessage.content.trim().toLowerCase();
       const explicitConfirmation = confirmationText.length <= 80 &&
-        /^(تایید و ثبت کن|تأیید و ثبت کن|ثبت نهایی کن|پرونده را ثبت کن|ثبتش کن)([.!؟،\\s]|$)/.test(confirmationText);
+        /^(تایید و ثبت کن|تأیید و ثبت کن|ثبت نهایی کن|پرونده را ثبت کن|ثبتش کن)([.!؟،\s]|$)/.test(confirmationText);
       if (explicitConfirmation) {
         farmCommit = await confirmFarmRegistration({ serviceClient, ownerUserId: profile.id, conversationId });
         if (farmCommit.ok) {
