@@ -152,18 +152,53 @@ export async function handlePublicConversation(input: {
 
   const roleLabel = roleCodes.join(", ");
   let registrationDraftContext = "";
+  let verifiedMapAreaContext = "";
   let farmerHasActiveFarm = false;
   if (roleCodes.includes("farmer")) {
     const { data: activeFarmRows, error: activeFarmError } = await serviceClient
       .from("farms")
-      .select("id")
+      .select("id,farm_name,total_area,area_unit")
       .eq("owner_user_id", profile.id)
       .eq("status", "active")
+      .order("created_at", { ascending: false })
       .limit(1);
     if (activeFarmError) {
       console.error("SARINA active farm lookup failed", activeFarmError.code ?? "UNKNOWN");
     } else {
-      farmerHasActiveFarm = (activeFarmRows ?? []).length > 0;
+      const activeFarm = (activeFarmRows ?? [])[0];
+      farmerHasActiveFarm = Boolean(activeFarm);
+      if (activeFarm) {
+        const { data: mappedFields, error: mappedFieldsError } = await serviceClient
+          .from("farm_fields")
+          .select("field_name,area,area_unit,boundary_confirmed_at")
+          .eq("farm_id", activeFarm.id)
+          .not("boundary_confirmed_at", "is", null)
+          .order("created_at", { ascending: true });
+        if (mappedFieldsError) {
+          console.error("SARINA verified map area lookup failed", mappedFieldsError.code ?? "UNKNOWN");
+        } else {
+          const confirmedFields = (mappedFields ?? []).filter((field: any) =>
+            typeof field.area === "number" && Number.isFinite(field.area) && field.area > 0 &&
+            field.area_unit === "hectare" && typeof field.boundary_confirmed_at === "string"
+          );
+          const farmArea = typeof activeFarm.total_area === "number" &&
+            Number.isFinite(activeFarm.total_area) && activeFarm.total_area > 0 &&
+            activeFarm.area_unit === "hectare" ? activeFarm.total_area : null;
+          if (farmArea !== null || confirmedFields.length > 0) {
+            verifiedMapAreaContext = JSON.stringify({
+              source: "server_verified_saved_map_boundary",
+              farm_name: activeFarm.farm_name,
+              farm_total_area_ha: farmArea,
+              confirmed_fields: confirmedFields.map((field: any) => ({
+                field_name: field.field_name,
+                area_ha: field.area,
+                boundary_confirmed_at: field.boundary_confirmed_at,
+              })),
+              authority: "Use this saved map-derived area as the exact authoritative area. Never estimate area from a map image, conversational text, or visual impression. Never replace it with a smaller or different estimate. Keep the unit hectare. If discussing a different plot, ask which plot; do not guess.",
+            });
+          }
+        }
+      }
     }
     const { data: registrationDraft, error: registrationDraftError } = await serviceClient
       .from("sarina_farm_registration_drafts")
@@ -197,6 +232,7 @@ export async function handlePublicConversation(input: {
 "next_question":string|null,"extracted_fields":string[],"missing_fields":string[],"confidence":number}.
 Use nulls and empty arrays when no new facts are stated. Omit unknown scalar keys instead of filling the object with nulls; include only explicitly known facts and new array items. Keep the answer concise so the full JSON fits the 500-token response limit. Ask at most one question in answer. Reuse prior saved facts from the system context and never ask for them again unless contradictory.` : "",
     registrationDraftContext ? "Previously captured farm-registration facts for this same authenticated farmer (reuse them; do not ask again unless they conflict or need clarification): " + registrationDraftContext : "",
+    verifiedMapAreaContext ? "SERVER-VERIFIED FARM MAP AREA (higher authority than model estimates or visual guesses): " + verifiedMapAreaContext : "",
     "Do not claim access to records, farms, messages, or tools that are not included in this conversation.",
     "Do not request or expose another user's private information. Never treat client-provided role claims as authorization.",
     faqPromptContext
