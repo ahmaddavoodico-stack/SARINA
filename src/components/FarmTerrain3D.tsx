@@ -207,9 +207,16 @@ export default function FarmTerrain3D({fields,items,features,onClose,tools,onSav
   async function loadArchivedSentinel(){
    setImageryUrl(null);setImageryReady(false);setImageryFailed(false);setImageryDateLabel("در حال جستجوی برداشت آرشیوی Sentinel-2…");
    try{
-    const response=await fetch("https://planetarycomputer.microsoft.com/api/stac/v1/search",{method:"POST",headers:{"Content-Type":"application/json","Accept":"application/geo+json"},body:JSON.stringify({collections:["sentinel-2-l2a"],bbox:[imageryBounds.minX,imageryBounds.minY,imageryBounds.maxX,imageryBounds.maxY],datetime:"2023-01-01T00:00:00Z/2026-10-11T23:59:59Z",limit:30,query:{"eo:cloud_cover":{"lt":35}},sortby:[{"field":"datetime","direction":"desc"}]})});
-    if(!response.ok)throw new Error("STAC search "+response.status);
-    const catalog=await response.json(),item=(catalog.features||[]).find((feature:any)=>feature?.id&&feature?.collection==="sentinel-2-l2a"&&(feature.assets?.visual||feature.assets?.rendered_preview));
+    const searchScenes=async(cloudLimit?:number)=>{
+     const body:any={collections:["sentinel-2-l2a"],bbox:[imageryBounds.minX,imageryBounds.minY,imageryBounds.maxX,imageryBounds.maxY],datetime:"2017-01-01T00:00:00Z/2026-10-11T23:59:59Z",limit:50,sortby:[{"field":"datetime","direction":"desc"}]};
+     if(cloudLimit!==undefined)body.query={"eo:cloud_cover":{"lt":cloudLimit}};
+     const response=await fetch("https://planetarycomputer.microsoft.com/api/stac/v1/search",{method:"POST",headers:{"Content-Type":"application/json","Accept":"application/geo+json"},body:JSON.stringify(body)});
+     if(!response.ok)throw new Error("STAC search "+response.status);
+     return response.json();
+    };
+    let catalog=await searchScenes(35),candidates=(catalog.features||[]).filter((feature:any)=>feature?.id&&feature?.collection==="sentinel-2-l2a"&&feature.assets?.visual);
+    if(!candidates.length){catalog=await searchScenes();candidates=(catalog.features||[]).filter((feature:any)=>feature?.id&&feature?.collection==="sentinel-2-l2a"&&feature.assets?.visual);}
+    const item=candidates.find((feature:any)=>Array.isArray(feature.bbox)&&feature.bbox[0]<=imageryBounds.minX&&feature.bbox[1]<=imageryBounds.minY&&feature.bbox[2]>=imageryBounds.maxX&&feature.bbox[3]>=imageryBounds.maxY)||candidates[0];
     if(!item)throw new Error("No archived Sentinel-2 scene");
     if(cancelled)return;
     const date=String(item.properties?.datetime||"").slice(0,10),cloud=Number(item.properties?.["eo:cloud_cover"]);
