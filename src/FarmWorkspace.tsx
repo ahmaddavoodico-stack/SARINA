@@ -45,7 +45,7 @@ export default function FarmWorkspace({session}:{session:Session}){
   try{
    const {data:profile}=await supabase.from("users").select("id").eq("auth_user_id",session.user.id).maybeSingle();
    if(profile){
-    const {data:linkedDraft}=await supabase.from("sarina_farm_registration_drafts").select("farm_id,status").eq("owner_user_id",profile.id).not("farm_id","is",null).in("status",["ready_for_review","confirmed"]).order("updated_at",{ascending:false}).limit(1).maybeSingle();
+    const {data:linkedDraft}=await (supabase as any).from("sarina_farm_registration_drafts").select("farm_id,status").eq("owner_user_id",profile.id).not("farm_id","is",null).in("status",["ready_for_review","confirmed"]).order("updated_at",{ascending:false}).limit(1).maybeSingle();
     if(linkedDraft?.farm_id){
      const {data:existingAssessment}=await supabase.from("farm_environmental_assessments").select("id").eq("farm_id",linkedDraft.farm_id).limit(1);
      if(!existingAssessment?.length)setAutoAssessFarmId(linkedDraft.farm_id);
