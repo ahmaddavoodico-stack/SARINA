@@ -196,7 +196,7 @@ export default function FarmTerrain3D({fields,items,features,onClose,tools,onSav
  const customSatelliteAttribution=(import.meta.env.VITE_SARINA_SATELLITE_ATTRIBUTION as string|undefined)||"منبع تصویری تنظیم‌شده برای SARINA";
  useEffect(()=>{
   let cancelled=false;
-  const bounds=imageryBounds;
+  const bounds=imageryBounds!;
   if(!bounds){setImageryUrl(null);setImageryDateLabel("برای دریافت تصویر، مرز مکانی مزرعه لازم است.");return;}
   const width=1024,aspect=(bounds.maxX-bounds.minX)/Math.max(bounds.maxY-bounds.minY,1e-8),height=Math.max(256,Math.min(2048,Math.round(width/Math.max(.25,aspect))));
   const fallbackUrl="https://gibs.earthdata.nasa.gov/wms/epsg4326/best/wms.cgi?SERVICE=WMS&REQUEST=GetMap&VERSION=1.3.0&LAYERS=HLS_S30_Nadir_BRDF_Adjusted_Reflectance&STYLES=&CRS=EPSG:4326&BBOX="+[bounds.minY,bounds.minX,bounds.maxY,bounds.maxX].join(",")+"&WIDTH="+width+"&HEIGHT="+height+"&FORMAT=image/jpeg&TIME=2026-10-11";
