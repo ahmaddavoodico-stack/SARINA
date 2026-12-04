@@ -120,7 +120,7 @@ export async function extractAndSaveFarmRegistration(input:{
 export async function confirmFarmRegistration(input:{serviceClient:SupabaseClient;ownerUserId:string;conversationId:string}):Promise<{ok:boolean;farmId?:string;reason?:string;unmatchedCrops?:string[]}>{
  const {serviceClient,ownerUserId,conversationId}=input;
  const {data:row,error}=await serviceClient.from("sarina_farm_registration_drafts")
-  .select("id,status,draft,farm_id").eq("owner_user_id",ownerUserId).maybeSingle();
+  .select("id,status,draft,farm_id").eq("owner_user_id",ownerUserId).eq("conversation_id",conversationId).order("updated_at",{ascending:false}).limit(1).maybeSingle();
  if(error||!row)return {ok:false,reason:"DRAFT_NOT_FOUND"};
  if(row.status==="confirmed"&&row.farm_id)return {ok:true,farmId:row.farm_id};
  const draft=obj(row.draft)?row.draft:{},farm=obj(draft.farm)?draft.farm:{};
