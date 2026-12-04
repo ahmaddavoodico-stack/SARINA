@@ -110,7 +110,7 @@ export default function FarmMapBuilder({farmId,farm,crops,fields}:{farmId:string
    </div>
    <div style={{fontSize:10,textAlign:"center",padding:"4px 8px",background:"#fff",color:"#718176"}}>جاده، آب و زه‌کش را بکش و امتداد بده · قطعات کشت را با انگشت محدوده‌بندی کن</div>
   </div>}
-  {open&&<FarmTerrain3D fields={fields} onClose={()=>setOpen(false)}/>}
+  {open&&<FarmTerrain3D fields={fields} items={items} features={features} onClose={()=>setOpen(false)}/>}
  </div>;
 }
 export function FarmMapLayoutPreview({farmId}:{farmId:string}){
