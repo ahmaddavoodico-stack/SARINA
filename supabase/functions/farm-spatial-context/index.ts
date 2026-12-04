@@ -299,10 +299,8 @@ Deno.serve(async (req: Request) => {
     });
   }
 
-  const { data: field, error: fieldError } = await client.from("farm_fields")
-    .select("id,boundary,area,area_unit,boundary_capture_method,boundary_confirmed_at")
-    .eq("farm_id", farmId).not("boundary", "is", null)
-    .order("created_at", { ascending: true }).limit(1).maybeSingle();
+  const { data: fieldData, error: fieldError } = await client.rpc("get_farm_field_boundary_geojson", { p_farm_id: farmId });
+  const field = isRecord(fieldData) ? fieldData : null;
   if (fieldError) {
     return reply(200, {
       ok: true, farm_id: farmId,
