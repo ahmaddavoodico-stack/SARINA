@@ -118,8 +118,9 @@ export async function confirmFarmRegistration(input:{serviceClient:SupabaseClien
  const farmName=txt(farm.farm_name,160),area=num(farm.total_area,0.0001,10_000_000);
  if(!farmName||area===null||crops.length===0)return {ok:false,reason:"REGISTRATION_INCOMPLETE"};
  const unit=txt(farm.area_unit,30)||"hectare";
- const areaHa=unit==="square_meter"||unit==="m2"?area/10000:unit==="acre"?area*0.4046856422:area;
- if(!Number.isFinite(areaHa)||areaHa<=0)return {ok:false,reason:"INVALID_AREA"};
+ const unitKey=normalize(unit);
+ const areaHa=["square_meter","m2","متر مربع","مترمربع"].includes(unitKey)?area/10000:["acre","acres","ایکر"].includes(unitKey)?area*0.4046856422:["hectare","hectares","ha","هکتار"].includes(unitKey)?area:null;
+ if(areaHa===null||!Number.isFinite(areaHa)||areaHa<=0)return {ok:false,reason:"INVALID_AREA_UNIT"};
  const {data:catalog,error:catalogError}=await serviceClient.from("crop_catalog")
   .select("id,common_name,local_names").eq("is_active",true).limit(1000);
  if(catalogError)return {ok:false,reason:"CROP_CATALOG_UNAVAILABLE"};
