@@ -60,7 +60,7 @@ function addCone(tri:(a:P3,b:P3,c:P3,color:[number,number,number])=>void,x:numbe
  const top:P3=[x,y1,z];for(let i=0;i<segments;i++){const a=i*Math.PI*2/segments,b=(i+1)*Math.PI*2/segments,p:P3=[x+Math.cos(a)*r,y0,z+Math.sin(a)*r],q:P3=[x+Math.cos(b)*r,y0,z+Math.sin(b)*r];tri(p,q,top,color);tri([x,y0,z],q,p,[color[0]*.7,color[1]*.7,color[2]*.7]);}
 }
 function addAsset(tri:(a:P3,b:P3,c:P3,color:[number,number,number])=>void,item:AssetPlacement){
- const {x,z,kind,rotation}=item,s=Math.max(.075,Math.min(.34,item.size)),y=.1205;
+ const {x,z,kind,rotation}=item,s=Math.max(.075,Math.min(.34,item.size)),y=.128;
  // Every symbol sits on a 0.5 mm ground-hugging plinth; the object itself rises naturally above it.
  addCylinder(tri,x,z,s*.47,.12,y,20,[.39,.30,.20],[.48,.37,.24]);
  if(kind==="tree"||kind==="crop"){
@@ -142,7 +142,7 @@ function makeMesh(rings:P2[][],assets:AssetPlacement[],lines:{kind:string;points
  });
  assets.forEach(item=>addAsset(tri,item));
  // Roads, irrigation and drainage remain thin, ground-level ribbons rather than raised objects.
- lines.forEach(line=>{const width=line.kind==="road"?.028:line.kind==="dirt_road"?.024:.006;for(let i=0;i<line.points.length-1;i++){const a=line.points[i],b=line.points[i+1],dx=b.x-a.x,dz=b.z-a.z,len=Math.hypot(dx,dz)||1,nx=-dz/len*width,nz=dx/len*width,y=.12025;const p0:P3=[a.x+nx,y,a.z+nz],p1:P3=[a.x-nx,y,a.z-nz],p2:P3=[b.x-nx,y,b.z-nz],p3:P3=[b.x+nx,y,b.z+nz];const color:[number,number,number]=line.kind==="irrigation"?[.18,.48,.70]:line.kind==="drainage"?[.35,.39,.37]:line.kind==="dirt_road"?[.55,.37,.22]:[.43,.39,.32];tri(p0,p1,p2,color);tri(p0,p2,p3,color);}});
+ lines.forEach(line=>{const width=line.kind==="road"?.028:line.kind==="dirt_road"?.024:.006;for(let i=0;i<line.points.length-1;i++){const a=line.points[i],b=line.points[i+1],dx=b.x-a.x,dz=b.z-a.z,len=Math.hypot(dx,dz)||1,nx=-dz/len*width,nz=dx/len*width,y=.12002;const p0:P3=[a.x+nx,y,a.z+nz],p1:P3=[a.x-nx,y,a.z-nz],p2:P3=[b.x-nx,y,b.z-nz],p3:P3=[b.x+nx,y,b.z+nz];const color:[number,number,number]=line.kind==="irrigation"?[.18,.48,.70]:line.kind==="drainage"?[.35,.39,.37]:line.kind==="dirt_road"?[.55,.37,.22]:[.43,.39,.32];tri(p0,p1,p2,color);tri(p0,p2,p3,color);}});
  return {positions:new Float32Array(positions),colors:new Float32Array(colors)};
 }
 const vs=`attribute vec3 aPosition;attribute vec3 aColor;uniform mat4 uMVP;varying vec3 vColor;varying float vLight;void main(){gl_Position=uMVP*vec4(aPosition,1.0);vColor=aColor;vLight=0.92;}`;
