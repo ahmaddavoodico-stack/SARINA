@@ -155,7 +155,7 @@ function viewMatrix(yaw:number,pitch:number,dist:number){
  const fx=-ex/dist,fy=-ey/dist,fz=-ez/dist,rx=fz,rz=-fx,rl=Math.hypot(rx,rz)||1,ux=fy*rz/rl,uy=(fz*rx-fx*rz)/rl,uz=-fy*rx/rl;
  return new Float32Array([rx,ux,-fx,0,0,uy,-fy,0,rz,uz,-fz,0,-(rx*ex+rz*ez),-(ux*ex+uy*ey+uz*ez),(fx*ex+fy*ey+fz*ez),1]);
 }
-export default function FarmTerrain3D({fields,items,features,onClose,tools,onSave,onAddItem,saving}:{fields:FieldLike[];items:FarmItem[];features:FarmFeature[];onClose:()=>void;tools:{kind:string;label:string;emoji:string}[];onSave:()=>void;onAddItem:(tool:{kind:string;label:string;emoji:string},x:number,y:number)=>void;saving:boolean;error:string}){
+export default function FarmTerrain3D({fields,items,features,onClose,tools,onSave,onAddItem,saving,error}:{fields:FieldLike[];items:FarmItem[];features:FarmFeature[];onClose:()=>void;tools:{kind:string;label:string;emoji:string}[];onSave:()=>void;onAddItem:(tool:{kind:string;label:string;emoji:string},x:number,y:number)=>void;saving:boolean;error:string}){
  const canvas=useRef<HTMLCanvasElement>(null),compass=useRef<HTMLDivElement>(null),addItemRef=useRef(onAddItem),[renderError,setRenderError]=useState(""),[activeTool,setActiveTool]=useState<{kind:string;label:string;emoji:string}|null>(null),[toolGroup,setToolGroup]=useState("plants");
  useEffect(()=>{addItemRef.current=onAddItem;},[onAddItem]);
  const rings=useMemo(()=>parseRings(fields),[fields]),assets=useMemo(()=>itemPlacements(fields,items,features),[fields,items,features]),lines=useMemo(()=>featureLines(fields,features),[fields,features]),mesh=useMemo(()=>makeMesh(rings,assets,lines),[rings,assets,lines]);
