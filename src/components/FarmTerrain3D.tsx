@@ -101,7 +101,7 @@ function addAsset(tri:(a:P3,b:P3,c:P3,color:[number,number,number])=>void,item:A
   addCylinder(tri,x,z,s*.2,y+s*.35,y+s*.68,12,[.30,.48,.55],[.55,.70,.72]);
  }
 }
-function itemPlacements(fields:FieldLike[],items:FarmItem[]):AssetPlacement[]{
+function itemPlacements(fields:FieldLike[],items:FarmItem[],features:FarmFeature[]):AssetPlacement[]{
  const coords:any[]=[];
  for(const f of fields){try{const g=typeof f.boundary==="string"?JSON.parse(f.boundary):f.boundary;const polys=g?.type==="MultiPolygon"?g.coordinates:g?.type==="Polygon"?[g.coordinates]:[];for(const p of polys){for(const xy of (p?.[0]||[])){coords.push([Number(xy[0]),Number(xy[1])]);}}}catch{}}
  if(!coords.length)return [];
