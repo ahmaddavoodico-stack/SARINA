@@ -110,7 +110,7 @@ Deno.serve(async (req: Request) => {
     const request = body as Record<string, unknown>;
     const conversationId = typeof request.conversation_id === "string" ? request.conversation_id : undefined;
     const imageDataUrl = typeof request.image_data_url === "string" ? request.image_data_url : undefined;
-    if (request.image_data_url !== undefined && (!imageDataUrl || imageDataUrl.length > 1_800_000 || !/^data:image\\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/.test(imageDataUrl))) {
+    if (request.image_data_url !== undefined && (!imageDataUrl || imageDataUrl.length > 1_800_000 || !/^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/.test(imageDataUrl))) {
       return reply(422, { ok: false, code: "INVALID_IMAGE_ATTACHMENT" });
     }
     if (conversationId && !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(conversationId)) {
