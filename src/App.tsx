@@ -1,7 +1,7 @@
 import {useEffect,useMemo,useRef,useState} from "react";
 import type {FormEvent} from "react";
 import type {Session} from "@supabase/supabase-js";
-import {Activity,Award,ArrowLeft,ArrowRight,Bell,BookOpen,Building2,CreditCard,CalendarDays,CheckCircle2,ChevronLeft,ClipboardList,Home,Landmark,LogOut,Menu,MessageCircle,Search,ShieldCheck,ShoppingBag,Sprout,Store,Tractor,TrendingUp,UserRound,Users} from "lucide-react";
+import {Activity,Award,KeyRound,ArrowLeft,ArrowRight,Bell,BookOpen,Building2,CreditCard,CalendarDays,CheckCircle2,ChevronLeft,ClipboardList,Home,Landmark,LogOut,Menu,MessageCircle,Search,ShieldCheck,ShoppingBag,Sprout,Store,Tractor,TrendingUp,UserRound,Users} from "lucide-react";
 import {isSupabaseConfigured,supabase} from "./lib/supabase";
 import {localeForLanguageKey,languageKeyFromLocale,directionForLocale} from "./lib/language";
 import OrganizationPortal from "./OrganizationPortal";
