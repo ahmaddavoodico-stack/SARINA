@@ -73,33 +73,31 @@ function sanitize(v:unknown):Obj{
 }
 
 export async function extractAndSaveFarmRegistration(input:{
- serviceClient:SupabaseClient; ownerUserId:string; conversationId:string;
- messages:Array<{role:"user"|"assistant";content:string}>; apiKey:string;
-}):Promise<Result>{
- const {serviceClient,ownerUserId,conversationId,messages,apiKey}=input;
+ serviceClient:SupabaseClient; ownerUserId:string; conversationId:string; extraction:unknown;
+}):Promise<Result|null>{
+ const {serviceClient,ownerUserId,conversationId,extraction}=input;
+ const patch=sanitize(extraction);
+ const farmPatch=obj(patch.farm)?patch.farm:{};
+ const hasFacts=Object.keys(farmPatch).length>0||
+  (Array.isArray(patch.crops)&&(patch.crops as unknown[]).length>0)||
+  (Array.isArray(patch.water_structures)&&(patch.water_structures as unknown[]).length>0)||
+  (Array.isArray(patch.infrastructure)&&(patch.infrastructure as unknown[]).length>0)||
+  (Array.isArray(patch.map_features)&&(patch.map_features as unknown[]).length>0)||
+  (Array.isArray(patch.productivity)&&(patch.productivity as unknown[]).length>0)||
+  (obj(patch.boundary)&&Object.keys(patch.boundary).some(k=>k!=="coordinates_provided"||(patch.boundary as Obj)[k]===true));
+ if(!hasFacts)return null;
  const {data:existing,error}=await serviceClient.from("sarina_farm_registration_drafts")
-  .select("id,draft,extracted_fields,status").eq("owner_user_id",ownerUserId).in("status",["in_progress","ready_for_review"]).order("updated_at",{ascending:false}).limit(1).maybeSingle();
+  .select("id,draft,extracted_fields,status").eq("owner_user_id",ownerUserId)
+  .in("status",["in_progress","ready_for_review"]).order("updated_at",{ascending:false}).limit(1).maybeSingle();
  if(error)throw new Error("FARM_REGISTRATION_DRAFT_LOOKUP_FAILED");
- const response=await fetch("https://api.groq.com/openai/v1/chat/completions",{
-  method:"POST",headers:{Authorization:"Bearer "+apiKey,"Content-Type":"application/json"},
-  signal:AbortSignal.timeout(30000),
-  body:JSON.stringify({model:"openai/gpt-oss-20b",messages:[
-   {role:"system",content:SYSTEM},
-   {role:"user",content:JSON.stringify({current_draft:existing?.draft??{},recent_conversation:messages.slice(-8),task:"Extract new or corrected farmer-reported facts. Return only schema JSON."})}
-  ],temperature:0,max_tokens:1400,response_format:{type:"json_object"}})
- });
- if(!response.ok)throw new Error("FARM_REGISTRATION_EXTRACTION_UNAVAILABLE");
- const payload=await response.json(),raw=payload?.choices?.[0]?.message?.content,usage=payload?.usage;
- if(typeof raw!=="string"||!Number.isInteger(usage?.prompt_tokens)||!Number.isInteger(usage?.completion_tokens))throw new Error("FARM_REGISTRATION_EXTRACTION_INVALID");
- let parsed:unknown;try{parsed=JSON.parse(raw);}catch{throw new Error("FARM_REGISTRATION_EXTRACTION_INVALID");}
- const patch=sanitize(parsed),old=obj(existing?.draft)?existing.draft:{};
+ const old=obj(existing?.draft)?existing.draft:{};
  const draft:Obj={
   ...merge(old,{farm:patch.farm,boundary:patch.boundary}),
   crops:mergeArray(old.crops,patch.crops,"crop_name"),
   water_structures:mergeArray(old.water_structures,patch.water_structures,"name"),
   infrastructure:mergeArray(old.infrastructure,patch.infrastructure,"name"),
   map_features:mergeArray(old.map_features,patch.map_features,"feature_type"),
-  productivity:Array.isArray(old.productivity)?[...(old.productivity as unknown[]),...(patch.productivity as unknown[])].slice(-50):patch.productivity,
+  productivity:Array.isArray(old.productivity)?[...(old.productivity as unknown[]),...(patch.productivity as unknown[])].filter((item,index,all)=>all.findIndex(other=>obj(other)&&obj(item)&&other.metric_code===item.metric_code&&other.value===item.value&&other.unit_code===item.unit_code&&other.period===item.period)===index).slice(-50):patch.productivity,
   schema_version:1,updated_from_conversation:true
  };
  const extractedFields=[...new Set([...(Array.isArray(existing?.extracted_fields)?existing.extracted_fields:[]),...(patch.extracted_fields as string[])])].slice(0,100);
@@ -116,7 +114,7 @@ export async function extractAndSaveFarmRegistration(input:{
   ? await serviceClient.from("sarina_farm_registration_drafts").update(savePayload).eq("id",existing.id)
   : await serviceClient.from("sarina_farm_registration_drafts").insert(savePayload);
  if(saveResult.error)throw new Error("FARM_REGISTRATION_DRAFT_SAVE_FAILED");
- return {draft,extractedFields,missingFields,confidence,nextQuestion:typeof patch.next_question === "string" ? patch.next_question : null,usage:{prompt_tokens:usage.prompt_tokens,completion_tokens:usage.completion_tokens}};
+ return {draft,extractedFields,missingFields,confidence,nextQuestion:typeof patch.next_question==="string"?patch.next_question:null,usage:{prompt_tokens:0,completion_tokens:0}};
 }
 
 export async function confirmFarmRegistration(input:{serviceClient:SupabaseClient;ownerUserId:string;conversationId:string}):Promise<{ok:boolean;farmId?:string;reason?:string;unmatchedCrops?:string[]}>{
