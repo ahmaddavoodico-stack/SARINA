@@ -112,6 +112,30 @@ export default function SarinaCompanion({isAdmin=false,role="farmer",userId,unre
  const pendingVoiceIdRef=useRef<number|null>(null);
 
  function commitMessages(next:ChatMessage[]){messagesRef.current=next;setMessages(next);}
+ async function refreshConversationMessages(){
+  if(!supabase||!conversationId)return;
+  try{
+   const{data,error}=await supabase.functions.invoke("sarina-central-intelligence",{body:{mode:"conversation_history"}});
+   if(error||!data?.ok||!Array.isArray(data.messages))return;
+   const existing=messagesRef.current;
+   const existingById=new Map(existing.map(message=>[String(message.id),message]));
+   const remoteMessages:ChatMessage[]=data.messages.map((item:any)=>{
+    const previous=existingById.get(String(item.id));
+    return {id:String(item.id),role:item.role==="farmer"?"farmer":"sarina",text:typeof item.text==="string"?item.text:"",created_at:item.created_at,audioUrl:previous?.audioUrl,internalText:previous?.internalText};
+   });
+   const mergedById=new Map<string,ChatMessage>();
+   for(const message of existing)mergedById.set(String(message.id),message);
+   for(const message of remoteMessages)mergedById.set(String(message.id),{...mergedById.get(String(message.id)),...message});
+   const merged=Array.from(mergedById.values()).sort((a,b)=>{
+    const aTime=Date.parse(a.created_at||"")||Number(a.id)||0;
+    const bTime=Date.parse(b.created_at||"")||Number(b.id)||0;
+    return aTime-bTime;
+   }).slice(-12);
+   commitMessages(merged);
+   if(typeof data.conversation_id==="string"&&data.conversation_id!==conversationId)setConversationId(data.conversation_id);
+   if(role==="farmer"&&data.farm_registration&&typeof data.farm_registration==="object")setFarmRegistration(data.farm_registration);
+  }catch{/* Live synchronization retries automatically; the current conversation remains usable. */}
+ }
  async function refreshMarketMessages(markAsRead=false){
   if(!supabase||!userId)return;
   try{
@@ -168,6 +192,15 @@ export default function SarinaCompanion({isAdmin=false,role="farmer",userId,unre
   const timer=window.setInterval(()=>void refreshMarketMessages(false),30000);
   return()=>window.clearInterval(timer);
  },[historyLoaded,open,userId]);
+ useEffect(()=>{
+  if(!historyLoaded||!open||conversationMode!=="sarina"||!conversationId||!supabase)return;
+  void refreshConversationMessages();
+  const timer=window.setInterval(()=>void refreshConversationMessages(),8000);
+  const channel=(supabase as any).channel("sarina-ai-chat-"+conversationId)
+   .on("postgres_changes",{event:"INSERT",schema:"public",table:"ai_messages",filter:"conversation_id=eq."+conversationId},()=>{void refreshConversationMessages();})
+   .subscribe();
+  return()=>{window.clearInterval(timer);void (supabase as any).removeChannel(channel);};
+ },[historyLoaded,open,conversationMode,conversationId,userId]);
  function markGuideRead(id:string){setGuideReadIds(current=>{const next=current.includes(id)?current:[...current,id];try{localStorage.setItem("sarina-guide-read-v1:"+(userId||"anonymous"),JSON.stringify(next));}catch{/* Current session state remains available. */}return next;});}
  function markChatRead(ids:string[]){setReadMessageIds(current=>{const next=Array.from(new Set([...current,...ids]));try{localStorage.setItem("sarina-chat-read-v1:"+(userId||"anonymous"),JSON.stringify(next.slice(-200)));}catch{/* Current session state remains available. */}return next;});}
  useEffect(()=>{if(!open||conversationMode!=="sarina")return;const incoming=messages.filter(message=>message.role==="sarina").map(message=>String(message.id)).filter(id=>!readMessageIds.includes(id));if(incoming.length)markChatRead(incoming);},[open,conversationMode,messages]);
@@ -200,7 +233,7 @@ export default function SarinaCompanion({isAdmin=false,role="farmer",userId,unre
    const normalizedMessages=latestUserMessage&&typeof data.user_message_id==="string"
     ?messagesRef.current.map(message=>message.id===latestUserMessage.id?{...message,id:data.user_message_id}:message)
     :messagesRef.current;
-   commitMessages([...normalizedMessages,{id:typeof data.assistant_message_id==="string"?data.assistant_message_id:Date.now()+1,role:"sarina" as const,text:data.answer}].slice(-12));
+   commitMessages([...normalizedMessages,{id:typeof data.assistant_message_id==="string"?data.assistant_message_id:Date.now()+1,role:"sarina" as const,text:data.answer,created_at:new Date().toISOString()}].slice(-12));
    setStatus("پاسخ سارینا · گفت‌وگوی امن و ثبت مصرف");
   }catch(error){
    const code=error instanceof Error?error.message:"SARINA_CHAT_REQUEST_FAILED";
@@ -211,7 +244,7 @@ export default function SarinaCompanion({isAdmin=false,role="farmer",userId,unre
  async function sendText(text:string){
   const normalized=text.trim();
   if(!normalized||busy||!historyLoaded)return;
-  const next=[...messagesRef.current,{id:Date.now(),role:"farmer" as const,text:normalized}].slice(-12);
+  const next=[...messagesRef.current,{id:Date.now(),role:"farmer" as const,text:normalized,created_at:new Date().toISOString()}].slice(-12);
   commitMessages(next);setDraft("");
   await requestSarinaReply(next);
  }
@@ -221,7 +254,7 @@ export default function SarinaCompanion({isAdmin=false,role="farmer",userId,unre
   const id=Date.now();
   try{await saveChatAudio(id,payload.audio);}catch{/* Continue with the live voice message if local persistence is unavailable. */}
   const audioUrl=URL.createObjectURL(payload.audio);
-  const next=[...messagesRef.current,{id,role:"farmer" as const,text:"پیام صوتی · در حال تبدیل گفتار به متن…",audioUrl}].slice(-12);
+  const next=[...messagesRef.current,{id,role:"farmer" as const,text:"پیام صوتی · در حال تبدیل گفتار به متن…",audioUrl,created_at:new Date().toISOString()}].slice(-12);
   commitMessages(next);
   pendingVoiceIdRef.current=id;
   setStatus("پیام صوتی ضبط شد؛ در حال تبدیل محلی گفتار به متن در سرویس SARINA...");
