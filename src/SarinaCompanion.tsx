@@ -15,6 +15,20 @@ type FarmRegistrationState={status:string;draft:Record<string,any>;extracted_fie
 type NavTarget="learning"|"experts"|"expert-chat"|"companies"|"marketplace"|"institutions"|"farms"|"expert-guide";
 type InboxChannel="all"|"sellers"|"buyers"|"institutions";
 type SarinaRole="admin"|"expert"|"farmer"|"organization"|"livestock_keeper";
+
+const SHARED_GUIDE_AUDIO_BUCKET="sarina-shared-guide-audio";
+async function loadSharedGuideAudio(id:string):Promise<Blob|null>{
+ if(!supabase)return null;
+ try{const {data}=supabase.storage.from(SHARED_GUIDE_AUDIO_BUCKET).getPublicUrl(id+".mp3");const response=await fetch(data.publicUrl,{cache:"force-cache"});if(!response.ok)return null;return await response.blob();}catch{return null;}
+}
+async function saveSharedGuideAudio(id:string,blob:Blob):Promise<Blob>{
+ if(!supabase)return blob;
+ const storage=supabase.storage.from(SHARED_GUIDE_AUDIO_BUCKET);
+ const {error}=await storage.upload(id+".mp3",blob,{contentType:blob.type||"audio/mpeg",upsert:false,cacheControl:"31536000"});
+ if(error){const existing=await loadSharedGuideAudio(id);if(existing)return existing;throw error;}
+ return blob;
+}
+
 type SarinaCompanionProps={isAdmin?:boolean;role?:SarinaRole;userId?:string;unreadCount?:number;onNavigate?:(destination:NavTarget)=>void};
 type VoicePayload={audio:Blob;mimeType:string};
 
@@ -130,7 +144,7 @@ export default function SarinaCompanion({isAdmin=false,role="farmer",userId,unre
     setConversationId(typeof data.conversation_id==="string"?data.conversation_id:null);
     if(role==="farmer")setFarmRegistration(data.farm_registration&&typeof data.farm_registration==="object"?data.farm_registration:null);
     try{const welcomeBlob=await loadChatAudio(welcomeAudioId);if(welcomeBlob){setWelcomeAudioUrl(URL.createObjectURL(welcomeBlob));localStorage.setItem("sarina-welcome-audio-v1:"+(userId||"anonymous"),"done");}}catch{/* Welcome audio is optional when local storage is unavailable. */}
-    if(role==="farmer"){const cached:Record<string,string>={};for(const item of [{id:"farm-guide-1"},{id:"farm-guide-2"},{id:"farm-guide-3"}]){try{const blob=await loadChatAudio(item.id+":"+(userId||"anonymous"));if(blob)cached[item.id]=URL.createObjectURL(blob);}catch{/* Individual guide audio is optional. */}}if(active)setGuideAudioUrls(cached);}
+    if(role==="farmer"){const cached:Record<string,string>={};for(const item of [{id:"farm-guide-1"},{id:"farm-guide-2"},{id:"farm-guide-3"}]){try{const blob=await loadSharedGuideAudio(item.id);if(blob)cached[item.id]=URL.createObjectURL(blob);}catch{/* Shared guide audio can be generated once on first use. */}}if(active)setGuideAudioUrls(cached);}
     const restored=Array.isArray(data.messages)?await Promise.all(data.messages.map(async(item:any)=>{
      const id=String(item.id);
      let audioUrl:string|undefined;
@@ -213,8 +227,8 @@ export default function SarinaCompanion({isAdmin=false,role="farmer",userId,unre
  async function receiveVoiceReplyAudio(payload:VoicePayload){
   if(guideAudioTargetRef.current){
    const id=guideAudioTargetRef.current;guideAudioTargetRef.current=null;
-   try{await saveChatAudio(id+":"+(userId||"anonymous"),payload.audio);}catch{/* Text guide remains available if audio caching fails. */}
-   const audioUrl=URL.createObjectURL(payload.audio);setGuideAudioUrls(current=>({...current,[id]:audioUrl}));setGuideSpeechRequest(null);return;
+   let sharedBlob=payload.audio;try{sharedBlob=await saveSharedGuideAudio(id, payload.audio);}catch{/* Text guide remains available if shared storage is unavailable. */}
+   const audioUrl=URL.createObjectURL(sharedBlob);setGuideAudioUrls(current=>({...current,[id]:audioUrl}));setGuideSpeechRequest(null);return;
   }
   if(welcomeAudioTargetRef.current){
    await saveChatAudio(welcomeAudioId,payload.audio);
