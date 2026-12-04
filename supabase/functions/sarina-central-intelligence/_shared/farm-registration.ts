@@ -9,7 +9,8 @@ Schema:
 "crops":[{"crop_name":string,"variety":string|null,"crop_role":"main_crop"|"intercrop"|"forage"|"cover_crop"|"other"|null,"tree_count":number|null,"tree_age_years":number|null,"yield_quantity":number|null,"yield_unit":string|null,"yield_period":string|null,"planted_area":number|null,"planting_pattern":"row"|"block"|"scattered"|"mixed"|null,"plant_spacing_m":number|null,"row_spacing_m":number|null,"intercrop_notes":string|null}],
 "water_structures":[{"name":string|null,"type":string|null,"status":string|null,"capacity_m3":number|null,"area_m2":number|null,"location_hint":string|null}],
 "infrastructure":[{"name":string,"asset_type":"house"|"warehouse"|"livestock"|"greenhouse"|"pump"|"well"|"gate"|"other","use":string|null,"status":string|null,"location_hint":string|null}],
-"map_features":[{"feature_type":"river"|"irrigation_canal"|"drainage"|"road"|"dirt_road"|"fence"|"furrow"|"other","name":string|null,"status":string|null,"use":string|null,"location_hint":string|null,"width_m":number|null,"length_m":number|null}],\n"boundary":{"description":string|null,"coordinates_provided":boolean},
+"map_features":[{"feature_type":"river"|"irrigation_canal"|"drainage"|"road"|"dirt_road"|"fence"|"furrow"|"other","name":string|null,"status":string|null,"use":string|null,"location_hint":string|null,"width_m":number|null,"length_m":number|null}],
+"boundary":{"description":string|null,"coordinates_provided":boolean},
 "productivity":[{"metric_code":string,"value":number,"unit_code":string,"basis":string|null,"period":string|null,"notes":string|null}],
 "next_question":string|null,"extracted_fields":string[],"missing_fields":string[],"confidence":number}
 Use null for anything not explicitly stated. Include only array items supported by explicit statements. A crop can be named without count or age. extracted_fields lists JSON paths actually extracted. missing_fields may identify unknowns but must not trigger a long questionnaire. Ask at most one natural follow-up question in next_question. Prioritize farm identity/area, crop identity and quantity/spacing, water/irrigation, and yield. Numeric values must be numeric; keep units explicit. Confidence is 0..1.`;
@@ -31,7 +32,8 @@ function sanitize(v:unknown):Obj{
  for(const k of ["farm_name","province","district","soil_description","water_source_description","irrigation_notes","irrigation_method","drainage_description","production_notes"]){const x=txt(f[k],1000);if(x)farm[k]=x;}
  const area=num(f.total_area,0.0001,10_000_000);if(area!==null)farm.total_area=area;
  const unit=txt(f.area_unit,30);if(unit)farm.area_unit=unit;
- if(typeof f.export_interest==="boolean")farm.export_interest=f.export_interest;\n if(Array.isArray(f.irrigation_equipment))farm.irrigation_equipment=f.irrigation_equipment.filter((x):x is string=>typeof x==="string").map(x=>x.trim().slice(0,120)).filter(Boolean).slice(0,30);
+ if(typeof f.export_interest==="boolean")farm.export_interest=f.export_interest;
+ if(Array.isArray(f.irrigation_equipment))farm.irrigation_equipment=f.irrigation_equipment.filter((x):x is string=>typeof x==="string").map(x=>x.trim().slice(0,120)).filter(Boolean).slice(0,30);
  const crops=(Array.isArray(v.crops)?v.crops:[]).filter(obj).slice(0,30).map(x=>{
   const name=txt(x.crop_name,160);if(!name)return null;const o:Obj={crop_name:name};
   for(const k of ["variety","yield_unit","yield_period","intercrop_notes"]){const z=txt(x[k],500);if(z)o[k]=z;}
@@ -95,7 +97,8 @@ export async function extractAndSaveFarmRegistration(input:{
   ...merge(old,{farm:patch.farm,boundary:patch.boundary}),
   crops:mergeArray(old.crops,patch.crops,"crop_name"),
   water_structures:mergeArray(old.water_structures,patch.water_structures,"name"),
-  infrastructure:mergeArray(old.infrastructure,patch.infrastructure,"name"),\n  map_features:mergeArray(old.map_features,patch.map_features,"feature_type"),
+  infrastructure:mergeArray(old.infrastructure,patch.infrastructure,"name"),
+  map_features:mergeArray(old.map_features,patch.map_features,"feature_type"),
   productivity:Array.isArray(old.productivity)?[...(old.productivity as unknown[]),...(patch.productivity as unknown[])].slice(-50):patch.productivity,
   schema_version:1,updated_from_conversation:true
  };
