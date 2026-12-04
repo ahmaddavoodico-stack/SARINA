@@ -68,7 +68,8 @@ export function generateTreeGrid(fields: FarmBoundary[], count: number, plantSpa
         const minimumClearance = Math.min(3, Math.min(plantSpacingM, rowSpacingM) * 0.5);
         const nearOccupied = occupied.some(([otherLon, otherLat]) => Math.hypot((lon - otherLon) * metersPerLon, (lat - otherLat) * 111320) < minimumClearance);
         const nearGenerated = points.some(([otherLon, otherLat]) => Math.hypot((lon - otherLon) * metersPerLon, (lat - otherLat) * 111320) < minimumClearance);
-        if (!nearOccupied && !nearGenerated) points.push([lon, lat]);
+        const nearLine = blockedLines.some(line => line.some((a, index) => { const b=line[index+1]; if(!b)return false; const ax=a[0]*metersPerLon,ay=a[1]*111320,bx=b[0]*metersPerLon,by=b[1]*111320,px=lon*metersPerLon,py=lat*111320,dx=bx-ax,dy=by-ay,t=Math.max(0,Math.min(1,((px-ax)*dx+(py-ay)*dy)/(dx*dx+dy*dy||1))),qx=ax+t*dx,qy=ay+t*dy; return Math.hypot(px-qx,py-qy)<minimumClearance; }));
+        if (!nearOccupied && !nearGenerated && !nearLine) points.push([lon, lat]);
       }
     }
   }
