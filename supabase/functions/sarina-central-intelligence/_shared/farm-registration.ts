@@ -103,3 +103,84 @@ export async function extractAndSaveFarmRegistration(input:{
  if(saveError)throw new Error("FARM_REGISTRATION_DRAFT_SAVE_FAILED");
  return {draft,extractedFields,missingFields,confidence,nextQuestion:typeof patch.next_question === "string" ? patch.next_question : null,usage:{prompt_tokens:usage.prompt_tokens,completion_tokens:usage.completion_tokens}};
 }
+
+export async function confirmFarmRegistration(input:{serviceClient:SupabaseClient;ownerUserId:string;conversationId:string}):Promise<{ok:boolean;farmId?:string;reason?:string;unmatchedCrops?:string[]}>{
+ const {serviceClient,ownerUserId,conversationId}=input;
+ const {data:row,error}=await serviceClient.from("sarina_farm_registration_drafts")
+  .select("id,status,draft,farm_id").eq("owner_user_id",ownerUserId).maybeSingle();
+ if(error||!row)return {ok:false,reason:"DRAFT_NOT_FOUND"};
+ if(row.status==="confirmed"&&row.farm_id)return {ok:true,farmId:row.farm_id};
+ const draft=obj(row.draft)?row.draft:{},farm=obj(draft.farm)?draft.farm:{};
+ const crops=Array.isArray(draft.crops)?draft.crops.filter(obj) as Obj[]:[];
+ const farmName=txt(farm.farm_name,160),area=num(farm.total_area,0.0001,10_000_000);
+ if(!farmName||area===null||crops.length===0)return {ok:false,reason:"REGISTRATION_INCOMPLETE"};
+ const unit=txt(farm.area_unit,30)||"hectare";
+ const areaHa=unit==="square_meter"||unit==="m2"?area/10000:unit==="acre"?area*0.4046856422:area;
+ if(!Number.isFinite(areaHa)||areaHa<=0)return {ok:false,reason:"INVALID_AREA"};
+ const {data:catalog,error:catalogError}=await serviceClient.from("crop_catalog")
+  .select("id,common_name,local_names").eq("is_active",true).limit(1000);
+ if(catalogError)return {ok:false,reason:"CROP_CATALOG_UNAVAILABLE"};
+ const normalize=(s:string)=>s.trim().toLowerCase().replace(/[يى]/g,"ی").replace(/ك/g,"ک").replace(/\s+/g," ");
+ const matched=crops.map(crop=>{
+  const name=txt(crop.crop_name,160)||"";
+  const found=(catalog??[]).find((item:any)=>{
+   if(normalize(item.common_name||"")===normalize(name))return true;
+   const names=item.local_names;
+   if(Array.isArray(names))return names.some((x:any)=>typeof x==="string"&&normalize(x)===normalize(name));
+   if(obj(names))return Object.values(names).some(x=>typeof x==="string"&&normalize(x)===normalize(name));
+   return false;
+  });
+  return {crop,found,name};
+ });
+ const unmatched=matched.filter(x=>!x.found).map(x=>x.name);
+ if(unmatched.length)return {ok:false,reason:"CROP_NOT_IN_CATALOG",unmatchedCrops:unmatched};
+ const water=Array.isArray(draft.water_structures)?draft.water_structures:[];
+ const irrigation=farm.irrigation_notes||farm.water_source_description
+  ?[{method:farm.irrigation_notes||null,water_source:farm.water_source_description||null}]:[];
+ const payload={
+  owner_user_id:ownerUserId,farm_name:farmName,total_area:areaHa,area_unit:"hectare",status:"active",
+  farm_province:txt(farm.province,120),farm_district:txt(farm.district,120),
+  water_structures:water,irrigation_systems:irrigation,
+  soil_description:txt(farm.soil_description,2000),
+  water_source_description:txt(farm.water_source_description,1000),
+  irrigation_notes:txt(farm.irrigation_notes,1000),
+  production_notes:txt(farm.production_notes,2000),
+  export_interest:typeof farm.export_interest==="boolean"?farm.export_interest:null,
+  registration_profile:draft,
+ };
+ const {data:created,error:createError}=await serviceClient.from("farms").insert(payload).select("id").single();
+ if(createError||!created)return {ok:false,reason:"FARM_CREATE_FAILED"};
+ const farmId=created.id;
+ try{
+  const {data:field,error:fieldError}=await serviceClient.from("farm_fields").insert({
+   farm_id:farmId,field_name:"قطعه اول",area:areaHa,area_unit:"hectare"
+  }).select("id").single();
+  if(fieldError||!field)throw new Error("FIELD_CREATE_FAILED");
+  const cropRows=matched.map(({crop,found})=>({
+   farm_id:farmId,field_id:field.id,crop_id:(found as any).id,
+   crop_label:txt(crop.crop_name,160),variety_label:txt(crop.variety,160),
+   tree_age_years:num(crop.tree_age_years,0,300),yield_quantity:num(crop.yield_quantity,0,1_000_000_000),
+   yield_unit:txt(crop.yield_unit,60),yield_period:txt(crop.yield_period,60),
+   crop_role:["main_crop","intercrop","forage","cover_crop","other"].includes(String(crop.crop_role))?crop.crop_role:"main_crop",
+   planted_area:num(crop.planted_area,0,10_000_000),area_unit:"hectare",status:"active",created_by:ownerUserId,
+   tree_count:num(crop.tree_count,1,100_000_000),plant_spacing_m:num(crop.plant_spacing_m,0.1,1000),
+   row_spacing_m:num(crop.row_spacing_m,0.1,1000),planting_pattern:txt(crop.planting_pattern,30),
+   intercrop_notes:txt(crop.intercrop_notes,1000)
+  }));
+  const {error:cropError}=await serviceClient.from("crop_cycles").insert(cropRows);
+  if(cropError)throw new Error("CROP_CYCLE_CREATE_FAILED");
+  const {error:layoutError}=await serviceClient.from("farm_map_layouts").upsert({
+   farm_id:farmId,layout:{version:3,scene:{type:"farm-terrain-3d",terrain:"raised-farm-parcel",boundarySource:"farm_fields",renderMode:"webgl",fieldNames:["قطعه اول"]},items:[],features:[]}
+  },{onConflict:"farm_id"});
+  if(layoutError)throw new Error("FARM_MAP_LAYOUT_CREATE_FAILED");
+  const {error:updateDraftError}=await serviceClient.from("sarina_farm_registration_drafts").update({
+   status:"confirmed",farm_id:farmId,updated_at:new Date().toISOString()
+  }).eq("id",row.id);
+  if(updateDraftError)throw new Error("DRAFT_CONFIRM_FAILED");
+  await serviceClient.from("ai_conversations").update({farm_id:farmId}).eq("id",conversationId);
+  return {ok:true,farmId};
+ }catch(error){
+  await serviceClient.from("farms").delete().eq("id",farmId);
+  return {ok:false,reason:error instanceof Error?error.message:"FARM_CONFIRM_FAILED"};
+ }
+}
