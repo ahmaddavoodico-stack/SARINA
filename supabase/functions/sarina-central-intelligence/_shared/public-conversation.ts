@@ -152,7 +152,19 @@ export async function handlePublicConversation(input: {
 
   const roleLabel = roleCodes.join(", ");
   let registrationDraftContext = "";
+  let farmerHasActiveFarm = false;
   if (roleCodes.includes("farmer")) {
+    const { data: activeFarmRows, error: activeFarmError } = await serviceClient
+      .from("farms")
+      .select("id")
+      .eq("owner_user_id", profile.id)
+      .eq("status", "active")
+      .limit(1);
+    if (activeFarmError) {
+      console.error("SARINA active farm lookup failed", activeFarmError.code ?? "UNKNOWN");
+    } else {
+      farmerHasActiveFarm = (activeFarmRows ?? []).length > 0;
+    }
     const { data: registrationDraft, error: registrationDraftError } = await serviceClient
       .from("sarina_farm_registration_drafts")
       .select("status,draft,missing_fields")
@@ -172,6 +184,7 @@ export async function handlePublicConversation(input: {
     "The authenticated user's role was verified by the server. Verified roles: " + roleLabel + ".",
     "Adapt the framing to the verified role: farmer (farm decisions), expert (evidence and professional collaboration), organization (programs and aggregate operational guidance), livestock_keeper (livestock and farm management), admin (platform oversight).",
     roleCodes.includes("farmer") ? "For farmers, make initial farm registration conversational: gather facts gradually, ask at most one short follow-up question at a time, never send the farmer to fill a form, never invent missing values, and explain that uncertain facts need confirmation. The server extracts explicitly stated facts into a private draft. If a farmer asks to edit an already-saved farm, collect the requested change but do not claim it was applied until a dedicated update action confirms it. Do not claim a farm was permanently created or a map was generated unless a trusted action confirms it." : "",
+    roleCodes.includes("farmer") && !registrationDraftContext && !farmerHasActiveFarm ? "FIRST FARM ONBOARDING: The farmer has just seen SARINA's first welcome message inviting them to begin farm registration. Treat the farmer's current reply as the response to that invitation. If they agree or share farm details, warmly begin registration immediately in this chat; do not send them to a form or tell them to navigate elsewhere. Start with one easy question: ask the farm's name. If they already supplied the name, acknowledge it and ask the next single essential question (location/region). If they decline or are unsure, respect that and offer to begin whenever they are ready. Keep guiding one question at a time and extract only explicitly provided facts into the draft." : "",
     roleCodes.includes("farmer") ? `For this farmer response, output a compact JSON object only: {"answer":"natural Persian reply","farm_registration":{...}}. The farm_registration object is a PATCH containing only facts explicitly stated by the farmer in the conversation; do not infer. Use this compact schema:
 {"farm":{"farm_name":string|null,"province":string|null,"district":string|null,"total_area":number|null,"area_unit":string|null,"soil_description":string|null,"water_source_description":string|null,"irrigation_notes":string|null,"irrigation_method":string|null,"irrigation_equipment":string[],"drainage_description":string|null,"production_notes":string|null,"export_interest":boolean|null},
 "crops":[{"crop_name":string,"variety":string|null,"crop_role":string|null,"tree_count":number|null,"tree_age_years":number|null,"yield_quantity":number|null,"yield_unit":string|null,"yield_period":string|null,"planted_area":number|null,"planting_pattern":string|null,"plant_spacing_m":number|null,"row_spacing_m":number|null,"intercrop_notes":string|null}],
