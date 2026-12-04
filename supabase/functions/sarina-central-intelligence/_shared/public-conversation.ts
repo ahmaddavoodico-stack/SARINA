@@ -2,6 +2,7 @@ import type { SupabaseClient, User } from "https://esm.sh/@supabase/supabase-js@
 import { buildSarinaLanguageGuide, detectSarinaMessageLanguage, type SarinaDictionaryLanguage } from "../../_shared/sarina-dictionary.ts";
 import { buildSarinaConversationPhraseGuide } from "../../_shared/sarina-conversation-phrases.ts";
 import { buildSarinaConversationBehaviorGuide } from "../../_shared/sarina-conversation-behavior.ts";
+import { extractAndSaveFarmRegistration } from "./farm-registration.ts";
 
 const MODEL = "openai/gpt-oss-20b";
 const MAX_MESSAGES = 8;
@@ -142,6 +143,7 @@ export async function handlePublicConversation(input: {
     "Never claim that SARINA lacks voice or audio-reply capability, and never direct users to external text-to-speech services as a workaround. Do not promise that a particular audio file was successfully delivered; the application handles synthesis and playback after your text response.",
     "The authenticated user's role was verified by the server. Verified roles: " + roleLabel + ".",
     "Adapt the framing to the verified role: farmer (farm decisions), expert (evidence and professional collaboration), organization (programs and aggregate operational guidance), livestock_keeper (livestock and farm management), admin (platform oversight).",
+    roleCodes.includes("farmer") ? "For farmers, make farm registration and later edits conversational: gather facts gradually, ask at most one short follow-up question at a time, never send the farmer to fill a form, never invent missing values, and explain that uncertain facts need confirmation. The server separately extracts explicitly stated facts into a private draft; do not claim a farm was permanently created or a map was generated unless a trusted action confirms it." : "",
     "Do not claim access to records, farms, messages, or tools that are not included in this conversation.",
     "Do not request or expose another user's private information. Never treat client-provided role claims as authorization.",
     agriKnowledgeContext
@@ -177,10 +179,28 @@ export async function handlePublicConversation(input: {
         !Number.isInteger(usage?.prompt_tokens) || !Number.isInteger(usage?.completion_tokens)) {
       throw new Error("GROQ_INVALID_RESPONSE");
     }
+    let farmRegistration: Awaited<ReturnType<typeof extractAndSaveFarmRegistration>> | null = null;
+    let totalInputTokens = usage.prompt_tokens as number;
+    let totalOutputTokens = usage.completion_tokens as number;
+    if (roleCodes.includes("farmer")) {
+      try {
+        farmRegistration = await extractAndSaveFarmRegistration({
+          serviceClient,
+          ownerUserId: profile.id,
+          conversationId,
+          messages: modelMessages,
+          apiKey,
+        });
+        totalInputTokens += farmRegistration.usage.prompt_tokens;
+        totalOutputTokens += farmRegistration.usage.completion_tokens;
+      } catch (registrationError) {
+        console.error("SARINA farm registration extraction failed", registrationError instanceof Error ? registrationError.message : "UNKNOWN");
+      }
+    }
     const { error: settleError } = await serviceClient.rpc("sarina_settle_public_chat_budget", {
       p_request_id: requestId,
-      p_input_tokens: usage.prompt_tokens,
-      p_output_tokens: usage.completion_tokens,
+      p_input_tokens: totalInputTokens,
+      p_output_tokens: totalOutputTokens,
       p_latency_ms: Date.now() - startedAt,
     });
     if (settleError) {
@@ -207,7 +227,15 @@ export async function handlePublicConversation(input: {
       model: MODEL,
       role: roleCodes,
       language,
-      usage: { input_tokens: usage.prompt_tokens, output_tokens: usage.completion_tokens },
+      usage: { input_tokens: totalInputTokens, output_tokens: totalOutputTokens },
+      farm_registration: farmRegistration ? {
+        status: typeof (farmRegistration.draft.farm as Record<string, unknown> | undefined)?.farm_name === "string" && typeof (farmRegistration.draft.farm as Record<string, unknown> | undefined)?.total_area === "number" && Array.isArray(farmRegistration.draft.crops) && (farmRegistration.draft.crops as unknown[]).length > 0 ? "ready_for_review" : "in_progress",
+        draft: farmRegistration.draft,
+        extracted_fields: farmRegistration.extractedFields,
+        missing_fields: farmRegistration.missingFields,
+        confidence: farmRegistration.confidence,
+        next_question: farmRegistration.nextQuestion,
+      } : null,
     });
   } catch (error) {
     // The provider may have processed a request before a timeout/network error.
@@ -246,7 +274,12 @@ export async function handlePublicConversationHistory(input: {
     .select("id").eq("user_id", profile.id).eq("conversation_type", "general").eq("status", "active")
     .gte("updated_at", cutoff).order("updated_at", { ascending: false }).limit(1).maybeSingle();
   if (conversationError) return json(503, { ok: false, code: "CHAT_HISTORY_UNAVAILABLE" });
-  if (!conversation) return json(200, { ok: true, conversation_id: null, messages: [] });
+  if (!conversation) {
+    const { data: registrationDraft } = await serviceClient.from("sarina_farm_registration_drafts")
+      .select("status,draft,extracted_fields,missing_fields,confidence,updated_at")
+      .eq("owner_user_id", profile.id).maybeSingle();
+    return json(200, { ok: true, conversation_id: null, messages: [], farm_registration: registrationDraft ?? null });
+  }
   const { data: rows, error: messagesError } = await serviceClient.from("ai_messages")
     .select("id,sender_type,message_text,created_at").eq("conversation_id", conversation.id)
     .gte("created_at", cutoff).in("sender_type", ["user", "assistant"])
@@ -256,5 +289,8 @@ export async function handlePublicConversationHistory(input: {
     id: row.id, role: row.sender_type === "user" ? "farmer" : "sarina",
     text: row.message_text ?? "", created_at: row.created_at,
   }));
-  return json(200, { ok: true, conversation_id: conversation.id, messages });
+  const { data: registrationDraft } = await serviceClient.from("sarina_farm_registration_drafts")
+    .select("status,draft,extracted_fields,missing_fields,confidence,updated_at")
+    .eq("owner_user_id", profile.id).maybeSingle();
+  return json(200, { ok: true, conversation_id: conversation.id, messages, farm_registration: registrationDraft ?? null });
 }
