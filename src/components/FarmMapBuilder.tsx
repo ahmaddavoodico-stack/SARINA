@@ -99,7 +99,7 @@ export default function FarmMapBuilder({farmId,farm,crops,fields}:{farmId:string
    for(const item of confirmedItems.filter(item=>item.source_record_table==="farm_assets"&&item.source_record_id&&item.geo?.type==="Point"&&item.placement_status==="confirmed")){
     const validSources=["farmer_pin","device_gps","surveyed","imported_verified"];
     const locationSource=validSources.includes(String(item.source))?item.source:"farmer_pin";
-    const {error:updateError}=await db.from("farm_assets").update({location:item.geo,location_source:locationSource,is_location_confirmed:true,location_confirmed_at:now,updated_at:now}).eq("id",item.source_record_id).eq("farm_id",farmId);
+    const {error:updateError}=await db.from("farm_assets").update({location:item.geo!,location_source:locationSource,is_location_confirmed:true,location_confirmed_at:now,updated_at:now}).eq("id",item.source_record_id).eq("farm_id",farmId);
     if(updateError)throw new Error("به‌روزرسانی موقعیت یکی از دارایی‌های مزرعه انجام نشد: "+updateError.message);
    }
    for(const item of confirmedItems.filter(item=>item.source_record_table==="farm_map_features"&&item.source_record_id&&item.position_changed&&item.kind==="pond"&&item.geo?.type==="Point")){
@@ -138,7 +138,7 @@ export default function FarmMapBuilder({farmId,farm,crops,fields}:{farmId:string
     confirmedFeatures=confirmedFeatures.map(feature=>ids.has(feature.id)?{...feature,source_record_table:"farm_map_features" as const,source_record_id:String(ids.get(feature.id))}:feature);
     setFeatures(confirmedFeatures);
    }
-   const payload={version:5,spatialReference:"EPSG:4326",imagery:{provider:import.meta.env.VITE_SARINA_SATELLITE_PROVIDER||"pending-licensed-source",attribution:import.meta.env.VITE_SARINA_SATELLITE_ATTRIBUTION||null,imageryDate:import.meta.env.VITE_SARINA_SATELLITE_DATE_LABEL||"unknown"},scene:{type:"farm-terrain-3d",terrain:"raised-farm-parcel",boundarySource:"farm_fields",renderMode:"webgl",fieldNames:fields.map(f=>f.field_name)},items:confirmedItems,features:confirmedFeatures};
+   const payload={version:5,spatialReference:"EPSG:4326",imagery:{provider:import.meta.env.VITE_SARINA_SATELLITE_PROVIDER||"nasa-gibs-hls-s30",attribution:import.meta.env.VITE_SARINA_SATELLITE_ATTRIBUTION||"NASA GIBS · HLS Sentinel-2 + Landsat · 30 m",imageryDate:import.meta.env.VITE_SARINA_SATELLITE_DATE_LABEL||"2026-10-11 (archive request; coverage date may vary)"},scene:{type:"farm-terrain-3d",terrain:"raised-farm-parcel",boundarySource:"farm_fields",renderMode:"webgl",fieldNames:fields.map(f=>f.field_name)},items:confirmedItems,features:confirmedFeatures};
    const result=await db.from("farm_map_layouts").upsert({farm_id:farmId,layout:payload,updated_by_auth_user_id:authUser?.id??null},{onConflict:"farm_id"});
    if(result.error)throw new Error("ذخیره چیدمان سه‌بعدی انجام نشد: "+result.error.message);
    setItems(confirmedItems);setFeatures(confirmedFeatures);setOpen(false);announceMapEditor(false);
