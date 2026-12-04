@@ -7,6 +7,7 @@ services:
       - /models/Qwen3VL-2B-Instruct-Q4_K_M.gguf
       - --mmproj
       - /models/mmproj-Qwen3VL-2B-Instruct-Q8_0.gguf
+      - --jinja
       - --host
       - 0.0.0.0
       - --port
