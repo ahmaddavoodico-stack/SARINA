@@ -113,7 +113,7 @@ export default function FarmMapBuilder({farmId,farm,crops,fields}:{farmId:string
    }
    const newAssetItems=confirmedItems.filter(item=>!item.source_record_id&&item.kind!=="pond"&&item.geo?.type==="Point");
    if(newAssetItems.length){
-    const payload=newAssetItems.map(item=>({farm_id:farmId,asset_type:item.kind==="well"?"well":item.kind==="pump"?"irrigation_pump":item.kind==="sensor"?"sensor":"other",asset_name:String(item.label||"دارایی مزرعه").slice(0,120),location:item.geo,location_source:item.source==="spacing_grid"?"imported_verified":"farmer_pin",is_location_confirmed:true,location_confirmed_at:now,status:"active",metadata:{kind:item.kind,layout_item_id:item.id,placement_method:item.source||"map_click",location_hint:item.location_hint||null},created_by_auth_user_id:authUser?.id??null}));
+    const payload=newAssetItems.map(item=>({farm_id:farmId,asset_type:item.kind==="well"?"well":item.kind==="pump"?"irrigation_pump":item.kind==="sensor"?"sensor":"other",asset_name:String(item.label||"دارایی مزرعه").slice(0,120),location:item.geo,location_source:"farmer_pin",is_location_confirmed:true,location_confirmed_at:now,status:"active",metadata:{kind:item.kind,layout_item_id:item.id,placement_method:item.source||"map_click",location_hint:item.location_hint||null},created_by_auth_user_id:authUser?.id??null}));
     const {data:inserted,error:insertError}=await db.from("farm_assets").insert(payload).select("id,metadata");
     if(insertError)throw new Error("ثبت درختان یا دارایی‌های مکانی در پرونده مزرعه انجام نشد: "+insertError.message);
     const ids=new Map((inserted||[]).map((row:any)=>[row.metadata?.layout_item_id,row.id]));
