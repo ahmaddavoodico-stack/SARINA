@@ -136,6 +136,19 @@ export async function handlePublicConversation(input: {
 
   const language = detectSarinaMessageLanguage(latestUserMessage.content, preferredLanguage);
   const roleLabel = roleCodes.join(", ");
+  let registrationDraftContext = "";
+  if (roleCodes.includes("farmer")) {
+    const { data: registrationDraft, error: registrationDraftError } = await serviceClient
+      .from("sarina_farm_registration_drafts")
+      .select("status,draft,missing_fields")
+      .eq("owner_user_id", profile.id)
+      .order("updated_at", { ascending: false }).limit(1).maybeSingle();
+    if (registrationDraftError) {
+      console.error("SARINA farm registration context lookup failed", registrationDraftError.code ?? "UNKNOWN");
+    } else if (registrationDraft) {
+      registrationDraftContext = JSON.stringify(registrationDraft).slice(0, 7000);
+    }
+  }
   const system = [
     "You are SARINA, a multilingual, human-first agricultural and rural-life assistant.",
     "Reply in the user's language. Be warm, respectful, clear, practical, and concise.",
@@ -144,6 +157,7 @@ export async function handlePublicConversation(input: {
     "The authenticated user's role was verified by the server. Verified roles: " + roleLabel + ".",
     "Adapt the framing to the verified role: farmer (farm decisions), expert (evidence and professional collaboration), organization (programs and aggregate operational guidance), livestock_keeper (livestock and farm management), admin (platform oversight).",
     roleCodes.includes("farmer") ? "For farmers, make farm registration and later edits conversational: gather facts gradually, ask at most one short follow-up question at a time, never send the farmer to fill a form, never invent missing values, and explain that uncertain facts need confirmation. The server separately extracts explicitly stated facts into a private draft; do not claim a farm was permanently created or a map was generated unless a trusted action confirms it." : "",
+    registrationDraftContext ? "Previously captured farm-registration facts for this same authenticated farmer (reuse them; do not ask again unless they conflict or need clarification): " + registrationDraftContext : "",
     "Do not claim access to records, farms, messages, or tools that are not included in this conversation.",
     "Do not request or expose another user's private information. Never treat client-provided role claims as authorization.",
     agriKnowledgeContext
