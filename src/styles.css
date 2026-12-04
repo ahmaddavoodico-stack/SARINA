@@ -1515,6 +1515,7 @@
 .sarina-chat-panel{width:min(980px,calc(100vw - 44px));height:min(720px,calc(100dvh - 112px));min-height:420px}
 .sarina-chat-panel.farmer-mode{width:min(980px,calc(100vw - 44px));height:min(720px,calc(100dvh - 112px));min-height:420px}
 .sarina-chat-panel .sarina-chat-body{min-height:0}
+.sarina-chat-panel .sarina-chat-bottom-spacer{flex:1 0 auto;min-height:0}
 @media(max-width:760px){
  .sarina-companion{left:50%;right:auto;bottom:10px;transform:translateX(-50%);width:calc(100vw - 20px);align-items:center}
  .sarina-launcher-wrap{align-self:center;min-width:0;width:max-content;max-width:100%}
