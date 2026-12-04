@@ -173,6 +173,21 @@ export async function confirmFarmRegistration(input:{serviceClient:SupabaseClien
   }));
   const {error:cropError}=await serviceClient.from("crop_cycles").insert(cropRows);
   if(cropError)throw new Error("CROP_CYCLE_CREATE_FAILED");
+  const {data:metricDefinitions,error:metricDefinitionError}=await serviceClient.from("farm_productivity_metric_definitions")
+   .select("metric_code").eq("is_active",true);
+  if(metricDefinitionError)throw new Error("PRODUCTIVITY_METRIC_CATALOG_UNAVAILABLE");
+  const allowedMetrics=new Set((metricDefinitions??[]).map((item:any)=>item.metric_code));
+  const productivityRows=(Array.isArray(draft.productivity)?draft.productivity:[]).filter(obj).filter(item=>
+   typeof item.metric_code==="string"&&allowedMetrics.has(item.metric_code)&&typeof item.value==="number"&&typeof item.unit_code==="string"
+  ).map(item=>({
+   farm_id:farmId,metric_code:item.metric_code,metric_value:item.value,unit_code:item.unit_code,
+   measurement_basis:txt(item.basis,120),source_type:"farmer_reported",quality_label:"unknown",
+   notes:txt(item.notes,1000),reported_by:ownerUserId
+  }));
+  if(productivityRows.length){
+   const {error:productivityError}=await serviceClient.from("farm_productivity_measurements").insert(productivityRows);
+   if(productivityError)throw new Error("PRODUCTIVITY_MEASUREMENT_CREATE_FAILED");
+  }
   const {error:layoutError}=await serviceClient.from("farm_map_layouts").upsert({
    farm_id:farmId,layout:{version:3,scene:{type:"farm-terrain-3d",terrain:"raised-farm-parcel",boundarySource:"farm_fields",renderMode:"webgl",fieldNames:["قطعه اول"]},items:[],features:[]}
   },{onConflict:"farm_id"});
