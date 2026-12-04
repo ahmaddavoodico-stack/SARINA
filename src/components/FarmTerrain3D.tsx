@@ -70,7 +70,36 @@ function addAsset(tri:(a:P3,b:P3,c:P3,color:[number,number,number])=>void,item:A
    for(let i=0;i<7;i++){const a=rotation+i*Math.PI*2/7,dx=Math.cos(a),dz=Math.sin(a),ex=x+dx*s*.47,ez=z+dz*s*.47,midY=y+height*.92;const p0:P3=[x,midY,z],p1:P3=[x+dx*s*.25,midY+s*.18,z+dz*s*.25],p2:P3=[ex,midY-s*.08,ez],p3:P3=[x+dx*s*.22,midY-s*.11,z+dz*s*.22];const leaf:[number,number,number]=i%2?[.16,.39,.19]:[.25,.52,.23];tri(p0,p1,p2,leaf);tri(p0,p2,p3,[leaf[0]*.82,leaf[1]*.82,leaf[2]*.82]);}
    addCone(tri,x,z,s*.12,y+height*.82,y+height*1.08,8,[.34,.47,.16]);
   }else{
-   addCone(tri,x,z,s*.2,y+height*.55,y+height*1.05,7,[.22,.48,.21]);
+   // A natural, open tuft of tall grass: individual tapered blades fan out
+   // from a compact soil crown, matching the approved reference (sample 3).
+   const bladeCount=17;
+   for(let i=0;i<bladeCount;i++){
+    const angle=rotation+i*Math.PI*2/bladeCount+(i%3)*.075;
+    const dx=Math.cos(angle),dz=Math.sin(angle);
+    const length=s*(.48+(i%5)*.075),lean=s*(.13+(i%4)*.035);
+    const width=s*(.035+(i%3)*.008);
+    const baseY=y+s*.035,midY=y+length*.58,tipY=y+length;
+    const bx=x+dx*s*.035,bz=z+dz*s*.035;
+    const mx=x+dx*lean*.48-dz*width*.15,mz=z+dz*lean*.48+dx*width*.15;
+    const tx=x+dx*lean, tz=z+dz*lean;
+    const sideX=-dz*width,sideZ=dx*width;
+    const left:P3=[bx-sideX*.5,baseY,bz-sideZ*.5];
+    const right:P3=[bx+sideX*.5,baseY,bz+sideZ*.5];
+    const mid:P3=[mx,midY,mz];
+    const tip:P3=[tx,tipY,tz];
+    const shade=i%4===0?[.43,.64,.27] as [number,number,number]:i%3===0?[.25,.49,.19] as [number,number,number]:[.32,.57,.22] as [number,number,number];
+    tri(left,right,mid,shade);
+    tri(right,tip,mid,[shade[0]*.88,Math.min(1,shade[1]*1.12),shade[2]*.9]);
+    tri(mid,left,tip,[Math.min(1,shade[0]*1.12),Math.min(1,shade[1]*1.08),shade[2]]);
+   }
+   // A few shorter inner blades give the tuft depth without forming a cone.
+   for(let i=0;i<7;i++){
+    const angle=rotation+i*Math.PI*2/7+.22,dx=Math.cos(angle),dz=Math.sin(angle);
+    const base:P3=[x+dx*s*.025,y+s*.04,z+dz*s*.025];
+    const tip:P3=[x+dx*s*.19,y+s*(.42+(i%3)*.055),z+dz*s*.19];
+    const side:P3=[x-dz*s*.045,y+s*.19,z+dx*s*.045];
+    tri(base,side,tip,[.19,.43,.17]);
+   }
   }
  }else if(["house","warehouse","livestock","greenhouse"].includes(kind)){
   const body=s*.78,wallH=s*.46,base=y;
