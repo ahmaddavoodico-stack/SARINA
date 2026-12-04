@@ -50,7 +50,7 @@ export function geoPointInsideFarm(lon: number, lat: number, fields: FarmBoundar
   return fields.some(field => polygonsOf(field.boundary).some(ring => insideRing(lon, lat, ring)));
 }
 
-export function generateTreeGrid(fields: FarmBoundary[], count: number, plantSpacingM: number, rowSpacingM: number, occupied: Position[] = []): Position[] {
+export function generateTreeGrid(fields: FarmBoundary[], count: number, plantSpacingM: number, rowSpacingM: number, occupied: Position[] = [], blockedLines: Position[][] = []): Position[] {
   const bounds = farmGeoBounds(fields);
   if (!bounds || !Number.isFinite(count) || count < 1 || plantSpacingM <= 0 || rowSpacingM <= 0) return [];
   const target = Math.min(Math.floor(count), 1500);
