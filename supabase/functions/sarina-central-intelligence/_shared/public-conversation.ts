@@ -157,6 +157,16 @@ export async function handlePublicConversation(input: {
     "The authenticated user's role was verified by the server. Verified roles: " + roleLabel + ".",
     "Adapt the framing to the verified role: farmer (farm decisions), expert (evidence and professional collaboration), organization (programs and aggregate operational guidance), livestock_keeper (livestock and farm management), admin (platform oversight).",
     roleCodes.includes("farmer") ? "For farmers, make farm registration and later edits conversational: gather facts gradually, ask at most one short follow-up question at a time, never send the farmer to fill a form, never invent missing values, and explain that uncertain facts need confirmation. The server separately extracts explicitly stated facts into a private draft; do not claim a farm was permanently created or a map was generated unless a trusted action confirms it." : "",
+    roleCodes.includes("farmer") ? `For this farmer response, output a compact JSON object only: {"answer":"natural Persian reply","farm_registration":{...}}. The farm_registration object is a PATCH containing only facts explicitly stated by the farmer in the conversation; do not infer. Use this compact schema:
+{"farm":{"farm_name":string|null,"province":string|null,"district":string|null,"total_area":number|null,"area_unit":string|null,"soil_description":string|null,"water_source_description":string|null,"irrigation_notes":string|null,"irrigation_method":string|null,"irrigation_equipment":string[],"drainage_description":string|null,"production_notes":string|null,"export_interest":boolean|null},
+"crops":[{"crop_name":string,"variety":string|null,"crop_role":string|null,"tree_count":number|null,"tree_age_years":number|null,"yield_quantity":number|null,"yield_unit":string|null,"yield_period":string|null,"planted_area":number|null,"planting_pattern":string|null,"plant_spacing_m":number|null,"row_spacing_m":number|null,"intercrop_notes":string|null}],
+"water_structures":[{"name":string|null,"type":string|null,"status":string|null,"capacity_m3":number|null,"area_m2":number|null,"location_hint":string|null}],
+"infrastructure":[{"name":string,"asset_type":string,"use":string|null,"status":string|null,"location_hint":string|null}],
+"map_features":[{"feature_type":string,"name":string|null,"status":string|null,"use":string|null,"location_hint":string|null,"width_m":number|null,"length_m":number|null}],
+"boundary":{"description":string|null,"coordinates_provided":boolean},
+"productivity":[{"metric_code":string,"value":number,"unit_code":string,"basis":string|null,"period":string|null,"notes":string|null}],
+"next_question":string|null,"extracted_fields":string[],"missing_fields":string[],"confidence":number}.
+Use nulls and empty arrays when no new facts are stated. Keep the answer concise so the full JSON fits the 500-token response limit. Ask at most one question in answer. Reuse prior saved facts from the system context and never ask for them again unless contradictory.` : "",
     registrationDraftContext ? "Previously captured farm-registration facts for this same authenticated farmer (reuse them; do not ask again unless they conflict or need clarification): " + registrationDraftContext : "",
     "Do not claim access to records, farms, messages, or tools that are not included in this conversation.",
     "Do not request or expose another user's private information. Never treat client-provided role claims as authorization.",
@@ -183,32 +193,39 @@ export async function handlePublicConversation(input: {
         temperature: 0.3,
         max_tokens: MAX_OUTPUT_TOKENS,
         stream: false,
+        ...(roleCodes.includes("farmer") ? { response_format: { type: "json_object" } } : {}),
       }),
     });
     if (!response.ok) throw new Error(`GROQ_HTTP_${response.status}`);
     const data = await response.json();
-    const answer = data?.choices?.[0]?.message?.content;
+    const rawContent = data?.choices?.[0]?.message?.content;
     const usage = data?.usage;
-    if (typeof answer !== "string" || !answer.trim() ||
+    if (typeof rawContent !== "string" || !rawContent.trim() ||
         !Number.isInteger(usage?.prompt_tokens) || !Number.isInteger(usage?.completion_tokens)) {
       throw new Error("GROQ_INVALID_RESPONSE");
     }
+    let answer = rawContent.trim();
+    let farmExtraction: unknown = null;
+    if (roleCodes.includes("farmer")) {
+      try {
+        const structured = JSON.parse(rawContent);
+        if (typeof structured?.answer !== "string" || !structured.answer.trim()) throw new Error("INVALID_FARMER_CHAT_JSON");
+        answer = structured.answer.trim();
+        farmExtraction = structured.farm_registration ?? null;
+      } catch {
+        throw new Error("GROQ_INVALID_FARMER_RESPONSE");
+      }
+    }
     let farmRegistration: Awaited<ReturnType<typeof extractAndSaveFarmRegistration>> | null = null;
     let farmCommit: Awaited<ReturnType<typeof confirmFarmRegistration>> | null = null;
-    let finalAnswer = answer.trim();
-    let totalInputTokens = usage.prompt_tokens as number;
-    let totalOutputTokens = usage.completion_tokens as number;
+    let finalAnswer = answer;
+    const totalInputTokens = usage.prompt_tokens as number;
+    const totalOutputTokens = usage.completion_tokens as number;
     if (roleCodes.includes("farmer")) {
       try {
         farmRegistration = await extractAndSaveFarmRegistration({
-          serviceClient,
-          ownerUserId: profile.id,
-          conversationId,
-          messages: modelMessages,
-          apiKey,
+          serviceClient, ownerUserId: profile.id, conversationId, extraction: farmExtraction,
         });
-        totalInputTokens += farmRegistration.usage.prompt_tokens;
-        totalOutputTokens += farmRegistration.usage.completion_tokens;
       } catch (registrationError) {
         console.error("SARINA farm registration extraction failed", registrationError instanceof Error ? registrationError.message : "UNKNOWN");
       }
@@ -216,19 +233,21 @@ export async function handlePublicConversation(input: {
       const explicitConfirmation = confirmationText.length <= 80 &&
         /^(تایید و ثبت کن|تأیید و ثبت کن|ثبت نهایی کن|پرونده را ثبت کن|ثبتش کن)([.!؟،\\s]|$)/.test(confirmationText);
       if (explicitConfirmation) {
-        if (farmRegistration) {
-          farmCommit = await confirmFarmRegistration({ serviceClient, ownerUserId: profile.id, conversationId });
-          if (farmCommit.ok) {
-            finalAnswer = "پرونده اولیه مزرعه با موفقیت ثبت شد. 🌱 اطلاعات پایه و محصولات در پرونده قرار گرفتند. مرز دقیق زمین و موقعیت استخرها، ساختمان‌ها و مسیرها هنوز باید با نقشه و تأیید شما تکمیل شوند؛ چیزی را به‌صورت حدسی روی نقشه ثبت نمی‌کنم.";
-          } else if (farmCommit.reason === "CROP_NOT_IN_CATALOG") {
-            finalAnswer = "پیش از ثبت نهایی باید نام این محصول را با فهرست محصولات SARINA تطبیق بدهم: " + (farmCommit.unmatchedCrops ?? []).join("، ") + ". لطفاً نام رایج یا نام دیگری از آن را بگویید.";
-          } else if (farmCommit.reason === "REGISTRATION_INCOMPLETE") {
-            finalAnswer = "هنوز چند داده پایه برای تشکیل پرونده لازم است؛ نام مزرعه، مساحت و دست‌کم یک محصول باید مشخص باشند. عجله‌ای نیست، قدم‌به‌قدم تکمیلشان می‌کنیم.";
-          } else {
-            finalAnswer = "ثبت نهایی فعلاً انجام نشد و اطلاعات گفت‌وگو در پیش‌نویس امن باقی مانده است. کمی بعد دوباره تلاش می‌کنیم.";
-          }
+        farmCommit = await confirmFarmRegistration({ serviceClient, ownerUserId: profile.id, conversationId });
+        if (farmCommit.ok) {
+          finalAnswer = "پرونده اولیه مزرعه با موفقیت ثبت شد. 🌱 اطلاعات پایه، محصولات و داده‌های بهره‌وری اعلام‌شده در پرونده قرار گرفتند. مرز دقیق زمین و موقعیت استخرها، ساختمان‌ها و مسیرها هنوز باید با نقشه و تأیید شما تکمیل شوند؛ چیزی را حدسی روی نقشه ثبت نمی‌کنم.";
+          const { data: savedDraft } = await serviceClient.from("sarina_farm_registration_drafts")
+            .select("draft,extracted_fields,missing_fields,confidence,status")
+            .eq("owner_user_id", profile.id).eq("farm_id", farmCommit.farmId).maybeSingle();
+          if (savedDraft) farmRegistration = { draft: savedDraft.draft, extractedFields: savedDraft.extracted_fields ?? [], missingFields: savedDraft.missing_fields ?? [], confidence: savedDraft.confidence ?? null, nextQuestion: null, usage: { prompt_tokens: 0, completion_tokens: 0 } };
+        } else if (farmCommit.reason === "CROP_NOT_IN_CATALOG") {
+          finalAnswer = "پیش از ثبت نهایی باید نام این محصول را با فهرست محصولات SARINA تطبیق بدهم: " + (farmCommit.unmatchedCrops ?? []).join("، ") + ". لطفاً نام رایج یا نام دیگری از آن را بگویید.";
+        } else if (farmCommit.reason === "REGISTRATION_INCOMPLETE") {
+          finalAnswer = "هنوز چند داده پایه برای تشکیل پرونده لازم است؛ نام مزرعه، مساحت و دست‌کم یک محصول باید مشخص باشند. عجله‌ای نیست، قدم‌به‌قدم تکمیلشان می‌کنیم.";
+        } else if (farmCommit.reason === "INVALID_AREA_UNIT") {
+          finalAnswer = "واحد مساحت هنوز روشن نیست. لطفاً بگویید مساحت را به هکتار می‌گویید یا مترمربع؟";
         } else {
-          finalAnswer = "اطلاعات گفت‌وگو هنوز برای ثبت نهایی آماده نیست. اطلاعاتی که تا اینجا گفتید در حال جمع‌آوری است و مورد نامشخص را از شما می‌پرسم.";
+          finalAnswer = "ثبت نهایی فعلاً انجام نشد و اطلاعات گفت‌وگو در پیش‌نویس امن باقی مانده است. کمی بعد دوباره تلاش می‌کنیم.";
         }
       }
     }
