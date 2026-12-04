@@ -122,14 +122,12 @@ export async function handlePublicConversation(input: {
     language: faqLanguage,
   });
   const faqPromptContext = buildFaqPromptContext(faqRetrieval.candidates);
-  if (Deno.env.get("SCI_FAQ_SIGNALS_ENABLED") === "true") {
-    const signalSecret = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-    if (signalSecret) {
-      await recordFaqQuestionSignal(serviceClient, signalSecret, {
-        question: latestUserMessage.content,
-        language: faqLanguage,
-      });
-    }
+  const signalSecret = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  if (signalSecret) {
+    await recordFaqQuestionSignal(serviceClient, signalSecret, {
+      question: latestUserMessage.content,
+      language: faqLanguage,
+    });
   }
 
   const requestId = crypto.randomUUID();
