@@ -203,7 +203,6 @@ export default function SarinaCompanion({isAdmin=false,role="farmer",userId,unre
  },[]);
 
  useEffect(()=>()=>{for(const message of messagesRef.current){if(message.audioUrl)URL.revokeObjectURL(message.audioUrl);if(message.imageUrl)URL.revokeObjectURL(message.imageUrl);}},[]);
- useEffect(()=>()=>{if(pendingImage?.previewUrl)URL.revokeObjectURL(pendingImage.previewUrl);},[pendingImage?.previewUrl]);
  useEffect(()=>{
   if(!historyLoaded||!userId)return;
   void refreshMarketMessages(open);
@@ -272,7 +271,7 @@ export default function SarinaCompanion({isAdmin=false,role="farmer",userId,unre
  async function chooseChatImage(file?:File){
   if(!file)return;
   setImagePreparing(true);setImageInputError("");
-  try{const dataUrl=await prepareChatImage(file);setPendingImage({dataUrl,previewUrl:URL.createObjectURL(file),name:file.name||"تصویر مزرعه"});}
+  try{const dataUrl=await prepareChatImage(file);setPendingImage({dataUrl,previewUrl:dataUrl,name:file.name||"تصویر مزرعه"});}
   catch(error){setImageInputError(error instanceof Error?error.message:"آماده‌سازی تصویر ناموفق بود.");}
   finally{setImagePreparing(false);if(imageInputRef.current)imageInputRef.current.value="";}
  }
