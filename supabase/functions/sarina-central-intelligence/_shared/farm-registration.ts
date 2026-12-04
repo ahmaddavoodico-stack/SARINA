@@ -37,7 +37,7 @@ function sanitize(v:unknown):Obj{
  const crops=(Array.isArray(v.crops)?v.crops:[]).filter(obj).slice(0,30).map(x=>{
   const name=txt(x.crop_name,160);if(!name)return null;const o:Obj={crop_name:name};
   for(const k of ["variety","yield_unit","yield_period","intercrop_notes"]){const z=txt(x[k],500);if(z)o[k]=z;}
-  for(const k of ["tree_count","tree_age_years","yield_quantity","planted_area","plant_spacing_m","row_spacing_m"]){const z=num(x[k],k.includes("spacing")?0.1:0,10_000_000);if(z!==null)o[k]=z;}
+  for(const k of ["tree_count","tree_age_years","yield_quantity","planted_area","plant_spacing_m","row_spacing_m"]){const z=num(x[k],k.includes("spacing")?0.1:0,10_000_000);if(z!==null&&(k!=="tree_count"||Number.isInteger(z)))o[k]=z;}
   if(["main_crop","intercrop","forage","cover_crop","other"].includes(String(x.crop_role)))o.crop_role=x.crop_role;
   if(["row","block","scattered","mixed"].includes(String(x.planting_pattern)))o.planting_pattern=x.planting_pattern;
   return o;
