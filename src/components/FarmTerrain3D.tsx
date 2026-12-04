@@ -3,7 +3,7 @@ import {X} from "lucide-react";
 
 type FieldLike={field_name:string;boundary:any};
 type FarmItem={id:string;kind:string;label:string;x:number;y:number;size:number;rotation:number};
-type FarmFeature={id:string;kind:string;label:string;points?:{x:number;y:number}[]};
+type FarmFeature={id:string;kind:string;label:string;points?:{x:number;y:number}[];x?:number;y?:number;w?:number;h?:number};
 type AssetPlacement={kind:string;x:number;z:number;size:number;rotation:number};
 type P2={x:number;z:number};
 type P3=[number,number,number];
@@ -84,6 +84,13 @@ function addAsset(tri:(a:P3,b:P3,c:P3,color:[number,number,number])=>void,item:A
   addCylinder(tri,x,z,s*.24,y,y+s*.5,16,[.48,.55,.50],[.76,.78,.67]);
   addBox(tri,x,z,s*.55,s*.13,y+s*.49,y+s*.57,[.70,.47,.19],rotation);
   addCylinder(tri,x+s*.2,z,s*.055,y+s*.54,y+s*.82,8,[.37,.43,.39]);
+ }else if(kind==="pond"){
+  const w=s*.9,d=s*.72,rim=s*.1;
+  addBox(tri,x,z,w,rim,y,y+s*.17,[.40,.28,.16],rotation);
+  addBox(tri,x,z,w,rim,y,y+s*.17,[.40,.28,.16],rotation+Math.PI/2);
+  addBox(tri,x,z,w-rim*1.6,rim*.72,y,y+s*.17,[.40,.28,.16],rotation);
+  addBox(tri,x,z,w,rim*.72,y,y+s*.17,[.40,.28,.16],rotation+Math.PI/2);
+  addBox(tri,x,z,w*.66,d*.58,y+s*.07,y+s*.075,[.18,.43,.61],rotation);
  }else if(kind==="gate"||kind==="fence"){
   for(const dx of [-.32,.32])addBox(tri,x+Math.cos(rotation)*s*dx,z+Math.sin(rotation)*s*dx,s*.075,s*.075,y,y+s*.72,[.42,.27,.14],rotation);
   for(let k=0;k<3;k++)addBox(tri,x,z,s*.78,s*.06,y+s*(.2+k*.19),y+s*(.25+k*.19),[.57,.38,.20],rotation);
@@ -97,7 +104,9 @@ function itemPlacements(fields:FieldLike[],items:FarmItem[]):AssetPlacement[]{
  for(const f of fields){try{const g=typeof f.boundary==="string"?JSON.parse(f.boundary):f.boundary;const polys=g?.type==="MultiPolygon"?g.coordinates:g?.type==="Polygon"?[g.coordinates]:[];for(const p of polys){for(const xy of (p?.[0]||[])){coords.push([Number(xy[0]),Number(xy[1])]);}}}catch{}}
  if(!coords.length)return [];
  const xs=coords.map(p=>p[0]),ys=coords.map(p=>p[1]),minX=Math.min(...xs),maxX=Math.max(...xs),minZ=Math.min(...ys),maxZ=Math.max(...ys),rangeX=Math.max(maxX-minX,1e-8),rangeZ=Math.max(maxZ-minZ,1e-8),scale=2.15/Math.max(rangeX,rangeZ,1e-8);
- return items.map(item=>{const sx=(item.x*10-500)/420,sy=(item.y*6-300)/180,nx=(sx+sy+1)/2,nz=(sy+1-sx)/2;return {kind:item.kind,x:(nx-.5)*rangeX*scale,z:(nz-.5)*rangeZ*scale,size:item.size*2.15/840,rotation:item.rotation*Math.PI/180};}).filter(p=>Number.isFinite(p.x)&&Number.isFinite(p.z));
+ const placed=items.map(item=>{const sx=(item.x*10-500)/420,sy=(item.y*6-300)/180,nx=(sx+sy+1)/2,nz=(sy+1-sx)/2;return {kind:item.kind,x:(nx-.5)*rangeX*scale,z:(nz-.5)*rangeZ*scale,size:item.size*2.15/840,rotation:item.rotation*Math.PI/180};});
+ const ponds=features.filter(f=>f.kind==="pond"&&f.x!==undefined&&f.y!==undefined).map(f=>{const px=((f.x||0)+(f.w||5)/2),py=((f.y||0)+(f.h||5)/2),sx=(px*10-500)/420,sy=(py*6-300)/180,nx=(sx+sy+1)/2,nz=(sy+1-sx)/2;return {kind:"pond",x:(nx-.5)*rangeX*scale,z:(nz-.5)*rangeZ*scale,size:Math.max(f.w||5,f.h||5)*10*2.15/840,rotation:0};});
+ return [...placed,...ponds].filter(p=>Number.isFinite(p.x)&&Number.isFinite(p.z));
 }
 function featureLines(fields:FieldLike[],features:FarmFeature[]){
  const coords:any[]=[];for(const f of fields){try{const g=typeof f.boundary==="string"?JSON.parse(f.boundary):f.boundary;const polys=g?.type==="MultiPolygon"?g.coordinates:g?.type==="Polygon"?[g.coordinates]:[];for(const p of polys)for(const xy of(p?.[0]||[]))coords.push([Number(xy[0]),Number(xy[1])]);}catch{}}
@@ -146,7 +155,7 @@ function viewMatrix(yaw:number,pitch:number,dist:number){
 }
 export default function FarmTerrain3D({fields,items,features,onClose}:{fields:FieldLike[];items:FarmItem[];features:FarmFeature[];onClose:()=>void}){
  const canvas=useRef<HTMLCanvasElement>(null),compass=useRef<HTMLDivElement>(null),[error,setError]=useState("");
- const rings=useMemo(()=>parseRings(fields),[fields]),assets=useMemo(()=>itemPlacements(fields,items),[fields,items]),lines=useMemo(()=>featureLines(fields,features),[fields,features]),mesh=useMemo(()=>makeMesh(rings,assets,lines),[rings,assets,lines]);
+ const rings=useMemo(()=>parseRings(fields),[fields]),assets=useMemo(()=>itemPlacements(fields,items,features),[fields,items,features]),lines=useMemo(()=>featureLines(fields,features),[fields,features]),mesh=useMemo(()=>makeMesh(rings,assets,lines),[rings,assets,lines]);
  useEffect(()=>{
   const el=canvas.current;if(!el||!mesh.positions.length)return;
   const gl=el.getContext("webgl",{antialias:true,alpha:false});if(!gl){setError("مرورگر از WebGL پشتیبانی نمی‌کند.");return;}
