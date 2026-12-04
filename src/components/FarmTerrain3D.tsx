@@ -187,15 +187,40 @@ function viewMatrix(yaw:number,pitch:number,dist:number,targetX=0,targetZ=0){
  return new Float32Array([rx,ux,-fx,0,0,uy,-fy,0,rz,uz,-fz,0,-(rx*ex+rz*ez),-(ux*ex+uy*ey+uz*ez),(fx*ex+fy*ey+fz*ez),1]);
 }
 export default function FarmTerrain3D({fields,items,features,onClose,tools,onSave,onAddItem,onAddFeature,onUpdateItem,onResizeItem,onDeleteItem,onRotateItem,onGenerateTreeLayout,saving,error,notice,compact=false}:{fields:FieldLike[];items:FarmItem[];features:FarmFeature[];onClose?:()=>void;tools:{kind:string;label:string;emoji:string;source?:string;location_hint?:string;size?:number;width_m?:number;length_m?:number}[];onSave?:()=>void;onAddItem?:(tool:{kind:string;label:string;emoji:string;source?:string;location_hint?:string;size?:number;width_m?:number;length_m?:number},x:number,y:number)=>void;onUpdateItem?:(id:string,x:number,y:number)=>void;onResizeItem?:(id:string,size:number)=>void;onDeleteItem?:(id:string)=>void;onRotateItem?:(id:string)=>void;onGenerateTreeLayout?:()=>void;onAddFeature?:(tool:{kind:string;label:string;emoji:string;source?:string;location_hint?:string},points:{x:number;y:number}[])=>void;saving?:boolean;error?:string;notice?:string;compact?:boolean}){
- const canvas=useRef<HTMLCanvasElement>(null),compass=useRef<HTMLDivElement>(null),cameraRef=useRef({yaw:-.55,pitch:.72,dist:4.2,panX:0,panZ:0}),addItemRef=useRef(onAddItem),updateItemRef=useRef(onUpdateItem),[renderError,setRenderError]=useState(""),[imageryReady,setImageryReady]=useState(false),[imageryFailed,setImageryFailed]=useState(false),[satelliteOn,setSatelliteOn]=useState(true),[activeTool,setActiveTool]=useState<{kind:string;label:string;emoji:string;source?:string;location_hint?:string;size?:number;width_m?:number;length_m?:number}|null>(null),[toolGroup,setToolGroup]=useState("plants"),[selectedId,setSelectedId]=useState<string|null>(null),[drawingPoints,setDrawingPoints]=useState<{x:number;y:number}[]>([]),[gestureMode,setGestureMode]=useState<"pan"|"rotate">("pan");
+ const canvas=useRef<HTMLCanvasElement>(null),compass=useRef<HTMLDivElement>(null),cameraRef=useRef({yaw:-.55,pitch:.72,dist:4.2,panX:0,panZ:0}),addItemRef=useRef(onAddItem),updateItemRef=useRef(onUpdateItem),[renderError,setRenderError]=useState(""),[imageryReady,setImageryReady]=useState(false),[imageryFailed,setImageryFailed]=useState(false),[imageryUrl,setImageryUrl]=useState<string|null>(null),[imageryAttribution,setImageryAttribution]=useState("Copernicus Sentinel-2 via Microsoft Planetary Computer"),[imageryDateLabel,setImageryDateLabel]=useState("در حال جستجوی تصویر آرشیوی…"),[satelliteOn,setSatelliteOn]=useState(true),[activeTool,setActiveTool]=useState<{kind:string;label:string;emoji:string;source?:string;location_hint?:string;size?:number;width_m?:number;length_m?:number}|null>(null),[toolGroup,setToolGroup]=useState("plants"),[selectedId,setSelectedId]=useState<string|null>(null),[drawingPoints,setDrawingPoints]=useState<{x:number;y:number}[]>([]),[gestureMode,setGestureMode]=useState<"pan"|"rotate">("pan");
  useEffect(()=>{addItemRef.current=onAddItem;updateItemRef.current=onUpdateItem;},[onAddItem,onUpdateItem]);
  const rings=useMemo(()=>parseRings(fields),[fields]),assets=useMemo(()=>itemPlacements(fields,items,features),[fields,items,features]),lines=useMemo(()=>featureLines(fields,features),[fields,features]),mesh=useMemo(()=>makeMesh(rings,assets,lines),[rings,assets,lines]);
  const imageryBounds=useMemo(()=>{const points:any[]=[];for(const field of fields){try{const g=typeof field.boundary==="string"?JSON.parse(field.boundary):field.boundary,polys=g?.type==="MultiPolygon"?g.coordinates:g?.type==="Polygon"?[g.coordinates]:[];for(const poly of polys)for(const p of(poly?.[0]||[]))points.push([Number(p[0]),Number(p[1])]);}catch{}}if(!points.length)return null;const xs=points.map(p=>p[0]),ys=points.map(p=>p[1]);return {minX:Math.min(...xs),minY:Math.min(...ys),maxX:Math.max(...xs),maxY:Math.max(...ys)};},[fields]);
- const satelliteDate=(import.meta.env.VITE_SARINA_SATELLITE_DATE_LABEL as string|undefined)||"2026-10-11";
- const satelliteTemplate=(import.meta.env.VITE_SARINA_SATELLITE_EXPORT_TEMPLATE as string|undefined)||"https://gibs.earthdata.nasa.gov/wms/epsg4326/best/wms.cgi?SERVICE=WMS&REQUEST=GetMap&VERSION=1.3.0&LAYERS=HLS_S30_Nadir_BRDF_Adjusted_Reflectance&STYLES=&CRS=EPSG:4326&BBOX={minLat},{minLon},{maxLat},{maxLon}&WIDTH={width}&HEIGHT={height}&FORMAT=image/jpeg&TIME={date}";
- const imageryAttribution=(import.meta.env.VITE_SARINA_SATELLITE_ATTRIBUTION as string|undefined)||"NASA GIBS · HLS Sentinel-2 + Landsat · 30 m";
- const imageryDateLabel=(import.meta.env.VITE_SARINA_SATELLITE_DATE_LABEL as string|undefined)||"درخواست آرشیو تا 2026-10-11 · تاریخ برداشت تابع پوشش آرشیو";
- const imageryUrl=useMemo(()=>{if(!imageryBounds)return null;const aspect=(imageryBounds.maxX-imageryBounds.minX)/Math.max(imageryBounds.maxY-imageryBounds.minY,1e-8),height=Math.max(256,Math.min(2048,Math.round(1024/Math.max(.25,aspect))));return satelliteTemplate.replaceAll("{minLon}",String(imageryBounds.minX)).replaceAll("{minLat}",String(imageryBounds.minY)).replaceAll("{maxLon}",String(imageryBounds.maxX)).replaceAll("{maxLat}",String(imageryBounds.maxY)).replaceAll("{width}","1024").replaceAll("{height}",String(height)).replaceAll("{date}",satelliteDate);},[imageryBounds,satelliteTemplate,satelliteDate]);
+ const customSatelliteTemplate=import.meta.env.VITE_SARINA_SATELLITE_EXPORT_TEMPLATE as string|undefined;
+ const customSatelliteDate=(import.meta.env.VITE_SARINA_SATELLITE_DATE_LABEL as string|undefined)||"2026-10-11";
+ const customSatelliteAttribution=(import.meta.env.VITE_SARINA_SATELLITE_ATTRIBUTION as string|undefined)||"منبع تصویری تنظیم‌شده برای SARINA";
+ useEffect(()=>{
+  let cancelled=false;
+  if(!imageryBounds){setImageryUrl(null);setImageryDateLabel("برای دریافت تصویر، مرز مکانی مزرعه لازم است.");return;}
+  const width=1024,aspect=(imageryBounds.maxX-imageryBounds.minX)/Math.max(imageryBounds.maxY-imageryBounds.minY,1e-8),height=Math.max(256,Math.min(2048,Math.round(width/Math.max(.25,aspect))));
+  const fallbackUrl="https://gibs.earthdata.nasa.gov/wms/epsg4326/best/wms.cgi?SERVICE=WMS&REQUEST=GetMap&VERSION=1.3.0&LAYERS=HLS_S30_Nadir_BRDF_Adjusted_Reflectance&STYLES=&CRS=EPSG:4326&BBOX="+[imageryBounds.minY,imageryBounds.minX,imageryBounds.maxY,imageryBounds.maxX].join(",")+"&WIDTH="+width+"&HEIGHT="+height+"&FORMAT=image/jpeg&TIME=2026-10-11";
+  const useFallback=()=>{if(cancelled)return;setImageryUrl(fallbackUrl);setImageryAttribution("NASA GIBS · HLS Sentinel-2 + Landsat · 30 m");setImageryDateLabel("تصویر آرشیوی درخواستی: 2026-10-11 · وضوح 30 متر؛ تاریخ پوشش تابع آرشیو");};
+  if(customSatelliteTemplate){
+   setImageryUrl(customSatelliteTemplate.replaceAll("{minLon}",String(imageryBounds.minX)).replaceAll("{minLat}",String(imageryBounds.minY)).replaceAll("{maxLon}",String(imageryBounds.maxX)).replaceAll("{maxLat}",String(imageryBounds.maxY)).replaceAll("{width}",String(width)).replaceAll("{height}",String(height)).replaceAll("{date}",customSatelliteDate));
+   setImageryAttribution(customSatelliteAttribution);setImageryDateLabel(customSatelliteDate);return()=>{cancelled=true;};
+  }
+  async function loadArchivedSentinel(){
+   setImageryUrl(null);setImageryReady(false);setImageryFailed(false);setImageryDateLabel("در حال جستجوی برداشت آرشیوی Sentinel-2…");
+   try{
+    const response=await fetch("https://planetarycomputer.microsoft.com/api/stac/v1/search",{method:"POST",headers:{"Content-Type":"application/json","Accept":"application/geo+json"},body:JSON.stringify({collections:["sentinel-2-l2a"],bbox:[imageryBounds.minX,imageryBounds.minY,imageryBounds.maxX,imageryBounds.maxY],datetime:"2023-01-01T00:00:00Z/2026-10-11T23:59:59Z",limit:30,query:{"eo:cloud_cover":{"lt":35}},sortby:[{"field":"datetime","direction":"desc"}]})});
+    if(!response.ok)throw new Error("STAC search "+response.status);
+    const catalog=await response.json(),item=(catalog.features||[]).find((feature:any)=>feature?.id&&feature?.collection==="sentinel-2-l2a"&&(feature.assets?.visual||feature.assets?.rendered_preview));
+    if(!item)throw new Error("No archived Sentinel-2 scene");
+    if(cancelled)return;
+    const date=String(item.properties?.datetime||"").slice(0,10),cloud=Number(item.properties?.["eo:cloud_cover"]);
+    const query=new URLSearchParams({collection:"sentinel-2-l2a",item:item.id,assets:"visual","asset_bidx":"visual|1,2,3",nodata:"0",format:"png"});
+    const imageUrl="https://planetarycomputer.microsoft.com/api/data/v1/item/bbox/"+[imageryBounds.minX,imageryBounds.minY,imageryBounds.maxX,imageryBounds.maxY].join(",")+"/"+width+"x"+height+".png?"+query.toString();
+    setImageryUrl(imageUrl);setImageryAttribution("Copernicus Sentinel-2 L2A · Microsoft Planetary Computer · 10 m");setImageryDateLabel("Sentinel-2 · "+(date||"تاریخ نامشخص")+" · ابر صحنه "+(Number.isFinite(cloud)?cloud.toFixed(1)+"٪":"نامشخص")+" · 10 متر");
+   }catch{useFallback();}
+  }
+  void loadArchivedSentinel();
+  return()=>{cancelled=true;};
+ },[imageryBounds,customSatelliteTemplate,customSatelliteDate,customSatelliteAttribution]);
  useEffect(()=>{
   const el=canvas.current;if(!el||!mesh.positions.length)return;
   const gl=el.getContext("webgl",{antialias:true,alpha:false});if(!gl){setRenderError("مرورگر از WebGL پشتیبانی نمی‌کند.");return;}
