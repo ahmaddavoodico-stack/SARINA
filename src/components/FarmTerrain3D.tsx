@@ -3,7 +3,7 @@ import {X} from "lucide-react";
 
 type FieldLike={field_name:string;boundary:any};
 type FarmItem={id:string;kind:string;label:string;x:number;y:number;size:number;rotation:number;geo?:{type:"Point";coordinates:[number,number]};source?:string;placement_status?:"proposed"|"confirmed";location_hint?:string};
-type FarmFeature={id:string;kind:string;label:string;points?:{x:number;y:number}[];x?:number;y?:number;w?:number;h?:number;geo?:{type:"LineString";coordinates:[number,number][]};source?:string;placement_status?:"proposed"|"confirmed";location_hint?:string};
+type FarmFeature={id:string;kind:string;label:string;points?:{x:number;y:number}[];x?:number;y?:number;w?:number;h?:number;geo?:{type:"LineString"|"MultiLineString";coordinates:any};source?:string;placement_status?:"proposed"|"confirmed";location_hint?:string};
 type AssetPlacement={kind:string;x:number;z:number;size:number;rotation:number};
 type P2={x:number;z:number};
 type P3=[number,number,number];
@@ -144,7 +144,7 @@ function featureLines(fields:FieldLike[],features:FarmFeature[]){
  if(!coords.length)return [];
  const xs=coords.map(p=>p[0]),ys=coords.map(p=>p[1]),minX=Math.min(...xs),maxX=Math.max(...xs),minZ=Math.min(...ys),maxZ=Math.max(...ys),rx=Math.max(maxX-minX,1e-8),rz=Math.max(maxZ-minZ,1e-8),cosLat=Math.max(.1,Math.cos(((minZ+maxZ)/2)*Math.PI/180)),scale=2.15/Math.max(rx*cosLat,rz,1e-8);
  const convert=(p:{x:number;y:number})=>{const sx=(p.x*10-500)/420,sy=(p.y*6-300)/180,nx=(sx+sy+1)/2,nz=(sy+1-sx)/2;return {x:(nx-.5)*rx*cosLat*scale,z:(nz-.5)*rz*scale};};
- return features.filter(f=>["road","dirt_road","irrigation","drainage","fence"].includes(f.kind)&&((f.geo?.type==="LineString"&&f.geo.coordinates.length>1)||(f.points&&f.points.length>1))).map(f=>({kind:f.kind,points:f.geo?.type==="LineString"?f.geo.coordinates.map(([lon,lat])=>({x:(lon-(minX+maxX)/2)*cosLat*scale,z:(lat-(minZ+maxZ)/2)*scale})):f.points!.map(convert)}));
+ return features.filter(f=>["road","dirt_road","irrigation","drainage","fence"].includes(f.kind)&&((f.geo?.type==="LineString"&&f.geo.coordinates.length>1)||(f.geo?.type==="MultiLineString"&&f.geo.coordinates.some((line:any[])=>line.length>1))||(f.points&&f.points.length>1))).flatMap(f=>{const paths=f.geo?.type==="MultiLineString"?f.geo.coordinates:f.geo?.type==="LineString"?[f.geo.coordinates]:[f.points!.map((p:{x:number;y:number})=>convert(p))];return paths.filter((path:any[])=>path.length>1).map((path:any[])=>({kind:f.kind,points:f.geo?path.map(([lon,lat]:[number,number])=>({x:(lon-(minX+maxX)/2)*cosLat*scale,z:(lat-(minZ+maxZ)/2)*scale})):path}));});
 }
 
 function makeMesh(rings:P2[][],assets:AssetPlacement[],lines:{kind:string;points:{x:number;z:number}[]}[]){
