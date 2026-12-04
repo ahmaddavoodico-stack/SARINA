@@ -97,8 +97,8 @@ export default function FarmerMapFirstHome({session,onOpenFarms}:{session:Sessio
     <svg viewBox="0 0 600 300" role="img" aria-label="طرح شماتیک مزرعه"><polygon points="90,105 305,22 510,108 295,195" fill="#78a978" stroke="#4c805e" strokeWidth="3"/><path d="M118 106L298 36M157 121L337 51M196 137L376 67M235 152L415 82M274 168L454 98" stroke="#fff" strokeOpacity=".5" strokeWidth="4"/></svg>
    </div>
    <div className="myfarm-empty-copy"><h3>هنوز مزرعه‌ای ثبت نکرده‌ای</h3><button type="button" onClick={onOpenFarms}><Plus size={16}/> ثبت نخستین مزرعه</button></div>
-  </div>:<div style={{position:"relative",width:"100%"}}>
-   <IsoFarmMap fields={fields} crops={crops} irrigation={irrigation} recommendations={[]} aiRecommendations={[]} assets={assets} ponds={ponds} routes={routes} routeDrawing={false} routeDraft={[]} onPlaceRoutePoint={()=>{}} pondDrawing={false} pondDraft={[]} onPlacePondPoint={()=>{}} selection={null} onSelect={()=>{}} placing={false} onPlacePoint={()=>{}}/>
+  </div>:<div style={{position:"relative",width:"100%",height:farm.id==="08872307-d7c5-448b-861e-ccbf85c17faf"?"clamp(280px,58vw,520px)":undefined,minHeight:farm.id==="08872307-d7c5-448b-861e-ccbf85c17faf"?280:undefined,maxHeight:farm.id==="08872307-d7c5-448b-861e-ccbf85c17faf"?520:undefined,overflow:"hidden",borderRadius:18,background:farm.id==="08872307-d7c5-448b-861e-ccbf85c17faf"?"#0e1114":undefined}}>
+   {farm.id!=="08872307-d7c5-448b-861e-ccbf85c17faf"&&<IsoFarmMap fields={fields} crops={crops} irrigation={irrigation} recommendations={[]} aiRecommendations={[]} assets={assets} ponds={ponds} routes={routes} routeDrawing={false} routeDraft={[]} onPlaceRoutePoint={()=>{}} pondDrawing={false} pondDraft={[]} onPlacePondPoint={()=>{}} selection={null} onSelect={()=>{}} placing={false} onPlacePoint={()=>{}}/>}
    <FarmMapBuilder farmId={farm.id} farm={farm} crops={crops} fields={fields}/>
    <div aria-label={complete?"پرونده کامل":"پرونده ناقص"} title={complete?"پرونده کامل":"پرونده ناقص"} style={{position:"absolute",right:10,top:10,zIndex:10,pointerEvents:"none",display:"inline-flex",alignItems:"center",gap:5,padding:"3px 7px",borderRadius:999,background:"rgba(255,255,255,.55)",color:complete?"#167342":"#a15b12",fontSize:12,fontWeight:800}}>
     <span>{complete?"✓":"!"}</span><span>{complete?"کامل":"ناقص"}</span>
@@ -148,11 +148,11 @@ export function SpecialistFarmMapView({farmId,stage="supervised"}:{farmId:string
   void load();return()=>{active=false;};
  },[farmId]);
  return <section className="specialist-panel" dir="rtl">
-  <div className="specialist-panel-head"><div><span className="eyebrow">بوم نقشه ایزومتریک</span><h2>{farm?.farm_name||(stage==="suggested"?"بازدید و مطالعه اولیه مزرعه":"مزرعه تحت نظارت")}</h2></div><span className="specialist-panel-icon"><MapPin size={18}/></span></div>
+  <div className="specialist-panel-head"><div><span className="eyebrow">نقشه سه‌بعدی مزرعه</span><h2>{farm?.farm_name||(stage==="suggested"?"بازدید و مطالعه اولیه مزرعه":"مزرعه تحت نظارت")}</h2></div><span className="specialist-panel-icon"><MapPin size={18}/></span></div>
   {!farmId?<div className="specialist-map-canvas-empty"><div className="specialist-map-empty-mark"><MapPin size={30}/></div><strong>هنوز کشاورزی را انتخاب نکرده‌اید</strong><span>پس از انتخاب پرونده کشاورز، نقشه ایزومتریک و اطلاعات همان مزرعه در این بوم نمایش داده می‌شود.</span></div>:loading?<div className="specialist-chart-empty">در حال دریافت نقشه و لایه‌های ثبت‌شده مزرعه…</div>:error?<div className="notice warning" role="alert">{error}</div>:<>
-   <div style={{position:"relative"}}>
-   <IsoFarmMap fields={fields} crops={crops} irrigation={irrigation} recommendations={recommendations} aiRecommendations={aiRecommendations} assets={assets} ponds={ponds} routes={routes} routeDrawing={false} routeDraft={[]} onPlaceRoutePoint={()=>{}} pondDrawing={false} pondDraft={[]} onPlacePondPoint={()=>{}} selection={selection} onSelect={setSelection} placing={false} onPlacePoint={()=>{}}/>
-    <FarmMapLayoutPreview farmId={farmId} fields={fields}/>
+   <div style={{position:"relative",height:farmId==="08872307-d7c5-448b-861e-ccbf85c17faf"?"clamp(280px,58vw,520px)":undefined,minHeight:farmId==="08872307-d7c5-448b-861e-ccbf85c17faf"?280:undefined,maxHeight:farmId==="08872307-d7c5-448b-861e-ccbf85c17faf"?520:undefined,overflow:"hidden",borderRadius:18,background:farmId==="08872307-d7c5-448b-861e-ccbf85c17faf"?"#0e1114":undefined}}>
+   {farmId!=="08872307-d7c5-448b-861e-ccbf85c17faf"&&<IsoFarmMap fields={fields} crops={crops} irrigation={irrigation} recommendations={recommendations} aiRecommendations={aiRecommendations} assets={assets} ponds={ponds} routes={routes} routeDrawing={false} routeDraft={[]} onPlaceRoutePoint={()=>{}} pondDrawing={false} pondDraft={[]} onPlacePondPoint={()=>{}} selection={selection} onSelect={setSelection} placing={false} onPlacePoint={()=>{}}/>}
+   <FarmMapLayoutPreview farmId={farmId} fields={fields}/>
    </div>
    <p className="specialist-source-note">این نمای فقط‌خواندنی از همان مرز قطعات، کشت‌ها، دارایی‌های تأییدشده و اقدامات مجاز پرونده مزرعه استفاده می‌کند. ویرایش نقشه و ثبت موقعیت فقط از کارتابل کشاورز انجام می‌شود.</p>
   </>}
