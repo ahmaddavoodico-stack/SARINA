@@ -11,6 +11,7 @@ import FarmerExternalCommunicationInbox from "./components/FarmerExternalCommuni
 import "./components/sarina-communication-center.css";
 
 type ChatMessage={id:string|number;role:"farmer"|"sarina";text:string;internalText?:string;audioUrl?:string;created_at?:string};
+type FarmRegistrationState={status:string;draft:Record<string,any>;extracted_fields?:string[];missing_fields?:string[];confidence?:number|null;updated_at?:string}|null;
 type NavTarget="learning"|"experts"|"expert-chat"|"companies"|"marketplace"|"institutions"|"farms"|"expert-guide";
 type InboxChannel="all"|"sellers"|"buyers"|"institutions";
 type SarinaRole="admin"|"expert"|"farmer"|"organization"|"livestock_keeper";
@@ -73,6 +74,7 @@ export default function SarinaCompanion({isAdmin=false,role="farmer",userId,unre
  const[inboxChannel,setInboxChannel]=useState<InboxChannel>("all");
  const[draft,setDraft]=useState("");
  const[messages,setMessages]=useState<ChatMessage[]>([]);
+ const[farmRegistration,setFarmRegistration]=useState<FarmRegistrationState>(null);
  const[conversationId,setConversationId]=useState<string|null>(null);
  const[historyLoaded,setHistoryLoaded]=useState(false);
  const[welcomeAudioUrl,setWelcomeAudioUrl]=useState<string|undefined>(undefined);
@@ -120,6 +122,7 @@ export default function SarinaCompanion({isAdmin=false,role="farmer",userId,unre
     if(error||!data?.ok)throw error||new Error("CHAT_HISTORY_UNAVAILABLE");
     if(!active)return;
     setConversationId(typeof data.conversation_id==="string"?data.conversation_id:null);
+    if(role==="farmer")setFarmRegistration(data.farm_registration&&typeof data.farm_registration==="object"?data.farm_registration:null);
     try{const welcomeBlob=await loadChatAudio(welcomeAudioId);if(welcomeBlob){setWelcomeAudioUrl(URL.createObjectURL(welcomeBlob));localStorage.setItem("sarina-welcome-audio-v1:"+(userId||"anonymous"),"done");}}catch{/* Welcome audio is optional when local storage is unavailable. */}
     const restored=Array.isArray(data.messages)?await Promise.all(data.messages.map(async(item:any)=>{
      const id=String(item.id);
@@ -163,6 +166,7 @@ export default function SarinaCompanion({isAdmin=false,role="farmer",userId,unre
    }});
    if(error||!data?.ok||typeof data.answer!=="string")throw new Error(typeof data?.code==="string"?data.code:"SARINA_CHAT_REQUEST_FAILED");
    if(typeof data.conversation_id==="string")setConversationId(data.conversation_id);
+   if(role==="farmer"&&data.farm_registration&&typeof data.farm_registration==="object")setFarmRegistration(data.farm_registration);
    const latestUserMessage=[...nextMessages].reverse().find(message=>message.role==="farmer");
    if(latestUserMessage&&typeof data.user_message_id==="string"){
     try{await moveChatAudio(latestUserMessage.id,data.user_message_id);}catch{/* Voice playback cache is optional; text remains persisted. */}
@@ -250,6 +254,16 @@ export default function SarinaCompanion({isAdmin=false,role="farmer",userId,unre
       {message.role==="farmer"?(currentAvatarUrl?<img src={currentAvatarUrl} alt="" style={{width:32,height:32,borderRadius:"50%",objectFit:"cover"}}/>:<span style={{width:32,height:32,borderRadius:"50%",display:"grid",placeItems:"center",background:"#edf4eb",color:"#47734e"}}><UserRound size={17}/></span>):<img src="/sarina-logo.svg" alt="سارینا" style={{width:32,height:32,borderRadius:"50%",objectFit:"contain",background:"#f0f7ed",padding:3}}/>}
       <span style={{display:"grid",gap:2}}><b className="sarina-message-sender">{message.role==="farmer"?(currentDisplayName||"شما"):"SARINA"}</b><small style={{fontSize:10,color:"#718174"}}>{message.role==="farmer"?(role==="expert"?"متخصص":role==="admin"?"مدیر سامانه":role==="organization"?"نماینده سازمان":"کشاورز"):"همراه هوشمند"}</small></span>
      </div>{message.audioUrl&&<audio controls preload="metadata" src={message.audioUrl} aria-label={"پیام صوتی از "+(message.role==="farmer"?"شما":"SARINA")} onPlay={event=>{const current=event.currentTarget;current.closest(".sarina-chat-panel")?.querySelectorAll("audio").forEach(other=>{if(other!==current)other.pause();});}}/>}{message.text}</div>)}
+     {role==="farmer"&&farmRegistration&&<section aria-label="پیشرفت ثبت مزرعه با سارینا" style={{margin:"12px 0",padding:"12px 14px",border:"1px solid #dce9d9",borderRadius:14,background:"#f7fbf5",color:"#294b31"}}>
+      <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:8,marginBottom:8}}><strong style={{fontSize:13}}>پرونده مزرعه در حال تکمیل</strong><span style={{fontSize:11,color:"#53765a"}}>{farmRegistration.status==="ready_for_review"?"آماده بازبینی اولیه":"ثبت تدریجی اطلاعات"}</span></div>
+      <div style={{fontSize:12,lineHeight:1.9}}>
+       {farmRegistration.draft?.farm?.farm_name&&<div>نام مزرعه: <b>{String(farmRegistration.draft.farm.farm_name)}</b></div>}
+       {typeof farmRegistration.draft?.farm?.total_area==="number"&&<div>مساحت اعلام‌شده: <b>{farmRegistration.draft.farm.total_area} {String(farmRegistration.draft.farm.area_unit||"هکتار")}</b></div>}
+       {Array.isArray(farmRegistration.draft?.crops)&&farmRegistration.draft.crops.length>0&&<div>کشت‌ها: <b>{farmRegistration.draft.crops.map((x:any)=>String(x.crop_name||"")).filter(Boolean).join("، ")}</b></div>}
+       <div>اطلاعات دریافت‌شده: <b>{farmRegistration.extracted_fields?.length||0}</b> مورد</div>
+       {farmRegistration.missing_fields?.length>0&&<div style={{color:"#6b7058"}}>موارد تکمیل‌نشده: {farmRegistration.missing_fields.length} مورد؛ سارینا آن‌ها را به‌تدریج می‌پرسد.</div>}
+      </div>
+     </section>}
      {showNotice&&<div className="sarina-prototype-note">{role==="farmer"?"پیامت در این پیش‌نمایش ثبت شد. اتصال پاسخ‌گوی هوشمند برای این نقش هنوز فعال نشده است.":"گفت‌وگوی عمومی این نقش هنوز به منبع پیام‌رسانی تأییدشده متصل نشده است؛ از نمایش یا ثبت پیام غیرواقعی خودداری می‌شود."}</div>}
      {status&&<div className="sarina-prototype-note" role="status">{status}</div>}
     </div>
