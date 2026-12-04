@@ -151,7 +151,8 @@ export async function handlePublicConversation(input: {
 
   const isVisionRequest = Boolean(imageDataUrl);
   const groqApiKey = Deno.env.get("GROQ_API_KEY");
-  const rawVisionBaseUrl = Deno.env.get("SARINA_QWEN_VISION_BASE_URL")?.trim() || "";\n  const visionBaseUrl = rawVisionBaseUrl.endsWith("/") ? rawVisionBaseUrl.slice(0, -1) : rawVisionBaseUrl;
+  const rawVisionBaseUrl = Deno.env.get("SARINA_QWEN_VISION_BASE_URL")?.trim() || "";
+  const visionBaseUrl = rawVisionBaseUrl.endsWith("/") ? rawVisionBaseUrl.slice(0, -1) : rawVisionBaseUrl;
   const visionApiKey = Deno.env.get("SARINA_QWEN_VISION_API_KEY")?.trim();
   const visionModel = Deno.env.get("SARINA_QWEN_VISION_MODEL")?.trim() || VISION_MODEL;
   let visionEndpoint = "";
@@ -328,7 +329,7 @@ Use nulls and empty arrays when no new facts are stated. Omit unknown scalar key
         answer = structured.answer.trim();
         farmExtraction = structured.farm_registration ?? null;
       } catch {
-        throw new Error("GROQ_INVALID_FARMER_RESPONSE");
+        throw new Error(isVisionRequest ? "QWEN_VISION_INVALID_FARMER_RESPONSE" : "GROQ_INVALID_FARMER_RESPONSE");
       }
     }
     let farmRegistration: Awaited<ReturnType<typeof extractAndSaveFarmRegistration>> | null = null;
