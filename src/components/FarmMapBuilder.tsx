@@ -94,9 +94,9 @@ export default function FarmMapBuilder({farmId,farm,crops,fields}:{farmId:string
   try{
    const authUser=(await db.auth.getUser()).data?.user;
    const now=new Date().toISOString();
-   let confirmedItems=items.map(item=>({...item,placement_status:"confirmed" as const}));
-   let confirmedFeatures=features.map(feature=>({...feature,placement_status:feature.placement_status||"confirmed" as const}));
-   for(const item of confirmedItems.filter(item=>item.source_record_table==="farm_assets"&&item.source_record_id&&item.geo?.type==="Point")){
+   let confirmedItems:Item[]=items.map(item=>({...item,placement_status:item.source_record_table&&item.placement_status==="proposed"&&!item.position_changed?"proposed":"confirmed"}));
+   let confirmedFeatures:Feature[]=features.map(feature=>({...feature,placement_status:feature.source_record_table&&feature.placement_status==="proposed"?"proposed":"confirmed"}));
+   for(const item of confirmedItems.filter(item=>item.source_record_table==="farm_assets"&&item.source_record_id&&item.geo?.type==="Point"&&item.placement_status==="confirmed")){
     const validSources=["farmer_pin","device_gps","surveyed","imported_verified"];
     const locationSource=validSources.includes(String(item.source))?item.source:"farmer_pin";
     const {error:updateError}=await db.from("farm_assets").update({location:item.geo,location_source:locationSource,is_location_confirmed:true,location_confirmed_at:now,updated_at:now}).eq("id",item.source_record_id).eq("farm_id",farmId);
