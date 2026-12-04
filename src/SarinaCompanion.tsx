@@ -30,6 +30,7 @@ type InboxChannel="all"|"sellers"|"buyers"|"institutions";
 type SarinaRole="admin"|"expert"|"farmer"|"organization"|"livestock_keeper";
 
 const SHARED_GUIDE_AUDIO_BUCKET="sarina-shared-guide-audio";
+const CHAT_IMAGE_ATTACHMENTS_ENABLED=false;
 async function loadSharedGuideAudio(id:string):Promise<Blob|null>{
  if(!supabase)return null;
  try{const {data}=supabase.storage.from(SHARED_GUIDE_AUDIO_BUCKET).getPublicUrl(id+".mp3");const response=await fetch(data.publicUrl,{cache:"force-cache"});if(!response.ok)return null;return await response.blob();}catch{return null;}
@@ -255,7 +256,7 @@ export default function SarinaCompanion({isAdmin=false,role="farmer",userId,unre
    setStatus("پاسخ سارینا · گفت‌وگوی امن و ثبت مصرف");
   }catch(error){
    const code=error instanceof Error?error.message:"SARINA_CHAT_REQUEST_FAILED";
-   setStatus(code.includes("AI_MONTHLY_BUDGET_EXHAUSTED")?"سقف بودجه ماهانه هوش مصنوعی تکمیل شده است؛ پاسخ‌گویی پس از دوره بعدی دوباره فعال می‌شود.":code.includes("RATE_LIMITED")?"برای حفظ کیفیت و کنترل هزینه، کمی بعد دوباره پیام بدهید.":code.includes("ACTIVE_ACCOUNT_REQUIRED")?"برای گفتگو با سارینا، حساب کاربری باید فعال باشد.": "فعلاً ارتباط با پاسخ‌گوی سارینا برقرار نشد. لطفاً کمی بعد دوباره تلاش کنید.");
+   setStatus(code.includes("AI_MONTHLY_BUDGET_EXHAUSTED")?"سقف بودجه ماهانه هوش مصنوعی تکمیل شده است؛ پاسخ‌گویی پس از دوره بعدی دوباره فعال می‌شود.":code.includes("RATE_LIMITED")?"برای حفظ کیفیت و کنترل هزینه، کمی بعد دوباره پیام بدهید.":code.includes("ACTIVE_ACCOUNT_REQUIRED")?"برای گفتگو با سارینا، حساب کاربری باید فعال باشد.":code.includes("VISION_BUDGET_GUARD_REQUIRED")?"ارسال و تحلیل تصویر تا تکمیل کنترل هزینه این قابلیت هنوز فعال نشده است؛ می‌توانی فعلاً پیام متنی یا صوتی بفرستی.": "فعلاً ارتباط با پاسخ‌گوی سارینا برقرار نشد. لطفاً کمی بعد دوباره تلاش کنید.");
   }finally{setBusy(false);}
  }
 
@@ -371,11 +372,11 @@ export default function SarinaCompanion({isAdmin=false,role="farmer",userId,unre
      {status&&<div className="sarina-prototype-note" role="status">{status}</div>}
     </div>
     <form className={"sarina-chat-compose"+(isAdmin?" sarina-chat-compose-admin":"")} onSubmit={send}>
-     {pendingImage&&<div style={{display:"flex",alignItems:"center",gap:8,padding:"7px 10px",background:"#f0f7ed",borderRadius:12,margin:"0 8px 8px"}}><img src={pendingImage.previewUrl} alt="پیش‌نمایش تصویر انتخاب‌شده" style={{width:54,height:54,objectFit:"cover",borderRadius:8}}/><span style={{flex:1,fontSize:12}}>تصویر آماده ارسال است</span><button type="button" onClick={()=>setPendingImage(null)} aria-label="حذف تصویر انتخاب‌شده"><X size={16}/></button></div>}
-     {imageInputError&&<div role="alert" style={{fontSize:12,color:"#a33",padding:"4px 10px"}}>{imageInputError}</div>}
-     <input ref={imageInputRef} type="file" accept="image/jpeg,image/png,image/webp" style={{display:"none"}} onChange={event=>void chooseChatImage(event.target.files?.[0])}/>
+     {CHAT_IMAGE_ATTACHMENTS_ENABLED&&pendingImage&&<div style={{display:"flex",alignItems:"center",gap:8,padding:"7px 10px",background:"#f0f7ed",borderRadius:12,margin:"0 8px 8px"}}><img src={pendingImage.previewUrl} alt="پیش‌نمایش تصویر انتخاب‌شده" style={{width:54,height:54,objectFit:"cover",borderRadius:8}}/><span style={{flex:1,fontSize:12}}>تصویر آماده ارسال است</span><button type="button" onClick={()=>setPendingImage(null)} aria-label="حذف تصویر انتخاب‌شده"><X size={16}/></button></div>}
+     {CHAT_IMAGE_ATTACHMENTS_ENABLED&&imageInputError&&<div role="alert" style={{fontSize:12,color:"#a33",padding:"4px 10px"}}>{imageInputError}</div>}
+     {CHAT_IMAGE_ATTACHMENTS_ENABLED&&<input ref={imageInputRef} type="file" accept="image/jpeg,image/png,image/webp" style={{display:"none"}} onChange={event=>void chooseChatImage(event.target.files?.[0])}/>}
      <VoiceMessageControls region={farmRegion} onVoiceMessage={receiveVoiceMessage} onTranscription={receiveTranscription} textToSpeak={guideSpeechRequest?.text||(welcomeAudioNeeded?welcomeText:latestSarinaReplyMessage?.audioUrl?undefined:latestSarinaReply)} speechRequestId={guideSpeechRequest?.id||(welcomeAudioNeeded?welcomeAudioId:latestSarinaReplyMessage?.id)} speechLanguage="fa" autoGenerateAudio onVoiceReplyAudio={receiveVoiceReplyAudio} onAudioGenerationComplete={(success)=>{if(welcomeAudioTargetRef.current&&!success)welcomeAudioTargetRef.current=false;if(guideAudioTargetRef.current&&!success){guideAudioTargetRef.current=null;setGuideSpeechRequest(null);}}} disabled={busy||!historyLoaded}/>
-     <button type="button" onClick={()=>imageInputRef.current?.click()} disabled={busy||!historyLoaded||imagePreparing} aria-label="افزودن عکس مزرعه" title="ارسال عکس"><ImagePlus size={19}/></button>
+     {CHAT_IMAGE_ATTACHMENTS_ENABLED&&<button type="button" onClick={()=>imageInputRef.current?.click()} disabled={busy||!historyLoaded||imagePreparing} aria-label="افزودن عکس مزرعه" title="ارسال عکس"><ImagePlus size={19}/></button>}
      <input value={draft} onChange={e=>setDraft(e.target.value)} placeholder="اینجا برای سارینا بنویس..." aria-label="پیام شما به سارینا" maxLength={2000} disabled={busy||!historyLoaded}/>
      <button type="submit" disabled={(!draft.trim()&&!pendingImage)||busy||!historyLoaded||imagePreparing} aria-label="ارسال پیام">{imagePreparing?<span className="sarina-chat-spinner"/>:busy?<span className="sarina-chat-spinner"/>:<ArrowUp size={18}/>}</button>
     </form>
