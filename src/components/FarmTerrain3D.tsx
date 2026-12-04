@@ -85,12 +85,14 @@ function addAsset(tri:(a:P3,b:P3,c:P3,color:[number,number,number])=>void,item:A
   addBox(tri,x,z,s*.55,s*.13,y+s*.49,y+s*.57,[.70,.47,.19],rotation);
   addCylinder(tri,x+s*.2,z,s*.055,y+s*.54,y+s*.82,8,[.37,.43,.39]);
  }else if(kind==="pond"){
-  const w=s*.9,d=s*.72,rim=s*.1;
-  addBox(tri,x,z,w,rim,y,y+s*.17,[.40,.28,.16],rotation);
-  addBox(tri,x,z,w,rim,y,y+s*.17,[.40,.28,.16],rotation+Math.PI/2);
-  addBox(tri,x,z,w-rim*1.6,rim*.72,y,y+s*.17,[.40,.28,.16],rotation);
-  addBox(tri,x,z,w,rim*.72,y,y+s*.17,[.40,.28,.16],rotation+Math.PI/2);
-  addBox(tri,x,z,w*.66,d*.58,y+s*.07,y+s*.075,[.18,.43,.61],rotation);
+  const w=s*.9,d=s*.72,rim=s*.1,co=Math.cos(rotation),si=Math.sin(rotation);
+  const offset=(a:number,b:number)=>({x:x+a*co-b*si,z:z+a*si+b*co});
+  const back=offset(0,-d/2+rim/2),front=offset(0,d/2-rim/2),left=offset(-w/2+rim/2,0),right=offset(w/2-rim/2,0);
+  addBox(tri,back.x,back.z,w,rim,y,y+s*.17,[.40,.28,.16],rotation);
+  addBox(tri,front.x,front.z,w,rim,y,y+s*.17,[.40,.28,.16],rotation);
+  addBox(tri,left.x,left.z,rim,d-rim*2,y,y+s*.17,[.40,.28,.16],rotation);
+  addBox(tri,right.x,right.z,rim,d-rim*2,y,y+s*.17,[.40,.28,.16],rotation);
+  addBox(tri,x,z,w-rim*2,d-rim*2,y+s*.065,y+s*.07,[.18,.43,.61],rotation);
  }else if(kind==="gate"||kind==="fence"){
   for(const dx of [-.32,.32])addBox(tri,x+Math.cos(rotation)*s*dx,z+Math.sin(rotation)*s*dx,s*.075,s*.075,y,y+s*.72,[.42,.27,.14],rotation);
   for(let k=0;k<3;k++)addBox(tri,x,z,s*.78,s*.06,y+s*(.2+k*.19),y+s*(.25+k*.19),[.57,.38,.20],rotation);
