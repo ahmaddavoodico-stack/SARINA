@@ -102,3 +102,16 @@
 .sarina-mode-switch.active{background:#eaf5e5;border-color:#a9cfa0;color:#17683c}
 .sarina-inbox-channel-label{display:inline-flex;align-items:center;border-radius:999px;background:#eef6e9;color:#286b43;padding:2px 7px;font-size:9px;font-weight:700}
 @media(max-width:760px){.sarina-mode-switches{gap:4px}.sarina-mode-switches .sarina-mode-switch{font-size:9px;padding:6px 7px}}
+
+/* WhatsApp-like read states and bite-sized farmer onboarding */
+.sarina-guide-message{align-self:flex-end;width:min(92%,340px);padding:12px 13px;border-radius:14px 14px 4px 14px;border:1px solid #e2eadf;background:#f0f6ed;color:#365b42;box-shadow:0 2px 8px #214a2b08}
+.sarina-guide-message.is-unread{background:#e8f3e5;border-color:#a9c9a7;box-shadow:inset -3px 0 #4c9a5e,0 2px 8px #214a2b08}
+.sarina-guide-message.is-read{background:#fff;border-color:#e7eee5}
+.sarina-guide-message-top{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:10px}
+.sarina-guide-message-top span{font-size:9px;color:#729078;white-space:nowrap}
+.sarina-guide-message p{margin:7px 0 9px;font-size:11px;line-height:1.9;white-space:pre-wrap}
+.sarina-guide-audio-button,.sarina-guide-read-button{border:1px solid #d5e4d3;background:#fff;color:#3c754b;border-radius:8px;padding:7px 9px;font:inherit;font-size:9px;cursor:pointer;margin-left:5px}
+.sarina-guide-read-button{color:#718276;border-color:#e4ebe2}
+.sarina-guide-message audio{display:block;width:100%;height:36px;margin:6px 0}
+.sarina-message.is-unread{background:#f3f8f0;border-color:#c5d9c0;box-shadow:inset -3px 0 #6ca36d}
+.sarina-read-receipt{display:block;margin-top:5px;text-align:left;font-size:8px;color:#91a094}
