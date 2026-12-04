@@ -7,7 +7,7 @@ import { retrieveFaqCandidates, buildFaqPromptContext } from "./faq-retrieval.ts
 import { recordFaqQuestionSignal } from "./faq-question-signal.ts";
 
 const MODEL = "openai/gpt-oss-20b";
-const VISION_MODEL = "qwen/qwen3.8-27b";
+const VISION_MODEL = "sarina-qwen3-vl-2b";
 const MAX_MESSAGES = 8;
 const MAX_MESSAGE_CHARS = 2_000;
 const MAX_TOTAL_CHARS = 8_000;
@@ -103,8 +103,9 @@ export async function handlePublicConversation(input: {
   conversationId = conversation.id;
   const latestUserMessage = messages[messages.length - 1];
   if (!latestUserMessage || latestUserMessage.role !== "user") return json(422, { ok: false, code: "INVALID_CONVERSATION_MESSAGES" });
-  // Keep image inference disabled until its model-specific price is covered by the hard budget reservation and settlement path.
-  if (imageDataUrl) return json(503, { ok: false, code: "VISION_BUDGET_GUARD_REQUIRED" });
+  if (imageDataUrl && !roleCodes.includes("farmer")) {
+    return json(403, { ok: false, code: "FARMER_IMAGE_UPLOAD_ONLY" });
+  }
   const { data: previousMessages, error: historyError } = await serviceClient.from("ai_messages")
     .select("sender_type,message_text").eq("conversation_id", conversationId).gte("created_at", cutoff)
     .in("sender_type", ["user", "assistant"]).not("message_text", "is", null)
@@ -148,8 +149,31 @@ export async function handlePublicConversation(input: {
     return json(code === "RATE_LIMITED" ? 429 : 503, { ok: false, code });
   }
 
-  const apiKey = Deno.env.get("GROQ_API_KEY");
-  if (!apiKey) {
+  const isVisionRequest = Boolean(imageDataUrl);
+  const groqApiKey = Deno.env.get("GROQ_API_KEY");
+  const visionBaseUrl = Deno.env.get("SARINA_QWEN_VISION_BASE_URL")?.trim().replace(/\\/+$/, "");
+  const visionApiKey = Deno.env.get("SARINA_QWEN_VISION_API_KEY")?.trim();
+  const visionModel = Deno.env.get("SARINA_QWEN_VISION_MODEL")?.trim() || VISION_MODEL;
+  let visionEndpoint = "";
+  if (isVisionRequest) {
+    if (!visionBaseUrl || !visionApiKey) {
+      await serviceClient.rpc("sarina_release_public_chat_budget", { p_request_id: requestId });
+      return json(503, { ok: false, code: "VISION_PROVIDER_NOT_CONFIGURED" });
+    }
+    try {
+      const parsed = new URL(visionBaseUrl);
+      const localDevelopmentHost = parsed.hostname === "localhost" || parsed.hostname === "127.0.0.1";
+      if ((parsed.protocol !== "https:" && !localDevelopmentHost) ||
+          !parsed.pathname.replace(/\\/+$/, "").endsWith("/v1") ||
+          parsed.username || parsed.password || parsed.search || parsed.hash) {
+        throw new Error("INVALID_VISION_ENDPOINT");
+      }
+      visionEndpoint = visionBaseUrl + "/chat/completions";
+    } catch {
+      await serviceClient.rpc("sarina_release_public_chat_budget", { p_request_id: requestId });
+      return json(503, { ok: false, code: "VISION_PROVIDER_CONFIGURATION_INVALID" });
+    }
+  } else if (!groqApiKey) {
     await serviceClient.rpc("sarina_release_public_chat_budget", { p_request_id: requestId });
     return json(503, { ok: false, code: "AI_PROVIDER_CREDENTIAL_MISSING" });
   }
@@ -267,27 +291,33 @@ Use nulls and empty arrays when no new facts are stated. Omit unknown scalar key
           ] }
         : message
     );
-    const response = await fetch("https://api.groq.com/openai/v1/chat/completions", {
-      method: "POST",
-      headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
-      signal: AbortSignal.timeout(45_000),
-      body: JSON.stringify({
-        model: imageDataUrl ? VISION_MODEL : MODEL,
-        messages: [{ role: "system", content: system }, ...providerMessages],
-        temperature: 0.3,
-        max_tokens: imageDataUrl ? 700 : MAX_OUTPUT_TOKENS,
-        ...(!imageDataUrl && roleCodes.includes("farmer") ? { reasoning_effort: "low", reasoning_format: "hidden" } : {}),
-        stream: false,
-        ...(roleCodes.includes("farmer") ? { response_format: { type: "json_object" } } : {}),
-      }),
-    });
-    if (!response.ok) throw new Error(`GROQ_HTTP_${response.status}`);
+    const response = await fetch(
+      isVisionRequest ? visionEndpoint : "https://api.groq.com/openai/v1/chat/completions",
+      {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${isVisionRequest ? visionApiKey : groqApiKey}`,
+          "Content-Type": "application/json",
+        },
+        signal: AbortSignal.timeout(isVisionRequest ? 90_000 : 45_000),
+        body: JSON.stringify({
+          model: isVisionRequest ? visionModel : MODEL,
+          messages: [{ role: "system", content: system }, ...providerMessages],
+          temperature: 0.3,
+          max_tokens: isVisionRequest ? 700 : MAX_OUTPUT_TOKENS,
+          ...(!isVisionRequest && roleCodes.includes("farmer") ? { reasoning_effort: "low", reasoning_format: "hidden" } : {}),
+          stream: false,
+          ...(roleCodes.includes("farmer") ? { response_format: { type: "json_object" } } : {}),
+        }),
+      },
+    );
+    if (!response.ok) throw new Error(`${isVisionRequest ? "QWEN_VISION" : "GROQ"}_HTTP_${response.status}`);
     const data = await response.json();
     const rawContent = data?.choices?.[0]?.message?.content;
     const usage = data?.usage;
     if (typeof rawContent !== "string" || !rawContent.trim() ||
-        !Number.isInteger(usage?.prompt_tokens) || !Number.isInteger(usage?.completion_tokens)) {
-      throw new Error("GROQ_INVALID_RESPONSE");
+        (!isVisionRequest && (!Number.isInteger(usage?.prompt_tokens) || !Number.isInteger(usage?.completion_tokens)))) {
+      throw new Error(isVisionRequest ? "QWEN_VISION_INVALID_RESPONSE" : "GROQ_INVALID_RESPONSE");
     }
     let answer = rawContent.trim();
     let farmExtraction: unknown = null;
@@ -304,8 +334,10 @@ Use nulls and empty arrays when no new facts are stated. Omit unknown scalar key
     let farmRegistration: Awaited<ReturnType<typeof extractAndSaveFarmRegistration>> | null = null;
     let farmCommit: Awaited<ReturnType<typeof confirmFarmRegistration>> | null = null;
     let finalAnswer = answer;
-    const totalInputTokens = usage.prompt_tokens as number;
-    const totalOutputTokens = usage.completion_tokens as number;
+    // Self-hosted Qwen has no per-token API charge. Keep it inside the shared request/rate guard,
+    // but settle zero billable API tokens so it does not consume the $10 external-API budget.
+    const totalInputTokens = isVisionRequest ? 0 : usage.prompt_tokens as number;
+    const totalOutputTokens = isVisionRequest ? 0 : usage.completion_tokens as number;
     if (roleCodes.includes("farmer")) {
       try {
         farmRegistration = await extractAndSaveFarmRegistration({
@@ -362,8 +394,8 @@ Use nulls and empty arrays when no new facts are stated. Omit unknown scalar key
       user_message_id: savedUserMessage.id,
       assistant_message_id: savedAssistantMessage.id,
       answer: finalAnswer,
-      provider: "groq",
-      model: MODEL,
+      provider: isVisionRequest ? "self-hosted-qwen" : "groq",
+      model: isVisionRequest ? visionModel : MODEL,
       role: roleCodes,
       language,
       faq_retrieval: {
@@ -391,9 +423,15 @@ Use nulls and empty arrays when no new facts are stated. Omit unknown scalar key
       } : null,
     });
   } catch (error) {
-    // The provider may have processed a request before a timeout/network error.
-    // Account the full reservation rather than releasing budget optimistically.
-    await serviceClient.rpc("sarina_finalize_public_chat_unknown_cost", { p_request_id: requestId });
+    // A self-hosted inference request has no per-token provider bill; release its API-budget
+    // reservation at zero. For Groq, conservatively retain the unknown-cost settlement.
+    if (isVisionRequest) {
+      await serviceClient.rpc("sarina_settle_public_chat_budget", {
+        p_request_id: requestId, p_input_tokens: 0, p_output_tokens: 0, p_latency_ms: Date.now() - startedAt,
+      });
+    } else {
+      await serviceClient.rpc("sarina_finalize_public_chat_unknown_cost", { p_request_id: requestId });
+    }
     const code = error instanceof Error ? error.message : "AI_PROVIDER_REQUEST_FAILED";
     console.error("SARINA public chat provider error", code);
     return json(code === "GROQ_HTTP_429" ? 429 : 502, {
