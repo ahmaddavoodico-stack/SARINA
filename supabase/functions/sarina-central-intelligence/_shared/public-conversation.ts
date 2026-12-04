@@ -179,6 +179,7 @@ Use nulls and empty arrays when no new facts are stated. Omit unknown scalar key
     buildSarinaLanguageGuide(latestUserMessage.content, language),
     buildSarinaConversationPhraseGuide(language),
     buildSarinaConversationBehaviorGuide(modelMessages, language),
+    roleCodes.includes("farmer") ? "FINAL RESPONSE FORMAT OVERRIDE: output valid JSON only with exactly the top-level keys answer and farm_registration. answer is the farmer-facing reply in natural Persian; farm_registration is a compact patch of only explicitly reported facts. Do not output markdown fences or any text outside JSON." : "",
   ].join(" ");
 
   const startedAt = Date.now();
@@ -192,6 +193,7 @@ Use nulls and empty arrays when no new facts are stated. Omit unknown scalar key
         messages: [{ role: "system", content: system }, ...modelMessages],
         temperature: 0.3,
         max_tokens: MAX_OUTPUT_TOKENS,
+        ...(roleCodes.includes("farmer") ? { reasoning_effort: "low", reasoning_format: "hidden" } : {}),
         stream: false,
         ...(roleCodes.includes("farmer") ? { response_format: { type: "json_object" } } : {}),
       }),
