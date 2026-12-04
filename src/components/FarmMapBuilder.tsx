@@ -41,7 +41,53 @@ export default function FarmMapBuilder({farmId,farm,crops,fields}:{farmId:string
  const [items,setItems]=useState<Item[]>([]),[features,setFeatures]=useState<Feature[]>([]),[open,setOpen]=useState(false),[loading,setLoading]=useState(true),[saving,setSaving]=useState(false),[error,setError]=useState("");
  useEffect(()=>()=>{announceMapEditor(false);},[]);
  const tools=useMemo(()=>{const list=[...baseTools];(farm.water_structures||[]).forEach((w:any)=>{const side=Math.sqrt(Math.max(0,Number(w?.area_m2)||0));list.push({kind:/pond|pool|استخر/i.test(String(w?.type||w?.name||""))?"pond":"pump",label:String(w?.name||w?.type||"سازه آبی"),emoji:"",source:"registration",location_hint:typeof w?.location_hint==="string"?w.location_hint:undefined,width_m:side||5,length_m:side||5,size:side?sizeForMeters(side,fields):76});});(farm.irrigation_systems||[]).forEach((w:any)=>list.push({kind:"pump",label:String(w?.name||w?.method||"تجهیز آبیاری"),emoji:"🚰",source:"registration"}));const profile=farm.registration_profile||{};(Array.isArray(profile.infrastructure)?profile.infrastructure:[]).forEach((item:any)=>{const raw=String(item?.asset_type||item?.name||"");const kind=/road|جاده/i.test(raw)?"road":/pond|pool|استخر/i.test(raw)?"pond":/warehouse|انبار/i.test(raw)?"warehouse":/well|چاه/i.test(raw)?"well":/pump|پمپ/i.test(raw)?"pump":/greenhouse|گلخانه/i.test(raw)?"greenhouse":/livestock|دامداری/i.test(raw)?"livestock":/fence|حصار/i.test(raw)?"fence":"house";list.push({kind,label:String(item?.name||"زیرساخت")+ (item?.location_hint?" · "+String(item.location_hint):""),emoji:"",source:"registration",location_hint:typeof item?.location_hint==="string"?item.location_hint:undefined});});(Array.isArray(profile.map_features)?profile.map_features:[]).forEach((item:any)=>{const raw=String(item?.feature_type||"");const kind=/drain|زهکش/i.test(raw)?"drainage":/irrigation|canal|آبیاری|کانال/i.test(raw)?"irrigation":/dirt|خاکی/i.test(raw)?"dirt_road":"road";list.push({kind,label:String(item?.name||item?.feature_type||"مسیر")+ (item?.location_hint?" · "+String(item.location_hint):""),emoji:"",source:"registration",location_hint:typeof item?.location_hint==="string"?item.location_hint:undefined});});crops.forEach(c=>{const label=[c.crop_label,c.variety_label].filter(Boolean).join(" · ");if(label)list.push({kind:"crop",label,emoji:"🌱"});});return list;},[farm,crops,fields]);
- useEffect(()=>{let active=true;async function load(){setLoading(true);const r=await db.from("farm_map_layouts").select("layout").eq("farm_id",farmId).maybeSingle();if(!active)return;if(r.error)setError("بارگذاری چیدمان نقشه انجام نشد.");else{const layout=r.data?.layout||{};const loadedItems=Array.isArray(layout.items)?layout.items:[];setItems(loadedItems.map((item:any)=>{const coordinates=item.geo?.type==="Point"?item.geo.coordinates:layoutToGeo(item,fields);return {...item,geo:coordinates?{type:"Point",coordinates}:undefined,source:item.source||"legacy_layout_georeference",placement_status:item.placement_status||"confirmed"};}));const loadedFeatures=Array.isArray(layout.features)?layout.features:[];setFeatures(loadedFeatures.map((feature:any)=>{const coordinates=feature.geo?.type==="LineString"?feature.geo.coordinates:Array.isArray(feature.points)?feature.points.map((point:any)=>layoutToGeo(point,fields)).filter(Boolean):[];return {...feature,geo:coordinates.length>1?{type:"LineString",coordinates}:feature.geo,source:feature.source||"legacy_layout_georeference",placement_status:feature.placement_status||"confirmed"};}));}setLoading(false);}void load();return()=>{active=false;};},[farmId,fields]);
+ useEffect(()=>{
+  let active=true;
+  async function load(){
+   setLoading(true);
+   const [layoutResult,assetResult,featureResult]=await Promise.all([
+    db.from("farm_map_layouts").select("layout").eq("farm_id",farmId).maybeSingle(),
+    db.from("farm_assets").select("id,asset_type,asset_name,location,location_source,position_accuracy_m,is_location_confirmed,metadata,status").eq("farm_id",farmId).eq("status","active").limit(2000),
+    db.from("farm_map_features").select("id,feature_type,geometry,geometry_source,is_geometry_confirmed,width_m,length_m,attributes,status").eq("farm_id",farmId).eq("status","active").limit(1000)
+   ]);
+   if(!active)return;
+   if(layoutResult.error){setError("بارگذاری چیدمان نقشه انجام نشد.");setLoading(false);return;}
+   const layout=layoutResult.data?.layout||{};
+   const loadedItems=(Array.isArray(layout.items)?layout.items:[]).map((item:any)=>{const coordinates=item.geo?.type==="Point"?item.geo.coordinates:layoutToGeo(item,fields);return {...item,geo:coordinates?{type:"Point",coordinates}:undefined,source:item.source||"legacy_layout_georeference",placement_status:item.placement_status||"confirmed"};});
+   const loadedFeatures=(Array.isArray(layout.features)?layout.features:[]).map((feature:any)=>{const coordinates=feature.geo?.type?null:Array.isArray(feature.points)?feature.points.map((point:any)=>layoutToGeo(point,fields)).filter(Boolean):[];return {...feature,geo:feature.geo||(coordinates.length>1?{type:"LineString",coordinates}:undefined),source:feature.source||"legacy_layout_georeference",placement_status:feature.placement_status||"confirmed"};});
+   const knownAssetIds=new Set(loadedItems.filter((item:any)=>item.source_record_table==="farm_assets").map((item:any)=>item.source_record_id));
+   const importedAssets=(assetResult.data||[]).flatMap((row:any)=>{
+    if(knownAssetIds.has(row.id))return [];
+    const coordinates=geometryPoint(row.location),position=coordinates?geoToLayout(coordinates,fields):null;
+    if(!coordinates||!position)return [];
+    const kind=mapAssetKind(row);
+    return [{id:"farm-asset-"+row.id,kind,label:String(row.asset_name||"دارایی مزرعه"),x:position.x,y:position.y,size:76,rotation:0,geo:{type:"Point",coordinates},source:row.location_source||"farmer_pin",placement_status:row.is_location_confirmed?"confirmed":"proposed",source_record_table:"farm_assets",source_record_id:row.id,location_hint:typeof row.metadata?.location_hint==="string"?row.metadata.location_hint:undefined}];
+   });
+   const knownFeatureIds=new Set([...loadedFeatures.filter((feature:any)=>feature.source_record_table==="farm_map_features").map((feature:any)=>feature.source_record_id)]);
+   const importedFeatureItems:Item[]=[];
+   const importedFeatureLines:Feature[]=[];
+   for(const row of featureResult.data||[]){
+    if(knownFeatureIds.has(row.id))continue;
+    const geometry=readGeometry(row.geometry),paths=geometryPaths(geometry),label=String(row.attributes?.name||row.attributes?.label||({pond:"استخر",reservoir:"مخزن آب",farm_route:"جاده یا مسیر",canal:"کانال",drain:"زه‌کش",irrigation_pipe:"خط آبیاری",irrigation_main:"خط اصلی آبیاری",irrigation_lateral:"خط فرعی آبیاری",fence:"حصار",greenhouse:"گلخانه",building:"ساختمان",crop_plot:"قطعه کشت"} as Record<string,string>)[row.feature_type]||"عارضه نقشه");
+    if(paths.length){
+     importedFeatureLines.push({id:"farm-feature-"+row.id,kind:mapFeatureKind(row.feature_type),label,geo:geometry,source:row.geometry_source||"farmer_drawn",placement_status:row.is_geometry_confirmed?"confirmed":"proposed",source_record_table:"farm_map_features",source_record_id:row.id,source_geometry:geometry});
+     continue;
+    }
+    const center=geometryCenter(geometry),position=center?geoToLayout(center,fields):null;
+    if(!center||!position)continue;
+    const kind=row.feature_type==="pond"||row.feature_type==="reservoir"?"pond":row.feature_type==="greenhouse"?"greenhouse":row.feature_type==="building"?"house":row.feature_type==="crop_plot"?"crop":null;
+    if(!kind)continue;
+    const width=Number(row.width_m)||5,length=Number(row.length_m)||5;
+    importedFeatureItems.push({id:"farm-feature-"+row.id,kind,label,x:position.x,y:position.y,size:sizeForMeters(Math.max(width,length),fields),rotation:0,geo:{type:"Point",coordinates:center},source:row.geometry_source||"farmer_drawn",placement_status:row.is_geometry_confirmed?"confirmed":"proposed",source_record_table:"farm_map_features",source_record_id:row.id,source_geometry:geometry,width_m:width,length_m:length});
+   }
+   setItems([...loadedItems,...importedAssets,...importedFeatureItems]);
+   setFeatures([...loadedFeatures,...importedFeatureLines]);
+   if(assetResult.error||featureResult.error)setError("برخی لایه‌های مکانی از پایگاه داده بارگذاری نشدند؛ نقشه ذخیره‌شده همچنان نمایش داده می‌شود.");
+   setLoading(false);
+  }
+  void load();
+  return()=>{active=false;};
+ },[farmId,fields]);
  const insideFarm=(p:{x:number;y:number})=>{if(!fieldPolygons.length)return false;const x=p.x*10,y=p.y*6;return fieldPolygons.some(field=>{let inside=false;const pts=field.pts;for(let i=0,j=pts.length-1;i<pts.length;j=i++){const a=pts[i],b=pts[j];if(((a.y>y)!==(b.y>y))&&(x<(b.x-a.x)*(y-a.y)/(b.y-a.y)+a.x))inside=!inside;}return inside;});};
  const save=async()=>{setSaving(true);setError("");const confirmedItems=items.map(item=>({...item,placement_status:"confirmed" as const}));const confirmedFeatures=features.map(feature=>({...feature,placement_status:"confirmed" as const}));const payload={version:4,spatialReference:"EPSG:4326",imagery:{provider:"Esri World Imagery",attribution:"Esri, Maxar, Earthstar Geographics, GIS User Community",imageryDate:"not-provided-by-provider"},scene:{type:"farm-terrain-3d",terrain:"raised-farm-parcel",boundarySource:"farm_fields",renderMode:"webgl",fieldNames:fields.map(f=>f.field_name)},items:confirmedItems,features:confirmedFeatures};const r=await db.from("farm_map_layouts").upsert({farm_id:farmId,layout:payload,updated_by_auth_user_id:(await db.auth.getUser()).data?.user?.id??null},{onConflict:"farm_id"});if(r.error)setError("ذخیره نقشه انجام نشد: "+r.error.message);else{setOpen(false);announceMapEditor(false);}setSaving(false);};
  const geoBounds=useMemo(()=>farmGeoBounds(fields),[fields]);
