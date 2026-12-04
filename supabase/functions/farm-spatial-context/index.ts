@@ -22,8 +22,6 @@ const STAC_URL = "https://stac.dataspace.copernicus.eu/v1/search";
 const STATS_URL = "https://sh.dataspace.copernicus.eu/statistics/v1";
 
 function areaAround(latitude: number, longitude: number) {
-  // Farm boundary polygons are not yet stored in the current registration flow.
-  // This bounded ~1 km centroid buffer is explicitly a regional proxy, not a parcel outline.
   const deltaLat = 0.0045;
   const deltaLon = Math.min(0.02, deltaLat / Math.max(Math.cos(latitude * Math.PI / 180), 0.2));
   return [
@@ -32,6 +30,30 @@ function areaAround(latitude: number, longitude: number) {
     Math.min(180, longitude + deltaLon),
     Math.min(90, latitude + deltaLat),
   ];
+}
+function parseFarmGeometry(value: unknown): Record<string, unknown> | null {
+  let candidate: unknown = value;
+  if (typeof candidate === "string") {
+    try { candidate = JSON.parse(candidate); } catch { return null; }
+  }
+  if (!isRecord(candidate) || !["Polygon", "MultiPolygon"].includes(String(candidate.type)) ||
+      !Array.isArray(candidate.coordinates)) return null;
+  return candidate;
+}
+function geometryBbox(geometry: Record<string, unknown>): number[] | null {
+  let minLon = Infinity, minLat = Infinity, maxLon = -Infinity, maxLat = -Infinity;
+  const visit = (value: unknown) => {
+    if (!Array.isArray(value)) return;
+    if (value.length >= 2 && typeof value[0] === "number" && typeof value[1] === "number") {
+      minLon = Math.min(minLon, value[0]); maxLon = Math.max(maxLon, value[0]);
+      minLat = Math.min(minLat, value[1]); maxLat = Math.max(maxLat, value[1]);
+      return;
+    }
+    for (const child of value) visit(child);
+  };
+  visit(geometry.coordinates);
+  return [minLon, minLat, maxLon, maxLat].every(Number.isFinite)
+    ? [minLon, minLat, maxLon, maxLat] : null;
 }
 
 async function getAccessToken(clientId: string, clientSecret: string) {
@@ -52,7 +74,7 @@ async function getAccessToken(clientId: string, clientSecret: string) {
   return payload.access_token as string;
 }
 
-async function discoverScenes(bbox: number[]) {
+async function discoverScenes(bbox: number[], geometry?: Record<string, unknown> | null) {
   const to = new Date();
   const from = new Date(to.getTime() - 180 * 24 * 60 * 60 * 1000);
   const datetime = from.toISOString() + "/" + to.toISOString();
@@ -62,7 +84,7 @@ async function discoverScenes(bbox: number[]) {
       headers: { "Content-Type": "application/json", Accept: "application/geo+json" },
       body: JSON.stringify({
         collections: ["sentinel-2-l2a"],
-        bbox,
+        ...(geometry ? { intersects: geometry } : { bbox }),
         datetime,
         limit: 20,
         query: { "eo:cloud_cover": { lte: 50 } },
@@ -95,7 +117,7 @@ async function discoverScenes(bbox: number[]) {
   }
 }
 
-async function getTerrain(token: string, bbox: number[]) {
+async function getTerrain(token: string, bbox: number[], geometry?: Record<string, unknown> | null) {
   const evalscript = `//VERSION=3
 function setup() {
   return {
@@ -109,7 +131,7 @@ function evaluatePixel(sample) { return [sample.DEM]; }`;
     headers: { Authorization: "Bearer " + token, "Content-Type": "application/json", Accept: "image/tiff" },
     body: JSON.stringify({
       input: {
-        bounds: { bbox, properties: { crs: "http://www.opengis.net/def/crs/OGC/1.3/CRS84" } },
+        bounds: { bbox, ...(geometry ? { geometry } : {}), properties: { crs: "http://www.opengis.net/def/crs/OGC/1.3/CRS84" } },
         data: [{
           type: "dem",
           dataFilter: { demInstance: "COPERNICUS_90" },
@@ -157,7 +179,7 @@ function evaluatePixel(sample) { return [sample.DEM]; }`;
   };
 }
 
-async function getNdvi(token: string, bbox: number[]) {
+async function getNdvi(token: string, bbox: number[], geometry?: Record<string, unknown> | null) {
   const to = new Date();
   const from = new Date(to.getTime() - 180 * 24 * 60 * 60 * 1000);
   const evalscript = `//VERSION=3
@@ -183,7 +205,7 @@ function evaluatePixel(s) {
     headers: { Authorization: "Bearer " + token, "Content-Type": "application/json", Accept: "application/json" },
     body: JSON.stringify({
       input: {
-        bounds: { bbox, properties: { crs: "http://www.opengis.net/def/crs/OGC/1.3/CRS84" } },
+        bounds: { bbox, ...(geometry ? { geometry } : {}), properties: { crs: "http://www.opengis.net/def/crs/OGC/1.3/CRS84" } },
         data: [{ type: "sentinel-2-l2a", dataFilter: { mosaickingOrder: "leastCC", maxCloudCoverage: 50 } }],
       },
       aggregation: {
@@ -229,7 +251,9 @@ function evaluatePixel(s) {
     cloud_shadow_snow_and_water_masked: true,
     windows,
     retrieved_at: new Date().toISOString(),
-    limitation: "NDVI شاخص طیفی پوشش گیاهی در محدوده تقریبی پیرامون نقطه اصلی مزرعه است؛ به‌تنهایی نوع محصول، سلامت درخت، کمبود غذایی یا نیاز آبی را تشخیص نمی‌دهد. نبود مرز دقیق مزرعه باعث می‌شود آمار فعلی مختص قطعه ثبت‌شده نباشد.",
+    limitation: geometry
+      ? "NDVI از پیکسل‌های داخل مرز ثبت‌شده قطعه محاسبه شده است؛ تفکیک ۱۰ متری برای ارزیابی الگوی کلی پوشش گیاهی مناسب است، اما نوع رقم، سلامت تک‌درخت، کمبود غذایی یا نیاز آبی را به‌تنهایی تشخیص نمی‌دهد."
+      : "به علت نبود مرز قابل‌خواندن قطعه، شاخص فقط از محدوده تقریبی اطراف نقطه مزرعه محاسبه شده و نماینده قطعه دقیق نیست؛ به‌تنهایی نوع محصول، سلامت درخت یا نیاز آبی را تشخیص نمی‌دهد.",
     attribution: "Contains modified Copernicus Sentinel data.",
   };
 }
@@ -275,15 +299,33 @@ Deno.serve(async (req: Request) => {
     });
   }
 
-  const bbox = areaAround(latitude, longitude);
-  const scenesPromise = discoverScenes(bbox);
+  const { data: field, error: fieldError } = await client.from("farm_fields")
+    .select("id,boundary,area,area_unit,boundary_capture_method,boundary_confirmed_at")
+    .eq("farm_id", farmId).not("boundary", "is", null)
+    .order("created_at", { ascending: true }).limit(1).maybeSingle();
+  if (fieldError) {
+    return reply(200, {
+      ok: true, farm_id: farmId,
+      boundary: { status: "lookup_failed", message: "مرز قطعه از پایگاه داده خوانده نشد." },
+      terrain: { status: "not_run" }, satellite: { status: "not_run", scenes: [] },
+      missing_domains: ["مرز مکانی قابل‌پردازش قطعه", "تحلیل پوشش گیاهی ماهواره‌ای"],
+    });
+  }
+  const geometry = field ? parseFarmGeometry(field.boundary) : null;
+  const exactBbox = geometry ? geometryBbox(geometry) : null;
+  const hasExactBoundary = !!geometry && !!exactBbox;
+  const bbox = hasExactBoundary ? exactBbox! : areaAround(latitude, longitude);
+  const scenesPromise = discoverScenes(bbox, geometry);
   const clientId = Deno.env.get("CDSE_OAUTH_CLIENT_ID");
   const clientSecret = Deno.env.get("CDSE_OAUTH_CLIENT_SECRET");
   if (!clientId || !clientSecret) {
     return reply(200, {
       ok: true,
       farm_id: farmId,
-      analysis_area: { type: "centroid_buffer_proxy", bbox, approximate_width_km: 1, not_farm_boundary: true },
+      analysis_area: hasExactBoundary
+        ? { type: "confirmed_farm_boundary", bbox, field_id: field?.id, area: field?.area, area_unit: field?.area_unit, boundary_capture_method: field?.boundary_capture_method, boundary_confirmed_at: field?.boundary_confirmed_at, geometry_type: geometry?.type }
+        : { type: "centroid_buffer_proxy", bbox, approximate_width_km: 1, not_farm_boundary: true, boundary_status: field ? "geometry_unreadable" : "no_boundary_record" },
+      boundary: { status: hasExactBoundary ? "available" : "proxy_only", field_id: field?.id ?? null, geometry_type: geometry?.type ?? null },
       terrain: {
         status: "provider_credentials_not_configured",
         provider: "Copernicus DEM GLO-90",
@@ -294,17 +336,20 @@ Deno.serve(async (req: Request) => {
         ...catalogue,
         status: "scene_discovery_only",
         analysis_status: "scene_discovery_only",
-        limitation: "در این وضعیت فقط فراداده صحنه‌ها جست‌وجو می‌شود؛ NDVI و شاخص‌های پوشش گیاهی هنوز پردازش نشده‌اند.",
+        limitation: "در این وضعیت فقط فراداده صحنه‌ها برای محدوده قطعه جست‌وجو می‌شود؛ برای محاسبه NDVI باید شناسه و رمز OAuth رایگان Copernicus Data Space در secrets تابع تنظیم شود.",
       })),
-      missing_domains: ["ارتفاع و شیب منطقه", "پردازش NDVI و شاخص‌های پوشش گیاهی"],
+      missing_domains: [
+        ...(hasExactBoundary ? [] : ["مرز مکانی قابل‌پردازش قطعه"]),
+        "ارتفاع و شیب منطقه", "پردازش NDVI و شاخص‌های پوشش گیاهی",
+      ],
     });
   }
 
   try {
     const token = await getAccessToken(clientId, clientSecret);
     const [terrainResult, satelliteStats, catalogue] = await Promise.all([
-      getTerrain(token, bbox).catch(() => ({ status: "provider_unavailable" })),
-      getNdvi(token, bbox).catch(() => ({ status: "provider_unavailable" })),
+      getTerrain(token, bbox, geometry).catch(() => ({ status: "provider_unavailable" })),
+      getNdvi(token, bbox, geometry).catch(() => ({ status: "provider_unavailable" })),
       scenesPromise,
     ]);
     const terrain = terrainResult as Record<string, unknown>;
@@ -312,10 +357,14 @@ Deno.serve(async (req: Request) => {
     return reply(200, {
       ok: true,
       farm_id: farmId,
-      analysis_area: { type: "centroid_buffer_proxy", bbox, approximate_width_km: 1, not_farm_boundary: true },
+      analysis_area: hasExactBoundary
+        ? { type: "confirmed_farm_boundary", bbox, field_id: field?.id, area: field?.area, area_unit: field?.area_unit, boundary_capture_method: field?.boundary_capture_method, boundary_confirmed_at: field?.boundary_confirmed_at, geometry_type: geometry?.type }
+        : { type: "centroid_buffer_proxy", bbox, approximate_width_km: 1, not_farm_boundary: true, boundary_status: field ? "geometry_unreadable" : "no_boundary_record" },
       terrain,
       satellite,
+      boundary: { status: hasExactBoundary ? "available" : "proxy_only", field_id: field?.id ?? null, geometry_type: geometry?.type ?? null },
       missing_domains: [
+        ...(hasExactBoundary ? [] : ["مرز مکانی قابل‌پردازش قطعه"]),
         ...(terrain.status === "available" ? [] : ["ارتفاع و شیب منطقه"]),
         ...(satelliteStats.status === "available" ? [] : ["پردازش NDVI و شاخص‌های پوشش گیاهی"]),
       ],
@@ -325,14 +374,19 @@ Deno.serve(async (req: Request) => {
     return reply(200, {
       ok: true,
       farm_id: farmId,
-      analysis_area: { type: "centroid_buffer_proxy", bbox, approximate_width_km: 1, not_farm_boundary: true },
+      analysis_area: hasExactBoundary
+        ? { type: "confirmed_farm_boundary", bbox, field_id: field?.id, area: field?.area, area_unit: field?.area_unit, boundary_capture_method: field?.boundary_capture_method, boundary_confirmed_at: field?.boundary_confirmed_at, geometry_type: geometry?.type }
+        : { type: "centroid_buffer_proxy", bbox, approximate_width_km: 1, not_farm_boundary: true, boundary_status: field ? "geometry_unreadable" : "no_boundary_record" },
       terrain: { status: "provider_unavailable", provider: "Copernicus DEM GLO-90" },
       satellite: {
         ...(await scenesPromise),
         analysis_status: "provider_unavailable",
         limitation: "دسترسی پردازشی Copernicus برقرار نشد؛ از فراداده صحنه‌ها به‌عنوان تحلیل تصویری استفاده نمی‌شود.",
       },
-      missing_domains: ["ارتفاع و شیب منطقه", "پردازش NDVI و شاخص‌های پوشش گیاهی"],
+      missing_domains: [
+        ...(hasExactBoundary ? [] : ["مرز مکانی قابل‌پردازش قطعه"]),
+        "ارتفاع و شیب منطقه", "پردازش NDVI و شاخص‌های پوشش گیاهی",
+      ],
     });
   }
 });
