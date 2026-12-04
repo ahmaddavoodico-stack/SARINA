@@ -220,7 +220,9 @@ export default function FarmTerrain3D({fields,items,features,onClose,tools,onSav
     };
     let catalog=await searchScenes(35),candidates=(catalog.features||[]).filter((feature:any)=>feature?.id&&feature?.collection==="sentinel-2-l2a"&&feature.assets?.visual);
     if(!candidates.length){catalog=await searchScenes();candidates=(catalog.features||[]).filter((feature:any)=>feature?.id&&feature?.collection==="sentinel-2-l2a"&&feature.assets?.visual);}
-    const covering=candidates.filter((feature:any)=>Array.isArray(feature.bbox)&&feature.bbox[0]<=bounds.minX&&feature.bbox[1]<=bounds.minY&&feature.bbox[2]>=bounds.maxX&&feature.bbox[3]>=bounds.maxY);\n    const ranked=[...(covering.length?covering:candidates)].sort((a:any,b:any)=>{const cloudA=Number(a.properties?.["eo:cloud_cover"]),cloudB=Number(b.properties?.["eo:cloud_cover"]);return (Number.isFinite(cloudA)?cloudA:101)-(Number.isFinite(cloudB)?cloudB:101)||String(b.properties?.datetime||"").localeCompare(String(a.properties?.datetime||""));});\n    const item=ranked[0];
+    const covering=candidates.filter((feature:any)=>Array.isArray(feature.bbox)&&feature.bbox[0]<=bounds.minX&&feature.bbox[1]<=bounds.minY&&feature.bbox[2]>=bounds.maxX&&feature.bbox[3]>=bounds.maxY);
+    const ranked=[...(covering.length?covering:candidates)].sort((a:any,b:any)=>{const cloudA=Number(a.properties?.["eo:cloud_cover"]),cloudB=Number(b.properties?.["eo:cloud_cover"]);return (Number.isFinite(cloudA)?cloudA:101)-(Number.isFinite(cloudB)?cloudB:101)||String(b.properties?.datetime||"").localeCompare(String(a.properties?.datetime||""));});
+    const item=ranked[0];
     if(!item)throw new Error("No archived Sentinel-2 scene");
     if(cancelled)return;
     const date=String(item.properties?.datetime||"").slice(0,10),cloud=Number(item.properties?.["eo:cloud_cover"]);
