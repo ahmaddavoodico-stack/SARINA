@@ -103,6 +103,8 @@ export async function handlePublicConversation(input: {
   conversationId = conversation.id;
   const latestUserMessage = messages[messages.length - 1];
   if (!latestUserMessage || latestUserMessage.role !== "user") return json(422, { ok: false, code: "INVALID_CONVERSATION_MESSAGES" });
+  // Keep image inference disabled until its model-specific price is covered by the hard budget reservation and settlement path.
+  if (imageDataUrl) return json(503, { ok: false, code: "VISION_BUDGET_GUARD_REQUIRED" });
   const { data: previousMessages, error: historyError } = await serviceClient.from("ai_messages")
     .select("sender_type,message_text").eq("conversation_id", conversationId).gte("created_at", cutoff)
     .in("sender_type", ["user", "assistant"]).not("message_text", "is", null)
