@@ -33,7 +33,8 @@ type ClimateContext = {
   };
 };
 type SpatialContext = {
-  analysis_area?: { type?: string; approximate_width_km?: number; not_farm_boundary?: boolean };
+  analysis_area?: { type?: string; approximate_width_km?: number; not_farm_boundary?: boolean; field_id?: string; area?: number; area_unit?: string; geometry_type?: string };
+  boundary?: { status?: string; field_id?: string | null; geometry_type?: string | null };
   terrain?: {
     status?: string; provider?: string; data_kind?: string; native_resolution_m?: number;
     retrieved_at?: string; limitation?: string;
@@ -139,6 +140,7 @@ export default function FarmEnvironmentalAssessment({ farmId, farmName, autoRun 
         ...(waterCount === 0 ? ["آزمایش کیفیت آب"] : []),
         ...(soilGridStatus !== "available" ? ["برآورد منطقه‌ای خاک"] : []),
         ...(climatePayload.status !== "available" ? ["اقلیم بلندمدت و میانگین‌های چندساله"] : []),
+        ...(spatialPayload.analysis_area?.not_farm_boundary ? ["مرز مکانی دقیق قطعه برای تحلیل ماهواره‌ای"] : []),
         ...(spatialPayload.terrain?.status !== "available" ? ["ارتفاع و شیب منطقه"] : []),
         ...(spatialPayload.satellite?.status !== "available" ? ["پردازش NDVI و شاخص‌های پوشش گیاهی"] : []),
       ];
@@ -181,6 +183,7 @@ export default function FarmEnvironmentalAssessment({ farmId, farmName, autoRun 
           status: spatialPayload.satellite?.status ?? "not_available",
           spatial_resolution_m: spatialPayload.satellite?.spatial_resolution_m ?? null,
           temporal_coverage: spatialPayload.satellite?.temporal_window ?? null,
+          geometry_scope: spatialPayload.analysis_area ?? null,
           retrieved_at: new Date().toISOString(),
           limitation: spatialPayload.satellite?.limitation ?? "پردازش پوشش گیاهی ماهواره‌ای در دسترس نیست.",
         },
@@ -294,7 +297,10 @@ export default function FarmEnvironmentalAssessment({ farmId, farmName, autoRun 
       </div>
       <div className="panel" style={{ marginTop: 16 }}>
         <strong>پایش پوشش گیاهی با Sentinel-2</strong>
-        <p>{spatial?.satellite?.status === "available" ? "شاخص NDVI از تصاویر ماهواره‌ای پردازش شد" : spatial?.satellite?.analysis_status === "scene_discovery_only" ? "فقط فراداده تصاویر شناسایی شده؛ تحلیل شاخص هنوز فعال نیست" : "تحلیل طیفی ماهواره‌ای فعلاً در دسترس نیست"}</p>
+        <p>{spatial?.analysis_area?.type === "confirmed_farm_boundary"
+          ? "محدوده تحلیل: مرز ثبت‌شده قطعه" + (typeof spatial.analysis_area.area === "number" ? " · " + fa(spatial.analysis_area.area) + " " + (spatial.analysis_area.area_unit ?? "هکتار") : "")
+          : "محدوده تحلیل فعلاً تقریبی است و با مرز قطعه تطبیق قطعی ندارد."}</p>
+        <p>{spatial?.satellite?.status === "available" ? "شاخص NDVI از تصاویر ماهواره‌ای پردازش شد" : spatial?.satellite?.analysis_status === "scene_discovery_only" ? "فراداده تصاویر در محدوده قطعه شناسایی شده؛ برای محاسبه NDVI دسترسی پردازشی لازم است" : "تحلیل طیفی ماهواره‌ای فعلاً در دسترس نیست"}</p>
         {spatial?.satellite?.windows && <div className="admin-table-wrap"><table className="admin-table"><thead><tr><th>بازه</th><th>میانگین NDVI</th><th>کمینه</th><th>بیشینه</th><th>پیکسل معتبر</th></tr></thead><tbody>
           {spatial.satellite.windows.map((window, index) => <tr key={String(window.from ?? index)}><td>{window.from ? new Date(window.from).toLocaleDateString("fa-IR") : "—"} تا {window.to ? new Date(window.to).toLocaleDateString("fa-IR") : "—"}</td><td>{fa(window.mean)}</td><td>{fa(window.min)}</td><td>{fa(window.max)}</td><td>{fa(window.valid_pixel_count)}</td></tr>)}
         </tbody></table></div>}
@@ -302,7 +308,7 @@ export default function FarmEnvironmentalAssessment({ farmId, farmName, autoRun 
         <small className="muted">{spatial?.satellite?.provider ?? "Copernicus Sentinel-2 L2A"} · تفکیک شاخص ۱۰ متر · {spatial?.satellite?.limitation ?? "شاخص NDVI به‌تنهایی نوع محصول یا سلامت قطعی درخت را مشخص نمی‌کند."}</small>
       </div>
       <div className="notice" style={{ marginTop: 14 }}>
-        <strong>محدودیت و دقت داده‌ها:</strong> پیش‌بینی جوی، داده مدل ارائه‌دهنده است نه اندازه‌گیری حسگر داخل مزرعه. SoilGrids در صورت دسترسی، برآورد مدل منطقه‌ای با تفکیک تقریبی ۲۵۰ متر است، نه آزمایش خاک این قطعه. ERA5-Land نیز بازتحلیل شبکه‌ای حدود ۹ کیلومتر است و شرایط خرداقلیم مزرعه را به‌تنهایی نشان نمی‌دهد. مدل ارتفاعی Copernicus GLO-90 تفکیک ۹۰ متر دارد و DSM است؛ شیب آن صرفاً زمینه منطقه‌ای است. تا زمان ثبت مرز دقیق مزرعه، تحلیل ماهواره‌ای روی محدوده تقریبی اطراف نقطه اصلی انجام می‌شود، نه مرز قطعه.
+        <strong>محدودیت و دقت داده‌ها:</strong> پیش‌بینی جوی، داده مدل ارائه‌دهنده است نه اندازه‌گیری حسگر داخل مزرعه. SoilGrids در صورت دسترسی، برآورد مدل منطقه‌ای با تفکیک تقریبی ۲۵۰ متر است، نه آزمایش خاک این قطعه. ERA5-Land نیز بازتحلیل شبکه‌ای حدود ۹ کیلومتر است و شرایط خرداقلیم مزرعه را به‌تنهایی نشان نمی‌دهد. مدل ارتفاعی Copernicus GLO-90 تفکیک ۹۰ متر دارد و DSM است؛ شیب آن صرفاً زمینه منطقه‌ای است. تحلیل ماهواره‌ای در صورت وجود مرز تأییدشده روی همان قطعه انجام می‌شود؛ در غیر این صورت محدوده تقریبی اطراف نقطه اصلی فقط به‌عنوان جانشین موقت استفاده می‌شود.
       </div>
     </>}
     {snapshots.length > 0 && <div style={{ marginTop: 16 }}>
