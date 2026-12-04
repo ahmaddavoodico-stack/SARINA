@@ -181,6 +181,7 @@ export async function handlePublicConversation(input: {
 
   const roleLabel = roleCodes.join(", ");
   let registrationDraftContext = "";
+  let activeFarmIdentityContext = "";
   let verifiedMapAreaContext = "";
   let environmentalAssessmentContext = "";
   let farmerHasActiveFarm = false;
