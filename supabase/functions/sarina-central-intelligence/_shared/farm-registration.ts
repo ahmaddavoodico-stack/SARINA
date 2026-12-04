@@ -22,7 +22,7 @@ function mergeArray(oldValue:unknown,newValue:unknown,key:string):Obj[]{
  const old=Array.isArray(oldValue)?oldValue.filter(obj) as Obj[]:[];
  const fresh=Array.isArray(newValue)?newValue.filter(obj) as Obj[]:[];
  const out=[...old];
- for(const item of fresh){const n=txt(item[key],160);if(!n)continue;const i=out.findIndex(x=>txt(x[key],160)?.toLowerCase()===n.toLowerCase());if(i>=0)out[i]=merge(out[i],item);else out.push(item);}
+ for(const item of fresh){const n=txt(item[key] ?? item.type ?? item.location_hint,160);if(!n)continue;const i=out.findIndex(x=>txt(x[key],160)?.toLowerCase()===n.toLowerCase());if(i>=0)out[i]=merge(out[i],item);else out.push(item);}
  return out.slice(0,100);
 }
 function sanitize(v:unknown):Obj{
