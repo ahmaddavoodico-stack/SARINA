@@ -223,7 +223,8 @@ export default function SarinaCompanion({isAdmin=false,role="farmer",userId,unre
  function markGuideRead(id:string){setGuideReadIds(current=>{const next=current.includes(id)?current:[...current,id];try{localStorage.setItem("sarina-guide-read-v1:"+(userId||"anonymous"),JSON.stringify(next));}catch{/* Current session state remains available. */}return next;});}
  function markChatRead(ids:string[]){setReadMessageIds(current=>{const next=Array.from(new Set([...current,...ids]));try{localStorage.setItem("sarina-chat-read-v1:"+(userId||"anonymous"),JSON.stringify(next.slice(-200)));}catch{/* Current session state remains available. */}return next;});}
  useEffect(()=>{if(!open||conversationMode!=="sarina")return;const incoming=messages.filter(message=>message.role==="sarina").map(message=>String(message.id)).filter(id=>!readMessageIds.includes(id));if(incoming.length)markChatRead(incoming);},[open,conversationMode,messages]);
- useEffect(()=>{if(!open||conversationMode!=="sarina")return;const body=chatBodyRef.current;if(body)body.scrollTo({top:body.scrollHeight,behavior:"auto"});},[messages,open,conversationMode,welcomeVisible,farmRegistration,status]);
+ useEffect(()=>{if(!open||conversationMode!=="sarina")return;const body=chatBodyRef.current;if(body&&stickToBottomRef.current)body.scrollTo({top:body.scrollHeight,behavior:"auto"});},[messages,open,conversationMode,welcomeVisible,farmRegistration,status]);
+  function handleChatScroll(){const body=chatBodyRef.current;if(!body)return;stickToBottomRef.current=body.scrollHeight-body.scrollTop-body.clientHeight<96;}
  function closePanel(){document.querySelectorAll<HTMLAudioElement>(".sarina-chat-panel audio").forEach(audio=>audio.pause());setOpen(false);}
  function toggleOpen(){
   if(!open&&welcomePending){setWelcomeVisible(true);setWelcomePending(false);try{localStorage.setItem(welcomeSeenKey,"done");}catch{/* Account metadata remains the durable source. */}if(supabase&&userId)void supabase.auth.updateUser({data:{[welcomeSeenMetadataKey]:true}});}
@@ -251,7 +252,7 @@ export default function SarinaCompanion({isAdmin=false,role="farmer",userId,unre
     try{await moveChatAudio(latestUserMessage.id,data.user_message_id);}catch{/* Voice playback cache is optional; text remains persisted. */}
    }
    const normalizedMessages=latestUserMessage&&typeof data.user_message_id==="string"
-    ?messagesRef.current.map(message=>message.id===latestUserMessage.id?{...message,id:data.user_message_id}:message)
+    ?messagesRef.current.filter(message=>message.role!=="farmer"||message.id===latestUserMessage.id||message.text!==latestUserMessage.text||Math.abs(Date.parse(message.created_at||"")-Date.parse(latestUserMessage.created_at||""))>120000).map(message=>message.id===latestUserMessage.id?{...message,id:data.user_message_id}:message)
     :messagesRef.current;
    commitMessages([...normalizedMessages,{id:typeof data.assistant_message_id==="string"?data.assistant_message_id:Date.now()+1,role:"sarina" as const,text:data.answer,created_at:new Date().toISOString()}].slice(-12));
    setStatus("پاسخ سارینا · گفت‌وگوی امن و ثبت مصرف");
