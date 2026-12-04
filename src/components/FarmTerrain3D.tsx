@@ -2,6 +2,9 @@ import {useEffect,useMemo,useRef,useState} from "react";
 import {X} from "lucide-react";
 
 type FieldLike={field_name:string;boundary:any};
+type FarmItem={id:string;kind:string;label:string;x:number;y:number;size:number;rotation:number};
+type FarmFeature={id:string;kind:string;label:string;points?:{x:number;y:number}[]};
+type AssetPlacement={kind:string;x:number;z:number;size:number;rotation:number};
 type P2={x:number;z:number};
 type P3=[number,number,number];
 
@@ -43,7 +46,68 @@ function triangulate(poly:P2[]):number[]{
  if(ids.length===3)out.push(ids[0],ids[1],ids[2]);
  return out;
 }
-function makeMesh(rings:P2[][]){
+
+function addCylinder(tri:(a:P3,b:P3,c:P3,color:[number,number,number])=>void,x:number,z:number,r:number,y0:number,y1:number,segments:number,side:[number,number,number],top: [number,number,number]=side){
+ for(let i=0;i<segments;i++){const a=i*Math.PI*2/segments,b=(i+1)*Math.PI*2/segments;const p0:P3=[x+Math.cos(a)*r,y0,z+Math.sin(a)*r],p1:P3=[x+Math.cos(b)*r,y0,z+Math.sin(b)*r],q0:P3=[p0[0],y1,p0[2]],q1:P3=[p1[0],y1,p1[2]];tri(p0,p1,q1,side);tri(p0,q1,q0,side);tri([x,y1,z],q0,q1,top);tri([x,y0,z],p1,p0,side);}
+}
+function addBox(tri:(a:P3,b:P3,c:P3,color:[number,number,number])=>void,x:number,z:number,w:number,d:number,y0:number,y1:number,color:[number,number,number],rotation=0){
+ const c=Math.cos(rotation),s=Math.sin(rotation),pt=(a:number,b:number,y:number):P3=>[x+a*c-b*s,y,z+a*s+b*c];
+ const p=[pt(-w/2,-d/2,y0),pt(w/2,-d/2,y0),pt(w/2,d/2,y0),pt(-w/2,d/2,y0),pt(-w/2,-d/2,y1),pt(w/2,-d/2,y1),pt(w/2,d/2,y1),pt(-w/2,d/2,y1)];
+ const faces=[[0,1,2,3],[4,7,6,5],[0,4,5,1],[1,5,6,2],[2,6,7,3],[3,7,4,0]];
+ faces.forEach((f,i)=>{const col:[number,number,number]=i===1?[Math.min(1,color[0]*1.18),Math.min(1,color[1]*1.18),Math.min(1,color[2]*1.18)]:i===0?[color[0]*.72,color[1]*.72,color[2]*.72]:color;tri(p[f[0]],p[f[1]],p[f[2]],col);tri(p[f[0]],p[f[2]],p[f[3]],col);});
+}
+function addCone(tri:(a:P3,b:P3,c:P3,color:[number,number,number])=>void,x:number,z:number,r:number,y0:number,y1:number,segments:number,color:[number,number,number]){
+ const top:P3=[x,y1,z];for(let i=0;i<segments;i++){const a=i*Math.PI*2/segments,b=(i+1)*Math.PI*2/segments,p:P3=[x+Math.cos(a)*r,y0,z+Math.sin(a)*r],q:P3=[x+Math.cos(b)*r,y0,z+Math.sin(b)*r];tri(p,q,top,color);tri([x,y0,z],q,p,[color[0]*.7,color[1]*.7,color[2]*.7]);}
+}
+function addAsset(tri:(a:P3,b:P3,c:P3,color:[number,number,number])=>void,item:AssetPlacement){
+ const {x,z,kind,rotation}=item,s=Math.max(.075,Math.min(.34,item.size)),y=.1205;
+ // Every symbol sits on a 0.5 mm ground-hugging plinth; the object itself rises naturally above it.
+ addCylinder(tri,x,z,s*.47,.12,y,20,[.39,.30,.20],[.48,.37,.24]);
+ if(kind==="tree"||kind==="crop"){
+  const trunk=kind==="tree"?s*.075:s*.035,height=kind==="tree"?s*1.35:s*.75;
+  addCylinder(tri,x,z,trunk,y,y+height,8,[.38,.22,.11],[.55,.34,.16]);
+  if(kind==="tree"){
+   for(let i=0;i<7;i++){const a=rotation+i*Math.PI*2/7,dx=Math.cos(a),dz=Math.sin(a),ex=x+dx*s*.47,ez=z+dz*s*.47,midY=y+height*.92;const p0:P3=[x,midY,z],p1:P3=[x+dx*s*.25,midY+s*.18,z+dz*s*.25],p2:P3=[ex,midY-s*.08,ez],p3:P3=[x+dx*s*.22,midY-s*.11,z+dz*s*.22];const leaf:[number,number,number]=i%2?[.16,.39,.19]:[.25,.52,.23];tri(p0,p1,p2,leaf);tri(p0,p2,p3,[leaf[0]*.82,leaf[1]*.82,leaf[2]*.82]);}
+   addCone(tri,x,z,s*.12,y+height*.82,y+height*1.08,8,[.34,.47,.16]);
+  }else{
+   addCone(tri,x,z,s*.2,y+height*.55,y+height*1.05,7,[.22,.48,.21]);
+  }
+ }else if(["house","warehouse","livestock","greenhouse"].includes(kind)){
+  const body=s*.78,wallH=s*.46,base=y;
+  const wall: [number,number,number]=kind==="greenhouse"?[.42,.65,.59]:kind==="warehouse"?[.57,.43,.30]:[.69,.51,.34];
+  addBox(tri,x,z,body,body*.72,base,base+wallH,wall,rotation);
+  const roof: [number,number,number]=kind==="warehouse"?[.34,.25,.19]:kind==="greenhouse"?[.33,.58,.52]:[.55,.20,.14];
+  const ridgeY=base+wallH+s*.27;
+  addBox(tri,x,z,body*1.12,body*.82,ridgeY-s*.07,ridgeY,roof,rotation);
+  addBox(tri,x,z,s*.1,s*.12,base,base+wallH*.72,[.25,.16,.1],rotation);
+ }else if(kind==="pump"||kind==="well"){
+  addCylinder(tri,x,z,s*.24,y,y+s*.5,16,[.48,.55,.50],[.76,.78,.67]);
+  addBox(tri,x,z,s*.55,s*.13,y+s*.49,y+s*.57,[.70,.47,.19],rotation);
+  addCylinder(tri,x+s*.2,z,s*.055,y+s*.54,y+s*.82,8,[.37,.43,.39]);
+ }else if(kind==="gate"||kind==="fence"){
+  for(const dx of [-.32,.32])addBox(tri,x+Math.cos(rotation)*s*dx,z+Math.sin(rotation)*s*dx,s*.075,s*.075,y,y+s*.72,[.42,.27,.14],rotation);
+  for(let k=0;k<3;k++)addBox(tri,x,z,s*.78,s*.06,y+s*(.2+k*.19),y+s*(.25+k*.19),[.57,.38,.20],rotation);
+ }else{
+  addBox(tri,x,z,s*.62,s*.55,y,y+s*.35,[.38,.53,.42],rotation);
+  addCylinder(tri,x,z,s*.2,y+s*.35,y+s*.68,12,[.30,.48,.55],[.55,.70,.72]);
+ }
+}
+function itemPlacements(fields:FieldLike[],items:FarmItem[]):AssetPlacement[]{
+ const coords:any[]=[];
+ for(const f of fields){try{const g=typeof f.boundary==="string"?JSON.parse(f.boundary):f.boundary;const polys=g?.type==="MultiPolygon"?g.coordinates:g?.type==="Polygon"?[g.coordinates]:[];for(const p of polys){for(const xy of (p?.[0]||[])){coords.push([Number(xy[0]),Number(xy[1])]);}}}catch{}}
+ if(!coords.length)return [];
+ const xs=coords.map(p=>p[0]),ys=coords.map(p=>p[1]),minX=Math.min(...xs),maxX=Math.max(...xs),minZ=Math.min(...ys),maxZ=Math.max(...ys),rangeX=Math.max(maxX-minX,1e-8),rangeZ=Math.max(maxZ-minZ,1e-8),scale=2.15/Math.max(rangeX,rangeZ,1e-8);
+ return items.map(item=>{const sx=(item.x*10-500)/420,sy=(item.y*6-300)/180,nx=(sx+sy+1)/2,nz=(sy+1-sx)/2;return {kind:item.kind,x:(nx-.5)*rangeX*scale,z:(nz-.5)*rangeZ*scale,size:item.size*2.15/840,rotation:item.rotation*Math.PI/180};}).filter(p=>Number.isFinite(p.x)&&Number.isFinite(p.z));
+}
+function featureLines(fields:FieldLike[],features:FarmFeature[]){
+ const coords:any[]=[];for(const f of fields){try{const g=typeof f.boundary==="string"?JSON.parse(f.boundary):f.boundary;const polys=g?.type==="MultiPolygon"?g.coordinates:g?.type==="Polygon"?[g.coordinates]:[];for(const p of polys)for(const xy of(p?.[0]||[]))coords.push([Number(xy[0]),Number(xy[1])]);}catch{}}
+ if(!coords.length)return [];
+ const xs=coords.map(p=>p[0]),ys=coords.map(p=>p[1]),minX=Math.min(...xs),maxX=Math.max(...xs),minZ=Math.min(...ys),maxZ=Math.max(...ys),rx=Math.max(maxX-minX,1e-8),rz=Math.max(maxZ-minZ,1e-8),scale=2.15/Math.max(rx,rz,1e-8);
+ const convert=(p:{x:number;y:number})=>{const sx=(p.x*10-500)/420,sy=(p.y*6-300)/180,nx=(sx+sy+1)/2,nz=(sy+1-sx)/2;return {x:(nx-.5)*rx*scale,z:(nz-.5)*rz*scale};};
+ return features.filter(f=>["road","dirt_road","irrigation","drainage"].includes(f.kind)&&f.points&&f.points.length>1).map(f=>({kind:f.kind,points:f.points!.map(convert)}));
+}
+
+function makeMesh(rings:P2[][],assets:AssetPlacement[],lines:{kind:string;points:{x:number;z:number}[]}[]){
  const positions:number[]=[],colors:number[]=[];
  const tri=(a:P3,b:P3,c:P3,color:[number,number,number])=>{for(const p of [a,b,c]){positions.push(...p);colors.push(...color);}};
  // A continuous lower soil surface surrounds the raised farm parcel.
@@ -65,6 +129,9 @@ function makeMesh(rings:P2[][]){
    tri(at,ab,bb,col);tri(at,bb,bt,col);
   }
  });
+ assets.forEach(item=>addAsset(tri,item));
+ // Roads, irrigation and drainage remain thin, ground-level ribbons rather than raised objects.
+ lines.forEach(line=>{const width=line.kind==="road"?.028:line.kind==="dirt_road"?.024:.006;for(let i=0;i<line.points.length-1;i++){const a=line.points[i],b=line.points[i+1],dx=b.x-a.x,dz=b.z-a.z,len=Math.hypot(dx,dz)||1,nx=-dz/len*width,nz=dx/len*width,y=.12025;const p0:P3=[a.x+nx,y,a.z+nz],p1:P3=[a.x-nx,y,a.z-nz],p2:P3=[b.x-nx,y,b.z-nz],p3:P3=[b.x+nx,y,b.z+nz];const color:[number,number,number]=line.kind==="irrigation"?[.18,.48,.70]:line.kind==="drainage"?[.35,.39,.37]:line.kind==="dirt_road"?[.55,.37,.22]:[.43,.39,.32];tri(p0,p1,p2,color);tri(p0,p2,p3,color);}});
  return {positions:new Float32Array(positions),colors:new Float32Array(colors)};
 }
 const vs=`attribute vec3 aPosition;attribute vec3 aColor;uniform mat4 uMVP;varying vec3 vColor;varying float vLight;void main(){gl_Position=uMVP*vec4(aPosition,1.0);vColor=aColor;vLight=0.92;}`;
@@ -77,9 +144,9 @@ function viewMatrix(yaw:number,pitch:number,dist:number){
  const fx=-ex/dist,fy=-ey/dist,fz=-ez/dist,rx=fz,rz=-fx,rl=Math.hypot(rx,rz)||1,ux=fy*rz/rl,uy=(fz*rx-fx*rz)/rl,uz=-fy*rx/rl;
  return new Float32Array([rx,ux,-fx,0,0,uy,-fy,0,rz,uz,-fz,0,-(rx*ex+rz*ez),-(ux*ex+uy*ey+uz*ez),(fx*ex+fy*ey+fz*ez),1]);
 }
-export default function FarmTerrain3D({fields,onClose}:{fields:FieldLike[];onClose:()=>void}){
+export default function FarmTerrain3D({fields,items,features,onClose}:{fields:FieldLike[];items:FarmItem[];features:FarmFeature[];onClose:()=>void}){
  const canvas=useRef<HTMLCanvasElement>(null),compass=useRef<HTMLDivElement>(null),[error,setError]=useState("");
- const rings=useMemo(()=>parseRings(fields),[fields]),mesh=useMemo(()=>makeMesh(rings),[rings]);
+ const rings=useMemo(()=>parseRings(fields),[fields]),assets=useMemo(()=>itemPlacements(fields,items),[fields,items]),lines=useMemo(()=>featureLines(fields,features),[fields,features]),mesh=useMemo(()=>makeMesh(rings,assets,lines),[rings,assets,lines]);
  useEffect(()=>{
   const el=canvas.current;if(!el||!mesh.positions.length)return;
   const gl=el.getContext("webgl",{antialias:true,alpha:false});if(!gl){setError("مرورگر از WebGL پشتیبانی نمی‌کند.");return;}
