@@ -7,6 +7,7 @@ import { retrieveFaqCandidates, buildFaqPromptContext } from "./faq-retrieval.ts
 import { recordFaqQuestionSignal } from "./faq-question-signal.ts";
 
 const MODEL = "openai/gpt-oss-20b";
+const VISION_MODEL = "qwen/qwen3.8-27b";
 const MAX_MESSAGES = 8;
 const MAX_MESSAGE_CHARS = 2_000;
 const MAX_TOTAL_CHARS = 8_000;
@@ -39,10 +40,11 @@ export async function handlePublicConversation(input: {
   serviceClient: SupabaseClient;
   authUser: User;
   messages: ChatMessage[];
+  imageDataUrl?: string;
   conversationId?: string;
   agriKnowledgeContext?: string;
 }) {
-  const { client, serviceClient, authUser, messages, agriKnowledgeContext } = input;
+  const { client, serviceClient, authUser, messages, imageDataUrl, agriKnowledgeContext } = input;
   const { data: profile, error: profileError } = await client
     .from("users")
     .select("id,full_name,preferred_language,conversation_locale,account_status")
@@ -213,6 +215,8 @@ export async function handlePublicConversation(input: {
   }
   const system = [
     "You are SARINA, a multilingual, human-first agricultural and rural-life assistant.",
+    "IMAGE GUIDANCE: In farmer conversations, ask for a photo only when visual evidence would materially improve the guidance (for example visible leaf symptoms, pests, fruit damage, soil surface, irrigation leakage, or equipment condition). Explain briefly what to photograph and why; ask for one useful photo request at a time. If an image is supplied, inspect visible details carefully, describe observations separately from possible explanations, state image limitations, and never claim a definitive diagnosis from a photo alone. Never invent details that are not visible. Do not prescribe pesticides or risky treatments from an image alone.",
+    imageDataUrl ? "The latest farmer message includes an attached image. You must inspect it as visual evidence and incorporate only clearly visible observations into your answer. If the image is unclear or insufficient, say so and ask for one better targeted photo or one clarifying detail." : "",
     "Reply in the user's language. Be warm, respectful, clear, practical, and concise.",
     "The SARINA application has built-in text-to-speech and automatically attempts to synthesize and attach audio to assistant replies. Audio file generation and playback are handled by the application, not by you directly.",
     "Never claim that SARINA lacks voice or audio-reply capability, and never direct users to external text-to-speech services as a workaround. Do not promise that a particular audio file was successfully delivered; the application handles synthesis and playback after your text response.",
@@ -253,16 +257,24 @@ Use nulls and empty arrays when no new facts are stated. Omit unknown scalar key
 
   const startedAt = Date.now();
   try {
+    const providerMessages = modelMessages.map((message, index) =>
+      imageDataUrl && index === modelMessages.length - 1
+        ? { role: message.role, content: [
+            { type: "text", text: message.content },
+            { type: "image_url", image_url: { url: imageDataUrl } },
+          ] }
+        : message
+    );
     const response = await fetch("https://api.groq.com/openai/v1/chat/completions", {
       method: "POST",
       headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
       signal: AbortSignal.timeout(45_000),
       body: JSON.stringify({
-        model: MODEL,
-        messages: [{ role: "system", content: system }, ...modelMessages],
+        model: imageDataUrl ? VISION_MODEL : MODEL,
+        messages: [{ role: "system", content: system }, ...providerMessages],
         temperature: 0.3,
-        max_tokens: MAX_OUTPUT_TOKENS,
-        ...(roleCodes.includes("farmer") ? { reasoning_effort: "low", reasoning_format: "hidden" } : {}),
+        max_tokens: imageDataUrl ? 700 : MAX_OUTPUT_TOKENS,
+        ...(!imageDataUrl && roleCodes.includes("farmer") ? { reasoning_effort: "low", reasoning_format: "hidden" } : {}),
         stream: false,
         ...(roleCodes.includes("farmer") ? { response_format: { type: "json_object" } } : {}),
       }),
