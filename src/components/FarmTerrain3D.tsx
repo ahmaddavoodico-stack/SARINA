@@ -144,7 +144,7 @@ function featureLines(fields:FieldLike[],features:FarmFeature[]){
  if(!coords.length)return [];
  const xs=coords.map(p=>p[0]),ys=coords.map(p=>p[1]),minX=Math.min(...xs),maxX=Math.max(...xs),minZ=Math.min(...ys),maxZ=Math.max(...ys),rx=Math.max(maxX-minX,1e-8),rz=Math.max(maxZ-minZ,1e-8),cosLat=Math.max(.1,Math.cos(((minZ+maxZ)/2)*Math.PI/180)),scale=2.15/Math.max(rx*cosLat,rz,1e-8);
  const convert=(p:{x:number;y:number})=>{const sx=(p.x*10-500)/420,sy=(p.y*6-300)/180,nx=(sx+sy+1)/2,nz=(sy+1-sx)/2;return {x:(nx-.5)*rx*cosLat*scale,z:(nz-.5)*rz*scale};};
- return features.filter(f=>["road","dirt_road","irrigation","drainage"].includes(f.kind)&&((f.geo?.type==="LineString"&&f.geo.coordinates.length>1)||(f.points&&f.points.length>1))).map(f=>({kind:f.kind,points:f.geo?.type==="LineString"?f.geo.coordinates.map(([lon,lat])=>({x:(lon-(minX+maxX)/2)*cosLat*scale,z:(lat-(minZ+maxZ)/2)*scale})):f.points!.map(convert)}));
+ return features.filter(f=>["road","dirt_road","irrigation","drainage","fence"].includes(f.kind)&&((f.geo?.type==="LineString"&&f.geo.coordinates.length>1)||(f.points&&f.points.length>1))).map(f=>({kind:f.kind,points:f.geo?.type==="LineString"?f.geo.coordinates.map(([lon,lat])=>({x:(lon-(minX+maxX)/2)*cosLat*scale,z:(lat-(minZ+maxZ)/2)*scale})):f.points!.map(convert)}));
 }
 
 function makeMesh(rings:P2[][],assets:AssetPlacement[],lines:{kind:string;points:{x:number;z:number}[]}[]){
@@ -173,7 +173,7 @@ function makeMesh(rings:P2[][],assets:AssetPlacement[],lines:{kind:string;points
  });
  assets.forEach(item=>addAsset(tri,item));
  // Roads, irrigation and drainage remain thin, ground-level ribbons rather than raised objects.
- lines.forEach(line=>{const width=line.kind==="road"?.028:line.kind==="dirt_road"?.024:.006;for(let i=0;i<line.points.length-1;i++){const a=line.points[i],b=line.points[i+1],dx=b.x-a.x,dz=b.z-a.z,len=Math.hypot(dx,dz)||1,nx=-dz/len*width,nz=dx/len*width,y=.12002;const p0:P3=[a.x+nx,y,a.z+nz],p1:P3=[a.x-nx,y,a.z-nz],p2:P3=[b.x-nx,y,b.z-nz],p3:P3=[b.x+nx,y,b.z+nz];const color:[number,number,number]=line.kind==="irrigation"?[.18,.48,.70]:line.kind==="drainage"?[.35,.39,.37]:line.kind==="dirt_road"?[.55,.37,.22]:[.43,.39,.32];tri(p0,p1,p2,color);tri(p0,p2,p3,color);}});
+ lines.forEach(line=>{const width=line.kind==="road"?.028:line.kind==="dirt_road"?.024:line.kind==="fence"?.004:.006;for(let i=0;i<line.points.length-1;i++){const a=line.points[i],b=line.points[i+1],dx=b.x-a.x,dz=b.z-a.z,len=Math.hypot(dx,dz)||1,nx=-dz/len*width,nz=dx/len*width,y=.12002;const p0:P3=[a.x+nx,y,a.z+nz],p1:P3=[a.x-nx,y,a.z-nz],p2:P3=[b.x-nx,y,b.z-nz],p3:P3=[b.x+nx,y,b.z+nz];const color:[number,number,number]=line.kind==="irrigation"?[.18,.48,.70]:line.kind==="drainage"?[.35,.39,.37]:line.kind==="dirt_road"?[.55,.37,.22]:line.kind==="fence"?[.49,.31,.16]:[.43,.39,.32];tri(p0,p1,p2,color);tri(p0,p2,p3,color);}});
  return {positions:new Float32Array(positions),colors:new Float32Array(colors),uvs:new Float32Array(uvs),textureMix:new Float32Array(textureMix)};
 }
 const vs=`attribute vec3 aPosition;attribute vec3 aColor;attribute vec2 aUV;attribute float aTextureMix;uniform mat4 uMVP;varying vec3 vColor;varying vec2 vUV;varying float vTextureMix;varying float vLight;void main(){gl_Position=uMVP*vec4(aPosition,1.0);vColor=aColor;vUV=aUV;vTextureMix=aTextureMix;vLight=0.92;}`;
