@@ -67,7 +67,7 @@ export async function extractAndSaveFarmRegistration(input:{
 }):Promise<Result>{
  const {serviceClient,ownerUserId,conversationId,messages,apiKey}=input;
  const {data:existing,error}=await serviceClient.from("sarina_farm_registration_drafts")
-  .select("draft,extracted_fields").eq("owner_user_id",ownerUserId).maybeSingle();
+  .select("id,draft,extracted_fields,status").eq("owner_user_id",ownerUserId).in("status",["in_progress","ready_for_review"]).order("updated_at",{ascending:false}).limit(1).maybeSingle();
  if(error)throw new Error("FARM_REGISTRATION_DRAFT_LOOKUP_FAILED");
  const response=await fetch("https://api.groq.com/openai/v1/chat/completions",{
   method:"POST",headers:{Authorization:"Bearer "+apiKey,"Content-Type":"application/json"},
@@ -95,12 +95,15 @@ export async function extractAndSaveFarmRegistration(input:{
  const confidence=typeof patch.confidence==="number"?patch.confidence:null;
  const farm=obj(draft.farm)?draft.farm:{};
  const ready=typeof farm.farm_name==="string"&&typeof farm.total_area==="number"&&Array.isArray(draft.crops)&&draft.crops.length>0;
- const {error:saveError}=await serviceClient.from("sarina_farm_registration_drafts").upsert({
+ const savePayload={
   owner_user_id:ownerUserId,conversation_id:conversationId,status:ready?"ready_for_review":"in_progress",
   draft,extracted_fields:extractedFields,missing_fields:missingFields,confidence,
   last_extracted_message_at:new Date().toISOString(),updated_at:new Date().toISOString()
- },{onConflict:"owner_user_id"});
- if(saveError)throw new Error("FARM_REGISTRATION_DRAFT_SAVE_FAILED");
+ };
+ const saveResult=existing?.id
+  ? await serviceClient.from("sarina_farm_registration_drafts").update(savePayload).eq("id",existing.id)
+  : await serviceClient.from("sarina_farm_registration_drafts").insert(savePayload);
+ if(saveResult.error)throw new Error("FARM_REGISTRATION_DRAFT_SAVE_FAILED");
  return {draft,extractedFields,missingFields,confidence,nextQuestion:typeof patch.next_question === "string" ? patch.next_question : null,usage:{prompt_tokens:usage.prompt_tokens,completion_tokens:usage.completion_tokens}};
 }
 
