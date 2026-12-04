@@ -5,11 +5,11 @@ import {MapPin,Plus,Sprout} from "lucide-react";
 import {supabase} from "../lib/supabase";
 import FarmMapBuilder,{FarmMapLayoutPreview} from "./FarmMapBuilder";
 
-type Farm={id:string;farm_name:string;total_area:number|null;area_unit:string;water_structures?:unknown[]|null;irrigation_systems?:unknown[]|null;};
+type Farm={id:string;farm_name:string;total_area:number|null;area_unit:string;water_structures?:unknown[]|null;irrigation_systems?:unknown[]|null;registration_profile?:any;};
 type Field={id:string;farm_id:string;field_name:string;area:number|null;area_unit:string;boundary:any};
 type Recommendation={id:string;request_id:string;farm_id:string;title:string;instructions:string;priority:string;starts_on:string;due_on:string|null;status:string;farmer_note:string|null;field_id:string|null};
 type AIRecommendation={id:string;farm_id:string;field_id:string|null;title:string;recommendation_text:string;recommendation_type:string;confidence_level:string|null;risk_level:string;status:string;valid_until:string|null;requires_expert_review:boolean};
-type CropCycle={id:string;farm_id:string;field_id:string|null;crop_label:string|null;variety_label:string|null;crop_role:string;tree_age_years:number|null;yield_quantity:number|null;yield_unit:string|null;yield_period:string|null;status:string};
+type CropCycle={id:string;farm_id:string;field_id:string|null;crop_label:string|null;variety_label:string|null;crop_role:string;tree_age_years:number|null;yield_quantity:number|null;yield_unit:string|null;yield_period:string|null;tree_count:number|null;plant_spacing_m:number|null;row_spacing_m:number|null;planting_pattern:string|null;status:string};
 type IrrigationEvent={id:string;farm_id:string;field_id:string|null;irrigation_method:string;water_source:string|null;started_at:string;notes:string|null};
 type FarmAssetType="tree"|"irrigation_valve"|"irrigation_pump"|"irrigation_line"|"water_tank"|"canal"|"drainage"|"building"|"sensor"|"other";
 type FarmAsset={id:string;farm_id:string;field_id:string|null;asset_type:FarmAssetType;asset_name:string;location:any;location_source:string;position_accuracy_m:number|null;is_location_confirmed:boolean;status:string;notes:string|null};
@@ -63,13 +63,13 @@ export default function FarmerMapFirstHome({session,onOpenFarms}:{session:Sessio
   async function load(){
    setLoading(true);setError("");
    try{
-    const{data:farms,error:farmsError}=await db.from("farms").select("id,farm_name,total_area,area_unit,water_structures,irrigation_systems").order("created_at",{ascending:false}).limit(1);
+    const{data:farms,error:farmsError}=await db.from("farms").select("id,farm_name,total_area,area_unit,water_structures,irrigation_systems,registration_profile").order("created_at",{ascending:false}).limit(1);
     if(farmsError)throw farmsError;
     const selectedFarm=(farms??[])[0] as Farm|undefined;
     if(!selectedFarm){if(active){setFarm(null);setFields([]);setCrops([]);setIrrigation([]);setAssets([]);setPonds([]);setRoutes([]);}return;}
     const [fieldResult,cropResult,waterResult,assetResult,pondResult,routeResult]=await Promise.all([
      db.from("farm_fields").select("id,farm_id,field_name,area,area_unit,boundary").eq("farm_id",selectedFarm.id).limit(500),
-     db.from("crop_cycles").select("id,farm_id,field_id,crop_label,variety_label,crop_role,tree_age_years,yield_quantity,yield_unit,yield_period,status").eq("farm_id",selectedFarm.id).in("status",["active","planned"]).limit(300),
+     db.from("crop_cycles").select("id,farm_id,field_id,crop_label,variety_label,crop_role,tree_age_years,yield_quantity,yield_unit,yield_period,tree_count,plant_spacing_m,row_spacing_m,planting_pattern,status").eq("farm_id",selectedFarm.id).in("status",["active","planned"]).limit(300),
      db.from("irrigation_events").select("id,farm_id,field_id,irrigation_method,water_source,started_at,notes").eq("farm_id",selectedFarm.id).order("started_at",{ascending:false}).limit(200),
      db.from("farm_assets").select("id,farm_id,field_id,asset_type,asset_name,location,location_source,position_accuracy_m,is_location_confirmed,status,notes").eq("farm_id",selectedFarm.id).eq("status","active").limit(500),
      db.from("farm_map_features").select("id,farm_id,field_id,feature_type,geometry,geometry_source,is_geometry_confirmed,status,width_m,depth_m,length_m,capacity_value,capacity_unit,attributes").eq("farm_id",selectedFarm.id).in("feature_type",["pond","reservoir"]).limit(500),
