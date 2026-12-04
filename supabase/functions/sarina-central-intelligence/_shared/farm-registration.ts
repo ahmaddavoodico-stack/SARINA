@@ -147,6 +147,7 @@ export async function confirmFarmRegistration(input:{serviceClient:SupabaseClien
  const crops=Array.isArray(draft.crops)?draft.crops.filter(obj) as Obj[]:[];
  const farmName=txt(farm.farm_name,160),area=num(farm.total_area,0.0001,10_000_000);
  if(!farmName||area===null||crops.length===0)return {ok:false,reason:"REGISTRATION_INCOMPLETE"};
+ const normalize=(s:string)=>s.trim().toLowerCase().replace(/[يى]/g,"ی").replace(/ك/g,"ک").replace(/\s+/g," ");
  const unit=txt(farm.area_unit,30)||"hectare";
  const unitKey=normalize(unit);
  const areaHa=["square_meter","m2","متر مربع","مترمربع"].includes(unitKey)?area/10000:["acre","acres","ایکر"].includes(unitKey)?area*0.4046856422:["hectare","hectares","ha","هکتار"].includes(unitKey)?area:null;
@@ -154,7 +155,6 @@ export async function confirmFarmRegistration(input:{serviceClient:SupabaseClien
  const {data:catalog,error:catalogError}=await serviceClient.from("crop_catalog")
   .select("id,common_name,local_names").eq("is_active",true).limit(1000);
  if(catalogError)return {ok:false,reason:"CROP_CATALOG_UNAVAILABLE"};
- const normalize=(s:string)=>s.trim().toLowerCase().replace(/[يى]/g,"ی").replace(/ك/g,"ک").replace(/\s+/g," ");
  const matched=crops.map(crop=>{
   const name=txt(crop.crop_name,160)||"";
   const found=(catalog??[]).find((item:any)=>{
