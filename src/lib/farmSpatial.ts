@@ -53,7 +53,7 @@ export function geoPointInsideFarm(lon: number, lat: number, fields: FarmBoundar
 export function generateTreeGrid(fields: FarmBoundary[], count: number, plantSpacingM: number, rowSpacingM: number, occupied: Position[] = []): Position[] {
   const bounds = farmGeoBounds(fields);
   if (!bounds || !Number.isFinite(count) || count < 1 || plantSpacingM <= 0 || rowSpacingM <= 0) return [];
-  const target = Math.min(Math.floor(count), 5000);
+  const target = Math.min(Math.floor(count), 1500);
   const centerLat = (bounds.minLat + bounds.maxLat) / 2;
   const metersPerLon = Math.max(1000, 111320 * Math.cos(centerLat * Math.PI / 180));
   const lonStep = rowSpacingM / metersPerLon;
