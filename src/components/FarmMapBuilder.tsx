@@ -138,7 +138,7 @@ export default function FarmMapBuilder({farmId,farm,crops,fields}:{farmId:string
     confirmedFeatures=confirmedFeatures.map(feature=>ids.has(feature.id)?{...feature,source_record_table:"farm_map_features" as const,source_record_id:String(ids.get(feature.id))}:feature);
     setFeatures(confirmedFeatures);
    }
-   const payload={version:5,spatialReference:"EPSG:4326",imagery:{provider:"Esri World Imagery",attribution:"Esri, Maxar, Earthstar Geographics, GIS User Community",imageryDate:"not-provided-by-provider"},scene:{type:"farm-terrain-3d",terrain:"raised-farm-parcel",boundarySource:"farm_fields",renderMode:"webgl",fieldNames:fields.map(f=>f.field_name)},items:confirmedItems,features:confirmedFeatures};
+   const payload={version:5,spatialReference:"EPSG:4326",imagery:{provider:import.meta.env.VITE_SARINA_SATELLITE_PROVIDER||"pending-licensed-source",attribution:import.meta.env.VITE_SARINA_SATELLITE_ATTRIBUTION||null,imageryDate:import.meta.env.VITE_SARINA_SATELLITE_DATE_LABEL||"unknown"},scene:{type:"farm-terrain-3d",terrain:"raised-farm-parcel",boundarySource:"farm_fields",renderMode:"webgl",fieldNames:fields.map(f=>f.field_name)},items:confirmedItems,features:confirmedFeatures};
    const result=await db.from("farm_map_layouts").upsert({farm_id:farmId,layout:payload,updated_by_auth_user_id:authUser?.id??null},{onConflict:"farm_id"});
    if(result.error)throw new Error("ذخیره چیدمان سه‌بعدی انجام نشد: "+result.error.message);
    setItems(confirmedItems);setFeatures(confirmedFeatures);setOpen(false);announceMapEditor(false);
