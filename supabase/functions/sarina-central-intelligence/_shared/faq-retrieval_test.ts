@@ -10,6 +10,10 @@ const candidate = {
   answer_mode: "auto_answer",
   confidence: 0.94,
   retrieval_score: 0.31,
+  canonical_question: "روش مناسب آبیاری چیست؟",
+  answer_short: "آبیاری باید متناسب با خاک و نیاز گیاه باشد.",
+  answer_markdown: "پاسخ تأییدشده برای آبیاری.",
+  source_references: [{ title: "راهنمای آبیاری", uri: "https://example.org/irrigation" }],
 };
 
 Deno.test("FAQ retrieval requests only global, language-aware candidates", async () => {
