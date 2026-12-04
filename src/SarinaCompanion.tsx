@@ -30,7 +30,7 @@ type InboxChannel="all"|"sellers"|"buyers"|"institutions";
 type SarinaRole="admin"|"expert"|"farmer"|"organization"|"livestock_keeper";
 
 const SHARED_GUIDE_AUDIO_BUCKET="sarina-shared-guide-audio";
-const CHAT_IMAGE_ATTACHMENTS_ENABLED=false;
+const CHAT_IMAGE_ATTACHMENTS_ENABLED=false; // Enable only after the self-hosted Qwen service and production test are verified.
 async function loadSharedGuideAudio(id:string):Promise<Blob|null>{
  if(!supabase)return null;
  try{const {data}=supabase.storage.from(SHARED_GUIDE_AUDIO_BUCKET).getPublicUrl(id+".mp3");const response=await fetch(data.publicUrl,{cache:"force-cache"});if(!response.ok)return null;return await response.blob();}catch{return null;}
@@ -256,7 +256,7 @@ export default function SarinaCompanion({isAdmin=false,role="farmer",userId,unre
    setStatus("پاسخ سارینا · گفت‌وگوی امن و ثبت مصرف");
   }catch(error){
    const code=error instanceof Error?error.message:"SARINA_CHAT_REQUEST_FAILED";
-   setStatus(code.includes("AI_MONTHLY_BUDGET_EXHAUSTED")?"سقف بودجه ماهانه هوش مصنوعی تکمیل شده است؛ پاسخ‌گویی پس از دوره بعدی دوباره فعال می‌شود.":code.includes("RATE_LIMITED")?"برای حفظ کیفیت و کنترل هزینه، کمی بعد دوباره پیام بدهید.":code.includes("ACTIVE_ACCOUNT_REQUIRED")?"برای گفتگو با سارینا، حساب کاربری باید فعال باشد.":code.includes("VISION_BUDGET_GUARD_REQUIRED")?"ارسال و تحلیل تصویر تا تکمیل کنترل هزینه این قابلیت هنوز فعال نشده است؛ می‌توانی فعلاً پیام متنی یا صوتی بفرستی.": "فعلاً ارتباط با پاسخ‌گوی سارینا برقرار نشد. لطفاً کمی بعد دوباره تلاش کنید.");
+   setStatus(code.includes("AI_MONTHLY_BUDGET_EXHAUSTED")?"سقف بودجه ماهانه هوش مصنوعی تکمیل شده است؛ پاسخ‌گویی پس از دوره بعدی دوباره فعال می‌شود.":code.includes("RATE_LIMITED")?"برای حفظ کیفیت و کنترل هزینه، کمی بعد دوباره پیام بدهید.":code.includes("ACTIVE_ACCOUNT_REQUIRED")?"برای گفتگو با سارینا، حساب کاربری باید فعال باشد.":code.includes("VISION_PROVIDER_NOT_CONFIGURED")?"موتور بینایی سارینا هنوز روی سرور آماده نشده است؛ فعلاً می‌توانی پیام متنی یا صوتی بفرستی.":code.includes("VISION_PROVIDER_UNAVAILABLE")?"موتور بینایی موقتاً پاسخ نمی‌دهد؛ لطفاً کمی بعد دوباره تلاش کن.":code.includes("FARMER_IMAGE_UPLOAD_ONLY")?"ارسال تصویر در حال حاضر فقط برای پرونده مزرعه کشاورز فعال است.":"فعلاً ارتباط با پاسخ‌گوی سارینا برقرار نشد. لطفاً کمی بعد دوباره تلاش کنید.");
   }finally{setBusy(false);}
  }
 
