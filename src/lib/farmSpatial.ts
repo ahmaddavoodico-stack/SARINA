@@ -64,7 +64,12 @@ export function generateTreeGrid(fields: FarmBoundary[], count: number, plantSpa
   for (let lat = bounds.minLat + latStep / 2; lat <= bounds.maxLat && points.length < target; lat += latStep, row++) {
     const offset = row % 2 ? lonStep / 2 : 0;
     for (let lon = bounds.minLon + lonStep / 2 + offset; lon <= bounds.maxLon && points.length < target; lon += lonStep) {
-      if (geoPointInsideFarm(lon, lat, fields)) {\n        const minimumClearance = Math.min(3, Math.min(plantSpacingM, rowSpacingM) * 0.5);\n        const nearOccupied = occupied.some(([otherLon, otherLat]) => Math.hypot((lon - otherLon) * metersPerLon, (lat - otherLat) * 111320) < minimumClearance);\n        const nearGenerated = points.some(([otherLon, otherLat]) => Math.hypot((lon - otherLon) * metersPerLon, (lat - otherLat) * 111320) < minimumClearance);\n        if (!nearOccupied && !nearGenerated) points.push([lon, lat]);\n      }
+      if (geoPointInsideFarm(lon, lat, fields)) {
+        const minimumClearance = Math.min(3, Math.min(plantSpacingM, rowSpacingM) * 0.5);
+        const nearOccupied = occupied.some(([otherLon, otherLat]) => Math.hypot((lon - otherLon) * metersPerLon, (lat - otherLat) * 111320) < minimumClearance);
+        const nearGenerated = points.some(([otherLon, otherLat]) => Math.hypot((lon - otherLon) * metersPerLon, (lat - otherLat) * 111320) < minimumClearance);
+        if (!nearOccupied && !nearGenerated) points.push([lon, lat]);
+      }
     }
   }
   return points;
