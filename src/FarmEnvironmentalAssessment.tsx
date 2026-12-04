@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { supabase } from "./lib/supabase";
 import type { Json } from "./lib/database.types";
 
@@ -57,12 +57,13 @@ type Snapshot = {
   source_manifest: Array<{ source?: string; source_type?: string; status?: string; limitation?: string }>;
   evidence_payload: { land?: LandContext; weather?: WeatherContext; climate?: ClimateContext; spatial?: SpatialContext };
 };
-type Props = { farmId: string; farmName: string };
+type Props = { farmId: string; farmName: string; autoRun?: boolean };
 
 const fa = (value: unknown) => typeof value === "number" ? value.toLocaleString("fa-IR", { maximumFractionDigits: 1 }) : "—";
 const statusLabel = (value: string) => value === "needs_review" ? "نیازمند تکمیل و بررسی" : value === "complete" ? "تکمیل‌شده" : "نسخه اولیه / ناقص";
 
-export default function FarmEnvironmentalAssessment({ farmId, farmName }: Props) {
+export default function FarmEnvironmentalAssessment({ farmId, farmName, autoRun = false }: Props) {
+  const autoRunStarted = useRef(false);
   const [loading, setLoading] = useState(false);
   const [loadingHistory, setLoadingHistory] = useState(true);
   const [land, setLand] = useState<LandContext | null>(null);
@@ -215,6 +216,7 @@ export default function FarmEnvironmentalAssessment({ farmId, farmName }: Props)
       setLand(landPayload.context);
       setWeather(weatherPayload);
       setClimate(climatePayload);
+      setSpatial(spatialPayload);
       await loadHistory();
     } catch (e) {
       setError(e instanceof Error ? e.message : "ارزیابی محیطی مزرعه انجام نشد.");
@@ -222,6 +224,12 @@ export default function FarmEnvironmentalAssessment({ farmId, farmName }: Props)
       setLoading(false);
     }
   }
+
+  useEffect(() => {
+    if (!autoRun || loadingHistory || autoRunStarted.current || snapshots.length > 0 || !supabase) return;
+    autoRunStarted.current = true;
+    void runAssessment();
+  }, [autoRun, loadingHistory, snapshots.length]);
 
   const soilStatus = land?.regional_context?.soilgrids?.status ?? "not_run";
   const soilStatusLabel = soilStatus === "available" ? "داده منطقه‌ای دریافت شد" :

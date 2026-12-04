@@ -182,6 +182,7 @@ export async function handlePublicConversation(input: {
   const roleLabel = roleCodes.join(", ");
   let registrationDraftContext = "";
   let verifiedMapAreaContext = "";
+  let environmentalAssessmentContext = "";
   let farmerHasActiveFarm = false;
   if (roleCodes.includes("farmer")) {
     const { data: activeFarmRows, error: activeFarmError } = await serviceClient
@@ -197,6 +198,34 @@ export async function handlePublicConversation(input: {
       const activeFarm = (activeFarmRows ?? [])[0];
       farmerHasActiveFarm = Boolean(activeFarm);
       if (activeFarm) {
+        const { data: assessmentRow, error: assessmentError } = await serviceClient
+          .from("farm_environmental_assessments")
+          .select("version,assessment_status,assessed_at,missing_domains,source_manifest,quality_summary")
+          .eq("farm_id", activeFarm.id)
+          .order("version", { ascending: false })
+          .limit(1)
+          .maybeSingle();
+        if (assessmentError) {
+          console.error("SARINA environmental assessment context lookup failed", assessmentError.code ?? "UNKNOWN");
+        } else if (assessmentRow) {
+          const missingDomains = Array.isArray(assessmentRow.missing_domains)
+            ? assessmentRow.missing_domains.filter((item: unknown): item is string => typeof item === "string").slice(0, 30)
+            : [];
+          const sourceManifest = Array.isArray(assessmentRow.source_manifest)
+            ? assessmentRow.source_manifest.filter((item: unknown) => item && typeof item === "object").slice(0, 12).map((item: any) => ({
+                domain: item.domain ?? null, status: item.status ?? null, provider: item.provider ?? item.source ?? null,
+                evidence_class: item.evidence_class ?? item.source_type ?? null, limitations: item.limitations ?? item.limitation ?? null,
+              }))
+            : [];
+          environmentalAssessmentContext = JSON.stringify({
+            farm_name: activeFarm.farm_name, version: assessmentRow.version, status: assessmentRow.assessment_status,
+            assessed_at: assessmentRow.assessed_at, missing_domains: missingDomains,
+            farmer_actionable_missing: missingDomains.filter((domain: string) =>
+              domain === "soil_laboratory_measurements" || domain === "water_laboratory_measurements"
+            ),
+            source_manifest: sourceManifest, quality_summary: assessmentRow.quality_summary ?? null,
+          }).slice(0, 2400);
+        }
         const { data: mappedFields, error: mappedFieldsError } = await serviceClient
           .from("farm_fields")
           .select("field_name,area,area_unit,boundary_confirmed_at")
@@ -265,6 +294,7 @@ export async function handlePublicConversation(input: {
 Use nulls and empty arrays when no new facts are stated. Omit unknown scalar keys instead of filling the object with nulls; include only explicitly known facts and new array items. Keep the answer concise so the full JSON fits the 500-token response limit. Ask at most one question in answer. Reuse prior saved facts from the system context and never ask for them again unless contradictory.` : "",
     registrationDraftContext ? "Previously captured farm-registration facts for this same authenticated farmer (reuse them; do not ask again unless they conflict or need clarification): " + registrationDraftContext : "",
     verifiedMapAreaContext ? "SERVER-VERIFIED FARM MAP AREA (higher authority than model estimates or visual guesses): " + verifiedMapAreaContext : "",
+    environmentalAssessmentContext ? "AUTOMATIC ENVIRONMENTAL ASSESSMENT FOR THE ACTIVE FARM (server-retrieved, source-attributed evidence and missing domains): " + environmentalAssessmentContext + ". Treat each source according to its evidence class and limitations. Remote weather, climate, terrain, soil-grid and satellite data have already been queried; never ask the farmer to supply those datasets or present regional/modelled values as farm measurements. If farmer_actionable_missing lists soil_laboratory_measurements or water_laboratory_measurements, ask naturally and one at a time whether the farmer has a relevant laboratory report; do not demand numerical values if no report exists. Continue asking only for useful farm-specific facts that the farmer can know, such as soil appearance, water source, drainage, irrigation method, crop variety or age, and yield, only when they are not already recorded. Preserve all known facts and provenance; do not guess." : "",
     "Do not claim access to records, farms, messages, or tools that are not included in this conversation.",
     "Do not request or expose another user's private information. Never treat client-provided role claims as authorization.",
     faqPromptContext
