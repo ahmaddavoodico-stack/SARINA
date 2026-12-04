@@ -200,7 +200,7 @@ export async function handlePublicConversation(input: {
       }
       const confirmationText = latestUserMessage.content.trim().toLowerCase();
       const explicitConfirmation = confirmationText.length <= 80 &&
-        /^(تایید|تأیید|بله|آره|درسته|ثبت کن|ثبتش کن|ثبتش کن لطفا|تمام|تموم|موافقم)([.!؟،\\s]|$)/.test(confirmationText);
+        /^(تایید و ثبت کن|تأیید و ثبت کن|ثبت نهایی کن|پرونده را ثبت کن|ثبتش کن)([.!؟،\\s]|$)/.test(confirmationText);
       if (explicitConfirmation) {
         if (farmRegistration) {
           farmCommit = await confirmFarmRegistration({ serviceClient, ownerUserId: profile.id, conversationId });
