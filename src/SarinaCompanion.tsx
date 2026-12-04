@@ -264,7 +264,7 @@ export default function SarinaCompanion({isAdmin=false,role="farmer",userId,unre
        {Array.isArray(farmRegistration.draft?.water_structures)&&farmRegistration.draft.water_structures.length>0&&<div>منابع و سازه‌های آب: <b>{farmRegistration.draft.water_structures.map((x:any)=>String(x.name||x.type||"استخر")).join("، ")}</b></div>}
        {Array.isArray(farmRegistration.draft?.infrastructure)&&farmRegistration.draft.infrastructure.length>0&&<div>بناها و تجهیزات: <b>{farmRegistration.draft.infrastructure.map((x:any)=>String(x.name||"")).join("، ")}</b></div>}
        <div>اطلاعات دریافت‌شده: <b>{farmRegistration.extracted_fields?.length||0}</b> مورد</div>
-       {farmRegistration.missing_fields?.length>0&&<div style={{color:"#6b7058"}}>موارد تکمیل‌نشده: {farmRegistration.missing_fields.length} مورد؛ سارینا آن‌ها را به‌تدریج می‌پرسد.</div>}
+       {(farmRegistration.missing_fields?.length??0)>0&&<div style={{color:"#6b7058"}}>موارد تکمیل‌نشده: {farmRegistration.missing_fields?.length??0} مورد؛ سارینا آن‌ها را به‌تدریج می‌پرسد.</div>}
       </div>
      </section>}
      {showNotice&&<div className="sarina-prototype-note">{role==="farmer"?"پیامت در این پیش‌نمایش ثبت شد. اتصال پاسخ‌گوی هوشمند برای این نقش هنوز فعال نشده است.":"گفت‌وگوی عمومی این نقش هنوز به منبع پیام‌رسانی تأییدشده متصل نشده است؛ از نمایش یا ثبت پیام غیرواقعی خودداری می‌شود."}</div>}
