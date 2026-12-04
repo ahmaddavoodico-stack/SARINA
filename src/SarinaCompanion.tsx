@@ -263,6 +263,10 @@ export default function SarinaCompanion({isAdmin=false,role="farmer",userId,unre
        {Array.isArray(farmRegistration.draft?.crops)&&farmRegistration.draft.crops.map((x:any,i:number)=><div key={i} style={{paddingRight:8,color:"#49634c"}}>{x.variety?String(x.variety)+" · ":""}{x.tree_count?String(x.tree_count)+" اصله · ":""}{x.tree_age_years?String(x.tree_age_years)+" سال · ":""}{x.plant_spacing_m?String(x.plant_spacing_m)+" متر فاصله درخت · ":""}{x.row_spacing_m?String(x.row_spacing_m)+" متر فاصله ردیف":" "}</div>)}
        {Array.isArray(farmRegistration.draft?.water_structures)&&farmRegistration.draft.water_structures.length>0&&<div>منابع و سازه‌های آب: <b>{farmRegistration.draft.water_structures.map((x:any)=>String(x.name||x.type||"استخر")).join("، ")}</b></div>}
        {Array.isArray(farmRegistration.draft?.infrastructure)&&farmRegistration.draft.infrastructure.length>0&&<div>بناها و تجهیزات: <b>{farmRegistration.draft.infrastructure.map((x:any)=>String(x.name||"")).join("، ")}</b></div>}
+       {farmRegistration.draft?.farm?.soil_description&&<div>خاک: {String(farmRegistration.draft.farm.soil_description)}</div>}
+       {farmRegistration.draft?.farm?.water_source_description&&<div>منبع آب: {String(farmRegistration.draft.farm.water_source_description)}</div>}
+       {farmRegistration.draft?.farm?.irrigation_notes&&<div>آبیاری: {String(farmRegistration.draft.farm.irrigation_notes)}</div>}
+       {typeof farmRegistration.draft?.farm?.export_interest==="boolean"&&<div>علاقه به صادرات: {farmRegistration.draft.farm.export_interest?"بله":"فعلاً خیر"}</div>}
        <div>اطلاعات دریافت‌شده: <b>{farmRegistration.extracted_fields?.length||0}</b> مورد</div>
        {(farmRegistration.missing_fields?.length??0)>0&&<div style={{color:"#6b7058"}}>موارد تکمیل‌نشده: {farmRegistration.missing_fields?.length??0} مورد؛ سارینا آن‌ها را به‌تدریج می‌پرسد.</div>}
        {farmRegistration.status==="ready_for_review"&&<div style={{marginTop:6,fontWeight:600}}>اگر اطلاعات درست است، بنویس: «تأیید و ثبت کن».</div>}
