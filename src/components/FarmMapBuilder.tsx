@@ -1,4 +1,4 @@
-import {useEffect,useMemo,useState} from "react";
+import {useEffect,useState} from "react";
 import {supabase} from "../lib/supabase";
 import {ProductivityMapIndicator} from "../ProductivityComparisonChart";
 import FarmTerrain3D from "./FarmTerrain3D";
@@ -7,7 +7,7 @@ import {farmGeoBounds,geoToLayout,layoutToGeo,generateTreeGrid} from "../lib/far
 type Item={id:string;kind:string;label:string;emoji?:string;x:number;y:number;size:number;rotation:number;geo?:{type:"Point";coordinates:[number,number]};source?:string;placement_status?:"proposed"|"confirmed";location_hint?:string;source_record_table?:"farm_assets"|"farm_map_features";source_record_id?:string;source_geometry?:any;position_changed?:boolean;width_m?:number;length_m?:number};
 type Feature={id:string;kind:"road"|"dirt_road"|"pond"|"irrigation"|"drainage"|"plot"|"furrow_plot"|"fence";label:string;points?:{x:number;y:number}[];x?:number;y?:number;w?:number;h?:number;geo?:{type:"LineString"|"MultiLineString";coordinates:any};source?:string;placement_status?:"proposed"|"confirmed";location_hint?:string;source_record_table?:"farm_map_features";source_record_id?:string;source_geometry?:any};
 type FarmLike={farm_name?:string;total_area?:number|null;water_structures?:any[]|null;irrigation_systems?:any[]|null;registration_profile?:any};
-type CropLike={crop_label:string|null;variety_label:string|null;crop_role:string;tree_count?:number|null;plant_spacing_m?:number|null;row_spacing_m?:number|null;planting_pattern?:string|null};
+type CropLike={crop_label:string|null;variety_label:string|null;tree_age_years?:number|null;crop_role:string;tree_count?:number|null;plant_spacing_m?:number|null;row_spacing_m?:number|null;planting_pattern?:string|null};
 type FieldLike={field_name:string;boundary:any};
 const db=supabase as any;
 function readGeometry(value:any):any{try{return typeof value==="string"?JSON.parse(value):value;}catch{return null;}}
