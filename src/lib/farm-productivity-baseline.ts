@@ -32,7 +32,7 @@ function findBenchmark(crop:CropInput,benchmarks:Benchmark[],province:string|nul
  const regions=[normalize(district),normalize(province)].filter(Boolean);
  const matches=benchmarks.filter(b=>{
   if(b.benchmark_basis!=="per_tree"||b.unit_code!=="kg/tree/year")return false;
-  if(!["median","mean"].includes(b.statistic_type))return false;
+  if(!["median","mean"].includes(b.statistic_type)||!["high","medium"].includes(b.quality_label))return false;
   if(normalize(b.crop_code)!==normalize(crop.crop_id)&&normalize(b.crop_code)!==normalize(crop.crop_label))return false;
   if(normalize(b.variety_code)!==variety)return false;
   if(!regions.includes(normalize(b.region_code)))return false;
