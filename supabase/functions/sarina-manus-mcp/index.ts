@@ -193,7 +193,7 @@ mcp.tool(
           { tool: "list_market_research_drafts", access: "read-only; own integration workspace" },
           { tool: "get_market_research_draft", access: "read-only; own integration workspace" },
           { tool: "list_pending_catalog_tasks", access: "read-only; farmer-consented product briefs only" },
-          { tool: "get_catalog_production_task", access: "read-only; claims one queued task for production" },
+          { tool: "get_catalog_production_task", access: "read-only; claims one queued or API-dispatched task for production" },
           { tool: "save_catalog_draft", access: "insert/update private catalog draft only; never publish" },
           { tool: "register_catalog_external_execution", access: "attach a provider task ID and HTTPS URL to an already-claimed catalog task" },
           { tool: "report_catalog_task_failure", access: "mark only an already-claimed catalog task failed" },
@@ -488,7 +488,7 @@ mcp.tool(
 mcp.tool(
   "get_catalog_production_task",
   {
-    description: "Claim one queued SARINA catalog task and read its farmer-consented snapshot. This does not grant access to the full farm record or private conversations.",
+    description: "Claim one queued, revision-requested, or API-dispatched SARINA catalog task and read its farmer-consented snapshot. This does not grant access to the full farm record or private conversations.",
     inputSchema: z.object({ task_id: z.string().uuid() }),
     handler: async ({ task_id }) => {
       try {
