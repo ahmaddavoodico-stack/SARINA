@@ -12,10 +12,17 @@ type PendingProduct={
  name:string;description:string|null;license_reference:string|null;regulatory_status:string;
  status:string;created_at:string;
 };
+type PendingCatalog={
+ task_id:string;produce_offer_id:string;seller_id:string;farm_id:string;seller_name:string|null;
+ product_name:string|null;farm_name:string|null;catalog_title:string|null;catalog_summary:string|null;
+ catalog_content:any;quality_notes:any;external_task_url:string|null;attempt_count:number;created_at:string;updated_at:string;
+};
 
 export default function MarketplaceAdminReviewWorkspace(){
  const[sellers,setSellers]=useState<PendingSeller[]>([]);
  const[products,setProducts]=useState<PendingProduct[]>([]);
+ const[catalogs,setCatalogs]=useState<PendingCatalog[]>([]);
+ const[catalogNotes,setCatalogNotes]=useState<Record<string,string>>({});
  const[loading,setLoading]=useState(true);
  const[busy,setBusy]=useState<string|null>(null);
  const[error,setError]=useState("");
@@ -24,13 +31,20 @@ export default function MarketplaceAdminReviewWorkspace(){
  const load=useCallback(async()=>{
   if(!supabase){setError("اتصال پایگاه داده در دسترس نیست.");setLoading(false);return;}
   setLoading(true);setError("");
-  const{data,error:rpcError}=await (supabase as any).rpc("admin_list_marketplace_review_queue");
-  if(rpcError){
-   setError("صف بررسی بازارگاه هنوز از سمت پایگاه داده فعال نشده است. ابتدا مهاجرت مدیریتی باید در محیط آزمایشی اعمال و آزمون شود.");
+  const [marketplaceResult,catalogResult]=await Promise.all([
+   (supabase as any).rpc("admin_list_marketplace_review_queue"),
+   (supabase as any).rpc("admin_list_sarina_manus_catalog_review_queue")
+  ]);
+  if(marketplaceResult.error||catalogResult.error){
+   setError("دریافت صف بررسی بازارگاه یا کاتالوگ‌های Manus انجام نشد: "+(marketplaceResult.error?.message||catalogResult.error?.message||"خطای نامشخص"));
    setLoading(false);return;
   }
+  const data=marketplaceResult.data;
   setSellers(Array.isArray(data?.pending_sellers)?data.pending_sellers:[]);
   setProducts(Array.isArray(data?.pending_products)?data.pending_products:[]);
+  const pendingCatalogs=Array.isArray(catalogResult.data?.pending_catalogs)?catalogResult.data.pending_catalogs:[];
+  setCatalogs(pendingCatalogs);
+  setCatalogNotes(current=>Object.fromEntries(pendingCatalogs.map((item:any)=>[item.task_id,current[item.task_id]??""])));
   setLoading(false);
  },[]);
 
@@ -49,6 +63,19 @@ export default function MarketplaceAdminReviewWorkspace(){
    return;
   }
   setNotice(status==="verified"?"فروشنده تأیید شد؛ محصولات او همچنان جداگانه باید شرایط انتشار را داشته باشند.":"درخواست فروشندگی رد شد.");
+  await load();
+ }
+
+ async function reviewCatalog(item:PendingCatalog,decision:"approved"|"revision_requested"|"rejected"){
+  if(!supabase)return;
+  setBusy("catalog:"+item.task_id);setError("");setNotice("");
+  const{data:result,error:rpcError}=await (supabase as any).rpc("admin_review_sarina_manus_catalog_task",{
+   p_task_id:item.task_id,p_decision:decision,p_notes:catalogNotes[item.task_id]?.trim()||null
+  });
+  setBusy(null);
+  if(rpcError){setError("ثبت نتیجه بررسی کاتالوگ انجام نشد: "+rpcError.message);return;}
+  if(result?.success!==true){setError("پایگاه داده نتیجه بررسی کاتالوگ را تأیید نکرد.");return;}
+  setNotice(decision==="approved"?"کاتالوگ تأیید شد و خلاصه نتیجه در گفت‌وگوی سارینا برای کشاورز ثبت شد.":decision==="revision_requested"?"اصلاح کاتالوگ ثبت شد و پیام آن برای کشاورز ارسال شد.":"رد کاتالوگ ثبت شد و نتیجه به کشاورز اطلاع داده شد.");
   await load();
  }
 
@@ -89,6 +116,20 @@ export default function MarketplaceAdminReviewWorkspace(){
      <button className="primary-button" type="button" disabled={busy!==null} onClick={()=>void reviewProduct(item,"verified")}>{busy==="product:"+item.id?"در حال ثبت...":"تأیید مجوز"}</button>
      <button className="danger-action" type="button" disabled={busy!==null} onClick={()=>void reviewProduct(item,"rejected")}>رد مجوز</button>
     </div></div>
+   </article>)}</div>}
+   <div className="admin-list-head"><div><h3><ClipboardCheck size={17}/> بررسی کاتالوگ‌های آماده‌شده توسط Manus</h3><small>{catalogs.length.toLocaleString("fa-IR")} کاتالوگ در انتظار بررسی</small></div></div>
+   {catalogs.length===0?<div className="admin-empty">کاتالوگ آماده بررسی وجود ندارد.</div>:<div className="admin-user-list">{catalogs.map(item=><article className="admin-user-card" key={item.task_id}>
+    <div className="admin-user-head"><div className="admin-user-avatar"><ClipboardCheck size={18}/></div><div className="admin-user-info"><strong>{item.catalog_title||item.product_name||"کاتالوگ محصول"}</strong><span>{item.seller_name||"فروشنده"} · {item.product_name||"محصول"}</span><small>{item.farm_name||"مزرعه ثبت‌شده"} · {new Date(item.updated_at).toLocaleDateString("fa-IR")}</small><small>تعداد تلاش Manus: {item.attempt_count}</small></div><span className="admin-protected">پیش‌نویس خصوصی</span></div>
+    {item.catalog_summary&&<p>{item.catalog_summary}</p>}
+    {item.quality_notes&&<p>یادداشت کیفیت: {typeof item.quality_notes==="string"?item.quality_notes:JSON.stringify(item.quality_notes)}</p>}
+    <details><summary>مشاهده محتوای ساختاریافته کاتالوگ</summary><pre style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere",maxHeight:280,overflow:"auto"}}>{JSON.stringify(item.catalog_content,null,2)}</pre></details>
+    {item.external_task_url&&<a href={item.external_task_url} target="_blank" rel="noreferrer">مشاهده مأموریت در Manus</a>}
+    <label>یادداشت بررسی مدیر<textarea rows={2} value={catalogNotes[item.task_id]||""} onChange={e=>setCatalogNotes(current=>({...current,[item.task_id]:e.target.value}))} placeholder="نکته اصلاحی یا دلیل رد (اختیاری)"/></label>
+    <div className="admin-user-actions">
+     <button className="primary-button" type="button" disabled={busy!==null} onClick={()=>void reviewCatalog(item,"approved")}>{busy==="catalog:"+item.task_id?"در حال ثبت...":"تأیید کاتالوگ و ارسال نتیجه"}</button>
+     <button type="button" disabled={busy!==null} onClick={()=>void reviewCatalog(item,"revision_requested")}>درخواست اصلاح</button>
+     <button className="danger-action" type="button" disabled={busy!==null} onClick={()=>void reviewCatalog(item,"rejected")}>رد کاتالوگ</button>
+    </div>
    </article>)}</div>}
   </>}
   <p className="admin-footnote">تأیید فروشنده به‌معنای تأیید همه محصولات او نیست. محصولات مشمول مقررات، تا تأیید مجوز قابل انتشار یا سفارش نیستند. این پنل پرداخت آنلاین را فعال نمی‌کند.</p>
