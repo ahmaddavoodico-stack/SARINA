@@ -186,7 +186,35 @@ Deno.serve(async (req: Request) => {
   }
 
   const dispatchedAt = new Date().toISOString();
-  const { error: saveError } = await admin.from("sarina_manus_catalog_tasks").update({
+  const missionPayload = {
+    external_task_id: created.task_id,
+    external_task_url: created.task_url,
+    title: String(created.task_title || "SARINA · کاتالوگ محصول و پژوهش بازار").slice(0, 300),
+    adapter_id: "manus_api_v2",
+    specialist_role: "market_intelligence_specialist",
+    domain: "market_intelligence",
+    status: "submitted_external",
+    catalog_task_id: taskId,
+    linked_by_auth_user_id: authData.user.id,
+    created_at: dispatchedAt,
+    updated_at: dispatchedAt,
+  };
+  let missionId: string | null = null;
+  const { data: insertedMission, error: missionInsertError } = await admin
+    .from("sci_external_missions").insert(missionPayload).select("id").maybeSingle();
+  if (!missionInsertError && insertedMission?.id) missionId = insertedMission.id;
+  else {
+    const { data: existingMission } = await admin.from("sci_external_missions")
+      .select("id").eq("external_task_id", created.task_id).maybeSingle();
+    if (existingMission?.id) missionId = existingMission.id;
+    else {
+      const { data: linkedMission } = await admin.from("sci_external_missions")
+        .select("id").eq("catalog_task_id", taskId).maybeSingle();
+      if (linkedMission?.id) missionId = linkedMission.id;
+    }
+  }
+
+  const taskUpdate: Record<string, unknown> = {
     status: "dispatched",
     external_task_id: created.task_id,
     external_task_url: created.task_url,
@@ -195,8 +223,47 @@ Deno.serve(async (req: Request) => {
     provider_message: String(created.task_title || "Task accepted by Manus").slice(0, 900),
     last_activity_at: dispatchedAt,
     updated_at: dispatchedAt,
-  }).eq("id", taskId).eq("status", "dispatching");
+  };
+  if (missionId) taskUpdate.sci_external_mission_id = missionId;
+  else {
+    taskUpdate.error_code = "SCI_EXTERNAL_MISSION_LINK_FAILED";
+    taskUpdate.error_message = "مأموریت در Manus ساخته شد، اما ثبت آن در دفتر مأموریت‌های مرکزی SCI کامل نشد.";
+  }
+  const { error: saveError } = await admin.from("sarina_manus_catalog_tasks")
+    .update(taskUpdate).eq("id", taskId).eq("status", "dispatching");
   if (saveError) return response({ ok: false, code: "MANUS_TASK_CREATED_BUT_LINK_SAVE_FAILED", task_url: created.task_url }, 500);
+
+  try {
+    const { data: runtime } = await admin.from("sci_agent_runtime")
+      .select("runtime_metadata").eq("agent_instance_id", "manus_market_intelligence").maybeSingle();
+    const runtimeMetadata = {
+      ...(runtime?.runtime_metadata || {}),
+      api_v2_dispatch_enabled: true,
+      last_api_dispatch_at: dispatchedAt,
+      webhook_url: webhookUrl,
+    };
+    if (runtime) {
+      await admin.from("sci_agent_runtime").update({
+        dispatch_enabled: true, runtime_metadata: runtimeMetadata, updated_at: dispatchedAt,
+      }).eq("agent_instance_id", "manus_market_intelligence");
+    } else {
+      await admin.from("sci_agent_runtime").insert({
+        agent_instance_id: "manus_market_intelligence",
+        adapter_id: "manus",
+        specialist_role: "market_intelligence_specialist",
+        lifecycle_state: "enabled",
+        dispatch_enabled: true,
+        capabilities: [],
+        active_task_count: 0,
+        capacity: null,
+        runtime_metadata: runtimeMetadata,
+        created_at: dispatchedAt,
+        updated_at: dispatchedAt,
+      });
+    }
+  } catch {
+    // The provider task and catalog row are durable even if the SCI runtime summary needs repair.
+  }
 
   let currentStatus = "dispatched";
   try {
@@ -225,6 +292,17 @@ Deno.serve(async (req: Request) => {
         last_activity_at: polledAt,
         updated_at: polledAt,
       }).eq("id", taskId).eq("status", "dispatched");
+      if (missionId) {
+        const centralStatus = next === "in_progress" ? "awaiting_report"
+          : next === "waiting_for_input" ? "waiting_for_input"
+          : next === "awaiting_draft" ? "stopped"
+          : next === "failed" ? "failed" : "submitted_external";
+        await admin.from("sci_external_missions").update({
+          status: centralStatus,
+          external_started_at: next === "in_progress" ? polledAt : undefined,
+          updated_at: polledAt,
+        }).eq("id", missionId);
+      }
     }
   } catch {
     // The creation acknowledgement is already durable; webhook events will update the status.
