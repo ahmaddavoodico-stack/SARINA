@@ -110,6 +110,15 @@ Deno.serve(async (req: Request) => {
   }).eq("id", task.id);
   if (updateError) return json({ ok: false, code: "TASK_UPDATE_FAILED" }, 500);
 
+  const { data: centralMission } = await admin.from("sci_external_missions")
+    .select("id,status").eq("external_task_id", externalTaskId).maybeSingle();
+  if (centralMission && !["draft_received", "owner_review", "accepted", "rejected", "failed"].includes(centralMission.status)) {
+    const centralStatus = eventType === "task_created"
+      ? "submitted_external"
+      : stopReason === "ask" ? "waiting_for_input" : "stopped";
+    await admin.from("sci_external_missions").update({ status: centralStatus, updated_at: now }).eq("id", centralMission.id);
+  }
+
   const { error: eventError } = await admin.from("sarina_manus_webhook_events").insert({
     event_id: eventId,
     event_type: eventType,
