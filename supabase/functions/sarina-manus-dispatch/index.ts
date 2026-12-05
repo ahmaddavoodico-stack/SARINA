@@ -207,11 +207,6 @@ Deno.serve(async (req: Request) => {
     const { data: existingMission } = await admin.from("sci_external_missions")
       .select("id").eq("external_task_id", created.task_id).maybeSingle();
     if (existingMission?.id) missionId = existingMission.id;
-    else {
-      const { data: linkedMission } = await admin.from("sci_external_missions")
-        .select("id").eq("catalog_task_id", taskId).maybeSingle();
-      if (linkedMission?.id) missionId = linkedMission.id;
-    }
   }
 
   const taskUpdate: Record<string, unknown> = {
