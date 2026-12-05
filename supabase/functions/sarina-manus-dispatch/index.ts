@@ -97,6 +97,7 @@ Deno.serve(async (req: Request) => {
     .update({
       status: "dispatching",
       dispatch_requested_at: now,
+      dispatched_at: null,
       last_activity_at: now,
       error_code: null,
       error_message: null,
