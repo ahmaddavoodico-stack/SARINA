@@ -9,6 +9,7 @@ on:
       - "supabase/migrations/*sarina_manus_direct_mcp*"
       - "supabase/migrations/*sarina_manus_catalog*"
       - "supabase/migrations/*sarina_manus_api_v2_dispatch*"
+      - "supabase/migrations/*sarina_manus_sci_mission*"
       - "src/components/FarmerProduceMarketWorkspace.tsx"
       - ".github/workflows/sarina-manus-mcp.yml"
   push:
