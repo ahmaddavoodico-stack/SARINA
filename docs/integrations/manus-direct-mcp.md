@@ -143,4 +143,12 @@ Farmers can read only status/result metadata for their own catalog tasks. They c
 
 The farmer produce workspace now displays task state, attempt count, error information, and a registered Manus task link when one exists. It includes a manual refresh action and a consent-bound retry action. The existing queued task is not marked started until Manus actually claims it through the authenticated MCP tool.
 
-**Dispatch limitation remains explicit:** the integration is still pull-based. This work does not create an SCI-to-Manus push dispatcher, and the task UI does not claim that a queued task has started. The connected Manus API surface available to this project does not currently expose a general task-creation/status webhook for this catalog workflow. Automated dispatch and provider-side progress polling remain a separate integration requirement.
+## Official Manus API v2 dispatch
+
+The farmer workspace now invokes the `sarina-manus-dispatch` Edge Function immediately after consent is recorded. The function verifies the authenticated farmer, seller ownership, offer ownership, and still-active consent brief before creating a private Manus task with `POST /v2/task.create`. It stores the returned provider task ID and HTTPS task URL, then performs an initial `task.listMessages` status check.
+
+The dispatcher registers the SARINA webhook URL through `webhook.list` / `webhook.create` when needed. The separate `sarina-manus-webhook` Edge Function verifies Manus RSA-SHA256 signatures and a five-minute timestamp window before processing `task_created` and `task_stopped` events. Event IDs are stored in a service-role-only idempotency ledger. A stopped Manus task is not treated as a finished catalog: SARINA waits for `save_catalog_draft` to succeed before showing the catalog as ready.
+
+Required Supabase Edge Function secret: `MANUS_API_KEY`. Optional secrets: `MANUS_SARINA_CONNECTOR_ID` (when the SARINA MCP connector should be explicitly selected) and `MANUS_PROJECT_ID` (when a Manus project with the correct default connectors is configured). The dispatcher keeps tasks private and uses the user's default enabled connectors when no connector ID or project is supplied. If `MANUS_API_KEY` is absent, the task remains queued and the function returns `MANUS_API_KEY_NOT_CONFIGURED`; it does not pretend the task was sent.
+
+The API key must be stored only in Supabase Edge Function Secrets, never in source code, a database row, the browser, or chat. Once configured, no farmer copy/paste is required for dispatch. The existing MCP pull tools remain available as a controlled fallback and for task-specific catalog retrieval/saving.
