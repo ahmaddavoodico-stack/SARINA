@@ -15,6 +15,12 @@ function base64Bytes(value: string) {
   return Uint8Array.from(binary, (char) => char.charCodeAt(0));
 }
 
+function toArrayBuffer(bytes: Uint8Array): ArrayBuffer {
+  const buffer = new ArrayBuffer(bytes.byteLength);
+  new Uint8Array(buffer).set(bytes);
+  return buffer;
+}
+
 async function getManusPublicKey(apiKey: string) {
   if (cachedPublicKey && cachedPublicKey.expiresAt > Date.now()) return cachedPublicKey.pem;
   const res = await fetch("https://api.manus.ai/v2/webhook.publicKey", {
@@ -35,14 +41,14 @@ async function verifySignature(apiKey: string, requestUrl: string, body: Uint8Ar
   const der = base64Bytes(pem.replace(/-----BEGIN PUBLIC KEY-----|-----END PUBLIC KEY-----|\s/g, ""));
   const key = await crypto.subtle.importKey(
     "spki",
-    der,
+    toArrayBuffer(der),
     { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" },
     false,
     ["verify"],
   );
-  const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", body));
+  const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", toArrayBuffer(body)));
   const signedContent = encoder.encode(`${timestamp}.${requestUrl}.${hex(digest)}`);
-  return await crypto.subtle.verify("RSASSA-PKCS1-v1_5", key, base64Bytes(signature), signedContent);
+  return await crypto.subtle.verify("RSASSA-PKCS1-v1_5", key, toArrayBuffer(base64Bytes(signature)), toArrayBuffer(signedContent));
 }
 
 Deno.serve(async (req: Request) => {
