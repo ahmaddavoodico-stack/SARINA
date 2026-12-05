@@ -55,5 +55,22 @@ begin
      or has_table_privilege('anon','public.sarina_manus_webhook_events','SELECT') then
     raise exception 'Webhook event ledger is exposed to client roles';
   end if;
+  if not exists (
+    select 1 from information_schema.columns
+    where table_schema='public' and table_name='sci_external_missions' and column_name='catalog_task_id'
+  ) or not exists (
+    select 1 from information_schema.columns
+    where table_schema='public' and table_name='sarina_manus_catalog_tasks' and column_name='sci_external_mission_id'
+  ) then
+    raise exception 'Central SCI mission linkage columns are missing';
+  end if;
+  if not exists (
+    select 1 from pg_constraint
+    where conrelid='public.sci_external_missions'::regclass
+      and conname='sci_external_missions_status_check'
+      and pg_get_constraintdef(oid) like '%waiting_for_input%'
+  ) then
+    raise exception 'Central SCI mission lifecycle states are missing';
+  end if;
 end;
 $;
