@@ -1,5 +1,5 @@
-import {useEffect,useMemo,useState} from "react";
-import {Activity,AlertCircle,Banknote,CheckCircle2,Droplets,FlaskConical,Info,Leaf,PackageCheck,Sprout,TrendingDown,TrendingUp,X} from "lucide-react";
+import {useEffect,useState} from "react";
+import {Banknote,Droplets,FlaskConical,Info,Leaf,PackageCheck,Sprout,X} from "lucide-react";
 import {supabase} from "../lib/supabase";
 
 type Baseline={id:string;field_id:string|null;crop_cycle_id:string|null;baseline_date:string;status:string;metrics_snapshot:Record<string,any>|null;created_at:string};
@@ -61,7 +61,7 @@ function indicatorFromContext(code:string,base:any,current:ContextRow):Indicator
  const config=contextConfig[code];if(!config||!base||base.value===undefined||base.value===null||!samePeriod(base,current)||String(base.unit||"")!==String(current.unit_code||""))return null;
  const currentValue=Number(current.numeric_value),baselineValue=Number(base.value);if(!Number.isFinite(currentValue)||!Number.isFinite(baselineValue))return null;
  const change=relativeChange(baselineValue,currentValue);if(change===null)return null;
- return {key:code,label:config.label,group:config.group,domain:config.domain,baseline:baselineValue,current:currentValue,unit:String(current.unit_code||""),changePercent:change,improvementPercent:config.direction==="higher"?change:-change,observedAt:current.observed_at,source:current.source_type,quality:current.quality_label,scoreEligible:config.score,scoreImprovementPercent:config.score?(config.direction==="higher"?change:-change):null};
+ return {key:code,label:config.label,group:config.group,domain:config.domain,baseline:baselineValue,current:currentValue,unit:String(current.unit_code||""),changePercent:change,improvementPercent:config.direction==="higher"?change:-change,observedAt:current.observed_at,source:current.source_type,quality:current.quality_label,confidenceScore:current.confidence_score,scoreEligible:config.score,scoreImprovementPercent:config.score?(config.direction==="higher"?change:-change):null};
 }
 function buildSummary(baseline:Baseline|null,measurements:MetricRow[],contextRows:ContextRow[]):Summary{
  if(!baseline)return {status:"no_baseline",score:null,comparisonCount:0,domainCount:0,confidence:null,indicators:[],message:"برای شروع سنجش، ابتدا اندازه‌گیری‌های اصلی و یک خط پایه برای همین مزرعه ثبت کنید."};
