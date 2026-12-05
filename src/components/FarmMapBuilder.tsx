@@ -6,7 +6,7 @@ import {farmGeoBounds,geoToLayout,layoutToGeo,generateTreeGrid} from "../lib/far
 
 type Item={id:string;kind:string;label:string;emoji?:string;x:number;y:number;size:number;rotation:number;geo?:{type:"Point";coordinates:[number,number]};source?:string;placement_status?:"proposed"|"confirmed";location_hint?:string;source_record_table?:"farm_assets"|"farm_map_features";source_record_id?:string;source_geometry?:any;position_changed?:boolean;width_m?:number;length_m?:number};
 type Feature={id:string;kind:"road"|"dirt_road"|"pond"|"irrigation"|"drainage"|"plot"|"furrow_plot"|"fence";label:string;points?:{x:number;y:number}[];x?:number;y?:number;w?:number;h?:number;geo?:{type:"LineString"|"MultiLineString";coordinates:any};source?:string;placement_status?:"proposed"|"confirmed";location_hint?:string;source_record_table?:"farm_map_features";source_record_id?:string;source_geometry?:any};
-type FarmLike={farm_name?:string;total_area?:number|null;water_structures?:any[]|null;irrigation_systems?:any[]|null;registration_profile?:any};
+type FarmLike={farm_name?:string;total_area?:number|null;area_unit?:string|null;water_structures?:any[]|null;irrigation_systems?:any[]|null;registration_profile?:any};
 type CropLike={crop_id:string;crop_label:string|null;variety_label:string|null;tree_age_years?:number|null;crop_role:string;tree_count?:number|null;plant_spacing_m?:number|null;row_spacing_m?:number|null;planting_pattern?:string|null};
 type FieldLike={field_name:string;boundary:any};
 const db=supabase as any;
@@ -43,7 +43,7 @@ export default function FarmMapBuilder({farmId,farm,crops,fields}:{farmId:string
     for(let index=0;index<eligible.length&&visualCount<maxVisualTrees;index++){
      const crop=eligible[index],label=[crop.crop_label,crop.variety_label].filter(Boolean).join(" · ")||"درخت";
      const spacing=Number(crop.plant_spacing_m)||defaultSpacing(label),rowSpacing=Number(crop.row_spacing_m)||spacing;
-     const areaHa=Number((crop as any).planted_area)>0?Number((crop as any).planted_area):Math.max(.01,Number(farm.total_area)||.1)/Math.max(1,eligible.length);
+     const farmAreaValue=Number(farm.total_area)||.1,totalAreaHa=farm.area_unit==="hectare"?farmAreaValue:farmAreaValue/10000;const areaHa=Number((crop as any).planted_area)>0?Number((crop as any).planted_area):Math.max(.01,totalAreaHa||.1)/Math.max(1,eligible.length);
      const estimated=Math.max(1,Math.floor(areaHa*10000/(spacing*rowSpacing)));
      const requested=Math.max(1,Math.min(1500,Number(crop.tree_count)>0?Number(crop.tree_count):estimated));
      const points=generateTreeGrid(fields,requested,spacing,rowSpacing,occupied,[]);
