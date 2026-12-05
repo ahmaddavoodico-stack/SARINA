@@ -152,3 +152,8 @@ The dispatcher registers the SARINA webhook URL through `webhook.list` / `webhoo
 Required Supabase Edge Function secret: `MANUS_API_KEY`. Optional secrets: `MANUS_SARINA_CONNECTOR_ID` (when the SARINA MCP connector should be explicitly selected) and `MANUS_PROJECT_ID` (when a Manus project with the correct default connectors is configured). The dispatcher keeps tasks private and uses the user's default enabled connectors when no connector ID or project is supplied. If `MANUS_API_KEY` is absent, the task remains queued and the function returns `MANUS_API_KEY_NOT_CONFIGURED`; it does not pretend the task was sent.
 
 The API key must be stored only in Supabase Edge Function Secrets, never in source code, a database row, the browser, or chat. Once configured, no farmer copy/paste is required for dispatch. The existing MCP pull tools remain available as a controlled fallback and for task-specific catalog retrieval/saving.
+
+
+### Central SCI registry linkage
+
+Each successfully created Manus API task is also registered in `public.sci_external_missions` with its provider ID, URL, adapter, specialist role, domain, initiating auth user, and linked catalog task. The catalog task stores the current `sci_external_mission_id`; retries create a new central mission row so previous provider attempts remain auditable. Verified provider status changes and catalog draft completion/failure are synchronized back to this central registry. The Manus runtime's `dispatch_enabled` flag reflects whether `MANUS_API_KEY` is configured, while the separate MCP heartbeat still reports capability and capacity evidence.
