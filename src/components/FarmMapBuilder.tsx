@@ -1,6 +1,6 @@
 import {useEffect,useState} from "react";
 import {supabase} from "../lib/supabase";
-import {ProductivityMapIndicator} from "../ProductivityComparisonChart";
+import {FarmProductivityMapIndicator} from "./FarmProductivitySummary";
 import FarmTerrain3D from "./FarmTerrain3D";
 import {farmGeoBounds,geoToLayout,layoutToGeo,generateTreeGrid} from "../lib/farmSpatial";
 
@@ -137,6 +137,7 @@ export default function FarmMapBuilder({farmId,farm,crops,fields}:{farmId:string
  },[farmId,fields,crops,farm]);
  return <div aria-label="ماکت سه‌بعدی آرمانی مزرعه" style={{position:"absolute",inset:0,zIndex:8,pointerEvents:"none"}}>
   <div style={{position:"absolute",inset:0,pointerEvents:"auto"}}><FarmTerrain3D compact fields={fields} items={items} features={features} tools={[]}/></div>
+  <FarmProductivityMapIndicator farmId={farmId}/>
   <div style={{position:"absolute",top:9,right:9,zIndex:12,padding:"5px 10px",borderRadius:999,background:"#10251dcc",color:"#fff",fontSize:10,fontWeight:700}}>ماکت ترکیبی · داده‌های پرونده + طراحی پیشنهادی SARINA</div>
   {loading&&<div role="status" style={{position:"absolute",bottom:8,right:8,zIndex:12,padding:"5px 9px",borderRadius:9,background:"#10251dcc",color:"#fff",fontSize:11}}>در حال طراحی ماکت مزرعه…</div>}
   {error&&<div role="status" style={{position:"absolute",bottom:8,right:8,zIndex:12,padding:"5px 9px",borderRadius:9,background:"#4a2525e8",color:"#fff",fontSize:11}}>{error}</div>}
@@ -168,5 +169,5 @@ export function FarmMapLayoutPreview({farmId,fields}:{farmId:string;fields:Field
  },[farmId,fields]);
  const productivityItems=items.filter(item=>item.kind==="productivity");
  const mapItems=items.filter(item=>item.kind!=="productivity");
- return <><div style={{position:"absolute",inset:0,zIndex:8,pointerEvents:"none"}}><FarmTerrain3D compact fields={fields} items={mapItems} features={features} tools={[]}/></div>{productivityItems.map(item=><ProductivityMapIndicator key={item.id} farmId={farmId} position={{x:item.x,y:item.y}}/>)}</>;
+ return <><div style={{position:"absolute",inset:0,zIndex:8,pointerEvents:"none"}}><FarmTerrain3D compact fields={fields} items={mapItems} features={features} tools={[]}/></div>{productivityItems.map(item=><FarmProductivityMapIndicator key={item.id} farmId={farmId} position={{x:item.x,y:item.y}}/>)}</>;
 }
