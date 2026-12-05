@@ -70,7 +70,7 @@ export default function FarmerMapFirstHome({session,onOpenFarms}:{session:Sessio
     if(!selectedFarm){if(active){setFarm(null);setFields([]);setCrops([]);}return;}
     const [fieldResult,cropResult]=await Promise.all([
      db.from("farm_fields").select("id,farm_id,field_name,area,area_unit,boundary").eq("farm_id",selectedFarm.id).limit(500),
-     db.from("crop_cycles").select("id,farm_id,field_id,crop_label,variety_label,crop_role,tree_age_years,yield_quantity,yield_unit,yield_period,tree_count,plant_spacing_m,row_spacing_m,planting_pattern,planted_area,status").eq("farm_id",selectedFarm.id).in("status",["active","planned"]).limit(300),
+     db.from("crop_cycles").select("id,farm_id,field_id,crop_id,crop_label,variety_label,crop_role,tree_age_years,yield_quantity,yield_unit,yield_period,tree_count,plant_spacing_m,row_spacing_m,planting_pattern,planted_area,status").eq("farm_id",selectedFarm.id).in("status",["active","planned"]).limit(300),
     ]);
     if(fieldResult.error)throw fieldResult.error;
     if(!active)return;
@@ -121,7 +121,7 @@ export function SpecialistFarmMapView({farmId,stage="supervised"}:{farmId:string
      db.from("farm_fields").select("id,farm_id,field_name,area,area_unit,boundary").eq("farm_id",farmId).limit(500),
      db.from("expert_recommendation_actions").select("id,request_id,farm_id,field_id,title,instructions,priority,starts_on,due_on,status,farmer_note").eq("farm_id",farmId).in("status",["approved","in_progress","completed","needs_review"]).limit(200),
      db.from("farm_recommendations").select("id,farm_id,field_id,title,recommendation_text,recommendation_type,confidence_level,risk_level,status,valid_until,requires_expert_review").eq("farm_id",farmId).eq("requires_expert_review",false).in("status",["suggested","accepted","in_progress"]).limit(200),
-     db.from("crop_cycles").select("id,farm_id,field_id,crop_label,variety_label,crop_role,tree_age_years,status").eq("farm_id",farmId).in("status",["active","planned"]).limit(300),
+     db.from("crop_cycles").select("id,farm_id,field_id,crop_id,crop_label,variety_label,crop_role,tree_age_years,status").eq("farm_id",farmId).in("status",["active","planned"]).limit(300),
      db.from("irrigation_events").select("id,farm_id,field_id,irrigation_method,water_source,started_at,notes").eq("farm_id",farmId).order("started_at",{ascending:false}).limit(200),
      db.from("farm_assets").select("id,farm_id,field_id,asset_type,asset_name,location,location_source,position_accuracy_m,is_location_confirmed,status,notes,metadata").eq("farm_id",farmId).eq("status","active").limit(500),
       db.from("farm_map_features").select("id,farm_id,field_id,feature_type,geometry,is_geometry_confirmed,status,width_m,depth_m,length_m,capacity_value,capacity_unit,attributes").eq("farm_id",farmId).in("feature_type",["pond","reservoir"]).limit(500),
