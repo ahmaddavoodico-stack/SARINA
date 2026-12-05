@@ -160,7 +160,7 @@ export default function SarinaCompanion({isAdmin=false,role="farmer",userId,unre
   try{
    const{data:rows,error}=await (supabase as any).from("sarina_companion_notifications")
     .select("id,title,message_text,created_at,read_at")
-    .eq("recipient_user_id",userId).eq("notification_type","market_research_result")
+    .eq("recipient_user_id",userId).in("notification_type",["market_research_result","catalog_result"])
     .order("created_at",{ascending:true}).limit(30);
    if(error)throw error;
    const notifications=(rows??[]) as {id:string;title:string;message_text:string;created_at:string;read_at:string|null}[];
