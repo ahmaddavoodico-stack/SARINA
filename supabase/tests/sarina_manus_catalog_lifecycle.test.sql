@@ -36,5 +36,24 @@ begin
      or has_table_privilege('anon','public.sarina_manus_catalog_tasks','UPDATE') then
     raise exception 'Anonymous catalog task access unexpectedly granted';
   end if;
+  if not exists (
+    select 1 from pg_constraint
+    where conrelid='public.sarina_manus_catalog_tasks'::regclass
+      and conname='sarina_manus_catalog_tasks_status_check'
+      and pg_get_constraintdef(oid) like '%dispatching%'
+      and pg_get_constraintdef(oid) like '%dispatch_unknown%'
+  ) then
+    raise exception 'Manus API dispatch lifecycle statuses are missing';
+  end if;
+  if not exists (
+    select 1 from pg_class c join pg_namespace n on n.oid=c.relnamespace
+    where n.nspname='public' and c.relname='sarina_manus_webhook_events' and c.relrowsecurity
+  ) then
+    raise exception 'Webhook idempotency ledger must have RLS enabled';
+  end if;
+  if has_table_privilege('authenticated','public.sarina_manus_webhook_events','SELECT')
+     or has_table_privilege('anon','public.sarina_manus_webhook_events','SELECT') then
+    raise exception 'Webhook event ledger is exposed to client roles';
+  end if;
 end;
-$$;
+$;
