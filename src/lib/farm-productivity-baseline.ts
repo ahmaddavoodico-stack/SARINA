@@ -90,7 +90,7 @@ export async function createInitialFarmProductivityBaseline(input:{
  const measured=profiles.filter(p=>p.actual_yield_per_tree_kg!==null);
  const matched=profiles.filter(p=>p.expected_yield_per_tree_kg!==null);
  const completeness=profiles.length?Math.round(measured.length/profiles.length*100):0;
- const missing=measured.length?[]:["yield_per_tree"];
+ const missing=measured.length===profiles.length&&profiles.length>0?[]:["yield_per_tree"];
  const snapshot={
   schema_version:"2.0",baseline_kind:"initial_registration",created_at:new Date().toISOString(),
   farm_context:{province:input.province,district:input.district,area_ha:input.farmAreaHa},
