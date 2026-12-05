@@ -195,6 +195,8 @@ mcp.tool(
           { tool: "list_pending_catalog_tasks", access: "read-only; farmer-consented product briefs only" },
           { tool: "get_catalog_production_task", access: "read-only; claims one queued task for production" },
           { tool: "save_catalog_draft", access: "insert/update private catalog draft only; never publish" },
+          { tool: "register_catalog_external_execution", access: "attach a provider task ID and HTTPS URL to an already-claimed catalog task" },
+          { tool: "report_catalog_task_failure", access: "mark only an already-claimed catalog task failed" },
           { tool: "get_shared_produce_offer_brief", access: "read-only; only farmer-consented snapshots" },
         ],
         prohibited: [
