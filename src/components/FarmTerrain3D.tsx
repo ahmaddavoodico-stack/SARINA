@@ -60,47 +60,42 @@ function addBox(tri:(a:P3,b:P3,c:P3,color:[number,number,number])=>void,x:number
 function addCone(tri:(a:P3,b:P3,c:P3,color:[number,number,number])=>void,x:number,z:number,r:number,y0:number,y1:number,segments:number,color:[number,number,number]){
  const top:P3=[x,y1,z];for(let i=0;i<segments;i++){const a=i*Math.PI*2/segments,b=(i+1)*Math.PI*2/segments,p:P3=[x+Math.cos(a)*r,y0,z+Math.sin(a)*r],q:P3=[x+Math.cos(b)*r,y0,z+Math.sin(b)*r];tri(p,q,top,color);tri([x,y0,z],q,p,[color[0]*.7,color[1]*.7,color[2]*.7]);}
 }
+function addPalmFrond(tri:(a:P3,b:P3,c:P3,color:[number,number,number])=>void,x:number,z:number,angle:number,length:number,baseY:number,index:number){
+ const dx=Math.cos(angle),dz=Math.sin(angle),px=-dz,pz=dx;
+ const segments=8,points:P3[]=[];
+ for(let j=0;j<=segments;j++){const t=j/segments,reach=length*t,drop=length*(.05*t+.23*t*t),lift=Math.sin(t*Math.PI)*length*.13;points.push([x+dx*reach,baseY+lift-drop,z+dz*reach]);}
+ const greens:[[number,number,number],[number,number,number],[number,number,number]]=[[.12,.34,.16],[.20,.46,.20],[.29,.55,.24]];
+ const green=greens[index%3];
+ for(let j=0;j<segments;j++){
+  const a=points[j],b=points[j+1],w0=length*(.095*(1-j/segments)+.012),w1=length*(.095*(1-(j+1)/segments)+.008);
+  const aL:P3=[a[0]+px*w0,a[1]+.012,a[2]+pz*w0],aR:P3=[a[0]-px*w0,a[1]+.012,a[2]-pz*w0],bL:P3=[b[0]+px*w1,b[1]+.008,b[2]+pz*w1],bR:P3=[b[0]-px*w1,b[1]+.008,b[2]-pz*w1];
+  tri(aL,aR,bR,green);tri(aL,bR,bL,[green[0]*.86,green[1]*.9,green[2]*.86]);
+ }
+ // Individual leaflets along both sides create the characteristic feathered date-palm canopy.
+ for(let j=1;j<segments;j++)for(const side of [-1,1]){
+  const t=j/segments,p=points[j],next=points[Math.min(segments,j+1)],leafLen=length*(.20*(1-t)+.045),fan=length*(.075*(1-t)+.012),tipY=p[1]-leafLen*.38;
+  const root:P3=[p[0],p[1]+.006,p[2]],tip:P3=[p[0]+dx*leafLen+px*fan*side,tipY,p[2]+dz*leafLen+pz*fan*side],base:P3=[next[0],next[1],next[2]];
+  tri(root,base,tip,side===1?green:[green[0]*.78,green[1]*.88,green[2]*.8]);
+ }
+}
 function addAsset(tri:(a:P3,b:P3,c:P3,color:[number,number,number])=>void,item:AssetPlacement){
  const {x,z,kind,rotation}=item,s=Math.max(.075,Math.min(.34,item.size)),y=.128;
  // Every symbol sits on a 0.5 mm ground-hugging plinth; the object itself rises naturally above it.
  addCylinder(tri,x,z,s*.47,.12,y,20,[.39,.30,.20],[.48,.37,.24]);
  if(kind==="tree"||kind==="crop"){
-  const trunk=kind==="tree"?s*.075:s*.035,height=kind==="tree"?s*1.35:s*.75;
-  addCylinder(tri,x,z,trunk,y,y+height,8,[.38,.22,.11],[.55,.34,.16]);
+  const trunk=kind==="tree"?s*.078:s*.035,height=kind==="tree"?s*1.22:s*.75;
   if(kind==="tree"){
-   for(let i=0;i<7;i++){const a=rotation+i*Math.PI*2/7,dx=Math.cos(a),dz=Math.sin(a),ex=x+dx*s*.47,ez=z+dz*s*.47,midY=y+height*.92;const p0:P3=[x,midY,z],p1:P3=[x+dx*s*.25,midY+s*.18,z+dz*s*.25],p2:P3=[ex,midY-s*.08,ez],p3:P3=[x+dx*s*.22,midY-s*.11,z+dz*s*.22];const leaf:[number,number,number]=i%2?[.16,.39,.19]:[.25,.52,.23];tri(p0,p1,p2,leaf);tri(p0,p2,p3,[leaf[0]*.82,leaf[1]*.82,leaf[2]*.82]);}
-   addCone(tri,x,z,s*.12,y+height*.82,y+height*1.08,8,[.34,.47,.16]);
+   // Slightly tapered, ringed date-palm trunk rather than a flat symbolic stem.
+   for(let band=0;band<7;band++){const y0=y+height*band/7,y1=y+height*(band+1)/7,r=s*.078*(1-band*.045);addCylinder(tri,x,z,r,y0,y1,12,band%2?[.39,.23,.12]:[.48,.29,.15]);}
+   for(let k=0;k<9;k++){const a=k*Math.PI*2/9;addCylinder(tri,x+Math.cos(a)*s*.018,z+Math.sin(a)*s*.018,s*.012,y+height*.48,y+height*.52,7,[.29,.17,.09]);}
+   const crownY=y+height*.94;
+   for(let frond=0;frond<11;frond++)addPalmFrond(tri,x,z,rotation+frond*Math.PI*2/11,s*(.48+(frond%3)*.035),crownY,frond);
+   // Compact golden date clusters beneath the crown.
+   for(let cluster=0;cluster<3;cluster++){const a=rotation+cluster*Math.PI*2/3,cx=x+Math.cos(a)*s*.13,cz=z+Math.sin(a)*s*.13;for(let fruit=0;fruit<4;fruit++){const aa=fruit*2.4;addCylinder(tri,cx+Math.cos(aa)*s*.035,cz+Math.sin(aa)*s*.035,s*.026,crownY-s*.22,crownY-s*.16,7,[.62,.35,.10]);}}
   }else{
-   // A natural, open tuft of tall grass: individual tapered blades fan out
-   // from a compact soil crown, matching the approved reference (sample 3).
+   addCylinder(tri,x,z,trunk,y,y+height,8,[.38,.22,.11],[.55,.34,.16]);
    const bladeCount=17;
-   for(let i=0;i<bladeCount;i++){
-    const angle=rotation+i*Math.PI*2/bladeCount+(i%3)*.075;
-    const dx=Math.cos(angle),dz=Math.sin(angle);
-    const length=s*(.48+(i%5)*.075),lean=s*(.13+(i%4)*.035);
-    const width=s*(.035+(i%3)*.008);
-    const baseY=y+s*.035,midY=y+length*.58,tipY=y+length;
-    const bx=x+dx*s*.035,bz=z+dz*s*.035;
-    const mx=x+dx*lean*.48-dz*width*.15,mz=z+dz*lean*.48+dx*width*.15;
-    const tx=x+dx*lean, tz=z+dz*lean;
-    const sideX=-dz*width,sideZ=dx*width;
-    const left:P3=[bx-sideX*.5,baseY,bz-sideZ*.5];
-    const right:P3=[bx+sideX*.5,baseY,bz+sideZ*.5];
-    const mid:P3=[mx,midY,mz];
-    const tip:P3=[tx,tipY,tz];
-    const shade=i%4===0?[.43,.64,.27] as [number,number,number]:i%3===0?[.25,.49,.19] as [number,number,number]:[.32,.57,.22] as [number,number,number];
-    tri(left,right,mid,shade);
-    tri(right,tip,mid,[shade[0]*.88,Math.min(1,shade[1]*1.12),shade[2]*.9]);
-    tri(mid,left,tip,[Math.min(1,shade[0]*1.12),Math.min(1,shade[1]*1.08),shade[2]]);
-   }
-   // A few shorter inner blades give the tuft depth without forming a cone.
-   for(let i=0;i<7;i++){
-    const angle=rotation+i*Math.PI*2/7+.22,dx=Math.cos(angle),dz=Math.sin(angle);
-    const base:P3=[x+dx*s*.025,y+s*.04,z+dz*s*.025];
-    const tip:P3=[x+dx*s*.19,y+s*(.42+(i%3)*.055),z+dz*s*.19];
-    const side:P3=[x-dz*s*.045,y+s*.19,z+dx*s*.045];
-    tri(base,side,tip,[.19,.43,.17]);
-   }
+   for(let i=0;i<bladeCount;i++){const angle=rotation+i*Math.PI*2/bladeCount,dx=Math.cos(angle),dz=Math.sin(angle),length=s*(.48+(i%5)*.075),lean=s*(.13+(i%4)*.035),width=s*(.035+(i%3)*.008),base:P3=[x,y+s*.04,z],mid:P3=[x+dx*lean*.48-dz*width*.15,y+length*.58,z+dz*lean*.48+dx*width*.15],tip:P3=[x+dx*lean,y+length,z+dz*lean],side:P3=[x-dz*width,y+length*.2,z+dx*width];tri(base,side,mid,[.19,.43,.17]);tri(side,tip,mid,[.32,.57,.22]);tri(mid,base,tip,[.25,.49,.19]);}
   }
  }else if(["house","warehouse","livestock","greenhouse"].includes(kind)){
   const body=s*.78,wallH=s*.46,base=y;
