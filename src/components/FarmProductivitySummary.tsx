@@ -6,7 +6,7 @@ type Baseline={id:string;field_id:string|null;crop_cycle_id:string|null;baseline
 type MetricRow={id:string;field_id:string|null;crop_cycle_id:string|null;metric_code:string;metric_value:number|string;unit_code:string;observed_at:string;period_start:string|null;period_end:string|null;source_type:string;quality_label:string;confidence_score:number|null;notes:string|null};
 type ContextRow={id:string;field_id:string|null;crop_cycle_id:string|null;factor_code:string;numeric_value:number|string|null;text_value:string|null;unit_code:string|null;observed_at:string;period_start:string|null;period_end:string|null;source_type:string;quality_label:string;confidence_score:number|null;notes:string|null};
 type Domain="production"|"water"|"inputs"|"waste"|"soil"|"economics";
-type Indicator={key:string;label:string;group:string;domain:Domain;baseline:number;current:number;unit:string;changePercent:number;improvementPercent:number;observedAt:string;source:string;quality:string;scoreEligible:boolean;scoreImprovementPercent:number|null;note?:string};
+type Indicator={key:string;label:string;group:string;domain:Domain;baseline:number;current:number;unit:string;changePercent:number;improvementPercent:number;observedAt:string;source:string;quality:string;confidenceScore:number|null;scoreEligible:boolean;scoreImprovementPercent:number|null;note?:string};
 type Summary={status:"loading"|"no_baseline"|"incomplete_baseline"|"insufficient_data"|"ready"|"error";score:number|null;baselineDate?:string;comparisonCount:number;domainCount:number;confidence:number|null;indicators:Indicator[];message:string;error?:string};
 
 const db=supabase as any;
@@ -29,11 +29,10 @@ const metricConfig:Record<string,{label:string;group:string;domain:Domain;direct
 };
 const contextConfig:Record<string,{label:string;group:string;domain:Domain;direction:"higher"|"lower";score:boolean}> = {
  irrigation_volume:{label:"حجم آب آبیاری",group:"آب",domain:"water",direction:"lower",score:false},
- fertilizer_n:{label:"کود نیتروژنی",group:"کود",domain:"inputs",direction:"lower",score:true},
- fertilizer_p:{label:"کود فسفری",group:"کود",domain:"inputs",direction:"lower",score:true},
- fertilizer_k:{label:"کود پتاسیمی",group:"کود",domain:"inputs",direction:"lower",score:true},
+ fertilizer_n:{label:"کود نیتروژنی",group:"کود",domain:"inputs",direction:"lower",score:false},
+ fertilizer_p:{label:"کود فسفری",group:"کود",domain:"inputs",direction:"lower",score:false},
+ fertilizer_k:{label:"کود پتاسیمی",group:"کود",domain:"inputs",direction:"lower",score:false},
  pesticide_use:{label:"مصرف سموم",group:"سموم",domain:"inputs",direction:"lower",score:false},
- soil_ec:{label:"شوری خاک (EC)",group:"خاک",domain:"soil",direction:"lower",score:true}
 };
 const domainWeights:Record<Domain,number>={production:30,water:20,inputs:20,waste:15,soil:10,economics:5};
 const fa=(value:number)=>Number(value).toLocaleString("fa-IR",{maximumFractionDigits:1});
@@ -56,7 +55,7 @@ function indicatorFromMetric(code:string,base:any,current:MetricRow):Indicator|n
  const config=metricConfig[code];if(!config||!base||!samePeriod(base,current)||String(base.unit||"")!==current.unit_code)return null;
  const currentValue=Number(current.metric_value),baselineValue=Number(base.value);if(!Number.isFinite(currentValue)||!Number.isFinite(baselineValue))return null;
  const change=relativeChange(baselineValue,currentValue);if(change===null)return null;
- return {key:code,label:config.label,group:config.group,domain:config.domain,baseline:baselineValue,current:currentValue,unit:current.unit_code,changePercent:change,improvementPercent:config.direction==="higher"?change:-change,observedAt:current.observed_at,source:current.source_type,quality:current.quality_label,scoreEligible:config.score,scoreImprovementPercent:config.score? (config.direction==="higher"?change:-change):null};
+ return {key:code,label:config.label,group:config.group,domain:config.domain,baseline:baselineValue,current:currentValue,unit:current.unit_code,changePercent:change,improvementPercent:config.direction==="higher"?change:-change,observedAt:current.observed_at,source:current.source_type,quality:current.quality_label,confidenceScore:current.confidence_score,scoreEligible:config.score,scoreImprovementPercent:config.score? (config.direction==="higher"?change:-change):null};
 }
 function indicatorFromContext(code:string,base:any,current:ContextRow):Indicator|null{
  const config=contextConfig[code];if(!config||!base||base.value===undefined||base.value===null||!samePeriod(base,current)||String(base.unit||"")!==String(current.unit_code||""))return null;
@@ -84,7 +83,7 @@ function buildSummary(baseline:Baseline|null,measurements:MetricRow[],contextRow
  const yieldBase=pickYield()?{baseline:pickYield()!.baseline,current:pickYield()!.current,unit:pickYield()!.unit}:null;
  const scoreItems:Array<{key:string;domain:Domain;improvementPercent:number;quality:number}>=[];
  for(const item of indicators){
-  if(item.scoreEligible&&item.scoreImprovementPercent!==null)scoreItems.push({key:item.key,domain:item.domain,improvementPercent:item.scoreImprovementPercent,quality:qualityValue(item.quality,null)});
+  if(item.scoreEligible&&item.scoreImprovementPercent!==null)scoreItems.push({key:item.key,domain:item.domain,improvementPercent:item.scoreImprovementPercent,quality:qualityValue(item.quality,item.confidenceScore)});
  }
  const normalizedIntensity=(item:Indicator)=>{
   if(!yieldBase||!compatibleYieldBasis(item.unit,yieldBase.unit)||item.baseline<=0||item.current<0||yieldBase.baseline<=0||yieldBase.current<=0)return null;
@@ -92,6 +91,7 @@ function buildSummary(baseline:Baseline|null,measurements:MetricRow[],contextRow
   return relativeChange(before,after);
  };
  for(const item of indicators.filter(i=>["water_applied","irrigation_volume","fertilizer_n","fertilizer_p","fertilizer_k","input_cost"].includes(i.key))){
+  if((item.key==="water_applied"||item.key==="irrigation_volume")&&indicators.some(i=>i.key==="water_productivity"))continue;
   const delta=normalizedIntensity(item);if(delta===null)continue;
   const domain:Domain=item.key==="water_applied"||item.key==="irrigation_volume"?"water":item.key==="input_cost"?"economics":"inputs";
   scoreItems.push({key:item.key+"_per_output",domain,improvementPercent:-delta,quality:qualityValue(item.quality,null)});
