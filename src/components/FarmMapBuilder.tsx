@@ -10,16 +10,6 @@ type FarmLike={farm_name?:string;total_area?:number|null;water_structures?:any[]
 type CropLike={crop_label:string|null;variety_label:string|null;crop_role:string;tree_count?:number|null;plant_spacing_m?:number|null;row_spacing_m?:number|null;planting_pattern?:string|null};
 type FieldLike={field_name:string;boundary:any};
 const db=supabase as any;
-function announceMapEditor(open:boolean){window.dispatchEvent(new CustomEvent("sarina-map-editor-visibility",{detail:{open}}));}
-type Tool={kind:string;label:string;emoji:string;source?:string;location_hint?:string;size?:number;width_m?:number;length_m?:number};
-const baseTools:Tool[]=[
- {kind:"house",label:"خانه",emoji:"🏠"},{kind:"warehouse",label:"انبار",emoji:"🏚️"},
- {kind:"road",label:"جاده آسفالته",emoji:""},{kind:"dirt_road",label:"جاده خاکی",emoji:""},{kind:"irrigation",label:"مسیر آبیاری",emoji:"💧"},{kind:"drainage",label:"مسیر زه‌کش",emoji:"〰️"},{kind:"pond",label:"ساخت استخر",emoji:""},{kind:"plot",label:"قطعه کشت",emoji:"🟩"},{kind:"furrow_plot",label:"قطعه جوی و پشته",emoji:"🌱"},
- {kind:"tree",label:"درخت",emoji:"🌳"},{kind:"livestock",label:"دامداری",emoji:"🐄"},
- {kind:"pump",label:"پمپ آب",emoji:"🚰"},{kind:"well",label:"چاه آب",emoji:""},
- {kind:"gate",label:"ورودی",emoji:"🚪"},{kind:"greenhouse",label:"گلخانه",emoji:"🏡"},
- {kind:"fence",label:"حصار",emoji:"🪵"},{kind:"crop",label:"قطعه کشت",emoji:"🌱"}
-];
 function readGeometry(value:any):any{try{return typeof value==="string"?JSON.parse(value):value;}catch{return null;}}
 function geometryPoint(value:any):[number,number]|null{const g=readGeometry(value);if(g?.type==="Point"&&Array.isArray(g.coordinates)&&g.coordinates.length>=2){const p:[number,number]=[Number(g.coordinates[0]),Number(g.coordinates[1])];return p.every(Number.isFinite)?p:null;}return null;}
 function geometryPaths(value:any):[number,number][][]{const g=readGeometry(value);if(g?.type==="LineString"&&Array.isArray(g.coordinates))return [g.coordinates.map((p:any)=>[Number(p[0]),Number(p[1])] as [number,number]).filter((p:[number,number])=>p.every(Number.isFinite))];if(g?.type==="MultiLineString"&&Array.isArray(g.coordinates))return g.coordinates.map((line:any[])=>line.map(p=>[Number(p[0]),Number(p[1])] as [number,number]).filter(p=>p.every(Number.isFinite))).filter((line:[number,number][])=>line.length>1);return [];}
