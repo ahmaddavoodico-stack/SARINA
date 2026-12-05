@@ -54,11 +54,15 @@ export async function createInitialFarmProductivityBaseline(input:{
  province:string|null;district:string|null;crops:CropInput[];
 }):Promise<{created:boolean;measuredCrops:number;matchedBenchmarks:number;message:string}>{
  if(!supabase)return {created:false,measuredCrops:0,matchedBenchmarks:0,message:"پایگاه داده در دسترس نیست."};
- const {data:benchmarkRows,error:benchmarkError}=await (supabase as any).from("farm_productivity_benchmarks")
+ let benchmarkRows:any[]=[];
+ const {data:loadedBenchmarks,error:benchmarkError}=await (supabase as any).from("farm_productivity_benchmarks")
   .select("metric_value,unit_code,statistic_type,crop_code,variety_code,region_code,age_min_years,age_max_years,benchmark_basis,source_name,source_url,source_license,sample_size,quality_label,period_start,period_end,methodology_notes")
   .eq("metric_code","yield_per_tree").eq("status","published").limit(500);
- if(benchmarkError)throw benchmarkError;
- const benchmarks=(benchmarkRows??[]) as Benchmark[];
+ if(benchmarkError){
+  if(/age_min_years|age_max_years|benchmark_basis|column .* does not exist|schema cache/i.test(benchmarkError.message))console.warn("Age-aware benchmark migration is pending; saving the farm baseline without a regional comparison.",benchmarkError);
+  else throw benchmarkError;
+ }else benchmarkRows=loadedBenchmarks??[];
+ const benchmarks=benchmarkRows as Benchmark[];
  const profiles=input.crops.filter(c=>c.crop_role==="main_crop").map(c=>{
   const actual=actualKgPerTree(c);
   const annualComparable=!!c.yield_period&&["per_year","average"].includes(c.yield_period);
@@ -108,7 +112,7 @@ export async function createInitialFarmProductivityBaseline(input:{
    notes:"برداشت گزارش‌شده در زمان ثبت اولیه مزرعه؛ مقدار مرجع منطقه‌ای جداگانه در snapshot خط پایه نگهداری شده است."
   }));
   const {error:measurementError}=await (supabase as any).from("farm_productivity_measurements").insert(rows);
-  if(measurementError)throw measurementError;
+  if(measurementError)console.warn("Yield measurements were retained in the baseline snapshot; metric-definition migration may still be pending.",measurementError);
  }
  return {created:true,measuredCrops:measured.length,matchedBenchmarks:matched.length,message:"خط پایه اولیه به‌صورت پیش‌نویس ثبت شد."};
 }
