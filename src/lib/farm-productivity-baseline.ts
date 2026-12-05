@@ -14,14 +14,14 @@ type Benchmark={
  methodology_notes:string|null;
 };
 const normalize=(value:string|null|undefined)=>String(value??"").normalize("NFKC").replace(/[يى]/g,"ی").replace(/ك/g,"ک").trim().toLocaleLowerCase("fa").replace(/\s+/g," ");
-function actualKgPerTree(crop:CropInput):number|null{
+function actualKgPerTree(crop:CropInput,farmAreaHa:number):number|null{
  if(crop.yield_quantity===null||!Number.isFinite(Number(crop.yield_quantity)))return null;
  const amount=Number(crop.yield_quantity);
  if(crop.yield_unit==="kg_per_tree")return amount;
  if(!crop.tree_count||crop.tree_count<=0)return null;
  if(crop.yield_unit==="ton_total")return amount*1000/crop.tree_count;
  if(crop.yield_unit==="ton_per_hectare"){
-  const area=Number(crop.planted_area??0);
+  const area=Number(crop.planted_area??farmAreaHa);
   return area>0?amount*1000*area/crop.tree_count:null;
  }
  return null;
@@ -31,13 +31,13 @@ function findBenchmark(crop:CropInput,benchmarks:Benchmark[],province:string|nul
  const variety=normalize(crop.variety_label);
  const regions=[normalize(district),normalize(province)].filter(Boolean);
  const matches=benchmarks.filter(b=>{
-  if(b.benchmark_basis!=="per_tree"||!["kg/tree/year","kg/tree"].includes(b.unit_code))return false;
+  if(b.benchmark_basis!=="per_tree"||b.unit_code!=="kg/tree/year")return false;
   if(!["median","mean"].includes(b.statistic_type))return false;
   if(normalize(b.crop_code)!==normalize(crop.crop_id)&&normalize(b.crop_code)!==normalize(crop.crop_label))return false;
   if(normalize(b.variety_code)!==variety)return false;
   if(!regions.includes(normalize(b.region_code)))return false;
-  if(b.age_min_years!==null&&crop.tree_age_years!<b.age_min_years)return false;
-  if(b.age_max_years!==null&&crop.tree_age_years!>b.age_max_years)return false;
+  if(b.age_min_years!==null&&Number(crop.tree_age_years)<Number(b.age_min_years))return false;
+  if(b.age_max_years!==null&&Number(crop.tree_age_years)>Number(b.age_max_years))return false;
   if(b.age_min_years===null||b.age_max_years===null)return false;
   return true;
  });
@@ -64,14 +64,14 @@ export async function createInitialFarmProductivityBaseline(input:{
  }else benchmarkRows=loadedBenchmarks??[];
  const benchmarks=benchmarkRows as Benchmark[];
  const profiles=input.crops.filter(c=>c.crop_role==="main_crop").map(c=>{
-  const actual=actualKgPerTree(c);
+  const actual=actualKgPerTree(c,input.farmAreaHa);
   const annualComparable=!!c.yield_period&&["per_year","average"].includes(c.yield_period);
   const benchmark=annualComparable?findBenchmark(c,benchmarks,input.province,input.district):null;
   const expected=benchmark?Number(benchmark.metric_value):null;
   return {
    crop_cycle_id:c.id,crop_id:c.crop_id,crop_label:c.crop_label,variety:c.variety_label,
    age_years:c.tree_age_years,tree_count:c.tree_count,planted_area_ha:c.planted_area,
-   actual_yield_per_tree_kg:actual,actual_yield_period:c.yield_period,
+   actual_yield_per_tree_kg:actual,actual_yield_period:c.yield_period,actual_yield_unit:c.yield_period==="last_season"?"kg/tree/season":"kg/tree/year",
    actual_yield_source:actual===null?null:"farmer_reported",
    expected_yield_per_tree_kg:expected,
    expected_yield_basis:benchmark?.unit_code??null,
@@ -107,7 +107,7 @@ export async function createInitialFarmProductivityBaseline(input:{
  if(measured.length){
   const rows=profiles.filter(p=>p.actual_yield_per_tree_kg!==null).map(p=>({
    farm_id:input.farmId,field_id:input.fieldId,crop_cycle_id:p.crop_cycle_id,
-   metric_code:"yield_per_tree",metric_value:p.actual_yield_per_tree_kg,unit_code:"kg/tree",
+   metric_code:"yield_per_tree",metric_value:p.actual_yield_per_tree_kg,unit_code:p.actual_yield_unit,
    source_type:"farmer_reported",quality_label:"unknown",confidence_score:null,
    notes:"برداشت گزارش‌شده در زمان ثبت اولیه مزرعه؛ مقدار مرجع منطقه‌ای جداگانه در snapshot خط پایه نگهداری شده است."
   }));
