@@ -3,11 +3,12 @@ import type {FormEvent} from "react";
 import type {Session} from "@supabase/supabase-js";
 import {ArrowUpRight,BarChart3,CheckCircle2,ClipboardList,Plus,RefreshCw,Target,TrendingUp} from "lucide-react";
 import {supabase} from "./lib/supabase";
+import {FarmProductivityScoreCard} from "./components/FarmProductivitySummary";
 import ProductivityComparisonChart from "./ProductivityComparisonChart";
 
 type Farm={id:string;farm_name:string;total_area:number|null;area_unit:string};
 type Metric={metric_code:string;metric_family:string;label_fa:string;label_en:string;default_unit:string;description_fa:string;is_core:boolean;sort_order:number};
-type Measurement={id:string;farm_id:string;metric_code:string;metric_value:number;unit_code:string;observed_at:string;source_type:string;quality_label:string;confidence_score:number|null;notes:string|null;measurement_basis:string|null;sample_size:number|null;sampling_method:string|null};
+type Measurement={id:string;farm_id:string;field_id:string|null;crop_cycle_id:string|null;metric_code:string;metric_value:number;unit_code:string;observed_at:string;period_start:string|null;period_end:string|null;source_type:string;quality_label:string;confidence_score:number|null;notes:string|null;measurement_basis:string|null;sample_size:number|null;sampling_method:string|null};
 type Baseline={id:string;farm_id:string;baseline_date:string;status:string;completeness_percent:number;missing_metric_codes:string[];metrics_snapshot:Record<string,any>;created_at:string};
 type Plan={id:string;farm_id:string;title:string;description:string|null;priority:string;status:string;start_date:string|null;target_date:string|null;created_at:string};
 type Action={id:string;plan_id:string;title:string;status:string;due_date:string|null};
@@ -18,7 +19,7 @@ const qualityLabel=(v:string)=>({high:"بالا",medium:"متوسط",low:"پای
 const planStatus=(v:string)=>({draft:"پیش‌نویس",active:"در حال اجرا",paused:"متوقف",completed:"تکمیل‌شده",cancelled:"لغوشده"} as Record<string,string>)[v]||v;
 export default function ProductivityWorkspace({session}:{session:Session}){
  const[farms,setFarms]=useState<Farm[]>([]),[metrics,setMetrics]=useState<Metric[]>([]),[farmId,setFarmId]=useState(""),[measurements,setMeasurements]=useState<Measurement[]>([]),[baselines,setBaselines]=useState<Baseline[]>([]),[plans,setPlans]=useState<Plan[]>([]),[actions,setActions]=useState<Action[]>([]),[benchmarkCount,setBenchmarkCount]=useState(0);
- const[loading,setLoading]=useState(true),[saving,setSaving]=useState(false),[error,setError]=useState(""),[notice,setNotice]=useState("");
+ const[loading,setLoading]=useState(true),[saving,setSaving]=useState(false),[error,setError]=useState(""),[notice,setNotice]=useState(""),[summaryRefresh,setSummaryRefresh]=useState(0);
  const[metricCode,setMetricCode]=useState("yield_per_tree"),[value,setValue]=useState(""),[unit,setUnit]=useState("kg/tree/season"),[source,setSource]=useState("farmer_reported"),[quality,setQuality]=useState("unknown"),[confidence,setConfidence]=useState(""),[notes,setNotes]=useState(""),[measurementBasis,setMeasurementBasis]=useState("individual_tree"),[sampleSize,setSampleSize]=useState("1"),[samplingMethod,setSamplingMethod]=useState("");
  const[contextFactor,setContextFactor]=useState("weather_temperature"),[contextValue,setContextValue]=useState(""),[contextText,setContextText]=useState(""),[contextUnit,setContextUnit]=useState("°C"),[contextObservedAt,setContextObservedAt]=useState(new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,16)),[contextSource,setContextSource]=useState("farmer_reported"),[contextQuality,setContextQuality]=useState("unknown"),[contextNotes,setContextNotes]=useState("");
  const[planTitle,setPlanTitle]=useState(""),[planDescription,setPlanDescription]=useState(""),[targetMetric,setTargetMetric]=useState("yield_per_tree"),[targetValue,setTargetValue]=useState(""),[actionDrafts,setActionDrafts]=useState<Record<string,string>>({});
@@ -39,7 +40,7 @@ export default function ProductivityWorkspace({session}:{session:Session}){
    const requestedFarmId=preferredFarmId??farmId;const nextFarm=farmRows.some(f=>f.id===requestedFarmId)?requestedFarmId:farmRows[0]?.id??"";setFarmId(nextFarm);
    if(!nextFarm){setMeasurements([]);setBaselines([]);setPlans([]);setActions([]);setBenchmarkCount(0);return;}
    const[meas,base,plan,bench]=await Promise.all([
-    db.from("farm_productivity_measurements").select("id,farm_id,metric_code,metric_value,unit_code,observed_at,source_type,quality_label,confidence_score,notes,measurement_basis,sample_size,sampling_method").eq("farm_id",nextFarm).order("observed_at",{ascending:false}).limit(200),
+    db.from("farm_productivity_measurements").select("id,farm_id,field_id,crop_cycle_id,metric_code,metric_value,unit_code,observed_at,period_start,period_end,source_type,quality_label,confidence_score,notes,measurement_basis,sample_size,sampling_method").eq("farm_id",nextFarm).order("observed_at",{ascending:false}).limit(200),
     db.from("farm_productivity_baselines").select("id,farm_id,baseline_date,status,completeness_percent,missing_metric_codes,metrics_snapshot,created_at").eq("farm_id",nextFarm).order("baseline_date",{ascending:false}).limit(30),
     db.from("farm_improvement_plans").select("id,farm_id,title,description,priority,status,start_date,target_date,created_at").eq("farm_id",nextFarm).order("created_at",{ascending:false}).limit(50),
     db.from("farm_productivity_benchmarks").select("id",{count:"exact",head:true}).eq("status","published")
@@ -61,15 +62,30 @@ export default function ProductivityWorkspace({session}:{session:Session}){
   if(isPerTreeMetric&&!["individual_tree","sample_trees"].includes(measurementBasis)){setError("برای شاخص‌های هر درخت، مبنای نمونه‌گیری باید درخت منفرد یا نمونه‌ای از درختان باشد.");return;}
   if(isPerBunchMetric&&measurementBasis!=="sample_bunches"){setError("برای میانگین وزن خوشه، مبنای نمونه‌گیری باید تعداد خوشه‌ها باشد.");return;}
   if(requiresSampling&&measurementBasis!=="individual_tree"&&samplingMethod.trim().length<3){setError("برای نمونه‌گیری چند درخت یا چند خوشه، روش نمونه‌گیری را توضیح دهید.");return;}
-  setSaving(true);setError("");setNotice("");try{const userId=await profileId();const{error}=await db.from("farm_productivity_measurements").insert({farm_id:farmId,metric_code:metricCode,metric_value:numeric,unit_code:unit.trim()||selectedMetric?.default_unit||"",source_type:source,quality_label:quality,confidence_score:confidence===""?null:Number(confidence),notes:notes.trim()||null,measurement_basis:requiresSampling?measurementBasis:null,sample_size:requiresSampling?(measurementBasis==="individual_tree"?1:parsedSampleSize):null,sampling_method:requiresSampling?(samplingMethod.trim()||null):null,reported_by:userId});if(error)throw error;setValue("");setNotes("");setConfidence("");setSampleSize("1");setSamplingMethod("");setNotice("اندازه‌گیری با مبنای نمونه‌گیری و کیفیت داده ذخیره شد.");await load();}catch(e){setError(e instanceof Error?e.message:"ثبت اندازه‌گیری انجام نشد.");}finally{setSaving(false);}
+  setSaving(true);setError("");setNotice("");try{const userId=await profileId();const{error}=await db.from("farm_productivity_measurements").insert({farm_id:farmId,metric_code:metricCode,metric_value:numeric,unit_code:unit.trim()||selectedMetric?.default_unit||"",source_type:source,quality_label:quality,confidence_score:confidence===""?null:Number(confidence),notes:notes.trim()||null,measurement_basis:requiresSampling?measurementBasis:null,sample_size:requiresSampling?(measurementBasis==="individual_tree"?1:parsedSampleSize):null,sampling_method:requiresSampling?(samplingMethod.trim()||null):null,reported_by:userId});if(error)throw error;setValue("");setNotes("");setConfidence("");setSampleSize("1");setSamplingMethod("");setNotice("اندازه‌گیری با مبنای نمونه‌گیری و کیفیت داده ذخیره شد.");await load();setSummaryRefresh(v=>v+1);}catch(e){setError(e instanceof Error?e.message:"ثبت اندازه‌گیری انجام نشد.");}finally{setSaving(false);}
  }
  async function createBaseline(){
-  if(!farmId)return;setSaving(true);setError("");setNotice("");try{
+  if(!farmId)return;setSaving(true);setError("");setNotice("");
+  try{
    const core=metrics.filter(m=>m.is_core),snapshot:Record<string,any>={},missing:string[]=[];
-   for(const metric of core){const row=latestByMetric.get(metric.metric_code);if(row)snapshot[metric.metric_code]={value:row.metric_value,unit:row.unit_code,observed_at:row.observed_at,source_type:row.source_type,quality:row.quality_label,confidence:row.confidence_score,measurement_basis:row.measurement_basis,sample_size:row.sample_size,sampling_method:row.sampling_method};else missing.push(metric.metric_code);}
+   for(const metric of metrics){
+    const row=latestByMetric.get(metric.metric_code);
+    if(row)snapshot[metric.metric_code]={value:row.metric_value,unit:row.unit_code,observed_at:row.observed_at,period_start:row.period_start,period_end:row.period_end,field_id:row.field_id,crop_cycle_id:row.crop_cycle_id,source_type:row.source_type,quality:row.quality_label,confidence:row.confidence_score,measurement_basis:row.measurement_basis,sample_size:row.sample_size,sampling_method:row.sampling_method};
+    else if(metric.is_core)missing.push(metric.metric_code);
+   }
+   const contextCodes=["fertilizer_n","fertilizer_p","fertilizer_k","pesticide_use","irrigation_volume"];
+   const{data:contextRows,error:contextError}=await db.from("farm_productivity_context_observations")
+    .select("factor_code,numeric_value,unit_code,observed_at,period_start,period_end,field_id,crop_cycle_id,source_type,quality_label,confidence_score")
+    .eq("farm_id",farmId).is("field_id",null).is("crop_cycle_id",null).in("factor_code",contextCodes).order("observed_at",{ascending:false}).limit(300);
+   if(contextError)throw contextError;
+   const contextSnapshot:Record<string,any>={};
+   for(const row of contextRows??[]){if(row.numeric_value===null||contextSnapshot[row.factor_code])continue;contextSnapshot[row.factor_code]={value:Number(row.numeric_value),unit:row.unit_code||"",observed_at:row.observed_at,period_start:row.period_start,period_end:row.period_end,source_type:row.source_type,quality:row.quality_label,confidence:row.confidence_score};}
+   snapshot.__context_metrics=contextSnapshot;
+   snapshot.__baseline_captured_at=new Date().toISOString();
    const completeness=core.length?Math.round(((core.length-missing.length)/core.length)*100):0,userId=await profileId();
-   const{error}=await db.from("farm_productivity_baselines").insert({farm_id:farmId,status:missing.length?"draft":"confirmed",completeness_percent:completeness,missing_metric_codes:missing,metrics_snapshot:snapshot,created_by:userId,notes:missing.length?"خط پایه اولیه؛ شاخص‌های ثبت‌نشده عمداً خالی مانده‌اند.":"خط پایه بر اساس شاخص‌های اصلی ثبت‌شده."});
-   if(error)throw error;setNotice("نسخه جدید خط پایه ذخیره شد؛ شاخص‌های فاقد داده به‌صورت شفاف مشخص شده‌اند.");await load();
+   const{error}=await db.from("farm_productivity_baselines").insert({farm_id:farmId,status:missing.length?"draft":"confirmed",completeness_percent:completeness,missing_metric_codes:missing,metrics_snapshot:snapshot,created_by:userId,notes:missing.length?"خط پایه اولیه؛ شاخص‌های ثبت‌نشده عمداً خالی مانده‌اند.":"خط پایه بر اساس شاخص‌های اصلی و عوامل زمینه‌ای موجود ثبت شد."});
+   if(error)throw error;
+   setNotice("نسخه جدید خط پایه ذخیره شد؛ مقادیر موجود و عوامل زمینه‌ای ثبت‌شده همراه با منبع و تاریخ نگهداری شدند.");await load();setSummaryRefresh(v=>v+1);
   }catch(e){setError(e instanceof Error?e.message:"ساخت خط پایه انجام نشد.");}finally{setSaving(false);}
  }
  async function addContextObservation(e:FormEvent){
@@ -81,7 +97,7 @@ export default function ProductivityWorkspace({session}:{session:Session}){
   try{
    const userId=await profileId();
    const{error}=await db.from("farm_productivity_context_observations").insert({farm_id:farmId,factor_code:contextFactor,numeric_value:numeric?parsed:null,text_value:numeric?null:contextText.trim(),unit_code:numeric?(contextUnit.trim()||selectedContextFactor.unit):null,observed_at:contextObservedAt?new Date(contextObservedAt).toISOString():new Date().toISOString(),source_type:contextSource,quality_label:contextQuality,recorded_by:userId,notes:contextNotes.trim()||null});
-   if(error)throw error;setContextValue("");setContextText("");setContextNotes("");setNotice("عامل زمینه‌ای با تاریخ و کیفیت منبع ثبت شد.");
+   if(error)throw error;setContextValue("");setContextText("");setContextNotes("");setNotice("عامل زمینه‌ای با تاریخ و کیفیت منبع ثبت شد.");await load();setSummaryRefresh(v=>v+1);
   }catch(e){setError(e instanceof Error?e.message:"ثبت عامل زمینه‌ای انجام نشد.");}finally{setSaving(false);}
  }
  async function createPlan(e:FormEvent){
@@ -98,6 +114,7 @@ export default function ProductivityWorkspace({session}:{session:Session}){
   {loading?<div className="empty-state">در حال بارگذاری پرونده بهره‌وری...</div>:farms.length===0?<div className="empty-state"><Target size={34}/><strong>ابتدا پرونده مزرعه را بسازید</strong><p>برای ثبت خط پایه و سنجش پیشرفت، ابتدا در بخش «مزارع من» یک مزرعه ثبت کنید.</p></div>:<>
    <div className="productivity-farm-select"><label>مزرعه مورد بررسی<select value={farmId} onChange={e=>{setFarmId(e.target.value);void load(e.target.value);}}>{farms.map(f=><option key={f.id} value={f.id}>{f.farm_name}</option>)}</select></label><button className="text-button" onClick={()=>void load()} disabled={saving}><RefreshCw size={15}/> تازه‌سازی</button></div>
    <ProductivityComparisonChart farmId={farmId}/>
+   <FarmProductivityScoreCard farmId={farmId} refreshKey={baselines.length+summaryRefresh}/>
    <div className="productivity-stats">
     <article className="panel"><span className="round-icon"><BarChart3/></span><small>شاخص‌های ثبت‌شده</small><strong>{latestByMetric.size.toLocaleString("fa-IR")} از {metrics.length.toLocaleString("fa-IR")}</strong><p>فقط مقادیر دارای منبع و واحد ثبت‌شده شمرده می‌شوند.</p></article>
     <article className="panel"><span className="round-icon"><Target/></span><small>تکمیل خط پایه</small><strong>{latestBaseline?Number(latestBaseline.completeness_percent).toLocaleString("fa-IR")+"٪":"هنوز ثبت نشده"}</strong><p>{latestBaseline?"آخرین خط پایه · "+date(latestBaseline.baseline_date):"با داده‌های موجود یک خط پایه اولیه بسازید."}</p></article>
