@@ -124,7 +124,7 @@ export default function MarketplaceAdminReviewWorkspace(){
     {item.quality_notes&&<p>یادداشت کیفیت: {typeof item.quality_notes==="string"?item.quality_notes:JSON.stringify(item.quality_notes)}</p>}
     <details><summary>مشاهده محتوای ساختاریافته کاتالوگ</summary><pre style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere",maxHeight:280,overflow:"auto"}}>{JSON.stringify(item.catalog_content,null,2)}</pre></details>
     {item.external_task_url&&<a href={item.external_task_url} target="_blank" rel="noreferrer">مشاهده مأموریت در Manus</a>}
-    <label>یادداشت بررسی مدیر<textarea rows={2} value={catalogNotes[item.task_id]||""} onChange={e=>setCatalogNotes(current=>({...current,[item.task_id]:e.target.value}))} placeholder="نکته اصلاحی یا دلیل رد (اختیاری)"/></label>
+    <label>یادداشت بررسی مدیر<textarea rows={2} maxLength={2000} value={catalogNotes[item.task_id]||""} onChange={e=>setCatalogNotes(current=>({...current,[item.task_id]:e.target.value}))} placeholder="نکته اصلاحی یا دلیل رد (اختیاری)"/></label>
     <div className="admin-user-actions">
      <button className="primary-button" type="button" disabled={busy!==null} onClick={()=>void reviewCatalog(item,"approved")}>{busy==="catalog:"+item.task_id?"در حال ثبت...":"تأیید کاتالوگ و ارسال نتیجه"}</button>
      <button type="button" disabled={busy!==null} onClick={()=>void reviewCatalog(item,"revision_requested")}>درخواست اصلاح</button>
