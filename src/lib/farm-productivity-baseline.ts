@@ -102,7 +102,7 @@ export async function createInitialFarmProductivityBaseline(input:{
   reference_method:"published benchmark matched by crop, exact variety, age range and district/province; only per-tree annual references are comparable",
   benchmark_coverage:{crop_count:profiles.length,matched_count:matched.length,unmatched_count:profiles.length-matched.length}
  };
- const {data:baseline,error:baselineError}=await (supabase as any).from("farm_productivity_baselines").insert({
+ const {error:baselineError}=await (supabase as any).from("farm_productivity_baselines").insert({
   farm_id:input.farmId,field_id:input.fieldId,status:"draft",completeness_percent:completeness,
   missing_metric_codes:missing,metrics_snapshot:snapshot,created_by:input.createdBy,
   notes:"خط پایه اولیه هنگام ثبت مزرعه؛ مقادیر گزارش‌شده از مرجع منطقه‌ای جدا هستند و تا تأیید داده‌ها پیش‌نویس باقی می‌ماند."
