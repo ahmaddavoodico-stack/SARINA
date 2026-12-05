@@ -1,0 +1,40 @@
+-- Structural/security regression checks for the Manus catalog lifecycle.
+do $$
+begin
+  if not exists (
+    select 1 from information_schema.columns
+    where table_schema='public' and table_name='sarina_manus_catalog_tasks' and column_name='claimed_at'
+  ) or not exists (
+    select 1 from information_schema.columns
+    where table_schema='public' and table_name='sarina_manus_catalog_tasks' and column_name='attempt_count'
+  ) or not exists (
+    select 1 from information_schema.columns
+    where table_schema='public' and table_name='sarina_manus_catalog_tasks' and column_name='external_task_id'
+  ) then
+    raise exception 'Manus catalog lifecycle columns are missing';
+  end if;
+  if not exists (
+    select 1 from pg_policies
+    where schemaname='public' and tablename='sarina_manus_catalog_tasks'
+      and policyname='sarina_manus_catalog_tasks_owner_status_read' and cmd='SELECT'
+  ) then
+    raise exception 'Owner-only task status read policy is missing';
+  end if;
+  if not exists (
+    select 1 from pg_policies
+    where schemaname='public' and tablename='sarina_manus_catalog_tasks'
+      and policyname='sarina_manus_catalog_tasks_owner_retry' and cmd='UPDATE'
+  ) then
+    raise exception 'Consent-bound retry policy is missing';
+  end if;
+  if not has_column_privilege('authenticated','public.sarina_manus_catalog_tasks','status','SELECT')
+     or has_column_privilege('authenticated','public.sarina_manus_catalog_tasks','source_snapshot','SELECT')
+     or has_column_privilege('authenticated','public.sarina_manus_catalog_tasks','attempt_count','UPDATE') then
+    raise exception 'Catalog task client privileges are broader than intended or incomplete';
+  end if;
+  if has_table_privilege('anon','public.sarina_manus_catalog_tasks','SELECT')
+     or has_table_privilege('anon','public.sarina_manus_catalog_tasks','UPDATE') then
+    raise exception 'Anonymous catalog task access unexpectedly granted';
+  end if;
+end;
+$$;
