@@ -44,4 +44,12 @@ create index if not exists farm_productivity_benchmarks_age_match_idx
  on public.farm_productivity_benchmarks(metric_code,crop_code,variety_code,region_code,age_min_years,age_max_years)
  where status='published';
 
+-- Only verified SARINA administrators may curate or publish benchmark references.
+drop policy if exists productivity_benchmarks_admin_manage on public.farm_productivity_benchmarks;
+create policy productivity_benchmarks_admin_manage on public.farm_productivity_benchmarks
+ for all to authenticated
+ using (coalesce(public.is_sarina_admin(),false))
+ with check (coalesce(public.is_sarina_admin(),false));
+grant insert,update,delete on public.farm_productivity_benchmarks to authenticated;
+
 commit;
