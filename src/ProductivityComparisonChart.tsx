@@ -28,9 +28,9 @@ function buildRows(crops:Crop[],measurements:Measurement[],benchmarks:Benchmark[
   const cycleIsPerTree=cycleUnit.includes("tree")||cycleUnit.includes("درخت");
   const reported=m?{value:Number(m.metric_value),unit:m.unit_code,source:m.source_type,quality:m.quality_label,date:m.observed_at}:cycleIsPerTree&&c.yield_quantity!==null?{value:Number(c.yield_quantity),unit:c.yield_unit||"kg/tree/season",source:"farmer_reported",quality:"unknown",date:""}:null;
   const benchmark=reported?benchmarks.filter(b=>matchBenchmark(b,c,farm)&&b.unit_code===reported.unit).sort((a,b)=>Number(b.crop_age_min_years||0)-Number(a.crop_age_min_years||0)||String(b.period_end||"").localeCompare(String(a.period_end||"")))[0]||null:null;
-  const expected=benchmark?Number(benchmark.metric_value):reported?reported.value*1.2:null;
-  const delta=reported&&expected&&expected>0?(benchmark?(reported.value-expected)/expected*100:-20):null;
-  return {crop:c,reported,benchmark,expected,delta,fallback:!!reported&&!benchmark};
+  const expected=benchmark?Number(benchmark.metric_value):null;
+  const delta=reported&&benchmark&&expected&&expected>0?(reported.value-expected)/expected*100:null;
+  return {crop:c,reported,benchmark,expected,delta};
  });
 }
 export default function ProductivityComparisonChart({farmId}:{farmId:string}){
@@ -54,7 +54,7 @@ export default function ProductivityComparisonChart({farmId}:{farmId:string}){
    <div style={{display:"flex",alignItems:"center",gap:8}}><Activity size={19}/><div><strong>وضعیت بهره‌وری درختان</strong><div style={{fontSize:12,color:"#64756b",marginTop:3}}>عملکرد هر درخت نسبت به مقدار مورد انتظار برای سن، رقم و منطقه</div></div></div>
    <button type="button" className="text-button" onClick={()=>void load()} disabled={loading} aria-label="به‌روزرسانی مقایسه"><RefreshCw size={15}/></button>
   </div>
-  {loading?<p>در حال بررسی عملکرد و منابع آماری…</p>:error?<p role="alert" style={{color:"#a33"}}>دریافت اطلاعات مقایسه کامل نشد: {error}</p>:rows.length===0?<div style={{padding:"14px 0",color:"#64756b"}}>پس از مشخص‌شدن محصول و سن درخت، SARINA وضعیت عملکرد را بررسی می‌کند.</div>:rows.map(({crop,reported,benchmark,expected,delta,fallback})=><article key={crop.id} style={{padding:"13px 0",borderTop:"1px solid #e8eee8"}}>
+  {loading?<p>در حال بررسی عملکرد و منابع آماری…</p>:error?<p role="alert" style={{color:"#a33"}}>دریافت اطلاعات مقایسه کامل نشد: {error}</p>:rows.length===0?<div style={{padding:"14px 0",color:"#64756b"}}>پس از مشخص‌شدن محصول و سن درخت، SARINA وضعیت عملکرد را بررسی می‌کند.</div>:rows.map(({crop,reported,benchmark,expected,delta})=><article key={crop.id} style={{padding:"13px 0",borderTop:"1px solid #e8eee8"}}>
    <div style={{fontWeight:700}}>{crop.crop_label||"محصول ثبت‌شده"}{crop.variety_label?" · "+crop.variety_label:""}{crop.tree_age_years!==null?" · "+fa(crop.tree_age_years)+" ساله":""}</div>
    {!reported?<p style={{fontSize:13,color:"#64756b",margin:"8px 0"}}>برداشت تقریبی هر درخت هنوز ثبت نشده است؛ SARINA این سؤال را در گفت‌وگوی زمان برداشت مطرح می‌کند.</p>:<>
     <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:10,flexWrap:"wrap",marginTop:10}}>
