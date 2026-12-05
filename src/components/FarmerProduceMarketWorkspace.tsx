@@ -10,7 +10,7 @@ type BuyerNeed={id:string;organization_id:string;buyer_label:string;buyer_type:s
 type Outreach={id:string;offer_id:string;recipient_name:string;channel:string;destination:string;subject:string;message_draft:string;status:string;reply_text:string|null;created_at:string};
 type AlbumPhoto={id:string;file_name:string;storage_path:string;mime_type:string;file_size_bytes:number;created_at:string;url:string;media_id?:string;media_path?:string;media_status?:string};
 const db=supabase as any;
-const faDate=(v:string|null|undefined)=>v?new Date(v+"T12:00:00").toLocaleDateString("fa-IR"):"ثبت نشده";
+const faDate=(v:string|null|undefined)=>{if(!v)return "ثبت نشده";const d=/^\d{4}-\d{2}-\d{2}$/.test(v)?new Date(v+"T12:00:00"):new Date(v);return Number.isNaN(d.getTime())?"ثبت نشده":d.toLocaleDateString("fa-IR");};
 const normalize=(v:string)=>v.toLocaleLowerCase().replace(/[ي]/g,"ی").replace(/[ك]/g,"ک").replace(/[\u064B-\u065Fـ]/g,"").replace(/[،؛,;.!؟?()\[\]{}]/g," ").replace(/\s+/g," ").trim();
 const splitTags=(v:string)=>v.split(/[،,;؛\n]+/).map(x=>x.trim()).filter(Boolean).slice(0,20);
 const safeOfferImage=(value:unknown):string|undefined=>Array.isArray(value)?value.find((x):x is string=>typeof x==="string"&&x.startsWith("https://")):undefined;
@@ -228,35 +228,59 @@ export default function FarmerProduceMarketWorkspace({userId}:{userId:string}){
   catch(e){setError(e instanceof Error?e.message:"شروع گفت‌وگو با خریدار انجام نشد.");}finally{setBusy(false);}
  }
  async function shareWithManus(){
-  if(!activeOffer||!seller||!manusConsent)return;const cycle=cycleById[activeOffer.crop_cycle_id];const product=activeOffer.product||{};
+  if(!activeOffer||!seller||!manusConsent)return;
+  if(!supabase){setError("اتصال امن به سامانه آماده نیست؛ صفحه را تازه‌سازی کنید.");return;}
+  const cycle=cycleById[activeOffer.crop_cycle_id];const product=activeOffer.product||{};
   setBusy(true);setError("");setNotice("");
   try{
-   const old=await db.from("marketplace_manus_offer_briefs").select("id").eq("offer_id",activeOffer.id).eq("status","shared");
-   if(old.error)throw old.error;if((old.data||[]).length){const ids=(old.data||[]).map((x:any)=>x.id);const revoked=await db.from("marketplace_manus_offer_briefs").update({status:"revoked",revoked_at:new Date().toISOString()}).in("id",ids);if(revoked.error)throw revoked.error;}
-   const snapshot={product_name:product.name||cycle?.crop_label||"محصول کشاورزی",crop:cycle?.crop_label||"",variety:cycle?.variety_label||null,origin_country:activeOffer.buyer_disclosure_level==="anonymous"?null:seller?.country_code||null,origin_region:activeOffer.buyer_disclosure_level==="anonymous"?null:seller?.region||null,farm_name:activeOffer.buyer_disclosure_level==="farm_name"?activeOffer.public_farm_name||null:null,producer_name:activeOffer.buyer_disclosure_level==="producer_name"?activeOffer.public_producer_name||null:null,expected_quantity:activeOffer.expected_quantity,unit:activeOffer.unit_label,planted_area:cycle?.planted_area??null,area_unit:cycle?.area_unit??null,tree_age_years:cycle?.tree_age_years??null,previous_yield_quantity:cycle?.yield_quantity??null,previous_yield_unit:cycle?.yield_unit??null,quantity_source:activeOffer.quantity_source,quantity_confidence:activeOffer.quantity_confidence,expected_ready_date:activeOffer.expected_ready_date,availability_state:activeOffer.availability_state,packaging:activeOffer.packaging_capabilities,quality_claims:activeOffer.quality_claims,quality_evidence_status:activeOffer.quality_evidence_status,disclosure_level:activeOffer.buyer_disclosure_level,farmer_consent:true};
-   const {error}=await db.from("marketplace_manus_offer_briefs").insert({offer_id:activeOffer.id,seller_id:activeOffer.seller_id,snapshot,status:"shared"});
-   if(error)throw error;
-   const queuedTaskResult=await db.from("sarina_manus_catalog_tasks").select("id,status").eq("produce_offer_id",activeOffer.id).maybeSingle();
+   // Reuse the farmer's existing active consent and queued task. Repeated clicks must not
+   // revoke consent, create duplicate briefs, or create a second external Manus mission.
+   const activeBriefResult=await db.from("marketplace_manus_offer_briefs").select("id").eq("offer_id",activeOffer.id).eq("status","shared").order("created_at",{ascending:false}).limit(1).maybeSingle();
+   if(activeBriefResult.error)throw activeBriefResult.error;
+   let consentBriefId=activeBriefResult.data?.id as string|undefined;
+   if(!consentBriefId){
+    const snapshot={product_name:product.name||cycle?.crop_label||"محصول کشاورزی",crop:cycle?.crop_label||"",variety:cycle?.variety_label||null,origin_country:activeOffer.buyer_disclosure_level==="anonymous"?null:seller?.country_code||null,origin_region:activeOffer.buyer_disclosure_level==="anonymous"?null:seller?.region||null,farm_name:activeOffer.buyer_disclosure_level==="farm_name"?activeOffer.public_farm_name||null:null,producer_name:activeOffer.buyer_disclosure_level==="producer_name"?activeOffer.public_producer_name||null:null,expected_quantity:activeOffer.expected_quantity,unit:activeOffer.unit_label,planted_area:cycle?.planted_area??null,area_unit:cycle?.area_unit??null,tree_age_years:cycle?.tree_age_years??null,previous_yield_quantity:cycle?.yield_quantity??null,previous_yield_unit:cycle?.yield_unit??null,quantity_source:activeOffer.quantity_source,quantity_confidence:activeOffer.quantity_confidence,expected_ready_date:activeOffer.expected_ready_date,availability_state:activeOffer.availability_state,packaging:activeOffer.packaging_capabilities,quality_claims:activeOffer.quality_claims,quality_evidence_status:activeOffer.quality_evidence_status,disclosure_level:activeOffer.buyer_disclosure_level,farmer_consent:true};
+    const inserted=await db.from("marketplace_manus_offer_briefs").insert({offer_id:activeOffer.id,seller_id:activeOffer.seller_id,snapshot,status:"shared"}).select("id").single();
+    if(inserted.error)throw inserted.error;
+    consentBriefId=inserted.data.id;
+   }
+   const queuedTaskResult=await db.from("sarina_manus_catalog_tasks").select("id,status,external_task_id,external_task_url").eq("produce_offer_id",activeOffer.id).maybeSingle();
    if(queuedTaskResult.error)throw queuedTaskResult.error;
-   const catalogTaskId=queuedTaskResult.data?.id;if(!catalogTaskId)throw new Error("پرونده مأموریت کاتالوگ در صف ایجاد نشد؛ لطفاً وضعیت محصول را تازه‌سازی کنید.");
-   const prompt="برای این مأموریت ابتدا خلاصه محصولِ دارای رضایت کشاورز را فقط از ابزار get_shared_produce_offer_brief با offer_id برابر "+activeOffer.id+" بخوان. سپس مأموریت ساخت کاتالوگ را از صف SARINA بردار: "+(catalogTaskId?"با get_catalog_production_task و task_id برابر "+catalogTaskId:"ابتدا list_pending_catalog_tasks را فراخوانی و وظیفه مربوط به offer_id برابر "+activeOffer.id+" را پیدا کن")+"؛ کاتالوگ فارسی‌اول، حرفه‌ای و واکنش‌گرا بساز و با save_catalog_draft و همان task_id ذخیره کن. فقط از واقعیت‌های snapshot استفاده کن؛ گواهی، درجه کیفیت، مقدار، قیمت، مبدأ، تصویر یا ادعای تأییدنشده نساز. کاتالوگ باید خصوصی بماند و منتشر نشود. اگر مأموریت در سامانه Manus شناسه و نشانی مستقل گرفت، register_catalog_external_execution را با task_id سارینا، external_task_id و external_task_url امن فراخوانی کن. اگر اجرا شکست خورد، report_catalog_task_failure را فراخوانی کن. سپس پژوهش بازار مرتبط را با منابع HTTPS قابل راستی‌آزمایی انجام بده و نتیجه را با save_market_research_draft و produce_offer_id برابر "+activeOffer.id+" به‌صورت پیش‌نویس خصوصی ثبت کن. با خریدار یا شرکت تماس نگیر، قیمت قطعی نده و هیچ تعهد یا انتشار تجاری ایجاد نکن.";
-   setManusPrompt(prompt);try{await navigator.clipboard.writeText(prompt);}catch{/* The prompt remains visible for manual copying. */}
-   const dispatchResult=await db.functions.invoke("sarina-manus-dispatch",{body:{task_id:catalogTaskId}});
-   if(dispatchResult.error){setNotice("رضایت ثبت شد؛ اما ارسال خودکار هنوز آماده نیست. مأموریت در صف باقی مانده و دستور جایگزین آماده است.");}
-   else if(dispatchResult.data?.ok){setNotice("مأموریت به Manus ارسال شد. وضعیت دریافت و اجرای واقعی از این پس در همین پرونده ثبت می‌شود.");}
-   else{setNotice("مأموریت در صف باقی مانده است؛ ارسال خودکار کامل نشد. وضعیت و علت در پرونده نمایش داده می‌شود.");}
+   const task=queuedTaskResult.data;
+   if(!task?.id)throw new Error("رضایت ثبت شده اما پرونده مأموریت در صف ساخته نشده است؛ صفحه را تازه‌سازی کنید.");
+   if(task.status==="dispatched"||task.status==="in_progress"||task.status==="waiting_for_input"||task.status==="awaiting_draft"||task.status==="draft_ready"||task.status==="approved"){
+    setNotice(task.external_task_id?"این مأموریت قبلاً در Manus ثبت شده است؛ از دکمه مشاهده مأموریت استفاده کنید.":"رضایت شما ثبت است و مأموریت قبلاً وارد مرحله اجرا شده است.");
+    setManusConsent(false);await load();return;
+   }
+   if(task.status==="dispatching"||task.status==="dispatch_unknown"){
+    setNotice("درخواست قبلی هنوز در حال تعیین تکلیف است؛ برای جلوگیری از مأموریت تکراری، ارسال دوباره انجام نشد.");
+    setManusConsent(false);await load();return;
+   }
+   if(!["queued","revision_requested"].includes(task.status)){
+    throw new Error("وضعیت فعلی مأموریت برای ارسال مستقیم مناسب نیست: "+task.status);
+   }
+   const dispatchResult=await db.functions.invoke("sarina-manus-dispatch",{body:{task_id:task.id}});
+   if(dispatchResult.error){
+    const detail=dispatchResult.error.message||"خطای نامشخص در فراخوانی تابع ارسال";
+    setError("رضایت شما محفوظ است، اما ارسال به Manus انجام نشد: "+detail);
+   }else if(dispatchResult.data?.ok){
+    setNotice("مأموریت به Manus ارسال شد؛ شناسه و وضعیت دریافت در همین پرونده پیگیری می‌شود.");
+   }else{
+    setError("ارسال به Manus کامل نشد: "+String(dispatchResult.data?.message||dispatchResult.data?.code||"پاسخ نامشخص"));
+   }
    setManusConsent(false);await load();
   }catch(e){setError(e instanceof Error?e.message:"اشتراک کنترل‌شده اطلاعات با Manus انجام نشد.");}
   finally{setBusy(false);}
  }
  async function dispatchQueuedCatalogTask(task:any){
   if(!task||!["queued","revision_requested"].includes(task.status))return;
+  if(!supabase){setError("اتصال امن به سامانه آماده نیست؛ صفحه را تازه‌سازی کنید.");return;}
   setBusy(true);setError("");setNotice("");
   try{
    const {data,error}=await db.functions.invoke("sarina-manus-dispatch",{body:{task_id:task.id}});
-   if(error){setNotice("ارسال خودکار هنوز آماده نیست؛ مأموریت در صف باقی مانده است. تنظیم MANUS_API_KEY را بررسی کنید.");}
+   if(error){setError("ارسال به Manus انجام نشد: "+(error.message||"خطای نامشخص"));}
    else if(data?.ok){setNotice("مأموریت با موفقیت به Manus ارسال شد و وضعیت آن در SARINA پیگیری می‌شود.");}
-   else{setNotice("ارسال مأموریت کامل نشد؛ وضعیت و علت را در همین پرونده بررسی کنید.");}
+   else{setError("ارسال مأموریت کامل نشد: "+String(data?.message||data?.code||"پاسخ نامشخص"));}
    await load();
   }catch(e){setError(e instanceof Error?e.message:"ارسال مأموریت به Manus انجام نشد.");}
   finally{setBusy(false);}
