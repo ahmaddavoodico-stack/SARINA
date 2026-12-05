@@ -73,7 +73,7 @@ export default function ProductivityWorkspace({session}:{session:Session}){
     if(row)snapshot[metric.metric_code]={value:row.metric_value,unit:row.unit_code,observed_at:row.observed_at,period_start:row.period_start,period_end:row.period_end,field_id:row.field_id,crop_cycle_id:row.crop_cycle_id,source_type:row.source_type,quality:row.quality_label,confidence:row.confidence_score,measurement_basis:row.measurement_basis,sample_size:row.sample_size,sampling_method:row.sampling_method};
     else if(metric.is_core)missing.push(metric.metric_code);
    }
-   const contextCodes=["fertilizer_n","fertilizer_p","fertilizer_k","pesticide_use","irrigation_volume","soil_ec"];
+   const contextCodes=["fertilizer_n","fertilizer_p","fertilizer_k","pesticide_use","irrigation_volume"];
    const{data:contextRows,error:contextError}=await db.from("farm_productivity_context_observations")
     .select("factor_code,numeric_value,unit_code,observed_at,period_start,period_end,field_id,crop_cycle_id,source_type,quality_label,confidence_score")
     .eq("farm_id",farmId).is("field_id",null).is("crop_cycle_id",null).in("factor_code",contextCodes).order("observed_at",{ascending:false}).limit(300);
