@@ -50,6 +50,7 @@ export default function FarmProductivityBaselineCard({farmId,authUserId}:Props){
    <small className="muted" style={{display:"block"}}>برای این مزرعه هنوز خط پایه اولیه ساخته نشده است.</small>
    <button type="button" className="text-button" onClick={()=>void create()} disabled={saving}><Sprout size={14}/>{saving?"در حال ساخت...":"ساخت خط پایه از پرونده موجود"}</button>
   </div>}
+  {baseline&&<button type="button" className="text-button" onClick={()=>void create()} disabled={saving}><Sprout size={14}/>{saving?"در حال بازسازی...":"بازسازی نسخه خط پایه"}</button>}
   {notice&&<small style={{display:"block",color:"var(--success,#16834a)"}}>{notice}</small>}
   {error&&<small style={{display:"block",color:"var(--danger,#b42318)"}}>{error}</small>}
   <button type="button" className="text-button" onClick={()=>void load()} disabled={saving} aria-label="بازخوانی خط پایه"><RefreshCw size={13}/> بازخوانی</button>
