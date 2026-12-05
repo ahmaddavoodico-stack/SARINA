@@ -241,7 +241,7 @@ export default function FarmerProduceMarketWorkspace({userId}:{userId:string}){
    const catalogTaskId=queuedTaskResult.data?.id;if(!catalogTaskId)throw new Error("پرونده مأموریت کاتالوگ در صف ایجاد نشد؛ لطفاً وضعیت محصول را تازه‌سازی کنید.");
    const prompt="برای این مأموریت ابتدا خلاصه محصولِ دارای رضایت کشاورز را فقط از ابزار get_shared_produce_offer_brief با offer_id برابر "+activeOffer.id+" بخوان. سپس مأموریت ساخت کاتالوگ را از صف SARINA بردار: "+(catalogTaskId?"با get_catalog_production_task و task_id برابر "+catalogTaskId:"ابتدا list_pending_catalog_tasks را فراخوانی و وظیفه مربوط به offer_id برابر "+activeOffer.id+" را پیدا کن")+"؛ کاتالوگ فارسی‌اول، حرفه‌ای و واکنش‌گرا بساز و با save_catalog_draft و همان task_id ذخیره کن. فقط از واقعیت‌های snapshot استفاده کن؛ گواهی، درجه کیفیت، مقدار، قیمت، مبدأ، تصویر یا ادعای تأییدنشده نساز. کاتالوگ باید خصوصی بماند و منتشر نشود. اگر مأموریت در سامانه Manus شناسه و نشانی مستقل گرفت، register_catalog_external_execution را با task_id سارینا، external_task_id و external_task_url امن فراخوانی کن. اگر اجرا شکست خورد، report_catalog_task_failure را فراخوانی کن. سپس پژوهش بازار مرتبط را با منابع HTTPS قابل راستی‌آزمایی انجام بده و نتیجه را با save_market_research_draft و produce_offer_id برابر "+activeOffer.id+" به‌صورت پیش‌نویس خصوصی ثبت کن. با خریدار یا شرکت تماس نگیر، قیمت قطعی نده و هیچ تعهد یا انتشار تجاری ایجاد نکن.";
    setManusPrompt(prompt);try{await navigator.clipboard.writeText(prompt);}catch{/* The prompt remains visible for manual copying. */}
-   const dispatchResult=await supabase.functions.invoke("sarina-manus-dispatch",{body:{task_id:catalogTaskId}});
+   const dispatchResult=await db.functions.invoke("sarina-manus-dispatch",{body:{task_id:catalogTaskId}});
    if(dispatchResult.error){setNotice("رضایت ثبت شد؛ اما ارسال خودکار هنوز آماده نیست. مأموریت در صف باقی مانده و دستور جایگزین آماده است.");}
    else if(dispatchResult.data?.ok){setNotice("مأموریت به Manus ارسال شد. وضعیت دریافت و اجرای واقعی از این پس در همین پرونده ثبت می‌شود.");}
    else{setNotice("مأموریت در صف باقی مانده است؛ ارسال خودکار کامل نشد. وضعیت و علت در پرونده نمایش داده می‌شود.");}
@@ -253,7 +253,7 @@ export default function FarmerProduceMarketWorkspace({userId}:{userId:string}){
   if(!task||!["queued","revision_requested"].includes(task.status))return;
   setBusy(true);setError("");setNotice("");
   try{
-   const {data,error}=await supabase.functions.invoke("sarina-manus-dispatch",{body:{task_id:task.id}});
+   const {data,error}=await db.functions.invoke("sarina-manus-dispatch",{body:{task_id:task.id}});
    if(error){setNotice("ارسال خودکار هنوز آماده نیست؛ مأموریت در صف باقی مانده است. تنظیم MANUS_API_KEY را بررسی کنید.");}
    else if(data?.ok){setNotice("مأموریت با موفقیت به Manus ارسال شد و وضعیت آن در SARINA پیگیری می‌شود.");}
    else{setNotice("ارسال مأموریت کامل نشد؛ وضعیت و علت را در همین پرونده بررسی کنید.");}
