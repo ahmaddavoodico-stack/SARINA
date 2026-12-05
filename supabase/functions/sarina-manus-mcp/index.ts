@@ -578,12 +578,14 @@ mcp.tool(
           .update({ status: "failed", error_code, error_message, last_activity_at: now, updated_at: now })
           .eq("id", task_id)
           .eq("status", "in_progress")
-          .select("id,status,error_code,last_activity_at")
+          .select("id,status,error_code,last_activity_at,sci_external_mission_id")
           .maybeSingle();
         if (error) throw error;
         if (!data) return { isError: true, content: [{ type: "text", text: "Only a currently claimed catalog task can be marked failed." }] };
-        await getAdminClient().from("sci_external_missions").update({ status: "failed", updated_at: now }).eq("catalog_task_id", task_id);
-        return { content: [{ type: "text", text: JSON.stringify({ ok: true, task: data, central_mission_status: "failed", retry_available_if_consent_remains_active: true }) }] };
+        if (data.sci_external_mission_id) {
+          await getAdminClient().from("sci_external_missions").update({ status: "failed", updated_at: now }).eq("id", data.sci_external_mission_id);
+        }
+        return { content: [{ type: "text", text: JSON.stringify({ ok: true, task: data, central_mission_status: data.sci_external_mission_id ? "failed" : "not_linked", retry_available_if_consent_remains_active: true }) }] };
       } catch {
         return { isError: true, content: [{ type: "text", text: "Could not record the catalog task failure." }] };
       }
@@ -625,15 +627,17 @@ mcp.tool(
           })
           .eq("id", args.task_id)
           .eq("status", "in_progress")
-          .select("id,produce_offer_id,status,catalog_title,catalog_summary,quality_notes,completed_at")
+          .select("id,produce_offer_id,status,catalog_title,catalog_summary,quality_notes,completed_at,sci_external_mission_id")
           .maybeSingle();
         if (error) throw error;
         if (!data) return { isError: true, content: [{ type: "text", text: "Task was not in progress or could not be updated. No catalog draft was saved." }] };
         const receivedAt = new Date().toISOString();
-        const { error: centralError } = await getAdminClient().from("sci_external_missions")
-          .update({ status: "draft_received", report_received_at: receivedAt, updated_at: receivedAt })
-          .eq("catalog_task_id", args.task_id);
-        return { content: [{ type: "text", text: JSON.stringify({ ok: true, saved_as: "private_catalog_draft", catalog: data, central_mission_synced: !centralError, central_mission_status: centralError ? "sync_pending" : "draft_received", next_step: "SARINA must present the draft to the farmer and assigned specialist for approval. Do not publish or initiate buyer contact." }) }] };
+        const centralResult = data.sci_external_mission_id
+          ? await getAdminClient().from("sci_external_missions")
+            .update({ status: "draft_received", report_received_at: receivedAt, updated_at: receivedAt })
+            .eq("id", data.sci_external_mission_id)
+          : { error: null };
+        return { content: [{ type: "text", text: JSON.stringify({ ok: true, saved_as: "private_catalog_draft", catalog: data, central_mission_synced: !centralResult.error, central_mission_status: centralResult.error ? "sync_pending" : data.sci_external_mission_id ? "draft_received" : "not_linked", next_step: "SARINA must present the draft to the farmer and assigned specialist for approval. Do not publish or initiate buyer contact." }) }] };
       } catch {
         return { isError: true, content: [{ type: "text", text: "Could not save the private catalog draft." }] };
       }
