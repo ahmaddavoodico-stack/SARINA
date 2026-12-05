@@ -14,105 +14,60 @@ export type Database = {
   }
   public: {
     Tables: {
-      activepieces_automation_inbox: {
+      farm_environmental_assessments: {
         Row: {
-          error_code: string | null
-          event_id: string
-          event_type: string
-          id: string
-          payload: NonNullable<Json>
-          processed_at: string | null
-          received_at: string
-          status: string
-        }
-        ComputedFields: never
-        Insert: {
-          error_code?: string | null
-          event_id: string
-          event_type: string
-          id?: string
-          payload?: NonNullable<Json>
-          processed_at?: string | null
-          received_at?: string
-          status?: string
-        }
-        Update: {
-          error_code?: string | null
-          event_id?: string
-          event_type?: string
-          id?: string
-          payload?: NonNullable<Json>
-          processed_at?: string | null
-          received_at?: string
-          status?: string
-        }
-        Relationships: []
-      }
-      agricultural_admin_regions: {
-        Row: {
-          authority_namespace: string
-          country_id: string
+          assessment_schema_version: string
+          assessment_status: string
+          assessed_at: string
           created_at: string
-          display_name: string
+          created_by_auth_user_id: string | null
+          evidence_payload: Json
+          farm_id: string
           id: string
-          is_active: boolean
-          official_code: string
-          parent_region_id: string | null
-          region_level: string
-          source_reference: string | null
-          source_version: string | null
-          updated_at: string
-          valid_from: string
-          valid_to: string | null
+          missing_domains: Json
+          quality_summary: Json
+          source_manifest: Json
+          valid_until: string | null
+          version: number
         }
-        ComputedFields: never
         Insert: {
-          authority_namespace: string
-          country_id: string
+          assessment_schema_version?: string
+          assessment_status?: string
+          assessed_at?: string
           created_at?: string
-          display_name: string
+          created_by_auth_user_id?: string | null
+          evidence_payload?: Json
+          farm_id: string
           id?: string
-          is_active?: boolean
-          official_code: string
-          parent_region_id?: string | null
-          region_level: string
-          source_reference?: string | null
-          source_version?: string | null
-          updated_at?: string
-          valid_from?: string
-          valid_to?: string | null
+          missing_domains?: Json
+          quality_summary?: Json
+          source_manifest?: Json
+          valid_until?: string | null
+          version?: number
         }
         Update: {
-          authority_namespace?: string
-          country_id?: string
+          assessment_schema_version?: string
+          assessment_status?: string
+          assessed_at?: string
           created_at?: string
-          display_name?: string
+          created_by_auth_user_id?: string | null
+          evidence_payload?: Json
+          farm_id?: string
           id?: string
-          is_active?: boolean
-          official_code?: string
-          parent_region_id?: string | null
-          region_level?: string
-          source_reference?: string | null
-          source_version?: string | null
-          updated_at?: string
-          valid_from?: string
-          valid_to?: string | null
+          missing_domains?: Json
+          quality_summary?: Json
+          source_manifest?: Json
+          valid_until?: string | null
+          version?: number
         }
         Relationships: [
           {
-            foreignKeyName: "agricultural_admin_regions_country_id_fkey"
-            columns: ["country_id"]
+            foreignKeyName: "farm_environmental_assessments_farm_id_fkey"
+            columns: ["farm_id"]
             isOneToOne: false
-            referencedRelation: "countries"
+            referencedRelation: "farms"
             referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "agricultural_admin_regions_parent_region_id_fkey"
-            columns: ["parent_region_id"]
-            isOneToOne: false
-            referencedRelation: "agricultural_admin_regions"
-            referencedColumns: ["id"]
-          },
+          }
         ]
       }
       ai_analysis_runs: {
@@ -124,16 +79,15 @@ export type Database = {
           created_at: string
           farm_id: string
           id: string
-          input_refs: NonNullable<Json>
+          input_refs: Json
           model_id: string | null
-          result_payload: NonNullable<Json>
+          result_payload: Json
           result_summary: string | null
-          safety_flags: NonNullable<Json>
+          safety_flags: Json
           started_at: string | null
           status: string
           user_id: string
         }
-        ComputedFields: never
         Insert: {
           analysis_type: string
           completed_at?: string | null
@@ -142,11 +96,11 @@ export type Database = {
           created_at?: string
           farm_id: string
           id?: string
-          input_refs?: NonNullable<Json>
+          input_refs?: Json
           model_id?: string | null
-          result_payload?: NonNullable<Json>
+          result_payload?: Json
           result_summary?: string | null
-          safety_flags?: NonNullable<Json>
+          safety_flags?: Json
           started_at?: string | null
           status?: string
           user_id: string
@@ -159,11 +113,11 @@ export type Database = {
           created_at?: string
           farm_id?: string
           id?: string
-          input_refs?: NonNullable<Json>
+          input_refs?: Json
           model_id?: string | null
-          result_payload?: NonNullable<Json>
+          result_payload?: Json
           result_summary?: string | null
-          safety_flags?: NonNullable<Json>
+          safety_flags?: Json
           started_at?: string | null
           status?: string
           user_id?: string
@@ -207,13 +161,12 @@ export type Database = {
           entry_type: string
           id: string
           idempotency_key: string
-          metadata: NonNullable<Json>
+          metadata: Json
           period_end: string | null
           period_start: string | null
           usage_event_id: string | null
           user_id: string
         }
-        ComputedFields: never
         Insert: {
           created_at?: string
           delta_units: number
@@ -221,7 +174,7 @@ export type Database = {
           entry_type: string
           id?: string
           idempotency_key: string
-          metadata?: NonNullable<Json>
+          metadata?: Json
           period_end?: string | null
           period_start?: string | null
           usage_event_id?: string | null
@@ -234,7 +187,7 @@ export type Database = {
           entry_type?: string
           id?: string
           idempotency_key?: string
-          metadata?: NonNullable<Json>
+          metadata?: Json
           period_end?: string | null
           period_start?: string | null
           usage_event_id?: string | null
@@ -269,7 +222,6 @@ export type Database = {
           updated_at: string
           user_id: string
         }
-        ComputedFields: never
         Insert: {
           conversation_type?: string
           created_at?: string
@@ -315,7 +267,7 @@ export type Database = {
           cost_basis: string
           currency_code: string
           id: string
-          metadata: NonNullable<Json>
+          metadata: Json
           period_end: string
           period_start: string
           provider_code: string
@@ -324,13 +276,12 @@ export type Database = {
           service_code: string
           source_reference: string | null
         }
-        ComputedFields: never
         Insert: {
           amount: number
           cost_basis?: string
           currency_code: string
           id?: string
-          metadata?: NonNullable<Json>
+          metadata?: Json
           period_end: string
           period_start: string
           provider_code: string
@@ -344,7 +295,7 @@ export type Database = {
           cost_basis?: string
           currency_code?: string
           id?: string
-          metadata?: NonNullable<Json>
+          metadata?: Json
           period_end?: string
           period_start?: string
           provider_code?: string
@@ -365,7 +316,6 @@ export type Database = {
           rating: number
           user_id: string
         }
-        ComputedFields: never
         Insert: {
           comment?: string | null
           created_at?: string
@@ -403,7 +353,7 @@ export type Database = {
       }
       ai_messages: {
         Row: {
-          content_parts: NonNullable<Json>
+          content_parts: Json
           conversation_id: string
           created_at: string
           id: string
@@ -416,9 +366,8 @@ export type Database = {
           token_input: number | null
           token_output: number | null
         }
-        ComputedFields: never
         Insert: {
-          content_parts?: NonNullable<Json>
+          content_parts?: Json
           conversation_id: string
           created_at?: string
           id?: string
@@ -432,7 +381,7 @@ export type Database = {
           token_output?: number | null
         }
         Update: {
-          content_parts?: NonNullable<Json>
+          content_parts?: Json
           conversation_id?: string
           created_at?: string
           id?: string
@@ -486,7 +435,6 @@ export type Database = {
           valid_from: string
           valid_until: string | null
         }
-        ComputedFields: never
         Insert: {
           cached_input_per_million?: number | null
           created_at?: string
@@ -533,7 +481,6 @@ export type Database = {
           request_class: string
           updated_at: string
         }
-        ComputedFields: never
         Insert: {
           allow_fallback?: boolean
           fallback_model_code?: string | null
@@ -561,7 +508,7 @@ export type Database = {
       ai_models: {
         Row: {
           capability: string
-          configuration: NonNullable<Json>
+          configuration: Json
           context_limit: number | null
           created_at: string
           display_name: string
@@ -570,10 +517,9 @@ export type Database = {
           model_code: string
           provider_id: string
         }
-        ComputedFields: never
         Insert: {
           capability: string
-          configuration?: NonNullable<Json>
+          configuration?: Json
           context_limit?: number | null
           created_at?: string
           display_name: string
@@ -584,7 +530,7 @@ export type Database = {
         }
         Update: {
           capability?: string
-          configuration?: NonNullable<Json>
+          configuration?: Json
           context_limit?: number | null
           created_at?: string
           display_name?: string
@@ -617,7 +563,6 @@ export type Database = {
           updated_at: string
           warning_threshold_percent: number
         }
-        ComputedFields: never
         Insert: {
           budget_amount: number
           budget_month: string
@@ -648,7 +593,7 @@ export type Database = {
       }
       ai_providers: {
         Row: {
-          configuration: NonNullable<Json>
+          configuration: Json
           created_at: string
           display_name: string
           id: string
@@ -658,9 +603,8 @@ export type Database = {
           status: string
           updated_at: string
         }
-        ComputedFields: never
         Insert: {
-          configuration?: NonNullable<Json>
+          configuration?: Json
           created_at?: string
           display_name: string
           id?: string
@@ -671,7 +615,7 @@ export type Database = {
           updated_at?: string
         }
         Update: {
-          configuration?: NonNullable<Json>
+          configuration?: Json
           created_at?: string
           display_name?: string
           id?: string
@@ -696,7 +640,7 @@ export type Database = {
           image_units: number
           input_tokens: number
           latency_ms: number | null
-          metadata: NonNullable<Json>
+          metadata: Json
           model_code: string
           output_tokens: number
           pricing_version: string | null
@@ -710,7 +654,6 @@ export type Database = {
           usage_class: string
           user_id: string
         }
-        ComputedFields: never
         Insert: {
           cached_input_tokens?: number
           conversation_id?: string | null
@@ -723,7 +666,7 @@ export type Database = {
           image_units?: number
           input_tokens?: number
           latency_ms?: number | null
-          metadata?: NonNullable<Json>
+          metadata?: Json
           model_code: string
           output_tokens?: number
           pricing_version?: string | null
@@ -749,7 +692,7 @@ export type Database = {
           image_units?: number
           input_tokens?: number
           latency_ms?: number | null
-          metadata?: NonNullable<Json>
+          metadata?: Json
           model_code?: string
           output_tokens?: number
           pricing_version?: string | null
@@ -787,155 +730,6 @@ export type Database = {
           },
         ]
       }
-      authority_onboarding_request_events: {
-        Row: {
-          actor_user_id: string | null
-          from_status: string | null
-          id: string
-          occurred_at: string
-          request_id: string
-          review_notes: string | null
-          to_status: string
-        }
-        ComputedFields: never
-        Insert: {
-          actor_user_id?: string | null
-          from_status?: string | null
-          id?: string
-          occurred_at?: string
-          request_id: string
-          review_notes?: string | null
-          to_status: string
-        }
-        Update: {
-          actor_user_id?: string | null
-          from_status?: string | null
-          id?: string
-          occurred_at?: string
-          request_id?: string
-          review_notes?: string | null
-          to_status?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "authority_onboarding_request_events_actor_user_id_fkey"
-            columns: ["actor_user_id"]
-            isOneToOne: false
-            referencedRelation: "users"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "authority_onboarding_request_events_request_id_fkey"
-            columns: ["request_id"]
-            isOneToOne: false
-            referencedRelation: "authority_onboarding_requests"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      authority_onboarding_requests: {
-        Row: {
-          applicant_contact_email: string | null
-          applicant_contact_name: string
-          applicant_contact_phone: string | null
-          applicant_user_id: string
-          country_name: string
-          county_name: string
-          created_at: string
-          evidence_document_paths: string[]
-          id: string
-          mandate_reference: string | null
-          organization_display_name: string
-          organization_legal_name: string
-          organization_type: string
-          proposed_admin_email: string
-          proposed_admin_full_name: string
-          proposed_admin_phone: string | null
-          province_name: string
-          registration_or_authority_reference: string | null
-          requested_service_locations: string[]
-          review_notes: string | null
-          reviewed_at: string | null
-          reviewed_by_user_id: string | null
-          service_hub_name: string
-          service_scope_description: string
-          status: string
-          updated_at: string
-        }
-        ComputedFields: never
-        Insert: {
-          applicant_contact_email?: string | null
-          applicant_contact_name: string
-          applicant_contact_phone?: string | null
-          applicant_user_id: string
-          country_name?: string
-          county_name?: string
-          created_at?: string
-          evidence_document_paths?: string[]
-          id?: string
-          mandate_reference?: string | null
-          organization_display_name: string
-          organization_legal_name: string
-          organization_type?: string
-          proposed_admin_email: string
-          proposed_admin_full_name: string
-          proposed_admin_phone?: string | null
-          province_name?: string
-          registration_or_authority_reference?: string | null
-          requested_service_locations?: string[]
-          review_notes?: string | null
-          reviewed_at?: string | null
-          reviewed_by_user_id?: string | null
-          service_hub_name?: string
-          service_scope_description: string
-          status?: string
-          updated_at?: string
-        }
-        Update: {
-          applicant_contact_email?: string | null
-          applicant_contact_name?: string
-          applicant_contact_phone?: string | null
-          applicant_user_id?: string
-          country_name?: string
-          county_name?: string
-          created_at?: string
-          evidence_document_paths?: string[]
-          id?: string
-          mandate_reference?: string | null
-          organization_display_name?: string
-          organization_legal_name?: string
-          organization_type?: string
-          proposed_admin_email?: string
-          proposed_admin_full_name?: string
-          proposed_admin_phone?: string | null
-          province_name?: string
-          registration_or_authority_reference?: string | null
-          requested_service_locations?: string[]
-          review_notes?: string | null
-          reviewed_at?: string | null
-          reviewed_by_user_id?: string | null
-          service_hub_name?: string
-          service_scope_description?: string
-          status?: string
-          updated_at?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "authority_onboarding_requests_applicant_user_id_fkey"
-            columns: ["applicant_user_id"]
-            isOneToOne: false
-            referencedRelation: "users"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "authority_onboarding_requests_reviewed_by_user_id_fkey"
-            columns: ["reviewed_by_user_id"]
-            isOneToOne: false
-            referencedRelation: "users"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
       communication_logs: {
         Row: {
           channel_id: string
@@ -944,12 +738,11 @@ export type Database = {
           direction: string
           id: string
           message_type: string
-          metadata: NonNullable<Json>
+          metadata: Json
           occurred_at: string
           provider_message_ref: string | null
           user_id: string | null
         }
-        ComputedFields: never
         Insert: {
           channel_id: string
           connection_id?: string | null
@@ -957,7 +750,7 @@ export type Database = {
           direction: string
           id?: string
           message_type?: string
-          metadata?: NonNullable<Json>
+          metadata?: Json
           occurred_at?: string
           provider_message_ref?: string | null
           user_id?: string | null
@@ -969,7 +762,7 @@ export type Database = {
           direction?: string
           id?: string
           message_type?: string
-          metadata?: NonNullable<Json>
+          metadata?: Json
           occurred_at?: string
           provider_message_ref?: string | null
           user_id?: string | null
@@ -1003,16 +796,15 @@ export type Database = {
           actor_user_id: string | null
           contract_id: string
           created_at: string
-          event_payload: NonNullable<Json>
+          event_payload: Json
           event_type: string
           id: string
         }
-        ComputedFields: never
         Insert: {
           actor_user_id?: string | null
           contract_id: string
           created_at?: string
-          event_payload?: NonNullable<Json>
+          event_payload?: Json
           event_type: string
           id?: string
         }
@@ -1020,7 +812,7 @@ export type Database = {
           actor_user_id?: string | null
           contract_id?: string
           created_at?: string
-          event_payload?: NonNullable<Json>
+          event_payload?: Json
           event_type?: string
           id?: string
         }
@@ -1031,13 +823,6 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "users"
             referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "contract_audit_events_contract_id_fkey"
-            columns: ["contract_id"]
-            isOneToOne: false
-            referencedRelation: "expert_supervised_farm_dashboard"
-            referencedColumns: ["service_contract_id"]
           },
           {
             foreignKeyName: "contract_audit_events_contract_id_fkey"
@@ -1060,7 +845,6 @@ export type Database = {
           quantity: number
           unit_amount: number
         }
-        ComputedFields: never
         Insert: {
           created_at?: string
           currency_code: string
@@ -1109,7 +893,6 @@ export type Database = {
           tax_status: string
           total_amount: number
         }
-        ComputedFields: never
         Insert: {
           contract_id: string
           created_at?: string
@@ -1145,13 +928,6 @@ export type Database = {
             foreignKeyName: "contract_invoices_contract_id_fkey"
             columns: ["contract_id"]
             isOneToOne: false
-            referencedRelation: "expert_supervised_farm_dashboard"
-            referencedColumns: ["service_contract_id"]
-          },
-          {
-            foreignKeyName: "contract_invoices_contract_id_fkey"
-            columns: ["contract_id"]
-            isOneToOne: false
             referencedRelation: "service_contracts"
             referencedColumns: ["id"]
           },
@@ -1174,7 +950,6 @@ export type Database = {
           settled_at: string | null
           status: string
         }
-        ComputedFields: never
         Insert: {
           allocation_kind: string
           amount: number
@@ -1212,13 +987,6 @@ export type Database = {
             foreignKeyName: "contract_settlement_allocations_contract_id_fkey"
             columns: ["contract_id"]
             isOneToOne: false
-            referencedRelation: "expert_supervised_farm_dashboard"
-            referencedColumns: ["service_contract_id"]
-          },
-          {
-            foreignKeyName: "contract_settlement_allocations_contract_id_fkey"
-            columns: ["contract_id"]
-            isOneToOne: false
             referencedRelation: "service_contracts"
             referencedColumns: ["id"]
           },
@@ -1248,7 +1016,6 @@ export type Database = {
           iso3: string | null
           name_en: string
         }
-        ComputedFields: never
         Insert: {
           created_at?: string
           default_language?: string | null
@@ -1284,10 +1051,9 @@ export type Database = {
           input_name: string | null
           input_quantity: number | null
           input_unit: string | null
-          metadata: NonNullable<Json>
+          metadata: Json
           performed_by: string | null
         }
-        ComputedFields: never
         Insert: {
           activity_date: string
           activity_type: string
@@ -1302,7 +1068,7 @@ export type Database = {
           input_name?: string | null
           input_quantity?: number | null
           input_unit?: string | null
-          metadata?: NonNullable<Json>
+          metadata?: Json
           performed_by?: string | null
         }
         Update: {
@@ -1319,7 +1085,7 @@ export type Database = {
           input_name?: string | null
           input_quantity?: number | null
           input_unit?: string | null
-          metadata?: NonNullable<Json>
+          metadata?: Json
           performed_by?: string | null
         }
         Relationships: [
@@ -1360,20 +1126,19 @@ export type Database = {
           crop_category: string | null
           id: string
           is_active: boolean
-          local_names: NonNullable<Json>
-          metadata: NonNullable<Json>
+          local_names: Json
+          metadata: Json
           perennial: boolean
           scientific_name: string | null
         }
-        ComputedFields: never
         Insert: {
           common_name: string
           created_at?: string
           crop_category?: string | null
           id?: string
           is_active?: boolean
-          local_names?: NonNullable<Json>
-          metadata?: NonNullable<Json>
+          local_names?: Json
+          metadata?: Json
           perennial?: boolean
           scientific_name?: string | null
         }
@@ -1383,8 +1148,8 @@ export type Database = {
           crop_category?: string | null
           id?: string
           is_active?: boolean
-          local_names?: NonNullable<Json>
-          metadata?: NonNullable<Json>
+          local_names?: Json
+          metadata?: Json
           perennial?: boolean
           scientific_name?: string | null
         }
@@ -1398,31 +1163,29 @@ export type Database = {
           created_by: string | null
           crop_id: string
           crop_label: string | null
-          crop_role: string
           cycle_name: string | null
           expected_harvest_date: string | null
           farm_id: string
           field_id: string | null
           id: string
-          intercrop_notes: string | null
           notes: string | null
-          plant_spacing_m: number | null
           planted_area: number | null
           planting_date: string | null
           planting_method: string | null
-          planting_pattern: string | null
-          row_spacing_m: number | null
           status: string
-          tree_age_years: number | null
-          tree_count: number | null
           updated_at: string
           variety_id: string | null
           variety_label: string | null
-          yield_period: string | null
+          tree_age_years: number | null
+          tree_count: number | null
+          plant_spacing_m: number | null
+          row_spacing_m: number | null
+          planting_pattern: string | null
           yield_quantity: number | null
           yield_unit: string | null
+          yield_period: string | null
+          crop_role: string
         }
-        ComputedFields: never
         Insert: {
           actual_harvest_date?: string | null
           area_unit?: string
@@ -1430,29 +1193,28 @@ export type Database = {
           created_by?: string | null
           crop_id: string
           crop_label?: string | null
-          crop_role?: string
           cycle_name?: string | null
           expected_harvest_date?: string | null
           farm_id: string
           field_id?: string | null
           id?: string
-          intercrop_notes?: string | null
           notes?: string | null
-          plant_spacing_m?: number | null
           planted_area?: number | null
           planting_date?: string | null
           planting_method?: string | null
-          planting_pattern?: string | null
-          row_spacing_m?: number | null
           status?: string
-          tree_age_years?: number | null
-          tree_count?: number | null
           updated_at?: string
           variety_id?: string | null
           variety_label?: string | null
-          yield_period?: string | null
+          tree_age_years?: number | null
+          tree_count?: number | null
+          plant_spacing_m?: number | null
+          row_spacing_m?: number | null
+          planting_pattern?: string | null
           yield_quantity?: number | null
           yield_unit?: string | null
+          yield_period?: string | null
+          crop_role?: string
         }
         Update: {
           actual_harvest_date?: string | null
@@ -1461,29 +1223,24 @@ export type Database = {
           created_by?: string | null
           crop_id?: string
           crop_label?: string | null
-          crop_role?: string
           cycle_name?: string | null
           expected_harvest_date?: string | null
           farm_id?: string
           field_id?: string | null
           id?: string
-          intercrop_notes?: string | null
           notes?: string | null
-          plant_spacing_m?: number | null
           planted_area?: number | null
           planting_date?: string | null
           planting_method?: string | null
-          planting_pattern?: string | null
-          row_spacing_m?: number | null
           status?: string
-          tree_age_years?: number | null
-          tree_count?: number | null
           updated_at?: string
           variety_id?: string | null
           variety_label?: string | null
-          yield_period?: string | null
+          tree_age_years?: number | null
           yield_quantity?: number | null
           yield_unit?: string | null
+          yield_period?: string | null
+          crop_role?: string
         }
         Relationships: [
           {
@@ -1525,16 +1282,15 @@ export type Database = {
       }
       crop_varieties: {
         Row: {
-          characteristics: NonNullable<Json>
+          characteristics: Json
           crop_id: string
           id: string
           is_active: boolean
           origin_country_id: string | null
           variety_name: string
         }
-        ComputedFields: never
         Insert: {
-          characteristics?: NonNullable<Json>
+          characteristics?: Json
           crop_id: string
           id?: string
           is_active?: boolean
@@ -1542,7 +1298,7 @@ export type Database = {
           variety_name: string
         }
         Update: {
-          characteristics?: NonNullable<Json>
+          characteristics?: Json
           crop_id?: string
           id?: string
           is_active?: boolean
@@ -1566,372 +1322,6 @@ export type Database = {
           },
         ]
       }
-      deployment_regions: {
-        Row: {
-          created_at: string
-          display_name: string
-          hosting_country_iso2: string | null
-          id: string
-          notes: string | null
-          region_code: string
-          region_status: string
-          updated_at: string
-        }
-        ComputedFields: never
-        Insert: {
-          created_at?: string
-          display_name: string
-          hosting_country_iso2?: string | null
-          id?: string
-          notes?: string | null
-          region_code: string
-          region_status?: string
-          updated_at?: string
-        }
-        Update: {
-          created_at?: string
-          display_name?: string
-          hosting_country_iso2?: string | null
-          id?: string
-          notes?: string | null
-          region_code?: string
-          region_status?: string
-          updated_at?: string
-        }
-        Relationships: []
-      }
-      educational_categories: {
-        Row: {
-          code: string
-          created_at: string
-          id: string
-          is_active: boolean
-          parent_id: string | null
-          sort_order: number
-        }
-        ComputedFields: never
-        Insert: {
-          code: string
-          created_at?: string
-          id?: string
-          is_active?: boolean
-          parent_id?: string | null
-          sort_order?: number
-        }
-        Update: {
-          code?: string
-          created_at?: string
-          id?: string
-          is_active?: boolean
-          parent_id?: string | null
-          sort_order?: number
-        }
-        Relationships: [
-          {
-            foreignKeyName: "educational_categories_parent_id_fkey"
-            columns: ["parent_id"]
-            isOneToOne: false
-            referencedRelation: "educational_categories"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      educational_category_localizations: {
-        Row: {
-          category_id: string
-          description: string | null
-          id: string
-          language_code: string
-          name: string
-        }
-        ComputedFields: never
-        Insert: {
-          category_id: string
-          description?: string | null
-          id?: string
-          language_code: string
-          name: string
-        }
-        Update: {
-          category_id?: string
-          description?: string | null
-          id?: string
-          language_code?: string
-          name?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "educational_category_localizations_category_id_fkey"
-            columns: ["category_id"]
-            isOneToOne: false
-            referencedRelation: "educational_categories"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      educational_content_localizations: {
-        Row: {
-          body: string | null
-          content_id: string
-          id: string
-          language_code: string
-          summary: string | null
-          title: string
-          transcript: string | null
-        }
-        ComputedFields: never
-        Insert: {
-          body?: string | null
-          content_id: string
-          id?: string
-          language_code: string
-          summary?: string | null
-          title: string
-          transcript?: string | null
-        }
-        Update: {
-          body?: string | null
-          content_id?: string
-          id?: string
-          language_code?: string
-          summary?: string | null
-          title?: string
-          transcript?: string | null
-        }
-        Relationships: [
-          {
-            foreignKeyName: "educational_content_localizations_content_id_fkey"
-            columns: ["content_id"]
-            isOneToOne: false
-            referencedRelation: "educational_contents"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      educational_content_providers: {
-        Row: {
-          created_at: string
-          id: string
-          is_verified: boolean
-          organization_id: string | null
-          provider_name: string
-          provider_type: string
-          website_url: string | null
-        }
-        ComputedFields: never
-        Insert: {
-          created_at?: string
-          id?: string
-          is_verified?: boolean
-          organization_id?: string | null
-          provider_name: string
-          provider_type?: string
-          website_url?: string | null
-        }
-        Update: {
-          created_at?: string
-          id?: string
-          is_verified?: boolean
-          organization_id?: string | null
-          provider_name?: string
-          provider_type?: string
-          website_url?: string | null
-        }
-        Relationships: [
-          {
-            foreignKeyName: "educational_content_providers_organization_id_fkey"
-            columns: ["organization_id"]
-            isOneToOne: false
-            referencedRelation: "organizations"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      educational_content_reviews: {
-        Row: {
-          content_id: string
-          created_at: string
-          id: string
-          rating: number
-          review_text: string | null
-          status: string
-          user_id: string
-        }
-        ComputedFields: never
-        Insert: {
-          content_id: string
-          created_at?: string
-          id?: string
-          rating: number
-          review_text?: string | null
-          status?: string
-          user_id: string
-        }
-        Update: {
-          content_id?: string
-          created_at?: string
-          id?: string
-          rating?: number
-          review_text?: string | null
-          status?: string
-          user_id?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "educational_content_reviews_content_id_fkey"
-            columns: ["content_id"]
-            isOneToOne: false
-            referencedRelation: "educational_contents"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "educational_content_reviews_user_id_fkey"
-            columns: ["user_id"]
-            isOneToOne: false
-            referencedRelation: "users"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      educational_contents: {
-        Row: {
-          age_max: number | null
-          age_min: number | null
-          category_id: string | null
-          content_type: string
-          created_at: string
-          difficulty_level: string | null
-          estimated_duration_minutes: number | null
-          external_content_reference: string | null
-          external_provider: string | null
-          id: string
-          provider_id: string | null
-          published_at: string | null
-          status: string
-          thumbnail_storage_key: string | null
-          updated_at: string
-        }
-        ComputedFields: never
-        Insert: {
-          age_max?: number | null
-          age_min?: number | null
-          category_id?: string | null
-          content_type: string
-          created_at?: string
-          difficulty_level?: string | null
-          estimated_duration_minutes?: number | null
-          external_content_reference?: string | null
-          external_provider?: string | null
-          id?: string
-          provider_id?: string | null
-          published_at?: string | null
-          status?: string
-          thumbnail_storage_key?: string | null
-          updated_at?: string
-        }
-        Update: {
-          age_max?: number | null
-          age_min?: number | null
-          category_id?: string | null
-          content_type?: string
-          created_at?: string
-          difficulty_level?: string | null
-          estimated_duration_minutes?: number | null
-          external_content_reference?: string | null
-          external_provider?: string | null
-          id?: string
-          provider_id?: string | null
-          published_at?: string | null
-          status?: string
-          thumbnail_storage_key?: string | null
-          updated_at?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "educational_contents_category_id_fkey"
-            columns: ["category_id"]
-            isOneToOne: false
-            referencedRelation: "educational_categories"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "educational_contents_provider_id_fkey"
-            columns: ["provider_id"]
-            isOneToOne: false
-            referencedRelation: "educational_content_providers"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      educational_lesson_localizations: {
-        Row: {
-          body: string | null
-          id: string
-          language_code: string
-          lesson_id: string
-          title: string
-        }
-        ComputedFields: never
-        Insert: {
-          body?: string | null
-          id?: string
-          language_code: string
-          lesson_id: string
-          title: string
-        }
-        Update: {
-          body?: string | null
-          id?: string
-          language_code?: string
-          lesson_id?: string
-          title?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "educational_lesson_localizations_lesson_id_fkey"
-            columns: ["lesson_id"]
-            isOneToOne: false
-            referencedRelation: "educational_lessons"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      educational_lessons: {
-        Row: {
-          content_id: string
-          duration_minutes: number | null
-          external_content_reference: string | null
-          id: string
-          is_preview: boolean
-          lesson_order: number
-        }
-        ComputedFields: never
-        Insert: {
-          content_id: string
-          duration_minutes?: number | null
-          external_content_reference?: string | null
-          id?: string
-          is_preview?: boolean
-          lesson_order: number
-        }
-        Update: {
-          content_id?: string
-          duration_minutes?: number | null
-          external_content_reference?: string | null
-          id?: string
-          is_preview?: boolean
-          lesson_order?: number
-        }
-        Relationships: [
-          {
-            foreignKeyName: "educational_lessons_content_id_fkey"
-            columns: ["content_id"]
-            isOneToOne: false
-            referencedRelation: "educational_contents"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
       expert_audio_sessions: {
         Row: {
           consultation_id: string
@@ -1943,7 +1333,6 @@ export type Database = {
           started_at: string | null
           status: string
         }
-        ComputedFields: never
         Insert: {
           consultation_id: string
           created_at?: string
@@ -1981,478 +1370,18 @@ export type Database = {
           },
         ]
       }
-      expert_authority_consents: {
-        Row: {
-          consent_scopes: string[]
-          consent_version: string
-          created_at: string
-          expert_profile_id: string
-          expires_at: string | null
-          granted_at: string
-          id: string
-          organization_id: string | null
-          purpose_code: string
-          revoked_at: string | null
-          status: string
-        }
-        ComputedFields: never
-        Insert: {
-          consent_scopes?: string[]
-          consent_version?: string
-          created_at?: string
-          expert_profile_id: string
-          expires_at?: string | null
-          granted_at?: string
-          id?: string
-          organization_id?: string | null
-          purpose_code?: string
-          revoked_at?: string | null
-          status?: string
-        }
-        Update: {
-          consent_scopes?: string[]
-          consent_version?: string
-          created_at?: string
-          expert_profile_id?: string
-          expires_at?: string | null
-          granted_at?: string
-          id?: string
-          organization_id?: string | null
-          purpose_code?: string
-          revoked_at?: string | null
-          status?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "expert_authority_consents_expert_profile_id_fkey"
-            columns: ["expert_profile_id"]
-            isOneToOne: false
-            referencedRelation: "expert_profiles"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "expert_authority_consents_organization_id_fkey"
-            columns: ["organization_id"]
-            isOneToOne: false
-            referencedRelation: "organizations"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      expert_availability: {
-        Row: {
-          availability_status: string
-          expert_profile_id: string
-          id: string
-          max_open_cases: number
-          pause_new_cases: boolean
-          status_note: string | null
-          substitute_expert_profile_id: string | null
-          updated_at: string
-          vacation_end: string | null
-          vacation_start: string | null
-          working_hours: NonNullable<Json>
-        }
-        ComputedFields: never
-        Insert: {
-          availability_status?: string
-          expert_profile_id: string
-          id?: string
-          max_open_cases?: number
-          pause_new_cases?: boolean
-          status_note?: string | null
-          substitute_expert_profile_id?: string | null
-          updated_at?: string
-          vacation_end?: string | null
-          vacation_start?: string | null
-          working_hours?: NonNullable<Json>
-        }
-        Update: {
-          availability_status?: string
-          expert_profile_id?: string
-          id?: string
-          max_open_cases?: number
-          pause_new_cases?: boolean
-          status_note?: string | null
-          substitute_expert_profile_id?: string | null
-          updated_at?: string
-          vacation_end?: string | null
-          vacation_start?: string | null
-          working_hours?: NonNullable<Json>
-        }
-        Relationships: [
-          {
-            foreignKeyName: "expert_availability_expert_profile_id_fkey"
-            columns: ["expert_profile_id"]
-            isOneToOne: true
-            referencedRelation: "expert_profiles"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "expert_availability_substitute_expert_profile_id_fkey"
-            columns: ["substitute_expert_profile_id"]
-            isOneToOne: false
-            referencedRelation: "expert_profiles"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      expert_case_assistant_cases: {
-        Row: {
-          assistant_status: string
-          assistant_summary: string | null
-          completeness_status: string
-          escalated_at: string | null
-          id: string
-          last_reminded_at: string | null
-          missing_information: string[]
-          received_at: string
-          reminder_count: number
-          request_id: string
-          reviewed_at: string | null
-          reviewed_by_user_id: string | null
-          updated_at: string
-        }
-        ComputedFields: never
-        Insert: {
-          assistant_status?: string
-          assistant_summary?: string | null
-          completeness_status?: string
-          escalated_at?: string | null
-          id?: string
-          last_reminded_at?: string | null
-          missing_information?: string[]
-          received_at?: string
-          reminder_count?: number
-          request_id: string
-          reviewed_at?: string | null
-          reviewed_by_user_id?: string | null
-          updated_at?: string
-        }
-        Update: {
-          assistant_status?: string
-          assistant_summary?: string | null
-          completeness_status?: string
-          escalated_at?: string | null
-          id?: string
-          last_reminded_at?: string | null
-          missing_information?: string[]
-          received_at?: string
-          reminder_count?: number
-          request_id?: string
-          reviewed_at?: string | null
-          reviewed_by_user_id?: string | null
-          updated_at?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "expert_case_assistant_cases_request_id_fkey"
-            columns: ["request_id"]
-            isOneToOne: true
-            referencedRelation: "expert_requests"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "expert_case_assistant_cases_reviewed_by_user_id_fkey"
-            columns: ["reviewed_by_user_id"]
-            isOneToOne: false
-            referencedRelation: "users"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      expert_case_conversation_facts: {
-        Row: {
-          consultation_id: string
-          created_at: string
-          created_by: string
-          fact_kind: string
-          fact_text: string
-          id: string
-          request_id: string
-          reviewed_at: string | null
-          reviewed_by: string | null
-          source_message_id: string
-          status: string
-        }
-        ComputedFields: never
-        Insert: {
-          consultation_id: string
-          created_at?: string
-          created_by: string
-          fact_kind?: string
-          fact_text: string
-          id?: string
-          request_id: string
-          reviewed_at?: string | null
-          reviewed_by?: string | null
-          source_message_id: string
-          status?: string
-        }
-        Update: {
-          consultation_id?: string
-          created_at?: string
-          created_by?: string
-          fact_kind?: string
-          fact_text?: string
-          id?: string
-          request_id?: string
-          reviewed_at?: string | null
-          reviewed_by?: string | null
-          source_message_id?: string
-          status?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "expert_case_conversation_facts_consultation_id_fkey"
-            columns: ["consultation_id"]
-            isOneToOne: false
-            referencedRelation: "expert_consultations"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "expert_case_conversation_facts_created_by_fkey"
-            columns: ["created_by"]
-            isOneToOne: false
-            referencedRelation: "users"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "expert_case_conversation_facts_request_id_fkey"
-            columns: ["request_id"]
-            isOneToOne: false
-            referencedRelation: "expert_requests"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "expert_case_conversation_facts_reviewed_by_fkey"
-            columns: ["reviewed_by"]
-            isOneToOne: false
-            referencedRelation: "users"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "expert_case_conversation_facts_source_message_id_fkey"
-            columns: ["source_message_id"]
-            isOneToOne: false
-            referencedRelation: "expert_consultation_messages"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      expert_case_handovers: {
-        Row: {
-          completed_at: string | null
-          farmer_responded_at: string | null
-          from_expert_profile_id: string
-          id: string
-          initiated_at: string
-          reason: string | null
-          request_id: string
-          requester_user_id: string
-          status: string
-          to_expert_profile_id: string
-        }
-        ComputedFields: never
-        Insert: {
-          completed_at?: string | null
-          farmer_responded_at?: string | null
-          from_expert_profile_id: string
-          id?: string
-          initiated_at?: string
-          reason?: string | null
-          request_id: string
-          requester_user_id: string
-          status?: string
-          to_expert_profile_id: string
-        }
-        Update: {
-          completed_at?: string | null
-          farmer_responded_at?: string | null
-          from_expert_profile_id?: string
-          id?: string
-          initiated_at?: string
-          reason?: string | null
-          request_id?: string
-          requester_user_id?: string
-          status?: string
-          to_expert_profile_id?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "expert_case_handovers_from_expert_profile_id_fkey"
-            columns: ["from_expert_profile_id"]
-            isOneToOne: false
-            referencedRelation: "expert_profiles"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "expert_case_handovers_request_id_fkey"
-            columns: ["request_id"]
-            isOneToOne: false
-            referencedRelation: "expert_requests"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "expert_case_handovers_requester_user_id_fkey"
-            columns: ["requester_user_id"]
-            isOneToOne: false
-            referencedRelation: "users"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "expert_case_handovers_to_expert_profile_id_fkey"
-            columns: ["to_expert_profile_id"]
-            isOneToOne: false
-            referencedRelation: "expert_profiles"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      expert_case_notes: {
-        Row: {
-          author_user_id: string
-          body: string
-          created_at: string
-          id: string
-          note_type: string
-          request_id: string
-          source_refs: NonNullable<Json>
-        }
-        ComputedFields: never
-        Insert: {
-          author_user_id: string
-          body: string
-          created_at?: string
-          id?: string
-          note_type?: string
-          request_id: string
-          source_refs?: NonNullable<Json>
-        }
-        Update: {
-          author_user_id?: string
-          body?: string
-          created_at?: string
-          id?: string
-          note_type?: string
-          request_id?: string
-          source_refs?: NonNullable<Json>
-        }
-        Relationships: [
-          {
-            foreignKeyName: "expert_case_notes_author_user_id_fkey"
-            columns: ["author_user_id"]
-            isOneToOne: false
-            referencedRelation: "users"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "expert_case_notes_request_id_fkey"
-            columns: ["request_id"]
-            isOneToOne: false
-            referencedRelation: "expert_requests"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      expert_case_notifications: {
-        Row: {
-          actor_user_id: string | null
-          consultation_id: string | null
-          created_at: string
-          event_type: string
-          id: string
-          preview: string | null
-          read_at: string | null
-          recipient_user_id: string
-          request_id: string
-        }
-        ComputedFields: never
-        Insert: {
-          actor_user_id?: string | null
-          consultation_id?: string | null
-          created_at?: string
-          event_type: string
-          id?: string
-          preview?: string | null
-          read_at?: string | null
-          recipient_user_id: string
-          request_id: string
-        }
-        Update: {
-          actor_user_id?: string | null
-          consultation_id?: string | null
-          created_at?: string
-          event_type?: string
-          id?: string
-          preview?: string | null
-          read_at?: string | null
-          recipient_user_id?: string
-          request_id?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "expert_case_notifications_consultation_id_fkey"
-            columns: ["consultation_id"]
-            isOneToOne: false
-            referencedRelation: "expert_consultations"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "expert_case_notifications_request_id_fkey"
-            columns: ["request_id"]
-            isOneToOne: false
-            referencedRelation: "expert_requests"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      expert_consultation_ai_messages: {
-        Row: {
-          consultation_id: string
-          created_at: string
-          id: string
-          message_text: string
-          status: string
-        }
-        ComputedFields: never
-        Insert: {
-          consultation_id: string
-          created_at?: string
-          id?: string
-          message_text: string
-          status?: string
-        }
-        Update: {
-          consultation_id?: string
-          created_at?: string
-          id?: string
-          message_text?: string
-          status?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "expert_consultation_ai_messages_consultation_id_fkey"
-            columns: ["consultation_id"]
-            isOneToOne: false
-            referencedRelation: "expert_consultations"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
       expert_consultation_messages: {
         Row: {
           consultation_id: string
-          content_parts: NonNullable<Json>
+          content_parts: Json
           created_at: string
           id: string
           message_text: string | null
           sender_user_id: string
         }
-        ComputedFields: never
         Insert: {
           consultation_id: string
-          content_parts?: NonNullable<Json>
+          content_parts?: Json
           created_at?: string
           id?: string
           message_text?: string | null
@@ -2460,7 +1389,7 @@ export type Database = {
         }
         Update: {
           consultation_id?: string
-          content_parts?: NonNullable<Json>
+          content_parts?: Json
           created_at?: string
           id?: string
           message_text?: string | null
@@ -2489,7 +1418,6 @@ export type Database = {
           created_at: string
           ended_at: string | null
           external_session_ref: string | null
-          home_region_id: string | null
           id: string
           request_id: string
           scheduled_end: string | null
@@ -2497,13 +1425,11 @@ export type Database = {
           started_at: string | null
           status: string
         }
-        ComputedFields: never
         Insert: {
           consultation_mode?: string
           created_at?: string
           ended_at?: string | null
           external_session_ref?: string | null
-          home_region_id?: string | null
           id?: string
           request_id: string
           scheduled_end?: string | null
@@ -2516,7 +1442,6 @@ export type Database = {
           created_at?: string
           ended_at?: string | null
           external_session_ref?: string | null
-          home_region_id?: string | null
           id?: string
           request_id?: string
           scheduled_end?: string | null
@@ -2525,13 +1450,6 @@ export type Database = {
           status?: string
         }
         Relationships: [
-          {
-            foreignKeyName: "expert_consultations_home_region_id_fkey"
-            columns: ["home_region_id"]
-            isOneToOne: false
-            referencedRelation: "deployment_regions"
-            referencedColumns: ["id"]
-          },
           {
             foreignKeyName: "expert_consultations_request_id_fkey"
             columns: ["request_id"]
@@ -2550,16 +1468,15 @@ export type Database = {
           expert_profile_id: string | null
           expires_on: string | null
           id: string
+          owner_user_id: string
           issued_on: string | null
           issuing_body: string | null
-          owner_user_id: string
           review_note: string | null
           reviewed_at: string | null
           reviewed_by_organization_id: string | null
           reviewed_by_user_id: string | null
           verification_status: string
         }
-        ComputedFields: never
         Insert: {
           created_at?: string
           credential_ref?: string | null
@@ -2568,9 +1485,9 @@ export type Database = {
           expert_profile_id?: string | null
           expires_on?: string | null
           id?: string
+          owner_user_id: string
           issued_on?: string | null
           issuing_body?: string | null
-          owner_user_id: string
           review_note?: string | null
           reviewed_at?: string | null
           reviewed_by_organization_id?: string | null
@@ -2585,9 +1502,9 @@ export type Database = {
           expert_profile_id?: string | null
           expires_on?: string | null
           id?: string
+          owner_user_id?: string
           issued_on?: string | null
           issuing_body?: string | null
-          owner_user_id?: string
           review_note?: string | null
           reviewed_at?: string | null
           reviewed_by_organization_id?: string | null
@@ -2596,17 +1513,17 @@ export type Database = {
         }
         Relationships: [
           {
-            foreignKeyName: "expert_credentials_expert_profile_id_fkey"
-            columns: ["expert_profile_id"]
-            isOneToOne: false
-            referencedRelation: "expert_profiles"
-            referencedColumns: ["id"]
-          },
-          {
             foreignKeyName: "expert_credentials_owner_user_id_fkey"
             columns: ["owner_user_id"]
             isOneToOne: false
             referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "expert_credentials_expert_profile_id_fkey"
+            columns: ["expert_profile_id"]
+            isOneToOne: false
+            referencedRelation: "expert_profiles"
             referencedColumns: ["id"]
           },
           {
@@ -2631,7 +1548,7 @@ export type Database = {
           assessed_by: string | null
           assessment_version: number
           attribution_confidence: string
-          confounding_factors: NonNullable<Json>
+          confounding_factors: Json
           created_at: string
           economic_score: number | null
           id: string
@@ -2642,13 +1559,12 @@ export type Database = {
           sustainability_score: number | null
           technical_score: number | null
         }
-        ComputedFields: never
         Insert: {
           assessed_at?: string | null
           assessed_by?: string | null
           assessment_version?: number
           attribution_confidence?: string
-          confounding_factors?: NonNullable<Json>
+          confounding_factors?: Json
           created_at?: string
           economic_score?: number | null
           id?: string
@@ -2664,7 +1580,7 @@ export type Database = {
           assessed_by?: string | null
           assessment_version?: number
           attribution_confidence?: string
-          confounding_factors?: NonNullable<Json>
+          confounding_factors?: Json
           created_at?: string
           economic_score?: number | null
           id?: string
@@ -2694,18 +1610,17 @@ export type Database = {
       }
       expert_impact_records: {
         Row: {
-          baseline_metrics: NonNullable<Json>
+          baseline_metrics: Json
           beneficiary_consent_at: string | null
           consultation_id: string | null
           created_at: string
           evidence_refs: string[]
           expert_contribution: string | null
           expert_profile_id: string
-          farm_id: string | null
           id: string
-          innovation_details: NonNullable<Json>
-          outcome_metrics: NonNullable<Json>
-          problem_context: NonNullable<Json>
+          innovation_details: Json
+          outcome_metrics: Json
+          problem_context: Json
           record_kind: string
           status: string
           submitted_at: string | null
@@ -2713,20 +1628,18 @@ export type Database = {
           title: string
           updated_at: string
         }
-        ComputedFields: never
         Insert: {
-          baseline_metrics?: NonNullable<Json>
+          baseline_metrics?: Json
           beneficiary_consent_at?: string | null
           consultation_id?: string | null
           created_at?: string
           evidence_refs?: string[]
           expert_contribution?: string | null
           expert_profile_id: string
-          farm_id?: string | null
           id?: string
-          innovation_details?: NonNullable<Json>
-          outcome_metrics?: NonNullable<Json>
-          problem_context?: NonNullable<Json>
+          innovation_details?: Json
+          outcome_metrics?: Json
+          problem_context?: Json
           record_kind: string
           status?: string
           submitted_at?: string | null
@@ -2735,18 +1648,17 @@ export type Database = {
           updated_at?: string
         }
         Update: {
-          baseline_metrics?: NonNullable<Json>
+          baseline_metrics?: Json
           beneficiary_consent_at?: string | null
           consultation_id?: string | null
           created_at?: string
           evidence_refs?: string[]
           expert_contribution?: string | null
           expert_profile_id?: string
-          farm_id?: string | null
           id?: string
-          innovation_details?: NonNullable<Json>
-          outcome_metrics?: NonNullable<Json>
-          problem_context?: NonNullable<Json>
+          innovation_details?: Json
+          outcome_metrics?: Json
+          problem_context?: Json
           record_kind?: string
           status?: string
           submitted_at?: string | null
@@ -2769,13 +1681,6 @@ export type Database = {
             referencedRelation: "expert_profiles"
             referencedColumns: ["id"]
           },
-          {
-            foreignKeyName: "expert_impact_records_farm_id_fkey"
-            columns: ["farm_id"]
-            isOneToOne: false
-            referencedRelation: "farms"
-            referencedColumns: ["id"]
-          },
         ]
       }
       expert_impact_signals: {
@@ -2784,7 +1689,7 @@ export type Database = {
           assessment_id: string | null
           attribution_confidence: string
           created_at: string
-          evidence_summary: NonNullable<Json>
+          evidence_summary: Json
           expert_profile_id: string
           generated_at: string
           id: string
@@ -2793,13 +1698,12 @@ export type Database = {
           signal_status: string
           title: string
         }
-        ComputedFields: never
         Insert: {
           acknowledged_at?: string | null
           assessment_id?: string | null
           attribution_confidence?: string
           created_at?: string
-          evidence_summary?: NonNullable<Json>
+          evidence_summary?: Json
           expert_profile_id: string
           generated_at?: string
           id?: string
@@ -2813,7 +1717,7 @@ export type Database = {
           assessment_id?: string | null
           attribution_confidence?: string
           created_at?: string
-          evidence_summary?: NonNullable<Json>
+          evidence_summary?: Json
           expert_profile_id?: string
           generated_at?: string
           id?: string
@@ -2846,97 +1750,10 @@ export type Database = {
           },
         ]
       }
-      expert_institutional_impact_reports: {
-        Row: {
-          ai_draft: boolean
-          beneficiary_consent_at: string | null
-          created_at: string
-          expert_profile_id: string
-          farm_id: string
-          id: string
-          impact_record_id: string
-          organization_reference: string | null
-          organization_response: string | null
-          privacy_scope: NonNullable<Json>
-          recipient_organization_id: string | null
-          report_body: string
-          report_title: string
-          status: string
-          submitted_at: string | null
-          updated_at: string
-        }
-        ComputedFields: never
-        Insert: {
-          ai_draft?: boolean
-          beneficiary_consent_at?: string | null
-          created_at?: string
-          expert_profile_id: string
-          farm_id: string
-          id?: string
-          impact_record_id: string
-          organization_reference?: string | null
-          organization_response?: string | null
-          privacy_scope?: NonNullable<Json>
-          recipient_organization_id?: string | null
-          report_body: string
-          report_title: string
-          status?: string
-          submitted_at?: string | null
-          updated_at?: string
-        }
-        Update: {
-          ai_draft?: boolean
-          beneficiary_consent_at?: string | null
-          created_at?: string
-          expert_profile_id?: string
-          farm_id?: string
-          id?: string
-          impact_record_id?: string
-          organization_reference?: string | null
-          organization_response?: string | null
-          privacy_scope?: NonNullable<Json>
-          recipient_organization_id?: string | null
-          report_body?: string
-          report_title?: string
-          status?: string
-          submitted_at?: string | null
-          updated_at?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "expert_institutional_impact_repo_recipient_organization_id_fkey"
-            columns: ["recipient_organization_id"]
-            isOneToOne: false
-            referencedRelation: "organizations"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "expert_institutional_impact_reports_expert_profile_id_fkey"
-            columns: ["expert_profile_id"]
-            isOneToOne: false
-            referencedRelation: "expert_profiles"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "expert_institutional_impact_reports_farm_id_fkey"
-            columns: ["farm_id"]
-            isOneToOne: false
-            referencedRelation: "farms"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "expert_institutional_impact_reports_impact_record_id_fkey"
-            columns: ["impact_record_id"]
-            isOneToOne: false
-            referencedRelation: "expert_impact_records"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
       expert_ip_applications: {
         Row: {
           application_type: string
-          co_inventors: NonNullable<Json>
+          co_inventors: Json
           created_at: string
           evidence_refs: string[]
           expert_profile_id: string
@@ -2950,10 +1767,9 @@ export type Database = {
           title: string
           updated_at: string
         }
-        ComputedFields: never
         Insert: {
           application_type: string
-          co_inventors?: NonNullable<Json>
+          co_inventors?: Json
           created_at?: string
           evidence_refs?: string[]
           expert_profile_id: string
@@ -2969,7 +1785,7 @@ export type Database = {
         }
         Update: {
           application_type?: string
-          co_inventors?: NonNullable<Json>
+          co_inventors?: Json
           created_at?: string
           evidence_refs?: string[]
           expert_profile_id?: string
@@ -3004,11 +1820,11 @@ export type Database = {
         Row: {
           avatar_path: string | null
           biography: string | null
-          consultation_modes: NonNullable<Json>
+          consultation_modes: Json
           country_id: string | null
           created_at: string
           id: string
-          languages: NonNullable<Json>
+          languages: Json
           profile_visibility: string
           public_name: string
           updated_at: string
@@ -3016,15 +1832,14 @@ export type Database = {
           verification_status: string
           years_experience: number | null
         }
-        ComputedFields: never
         Insert: {
           avatar_path?: string | null
           biography?: string | null
-          consultation_modes?: NonNullable<Json>
+          consultation_modes?: Json
           country_id?: string | null
           created_at?: string
           id?: string
-          languages?: NonNullable<Json>
+          languages?: Json
           profile_visibility?: string
           public_name: string
           updated_at?: string
@@ -3035,11 +1850,11 @@ export type Database = {
         Update: {
           avatar_path?: string | null
           biography?: string | null
-          consultation_modes?: NonNullable<Json>
+          consultation_modes?: Json
           country_id?: string | null
           created_at?: string
           id?: string
-          languages?: NonNullable<Json>
+          languages?: Json
           profile_visibility?: string
           public_name?: string
           updated_at?: string
@@ -3064,45 +1879,6 @@ export type Database = {
           },
         ]
       }
-      expert_public_identifiers: {
-        Row: {
-          created_at: string
-          expert_profile_id: string
-          id: string
-          issued_at: string
-          public_code: string
-          retired_at: string | null
-          status: string
-        }
-        ComputedFields: never
-        Insert: {
-          created_at?: string
-          expert_profile_id: string
-          id?: string
-          issued_at?: string
-          public_code: string
-          retired_at?: string | null
-          status?: string
-        }
-        Update: {
-          created_at?: string
-          expert_profile_id?: string
-          id?: string
-          issued_at?: string
-          public_code?: string
-          retired_at?: string | null
-          status?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "expert_public_identifiers_expert_profile_id_fkey"
-            columns: ["expert_profile_id"]
-            isOneToOne: true
-            referencedRelation: "expert_profiles"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
       expert_recognition_awards: {
         Row: {
           award_code: string
@@ -3123,7 +1899,6 @@ export type Database = {
           status: string
           title: string
         }
-        ComputedFields: never
         Insert: {
           award_code: string
           award_level: string
@@ -3193,6 +1968,83 @@ export type Database = {
           },
         ]
       }
+      expert_award_documents: {
+        Row: {
+          id: string
+          award_id: string
+          expert_profile_id: string
+          storage_path: string
+          original_file_name: string
+          mime_type: string
+          file_size_bytes: number
+          uploaded_by_user_id: string
+          verification_status: string
+          reviewed_by_user_id: string | null
+          reviewed_at: string | null
+          review_note: string | null
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          award_id: string
+          expert_profile_id: string
+          storage_path: string
+          original_file_name: string
+          mime_type: string
+          file_size_bytes: number
+          uploaded_by_user_id: string
+          verification_status?: string
+          reviewed_by_user_id?: string | null
+          reviewed_at?: string | null
+          review_note?: string | null
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          award_id?: string
+          expert_profile_id?: string
+          storage_path?: string
+          original_file_name?: string
+          mime_type?: string
+          file_size_bytes?: number
+          uploaded_by_user_id?: string
+          verification_status?: string
+          reviewed_by_user_id?: string | null
+          reviewed_at?: string | null
+          review_note?: string | null
+          created_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "expert_award_documents_award_id_fkey"
+            columns: ["award_id"]
+            isOneToOne: false
+            referencedRelation: "expert_recognition_awards"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "expert_award_documents_expert_profile_id_fkey"
+            columns: ["expert_profile_id"]
+            isOneToOne: false
+            referencedRelation: "expert_profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "expert_award_documents_reviewed_by_user_id_fkey"
+            columns: ["reviewed_by_user_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "expert_award_documents_uploaded_by_user_id_fkey"
+            columns: ["uploaded_by_user_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       expert_recognition_requests: {
         Row: {
           created_at: string
@@ -3208,7 +2060,6 @@ export type Database = {
           status: string
           submitted_at: string
         }
-        ComputedFields: never
         Insert: {
           created_at?: string
           expert_note?: string | null
@@ -3268,178 +2119,6 @@ export type Database = {
           },
         ]
       }
-      expert_recommendation_actions: {
-        Row: {
-          approved_at: string
-          author_user_id: string
-          completed_at: string | null
-          consultation_id: string
-          created_at: string
-          due_on: string | null
-          evidence: NonNullable<Json>
-          expert_profile_id: string
-          farm_id: string
-          farmer_note: string | null
-          field_id: string | null
-          id: string
-          instructions: string
-          priority: string
-          request_id: string
-          starts_on: string
-          status: string
-          title: string
-          updated_at: string
-        }
-        ComputedFields: never
-        Insert: {
-          approved_at?: string
-          author_user_id: string
-          completed_at?: string | null
-          consultation_id: string
-          created_at?: string
-          due_on?: string | null
-          evidence?: NonNullable<Json>
-          expert_profile_id: string
-          farm_id: string
-          farmer_note?: string | null
-          field_id?: string | null
-          id?: string
-          instructions: string
-          priority?: string
-          request_id: string
-          starts_on?: string
-          status?: string
-          title: string
-          updated_at?: string
-        }
-        Update: {
-          approved_at?: string
-          author_user_id?: string
-          completed_at?: string | null
-          consultation_id?: string
-          created_at?: string
-          due_on?: string | null
-          evidence?: NonNullable<Json>
-          expert_profile_id?: string
-          farm_id?: string
-          farmer_note?: string | null
-          field_id?: string | null
-          id?: string
-          instructions?: string
-          priority?: string
-          request_id?: string
-          starts_on?: string
-          status?: string
-          title?: string
-          updated_at?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "expert_recommendation_actions_author_user_id_fkey"
-            columns: ["author_user_id"]
-            isOneToOne: false
-            referencedRelation: "users"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "expert_recommendation_actions_consultation_id_fkey"
-            columns: ["consultation_id"]
-            isOneToOne: false
-            referencedRelation: "expert_consultations"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "expert_recommendation_actions_expert_profile_id_fkey"
-            columns: ["expert_profile_id"]
-            isOneToOne: false
-            referencedRelation: "expert_profiles"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "expert_recommendation_actions_farm_id_fkey"
-            columns: ["farm_id"]
-            isOneToOne: false
-            referencedRelation: "farms"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "expert_recommendation_actions_field_id_fkey"
-            columns: ["field_id"]
-            isOneToOne: false
-            referencedRelation: "farm_fields"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "expert_recommendation_actions_request_id_fkey"
-            columns: ["request_id"]
-            isOneToOne: false
-            referencedRelation: "expert_requests"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      expert_recommendation_reviews: {
-        Row: {
-          created_at: string
-          created_by_user_id: string
-          evidence_assessment: string | null
-          id: string
-          outcome_status: string
-          outcome_summary: string
-          recommendation_id: string
-          reviewed_at: string
-          reviewer_user_id: string
-          updated_at: string
-        }
-        ComputedFields: never
-        Insert: {
-          created_at?: string
-          created_by_user_id: string
-          evidence_assessment?: string | null
-          id?: string
-          outcome_status: string
-          outcome_summary: string
-          recommendation_id: string
-          reviewed_at?: string
-          reviewer_user_id: string
-          updated_at?: string
-        }
-        Update: {
-          created_at?: string
-          created_by_user_id?: string
-          evidence_assessment?: string | null
-          id?: string
-          outcome_status?: string
-          outcome_summary?: string
-          recommendation_id?: string
-          reviewed_at?: string
-          reviewer_user_id?: string
-          updated_at?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "expert_recommendation_reviews_created_by_user_id_fkey"
-            columns: ["created_by_user_id"]
-            isOneToOne: false
-            referencedRelation: "users"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "expert_recommendation_reviews_recommendation_id_fkey"
-            columns: ["recommendation_id"]
-            isOneToOne: true
-            referencedRelation: "expert_recommendation_actions"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "expert_recommendation_reviews_reviewer_user_id_fkey"
-            columns: ["reviewer_user_id"]
-            isOneToOne: false
-            referencedRelation: "users"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
       expert_request_assignments: {
         Row: {
           assignment_status: string
@@ -3449,7 +2128,6 @@ export type Database = {
           request_id: string
           responded_at: string | null
         }
-        ComputedFields: never
         Insert: {
           assignment_status?: string
           expert_profile_id: string
@@ -3488,19 +2166,18 @@ export type Database = {
           author_user_id: string
           consultation_id: string
           created_at: string
-          evidence_notes: NonNullable<Json>
+          evidence_notes: Json
           id: string
           limitations: string | null
           recommendations: string | null
           request_id: string
           summary: string
         }
-        ComputedFields: never
         Insert: {
           author_user_id: string
           consultation_id: string
           created_at?: string
-          evidence_notes?: NonNullable<Json>
+          evidence_notes?: Json
           id?: string
           limitations?: string | null
           recommendations?: string | null
@@ -3511,7 +2188,7 @@ export type Database = {
           author_user_id?: string
           consultation_id?: string
           created_at?: string
-          evidence_notes?: NonNullable<Json>
+          evidence_notes?: Json
           id?: string
           limitations?: string | null
           recommendations?: string | null
@@ -3546,8 +2223,8 @@ export type Database = {
         Row: {
           assigned_expert_profile_id: string | null
           consent_at: string | null
-          consent_scope: NonNullable<Json>
-          consented_context_snapshot: NonNullable<Json>
+          consent_scope: Json
+          consented_context_snapshot: Json
           created_at: string
           crop_cycle_id: string | null
           farm_id: string | null
@@ -3556,8 +2233,6 @@ export type Database = {
           preferred_language: string
           priority: string
           problem_description: string
-          referral_context: NonNullable<Json>
-          referral_source: string
           request_type: string
           requested_mode: string
           requester_user_id: string
@@ -3566,12 +2241,11 @@ export type Database = {
           subject: string
           updated_at: string
         }
-        ComputedFields: never
         Insert: {
           assigned_expert_profile_id?: string | null
           consent_at?: string | null
-          consent_scope?: NonNullable<Json>
-          consented_context_snapshot?: NonNullable<Json>
+          consent_scope?: Json
+          consented_context_snapshot?: Json
           created_at?: string
           crop_cycle_id?: string | null
           farm_id?: string | null
@@ -3580,8 +2254,6 @@ export type Database = {
           preferred_language?: string
           priority?: string
           problem_description: string
-          referral_context?: NonNullable<Json>
-          referral_source?: string
           request_type?: string
           requested_mode?: string
           requester_user_id: string
@@ -3593,8 +2265,8 @@ export type Database = {
         Update: {
           assigned_expert_profile_id?: string | null
           consent_at?: string | null
-          consent_scope?: NonNullable<Json>
-          consented_context_snapshot?: NonNullable<Json>
+          consent_scope?: Json
+          consented_context_snapshot?: Json
           created_at?: string
           crop_cycle_id?: string | null
           farm_id?: string | null
@@ -3603,8 +2275,6 @@ export type Database = {
           preferred_language?: string
           priority?: string
           problem_description?: string
-          referral_context?: NonNullable<Json>
-          referral_source?: string
           request_type?: string
           requested_mode?: string
           requester_user_id?: string
@@ -3660,7 +2330,6 @@ export type Database = {
           review_text: string | null
           reviewer_user_id: string
         }
-        ComputedFields: never
         Insert: {
           consultation_id: string
           created_at?: string
@@ -3700,7 +2369,6 @@ export type Database = {
           expert_profile_id: string
           expertise_category_id: string
         }
-        ComputedFields: never
         Insert: {
           experience_note?: string | null
           expert_profile_id: string
@@ -3728,111 +2396,6 @@ export type Database = {
           },
         ]
       }
-      expert_weekly_tasks: {
-        Row: {
-          completed_at: string | null
-          completion_note: string | null
-          created_at: string
-          created_by_user_id: string
-          description: string | null
-          due_at: string | null
-          estimated_minutes: number
-          expert_profile_id: string
-          farm_id: string | null
-          id: string
-          original_due_at: string | null
-          priority: string
-          request_id: string | null
-          rescheduled_at: string | null
-          scheduled_end: string | null
-          scheduled_start: string | null
-          source_id: string | null
-          source_kind: string
-          status: string
-          task_type: string
-          title: string
-          updated_at: string
-        }
-        ComputedFields: never
-        Insert: {
-          completed_at?: string | null
-          completion_note?: string | null
-          created_at?: string
-          created_by_user_id: string
-          description?: string | null
-          due_at?: string | null
-          estimated_minutes?: number
-          expert_profile_id: string
-          farm_id?: string | null
-          id?: string
-          original_due_at?: string | null
-          priority?: string
-          request_id?: string | null
-          rescheduled_at?: string | null
-          scheduled_end?: string | null
-          scheduled_start?: string | null
-          source_id?: string | null
-          source_kind?: string
-          status?: string
-          task_type?: string
-          title: string
-          updated_at?: string
-        }
-        Update: {
-          completed_at?: string | null
-          completion_note?: string | null
-          created_at?: string
-          created_by_user_id?: string
-          description?: string | null
-          due_at?: string | null
-          estimated_minutes?: number
-          expert_profile_id?: string
-          farm_id?: string | null
-          id?: string
-          original_due_at?: string | null
-          priority?: string
-          request_id?: string | null
-          rescheduled_at?: string | null
-          scheduled_end?: string | null
-          scheduled_start?: string | null
-          source_id?: string | null
-          source_kind?: string
-          status?: string
-          task_type?: string
-          title?: string
-          updated_at?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "expert_weekly_tasks_created_by_user_id_fkey"
-            columns: ["created_by_user_id"]
-            isOneToOne: false
-            referencedRelation: "users"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "expert_weekly_tasks_expert_profile_id_fkey"
-            columns: ["expert_profile_id"]
-            isOneToOne: false
-            referencedRelation: "expert_profiles"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "expert_weekly_tasks_farm_id_fkey"
-            columns: ["farm_id"]
-            isOneToOne: false
-            referencedRelation: "farms"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "expert_weekly_tasks_request_id_fkey"
-            columns: ["request_id"]
-            isOneToOne: false
-            referencedRelation: "expert_requests"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
       expertise_categories: {
         Row: {
           category_code: string
@@ -3841,7 +2404,6 @@ export type Database = {
           is_active: boolean
           parent_id: string | null
         }
-        ComputedFields: never
         Insert: {
           category_code: string
           display_name: string
@@ -3866,140 +2428,6 @@ export type Database = {
           },
         ]
       }
-      farm_asset_events: {
-        Row: {
-          actor_auth_user_id: string | null
-          asset_id: string
-          created_at: string
-          event_details: NonNullable<Json>
-          event_source: string
-          event_type: string
-          farm_id: string
-          id: string
-          new_location: unknown
-          occurred_at: string
-          previous_location: unknown
-        }
-        ComputedFields: never
-        Insert: {
-          actor_auth_user_id?: string | null
-          asset_id: string
-          created_at?: string
-          event_details?: NonNullable<Json>
-          event_source?: string
-          event_type: string
-          farm_id: string
-          id?: string
-          new_location?: unknown
-          occurred_at?: string
-          previous_location?: unknown
-        }
-        Update: {
-          actor_auth_user_id?: string | null
-          asset_id?: string
-          created_at?: string
-          event_details?: NonNullable<Json>
-          event_source?: string
-          event_type?: string
-          farm_id?: string
-          id?: string
-          new_location?: unknown
-          occurred_at?: string
-          previous_location?: unknown
-        }
-        Relationships: [
-          {
-            foreignKeyName: "farm_asset_events_asset_farm_fkey"
-            columns: ["asset_id", "farm_id"]
-            isOneToOne: false
-            referencedRelation: "farm_assets"
-            referencedColumns: ["id", "farm_id"]
-          },
-          {
-            foreignKeyName: "farm_asset_events_farm_id_fkey"
-            columns: ["farm_id"]
-            isOneToOne: false
-            referencedRelation: "farms"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      farm_assets: {
-        Row: {
-          asset_code: string | null
-          asset_name: string
-          asset_type: string
-          created_at: string
-          created_by_auth_user_id: string | null
-          farm_id: string
-          field_id: string | null
-          id: string
-          is_location_confirmed: boolean
-          location: unknown
-          location_confirmed_at: string | null
-          location_source: string | null
-          metadata: NonNullable<Json>
-          notes: string | null
-          position_accuracy_m: number | null
-          status: string
-          updated_at: string
-        }
-        ComputedFields: never
-        Insert: {
-          asset_code?: string | null
-          asset_name: string
-          asset_type: string
-          created_at?: string
-          created_by_auth_user_id?: string | null
-          farm_id: string
-          field_id?: string | null
-          id?: string
-          is_location_confirmed?: boolean
-          location?: unknown
-          location_confirmed_at?: string | null
-          location_source?: string | null
-          metadata?: NonNullable<Json>
-          notes?: string | null
-          position_accuracy_m?: number | null
-          status?: string
-          updated_at?: string
-        }
-        Update: {
-          asset_code?: string | null
-          asset_name?: string
-          asset_type?: string
-          created_at?: string
-          created_by_auth_user_id?: string | null
-          farm_id?: string
-          field_id?: string | null
-          id?: string
-          is_location_confirmed?: boolean
-          location?: unknown
-          location_confirmed_at?: string | null
-          location_source?: string | null
-          metadata?: NonNullable<Json>
-          notes?: string | null
-          position_accuracy_m?: number | null
-          status?: string
-          updated_at?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "farm_assets_farm_id_fkey"
-            columns: ["farm_id"]
-            isOneToOne: false
-            referencedRelation: "farms"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "farm_assets_field_farm_fkey"
-            columns: ["field_id", "farm_id"]
-            isOneToOne: false
-            referencedRelation: "farm_fields"
-            referencedColumns: ["id", "farm_id"]
-          },
-        ]
-      }
       farm_documents: {
         Row: {
           created_at: string
@@ -4012,7 +2440,6 @@ export type Database = {
           storage_path: string
           uploaded_by_user_id: string
         }
-        ComputedFields: never
         Insert: {
           created_at?: string
           document_type?: string
@@ -4052,101 +2479,43 @@ export type Database = {
           },
         ]
       }
-      farm_environmental_assessments: {
-        Row: {
-          assessed_at: string
-          assessment_schema_version: string
-          assessment_status: string
-          created_at: string
-          created_by_auth_user_id: string | null
-          evidence_payload: NonNullable<Json>
-          farm_id: string
-          id: string
-          missing_domains: NonNullable<Json>
-          quality_summary: NonNullable<Json>
-          source_manifest: NonNullable<Json>
-          valid_until: string | null
-          version: number
-        }
-        ComputedFields: never
-        Insert: {
-          assessed_at?: string
-          assessment_schema_version?: string
-          assessment_status?: string
-          created_at?: string
-          created_by_auth_user_id?: string | null
-          evidence_payload?: NonNullable<Json>
-          farm_id: string
-          id?: string
-          missing_domains?: NonNullable<Json>
-          quality_summary?: NonNullable<Json>
-          source_manifest?: NonNullable<Json>
-          valid_until?: string | null
-          version: number
-        }
-        Update: {
-          assessed_at?: string
-          assessment_schema_version?: string
-          assessment_status?: string
-          created_at?: string
-          created_by_auth_user_id?: string | null
-          evidence_payload?: NonNullable<Json>
-          farm_id?: string
-          id?: string
-          missing_domains?: NonNullable<Json>
-          quality_summary?: NonNullable<Json>
-          source_manifest?: NonNullable<Json>
-          valid_until?: string | null
-          version?: number
-        }
-        Relationships: [
-          {
-            foreignKeyName: "farm_environmental_assessments_farm_id_fkey"
-            columns: ["farm_id"]
-            isOneToOne: false
-            referencedRelation: "farms"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
       farm_fields: {
         Row: {
           area: number | null
           area_unit: string
-          boundary: unknown
+          boundary: Json | null
           boundary_capture_method: string | null
           boundary_confirmed_at: string | null
+          gps_accuracy_m: number | null
           created_at: string
           farm_id: string
           field_name: string
-          gps_accuracy_m: number | null
           id: string
           soil_description: string | null
         }
-        ComputedFields: never
         Insert: {
           area?: number | null
           area_unit?: string
-          boundary?: unknown
+          boundary?: Json | null
           boundary_capture_method?: string | null
           boundary_confirmed_at?: string | null
+          gps_accuracy_m?: number | null
           created_at?: string
           farm_id: string
           field_name: string
-          gps_accuracy_m?: number | null
           id?: string
           soil_description?: string | null
         }
         Update: {
           area?: number | null
           area_unit?: string
-          boundary?: unknown
+          boundary?: Json | null
           boundary_capture_method?: string | null
           boundary_confirmed_at?: string | null
+          gps_accuracy_m?: number | null
           created_at?: string
           farm_id?: string
           field_name?: string
-          gps_accuracy_m?: number | null
           id?: string
           soil_description?: string | null
         }
@@ -4156,204 +2525,6 @@ export type Database = {
             columns: ["farm_id"]
             isOneToOne: false
             referencedRelation: "farms"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      farm_improvement_actions: {
-        Row: {
-          actual_cost: number | null
-          completed_at: string | null
-          created_at: string
-          created_by: string | null
-          currency_code: string | null
-          description: string | null
-          due_date: string | null
-          field_id: string | null
-          id: string
-          outcome_notes: string | null
-          plan_id: string
-          source_recommendation_action_id: string | null
-          status: string
-          title: string
-          updated_at: string
-        }
-        ComputedFields: never
-        Insert: {
-          actual_cost?: number | null
-          completed_at?: string | null
-          created_at?: string
-          created_by?: string | null
-          currency_code?: string | null
-          description?: string | null
-          due_date?: string | null
-          field_id?: string | null
-          id?: string
-          outcome_notes?: string | null
-          plan_id: string
-          source_recommendation_action_id?: string | null
-          status?: string
-          title: string
-          updated_at?: string
-        }
-        Update: {
-          actual_cost?: number | null
-          completed_at?: string | null
-          created_at?: string
-          created_by?: string | null
-          currency_code?: string | null
-          description?: string | null
-          due_date?: string | null
-          field_id?: string | null
-          id?: string
-          outcome_notes?: string | null
-          plan_id?: string
-          source_recommendation_action_id?: string | null
-          status?: string
-          title?: string
-          updated_at?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "farm_improvement_actions_created_by_fkey"
-            columns: ["created_by"]
-            isOneToOne: false
-            referencedRelation: "users"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "farm_improvement_actions_field_id_fkey"
-            columns: ["field_id"]
-            isOneToOne: false
-            referencedRelation: "farm_fields"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "farm_improvement_actions_plan_id_fkey"
-            columns: ["plan_id"]
-            isOneToOne: false
-            referencedRelation: "expert_farm_action_schedule"
-            referencedColumns: ["plan_id"]
-          },
-          {
-            foreignKeyName: "farm_improvement_actions_plan_id_fkey"
-            columns: ["plan_id"]
-            isOneToOne: false
-            referencedRelation: "farm_improvement_plans"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "farm_improvement_actions_source_recommendation_action_id_fkey"
-            columns: ["source_recommendation_action_id"]
-            isOneToOne: false
-            referencedRelation: "expert_recommendation_actions"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      farm_improvement_plans: {
-        Row: {
-          baseline_id: string | null
-          created_at: string
-          created_by: string | null
-          description: string | null
-          farm_id: string
-          field_id: string | null
-          id: string
-          origin: string
-          priority: string
-          requires_expert_review: boolean
-          source_consultation_id: string | null
-          source_request_id: string | null
-          start_date: string | null
-          status: string
-          target_date: string | null
-          target_metrics: NonNullable<Json>
-          title: string
-          updated_at: string
-        }
-        ComputedFields: never
-        Insert: {
-          baseline_id?: string | null
-          created_at?: string
-          created_by?: string | null
-          description?: string | null
-          farm_id: string
-          field_id?: string | null
-          id?: string
-          origin?: string
-          priority?: string
-          requires_expert_review?: boolean
-          source_consultation_id?: string | null
-          source_request_id?: string | null
-          start_date?: string | null
-          status?: string
-          target_date?: string | null
-          target_metrics?: NonNullable<Json>
-          title: string
-          updated_at?: string
-        }
-        Update: {
-          baseline_id?: string | null
-          created_at?: string
-          created_by?: string | null
-          description?: string | null
-          farm_id?: string
-          field_id?: string | null
-          id?: string
-          origin?: string
-          priority?: string
-          requires_expert_review?: boolean
-          source_consultation_id?: string | null
-          source_request_id?: string | null
-          start_date?: string | null
-          status?: string
-          target_date?: string | null
-          target_metrics?: NonNullable<Json>
-          title?: string
-          updated_at?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "farm_improvement_plans_baseline_id_fkey"
-            columns: ["baseline_id"]
-            isOneToOne: false
-            referencedRelation: "farm_productivity_baselines"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "farm_improvement_plans_created_by_fkey"
-            columns: ["created_by"]
-            isOneToOne: false
-            referencedRelation: "users"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "farm_improvement_plans_farm_id_fkey"
-            columns: ["farm_id"]
-            isOneToOne: false
-            referencedRelation: "farms"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "farm_improvement_plans_field_id_fkey"
-            columns: ["field_id"]
-            isOneToOne: false
-            referencedRelation: "farm_fields"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "farm_improvement_plans_source_consultation_id_fkey"
-            columns: ["source_consultation_id"]
-            isOneToOne: false
-            referencedRelation: "expert_consultations"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "farm_improvement_plans_source_request_id_fkey"
-            columns: ["source_request_id"]
-            isOneToOne: true
-            referencedRelation: "expert_requests"
             referencedColumns: ["id"]
           },
         ]
@@ -4372,7 +2543,6 @@ export type Database = {
           longitude: number | null
           precision_m: number | null
         }
-        ComputedFields: never
         Insert: {
           captured_at?: string | null
           confirmed_by_user?: boolean
@@ -4409,192 +2579,6 @@ export type Database = {
           },
         ]
       }
-      farm_map_feature_events: {
-        Row: {
-          actor_auth_user_id: string | null
-          created_at: string
-          event_details: NonNullable<Json>
-          event_source: string
-          event_type: string
-          farm_id: string
-          feature_id: string
-          id: string
-          new_geometry: unknown
-          occurred_at: string
-          previous_geometry: unknown
-        }
-        ComputedFields: never
-        Insert: {
-          actor_auth_user_id?: string | null
-          created_at?: string
-          event_details?: NonNullable<Json>
-          event_source?: string
-          event_type: string
-          farm_id: string
-          feature_id: string
-          id?: string
-          new_geometry?: unknown
-          occurred_at?: string
-          previous_geometry?: unknown
-        }
-        Update: {
-          actor_auth_user_id?: string | null
-          created_at?: string
-          event_details?: NonNullable<Json>
-          event_source?: string
-          event_type?: string
-          farm_id?: string
-          feature_id?: string
-          id?: string
-          new_geometry?: unknown
-          occurred_at?: string
-          previous_geometry?: unknown
-        }
-        Relationships: [
-          {
-            foreignKeyName: "farm_map_feature_events_farm_id_fkey"
-            columns: ["farm_id"]
-            isOneToOne: false
-            referencedRelation: "farms"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "farm_map_feature_events_feature_farm_fkey"
-            columns: ["feature_id", "farm_id"]
-            isOneToOne: false
-            referencedRelation: "farm_map_features"
-            referencedColumns: ["id", "farm_id"]
-          },
-        ]
-      }
-      farm_map_features: {
-        Row: {
-          attributes: NonNullable<Json>
-          capacity_unit: string | null
-          capacity_value: number | null
-          created_at: string
-          created_by_auth_user_id: string | null
-          crop_cycle_id: string | null
-          depth_m: number | null
-          farm_id: string
-          feature_type: string
-          field_id: string | null
-          geometry: unknown
-          geometry_confirmed_at: string | null
-          geometry_source: string
-          id: string
-          is_geometry_confirmed: boolean
-          length_m: number | null
-          position_accuracy_m: number | null
-          status: string
-          updated_at: string
-          width_m: number | null
-        }
-        ComputedFields: never
-        Insert: {
-          attributes?: NonNullable<Json>
-          capacity_unit?: string | null
-          capacity_value?: number | null
-          created_at?: string
-          created_by_auth_user_id?: string | null
-          crop_cycle_id?: string | null
-          depth_m?: number | null
-          farm_id: string
-          feature_type: string
-          field_id?: string | null
-          geometry: unknown
-          geometry_confirmed_at?: string | null
-          geometry_source?: string
-          id?: string
-          is_geometry_confirmed?: boolean
-          length_m?: number | null
-          position_accuracy_m?: number | null
-          status?: string
-          updated_at?: string
-          width_m?: number | null
-        }
-        Update: {
-          attributes?: NonNullable<Json>
-          capacity_unit?: string | null
-          capacity_value?: number | null
-          created_at?: string
-          created_by_auth_user_id?: string | null
-          crop_cycle_id?: string | null
-          depth_m?: number | null
-          farm_id?: string
-          feature_type?: string
-          field_id?: string | null
-          geometry?: unknown
-          geometry_confirmed_at?: string | null
-          geometry_source?: string
-          id?: string
-          is_geometry_confirmed?: boolean
-          length_m?: number | null
-          position_accuracy_m?: number | null
-          status?: string
-          updated_at?: string
-          width_m?: number | null
-        }
-        Relationships: [
-          {
-            foreignKeyName: "farm_map_features_crop_cycle_farm_fkey"
-            columns: ["crop_cycle_id", "farm_id"]
-            isOneToOne: false
-            referencedRelation: "crop_cycles"
-            referencedColumns: ["id", "farm_id"]
-          },
-          {
-            foreignKeyName: "farm_map_features_farm_id_fkey"
-            columns: ["farm_id"]
-            isOneToOne: false
-            referencedRelation: "farms"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "farm_map_features_field_farm_fkey"
-            columns: ["field_id", "farm_id"]
-            isOneToOne: false
-            referencedRelation: "farm_fields"
-            referencedColumns: ["id", "farm_id"]
-          },
-        ]
-      }
-      farm_map_layouts: {
-        Row: {
-          created_at: string
-          farm_id: string
-          id: string
-          layout: NonNullable<Json>
-          updated_at: string
-          updated_by_auth_user_id: string | null
-        }
-        ComputedFields: never
-        Insert: {
-          created_at?: string
-          farm_id: string
-          id?: string
-          layout?: NonNullable<Json>
-          updated_at?: string
-          updated_by_auth_user_id?: string | null
-        }
-        Update: {
-          created_at?: string
-          farm_id?: string
-          id?: string
-          layout?: NonNullable<Json>
-          updated_at?: string
-          updated_by_auth_user_id?: string | null
-        }
-        Relationships: [
-          {
-            foreignKeyName: "farm_map_layouts_farm_id_fkey"
-            columns: ["farm_id"]
-            isOneToOne: true
-            referencedRelation: "farms"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
       farm_observations: {
         Row: {
           created_at: string
@@ -4603,7 +2587,7 @@ export type Database = {
           farm_id: string
           field_id: string | null
           id: string
-          image_refs: NonNullable<Json>
+          image_refs: Json
           location_latitude: number | null
           location_longitude: number | null
           observation_type: string
@@ -4611,7 +2595,6 @@ export type Database = {
           reported_by: string | null
           severity: string | null
         }
-        ComputedFields: never
         Insert: {
           created_at?: string
           crop_cycle_id?: string | null
@@ -4619,7 +2602,7 @@ export type Database = {
           farm_id: string
           field_id?: string | null
           id?: string
-          image_refs?: NonNullable<Json>
+          image_refs?: Json
           location_latitude?: number | null
           location_longitude?: number | null
           observation_type: string
@@ -4634,7 +2617,7 @@ export type Database = {
           farm_id?: string
           field_id?: string | null
           id?: string
-          image_refs?: NonNullable<Json>
+          image_refs?: Json
           location_latitude?: number | null
           location_longitude?: number | null
           observation_type?: string
@@ -4673,757 +2656,6 @@ export type Database = {
           },
         ]
       }
-      farm_productivity_authority_consents: {
-        Row: {
-          access_scope: string
-          created_at: string
-          farm_id: string
-          granted_at: string
-          granted_by_user_id: string
-          id: string
-          organization_id: string
-          revoked_at: string | null
-          status: string
-        }
-        ComputedFields: never
-        Insert: {
-          access_scope?: string
-          created_at?: string
-          farm_id: string
-          granted_at?: string
-          granted_by_user_id: string
-          id?: string
-          organization_id: string
-          revoked_at?: string | null
-          status?: string
-        }
-        Update: {
-          access_scope?: string
-          created_at?: string
-          farm_id?: string
-          granted_at?: string
-          granted_by_user_id?: string
-          id?: string
-          organization_id?: string
-          revoked_at?: string | null
-          status?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "farm_productivity_authority_consents_farm_id_fkey"
-            columns: ["farm_id"]
-            isOneToOne: false
-            referencedRelation: "farms"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "farm_productivity_authority_consents_granted_by_user_id_fkey"
-            columns: ["granted_by_user_id"]
-            isOneToOne: false
-            referencedRelation: "users"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "farm_productivity_authority_consents_organization_id_fkey"
-            columns: ["organization_id"]
-            isOneToOne: false
-            referencedRelation: "organizations"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      farm_productivity_baselines: {
-        Row: {
-          baseline_date: string
-          completeness_percent: number
-          created_at: string
-          created_by: string | null
-          crop_cycle_id: string | null
-          farm_id: string
-          field_id: string | null
-          id: string
-          methodology_version: string
-          metrics_snapshot: NonNullable<Json>
-          missing_metric_codes: string[]
-          notes: string | null
-          period_end: string | null
-          period_start: string | null
-          status: string
-        }
-        ComputedFields: never
-        Insert: {
-          baseline_date?: string
-          completeness_percent?: number
-          created_at?: string
-          created_by?: string | null
-          crop_cycle_id?: string | null
-          farm_id: string
-          field_id?: string | null
-          id?: string
-          methodology_version?: string
-          metrics_snapshot?: NonNullable<Json>
-          missing_metric_codes?: string[]
-          notes?: string | null
-          period_end?: string | null
-          period_start?: string | null
-          status?: string
-        }
-        Update: {
-          baseline_date?: string
-          completeness_percent?: number
-          created_at?: string
-          created_by?: string | null
-          crop_cycle_id?: string | null
-          farm_id?: string
-          field_id?: string | null
-          id?: string
-          methodology_version?: string
-          metrics_snapshot?: NonNullable<Json>
-          missing_metric_codes?: string[]
-          notes?: string | null
-          period_end?: string | null
-          period_start?: string | null
-          status?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "farm_productivity_baselines_created_by_fkey"
-            columns: ["created_by"]
-            isOneToOne: false
-            referencedRelation: "users"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "farm_productivity_baselines_crop_cycle_id_fkey"
-            columns: ["crop_cycle_id"]
-            isOneToOne: false
-            referencedRelation: "crop_cycles"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "farm_productivity_baselines_farm_id_fkey"
-            columns: ["farm_id"]
-            isOneToOne: false
-            referencedRelation: "farms"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "farm_productivity_baselines_field_id_fkey"
-            columns: ["field_id"]
-            isOneToOne: false
-            referencedRelation: "farm_fields"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      farm_productivity_benchmarks: {
-        Row: {
-          benchmark_methodology: string | null
-          climate_zone: string | null
-          country_code: string | null
-          created_at: string
-          crop_age_max_years: number | null
-          crop_age_min_years: number | null
-          crop_code: string | null
-          geographic_resolution: string | null
-          harvest_stage: string | null
-          id: string
-          irrigation_type: string | null
-          management_intensity: string | null
-          measurement_basis: string | null
-          metric_code: string
-          metric_value: number
-          period_end: string | null
-          period_start: string | null
-          planting_density_max_trees_ha: number | null
-          planting_density_min_trees_ha: number | null
-          production_system: string | null
-          quality_label: string
-          region_code: string | null
-          sample_size: number | null
-          soil_texture: string | null
-          source_license: string | null
-          source_name: string
-          source_url: string | null
-          statistic_type: string
-          status: string
-          uncertainty: NonNullable<Json>
-          unit_code: string
-          updated_at: string
-          variety_code: string | null
-        }
-        ComputedFields: never
-        Insert: {
-          benchmark_methodology?: string | null
-          climate_zone?: string | null
-          country_code?: string | null
-          created_at?: string
-          crop_age_max_years?: number | null
-          crop_age_min_years?: number | null
-          crop_code?: string | null
-          geographic_resolution?: string | null
-          harvest_stage?: string | null
-          id?: string
-          irrigation_type?: string | null
-          management_intensity?: string | null
-          measurement_basis?: string | null
-          metric_code: string
-          metric_value: number
-          period_end?: string | null
-          period_start?: string | null
-          planting_density_max_trees_ha?: number | null
-          planting_density_min_trees_ha?: number | null
-          production_system?: string | null
-          quality_label?: string
-          region_code?: string | null
-          sample_size?: number | null
-          soil_texture?: string | null
-          source_license?: string | null
-          source_name: string
-          source_url?: string | null
-          statistic_type: string
-          status?: string
-          uncertainty?: NonNullable<Json>
-          unit_code: string
-          updated_at?: string
-          variety_code?: string | null
-        }
-        Update: {
-          benchmark_methodology?: string | null
-          climate_zone?: string | null
-          country_code?: string | null
-          created_at?: string
-          crop_age_max_years?: number | null
-          crop_age_min_years?: number | null
-          crop_code?: string | null
-          geographic_resolution?: string | null
-          harvest_stage?: string | null
-          id?: string
-          irrigation_type?: string | null
-          management_intensity?: string | null
-          measurement_basis?: string | null
-          metric_code?: string
-          metric_value?: number
-          period_end?: string | null
-          period_start?: string | null
-          planting_density_max_trees_ha?: number | null
-          planting_density_min_trees_ha?: number | null
-          production_system?: string | null
-          quality_label?: string
-          region_code?: string | null
-          sample_size?: number | null
-          soil_texture?: string | null
-          source_license?: string | null
-          source_name?: string
-          source_url?: string | null
-          statistic_type?: string
-          status?: string
-          uncertainty?: NonNullable<Json>
-          unit_code?: string
-          updated_at?: string
-          variety_code?: string | null
-        }
-        Relationships: [
-          {
-            foreignKeyName: "farm_productivity_benchmarks_metric_code_fkey"
-            columns: ["metric_code"]
-            isOneToOne: false
-            referencedRelation: "farm_productivity_metric_definitions"
-            referencedColumns: ["metric_code"]
-          },
-        ]
-      }
-      farm_productivity_candidate_signals: {
-        Row: {
-          baseline_id: string
-          comparable_metric_count: number
-          context_analysis: NonNullable<Json>
-          created_at: string
-          evaluated_at: string
-          evidence_summary: NonNullable<Json>
-          farm_id: string
-          id: string
-          methodology_version: string
-          negative_metric_count: number
-          positive_metric_count: number
-          review_status: string
-          signal_type: string
-          updated_at: string
-        }
-        ComputedFields: never
-        Insert: {
-          baseline_id: string
-          comparable_metric_count?: number
-          context_analysis?: NonNullable<Json>
-          created_at?: string
-          evaluated_at?: string
-          evidence_summary?: NonNullable<Json>
-          farm_id: string
-          id?: string
-          methodology_version?: string
-          negative_metric_count?: number
-          positive_metric_count?: number
-          review_status?: string
-          signal_type: string
-          updated_at?: string
-        }
-        Update: {
-          baseline_id?: string
-          comparable_metric_count?: number
-          context_analysis?: NonNullable<Json>
-          created_at?: string
-          evaluated_at?: string
-          evidence_summary?: NonNullable<Json>
-          farm_id?: string
-          id?: string
-          methodology_version?: string
-          negative_metric_count?: number
-          positive_metric_count?: number
-          review_status?: string
-          signal_type?: string
-          updated_at?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "farm_productivity_candidate_signals_baseline_id_fkey"
-            columns: ["baseline_id"]
-            isOneToOne: true
-            referencedRelation: "farm_productivity_baselines"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "farm_productivity_candidate_signals_farm_id_fkey"
-            columns: ["farm_id"]
-            isOneToOne: false
-            referencedRelation: "farms"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      farm_productivity_context_observations: {
-        Row: {
-          confidence_score: number | null
-          created_at: string
-          crop_cycle_id: string | null
-          evidence_refs: NonNullable<Json>
-          factor_code: string
-          farm_id: string
-          field_id: string | null
-          id: string
-          notes: string | null
-          numeric_value: number | null
-          observed_at: string
-          period_end: string | null
-          period_start: string | null
-          quality_label: string
-          recorded_by: string | null
-          source_type: string
-          text_value: string | null
-          unit_code: string | null
-          updated_at: string
-        }
-        ComputedFields: never
-        Insert: {
-          confidence_score?: number | null
-          created_at?: string
-          crop_cycle_id?: string | null
-          evidence_refs?: NonNullable<Json>
-          factor_code: string
-          farm_id: string
-          field_id?: string | null
-          id?: string
-          notes?: string | null
-          numeric_value?: number | null
-          observed_at?: string
-          period_end?: string | null
-          period_start?: string | null
-          quality_label?: string
-          recorded_by?: string | null
-          source_type?: string
-          text_value?: string | null
-          unit_code?: string | null
-          updated_at?: string
-        }
-        Update: {
-          confidence_score?: number | null
-          created_at?: string
-          crop_cycle_id?: string | null
-          evidence_refs?: NonNullable<Json>
-          factor_code?: string
-          farm_id?: string
-          field_id?: string | null
-          id?: string
-          notes?: string | null
-          numeric_value?: number | null
-          observed_at?: string
-          period_end?: string | null
-          period_start?: string | null
-          quality_label?: string
-          recorded_by?: string | null
-          source_type?: string
-          text_value?: string | null
-          unit_code?: string | null
-          updated_at?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "farm_productivity_context_observations_farm_id_fkey"
-            columns: ["farm_id"]
-            isOneToOne: false
-            referencedRelation: "farms"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      farm_productivity_knowledge_candidates: {
-        Row: {
-          anonymized_at: string | null
-          anonymized_summary: string
-          approved_at: string | null
-          approved_by: string | null
-          context_snapshot: NonNullable<Json>
-          contribution_type: string
-          created_at: string
-          expert_consent_at: string | null
-          farm_id: string
-          farmer_consent_at: string | null
-          id: string
-          outcome_review_id: string
-          status: string
-          title: string
-          updated_at: string
-        }
-        ComputedFields: never
-        Insert: {
-          anonymized_at?: string | null
-          anonymized_summary: string
-          approved_at?: string | null
-          approved_by?: string | null
-          context_snapshot?: NonNullable<Json>
-          contribution_type: string
-          created_at?: string
-          expert_consent_at?: string | null
-          farm_id: string
-          farmer_consent_at?: string | null
-          id?: string
-          outcome_review_id: string
-          status?: string
-          title: string
-          updated_at?: string
-        }
-        Update: {
-          anonymized_at?: string | null
-          anonymized_summary?: string
-          approved_at?: string | null
-          approved_by?: string | null
-          context_snapshot?: NonNullable<Json>
-          contribution_type?: string
-          created_at?: string
-          expert_consent_at?: string | null
-          farm_id?: string
-          farmer_consent_at?: string | null
-          id?: string
-          outcome_review_id?: string
-          status?: string
-          title?: string
-          updated_at?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "farm_productivity_knowledge_candidates_approved_by_fkey"
-            columns: ["approved_by"]
-            isOneToOne: false
-            referencedRelation: "users"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "farm_productivity_knowledge_candidates_farm_id_fkey"
-            columns: ["farm_id"]
-            isOneToOne: false
-            referencedRelation: "farms"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "farm_productivity_knowledge_candidates_outcome_review_id_fkey"
-            columns: ["outcome_review_id"]
-            isOneToOne: false
-            referencedRelation: "farm_productivity_outcome_reviews"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      farm_productivity_measurements: {
-        Row: {
-          confidence_score: number | null
-          created_at: string
-          crop_cycle_id: string | null
-          evidence_refs: NonNullable<Json>
-          farm_id: string
-          field_id: string | null
-          id: string
-          measurement_basis: string | null
-          metric_code: string
-          metric_value: number
-          notes: string | null
-          observed_at: string
-          period_end: string | null
-          period_start: string | null
-          quality_label: string
-          reported_by: string | null
-          sample_size: number | null
-          sampling_method: string | null
-          source_type: string
-          unit_code: string
-        }
-        ComputedFields: never
-        Insert: {
-          confidence_score?: number | null
-          created_at?: string
-          crop_cycle_id?: string | null
-          evidence_refs?: NonNullable<Json>
-          farm_id: string
-          field_id?: string | null
-          id?: string
-          measurement_basis?: string | null
-          metric_code: string
-          metric_value: number
-          notes?: string | null
-          observed_at?: string
-          period_end?: string | null
-          period_start?: string | null
-          quality_label?: string
-          reported_by?: string | null
-          sample_size?: number | null
-          sampling_method?: string | null
-          source_type?: string
-          unit_code: string
-        }
-        Update: {
-          confidence_score?: number | null
-          created_at?: string
-          crop_cycle_id?: string | null
-          evidence_refs?: NonNullable<Json>
-          farm_id?: string
-          field_id?: string | null
-          id?: string
-          measurement_basis?: string | null
-          metric_code?: string
-          metric_value?: number
-          notes?: string | null
-          observed_at?: string
-          period_end?: string | null
-          period_start?: string | null
-          quality_label?: string
-          reported_by?: string | null
-          sample_size?: number | null
-          sampling_method?: string | null
-          source_type?: string
-          unit_code?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "farm_productivity_measurements_crop_cycle_id_fkey"
-            columns: ["crop_cycle_id"]
-            isOneToOne: false
-            referencedRelation: "crop_cycles"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "farm_productivity_measurements_farm_id_fkey"
-            columns: ["farm_id"]
-            isOneToOne: false
-            referencedRelation: "farms"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "farm_productivity_measurements_field_id_fkey"
-            columns: ["field_id"]
-            isOneToOne: false
-            referencedRelation: "farm_fields"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "farm_productivity_measurements_metric_code_fkey"
-            columns: ["metric_code"]
-            isOneToOne: false
-            referencedRelation: "farm_productivity_metric_definitions"
-            referencedColumns: ["metric_code"]
-          },
-          {
-            foreignKeyName: "farm_productivity_measurements_reported_by_fkey"
-            columns: ["reported_by"]
-            isOneToOne: false
-            referencedRelation: "users"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      farm_productivity_metric_definitions: {
-        Row: {
-          created_at: string
-          default_unit: string
-          description_fa: string | null
-          is_active: boolean
-          is_core: boolean
-          label_en: string
-          label_fa: string
-          metric_code: string
-          metric_family: string
-          sort_order: number
-        }
-        ComputedFields: never
-        Insert: {
-          created_at?: string
-          default_unit: string
-          description_fa?: string | null
-          is_active?: boolean
-          is_core?: boolean
-          label_en: string
-          label_fa: string
-          metric_code: string
-          metric_family: string
-          sort_order?: number
-        }
-        Update: {
-          created_at?: string
-          default_unit?: string
-          description_fa?: string | null
-          is_active?: boolean
-          is_core?: boolean
-          label_en?: string
-          label_fa?: string
-          metric_code?: string
-          metric_family?: string
-          sort_order?: number
-        }
-        Relationships: []
-      }
-      farm_productivity_metric_evaluation_rules: {
-        Row: {
-          evaluation_enabled: boolean
-          metric_code: string
-          preferred_direction: string
-          rationale: string
-          updated_at: string
-        }
-        ComputedFields: never
-        Insert: {
-          evaluation_enabled?: boolean
-          metric_code: string
-          preferred_direction: string
-          rationale: string
-          updated_at?: string
-        }
-        Update: {
-          evaluation_enabled?: boolean
-          metric_code?: string
-          preferred_direction?: string
-          rationale?: string
-          updated_at?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "farm_productivity_metric_evaluation_rules_metric_code_fkey"
-            columns: ["metric_code"]
-            isOneToOne: true
-            referencedRelation: "farm_productivity_metric_definitions"
-            referencedColumns: ["metric_code"]
-          },
-        ]
-      }
-      farm_productivity_outcome_reviews: {
-        Row: {
-          attribution_confidence: string
-          attribution_type: string
-          baseline_id: string | null
-          change_summary: NonNullable<Json>
-          classification: string
-          created_at: string
-          evaluation_period_end: string | null
-          evaluation_period_start: string | null
-          evidence_quality: string
-          expert_impact_record_id: string | null
-          farm_id: string
-          followup_priority: string
-          followup_status: string
-          id: string
-          review_notes: string | null
-          reviewed_at: string | null
-          reviewed_by: string | null
-          updated_at: string
-        }
-        ComputedFields: never
-        Insert: {
-          attribution_confidence?: string
-          attribution_type?: string
-          baseline_id?: string | null
-          change_summary?: NonNullable<Json>
-          classification: string
-          created_at?: string
-          evaluation_period_end?: string | null
-          evaluation_period_start?: string | null
-          evidence_quality?: string
-          expert_impact_record_id?: string | null
-          farm_id: string
-          followup_priority?: string
-          followup_status?: string
-          id?: string
-          review_notes?: string | null
-          reviewed_at?: string | null
-          reviewed_by?: string | null
-          updated_at?: string
-        }
-        Update: {
-          attribution_confidence?: string
-          attribution_type?: string
-          baseline_id?: string | null
-          change_summary?: NonNullable<Json>
-          classification?: string
-          created_at?: string
-          evaluation_period_end?: string | null
-          evaluation_period_start?: string | null
-          evidence_quality?: string
-          expert_impact_record_id?: string | null
-          farm_id?: string
-          followup_priority?: string
-          followup_status?: string
-          id?: string
-          review_notes?: string | null
-          reviewed_at?: string | null
-          reviewed_by?: string | null
-          updated_at?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "farm_productivity_outcome_reviews_baseline_id_fkey"
-            columns: ["baseline_id"]
-            isOneToOne: false
-            referencedRelation: "farm_productivity_baselines"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "farm_productivity_outcome_reviews_expert_impact_record_id_fkey"
-            columns: ["expert_impact_record_id"]
-            isOneToOne: false
-            referencedRelation: "expert_impact_records"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "farm_productivity_outcome_reviews_farm_id_fkey"
-            columns: ["farm_id"]
-            isOneToOne: false
-            referencedRelation: "farms"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "farm_productivity_outcome_reviews_reviewed_by_fkey"
-            columns: ["reviewed_by"]
-            isOneToOne: false
-            referencedRelation: "users"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
       farm_recommendations: {
         Row: {
           analysis_run_id: string | null
@@ -5431,7 +2663,7 @@ export type Database = {
           created_at: string
           created_by_user_id: string | null
           crop_cycle_id: string | null
-          evidence_refs: NonNullable<Json>
+          evidence_refs: Json
           farm_id: string
           field_id: string | null
           id: string
@@ -5444,14 +2676,13 @@ export type Database = {
           updated_at: string
           valid_until: string | null
         }
-        ComputedFields: never
         Insert: {
           analysis_run_id?: string | null
           confidence_level?: string | null
           created_at?: string
           created_by_user_id?: string | null
           crop_cycle_id?: string | null
-          evidence_refs?: NonNullable<Json>
+          evidence_refs?: Json
           farm_id: string
           field_id?: string | null
           id?: string
@@ -5470,7 +2701,7 @@ export type Database = {
           created_at?: string
           created_by_user_id?: string | null
           crop_cycle_id?: string | null
-          evidence_refs?: NonNullable<Json>
+          evidence_refs?: Json
           farm_id?: string
           field_id?: string | null
           id?: string
@@ -5521,298 +2752,6 @@ export type Database = {
           },
         ]
       }
-      farm_tree_events: {
-        Row: {
-          actor_auth_user_id: string | null
-          created_at: string
-          event_details: NonNullable<Json>
-          event_source: string
-          event_type: string
-          farm_id: string
-          id: string
-          new_location: unknown
-          occurred_at: string
-          previous_location: unknown
-          tree_id: string
-        }
-        ComputedFields: never
-        Insert: {
-          actor_auth_user_id?: string | null
-          created_at?: string
-          event_details?: NonNullable<Json>
-          event_source?: string
-          event_type: string
-          farm_id: string
-          id?: string
-          new_location?: unknown
-          occurred_at?: string
-          previous_location?: unknown
-          tree_id: string
-        }
-        Update: {
-          actor_auth_user_id?: string | null
-          created_at?: string
-          event_details?: NonNullable<Json>
-          event_source?: string
-          event_type?: string
-          farm_id?: string
-          id?: string
-          new_location?: unknown
-          occurred_at?: string
-          previous_location?: unknown
-          tree_id?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "farm_tree_events_farm_id_fkey"
-            columns: ["farm_id"]
-            isOneToOne: false
-            referencedRelation: "farms"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "farm_tree_events_tree_farm_fkey"
-            columns: ["tree_id", "farm_id"]
-            isOneToOne: false
-            referencedRelation: "farm_trees"
-            referencedColumns: ["id", "farm_id"]
-          },
-        ]
-      }
-      farm_trees: {
-        Row: {
-          age_observed_at: string | null
-          age_source: string | null
-          age_years: number | null
-          created_at: string
-          created_by_auth_user_id: string | null
-          crop_cycle_id: string | null
-          death_cause: string | null
-          death_date: string | null
-          death_evidence_source: string | null
-          farm_id: string
-          field_id: string | null
-          id: string
-          is_location_confirmed: boolean
-          lifecycle_status: string
-          location: unknown
-          location_confirmed_at: string | null
-          location_source: string | null
-          metadata: NonNullable<Json>
-          notes: string | null
-          planting_date: string | null
-          position_accuracy_m: number | null
-          replaced_by_tree_id: string | null
-          tree_code: string | null
-          updated_at: string
-        }
-        ComputedFields: never
-        Insert: {
-          age_observed_at?: string | null
-          age_source?: string | null
-          age_years?: number | null
-          created_at?: string
-          created_by_auth_user_id?: string | null
-          crop_cycle_id?: string | null
-          death_cause?: string | null
-          death_date?: string | null
-          death_evidence_source?: string | null
-          farm_id: string
-          field_id?: string | null
-          id?: string
-          is_location_confirmed?: boolean
-          lifecycle_status?: string
-          location?: unknown
-          location_confirmed_at?: string | null
-          location_source?: string | null
-          metadata?: NonNullable<Json>
-          notes?: string | null
-          planting_date?: string | null
-          position_accuracy_m?: number | null
-          replaced_by_tree_id?: string | null
-          tree_code?: string | null
-          updated_at?: string
-        }
-        Update: {
-          age_observed_at?: string | null
-          age_source?: string | null
-          age_years?: number | null
-          created_at?: string
-          created_by_auth_user_id?: string | null
-          crop_cycle_id?: string | null
-          death_cause?: string | null
-          death_date?: string | null
-          death_evidence_source?: string | null
-          farm_id?: string
-          field_id?: string | null
-          id?: string
-          is_location_confirmed?: boolean
-          lifecycle_status?: string
-          location?: unknown
-          location_confirmed_at?: string | null
-          location_source?: string | null
-          metadata?: NonNullable<Json>
-          notes?: string | null
-          planting_date?: string | null
-          position_accuracy_m?: number | null
-          replaced_by_tree_id?: string | null
-          tree_code?: string | null
-          updated_at?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "farm_trees_crop_cycle_farm_fkey"
-            columns: ["crop_cycle_id", "farm_id"]
-            isOneToOne: false
-            referencedRelation: "crop_cycles"
-            referencedColumns: ["id", "farm_id"]
-          },
-          {
-            foreignKeyName: "farm_trees_farm_id_fkey"
-            columns: ["farm_id"]
-            isOneToOne: false
-            referencedRelation: "farms"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "farm_trees_field_farm_fkey"
-            columns: ["field_id", "farm_id"]
-            isOneToOne: false
-            referencedRelation: "farm_fields"
-            referencedColumns: ["id", "farm_id"]
-          },
-          {
-            foreignKeyName: "farm_trees_replacement_same_farm_fkey"
-            columns: ["replaced_by_tree_id", "farm_id"]
-            isOneToOne: false
-            referencedRelation: "farm_trees"
-            referencedColumns: ["id", "farm_id"]
-          },
-        ]
-      }
-      farm_weekly_working_hours: {
-        Row: {
-          created_at: string
-          created_by: string | null
-          end_time: string | null
-          farm_id: string
-          id: string
-          is_working_day: boolean
-          start_time: string | null
-          updated_at: string
-          week_start_date: string
-          weekday_index: number
-        }
-        ComputedFields: never
-        Insert: {
-          created_at?: string
-          created_by?: string | null
-          end_time?: string | null
-          farm_id: string
-          id?: string
-          is_working_day?: boolean
-          start_time?: string | null
-          updated_at?: string
-          week_start_date: string
-          weekday_index: number
-        }
-        Update: {
-          created_at?: string
-          created_by?: string | null
-          end_time?: string | null
-          farm_id?: string
-          id?: string
-          is_working_day?: boolean
-          start_time?: string | null
-          updated_at?: string
-          week_start_date?: string
-          weekday_index?: number
-        }
-        Relationships: [
-          {
-            foreignKeyName: "farm_weekly_working_hours_created_by_fkey"
-            columns: ["created_by"]
-            isOneToOne: false
-            referencedRelation: "users"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "farm_weekly_working_hours_farm_id_fkey"
-            columns: ["farm_id"]
-            isOneToOne: false
-            referencedRelation: "farms"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      farmer_authority_consents: {
-        Row: {
-          consent_scopes: string[]
-          consent_version: string
-          created_at: string
-          expires_at: string | null
-          granted_at: string
-          granted_by_user_id: string
-          id: string
-          organization_id: string
-          purpose_code: string
-          revoked_at: string | null
-          status: string
-          user_id: string
-        }
-        ComputedFields: never
-        Insert: {
-          consent_scopes: string[]
-          consent_version: string
-          created_at?: string
-          expires_at?: string | null
-          granted_at?: string
-          granted_by_user_id: string
-          id?: string
-          organization_id: string
-          purpose_code: string
-          revoked_at?: string | null
-          status?: string
-          user_id: string
-        }
-        Update: {
-          consent_scopes?: string[]
-          consent_version?: string
-          created_at?: string
-          expires_at?: string | null
-          granted_at?: string
-          granted_by_user_id?: string
-          id?: string
-          organization_id?: string
-          purpose_code?: string
-          revoked_at?: string | null
-          status?: string
-          user_id?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "farmer_authority_consents_granted_by_user_id_fkey"
-            columns: ["granted_by_user_id"]
-            isOneToOne: false
-            referencedRelation: "users"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "farmer_authority_consents_organization_id_fkey"
-            columns: ["organization_id"]
-            isOneToOne: false
-            referencedRelation: "organizations"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "farmer_authority_consents_user_id_fkey"
-            columns: ["user_id"]
-            isOneToOne: false
-            referencedRelation: "users"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
       farmer_credentials: {
         Row: {
           created_at: string
@@ -5831,7 +2770,6 @@ export type Database = {
           updated_at: string
           verification_status: string
         }
-        ComputedFields: never
         Insert: {
           created_at?: string
           credential_ref?: string | null
@@ -5890,45 +2828,6 @@ export type Database = {
           },
         ]
       }
-      farmer_public_identifiers: {
-        Row: {
-          created_at: string
-          id: string
-          issued_at: string
-          public_code: string
-          retired_at: string | null
-          status: string
-          user_id: string
-        }
-        ComputedFields: never
-        Insert: {
-          created_at?: string
-          id?: string
-          issued_at?: string
-          public_code: string
-          retired_at?: string | null
-          status?: string
-          user_id: string
-        }
-        Update: {
-          created_at?: string
-          id?: string
-          issued_at?: string
-          public_code?: string
-          retired_at?: string | null
-          status?: string
-          user_id?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "farmer_public_identifiers_user_id_fkey"
-            columns: ["user_id"]
-            isOneToOne: false
-            referencedRelation: "users"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
       farmer_recognition_awards: {
         Row: {
           award_code: string
@@ -5947,7 +2846,6 @@ export type Database = {
           status: string
           title: string
         }
-        ComputedFields: never
         Insert: {
           award_code: string
           award_level: string
@@ -6015,107 +2913,59 @@ export type Database = {
       }
       farms: {
         Row: {
-          admin_region_id: string | null
           area_unit: string
           country_id: string | null
           created_at: string
-          drainage_description: string | null
-          export_interest: boolean | null
-          farm_district: string | null
           farm_name: string
           farm_province: string | null
-          home_region_id: string | null
+          farm_district: string | null
           id: string
-          irrigation_equipment: NonNullable<Json>
-          irrigation_method: string | null
-          irrigation_notes: string | null
-          irrigation_systems: NonNullable<Json>
           organization_id: string | null
           owner_user_id: string
-          production_notes: string | null
-          registration_profile: NonNullable<Json>
-          soil_description: string | null
           status: string
           total_area: number | null
           updated_at: string
-          water_source_description: string | null
-          water_structures: NonNullable<Json>
+          water_structures: Json
+          irrigation_systems: Json
         }
-        ComputedFields: never
         Insert: {
-          admin_region_id?: string | null
           area_unit?: string
           country_id?: string | null
           created_at?: string
-          drainage_description?: string | null
-          export_interest?: boolean | null
-          farm_district?: string | null
           farm_name: string
           farm_province?: string | null
-          home_region_id?: string | null
+          farm_district?: string | null
           id?: string
-          irrigation_equipment?: NonNullable<Json>
-          irrigation_method?: string | null
-          irrigation_notes?: string | null
-          irrigation_systems?: NonNullable<Json>
           organization_id?: string | null
           owner_user_id: string
-          production_notes?: string | null
-          registration_profile?: NonNullable<Json>
-          soil_description?: string | null
           status?: string
           total_area?: number | null
           updated_at?: string
-          water_source_description?: string | null
-          water_structures?: NonNullable<Json>
+          water_structures?: Json
+          irrigation_systems?: Json
         }
         Update: {
-          admin_region_id?: string | null
           area_unit?: string
           country_id?: string | null
           created_at?: string
-          drainage_description?: string | null
-          export_interest?: boolean | null
-          farm_district?: string | null
           farm_name?: string
           farm_province?: string | null
-          home_region_id?: string | null
+          farm_district?: string | null
           id?: string
-          irrigation_equipment?: NonNullable<Json>
-          irrigation_method?: string | null
-          irrigation_notes?: string | null
-          irrigation_systems?: NonNullable<Json>
           organization_id?: string | null
           owner_user_id?: string
-          production_notes?: string | null
-          registration_profile?: NonNullable<Json>
-          soil_description?: string | null
           status?: string
           total_area?: number | null
           updated_at?: string
-          water_source_description?: string | null
-          water_structures?: NonNullable<Json>
+          water_structures?: Json
+          irrigation_systems?: Json
         }
         Relationships: [
-          {
-            foreignKeyName: "farms_admin_region_id_fkey"
-            columns: ["admin_region_id"]
-            isOneToOne: false
-            referencedRelation: "agricultural_admin_regions"
-            referencedColumns: ["id"]
-          },
           {
             foreignKeyName: "farms_country_id_fkey"
             columns: ["country_id"]
             isOneToOne: false
             referencedRelation: "countries"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "farms_home_region_id_fkey"
-            columns: ["home_region_id"]
-            isOneToOne: false
-            referencedRelation: "deployment_regions"
             referencedColumns: ["id"]
           },
           {
@@ -6134,209 +2984,6 @@ export type Database = {
           },
         ]
       }
-      institutional_access_audit_events: {
-        Row: {
-          access_decision: string
-          action_code: string
-          actor_user_id: string
-          country_id: string | null
-          created_at: string
-          id: string
-          metadata: NonNullable<Json>
-          organization_id: string
-          purpose_code: string
-          request_id: string
-          resource_farm_id: string | null
-          resource_type: string
-          resource_user_id: string | null
-        }
-        ComputedFields: never
-        Insert: {
-          access_decision: string
-          action_code: string
-          actor_user_id: string
-          country_id?: string | null
-          created_at?: string
-          id?: string
-          metadata?: NonNullable<Json>
-          organization_id: string
-          purpose_code: string
-          request_id?: string
-          resource_farm_id?: string | null
-          resource_type: string
-          resource_user_id?: string | null
-        }
-        Update: {
-          access_decision?: string
-          action_code?: string
-          actor_user_id?: string
-          country_id?: string | null
-          created_at?: string
-          id?: string
-          metadata?: NonNullable<Json>
-          organization_id?: string
-          purpose_code?: string
-          request_id?: string
-          resource_farm_id?: string | null
-          resource_type?: string
-          resource_user_id?: string | null
-        }
-        Relationships: [
-          {
-            foreignKeyName: "institutional_access_audit_events_actor_user_id_fkey"
-            columns: ["actor_user_id"]
-            isOneToOne: false
-            referencedRelation: "users"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "institutional_access_audit_events_country_id_fkey"
-            columns: ["country_id"]
-            isOneToOne: false
-            referencedRelation: "countries"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "institutional_access_audit_events_organization_id_fkey"
-            columns: ["organization_id"]
-            isOneToOne: false
-            referencedRelation: "organizations"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "institutional_access_audit_events_resource_farm_id_fkey"
-            columns: ["resource_farm_id"]
-            isOneToOne: false
-            referencedRelation: "farms"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "institutional_access_audit_events_resource_user_id_fkey"
-            columns: ["resource_user_id"]
-            isOneToOne: false
-            referencedRelation: "users"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      institutional_message_threads: {
-        Row: {
-          created_at: string
-          created_by_user_id: string
-          id: string
-          organization_display_name: string | null
-          organization_id: string
-          recipient_code: string
-          recipient_country_id: string | null
-          recipient_kind: string
-          recipient_user_id: string
-          status: string
-          subject: string
-          updated_at: string
-        }
-        ComputedFields: never
-        Insert: {
-          created_at?: string
-          created_by_user_id: string
-          id?: string
-          organization_display_name?: string | null
-          organization_id: string
-          recipient_code: string
-          recipient_country_id?: string | null
-          recipient_kind: string
-          recipient_user_id: string
-          status?: string
-          subject: string
-          updated_at?: string
-        }
-        Update: {
-          created_at?: string
-          created_by_user_id?: string
-          id?: string
-          organization_display_name?: string | null
-          organization_id?: string
-          recipient_code?: string
-          recipient_country_id?: string | null
-          recipient_kind?: string
-          recipient_user_id?: string
-          status?: string
-          subject?: string
-          updated_at?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "institutional_message_threads_created_by_user_id_fkey"
-            columns: ["created_by_user_id"]
-            isOneToOne: false
-            referencedRelation: "users"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "institutional_message_threads_organization_id_fkey"
-            columns: ["organization_id"]
-            isOneToOne: false
-            referencedRelation: "organizations"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "institutional_message_threads_recipient_country_id_fkey"
-            columns: ["recipient_country_id"]
-            isOneToOne: false
-            referencedRelation: "countries"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "institutional_message_threads_recipient_user_id_fkey"
-            columns: ["recipient_user_id"]
-            isOneToOne: false
-            referencedRelation: "users"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      institutional_messages: {
-        Row: {
-          created_at: string
-          id: string
-          message_text: string
-          read_at: string | null
-          sender_user_id: string
-          thread_id: string
-        }
-        ComputedFields: never
-        Insert: {
-          created_at?: string
-          id?: string
-          message_text: string
-          read_at?: string | null
-          sender_user_id: string
-          thread_id: string
-        }
-        Update: {
-          created_at?: string
-          id?: string
-          message_text?: string
-          read_at?: string | null
-          sender_user_id?: string
-          thread_id?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "institutional_messages_sender_user_id_fkey"
-            columns: ["sender_user_id"]
-            isOneToOne: false
-            referencedRelation: "users"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "institutional_messages_thread_id_fkey"
-            columns: ["thread_id"]
-            isOneToOne: false
-            referencedRelation: "institutional_message_threads"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
       institutional_request_events: {
         Row: {
           actor_organization_id: string | null
@@ -6346,12 +2993,11 @@ export type Database = {
           id: string
           is_visible_to_farmer: boolean
           message: string | null
-          metadata: NonNullable<Json>
+          metadata: Json
           occurred_at: string
           request_id: string
           to_status: string | null
         }
-        ComputedFields: never
         Insert: {
           actor_organization_id?: string | null
           actor_user_id?: string | null
@@ -6360,7 +3006,7 @@ export type Database = {
           id?: string
           is_visible_to_farmer?: boolean
           message?: string | null
-          metadata?: NonNullable<Json>
+          metadata?: Json
           occurred_at?: string
           request_id: string
           to_status?: string | null
@@ -6373,7 +3019,7 @@ export type Database = {
           id?: string
           is_visible_to_farmer?: boolean
           message?: string | null
-          metadata?: NonNullable<Json>
+          metadata?: Json
           occurred_at?: string
           request_id?: string
           to_status?: string | null
@@ -6405,8 +3051,8 @@ export type Database = {
       institutional_service_requests: {
         Row: {
           acknowledged_at: string | null
-          attachments: NonNullable<Json>
-          consent_scope: NonNullable<Json>
+          attachments: Json
+          consent_scope: Json
           external_tracking_reference: string | null
           farm_id: string | null
           farmer_consent_at: string
@@ -6419,7 +3065,7 @@ export type Database = {
           organization_response: string | null
           organization_service_id: string
           rejection_reason: string | null
-          request_data: NonNullable<Json>
+          request_data: Json
           request_number: number
           request_title: string
           resolved_at: string | null
@@ -6428,11 +3074,10 @@ export type Database = {
           submitted_at: string
           updated_at: string
         }
-        ComputedFields: never
         Insert: {
           acknowledged_at?: string | null
-          attachments?: NonNullable<Json>
-          consent_scope?: NonNullable<Json>
+          attachments?: Json
+          consent_scope?: Json
           external_tracking_reference?: string | null
           farm_id?: string | null
           farmer_consent_at: string
@@ -6445,7 +3090,7 @@ export type Database = {
           organization_response?: string | null
           organization_service_id: string
           rejection_reason?: string | null
-          request_data?: NonNullable<Json>
+          request_data?: Json
           request_number?: never
           request_title: string
           resolved_at?: string | null
@@ -6456,8 +3101,8 @@ export type Database = {
         }
         Update: {
           acknowledged_at?: string | null
-          attachments?: NonNullable<Json>
-          consent_scope?: NonNullable<Json>
+          attachments?: Json
+          consent_scope?: Json
           external_tracking_reference?: string | null
           farm_id?: string | null
           farmer_consent_at?: string
@@ -6470,7 +3115,7 @@ export type Database = {
           organization_response?: string | null
           organization_service_id?: string
           rejection_reason?: string | null
-          request_data?: NonNullable<Json>
+          request_data?: Json
           request_number?: never
           request_title?: string
           resolved_at?: string | null
@@ -6513,7 +3158,7 @@ export type Database = {
       integration_connections: {
         Row: {
           auth_method: string | null
-          configuration: NonNullable<Json>
+          configuration: Json
           created_at: string
           credentials_secret_ref: string | null
           environment: string
@@ -6524,10 +3169,9 @@ export type Database = {
           status: string
           updated_at: string
         }
-        ComputedFields: never
         Insert: {
           auth_method?: string | null
-          configuration?: NonNullable<Json>
+          configuration?: Json
           created_at?: string
           credentials_secret_ref?: string | null
           environment?: string
@@ -6540,7 +3184,7 @@ export type Database = {
         }
         Update: {
           auth_method?: string | null
-          configuration?: NonNullable<Json>
+          configuration?: Json
           created_at?: string
           credentials_secret_ref?: string | null
           environment?: string
@@ -6573,7 +3217,6 @@ export type Database = {
           id: string
           is_active: boolean
         }
-        ComputedFields: never
         Insert: {
           connection_id: string
           created_at?: string
@@ -6609,7 +3252,7 @@ export type Database = {
       integration_logs: {
         Row: {
           connection_id: string
-          details: NonNullable<Json>
+          details: Json
           event_type: string
           id: string
           message: string | null
@@ -6617,10 +3260,9 @@ export type Database = {
           severity: string
           sync_job_id: string | null
         }
-        ComputedFields: never
         Insert: {
           connection_id: string
-          details?: NonNullable<Json>
+          details?: Json
           event_type: string
           id?: string
           message?: string | null
@@ -6630,7 +3272,7 @@ export type Database = {
         }
         Update: {
           connection_id?: string
-          details?: NonNullable<Json>
+          details?: Json
           event_type?: string
           id?: string
           message?: string | null
@@ -6670,7 +3312,6 @@ export type Database = {
           status: string
           sync_direction: string
         }
-        ComputedFields: never
         Insert: {
           connection_id: string
           created_at?: string
@@ -6732,7 +3373,6 @@ export type Database = {
           water_source: string | null
           water_volume_m3: number | null
         }
-        ComputedFields: never
         Insert: {
           created_at?: string
           crop_cycle_id?: string | null
@@ -6794,161 +3434,6 @@ export type Database = {
           },
         ]
       }
-      irrigation_network_edge_events: {
-        Row: {
-          actor_auth_user_id: string | null
-          created_at: string
-          edge_id: string
-          event_details: NonNullable<Json>
-          event_source: string
-          event_type: string
-          farm_id: string
-          id: string
-          new_state: Json | null
-          occurred_at: string
-          previous_state: Json | null
-        }
-        ComputedFields: never
-        Insert: {
-          actor_auth_user_id?: string | null
-          created_at?: string
-          edge_id: string
-          event_details?: NonNullable<Json>
-          event_source?: string
-          event_type: string
-          farm_id: string
-          id?: string
-          new_state?: Json | null
-          occurred_at?: string
-          previous_state?: Json | null
-        }
-        Update: {
-          actor_auth_user_id?: string | null
-          created_at?: string
-          edge_id?: string
-          event_details?: NonNullable<Json>
-          event_source?: string
-          event_type?: string
-          farm_id?: string
-          id?: string
-          new_state?: Json | null
-          occurred_at?: string
-          previous_state?: Json | null
-        }
-        Relationships: [
-          {
-            foreignKeyName: "irrigation_network_edge_events_edge_farm_fkey"
-            columns: ["edge_id", "farm_id"]
-            isOneToOne: false
-            referencedRelation: "irrigation_network_edges"
-            referencedColumns: ["id", "farm_id"]
-          },
-          {
-            foreignKeyName: "irrigation_network_edge_events_farm_id_fkey"
-            columns: ["farm_id"]
-            isOneToOne: false
-            referencedRelation: "farms"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      irrigation_network_edges: {
-        Row: {
-          connection_confirmed_at: string | null
-          connection_source: string
-          created_at: string
-          created_by_auth_user_id: string | null
-          farm_id: string
-          flow_direction: string
-          from_asset_id: string | null
-          id: string
-          irrigation_zone_feature_id: string | null
-          is_connection_confirmed: boolean
-          line_feature_id: string
-          metadata: NonNullable<Json>
-          network_role: string
-          notes: string | null
-          status: string
-          to_asset_id: string | null
-          updated_at: string
-        }
-        ComputedFields: never
-        Insert: {
-          connection_confirmed_at?: string | null
-          connection_source?: string
-          created_at?: string
-          created_by_auth_user_id?: string | null
-          farm_id: string
-          flow_direction?: string
-          from_asset_id?: string | null
-          id?: string
-          irrigation_zone_feature_id?: string | null
-          is_connection_confirmed?: boolean
-          line_feature_id: string
-          metadata?: NonNullable<Json>
-          network_role?: string
-          notes?: string | null
-          status?: string
-          to_asset_id?: string | null
-          updated_at?: string
-        }
-        Update: {
-          connection_confirmed_at?: string | null
-          connection_source?: string
-          created_at?: string
-          created_by_auth_user_id?: string | null
-          farm_id?: string
-          flow_direction?: string
-          from_asset_id?: string | null
-          id?: string
-          irrigation_zone_feature_id?: string | null
-          is_connection_confirmed?: boolean
-          line_feature_id?: string
-          metadata?: NonNullable<Json>
-          network_role?: string
-          notes?: string | null
-          status?: string
-          to_asset_id?: string | null
-          updated_at?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "irrigation_network_edges_farm_id_fkey"
-            columns: ["farm_id"]
-            isOneToOne: false
-            referencedRelation: "farms"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "irrigation_network_edges_from_asset_farm_fkey"
-            columns: ["from_asset_id", "farm_id"]
-            isOneToOne: false
-            referencedRelation: "farm_assets"
-            referencedColumns: ["id", "farm_id"]
-          },
-          {
-            foreignKeyName: "irrigation_network_edges_line_farm_fkey"
-            columns: ["line_feature_id", "farm_id"]
-            isOneToOne: false
-            referencedRelation: "farm_map_features"
-            referencedColumns: ["id", "farm_id"]
-          },
-          {
-            foreignKeyName: "irrigation_network_edges_to_asset_farm_fkey"
-            columns: ["to_asset_id", "farm_id"]
-            isOneToOne: false
-            referencedRelation: "farm_assets"
-            referencedColumns: ["id", "farm_id"]
-          },
-          {
-            foreignKeyName: "irrigation_network_edges_zone_farm_fkey"
-            columns: ["irrigation_zone_feature_id", "farm_id"]
-            isOneToOne: false
-            referencedRelation: "farm_map_features"
-            referencedColumns: ["id", "farm_id"]
-          },
-        ]
-      }
       job_applications: {
         Row: {
           applicant_user_id: string
@@ -6960,7 +3445,6 @@ export type Database = {
           status: string
           updated_at: string
         }
-        ComputedFields: never
         Insert: {
           applicant_user_id: string
           cover_message?: string | null
@@ -7025,7 +3509,6 @@ export type Database = {
           updated_at: string
           worker_count: number
         }
-        ComputedFields: never
         Insert: {
           category: string
           city?: string | null
@@ -7125,7 +3608,6 @@ export type Database = {
           user_id: string
           worker_type: string
         }
-        ComputedFields: never
         Insert: {
           availability?: string
           bio?: string | null
@@ -7198,7 +3680,6 @@ export type Database = {
           revoked_at: string | null
           user_id: string
         }
-        ComputedFields: never
         Insert: {
           consent_status: string
           consent_version: string
@@ -7236,91 +3717,6 @@ export type Database = {
           },
         ]
       }
-      marketplace_buyer_requirements: {
-        Row: {
-          buyer_label: string
-          buyer_type: string
-          buyer_user_id: string
-          certifications: string[]
-          city: string | null
-          country: string | null
-          created_at: string
-          crop_name: string
-          id: string
-          logistics_requirements: string | null
-          needed_by: string | null
-          organization_id: string
-          packaging_requirements: string | null
-          quality_requirements: string | null
-          region: string | null
-          status: string
-          target_quantity: number | null
-          unit_label: string
-          updated_at: string
-          variety_label: string | null
-        }
-        ComputedFields: never
-        Insert: {
-          buyer_label: string
-          buyer_type?: string
-          buyer_user_id: string
-          certifications?: string[]
-          city?: string | null
-          country?: string | null
-          created_at?: string
-          crop_name: string
-          id?: string
-          logistics_requirements?: string | null
-          needed_by?: string | null
-          organization_id: string
-          packaging_requirements?: string | null
-          quality_requirements?: string | null
-          region?: string | null
-          status?: string
-          target_quantity?: number | null
-          unit_label?: string
-          updated_at?: string
-          variety_label?: string | null
-        }
-        Update: {
-          buyer_label?: string
-          buyer_type?: string
-          buyer_user_id?: string
-          certifications?: string[]
-          city?: string | null
-          country?: string | null
-          created_at?: string
-          crop_name?: string
-          id?: string
-          logistics_requirements?: string | null
-          needed_by?: string | null
-          organization_id?: string
-          packaging_requirements?: string | null
-          quality_requirements?: string | null
-          region?: string | null
-          status?: string
-          target_quantity?: number | null
-          unit_label?: string
-          updated_at?: string
-          variety_label?: string | null
-        }
-        Relationships: [
-          {
-            foreignKeyName: "marketplace_buyer_requirements_buyer_user_id_fkey"
-            columns: ["buyer_user_id"]
-            isOneToOne: false
-            referencedRelation: "users"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "marketplace_buyer_requirements_organization_id_fkey"
-            columns: ["organization_id"]
-            isOneToOne: false
-            referencedRelation: "organizations"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
       marketplace_cart_items: {
         Row: {
           buyer_user_id: string
@@ -7330,7 +3726,6 @@ export type Database = {
           quantity: number
           updated_at: string
         }
-        ComputedFields: never
         Insert: {
           buyer_user_id: string
           created_at?: string
@@ -7375,7 +3770,6 @@ export type Database = {
           name_fa: string
           sort_order: number
         }
-        ComputedFields: never
         Insert: {
           code: string
           created_at?: string
@@ -7398,170 +3792,6 @@ export type Database = {
         }
         Relationships: []
       }
-      marketplace_conversations: {
-        Row: {
-          buyer_requirement_id: string | null
-          buyer_user_id: string
-          created_at: string
-          id: string
-          produce_offer_id: string | null
-          quote_request_id: string | null
-          seller_id: string
-          updated_at: string
-        }
-        ComputedFields: never
-        Insert: {
-          buyer_requirement_id?: string | null
-          buyer_user_id: string
-          created_at?: string
-          id?: string
-          produce_offer_id?: string | null
-          quote_request_id?: string | null
-          seller_id: string
-          updated_at?: string
-        }
-        Update: {
-          buyer_requirement_id?: string | null
-          buyer_user_id?: string
-          created_at?: string
-          id?: string
-          produce_offer_id?: string | null
-          quote_request_id?: string | null
-          seller_id?: string
-          updated_at?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "marketplace_conversations_buyer_requirement_id_fkey"
-            columns: ["buyer_requirement_id"]
-            isOneToOne: false
-            referencedRelation: "marketplace_buyer_requirements"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "marketplace_conversations_buyer_requirement_id_fkey"
-            columns: ["buyer_requirement_id"]
-            isOneToOne: false
-            referencedRelation: "marketplace_buyer_requirements_public"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "marketplace_conversations_buyer_user_id_fkey"
-            columns: ["buyer_user_id"]
-            isOneToOne: false
-            referencedRelation: "users"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "marketplace_conversations_produce_offer_id_fkey"
-            columns: ["produce_offer_id"]
-            isOneToOne: false
-            referencedRelation: "marketplace_produce_offers"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "marketplace_conversations_produce_offer_id_fkey"
-            columns: ["produce_offer_id"]
-            isOneToOne: false
-            referencedRelation: "marketplace_produce_offers_public"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "marketplace_conversations_quote_request_id_fkey"
-            columns: ["quote_request_id"]
-            isOneToOne: true
-            referencedRelation: "marketplace_quote_requests"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "marketplace_conversations_seller_id_fkey"
-            columns: ["seller_id"]
-            isOneToOne: false
-            referencedRelation: "marketplace_sellers"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      marketplace_external_outreach: {
-        Row: {
-          approved_at: string | null
-          channel: string
-          created_at: string
-          destination: string
-          farmer_consent_at: string | null
-          id: string
-          manually_sent_at: string | null
-          message_draft: string
-          offer_id: string
-          recipient_name: string
-          reply_received_at: string | null
-          reply_text: string | null
-          seller_id: string
-          status: string
-          subject: string
-          updated_at: string
-        }
-        ComputedFields: never
-        Insert: {
-          approved_at?: string | null
-          channel: string
-          created_at?: string
-          destination: string
-          farmer_consent_at?: string | null
-          id?: string
-          manually_sent_at?: string | null
-          message_draft: string
-          offer_id: string
-          recipient_name: string
-          reply_received_at?: string | null
-          reply_text?: string | null
-          seller_id: string
-          status?: string
-          subject: string
-          updated_at?: string
-        }
-        Update: {
-          approved_at?: string | null
-          channel?: string
-          created_at?: string
-          destination?: string
-          farmer_consent_at?: string | null
-          id?: string
-          manually_sent_at?: string | null
-          message_draft?: string
-          offer_id?: string
-          recipient_name?: string
-          reply_received_at?: string | null
-          reply_text?: string | null
-          seller_id?: string
-          status?: string
-          subject?: string
-          updated_at?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "marketplace_external_outreach_offer_id_fkey"
-            columns: ["offer_id"]
-            isOneToOne: false
-            referencedRelation: "marketplace_produce_offers"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "marketplace_external_outreach_offer_id_fkey"
-            columns: ["offer_id"]
-            isOneToOne: false
-            referencedRelation: "marketplace_produce_offers_public"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "marketplace_external_outreach_seller_id_fkey"
-            columns: ["seller_id"]
-            isOneToOne: false
-            referencedRelation: "marketplace_sellers"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
       marketplace_invoices: {
         Row: {
           created_at: string
@@ -7576,7 +3806,6 @@ export type Database = {
           tax_status: string
           total_amount: number
         }
-        ComputedFields: never
         Insert: {
           created_at?: string
           currency: string
@@ -7613,184 +3842,6 @@ export type Database = {
           },
         ]
       }
-      marketplace_manus_offer_briefs: {
-        Row: {
-          approved_at: string
-          created_at: string
-          id: string
-          offer_id: string
-          revoked_at: string | null
-          seller_id: string
-          snapshot: NonNullable<Json>
-          status: string
-        }
-        ComputedFields: never
-        Insert: {
-          approved_at?: string
-          created_at?: string
-          id?: string
-          offer_id: string
-          revoked_at?: string | null
-          seller_id: string
-          snapshot: NonNullable<Json>
-          status?: string
-        }
-        Update: {
-          approved_at?: string
-          created_at?: string
-          id?: string
-          offer_id?: string
-          revoked_at?: string | null
-          seller_id?: string
-          snapshot?: NonNullable<Json>
-          status?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "marketplace_manus_offer_briefs_offer_id_fkey"
-            columns: ["offer_id"]
-            isOneToOne: false
-            referencedRelation: "marketplace_produce_offers"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "marketplace_manus_offer_briefs_offer_id_fkey"
-            columns: ["offer_id"]
-            isOneToOne: false
-            referencedRelation: "marketplace_produce_offers_public"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "marketplace_manus_offer_briefs_seller_id_fkey"
-            columns: ["seller_id"]
-            isOneToOne: false
-            referencedRelation: "marketplace_sellers"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      marketplace_messages: {
-        Row: {
-          conversation_id: string
-          created_at: string
-          id: string
-          message_text: string
-          read_at: string | null
-          sender_user_id: string
-        }
-        ComputedFields: never
-        Insert: {
-          conversation_id: string
-          created_at?: string
-          id?: string
-          message_text: string
-          read_at?: string | null
-          sender_user_id: string
-        }
-        Update: {
-          conversation_id?: string
-          created_at?: string
-          id?: string
-          message_text?: string
-          read_at?: string | null
-          sender_user_id?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "marketplace_messages_conversation_id_fkey"
-            columns: ["conversation_id"]
-            isOneToOne: false
-            referencedRelation: "marketplace_conversations"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "marketplace_messages_sender_user_id_fkey"
-            columns: ["sender_user_id"]
-            isOneToOne: false
-            referencedRelation: "users"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      marketplace_offer_media: {
-        Row: {
-          consented_at: string
-          consented_by: string
-          created_at: string
-          farm_document_id: string
-          id: string
-          offer_id: string
-          published_at: string | null
-          revoked_at: string | null
-          seller_id: string
-          status: string
-          storage_path: string
-        }
-        ComputedFields: never
-        Insert: {
-          consented_at?: string
-          consented_by: string
-          created_at?: string
-          farm_document_id: string
-          id?: string
-          offer_id: string
-          published_at?: string | null
-          revoked_at?: string | null
-          seller_id: string
-          status?: string
-          storage_path: string
-        }
-        Update: {
-          consented_at?: string
-          consented_by?: string
-          created_at?: string
-          farm_document_id?: string
-          id?: string
-          offer_id?: string
-          published_at?: string | null
-          revoked_at?: string | null
-          seller_id?: string
-          status?: string
-          storage_path?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "marketplace_offer_media_consented_by_fkey"
-            columns: ["consented_by"]
-            isOneToOne: false
-            referencedRelation: "users"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "marketplace_offer_media_farm_document_id_fkey"
-            columns: ["farm_document_id"]
-            isOneToOne: false
-            referencedRelation: "farm_documents"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "marketplace_offer_media_offer_id_fkey"
-            columns: ["offer_id"]
-            isOneToOne: false
-            referencedRelation: "marketplace_produce_offers"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "marketplace_offer_media_offer_id_fkey"
-            columns: ["offer_id"]
-            isOneToOne: false
-            referencedRelation: "marketplace_produce_offers_public"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "marketplace_offer_media_seller_id_fkey"
-            columns: ["seller_id"]
-            isOneToOne: false
-            referencedRelation: "marketplace_sellers"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
       marketplace_order_items: {
         Row: {
           created_at: string
@@ -7799,13 +3850,12 @@ export type Database = {
           order_id: string
           product_id: string | null
           product_name_snapshot: string
-          product_snapshot: NonNullable<Json>
+          product_snapshot: Json
           quantity: number
           sku_snapshot: string | null
           unit_label: string
           unit_price: number
         }
-        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -7813,7 +3863,7 @@ export type Database = {
           order_id: string
           product_id?: string | null
           product_name_snapshot: string
-          product_snapshot?: NonNullable<Json>
+          product_snapshot?: Json
           quantity: number
           sku_snapshot?: string | null
           unit_label: string
@@ -7826,7 +3876,7 @@ export type Database = {
           order_id?: string
           product_id?: string | null
           product_name_snapshot?: string
-          product_snapshot?: NonNullable<Json>
+          product_snapshot?: Json
           quantity?: number
           sku_snapshot?: string | null
           unit_label?: string
@@ -7863,14 +3913,13 @@ export type Database = {
           reservation_expires_at: string
           seller_id: string
           seller_note: string | null
-          shipping_address: NonNullable<Json>
+          shipping_address: Json
           shipping_amount: number
           status: string
           subtotal: number
           total_amount: number
           updated_at: string
         }
-        ComputedFields: never
         Insert: {
           buyer_note?: string | null
           buyer_user_id: string
@@ -7884,7 +3933,7 @@ export type Database = {
           reservation_expires_at?: string
           seller_id: string
           seller_note?: string | null
-          shipping_address?: NonNullable<Json>
+          shipping_address?: Json
           shipping_amount?: number
           status?: string
           subtotal: number
@@ -7904,7 +3953,7 @@ export type Database = {
           reservation_expires_at?: string
           seller_id?: string
           seller_note?: string | null
-          shipping_address?: NonNullable<Json>
+          shipping_address?: Json
           shipping_amount?: number
           status?: string
           subtotal?: number
@@ -7938,10 +3987,9 @@ export type Database = {
           order_id: string
           provider: string
           provider_event_id: string
-          raw_reference: NonNullable<Json>
+          raw_reference: Json
           verified_at: string
         }
-        ComputedFields: never
         Insert: {
           amount: number
           created_at?: string
@@ -7951,7 +3999,7 @@ export type Database = {
           order_id: string
           provider: string
           provider_event_id: string
-          raw_reference?: NonNullable<Json>
+          raw_reference?: Json
           verified_at: string
         }
         Update: {
@@ -7963,7 +4011,7 @@ export type Database = {
           order_id?: string
           provider?: string
           provider_event_id?: string
-          raw_reference?: NonNullable<Json>
+          raw_reference?: Json
           verified_at?: string
         }
         Relationships: [
@@ -7997,7 +4045,6 @@ export type Database = {
           unit_label: string
           updated_at: string
         }
-        ComputedFields: never
         Insert: {
           created_at?: string
           currency?: string
@@ -8055,121 +4102,6 @@ export type Database = {
           },
         ]
       }
-      marketplace_produce_offers: {
-        Row: {
-          availability_state: string
-          buyer_disclosure_level: string
-          created_at: string
-          crop_cycle_id: string
-          expected_quantity: number | null
-          expected_ready_date: string | null
-          external_outreach_allowed: boolean
-          farm_id: string
-          farmer_approved_at: string | null
-          farmer_approved_by: string | null
-          id: string
-          offer_status: string
-          packaging_capabilities: string[]
-          product_id: string
-          public_farm_name: string | null
-          public_producer_name: string | null
-          quality_claims: string | null
-          quality_evidence_status: string
-          quantity_confidence: string
-          quantity_source: string
-          seller_id: string
-          unit_label: string
-          updated_at: string
-        }
-        ComputedFields: never
-        Insert: {
-          availability_state?: string
-          buyer_disclosure_level?: string
-          created_at?: string
-          crop_cycle_id: string
-          expected_quantity?: number | null
-          expected_ready_date?: string | null
-          external_outreach_allowed?: boolean
-          farm_id: string
-          farmer_approved_at?: string | null
-          farmer_approved_by?: string | null
-          id?: string
-          offer_status?: string
-          packaging_capabilities?: string[]
-          product_id: string
-          public_farm_name?: string | null
-          public_producer_name?: string | null
-          quality_claims?: string | null
-          quality_evidence_status?: string
-          quantity_confidence?: string
-          quantity_source?: string
-          seller_id: string
-          unit_label?: string
-          updated_at?: string
-        }
-        Update: {
-          availability_state?: string
-          buyer_disclosure_level?: string
-          created_at?: string
-          crop_cycle_id?: string
-          expected_quantity?: number | null
-          expected_ready_date?: string | null
-          external_outreach_allowed?: boolean
-          farm_id?: string
-          farmer_approved_at?: string | null
-          farmer_approved_by?: string | null
-          id?: string
-          offer_status?: string
-          packaging_capabilities?: string[]
-          product_id?: string
-          public_farm_name?: string | null
-          public_producer_name?: string | null
-          quality_claims?: string | null
-          quality_evidence_status?: string
-          quantity_confidence?: string
-          quantity_source?: string
-          seller_id?: string
-          unit_label?: string
-          updated_at?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "marketplace_produce_offers_crop_cycle_id_fkey"
-            columns: ["crop_cycle_id"]
-            isOneToOne: false
-            referencedRelation: "crop_cycles"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "marketplace_produce_offers_farm_id_fkey"
-            columns: ["farm_id"]
-            isOneToOne: false
-            referencedRelation: "farms"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "marketplace_produce_offers_farmer_approved_by_fkey"
-            columns: ["farmer_approved_by"]
-            isOneToOne: false
-            referencedRelation: "users"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "marketplace_produce_offers_product_id_fkey"
-            columns: ["product_id"]
-            isOneToOne: true
-            referencedRelation: "marketplace_products"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "marketplace_produce_offers_seller_id_fkey"
-            columns: ["seller_id"]
-            isOneToOne: false
-            referencedRelation: "marketplace_sellers"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
       marketplace_product_external_links: {
         Row: {
           created_at: string
@@ -8182,7 +4114,6 @@ export type Database = {
           updated_at: string
           url: string
         }
-        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -8240,7 +4171,6 @@ export type Database = {
           updated_at: string
           urgency: string
         }
-        ComputedFields: never
         Insert: {
           created_at?: string
           description?: string | null
@@ -8308,8 +4238,7 @@ export type Database = {
           description: string | null
           harvest_at: string | null
           id: string
-          image_urls: NonNullable<Json>
-          is_sarina_premium: boolean
+          image_urls: Json
           license_reference: string | null
           market_section: string
           minimum_order_qty: number
@@ -8321,19 +4250,18 @@ export type Database = {
           published_at: string | null
           quality_grade: string | null
           regulated: boolean
-          regulatory_metadata: NonNullable<Json>
+          regulatory_metadata: Json
           regulatory_reviewed_at: string | null
           regulatory_status: string
           reserved_qty: number
           seller_id: string
           sku: string | null
-          specifications: NonNullable<Json>
+          specifications: Json
           status: string
           stock_qty: number | null
           unit_label: string
           updated_at: string
         }
-        ComputedFields: never
         Insert: {
           available_until?: string | null
           category_id: string
@@ -8342,8 +4270,7 @@ export type Database = {
           description?: string | null
           harvest_at?: string | null
           id?: string
-          image_urls?: NonNullable<Json>
-          is_sarina_premium?: boolean
+          image_urls?: Json
           license_reference?: string | null
           market_section: string
           minimum_order_qty?: number
@@ -8355,13 +4282,13 @@ export type Database = {
           published_at?: string | null
           quality_grade?: string | null
           regulated?: boolean
-          regulatory_metadata?: NonNullable<Json>
+          regulatory_metadata?: Json
           regulatory_reviewed_at?: string | null
           regulatory_status?: string
           reserved_qty?: number
           seller_id: string
           sku?: string | null
-          specifications?: NonNullable<Json>
+          specifications?: Json
           status?: string
           stock_qty?: number | null
           unit_label?: string
@@ -8375,8 +4302,7 @@ export type Database = {
           description?: string | null
           harvest_at?: string | null
           id?: string
-          image_urls?: NonNullable<Json>
-          is_sarina_premium?: boolean
+          image_urls?: Json
           license_reference?: string | null
           market_section?: string
           minimum_order_qty?: number
@@ -8388,13 +4314,13 @@ export type Database = {
           published_at?: string | null
           quality_grade?: string | null
           regulated?: boolean
-          regulatory_metadata?: NonNullable<Json>
+          regulatory_metadata?: Json
           regulatory_reviewed_at?: string | null
           regulatory_status?: string
           reserved_qty?: number
           seller_id?: string
           sku?: string | null
-          specifications?: NonNullable<Json>
+          specifications?: Json
           status?: string
           stock_qty?: number | null
           unit_label?: string
@@ -8431,7 +4357,6 @@ export type Database = {
           unit_label: string | null
           updated_at: string
         }
-        ComputedFields: never
         Insert: {
           buyer_user_id: string
           created_at?: string
@@ -8501,7 +4426,7 @@ export type Database = {
           next_action_at: string | null
           notes: string | null
           product_id: string | null
-          provenance: NonNullable<Json>
+          provenance: Json
           region: string | null
           seller_id: string
           source_name: string | null
@@ -8513,7 +4438,6 @@ export type Database = {
           updated_at: string
           verification_status: string
         }
-        ComputedFields: never
         Insert: {
           buyer_name: string
           buyer_type?: string
@@ -8532,7 +4456,7 @@ export type Database = {
           next_action_at?: string | null
           notes?: string | null
           product_id?: string | null
-          provenance?: NonNullable<Json>
+          provenance?: Json
           region?: string | null
           seller_id: string
           source_name?: string | null
@@ -8562,7 +4486,7 @@ export type Database = {
           next_action_at?: string | null
           notes?: string | null
           product_id?: string | null
-          provenance?: NonNullable<Json>
+          provenance?: Json
           region?: string | null
           seller_id?: string
           source_name?: string | null
@@ -8608,7 +4532,6 @@ export type Database = {
           title: string
           updated_at: string
         }
-        ComputedFields: never
         Insert: {
           completion_note?: string | null
           created_at?: string
@@ -8676,7 +4599,7 @@ export type Database = {
         Row: {
           created_at: string
           id: string
-          proposed_changes: NonNullable<Json>
+          proposed_changes: Json
           reason: string | null
           requested_by: string
           review_note: string | null
@@ -8686,11 +4609,10 @@ export type Database = {
           status: string
           updated_at: string
         }
-        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
-          proposed_changes: NonNullable<Json>
+          proposed_changes: Json
           reason?: string | null
           requested_by: string
           review_note?: string | null
@@ -8703,7 +4625,7 @@ export type Database = {
         Update: {
           created_at?: string
           id?: string
-          proposed_changes?: NonNullable<Json>
+          proposed_changes?: Json
           reason?: string | null
           requested_by?: string
           review_note?: string | null
@@ -8747,7 +4669,6 @@ export type Database = {
           description: string | null
           display_name: string
           id: string
-          is_produce_market_profile: boolean
           legal_name: string | null
           organization_id: string | null
           owner_user_id: string
@@ -8758,7 +4679,6 @@ export type Database = {
           verification_status: string
           website_url: string | null
         }
-        ComputedFields: never
         Insert: {
           city?: string | null
           contact_email?: string | null
@@ -8768,7 +4688,6 @@ export type Database = {
           description?: string | null
           display_name: string
           id?: string
-          is_produce_market_profile?: boolean
           legal_name?: string | null
           organization_id?: string | null
           owner_user_id: string
@@ -8788,7 +4707,6 @@ export type Database = {
           description?: string | null
           display_name?: string
           id?: string
-          is_produce_market_profile?: boolean
           legal_name?: string | null
           organization_id?: string | null
           owner_user_id?: string
@@ -8832,7 +4750,6 @@ export type Database = {
           tracking_url: string | null
           updated_at: string
         }
-        ComputedFields: never
         Insert: {
           carrier_name?: string | null
           created_at?: string
@@ -8895,7 +4812,6 @@ export type Database = {
           title: string
           updated_at: string
         }
-        ComputedFields: never
         Insert: {
           category: string
           created_at?: string
@@ -8943,7 +4859,7 @@ export type Database = {
       }
       marketplace_trade_cost_models: {
         Row: {
-          assumptions: NonNullable<Json>
+          assumptions: Json
           calculated_unit_cost: number
           certification_cost: number
           contingency_percent: number
@@ -8969,9 +4885,8 @@ export type Database = {
           unit_label: string
           updated_at: string
         }
-        ComputedFields: never
         Insert: {
-          assumptions?: NonNullable<Json>
+          assumptions?: Json
           calculated_unit_cost: number
           certification_cost?: number
           contingency_percent?: number
@@ -8998,7 +4913,7 @@ export type Database = {
           updated_at?: string
         }
         Update: {
-          assumptions?: NonNullable<Json>
+          assumptions?: Json
           calculated_unit_cost?: number
           certification_cost?: number
           contingency_percent?: number
@@ -9058,7 +4973,6 @@ export type Database = {
           unit_label: string | null
           updated_at: string
         }
-        ComputedFields: never
         Insert: {
           created_at?: string
           destination_country: string
@@ -9116,7 +5030,6 @@ export type Database = {
           id: string
           is_active: boolean
         }
-        ComputedFields: never
         Insert: {
           channel_code: string
           channel_type: string
@@ -9136,7 +5049,7 @@ export type Database = {
       messaging_connections: {
         Row: {
           channel_id: string
-          configuration: NonNullable<Json>
+          configuration: Json
           connection_status: string
           country_id: string | null
           created_at: string
@@ -9147,10 +5060,9 @@ export type Database = {
           provider_name: string | null
           updated_at: string
         }
-        ComputedFields: never
         Insert: {
           channel_id: string
-          configuration?: NonNullable<Json>
+          configuration?: Json
           connection_status?: string
           country_id?: string | null
           created_at?: string
@@ -9163,7 +5075,7 @@ export type Database = {
         }
         Update: {
           channel_id?: string
-          configuration?: NonNullable<Json>
+          configuration?: Json
           connection_status?: string
           country_id?: string | null
           created_at?: string
@@ -9207,11 +5119,9 @@ export type Database = {
           label: string | null
           organization_id: string
           scope_type: string
-          target_admin_region_id: string | null
           target_farm_id: string | null
           target_user_id: string | null
         }
-        ComputedFields: never
         Insert: {
           country_id?: string | null
           created_at?: string
@@ -9220,7 +5130,6 @@ export type Database = {
           label?: string | null
           organization_id: string
           scope_type: string
-          target_admin_region_id?: string | null
           target_farm_id?: string | null
           target_user_id?: string | null
         }
@@ -9232,7 +5141,6 @@ export type Database = {
           label?: string | null
           organization_id?: string
           scope_type?: string
-          target_admin_region_id?: string | null
           target_farm_id?: string | null
           target_user_id?: string | null
         }
@@ -9256,13 +5164,6 @@ export type Database = {
             columns: ["organization_id"]
             isOneToOne: false
             referencedRelation: "organizations"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "organization_access_scopes_target_admin_region_id_fkey"
-            columns: ["target_admin_region_id"]
-            isOneToOne: false
-            referencedRelation: "agricultural_admin_regions"
             referencedColumns: ["id"]
           },
           {
@@ -9296,21 +5197,20 @@ export type Database = {
           display_name: string
           id: string
           latitude: number | null
-          legal_documents: NonNullable<Json>
+          legal_documents: Json
           legal_name: string
           longitude: number | null
-          office_locations: NonNullable<Json>
+          office_locations: Json
           organization_type: string
           registration_number: string | null
           service_regions: string[]
-          social_links: NonNullable<Json>
+          social_links: Json
           status: string
           submitted_at: string
           support_areas: string[]
           updated_at: string
           website_url: string | null
         }
-        ComputedFields: never
         Insert: {
           address?: string | null
           applicant_user_id: string
@@ -9325,14 +5225,14 @@ export type Database = {
           display_name: string
           id?: string
           latitude?: number | null
-          legal_documents?: NonNullable<Json>
+          legal_documents?: Json
           legal_name: string
           longitude?: number | null
-          office_locations?: NonNullable<Json>
+          office_locations?: Json
           organization_type: string
           registration_number?: string | null
           service_regions?: string[]
-          social_links?: NonNullable<Json>
+          social_links?: Json
           status?: string
           submitted_at?: string
           support_areas?: string[]
@@ -9353,14 +5253,14 @@ export type Database = {
           display_name?: string
           id?: string
           latitude?: number | null
-          legal_documents?: NonNullable<Json>
+          legal_documents?: Json
           legal_name?: string
           longitude?: number | null
-          office_locations?: NonNullable<Json>
+          office_locations?: Json
           organization_type?: string
           registration_number?: string | null
           service_regions?: string[]
-          social_links?: NonNullable<Json>
+          social_links?: Json
           status?: string
           submitted_at?: string
           support_areas?: string[]
@@ -9387,7 +5287,7 @@ export type Database = {
       organization_audit_events: {
         Row: {
           actor_user_id: string | null
-          details: NonNullable<Json>
+          details: Json
           event_code: string
           id: string
           occurred_at: string
@@ -9395,10 +5295,9 @@ export type Database = {
           subject_id: string | null
           subject_type: string | null
         }
-        ComputedFields: never
         Insert: {
           actor_user_id?: string | null
-          details?: NonNullable<Json>
+          details?: Json
           event_code: string
           id?: string
           occurred_at?: string
@@ -9408,7 +5307,7 @@ export type Database = {
         }
         Update: {
           actor_user_id?: string | null
-          details?: NonNullable<Json>
+          details?: Json
           event_code?: string
           id?: string
           occurred_at?: string
@@ -9436,7 +5335,7 @@ export type Database = {
       organization_capabilities: {
         Row: {
           capability_code: string
-          configuration: NonNullable<Json>
+          configuration: Json
           created_at: string
           id: string
           is_enabled: boolean
@@ -9444,10 +5343,9 @@ export type Database = {
           updated_at: string
           updated_by_user_id: string | null
         }
-        ComputedFields: never
         Insert: {
           capability_code: string
-          configuration?: NonNullable<Json>
+          configuration?: Json
           created_at?: string
           id?: string
           is_enabled?: boolean
@@ -9457,7 +5355,7 @@ export type Database = {
         }
         Update: {
           capability_code?: string
-          configuration?: NonNullable<Json>
+          configuration?: Json
           created_at?: string
           id?: string
           is_enabled?: boolean
@@ -9491,7 +5389,6 @@ export type Database = {
           status: string
           user_id: string
         }
-        ComputedFields: never
         Insert: {
           joined_at?: string | null
           member_title?: string | null
@@ -9531,20 +5428,19 @@ export type Database = {
           completion_percent: number
           created_at: string
           id: string
-          profile_data: NonNullable<Json>
+          profile_data: Json
           review_notes: string | null
           reviewed_at: string | null
           status: string
           submitted_at: string | null
           updated_at: string
         }
-        ComputedFields: never
         Insert: {
           applicant_user_id: string
           completion_percent?: number
           created_at?: string
           id?: string
-          profile_data?: NonNullable<Json>
+          profile_data?: Json
           review_notes?: string | null
           reviewed_at?: string | null
           status?: string
@@ -9556,7 +5452,7 @@ export type Database = {
           completion_percent?: number
           created_at?: string
           id?: string
-          profile_data?: NonNullable<Json>
+          profile_data?: Json
           review_notes?: string | null
           reviewed_at?: string | null
           status?: string
@@ -9584,7 +5480,6 @@ export type Database = {
           status: string
           updated_at: string
         }
-        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -9625,12 +5520,12 @@ export type Database = {
       organization_services: {
         Row: {
           audience: string[]
-          authority_scope: NonNullable<Json>
-          configuration: NonNullable<Json>
+          authority_scope: Json
+          configuration: Json
           created_at: string
           created_by_user_id: string | null
           description: string | null
-          eligibility_rules: NonNullable<Json>
+          eligibility_rules: Json
           ends_at: string | null
           external_service_code: string | null
           id: string
@@ -9640,7 +5535,7 @@ export type Database = {
           official_service_url: string | null
           organization_id: string
           public_description: string | null
-          required_documents: NonNullable<Json>
+          required_documents: Json
           response_sla_days: number | null
           service_category: string | null
           service_code: string
@@ -9651,15 +5546,14 @@ export type Database = {
           title: string
           updated_at: string
         }
-        ComputedFields: never
         Insert: {
           audience?: string[]
-          authority_scope?: NonNullable<Json>
-          configuration?: NonNullable<Json>
+          authority_scope?: Json
+          configuration?: Json
           created_at?: string
           created_by_user_id?: string | null
           description?: string | null
-          eligibility_rules?: NonNullable<Json>
+          eligibility_rules?: Json
           ends_at?: string | null
           external_service_code?: string | null
           id?: string
@@ -9669,7 +5563,7 @@ export type Database = {
           official_service_url?: string | null
           organization_id: string
           public_description?: string | null
-          required_documents?: NonNullable<Json>
+          required_documents?: Json
           response_sla_days?: number | null
           service_category?: string | null
           service_code: string
@@ -9682,12 +5576,12 @@ export type Database = {
         }
         Update: {
           audience?: string[]
-          authority_scope?: NonNullable<Json>
-          configuration?: NonNullable<Json>
+          authority_scope?: Json
+          configuration?: Json
           created_at?: string
           created_by_user_id?: string | null
           description?: string | null
-          eligibility_rules?: NonNullable<Json>
+          eligibility_rules?: Json
           ends_at?: string | null
           external_service_code?: string | null
           id?: string
@@ -9697,7 +5591,7 @@ export type Database = {
           official_service_url?: string | null
           organization_id?: string
           public_description?: string | null
-          required_documents?: NonNullable<Json>
+          required_documents?: Json
           response_sla_days?: number | null
           service_category?: string | null
           service_code?: string
@@ -9738,7 +5632,7 @@ export type Database = {
           display_name: string
           id: string
           legal_name: string
-          metadata: NonNullable<Json>
+          metadata: Json
           organization_type: string
           registration_number: string | null
           service_regions: string[]
@@ -9747,7 +5641,6 @@ export type Database = {
           updated_at: string
           website_url: string | null
         }
-        ComputedFields: never
         Insert: {
           address?: string | null
           city?: string | null
@@ -9760,7 +5653,7 @@ export type Database = {
           display_name: string
           id?: string
           legal_name: string
-          metadata?: NonNullable<Json>
+          metadata?: Json
           organization_type: string
           registration_number?: string | null
           service_regions?: string[]
@@ -9781,7 +5674,7 @@ export type Database = {
           display_name?: string
           id?: string
           legal_name?: string
-          metadata?: NonNullable<Json>
+          metadata?: Json
           organization_type?: string
           registration_number?: string | null
           service_regions?: string[]
@@ -9816,7 +5709,6 @@ export type Database = {
           provider_transaction_ref: string | null
           status: string
         }
-        ComputedFields: never
         Insert: {
           amount: number
           confirmed_at?: string | null
@@ -9870,7 +5762,6 @@ export type Database = {
           description: string | null
           id: string
         }
-        ComputedFields: never
         Insert: {
           code: string
           description?: string | null
@@ -9892,7 +5783,6 @@ export type Database = {
           recommendation_id: string
           user_id: string
         }
-        ComputedFields: never
         Insert: {
           action_type: string
           id?: string
@@ -9934,12 +5824,10 @@ export type Database = {
           is_active: boolean
           license_name: string | null
           provider: string | null
-          region_id: string | null
           source_name: string
           source_url: string | null
           update_frequency: string | null
         }
-        ComputedFields: never
         Insert: {
           coverage_notes?: string | null
           created_at?: string
@@ -9947,7 +5835,6 @@ export type Database = {
           is_active?: boolean
           license_name?: string | null
           provider?: string | null
-          region_id?: string | null
           source_name: string
           source_url?: string | null
           update_frequency?: string | null
@@ -9959,94 +5846,11 @@ export type Database = {
           is_active?: boolean
           license_name?: string | null
           provider?: string | null
-          region_id?: string | null
           source_name?: string
           source_url?: string | null
           update_frequency?: string | null
         }
-        Relationships: [
-          {
-            foreignKeyName: "regional_data_sources_region_id_fkey"
-            columns: ["region_id"]
-            isOneToOne: false
-            referencedRelation: "deployment_regions"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      regional_data_transfer_consents: {
-        Row: {
-          consent_status: string
-          consent_text_version: string
-          consenting_user_id: string
-          created_at: string
-          expires_at: string | null
-          granted_at: string
-          id: string
-          permitted_categories: NonNullable<Json>
-          purpose_code: string
-          revoked_at: string | null
-          source_region_id: string
-          subject_id: string
-          subject_type: string
-          target_region_id: string
-        }
-        ComputedFields: never
-        Insert: {
-          consent_status?: string
-          consent_text_version: string
-          consenting_user_id: string
-          created_at?: string
-          expires_at?: string | null
-          granted_at?: string
-          id?: string
-          permitted_categories?: NonNullable<Json>
-          purpose_code: string
-          revoked_at?: string | null
-          source_region_id: string
-          subject_id: string
-          subject_type: string
-          target_region_id: string
-        }
-        Update: {
-          consent_status?: string
-          consent_text_version?: string
-          consenting_user_id?: string
-          created_at?: string
-          expires_at?: string | null
-          granted_at?: string
-          id?: string
-          permitted_categories?: NonNullable<Json>
-          purpose_code?: string
-          revoked_at?: string | null
-          source_region_id?: string
-          subject_id?: string
-          subject_type?: string
-          target_region_id?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "regional_data_transfer_consents_consenting_user_id_fkey"
-            columns: ["consenting_user_id"]
-            isOneToOne: false
-            referencedRelation: "users"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "regional_data_transfer_consents_source_region_id_fkey"
-            columns: ["source_region_id"]
-            isOneToOne: false
-            referencedRelation: "deployment_regions"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "regional_data_transfer_consents_target_region_id_fkey"
-            columns: ["target_region_id"]
-            isOneToOne: false
-            referencedRelation: "deployment_regions"
-            referencedColumns: ["id"]
-          },
-        ]
+        Relationships: []
       }
       regional_datasets: {
         Row: {
@@ -10055,23 +5859,20 @@ export type Database = {
           farm_id: string
           id: string
           observed_at: string | null
-          payload: NonNullable<Json>
+          payload: Json
           quality_score: number | null
-          region_id: string | null
           retrieved_at: string
           source_id: string
           valid_until: string | null
         }
-        ComputedFields: never
         Insert: {
           confidence_level?: string | null
           dataset_type: string
           farm_id: string
           id?: string
           observed_at?: string | null
-          payload?: NonNullable<Json>
+          payload?: Json
           quality_score?: number | null
-          region_id?: string | null
           retrieved_at?: string
           source_id: string
           valid_until?: string | null
@@ -10082,9 +5883,8 @@ export type Database = {
           farm_id?: string
           id?: string
           observed_at?: string | null
-          payload?: NonNullable<Json>
+          payload?: Json
           quality_score?: number | null
-          region_id?: string | null
           retrieved_at?: string
           source_id?: string
           valid_until?: string | null
@@ -10098,432 +5898,10 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
-            foreignKeyName: "regional_datasets_region_id_fkey"
-            columns: ["region_id"]
-            isOneToOne: false
-            referencedRelation: "deployment_regions"
-            referencedColumns: ["id"]
-          },
-          {
             foreignKeyName: "regional_datasets_source_id_fkey"
             columns: ["source_id"]
             isOneToOne: false
             referencedRelation: "regional_data_sources"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      regional_entity_registry: {
-        Row: {
-          audited_at: string
-          data_classification: string
-          entity_name: string
-          notes: string | null
-          ownership_class: string
-          ownership_paths: NonNullable<Json>
-          region_resolution: string
-          relation_kind: string
-          review_status: string
-          sync_mode: string
-        }
-        ComputedFields: never
-        Insert: {
-          audited_at?: string
-          data_classification?: string
-          entity_name: string
-          notes?: string | null
-          ownership_class?: string
-          ownership_paths?: NonNullable<Json>
-          region_resolution?: string
-          relation_kind: string
-          review_status?: string
-          sync_mode?: string
-        }
-        Update: {
-          audited_at?: string
-          data_classification?: string
-          entity_name?: string
-          notes?: string | null
-          ownership_class?: string
-          ownership_paths?: NonNullable<Json>
-          region_resolution?: string
-          relation_kind?: string
-          review_status?: string
-          sync_mode?: string
-        }
-        Relationships: []
-      }
-      regional_sync_audit_events: {
-        Row: {
-          action_code: string
-          aggregate_id: string | null
-          aggregate_type: string | null
-          event_id: string | null
-          id: string
-          metadata: NonNullable<Json>
-          occurred_at: string
-          outcome_code: string
-          region_id: string
-        }
-        ComputedFields: never
-        Insert: {
-          action_code: string
-          aggregate_id?: string | null
-          aggregate_type?: string | null
-          event_id?: string | null
-          id?: string
-          metadata?: NonNullable<Json>
-          occurred_at?: string
-          outcome_code: string
-          region_id: string
-        }
-        Update: {
-          action_code?: string
-          aggregate_id?: string | null
-          aggregate_type?: string | null
-          event_id?: string | null
-          id?: string
-          metadata?: NonNullable<Json>
-          occurred_at?: string
-          outcome_code?: string
-          region_id?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "regional_sync_audit_events_region_id_fkey"
-            columns: ["region_id"]
-            isOneToOne: false
-            referencedRelation: "deployment_regions"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      regional_sync_conflicts: {
-        Row: {
-          aggregate_id: string
-          aggregate_type: string
-          conflict_code: string
-          created_at: string
-          current_event_id: string | null
-          current_event_version: number | null
-          id: string
-          incoming_event_id: string
-          incoming_event_version: number
-          resolution_metadata: NonNullable<Json>
-          resolution_status: string
-          resolved_at: string | null
-          source_region_id: string
-          target_region_id: string
-        }
-        ComputedFields: never
-        Insert: {
-          aggregate_id: string
-          aggregate_type: string
-          conflict_code: string
-          created_at?: string
-          current_event_id?: string | null
-          current_event_version?: number | null
-          id?: string
-          incoming_event_id: string
-          incoming_event_version: number
-          resolution_metadata?: NonNullable<Json>
-          resolution_status?: string
-          resolved_at?: string | null
-          source_region_id: string
-          target_region_id: string
-        }
-        Update: {
-          aggregate_id?: string
-          aggregate_type?: string
-          conflict_code?: string
-          created_at?: string
-          current_event_id?: string | null
-          current_event_version?: number | null
-          id?: string
-          incoming_event_id?: string
-          incoming_event_version?: number
-          resolution_metadata?: NonNullable<Json>
-          resolution_status?: string
-          resolved_at?: string | null
-          source_region_id?: string
-          target_region_id?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "regional_sync_conflicts_source_region_id_fkey"
-            columns: ["source_region_id"]
-            isOneToOne: false
-            referencedRelation: "deployment_regions"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "regional_sync_conflicts_target_region_id_fkey"
-            columns: ["target_region_id"]
-            isOneToOne: false
-            referencedRelation: "deployment_regions"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      regional_sync_inbox: {
-        Row: {
-          aggregate_id: string
-          aggregate_type: string
-          consent_id: string
-          error_code: string | null
-          event_payload: NonNullable<Json>
-          event_type: string
-          event_version: number
-          id: string
-          payload_sha256: string
-          processed_at: string | null
-          processing_status: string
-          received_at: string
-          schema_version: number
-          source_event_id: string
-          source_region_id: string
-          target_region_id: string
-        }
-        ComputedFields: never
-        Insert: {
-          aggregate_id: string
-          aggregate_type: string
-          consent_id: string
-          error_code?: string | null
-          event_payload?: NonNullable<Json>
-          event_type: string
-          event_version: number
-          id?: string
-          payload_sha256: string
-          processed_at?: string | null
-          processing_status?: string
-          received_at?: string
-          schema_version: number
-          source_event_id: string
-          source_region_id: string
-          target_region_id: string
-        }
-        Update: {
-          aggregate_id?: string
-          aggregate_type?: string
-          consent_id?: string
-          error_code?: string | null
-          event_payload?: NonNullable<Json>
-          event_type?: string
-          event_version?: number
-          id?: string
-          payload_sha256?: string
-          processed_at?: string | null
-          processing_status?: string
-          received_at?: string
-          schema_version?: number
-          source_event_id?: string
-          source_region_id?: string
-          target_region_id?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "regional_sync_inbox_consent_id_fkey"
-            columns: ["consent_id"]
-            isOneToOne: false
-            referencedRelation: "regional_data_transfer_consents"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "regional_sync_inbox_source_region_id_fkey"
-            columns: ["source_region_id"]
-            isOneToOne: false
-            referencedRelation: "deployment_regions"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "regional_sync_inbox_target_region_id_fkey"
-            columns: ["target_region_id"]
-            isOneToOne: false
-            referencedRelation: "deployment_regions"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      regional_sync_outbox: {
-        Row: {
-          acknowledged_at: string | null
-          aggregate_id: string
-          aggregate_type: string
-          attempt_count: number
-          available_at: string
-          consent_id: string
-          created_at: string
-          data_categories: NonNullable<Json>
-          delivery_status: string
-          event_payload: NonNullable<Json>
-          event_type: string
-          event_version: number
-          id: string
-          idempotency_key: string
-          last_error_code: string | null
-          locked_at: string | null
-          schema_version: number
-          sent_at: string | null
-          source_region_id: string
-          target_region_id: string
-          updated_at: string
-        }
-        ComputedFields: never
-        Insert: {
-          acknowledged_at?: string | null
-          aggregate_id: string
-          aggregate_type: string
-          attempt_count?: number
-          available_at?: string
-          consent_id: string
-          created_at?: string
-          data_categories?: NonNullable<Json>
-          delivery_status?: string
-          event_payload?: NonNullable<Json>
-          event_type: string
-          event_version?: number
-          id?: string
-          idempotency_key: string
-          last_error_code?: string | null
-          locked_at?: string | null
-          schema_version?: number
-          sent_at?: string | null
-          source_region_id: string
-          target_region_id: string
-          updated_at?: string
-        }
-        Update: {
-          acknowledged_at?: string | null
-          aggregate_id?: string
-          aggregate_type?: string
-          attempt_count?: number
-          available_at?: string
-          consent_id?: string
-          created_at?: string
-          data_categories?: NonNullable<Json>
-          delivery_status?: string
-          event_payload?: NonNullable<Json>
-          event_type?: string
-          event_version?: number
-          id?: string
-          idempotency_key?: string
-          last_error_code?: string | null
-          locked_at?: string | null
-          schema_version?: number
-          sent_at?: string | null
-          source_region_id?: string
-          target_region_id?: string
-          updated_at?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "regional_sync_outbox_consent_id_fkey"
-            columns: ["consent_id"]
-            isOneToOne: false
-            referencedRelation: "regional_data_transfer_consents"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "regional_sync_outbox_source_region_id_fkey"
-            columns: ["source_region_id"]
-            isOneToOne: false
-            referencedRelation: "deployment_regions"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "regional_sync_outbox_target_region_id_fkey"
-            columns: ["target_region_id"]
-            isOneToOne: false
-            referencedRelation: "deployment_regions"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      regional_sync_projections: {
-        Row: {
-          aggregate_id: string
-          aggregate_type: string
-          last_event_id: string
-          last_event_version: number
-          projection_data: NonNullable<Json>
-          received_at: string
-          schema_version: number
-          source_region_id: string
-          source_updated_at: string
-          target_region_id: string
-        }
-        ComputedFields: never
-        Insert: {
-          aggregate_id: string
-          aggregate_type: string
-          last_event_id: string
-          last_event_version: number
-          projection_data: NonNullable<Json>
-          received_at?: string
-          schema_version: number
-          source_region_id: string
-          source_updated_at?: string
-          target_region_id: string
-        }
-        Update: {
-          aggregate_id?: string
-          aggregate_type?: string
-          last_event_id?: string
-          last_event_version?: number
-          projection_data?: NonNullable<Json>
-          received_at?: string
-          schema_version?: number
-          source_region_id?: string
-          source_updated_at?: string
-          target_region_id?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "regional_sync_projections_source_region_id_fkey"
-            columns: ["source_region_id"]
-            isOneToOne: false
-            referencedRelation: "deployment_regions"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "regional_sync_projections_target_region_id_fkey"
-            columns: ["target_region_id"]
-            isOneToOne: false
-            referencedRelation: "deployment_regions"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      regional_sync_request_nonces: {
-        Row: {
-          expires_at: string
-          id: string
-          received_at: string
-          request_nonce: string
-          source_region_id: string
-        }
-        ComputedFields: never
-        Insert: {
-          expires_at: string
-          id?: string
-          received_at?: string
-          request_nonce: string
-          source_region_id: string
-        }
-        Update: {
-          expires_at?: string
-          id?: string
-          received_at?: string
-          request_nonce?: string
-          source_region_id?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "regional_sync_request_nonces_source_region_id_fkey"
-            columns: ["source_region_id"]
-            isOneToOne: false
-            referencedRelation: "deployment_regions"
             referencedColumns: ["id"]
           },
         ]
@@ -10533,7 +5911,6 @@ export type Database = {
           permission_id: string
           role_id: string
         }
-        ComputedFields: never
         Insert: {
           permission_id: string
           role_id: string
@@ -10566,7 +5943,6 @@ export type Database = {
           id: string
           name: string
         }
-        ComputedFields: never
         Insert: {
           code: string
           description?: string | null
@@ -10581,1973 +5957,25 @@ export type Database = {
         }
         Relationships: []
       }
-      sarina_admin_account_status_audit: {
-        Row: {
-          actor_user_id: string | null
-          after_status: string
-          before_status: string
-          created_at: string
-          id: string
-          target_user_id: string | null
-        }
-        ComputedFields: never
-        Insert: {
-          actor_user_id?: string | null
-          after_status: string
-          before_status: string
-          created_at?: string
-          id?: string
-          target_user_id?: string | null
-        }
-        Update: {
-          actor_user_id?: string | null
-          after_status?: string
-          before_status?: string
-          created_at?: string
-          id?: string
-          target_user_id?: string | null
-        }
-        Relationships: [
-          {
-            foreignKeyName: "sarina_admin_account_status_audit_actor_user_id_fkey"
-            columns: ["actor_user_id"]
-            isOneToOne: false
-            referencedRelation: "users"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "sarina_admin_account_status_audit_target_user_id_fkey"
-            columns: ["target_user_id"]
-            isOneToOne: false
-            referencedRelation: "users"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      sarina_admin_application_audit: {
-        Row: {
-          actor_user_id: string | null
-          after_status: string
-          application_id: string
-          before_status: string
-          created_at: string
-          id: string
-        }
-        ComputedFields: never
-        Insert: {
-          actor_user_id?: string | null
-          after_status: string
-          application_id: string
-          before_status: string
-          created_at?: string
-          id?: string
-        }
-        Update: {
-          actor_user_id?: string | null
-          after_status?: string
-          application_id?: string
-          before_status?: string
-          created_at?: string
-          id?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "sarina_admin_application_audit_actor_user_id_fkey"
-            columns: ["actor_user_id"]
-            isOneToOne: false
-            referencedRelation: "users"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      sarina_admin_audit_logs: {
-        Row: {
-          action: string
-          actor_user_id: string | null
-          after_state: NonNullable<Json>
-          before_state: NonNullable<Json>
-          created_at: string
-          id: string
-          target_user_id: string | null
-        }
-        ComputedFields: never
-        Insert: {
-          action: string
-          actor_user_id?: string | null
-          after_state?: NonNullable<Json>
-          before_state?: NonNullable<Json>
-          created_at?: string
-          id?: string
-          target_user_id?: string | null
-        }
-        Update: {
-          action?: string
-          actor_user_id?: string | null
-          after_state?: NonNullable<Json>
-          before_state?: NonNullable<Json>
-          created_at?: string
-          id?: string
-          target_user_id?: string | null
-        }
-        Relationships: [
-          {
-            foreignKeyName: "sarina_admin_audit_logs_actor_user_id_fkey"
-            columns: ["actor_user_id"]
-            isOneToOne: false
-            referencedRelation: "users"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "sarina_admin_audit_logs_target_user_id_fkey"
-            columns: ["target_user_id"]
-            isOneToOne: false
-            referencedRelation: "users"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      sarina_admin_password_reset_audit: {
-        Row: {
-          action: string
-          actor_user_id: string | null
-          created_at: string
-          id: string
-          outcome: string
-          target_user_id: string | null
-        }
-        ComputedFields: never
-        Insert: {
-          action: string
-          actor_user_id?: string | null
-          created_at?: string
-          id?: string
-          outcome?: string
-          target_user_id?: string | null
-        }
-        Update: {
-          action?: string
-          actor_user_id?: string | null
-          created_at?: string
-          id?: string
-          outcome?: string
-          target_user_id?: string | null
-        }
-        Relationships: [
-          {
-            foreignKeyName: "sarina_admin_password_reset_audit_actor_user_id_fkey"
-            columns: ["actor_user_id"]
-            isOneToOne: false
-            referencedRelation: "users"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "sarina_admin_password_reset_audit_target_user_id_fkey"
-            columns: ["target_user_id"]
-            isOneToOne: false
-            referencedRelation: "users"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      sarina_agri_intercropping_relations: {
-        Row: {
-          approval_role: string | null
-          approved_at: string | null
-          approved_by: string | null
-          companion_plant_id: string
-          content_sha256: string
-          created_at: string
-          id: string
-          primary_crop_id: string
-          published_at: string | null
-          relation_payload: NonNullable<Json>
-          relation_slug: string
-          review_state: string
-          schema_version: string
-          source_file: string
-          status: string
-          updated_at: string
-          valid_until: string | null
-        }
-        ComputedFields: never
-        Insert: {
-          approval_role?: string | null
-          approved_at?: string | null
-          approved_by?: string | null
-          companion_plant_id: string
-          content_sha256: string
-          created_at?: string
-          id?: string
-          primary_crop_id: string
-          published_at?: string | null
-          relation_payload: NonNullable<Json>
-          relation_slug: string
-          review_state?: string
-          schema_version?: string
-          source_file: string
-          status?: string
-          updated_at?: string
-          valid_until?: string | null
-        }
-        Update: {
-          approval_role?: string | null
-          approved_at?: string | null
-          approved_by?: string | null
-          companion_plant_id?: string
-          content_sha256?: string
-          created_at?: string
-          id?: string
-          primary_crop_id?: string
-          published_at?: string | null
-          relation_payload?: NonNullable<Json>
-          relation_slug?: string
-          review_state?: string
-          schema_version?: string
-          source_file?: string
-          status?: string
-          updated_at?: string
-          valid_until?: string | null
-        }
-        Relationships: [
-          {
-            foreignKeyName: "sarina_agri_intercropping_relations_approved_by_fkey"
-            columns: ["approved_by"]
-            isOneToOne: false
-            referencedRelation: "users"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      sarina_agri_intercropping_review_events: {
-        Row: {
-          action: string
-          created_at: string
-          details: NonNullable<Json>
-          id: string
-          rationale: string
-          relation_id: string
-          reviewer_role: string
-          reviewer_user_id: string | null
-        }
-        ComputedFields: never
-        Insert: {
-          action: string
-          created_at?: string
-          details?: NonNullable<Json>
-          id?: string
-          rationale: string
-          relation_id: string
-          reviewer_role: string
-          reviewer_user_id?: string | null
-        }
-        Update: {
-          action?: string
-          created_at?: string
-          details?: NonNullable<Json>
-          id?: string
-          rationale?: string
-          relation_id?: string
-          reviewer_role?: string
-          reviewer_user_id?: string | null
-        }
-        Relationships: [
-          {
-            foreignKeyName: "sarina_agri_intercropping_review_events_relation_id_fkey"
-            columns: ["relation_id"]
-            isOneToOne: false
-            referencedRelation: "sarina_agri_intercropping_relations"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "sarina_agri_intercropping_review_events_reviewer_user_id_fkey"
-            columns: ["reviewer_user_id"]
-            isOneToOne: false
-            referencedRelation: "users"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      sarina_agri_knowledge_entries: {
-        Row: {
-          answer_mode: string
-          applicability: NonNullable<Json>
-          created_at: string
-          crop_code: string | null
-          entry_slug: string
-          entry_type: string
-          id: string
-          region_code: string | null
-          risk_level: string
-          status: string
-          topic_id: string
-          updated_at: string
-          variety_code: string | null
-        }
-        ComputedFields: never
-        Insert: {
-          answer_mode?: string
-          applicability?: NonNullable<Json>
-          created_at?: string
-          crop_code?: string | null
-          entry_slug: string
-          entry_type: string
-          id?: string
-          region_code?: string | null
-          risk_level?: string
-          status?: string
-          topic_id: string
-          updated_at?: string
-          variety_code?: string | null
-        }
-        Update: {
-          answer_mode?: string
-          applicability?: NonNullable<Json>
-          created_at?: string
-          crop_code?: string | null
-          entry_slug?: string
-          entry_type?: string
-          id?: string
-          region_code?: string | null
-          risk_level?: string
-          status?: string
-          topic_id?: string
-          updated_at?: string
-          variety_code?: string | null
-        }
-        Relationships: [
-          {
-            foreignKeyName: "sarina_agri_knowledge_entries_topic_id_fkey"
-            columns: ["topic_id"]
-            isOneToOne: false
-            referencedRelation: "sarina_agri_knowledge_topics"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      sarina_agri_knowledge_evidence: {
-        Row: {
-          accessed_at: string
-          citation_locator: string | null
-          content_sha256: string | null
-          created_at: string
-          evidence_grade: string
-          id: string
-          knowledge_version_id: string
-          publisher: string | null
-          source_published_at: string | null
-          source_title: string
-          source_type: string
-          source_uri: string
-          valid_until: string | null
-        }
-        ComputedFields: never
-        Insert: {
-          accessed_at?: string
-          citation_locator?: string | null
-          content_sha256?: string | null
-          created_at?: string
-          evidence_grade?: string
-          id?: string
-          knowledge_version_id: string
-          publisher?: string | null
-          source_published_at?: string | null
-          source_title: string
-          source_type: string
-          source_uri: string
-          valid_until?: string | null
-        }
-        Update: {
-          accessed_at?: string
-          citation_locator?: string | null
-          content_sha256?: string | null
-          created_at?: string
-          evidence_grade?: string
-          id?: string
-          knowledge_version_id?: string
-          publisher?: string | null
-          source_published_at?: string | null
-          source_title?: string
-          source_type?: string
-          source_uri?: string
-          valid_until?: string | null
-        }
-        Relationships: [
-          {
-            foreignKeyName: "sarina_agri_knowledge_evidence_knowledge_version_id_fkey"
-            columns: ["knowledge_version_id"]
-            isOneToOne: false
-            referencedRelation: "sarina_agri_knowledge_versions"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      sarina_agri_knowledge_review_events: {
-        Row: {
-          action: string
-          created_at: string
-          details: NonNullable<Json>
-          id: string
-          knowledge_version_id: string
-          rationale: string
-          reviewer_role: string
-          reviewer_user_id: string | null
-        }
-        ComputedFields: never
-        Insert: {
-          action: string
-          created_at?: string
-          details?: NonNullable<Json>
-          id?: string
-          knowledge_version_id: string
-          rationale: string
-          reviewer_role: string
-          reviewer_user_id?: string | null
-        }
-        Update: {
-          action?: string
-          created_at?: string
-          details?: NonNullable<Json>
-          id?: string
-          knowledge_version_id?: string
-          rationale?: string
-          reviewer_role?: string
-          reviewer_user_id?: string | null
-        }
-        Relationships: [
-          {
-            foreignKeyName: "sarina_agri_knowledge_review_events_knowledge_version_id_fkey"
-            columns: ["knowledge_version_id"]
-            isOneToOne: false
-            referencedRelation: "sarina_agri_knowledge_versions"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "sarina_agri_knowledge_review_events_reviewer_user_id_fkey"
-            columns: ["reviewer_user_id"]
-            isOneToOne: false
-            referencedRelation: "users"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      sarina_agri_knowledge_topics: {
-        Row: {
-          category: string
-          created_at: string
-          crop_code: string | null
-          id: string
-          label_en: string
-          label_fa: string
-          sort_order: number
-          status: string
-          topic_slug: string
-          updated_at: string
-        }
-        ComputedFields: never
-        Insert: {
-          category: string
-          created_at?: string
-          crop_code?: string | null
-          id?: string
-          label_en: string
-          label_fa: string
-          sort_order?: number
-          status?: string
-          topic_slug: string
-          updated_at?: string
-        }
-        Update: {
-          category?: string
-          created_at?: string
-          crop_code?: string | null
-          id?: string
-          label_en?: string
-          label_fa?: string
-          sort_order?: number
-          status?: string
-          topic_slug?: string
-          updated_at?: string
-        }
-        Relationships: []
-      }
-      sarina_agri_knowledge_versions: {
-        Row: {
-          approval_role: string | null
-          approved_at: string | null
-          approved_by: string | null
-          canonical_name: string
-          causal_factors: NonNullable<Json>
-          common_names: string[]
-          confidence: number
-          created_at: string
-          diagnostic_protocol: NonNullable<Json>
-          differential_diagnosis: NonNullable<Json>
-          entry_id: string
-          evidence_grade: string
-          favorable_conditions: NonNullable<Json>
-          id: string
-          language_code: string
-          management_biological: NonNullable<Json>
-          management_chemical: NonNullable<Json>
-          management_cultural: NonNullable<Json>
-          management_prevention: NonNullable<Json>
-          published_at: string | null
-          safety_and_regulatory_notes: string | null
-          scientific_name: string | null
-          search_document: unknown
-          status: string
-          summary: string
-          symptoms: NonNullable<Json>
-          synonyms: string[]
-          valid_from: string
-          valid_until: string | null
-          version_no: number
-          yield_impact: NonNullable<Json>
-        }
-        ComputedFields: never
-        Insert: {
-          approval_role?: string | null
-          approved_at?: string | null
-          approved_by?: string | null
-          canonical_name: string
-          causal_factors?: NonNullable<Json>
-          common_names?: string[]
-          confidence?: number
-          created_at?: string
-          diagnostic_protocol?: NonNullable<Json>
-          differential_diagnosis?: NonNullable<Json>
-          entry_id: string
-          evidence_grade?: string
-          favorable_conditions?: NonNullable<Json>
-          id?: string
-          language_code: string
-          management_biological?: NonNullable<Json>
-          management_chemical?: NonNullable<Json>
-          management_cultural?: NonNullable<Json>
-          management_prevention?: NonNullable<Json>
-          published_at?: string | null
-          safety_and_regulatory_notes?: string | null
-          scientific_name?: string | null
-          search_document?: unknown
-          status?: string
-          summary: string
-          symptoms?: NonNullable<Json>
-          synonyms?: string[]
-          valid_from?: string
-          valid_until?: string | null
-          version_no: number
-          yield_impact?: NonNullable<Json>
-        }
-        Update: {
-          approval_role?: string | null
-          approved_at?: string | null
-          approved_by?: string | null
-          canonical_name?: string
-          causal_factors?: NonNullable<Json>
-          common_names?: string[]
-          confidence?: number
-          created_at?: string
-          diagnostic_protocol?: NonNullable<Json>
-          differential_diagnosis?: NonNullable<Json>
-          entry_id?: string
-          evidence_grade?: string
-          favorable_conditions?: NonNullable<Json>
-          id?: string
-          language_code?: string
-          management_biological?: NonNullable<Json>
-          management_chemical?: NonNullable<Json>
-          management_cultural?: NonNullable<Json>
-          management_prevention?: NonNullable<Json>
-          published_at?: string | null
-          safety_and_regulatory_notes?: string | null
-          scientific_name?: string | null
-          search_document?: unknown
-          status?: string
-          summary?: string
-          symptoms?: NonNullable<Json>
-          synonyms?: string[]
-          valid_from?: string
-          valid_until?: string | null
-          version_no?: number
-          yield_impact?: NonNullable<Json>
-        }
-        Relationships: [
-          {
-            foreignKeyName: "sarina_agri_knowledge_versions_approved_by_fkey"
-            columns: ["approved_by"]
-            isOneToOne: false
-            referencedRelation: "users"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "sarina_agri_knowledge_versions_entry_id_fkey"
-            columns: ["entry_id"]
-            isOneToOne: false
-            referencedRelation: "sarina_agri_knowledge_entries"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      sarina_ai_budget_policy: {
-        Row: {
-          hard_limit_enabled: boolean
-          input_usd_per_million: number
-          is_enabled: boolean
-          max_input_tokens: number
-          max_output_tokens: number
-          model_code: string
-          monthly_budget_usd: number
-          output_usd_per_million: number
-          provider_code: string
-          singleton: boolean
-          updated_at: string
-        }
-        ComputedFields: never
-        Insert: {
-          hard_limit_enabled?: boolean
-          input_usd_per_million: number
-          is_enabled?: boolean
-          max_input_tokens: number
-          max_output_tokens: number
-          model_code: string
-          monthly_budget_usd: number
-          output_usd_per_million: number
-          provider_code: string
-          singleton?: boolean
-          updated_at?: string
-        }
-        Update: {
-          hard_limit_enabled?: boolean
-          input_usd_per_million?: number
-          is_enabled?: boolean
-          max_input_tokens?: number
-          max_output_tokens?: number
-          model_code?: string
-          monthly_budget_usd?: number
-          output_usd_per_million?: number
-          provider_code?: string
-          singleton?: boolean
-          updated_at?: string
-        }
-        Relationships: []
-      }
-      sarina_ai_budget_reservations: {
-        Row: {
-          created_at: string
-          expires_at: string
-          month_start: string
-          request_id: string
-          reserved_usd: number
-          user_id: string
-        }
-        ComputedFields: never
-        Insert: {
-          created_at?: string
-          expires_at: string
-          month_start: string
-          request_id: string
-          reserved_usd: number
-          user_id: string
-        }
-        Update: {
-          created_at?: string
-          expires_at?: string
-          month_start?: string
-          request_id?: string
-          reserved_usd?: number
-          user_id?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "sarina_ai_budget_reservations_user_id_fkey"
-            columns: ["user_id"]
-            isOneToOne: false
-            referencedRelation: "users"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      sarina_ai_chat_requests: {
-        Row: {
-          created_at: string
-          request_id: string
-          user_id: string
-        }
-        ComputedFields: never
-        Insert: {
-          created_at?: string
-          request_id: string
-          user_id: string
-        }
-        Update: {
-          created_at?: string
-          request_id?: string
-          user_id?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "sarina_ai_chat_requests_user_id_fkey"
-            columns: ["user_id"]
-            isOneToOne: false
-            referencedRelation: "users"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      sarina_companion_notifications: {
-        Row: {
-          created_at: string
-          id: string
-          message_text: string
-          notification_type: string
-          payload: NonNullable<Json>
-          read_at: string | null
-          recipient_user_id: string
-          source_draft_id: string
-          title: string
-        }
-        ComputedFields: never
-        Insert: {
-          created_at?: string
-          id?: string
-          message_text: string
-          notification_type?: string
-          payload?: NonNullable<Json>
-          read_at?: string | null
-          recipient_user_id: string
-          source_draft_id: string
-          title: string
-        }
-        Update: {
-          created_at?: string
-          id?: string
-          message_text?: string
-          notification_type?: string
-          payload?: NonNullable<Json>
-          read_at?: string | null
-          recipient_user_id?: string
-          source_draft_id?: string
-          title?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "sarina_companion_notifications_recipient_user_id_fkey"
-            columns: ["recipient_user_id"]
-            isOneToOne: false
-            referencedRelation: "users"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "sarina_companion_notifications_source_draft_id_fkey"
-            columns: ["source_draft_id"]
-            isOneToOne: true
-            referencedRelation: "sarina_manus_market_research_drafts"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      sarina_connect_channel_routes: {
-        Row: {
-          channel_id: string
-          connection_id: string | null
-          consent_scope: NonNullable<Json>
-          consented_at: string | null
-          consultation_id: string
-          created_at: string
-          endpoint_secret_ref: string | null
-          id: string
-          last_verified_at: string | null
-          revoked_at: string | null
-          route_status: string
-          updated_at: string
-          user_id: string
-        }
-        ComputedFields: never
-        Insert: {
-          channel_id: string
-          connection_id?: string | null
-          consent_scope?: NonNullable<Json>
-          consented_at?: string | null
-          consultation_id: string
-          created_at?: string
-          endpoint_secret_ref?: string | null
-          id?: string
-          last_verified_at?: string | null
-          revoked_at?: string | null
-          route_status?: string
-          updated_at?: string
-          user_id: string
-        }
-        Update: {
-          channel_id?: string
-          connection_id?: string | null
-          consent_scope?: NonNullable<Json>
-          consented_at?: string | null
-          consultation_id?: string
-          created_at?: string
-          endpoint_secret_ref?: string | null
-          id?: string
-          last_verified_at?: string | null
-          revoked_at?: string | null
-          route_status?: string
-          updated_at?: string
-          user_id?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "sarina_connect_channel_routes_channel_id_fkey"
-            columns: ["channel_id"]
-            isOneToOne: false
-            referencedRelation: "messaging_channels"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "sarina_connect_channel_routes_connection_id_fkey"
-            columns: ["connection_id"]
-            isOneToOne: false
-            referencedRelation: "messaging_connections"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "sarina_connect_channel_routes_consultation_id_fkey"
-            columns: ["consultation_id"]
-            isOneToOne: false
-            referencedRelation: "expert_consultations"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "sarina_connect_channel_routes_user_id_fkey"
-            columns: ["user_id"]
-            isOneToOne: false
-            referencedRelation: "users"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      sarina_connect_consent_events: {
-        Row: {
-          actor_user_id: string
-          consent_scope: NonNullable<Json>
-          event_type: string
-          id: string
-          recorded_at: string
-          route_id: string
-        }
-        ComputedFields: never
-        Insert: {
-          actor_user_id: string
-          consent_scope?: NonNullable<Json>
-          event_type: string
-          id?: string
-          recorded_at?: string
-          route_id: string
-        }
-        Update: {
-          actor_user_id?: string
-          consent_scope?: NonNullable<Json>
-          event_type?: string
-          id?: string
-          recorded_at?: string
-          route_id?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "sarina_connect_consent_events_actor_user_id_fkey"
-            columns: ["actor_user_id"]
-            isOneToOne: false
-            referencedRelation: "users"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "sarina_connect_consent_events_route_id_fkey"
-            columns: ["route_id"]
-            isOneToOne: false
-            referencedRelation: "sarina_connect_channel_routes"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      sarina_connect_delivery_jobs: {
-        Row: {
-          attempt_count: number
-          available_at: string
-          created_at: string
-          delivered_at: string | null
-          delivery_status: string
-          id: string
-          idempotency_key: string
-          last_error_code: string | null
-          locked_at: string | null
-          message_id: string
-          provider_message_ref: string | null
-          route_id: string
-          sent_at: string | null
-          updated_at: string
-        }
-        ComputedFields: never
-        Insert: {
-          attempt_count?: number
-          available_at?: string
-          created_at?: string
-          delivered_at?: string | null
-          delivery_status?: string
-          id?: string
-          idempotency_key: string
-          last_error_code?: string | null
-          locked_at?: string | null
-          message_id: string
-          provider_message_ref?: string | null
-          route_id: string
-          sent_at?: string | null
-          updated_at?: string
-        }
-        Update: {
-          attempt_count?: number
-          available_at?: string
-          created_at?: string
-          delivered_at?: string | null
-          delivery_status?: string
-          id?: string
-          idempotency_key?: string
-          last_error_code?: string | null
-          locked_at?: string | null
-          message_id?: string
-          provider_message_ref?: string | null
-          route_id?: string
-          sent_at?: string | null
-          updated_at?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "sarina_connect_delivery_jobs_message_id_fkey"
-            columns: ["message_id"]
-            isOneToOne: false
-            referencedRelation: "expert_consultation_messages"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "sarina_connect_delivery_jobs_route_id_fkey"
-            columns: ["route_id"]
-            isOneToOne: false
-            referencedRelation: "sarina_connect_channel_routes"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      sarina_connect_provider_events: {
-        Row: {
-          event_type: string
-          id: string
-          message_id: string | null
-          processed_at: string | null
-          processing_status: string
-          provider_code: string
-          provider_event_ref: string
-          received_at: string
-          route_id: string | null
-          safe_metadata: NonNullable<Json>
-        }
-        ComputedFields: never
-        Insert: {
-          event_type: string
-          id?: string
-          message_id?: string | null
-          processed_at?: string | null
-          processing_status?: string
-          provider_code: string
-          provider_event_ref: string
-          received_at?: string
-          route_id?: string | null
-          safe_metadata?: NonNullable<Json>
-        }
-        Update: {
-          event_type?: string
-          id?: string
-          message_id?: string | null
-          processed_at?: string | null
-          processing_status?: string
-          provider_code?: string
-          provider_event_ref?: string
-          received_at?: string
-          route_id?: string | null
-          safe_metadata?: NonNullable<Json>
-        }
-        Relationships: [
-          {
-            foreignKeyName: "sarina_connect_provider_events_message_id_fkey"
-            columns: ["message_id"]
-            isOneToOne: false
-            referencedRelation: "expert_consultation_messages"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "sarina_connect_provider_events_route_id_fkey"
-            columns: ["route_id"]
-            isOneToOne: false
-            referencedRelation: "sarina_connect_channel_routes"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      sarina_faq_entries: {
-        Row: {
-          answer_mode: string
-          created_at: string
-          created_by: string | null
-          entry_slug: string
-          id: string
-          risk_level: string
-          scope_key: string | null
-          scope_type: string
-          status: string
-          topic_id: string
-          updated_at: string
-        }
-        ComputedFields: never
-        Insert: {
-          answer_mode?: string
-          created_at?: string
-          created_by?: string | null
-          entry_slug: string
-          id?: string
-          risk_level?: string
-          scope_key?: string | null
-          scope_type?: string
-          status?: string
-          topic_id: string
-          updated_at?: string
-        }
-        Update: {
-          answer_mode?: string
-          created_at?: string
-          created_by?: string | null
-          entry_slug?: string
-          id?: string
-          risk_level?: string
-          scope_key?: string | null
-          scope_type?: string
-          status?: string
-          topic_id?: string
-          updated_at?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "sarina_faq_entries_created_by_fkey"
-            columns: ["created_by"]
-            isOneToOne: false
-            referencedRelation: "users"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "sarina_faq_entries_topic_id_fkey"
-            columns: ["topic_id"]
-            isOneToOne: false
-            referencedRelation: "sarina_faq_topics"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      sarina_faq_question_signals: {
-        Row: {
-          created_at: string
-          first_seen_at: string
-          id: string
-          language_code: string
-          last_seen_at: string
-          linked_faq_entry_id: string | null
-          normalized_question_redacted: string | null
-          occurrence_count: number
-          privacy_redacted: boolean
-          question_fingerprint: string
-          signal_status: string
-          topic_id: string | null
-          updated_at: string
-        }
-        ComputedFields: never
-        Insert: {
-          created_at?: string
-          first_seen_at?: string
-          id?: string
-          language_code: string
-          last_seen_at?: string
-          linked_faq_entry_id?: string | null
-          normalized_question_redacted?: string | null
-          occurrence_count?: number
-          privacy_redacted?: boolean
-          question_fingerprint: string
-          signal_status?: string
-          topic_id?: string | null
-          updated_at?: string
-        }
-        Update: {
-          created_at?: string
-          first_seen_at?: string
-          id?: string
-          language_code?: string
-          last_seen_at?: string
-          linked_faq_entry_id?: string | null
-          normalized_question_redacted?: string | null
-          occurrence_count?: number
-          privacy_redacted?: boolean
-          question_fingerprint?: string
-          signal_status?: string
-          topic_id?: string | null
-          updated_at?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "sarina_faq_question_signals_linked_faq_entry_id_fkey"
-            columns: ["linked_faq_entry_id"]
-            isOneToOne: false
-            referencedRelation: "sarina_faq_entries"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "sarina_faq_question_signals_topic_id_fkey"
-            columns: ["topic_id"]
-            isOneToOne: false
-            referencedRelation: "sarina_faq_topics"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      sarina_faq_review_events: {
-        Row: {
-          action: string
-          created_at: string
-          details: NonNullable<Json>
-          faq_version_id: string
-          id: string
-          rationale: string
-          reviewer_role: string
-          reviewer_user_id: string | null
-        }
-        ComputedFields: never
-        Insert: {
-          action: string
-          created_at?: string
-          details?: NonNullable<Json>
-          faq_version_id: string
-          id?: string
-          rationale: string
-          reviewer_role: string
-          reviewer_user_id?: string | null
-        }
-        Update: {
-          action?: string
-          created_at?: string
-          details?: NonNullable<Json>
-          faq_version_id?: string
-          id?: string
-          rationale?: string
-          reviewer_role?: string
-          reviewer_user_id?: string | null
-        }
-        Relationships: [
-          {
-            foreignKeyName: "sarina_faq_review_events_faq_version_id_fkey"
-            columns: ["faq_version_id"]
-            isOneToOne: false
-            referencedRelation: "sarina_faq_versions"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "sarina_faq_review_events_reviewer_user_id_fkey"
-            columns: ["reviewer_user_id"]
-            isOneToOne: false
-            referencedRelation: "users"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      sarina_faq_source_references: {
-        Row: {
-          accessed_at: string
-          citation_locator: string | null
-          content_sha256: string | null
-          created_at: string
-          faq_version_id: string
-          id: string
-          publisher: string | null
-          source_published_at: string | null
-          source_title: string
-          source_type: string
-          source_uri: string
-          valid_until: string | null
-        }
-        ComputedFields: never
-        Insert: {
-          accessed_at?: string
-          citation_locator?: string | null
-          content_sha256?: string | null
-          created_at?: string
-          faq_version_id: string
-          id?: string
-          publisher?: string | null
-          source_published_at?: string | null
-          source_title: string
-          source_type: string
-          source_uri: string
-          valid_until?: string | null
-        }
-        Update: {
-          accessed_at?: string
-          citation_locator?: string | null
-          content_sha256?: string | null
-          created_at?: string
-          faq_version_id?: string
-          id?: string
-          publisher?: string | null
-          source_published_at?: string | null
-          source_title?: string
-          source_type?: string
-          source_uri?: string
-          valid_until?: string | null
-        }
-        Relationships: [
-          {
-            foreignKeyName: "sarina_faq_source_references_faq_version_id_fkey"
-            columns: ["faq_version_id"]
-            isOneToOne: false
-            referencedRelation: "sarina_faq_versions"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      sarina_faq_topics: {
-        Row: {
-          created_at: string
-          id: string
-          sort_order: number
-          status: string
-          topic_slug: string
-          updated_at: string
-        }
-        ComputedFields: never
-        Insert: {
-          created_at?: string
-          id?: string
-          sort_order?: number
-          status?: string
-          topic_slug: string
-          updated_at?: string
-        }
-        Update: {
-          created_at?: string
-          id?: string
-          sort_order?: number
-          status?: string
-          topic_slug?: string
-          updated_at?: string
-        }
-        Relationships: []
-      }
-      sarina_faq_usage_events: {
-        Row: {
-          created_at: string
-          faq_version_id: string
-          id: string
-          language_code: string
-          outcome: string
-          retrieval_method: string
-          retrieval_score: number | null
-        }
-        ComputedFields: never
-        Insert: {
-          created_at?: string
-          faq_version_id: string
-          id?: string
-          language_code: string
-          outcome?: string
-          retrieval_method: string
-          retrieval_score?: number | null
-        }
-        Update: {
-          created_at?: string
-          faq_version_id?: string
-          id?: string
-          language_code?: string
-          outcome?: string
-          retrieval_method?: string
-          retrieval_score?: number | null
-        }
-        Relationships: [
-          {
-            foreignKeyName: "sarina_faq_usage_events_faq_version_id_fkey"
-            columns: ["faq_version_id"]
-            isOneToOne: false
-            referencedRelation: "sarina_faq_versions"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      sarina_faq_versions: {
-        Row: {
-          answer_markdown: string
-          answer_short: string
-          approval_role: string | null
-          approved_at: string | null
-          approved_by: string | null
-          canonical_question: string
-          confidence: number
-          created_at: string
-          created_by: string | null
-          faq_entry_id: string
-          id: string
-          keywords: string[]
-          language_code: string
-          published_at: string | null
-          search_document: unknown
-          status: string
-          valid_from: string
-          valid_until: string | null
-          version_no: number
-        }
-        ComputedFields: never
-        Insert: {
-          answer_markdown: string
-          answer_short: string
-          approval_role?: string | null
-          approved_at?: string | null
-          approved_by?: string | null
-          canonical_question: string
-          confidence?: number
-          created_at?: string
-          created_by?: string | null
-          faq_entry_id: string
-          id?: string
-          keywords?: string[]
-          language_code: string
-          published_at?: string | null
-          search_document?: unknown
-          status?: string
-          valid_from?: string
-          valid_until?: string | null
-          version_no: number
-        }
-        Update: {
-          answer_markdown?: string
-          answer_short?: string
-          approval_role?: string | null
-          approved_at?: string | null
-          approved_by?: string | null
-          canonical_question?: string
-          confidence?: number
-          created_at?: string
-          created_by?: string | null
-          faq_entry_id?: string
-          id?: string
-          keywords?: string[]
-          language_code?: string
-          published_at?: string | null
-          search_document?: unknown
-          status?: string
-          valid_from?: string
-          valid_until?: string | null
-          version_no?: number
-        }
-        Relationships: [
-          {
-            foreignKeyName: "sarina_faq_versions_approved_by_fkey"
-            columns: ["approved_by"]
-            isOneToOne: false
-            referencedRelation: "users"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "sarina_faq_versions_created_by_fkey"
-            columns: ["created_by"]
-            isOneToOne: false
-            referencedRelation: "users"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "sarina_faq_versions_faq_entry_id_fkey"
-            columns: ["faq_entry_id"]
-            isOneToOne: false
-            referencedRelation: "sarina_faq_entries"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      sarina_farm_registration_drafts: {
-        Row: {
-          confidence: number | null
-          conversation_id: string | null
-          created_at: string
-          draft: NonNullable<Json>
-          extracted_fields: string[]
-          farm_id: string | null
-          id: string
-          last_extracted_message_at: string | null
-          missing_fields: string[]
-          owner_user_id: string
-          status: string
-          updated_at: string
-        }
-        ComputedFields: never
-        Insert: {
-          confidence?: number | null
-          conversation_id?: string | null
-          created_at?: string
-          draft?: NonNullable<Json>
-          extracted_fields?: string[]
-          farm_id?: string | null
-          id?: string
-          last_extracted_message_at?: string | null
-          missing_fields?: string[]
-          owner_user_id: string
-          status?: string
-          updated_at?: string
-        }
-        Update: {
-          confidence?: number | null
-          conversation_id?: string | null
-          created_at?: string
-          draft?: NonNullable<Json>
-          extracted_fields?: string[]
-          farm_id?: string | null
-          id?: string
-          last_extracted_message_at?: string | null
-          missing_fields?: string[]
-          owner_user_id?: string
-          status?: string
-          updated_at?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "sarina_farm_registration_drafts_conversation_id_fkey"
-            columns: ["conversation_id"]
-            isOneToOne: false
-            referencedRelation: "ai_conversations"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "sarina_farm_registration_drafts_farm_id_fkey"
-            columns: ["farm_id"]
-            isOneToOne: false
-            referencedRelation: "farms"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "sarina_farm_registration_drafts_owner_user_id_fkey"
-            columns: ["owner_user_id"]
-            isOneToOne: false
-            referencedRelation: "users"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      sarina_manus_catalog_tasks: {
-        Row: {
-          catalog_content: NonNullable<Json>
-          catalog_html: string | null
-          catalog_summary: string | null
-          catalog_title: string | null
-          completed_at: string | null
-          consent_brief_id: string
-          created_at: string
-          farm_id: string | null
-          id: string
-          owner_user_id: string
-          produce_offer_id: string
-          quality_notes: NonNullable<Json>
-          seller_id: string
-          source_snapshot: NonNullable<Json>
-          status: string
-          updated_at: string
-        }
-        ComputedFields: never
-        Insert: {
-          catalog_content?: NonNullable<Json>
-          catalog_html?: string | null
-          catalog_summary?: string | null
-          catalog_title?: string | null
-          completed_at?: string | null
-          consent_brief_id: string
-          created_at?: string
-          farm_id?: string | null
-          id?: string
-          owner_user_id: string
-          produce_offer_id: string
-          quality_notes?: NonNullable<Json>
-          seller_id: string
-          source_snapshot: NonNullable<Json>
-          status?: string
-          updated_at?: string
-        }
-        Update: {
-          catalog_content?: NonNullable<Json>
-          catalog_html?: string | null
-          catalog_summary?: string | null
-          catalog_title?: string | null
-          completed_at?: string | null
-          consent_brief_id?: string
-          created_at?: string
-          farm_id?: string | null
-          id?: string
-          owner_user_id?: string
-          produce_offer_id?: string
-          quality_notes?: NonNullable<Json>
-          seller_id?: string
-          source_snapshot?: NonNullable<Json>
-          status?: string
-          updated_at?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "sarina_manus_catalog_tasks_consent_brief_id_fkey"
-            columns: ["consent_brief_id"]
-            isOneToOne: false
-            referencedRelation: "marketplace_manus_offer_briefs"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "sarina_manus_catalog_tasks_farm_id_fkey"
-            columns: ["farm_id"]
-            isOneToOne: false
-            referencedRelation: "farms"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "sarina_manus_catalog_tasks_owner_user_id_fkey"
-            columns: ["owner_user_id"]
-            isOneToOne: false
-            referencedRelation: "users"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "sarina_manus_catalog_tasks_produce_offer_id_fkey"
-            columns: ["produce_offer_id"]
-            isOneToOne: true
-            referencedRelation: "marketplace_produce_offers"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "sarina_manus_catalog_tasks_produce_offer_id_fkey"
-            columns: ["produce_offer_id"]
-            isOneToOne: true
-            referencedRelation: "marketplace_produce_offers_public"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "sarina_manus_catalog_tasks_seller_id_fkey"
-            columns: ["seller_id"]
-            isOneToOne: false
-            referencedRelation: "marketplace_sellers"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      sarina_manus_market_research_drafts: {
-        Row: {
-          created_at: string
-          external_mission_id: string | null
-          findings: NonNullable<Json>
-          id: string
-          market_scope: string
-          produce_offer_id: string | null
-          recommendations: NonNullable<Json>
-          sources: NonNullable<Json>
-          status: string
-          submitted_by: string
-          summary: string
-          title: string
-        }
-        ComputedFields: never
-        Insert: {
-          created_at?: string
-          external_mission_id?: string | null
-          findings?: NonNullable<Json>
-          id?: string
-          market_scope: string
-          produce_offer_id?: string | null
-          recommendations?: NonNullable<Json>
-          sources?: NonNullable<Json>
-          status?: string
-          submitted_by?: string
-          summary: string
-          title: string
-        }
-        Update: {
-          created_at?: string
-          external_mission_id?: string | null
-          findings?: NonNullable<Json>
-          id?: string
-          market_scope?: string
-          produce_offer_id?: string | null
-          recommendations?: NonNullable<Json>
-          sources?: NonNullable<Json>
-          status?: string
-          submitted_by?: string
-          summary?: string
-          title?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "sarina_manus_market_research_drafts_external_mission_id_fkey"
-            columns: ["external_mission_id"]
-            isOneToOne: false
-            referencedRelation: "sci_external_missions"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "sarina_manus_market_research_drafts_produce_offer_id_fkey"
-            columns: ["produce_offer_id"]
-            isOneToOne: false
-            referencedRelation: "marketplace_produce_offers"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "sarina_manus_market_research_drafts_produce_offer_id_fkey"
-            columns: ["produce_offer_id"]
-            isOneToOne: false
-            referencedRelation: "marketplace_produce_offers_public"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      sarina_need_report_deliveries: {
-        Row: {
-          created_at: string
-          decision: string
-          id: string
-          reason_code: string
-          recipient_type: string
-          recipient_user_id: string
-          report_id: string
-        }
-        ComputedFields: never
-        Insert: {
-          created_at?: string
-          decision: string
-          id?: string
-          reason_code: string
-          recipient_type: string
-          recipient_user_id: string
-          report_id: string
-        }
-        Update: {
-          created_at?: string
-          decision?: string
-          id?: string
-          reason_code?: string
-          recipient_type?: string
-          recipient_user_id?: string
-          report_id?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "sarina_need_report_deliveries_recipient_user_id_fkey"
-            columns: ["recipient_user_id"]
-            isOneToOne: false
-            referencedRelation: "users"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "sarina_need_report_deliveries_report_id_fkey"
-            columns: ["report_id"]
-            isOneToOne: false
-            referencedRelation: "sarina_need_reports"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      sarina_need_reports: {
-        Row: {
-          aggregate_subject_count: number
-          case_request_id: string | null
-          consent_granted: boolean
-          contains_farmer_identity: boolean
-          contains_raw_farm_records: boolean
-          created_at: string
-          formally_referred: boolean
-          generated_at: string
-          id: string
-          is_active: boolean
-          is_aggregated: boolean
-          is_assigned_to_recipient: boolean
-          payload: NonNullable<Json>
-          recipient_entity_id: string
-          recipient_type: string
-          recipient_user_id: string | null
-          referral_id: string | null
-          region_id: string | null
-          report_kind: string
-          source_refs: NonNullable<Json>
-        }
-        ComputedFields: never
-        Insert: {
-          aggregate_subject_count?: number
-          case_request_id?: string | null
-          consent_granted?: boolean
-          contains_farmer_identity?: boolean
-          contains_raw_farm_records?: boolean
-          created_at?: string
-          formally_referred?: boolean
-          generated_at?: string
-          id?: string
-          is_active?: boolean
-          is_aggregated?: boolean
-          is_assigned_to_recipient?: boolean
-          payload: NonNullable<Json>
-          recipient_entity_id: string
-          recipient_type: string
-          recipient_user_id?: string | null
-          referral_id?: string | null
-          region_id?: string | null
-          report_kind: string
-          source_refs?: NonNullable<Json>
-        }
-        Update: {
-          aggregate_subject_count?: number
-          case_request_id?: string | null
-          consent_granted?: boolean
-          contains_farmer_identity?: boolean
-          contains_raw_farm_records?: boolean
-          created_at?: string
-          formally_referred?: boolean
-          generated_at?: string
-          id?: string
-          is_active?: boolean
-          is_aggregated?: boolean
-          is_assigned_to_recipient?: boolean
-          payload?: NonNullable<Json>
-          recipient_entity_id?: string
-          recipient_type?: string
-          recipient_user_id?: string | null
-          referral_id?: string | null
-          region_id?: string | null
-          report_kind?: string
-          source_refs?: NonNullable<Json>
-        }
-        Relationships: [
-          {
-            foreignKeyName: "sarina_need_reports_case_request_id_fkey"
-            columns: ["case_request_id"]
-            isOneToOne: false
-            referencedRelation: "expert_requests"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "sarina_need_reports_recipient_user_id_fkey"
-            columns: ["recipient_user_id"]
-            isOneToOne: false
-            referencedRelation: "users"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "sarina_need_reports_referral_id_fkey"
-            columns: ["referral_id"]
-            isOneToOne: false
-            referencedRelation: "institutional_service_requests"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "sarina_need_reports_region_id_fkey"
-            columns: ["region_id"]
-            isOneToOne: false
-            referencedRelation: "agricultural_admin_regions"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      sarina_report_access_audit: {
-        Row: {
-          actor_user_id: string
-          after_state: NonNullable<Json>
-          before_state: NonNullable<Json>
-          created_at: string
-          expert_profile_id: string | null
-          id: string
-          organization_id: string | null
-          principal_type: string
-          target_user_id: string
-        }
-        ComputedFields: never
-        Insert: {
-          actor_user_id: string
-          after_state?: NonNullable<Json>
-          before_state?: NonNullable<Json>
-          created_at?: string
-          expert_profile_id?: string | null
-          id?: string
-          organization_id?: string | null
-          principal_type: string
-          target_user_id: string
-        }
-        Update: {
-          actor_user_id?: string
-          after_state?: NonNullable<Json>
-          before_state?: NonNullable<Json>
-          created_at?: string
-          expert_profile_id?: string | null
-          id?: string
-          organization_id?: string | null
-          principal_type?: string
-          target_user_id?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "sarina_report_access_audit_actor_user_id_fkey"
-            columns: ["actor_user_id"]
-            isOneToOne: false
-            referencedRelation: "users"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "sarina_report_access_audit_expert_profile_id_fkey"
-            columns: ["expert_profile_id"]
-            isOneToOne: false
-            referencedRelation: "expert_profiles"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "sarina_report_access_audit_organization_id_fkey"
-            columns: ["organization_id"]
-            isOneToOne: false
-            referencedRelation: "organizations"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "sarina_report_access_audit_target_user_id_fkey"
-            columns: ["target_user_id"]
-            isOneToOne: false
-            referencedRelation: "users"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      sarina_report_access_grants: {
-        Row: {
-          access_level: string
-          created_at: string
-          created_by_user_id: string
-          expert_profile_id: string | null
-          id: string
-          organization_id: string | null
-          principal_type: string
-          principal_user_id: string
-          updated_at: string
-          updated_by_user_id: string
-        }
-        ComputedFields: never
-        Insert: {
-          access_level: string
-          created_at?: string
-          created_by_user_id: string
-          expert_profile_id?: string | null
-          id?: string
-          organization_id?: string | null
-          principal_type: string
-          principal_user_id: string
-          updated_at?: string
-          updated_by_user_id: string
-        }
-        Update: {
-          access_level?: string
-          created_at?: string
-          created_by_user_id?: string
-          expert_profile_id?: string | null
-          id?: string
-          organization_id?: string | null
-          principal_type?: string
-          principal_user_id?: string
-          updated_at?: string
-          updated_by_user_id?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "sarina_report_access_grants_created_by_user_id_fkey"
-            columns: ["created_by_user_id"]
-            isOneToOne: false
-            referencedRelation: "users"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "sarina_report_access_grants_expert_profile_id_fkey"
-            columns: ["expert_profile_id"]
-            isOneToOne: false
-            referencedRelation: "expert_profiles"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "sarina_report_access_grants_organization_id_fkey"
-            columns: ["organization_id"]
-            isOneToOne: false
-            referencedRelation: "organizations"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "sarina_report_access_grants_principal_user_id_fkey"
-            columns: ["principal_user_id"]
-            isOneToOne: false
-            referencedRelation: "users"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "sarina_report_access_grants_updated_by_user_id_fkey"
-            columns: ["updated_by_user_id"]
-            isOneToOne: false
-            referencedRelation: "users"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      sarina_report_access_regions: {
-        Row: {
-          created_at: string
-          grant_id: string
-          region_id: string
-        }
-        ComputedFields: never
-        Insert: {
-          created_at?: string
-          grant_id: string
-          region_id: string
-        }
-        Update: {
-          created_at?: string
-          grant_id?: string
-          region_id?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "sarina_report_access_regions_grant_id_fkey"
-            columns: ["grant_id"]
-            isOneToOne: false
-            referencedRelation: "sarina_report_access_grants"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "sarina_report_access_regions_region_id_fkey"
-            columns: ["region_id"]
-            isOneToOne: false
-            referencedRelation: "agricultural_admin_regions"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
       sarina_service_entitlements: {
         Row: {
           access_status: string
           created_at: string
           expires_at: string | null
           id: string
-          metadata: NonNullable<Json>
+          metadata: Json
           service_code: string
           source_code: string
           starts_at: string
           updated_at: string
           user_id: string
         }
-        ComputedFields: never
         Insert: {
           access_status?: string
           created_at?: string
           expires_at?: string | null
           id?: string
-          metadata?: NonNullable<Json>
+          metadata?: Json
           service_code: string
           source_code?: string
           starts_at?: string
@@ -12559,7 +5987,7 @@ export type Database = {
           created_at?: string
           expires_at?: string | null
           id?: string
-          metadata?: NonNullable<Json>
+          metadata?: Json
           service_code?: string
           source_code?: string
           starts_at?: string
@@ -12572,169 +6000,6 @@ export type Database = {
             columns: ["user_id"]
             isOneToOne: false
             referencedRelation: "users"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      sci_agent_health_events: {
-        Row: {
-          agent_instance_id: string
-          event_type: string
-          evidence: NonNullable<Json>
-          health: string
-          id: number
-          occurred_at: string
-          reason_code: string
-          runtime_state: string
-        }
-        ComputedFields: never
-        Insert: {
-          agent_instance_id: string
-          event_type: string
-          evidence?: NonNullable<Json>
-          health: string
-          id?: never
-          occurred_at?: string
-          reason_code: string
-          runtime_state: string
-        }
-        Update: {
-          agent_instance_id?: string
-          event_type?: string
-          evidence?: NonNullable<Json>
-          health?: string
-          id?: never
-          occurred_at?: string
-          reason_code?: string
-          runtime_state?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "sci_agent_health_events_agent_instance_id_fkey"
-            columns: ["agent_instance_id"]
-            isOneToOne: false
-            referencedRelation: "sci_agent_runtime"
-            referencedColumns: ["agent_instance_id"]
-          },
-        ]
-      }
-      sci_agent_runtime: {
-        Row: {
-          active_task_count: number
-          adapter_id: string
-          agent_instance_id: string
-          capabilities: string[]
-          capability_check_ok: boolean | null
-          capacity: number | null
-          created_at: string
-          dispatch_enabled: boolean
-          last_capability_check_at: string | null
-          last_error_at: string | null
-          last_error_code: string | null
-          last_heartbeat_at: string | null
-          last_success_at: string | null
-          lifecycle_state: string
-          runtime_metadata: NonNullable<Json>
-          specialist_role: string
-          updated_at: string
-        }
-        ComputedFields: never
-        Insert: {
-          active_task_count?: number
-          adapter_id: string
-          agent_instance_id: string
-          capabilities?: string[]
-          capability_check_ok?: boolean | null
-          capacity?: number | null
-          created_at?: string
-          dispatch_enabled?: boolean
-          last_capability_check_at?: string | null
-          last_error_at?: string | null
-          last_error_code?: string | null
-          last_heartbeat_at?: string | null
-          last_success_at?: string | null
-          lifecycle_state?: string
-          runtime_metadata?: NonNullable<Json>
-          specialist_role: string
-          updated_at?: string
-        }
-        Update: {
-          active_task_count?: number
-          adapter_id?: string
-          agent_instance_id?: string
-          capabilities?: string[]
-          capability_check_ok?: boolean | null
-          capacity?: number | null
-          created_at?: string
-          dispatch_enabled?: boolean
-          last_capability_check_at?: string | null
-          last_error_at?: string | null
-          last_error_code?: string | null
-          last_heartbeat_at?: string | null
-          last_success_at?: string | null
-          lifecycle_state?: string
-          runtime_metadata?: NonNullable<Json>
-          specialist_role?: string
-          updated_at?: string
-        }
-        Relationships: []
-      }
-      sci_external_missions: {
-        Row: {
-          adapter_id: string
-          created_at: string
-          domain: string
-          draft_id: string | null
-          external_started_at: string | null
-          external_task_id: string
-          external_task_url: string
-          id: string
-          linked_by_auth_user_id: string | null
-          report_received_at: string | null
-          specialist_role: string
-          status: string
-          title: string
-          updated_at: string
-        }
-        ComputedFields: never
-        Insert: {
-          adapter_id: string
-          created_at?: string
-          domain: string
-          draft_id?: string | null
-          external_started_at?: string | null
-          external_task_id: string
-          external_task_url: string
-          id?: string
-          linked_by_auth_user_id?: string | null
-          report_received_at?: string | null
-          specialist_role: string
-          status?: string
-          title: string
-          updated_at?: string
-        }
-        Update: {
-          adapter_id?: string
-          created_at?: string
-          domain?: string
-          draft_id?: string | null
-          external_started_at?: string | null
-          external_task_id?: string
-          external_task_url?: string
-          id?: string
-          linked_by_auth_user_id?: string | null
-          report_received_at?: string | null
-          specialist_role?: string
-          status?: string
-          title?: string
-          updated_at?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "sci_external_missions_draft_id_fkey"
-            columns: ["draft_id"]
-            isOneToOne: false
-            referencedRelation: "sarina_manus_market_research_drafts"
             referencedColumns: ["id"]
           },
         ]
@@ -12756,23 +6021,22 @@ export type Database = {
           farmer_accepted_at: string | null
           farmer_user_id: string
           id: string
-          payment_schedule: NonNullable<Json>
+          payment_schedule: Json
           platform_fee_model: string
           platform_fee_rate: number | null
           pricing_model: string
           proposed_at: string | null
-          result_definition: NonNullable<Json>
+          result_definition: Json
           service_key: string | null
           service_type: string
           source_request_id: string | null
           start_at: string | null
           status: string
-          terms_snapshot: NonNullable<Json>
+          terms_snapshot: Json
           title: string
           updated_at: string
           version: number
         }
-        ComputedFields: never
         Insert: {
           base_amount?: number
           cancelled_at?: string | null
@@ -12789,18 +6053,18 @@ export type Database = {
           farmer_accepted_at?: string | null
           farmer_user_id: string
           id?: string
-          payment_schedule?: NonNullable<Json>
+          payment_schedule?: Json
           platform_fee_model?: string
           platform_fee_rate?: number | null
           pricing_model: string
           proposed_at?: string | null
-          result_definition?: NonNullable<Json>
+          result_definition?: Json
           service_key?: string | null
           service_type: string
           source_request_id?: string | null
           start_at?: string | null
           status?: string
-          terms_snapshot?: NonNullable<Json>
+          terms_snapshot?: Json
           title: string
           updated_at?: string
           version?: number
@@ -12821,18 +6085,18 @@ export type Database = {
           farmer_accepted_at?: string | null
           farmer_user_id?: string
           id?: string
-          payment_schedule?: NonNullable<Json>
+          payment_schedule?: Json
           platform_fee_model?: string
           platform_fee_rate?: number | null
           pricing_model?: string
           proposed_at?: string | null
-          result_definition?: NonNullable<Json>
+          result_definition?: Json
           service_key?: string | null
           service_type?: string
           source_request_id?: string | null
           start_at?: string | null
           status?: string
-          terms_snapshot?: NonNullable<Json>
+          terms_snapshot?: Json
           title?: string
           updated_at?: string
           version?: number
@@ -12874,7 +6138,7 @@ export type Database = {
           created_at: string
           id: string
           kid: string
-          notes: NonNullable<Json>
+          notes: Json
           public_key_b64url: string
           public_key_fingerprint: string
           revoked_at: string | null
@@ -12883,13 +6147,12 @@ export type Database = {
           valid_from: string
           valid_until: string | null
         }
-        ComputedFields: never
         Insert: {
           alg: string
           created_at?: string
           id?: string
           kid: string
-          notes?: NonNullable<Json>
+          notes?: Json
           public_key_b64url: string
           public_key_fingerprint: string
           revoked_at?: string | null
@@ -12903,7 +6166,7 @@ export type Database = {
           created_at?: string
           id?: string
           kid?: string
-          notes?: NonNullable<Json>
+          notes?: Json
           public_key_b64url?: string
           public_key_fingerprint?: string
           revoked_at?: string | null
@@ -12940,7 +6203,6 @@ export type Database = {
           soil_texture: string | null
           test_method: string | null
         }
-        ComputedFields: never
         Insert: {
           calcium_carbonate_pct?: number | null
           cec_cmol_kg?: number | null
@@ -13023,7 +6285,6 @@ export type Database = {
           srid: number
           srtext: string | null
         }
-        ComputedFields: never
         Insert: {
           auth_name?: string | null
           auth_srid?: number | null
@@ -13040,501 +6301,6 @@ export type Database = {
         }
         Relationships: []
       }
-      specialist_productivity_reward_events: {
-        Row: {
-          awarded_credit_units: number | null
-          created_at: string
-          evidence_summary: NonNullable<Json>
-          expert_profile_id: string
-          farm_id: string
-          id: string
-          improvement_action_id: string | null
-          measurement_id: string | null
-          product_id: string
-          requested_credit_units: number
-          review_note: string | null
-          reviewed_at: string | null
-          reviewed_by: string | null
-          status: string
-          updated_at: string
-        }
-        ComputedFields: never
-        Insert: {
-          awarded_credit_units?: number | null
-          created_at?: string
-          evidence_summary?: NonNullable<Json>
-          expert_profile_id: string
-          farm_id: string
-          id?: string
-          improvement_action_id?: string | null
-          measurement_id?: string | null
-          product_id: string
-          requested_credit_units: number
-          review_note?: string | null
-          reviewed_at?: string | null
-          reviewed_by?: string | null
-          status?: string
-          updated_at?: string
-        }
-        Update: {
-          awarded_credit_units?: number | null
-          created_at?: string
-          evidence_summary?: NonNullable<Json>
-          expert_profile_id?: string
-          farm_id?: string
-          id?: string
-          improvement_action_id?: string | null
-          measurement_id?: string | null
-          product_id?: string
-          requested_credit_units?: number
-          review_note?: string | null
-          reviewed_at?: string | null
-          reviewed_by?: string | null
-          status?: string
-          updated_at?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "specialist_productivity_reward_event_improvement_action_id_fkey"
-            columns: ["improvement_action_id"]
-            isOneToOne: false
-            referencedRelation: "expert_farm_action_schedule"
-            referencedColumns: ["action_id"]
-          },
-          {
-            foreignKeyName: "specialist_productivity_reward_event_improvement_action_id_fkey"
-            columns: ["improvement_action_id"]
-            isOneToOne: false
-            referencedRelation: "farm_improvement_actions"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "specialist_productivity_reward_events_expert_profile_id_fkey"
-            columns: ["expert_profile_id"]
-            isOneToOne: false
-            referencedRelation: "expert_profiles"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "specialist_productivity_reward_events_farm_id_fkey"
-            columns: ["farm_id"]
-            isOneToOne: false
-            referencedRelation: "farms"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "specialist_productivity_reward_events_measurement_id_fkey"
-            columns: ["measurement_id"]
-            isOneToOne: false
-            referencedRelation: "farm_productivity_measurements"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "specialist_productivity_reward_events_product_id_fkey"
-            columns: ["product_id"]
-            isOneToOne: false
-            referencedRelation: "marketplace_products"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "specialist_productivity_reward_events_reviewed_by_fkey"
-            columns: ["reviewed_by"]
-            isOneToOne: false
-            referencedRelation: "users"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      specialist_productivity_reward_rules: {
-        Row: {
-          created_at: string
-          created_by: string | null
-          credit_units: number
-          id: string
-          is_active: boolean
-          minimum_measurements: number
-          product_id: string
-          requires_expert_review: boolean
-          rule_notes: string | null
-          updated_at: string
-          valid_from: string
-          valid_until: string | null
-        }
-        ComputedFields: never
-        Insert: {
-          created_at?: string
-          created_by?: string | null
-          credit_units: number
-          id?: string
-          is_active?: boolean
-          minimum_measurements?: number
-          product_id: string
-          requires_expert_review?: boolean
-          rule_notes?: string | null
-          updated_at?: string
-          valid_from?: string
-          valid_until?: string | null
-        }
-        Update: {
-          created_at?: string
-          created_by?: string | null
-          credit_units?: number
-          id?: string
-          is_active?: boolean
-          minimum_measurements?: number
-          product_id?: string
-          requires_expert_review?: boolean
-          rule_notes?: string | null
-          updated_at?: string
-          valid_from?: string
-          valid_until?: string | null
-        }
-        Relationships: [
-          {
-            foreignKeyName: "specialist_productivity_reward_rules_created_by_fkey"
-            columns: ["created_by"]
-            isOneToOne: false
-            referencedRelation: "users"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "specialist_productivity_reward_rules_product_id_fkey"
-            columns: ["product_id"]
-            isOneToOne: false
-            referencedRelation: "marketplace_products"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      specialist_secretary_learning_events: {
-        Row: {
-          created_at: string
-          decision: string | null
-          decision_event_id: string | null
-          event_type: string
-          evidence_snapshot: NonNullable<Json>
-          farm_id: string
-          id: string
-          insight_key: string
-          insight_title: string
-          note: string | null
-          outcome: string | null
-          reason: string
-          reviewer_user_id: string
-          source_fingerprint: string
-          suggested_next_step: string
-        }
-        ComputedFields: never
-        Insert: {
-          created_at?: string
-          decision?: string | null
-          decision_event_id?: string | null
-          event_type: string
-          evidence_snapshot?: NonNullable<Json>
-          farm_id: string
-          id?: string
-          insight_key: string
-          insight_title: string
-          note?: string | null
-          outcome?: string | null
-          reason: string
-          reviewer_user_id: string
-          source_fingerprint: string
-          suggested_next_step: string
-        }
-        Update: {
-          created_at?: string
-          decision?: string | null
-          decision_event_id?: string | null
-          event_type?: string
-          evidence_snapshot?: NonNullable<Json>
-          farm_id?: string
-          id?: string
-          insight_key?: string
-          insight_title?: string
-          note?: string | null
-          outcome?: string | null
-          reason?: string
-          reviewer_user_id?: string
-          source_fingerprint?: string
-          suggested_next_step?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "specialist_secretary_learning_events_decision_event_id_fkey"
-            columns: ["decision_event_id"]
-            isOneToOne: false
-            referencedRelation: "specialist_secretary_learning_events"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "specialist_secretary_learning_events_farm_id_fkey"
-            columns: ["farm_id"]
-            isOneToOne: false
-            referencedRelation: "farms"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "specialist_secretary_learning_events_reviewer_user_id_fkey"
-            columns: ["reviewer_user_id"]
-            isOneToOne: false
-            referencedRelation: "users"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      specialist_workspace_credit_ledger: {
-        Row: {
-          created_at: string
-          delta_units: number
-          description_code: string
-          entry_type: string
-          expert_profile_id: string
-          id: string
-          idempotency_key: string
-          metadata: NonNullable<Json>
-          source_event_id: string | null
-        }
-        ComputedFields: never
-        Insert: {
-          created_at?: string
-          delta_units: number
-          description_code: string
-          entry_type: string
-          expert_profile_id: string
-          id?: string
-          idempotency_key: string
-          metadata?: NonNullable<Json>
-          source_event_id?: string | null
-        }
-        Update: {
-          created_at?: string
-          delta_units?: number
-          description_code?: string
-          entry_type?: string
-          expert_profile_id?: string
-          id?: string
-          idempotency_key?: string
-          metadata?: NonNullable<Json>
-          source_event_id?: string | null
-        }
-        Relationships: [
-          {
-            foreignKeyName: "specialist_workspace_credit_ledger_expert_profile_id_fkey"
-            columns: ["expert_profile_id"]
-            isOneToOne: false
-            referencedRelation: "expert_profiles"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      specialist_workspace_pricing: {
-        Row: {
-          ai_price_per_1k_tokens: number
-          billing_enabled: boolean
-          credit_unit_price: number
-          currency_code: string
-          grace_period_days: number
-          id: number
-          included_monthly_credits: number
-          overage_enabled: boolean
-          reward_multiplier: number
-          reward_review_required: boolean
-          updated_at: string
-          updated_by: string | null
-          workspace_monthly_fee: number
-        }
-        ComputedFields: never
-        Insert: {
-          ai_price_per_1k_tokens?: number
-          billing_enabled?: boolean
-          credit_unit_price?: number
-          currency_code?: string
-          grace_period_days?: number
-          id?: number
-          included_monthly_credits?: number
-          overage_enabled?: boolean
-          reward_multiplier?: number
-          reward_review_required?: boolean
-          updated_at?: string
-          updated_by?: string | null
-          workspace_monthly_fee?: number
-        }
-        Update: {
-          ai_price_per_1k_tokens?: number
-          billing_enabled?: boolean
-          credit_unit_price?: number
-          currency_code?: string
-          grace_period_days?: number
-          id?: number
-          included_monthly_credits?: number
-          overage_enabled?: boolean
-          reward_multiplier?: number
-          reward_review_required?: boolean
-          updated_at?: string
-          updated_by?: string | null
-          workspace_monthly_fee?: number
-        }
-        Relationships: [
-          {
-            foreignKeyName: "specialist_workspace_pricing_updated_by_fkey"
-            columns: ["updated_by"]
-            isOneToOne: false
-            referencedRelation: "users"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      specialist_workspace_subscriptions: {
-        Row: {
-          billing_status: string
-          created_at: string
-          current_period_end: string | null
-          current_period_start: string | null
-          expert_profile_id: string
-          external_customer_ref: string | null
-          external_subscription_ref: string | null
-          id: string
-          metadata: NonNullable<Json>
-          next_billing_at: string | null
-          plan_code: string
-          starts_at: string
-          status: string
-          updated_at: string
-        }
-        ComputedFields: never
-        Insert: {
-          billing_status?: string
-          created_at?: string
-          current_period_end?: string | null
-          current_period_start?: string | null
-          expert_profile_id: string
-          external_customer_ref?: string | null
-          external_subscription_ref?: string | null
-          id?: string
-          metadata?: NonNullable<Json>
-          next_billing_at?: string | null
-          plan_code?: string
-          starts_at?: string
-          status?: string
-          updated_at?: string
-        }
-        Update: {
-          billing_status?: string
-          created_at?: string
-          current_period_end?: string | null
-          current_period_start?: string | null
-          expert_profile_id?: string
-          external_customer_ref?: string | null
-          external_subscription_ref?: string | null
-          id?: string
-          metadata?: NonNullable<Json>
-          next_billing_at?: string | null
-          plan_code?: string
-          starts_at?: string
-          status?: string
-          updated_at?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "specialist_workspace_subscriptions_expert_profile_id_fkey"
-            columns: ["expert_profile_id"]
-            isOneToOne: true
-            referencedRelation: "expert_profiles"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      user_content_bookmarks: {
-        Row: {
-          content_id: string
-          created_at: string
-          user_id: string
-        }
-        ComputedFields: never
-        Insert: {
-          content_id: string
-          created_at?: string
-          user_id: string
-        }
-        Update: {
-          content_id?: string
-          created_at?: string
-          user_id?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "user_content_bookmarks_content_id_fkey"
-            columns: ["content_id"]
-            isOneToOne: false
-            referencedRelation: "educational_contents"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "user_content_bookmarks_user_id_fkey"
-            columns: ["user_id"]
-            isOneToOne: false
-            referencedRelation: "users"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      user_content_progress: {
-        Row: {
-          completed_at: string | null
-          content_id: string
-          id: string
-          last_accessed_at: string
-          last_position_seconds: number | null
-          lesson_id: string | null
-          progress_percent: number
-          user_id: string
-        }
-        ComputedFields: never
-        Insert: {
-          completed_at?: string | null
-          content_id: string
-          id?: string
-          last_accessed_at?: string
-          last_position_seconds?: number | null
-          lesson_id?: string | null
-          progress_percent?: number
-          user_id: string
-        }
-        Update: {
-          completed_at?: string | null
-          content_id?: string
-          id?: string
-          last_accessed_at?: string
-          last_position_seconds?: number | null
-          lesson_id?: string | null
-          progress_percent?: number
-          user_id?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "user_content_progress_content_id_fkey"
-            columns: ["content_id"]
-            isOneToOne: false
-            referencedRelation: "educational_contents"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "user_content_progress_lesson_id_fkey"
-            columns: ["lesson_id"]
-            isOneToOne: false
-            referencedRelation: "educational_lessons"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "user_content_progress_user_id_fkey"
-            columns: ["user_id"]
-            isOneToOne: false
-            referencedRelation: "users"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
       user_roles: {
         Row: {
           granted_at: string
@@ -13545,7 +6311,6 @@ export type Database = {
           scope_type: string
           user_id: string
         }
-        ComputedFields: never
         Insert: {
           granted_at?: string
           granted_by?: string | null
@@ -13592,74 +6357,49 @@ export type Database = {
         Row: {
           account_status: string
           auth_user_id: string | null
-          avatar_path: string | null
-          communication_preferences: NonNullable<Json>
+          communication_preferences: Json
           conversation_locale: string
           country_id: string | null
           created_at: string
           email: string | null
           full_name: string | null
-          has_shop: boolean | null
-          home_region_id: string | null
           id: string
-          livestock_types: string[]
-          organization_region: string | null
-          organization_region_scope: string | null
           phone_e164: string | null
           preferred_language: string
-          registration_track: string | null
           ui_locale: string
           updated_at: string
-          username: string | null
           voice_locale: string
         }
-        ComputedFields: never
         Insert: {
           account_status?: string
           auth_user_id?: string | null
-          avatar_path?: string | null
-          communication_preferences?: NonNullable<Json>
+          communication_preferences?: Json
           conversation_locale?: string
           country_id?: string | null
           created_at?: string
           email?: string | null
           full_name?: string | null
-          has_shop?: boolean | null
-          home_region_id?: string | null
           id?: string
-          livestock_types?: string[]
-          organization_region?: string | null
-          organization_region_scope?: string | null
           phone_e164?: string | null
           preferred_language?: string
-          registration_track?: string | null
           ui_locale?: string
           updated_at?: string
-          username?: string | null
           voice_locale?: string
         }
         Update: {
           account_status?: string
           auth_user_id?: string | null
-          avatar_path?: string | null
-          communication_preferences?: NonNullable<Json>
+          communication_preferences?: Json
           conversation_locale?: string
           country_id?: string | null
           created_at?: string
           email?: string | null
           full_name?: string | null
-          has_shop?: boolean | null
-          home_region_id?: string | null
           id?: string
-          livestock_types?: string[]
-          organization_region?: string | null
-          organization_region_scope?: string | null
           phone_e164?: string | null
           preferred_language?: string
-          registration_track?: string | null
           ui_locale?: string
           updated_at?: string
-          username?: string | null
           voice_locale?: string
         }
         Relationships: [
@@ -13668,13 +6408,6 @@ export type Database = {
             columns: ["country_id"]
             isOneToOne: false
             referencedRelation: "countries"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "users_home_region_id_fkey"
-            columns: ["home_region_id"]
-            isOneToOne: false
-            referencedRelation: "deployment_regions"
             referencedColumns: ["id"]
           },
         ]
@@ -13704,7 +6437,6 @@ export type Database = {
           test_method: string | null
           water_source: string | null
         }
-        ComputedFields: never
         Insert: {
           bicarbonate_mg_l?: number | null
           boron_mg_l?: number | null
@@ -13780,7 +6512,7 @@ export type Database = {
           observed_at: string
           precipitation_mm: number | null
           quality_score: number | null
-          raw_payload: NonNullable<Json>
+          raw_payload: Json
           relative_humidity_pct: number | null
           solar_radiation_w_m2: number | null
           source_id: string | null
@@ -13788,7 +6520,6 @@ export type Database = {
           wind_direction_deg: number | null
           wind_speed_m_s: number | null
         }
-        ComputedFields: never
         Insert: {
           created_at?: string
           data_kind?: string
@@ -13798,7 +6529,7 @@ export type Database = {
           observed_at: string
           precipitation_mm?: number | null
           quality_score?: number | null
-          raw_payload?: NonNullable<Json>
+          raw_payload?: Json
           relative_humidity_pct?: number | null
           solar_radiation_w_m2?: number | null
           source_id?: string | null
@@ -13815,7 +6546,7 @@ export type Database = {
           observed_at?: string
           precipitation_mm?: number | null
           quality_score?: number | null
-          raw_payload?: NonNullable<Json>
+          raw_payload?: Json
           relative_humidity_pct?: number | null
           solar_radiation_w_m2?: number | null
           source_id?: string | null
@@ -13842,143 +6573,6 @@ export type Database = {
       }
     }
     Views: {
-      expert_farm_action_schedule: {
-        Row: {
-          action_description: string | null
-          action_id: string | null
-          action_status: string | null
-          action_title: string | null
-          actual_cost: number | null
-          completed_at: string | null
-          currency_code: string | null
-          due_date: string | null
-          farm_id: string | null
-          farm_name: string | null
-          farmer_user_id: string | null
-          is_due_this_week: boolean | null
-          is_overdue: boolean | null
-          outcome_notes: string | null
-          plan_id: string | null
-          plan_origin: string | null
-          plan_priority: string | null
-          plan_status: string | null
-          plan_title: string | null
-          requires_expert_review: boolean | null
-        }
-        ComputedFields: never
-        Relationships: [
-          {
-            foreignKeyName: "farm_improvement_plans_farm_id_fkey"
-            columns: ["farm_id"]
-            isOneToOne: false
-            referencedRelation: "farms"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "farms_owner_user_id_fkey"
-            columns: ["farmer_user_id"]
-            isOneToOne: false
-            referencedRelation: "users"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      expert_farm_productivity_timeline: {
-        Row: {
-          confidence_score: number | null
-          crop_cycle_id: string | null
-          default_unit: string | null
-          evidence_refs: Json | null
-          farm_id: string | null
-          farm_name: string | null
-          field_id: string | null
-          label_en: string | null
-          label_fa: string | null
-          metric_code: string | null
-          metric_value: number | null
-          notes: string | null
-          observed_at: string | null
-          period_end: string | null
-          period_start: string | null
-          quality_label: string | null
-          source_type: string | null
-          unit_code: string | null
-        }
-        ComputedFields: never
-        Relationships: [
-          {
-            foreignKeyName: "farm_productivity_measurements_crop_cycle_id_fkey"
-            columns: ["crop_cycle_id"]
-            isOneToOne: false
-            referencedRelation: "crop_cycles"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "farm_productivity_measurements_farm_id_fkey"
-            columns: ["farm_id"]
-            isOneToOne: false
-            referencedRelation: "farms"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "farm_productivity_measurements_field_id_fkey"
-            columns: ["field_id"]
-            isOneToOne: false
-            referencedRelation: "farm_fields"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "farm_productivity_measurements_metric_code_fkey"
-            columns: ["metric_code"]
-            isOneToOne: false
-            referencedRelation: "farm_productivity_metric_definitions"
-            referencedColumns: ["metric_code"]
-          },
-        ]
-      }
-      expert_supervised_farm_dashboard: {
-        Row: {
-          actions_due_this_week_count: number | null
-          active_plan_count: number | null
-          area_unit: string | null
-          contract_status: string | null
-          country_id: string | null
-          farm_id: string | null
-          farm_name: string | null
-          farmer_user_id: string | null
-          latest_farm_observation_at: string | null
-          latest_productivity_measurement_at: string | null
-          overdue_action_count: number | null
-          service_contract_id: string | null
-          service_end_at: string | null
-          service_start_at: string | null
-          total_area: number | null
-        }
-        ComputedFields: never
-        Relationships: [
-          {
-            foreignKeyName: "farms_country_id_fkey"
-            columns: ["country_id"]
-            isOneToOne: false
-            referencedRelation: "countries"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "service_contracts_farm_id_fkey"
-            columns: ["farm_id"]
-            isOneToOne: false
-            referencedRelation: "farms"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "service_contracts_farmer_user_id_fkey"
-            columns: ["farmer_user_id"]
-            isOneToOne: false
-            referencedRelation: "users"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
       geography_columns: {
         Row: {
           coord_dimension: number | null
@@ -13989,7 +6583,6 @@ export type Database = {
           srid: number | null
           type: string | null
         }
-        ComputedFields: never
         Relationships: []
       }
       geometry_columns: {
@@ -14002,7 +6595,6 @@ export type Database = {
           srid: number | null
           type: string | null
         }
-        ComputedFields: never
         Insert: {
           coord_dimension?: number | null
           f_geometry_column?: unknown
@@ -14021,106 +6613,6 @@ export type Database = {
           srid?: number | null
           type?: string | null
         }
-        Relationships: []
-      }
-      marketplace_buyer_requirements_public: {
-        Row: {
-          buyer_label: string | null
-          buyer_type: string | null
-          certifications: string[] | null
-          city: string | null
-          country: string | null
-          created_at: string | null
-          crop_name: string | null
-          id: string | null
-          logistics_requirements: string | null
-          needed_by: string | null
-          organization_id: string | null
-          packaging_requirements: string | null
-          quality_requirements: string | null
-          region: string | null
-          status: string | null
-          target_quantity: number | null
-          unit_label: string | null
-          updated_at: string | null
-          variety_label: string | null
-        }
-        ComputedFields: never
-        Insert: {
-          buyer_label?: string | null
-          buyer_type?: string | null
-          certifications?: string[] | null
-          city?: string | null
-          country?: string | null
-          created_at?: string | null
-          crop_name?: string | null
-          id?: string | null
-          logistics_requirements?: string | null
-          needed_by?: string | null
-          organization_id?: string | null
-          packaging_requirements?: string | null
-          quality_requirements?: string | null
-          region?: string | null
-          status?: string | null
-          target_quantity?: number | null
-          unit_label?: string | null
-          updated_at?: string | null
-          variety_label?: string | null
-        }
-        Update: {
-          buyer_label?: string | null
-          buyer_type?: string | null
-          certifications?: string[] | null
-          city?: string | null
-          country?: string | null
-          created_at?: string | null
-          crop_name?: string | null
-          id?: string | null
-          logistics_requirements?: string | null
-          needed_by?: string | null
-          organization_id?: string | null
-          packaging_requirements?: string | null
-          quality_requirements?: string | null
-          region?: string | null
-          status?: string | null
-          target_quantity?: number | null
-          unit_label?: string | null
-          updated_at?: string | null
-          variety_label?: string | null
-        }
-        Relationships: [
-          {
-            foreignKeyName: "marketplace_buyer_requirements_organization_id_fkey"
-            columns: ["organization_id"]
-            isOneToOne: false
-            referencedRelation: "organizations"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      marketplace_produce_offers_public: {
-        Row: {
-          availability_state: string | null
-          buyer_disclosure_level: string | null
-          created_at: string | null
-          description: string | null
-          expected_quantity: number | null
-          expected_ready_date: string | null
-          id: string | null
-          image_urls: Json | null
-          name: string | null
-          origin_country: string | null
-          origin_region: string | null
-          packaging_capabilities: string[] | null
-          producer_label: string | null
-          quality_claims: string | null
-          quality_evidence_status: string | null
-          quantity_confidence: string | null
-          quantity_source: string | null
-          unit_label: string | null
-          updated_at: string | null
-        }
-        ComputedFields: never
         Relationships: []
       }
       organization_rating_summary: {
@@ -14129,7 +6621,6 @@ export type Database = {
           organization_id: string | null
           review_count: number | null
         }
-        ComputedFields: never
         Relationships: [
           {
             foreignKeyName: "organization_reviews_organization_id_fkey"
@@ -14150,14 +6641,8 @@ export type Database = {
         Args: { col: string; tbl: unknown }
         Returns: unknown
       }
-      _postgis_pgsql_version: {
-        Args: Record<PropertyKey, never>
-        Returns: string
-      }
-      _postgis_scripts_pgsql_version: {
-        Args: Record<PropertyKey, never>
-        Returns: string
-      }
+      _postgis_pgsql_version: { Args: never; Returns: string }
+      _postgis_scripts_pgsql_version: { Args: never; Returns: string }
       _postgis_selectivity: {
         Args: { att_name: string; geom: unknown; mode?: string; tbl: unknown }
         Returns: number
@@ -14275,110 +6760,9 @@ export type Database = {
             }
             Returns: string
           }
-      admin_create_specialist_productivity_reward_rule: {
-        Args: {
-          p_credit_units: number
-          p_minimum_measurements?: number
-          p_product_id: string
-          p_rule_notes?: string
-        }
-        Returns: string
-      }
-      admin_list_marketplace_review_queue: {
-        Args: Record<PropertyKey, never>
-        Returns: Json
-      }
-      admin_list_sarina_market_research_drafts: {
-        Args: Record<PropertyKey, never>
-        Returns: Json
-      }
-      admin_list_sarina_report_access: {
-        Args: Record<PropertyKey, never>
-        Returns: {
-          access_level: string
-          expert_profile_id: string
-          organization_id: string
-          principal_type: string
-          principal_user_id: string
-          region_ids: string[]
-          updated_at: string
-        }[]
-      }
-      admin_list_sarina_users: {
-        Args: Record<PropertyKey, never>
-        Returns: {
-          account_status: string
-          created_at: string
-          email: string
-          full_name: string
-          id: string
-          role_codes: string[]
-        }[]
-      }
-      admin_review_expert_profile: {
-        Args: { p_profile_id: string; p_status: string }
-        Returns: Json
-      }
-      admin_review_expert_profile_with_report_access: {
-        Args: {
-          p_profile_id: string
-          p_region_ids?: string[]
-          p_report_access_level?: string
-          p_status: string
-        }
-        Returns: Json
-      }
-      admin_review_marketplace_product: {
-        Args: { p_notes?: string; p_product_id: string; p_status: string }
-        Returns: Json
-      }
-      admin_review_marketplace_seller: {
-        Args: { p_notes?: string; p_seller_id: string; p_status: string }
-        Returns: Json
-      }
-      admin_review_organization_application: {
-        Args: { p_application_id: string; p_status: string }
-        Returns: Json
-      }
-      admin_review_organization_application_with_report_access: {
-        Args: {
-          p_application_id: string
-          p_region_ids?: string[]
-          p_report_access_level?: string
-          p_status: string
-        }
-        Returns: Json
-      }
-      admin_review_sarina_market_research_draft: {
-        Args: { p_decision: string; p_draft_id: string }
-        Returns: Json
-      }
-      admin_set_sarina_report_access: {
-        Args: {
-          p_access_level: string
-          p_expert_profile_id: string
-          p_organization_id: string
-          p_principal_type: string
-          p_region_ids?: string[]
-          p_target_user_id: string
-        }
-        Returns: Json
-      }
-      admin_set_sarina_user_roles: {
-        Args: { p_role_codes: string[]; p_target_user_id: string }
-        Returns: Json
-      }
-      admin_set_sarina_user_status: {
-        Args: { p_status: string; p_target_user_id: string }
-        Returns: Json
-      }
       cancel_marketplace_order: {
         Args: { p_order_id: string }
         Returns: boolean
-      }
-      create_expert_partnership_offer: {
-        Args: { p_offer: Json; p_request_id: string }
-        Returns: string
       }
       create_marketplace_order: {
         Args: {
@@ -14386,10 +6770,6 @@ export type Database = {
           p_seller_id: string
           p_shipping_address: Json
         }
-        Returns: string
-      }
-      create_marketplace_produce_conversation: {
-        Args: { p_buyer_requirement_id: string; p_offer_id: string }
         Returns: string
       }
       create_marketplace_quote_request: {
@@ -14402,15 +6782,13 @@ export type Database = {
         }
         Returns: string
       }
-      current_sarina_user_id: {
-        Args: Record<PropertyKey, never>
-        Returns: string
+      admin_review_expert_profile: {
+        Args: { p_profile_id: string; p_status: string }
+        Returns: Json
       }
+      current_sarina_user_id: { Args: never; Returns: string }
       current_user_has_role: { Args: { p_role_code: string }; Returns: boolean }
-      disablelongtransactions: {
-        Args: Record<PropertyKey, never>
-        Returns: string
-      }
+      disablelongtransactions: { Args: never; Returns: string }
       dropgeometrycolumn:
         | {
             Args: {
@@ -14441,23 +6819,8 @@ export type Database = {
           }
         | { Args: { schema_name: string; table_name: string }; Returns: string }
         | { Args: { table_name: string }; Returns: string }
-      enablelongtransactions: {
-        Args: Record<PropertyKey, never>
-        Returns: string
-      }
-      ensure_my_expert_public_identifier: {
-        Args: Record<PropertyKey, never>
-        Returns: string
-      }
-      ensure_my_sarina_farmer_identifier: {
-        Args: Record<PropertyKey, never>
-        Returns: string
-      }
+      enablelongtransactions: { Args: never; Returns: string }
       equals: { Args: { geom1: unknown; geom2: unknown }; Returns: boolean }
-      farmer_has_organization_service_scope: {
-        Args: { p_organization_id: string }
-        Returns: boolean
-      }
       geometry: { Args: { "": string }; Returns: unknown }
       geometry_above: {
         Args: { geom1: unknown; geom2: unknown }
@@ -14556,28 +6919,10 @@ export type Database = {
         Returns: boolean
       }
       geomfromewkt: { Args: { "": string }; Returns: unknown }
-      get_farm_field_boundary_geojson: {
-        Args: { p_farm_id: string }
-        Returns: Json
-      }
-      get_sarina_chat_sender_profiles: {
-        Args: { p_user_ids: string[] }
-        Returns: {
-          auth_user_id: string
-          avatar_bucket: string
-          avatar_path: string
-          display_name: string
-          role_label: string
-        }[]
-      }
-      gettransactionid: { Args: Record<PropertyKey, never>; Returns: unknown }
-      is_current_user_active_expert_for_farm: {
-        Args: { p_farm_id: string }
-        Returns: boolean
-      }
-      is_sarina_admin: { Args: Record<PropertyKey, never>; Returns: boolean }
+      gettransactionid: { Args: never; Returns: unknown }
+      is_sarina_admin: { Args: never; Returns: boolean }
       list_my_marketplace_organizations: {
-        Args: Record<PropertyKey, never>
+        Args: never
         Returns: {
           display_name: string
           organization_id: string
@@ -14595,39 +6940,7 @@ export type Database = {
           status: string
         }[]
       }
-      longtransactionsenabled: {
-        Args: Record<PropertyKey, never>
-        Returns: boolean
-      }
-      lookup_farmer_by_public_code: {
-        Args: { p_organization_id: string; p_public_code: string }
-        Returns: {
-          administrative_regions: string[]
-          consent_expires_at: string
-          consent_scopes: string[]
-          country_id: string
-          farmer_code: string
-          farmer_name: string
-          visible_farm_count: number
-        }[]
-      }
-      lookup_institutional_message_recipient: {
-        Args: { p_organization_id: string; p_public_code: string }
-        Returns: {
-          consent_expires_at: string
-          display_name: string
-          public_code: string
-          recipient_kind: string
-        }[]
-      }
-      mark_institutional_thread_read: {
-        Args: { p_thread_id: string }
-        Returns: number
-      }
-      mark_marketplace_messages_read: {
-        Args: { p_conversation_id: string }
-        Returns: number
-      }
+      longtransactionsenabled: { Args: never; Returns: boolean }
       organization_has_scoped_access: {
         Args: {
           p_capability_code: string
@@ -14667,60 +6980,21 @@ export type Database = {
         Args: { geomcolumn: string; geomschema: string; geomtable: string }
         Returns: string
       }
-      postgis_extensions_upgrade: {
-        Args: Record<PropertyKey, never>
-        Returns: string
-      }
-      postgis_full_version: {
-        Args: Record<PropertyKey, never>
-        Returns: string
-      }
-      postgis_geos_version: {
-        Args: Record<PropertyKey, never>
-        Returns: string
-      }
-      postgis_lib_build_date: {
-        Args: Record<PropertyKey, never>
-        Returns: string
-      }
-      postgis_lib_revision: {
-        Args: Record<PropertyKey, never>
-        Returns: string
-      }
-      postgis_lib_version: { Args: Record<PropertyKey, never>; Returns: string }
-      postgis_libjson_version: {
-        Args: Record<PropertyKey, never>
-        Returns: string
-      }
-      postgis_liblwgeom_version: {
-        Args: Record<PropertyKey, never>
-        Returns: string
-      }
-      postgis_libprotobuf_version: {
-        Args: Record<PropertyKey, never>
-        Returns: string
-      }
-      postgis_libxml_version: {
-        Args: Record<PropertyKey, never>
-        Returns: string
-      }
-      postgis_proj_version: {
-        Args: Record<PropertyKey, never>
-        Returns: string
-      }
-      postgis_scripts_build_date: {
-        Args: Record<PropertyKey, never>
-        Returns: string
-      }
-      postgis_scripts_installed: {
-        Args: Record<PropertyKey, never>
-        Returns: string
-      }
-      postgis_scripts_released: {
-        Args: Record<PropertyKey, never>
-        Returns: string
-      }
-      postgis_svn_version: { Args: Record<PropertyKey, never>; Returns: string }
+      postgis_extensions_upgrade: { Args: never; Returns: string }
+      postgis_full_version: { Args: never; Returns: string }
+      postgis_geos_version: { Args: never; Returns: string }
+      postgis_lib_build_date: { Args: never; Returns: string }
+      postgis_lib_revision: { Args: never; Returns: string }
+      postgis_lib_version: { Args: never; Returns: string }
+      postgis_libjson_version: { Args: never; Returns: string }
+      postgis_liblwgeom_version: { Args: never; Returns: string }
+      postgis_libprotobuf_version: { Args: never; Returns: string }
+      postgis_libxml_version: { Args: never; Returns: string }
+      postgis_proj_version: { Args: never; Returns: string }
+      postgis_scripts_build_date: { Args: never; Returns: string }
+      postgis_scripts_installed: { Args: never; Returns: string }
+      postgis_scripts_released: { Args: never; Returns: string }
+      postgis_svn_version: { Args: never; Returns: string }
       postgis_type_name: {
         Args: {
           coord_dimension: number
@@ -14729,122 +7003,8 @@ export type Database = {
         }
         Returns: string
       }
-      postgis_version: { Args: Record<PropertyKey, never>; Returns: string }
-      postgis_wagyu_version: {
-        Args: Record<PropertyKey, never>
-        Returns: string
-      }
-      record_sarina_faq_question_signal: {
-        Args: {
-          p_language_code: string
-          p_question_fingerprint: string
-          p_topic_id?: string
-        }
-        Returns: undefined
-      }
-      regional_accept_sync_event: {
-        Args: {
-          p_aggregate_id: string
-          p_aggregate_type: string
-          p_consent_id: string
-          p_data_categories: Json
-          p_event_payload: Json
-          p_event_type: string
-          p_event_version: number
-          p_payload_sha256: string
-          p_request_nonce: string
-          p_schema_version: number
-          p_source_event_id: string
-          p_source_region_id: string
-          p_source_updated_at?: string
-          p_target_region_id: string
-        }
-        Returns: Json
-      }
-      regional_claim_sync_outbox: {
-        Args: { p_lease_seconds?: number; p_limit?: number }
-        Returns: {
-          acknowledged_at: string | null
-          aggregate_id: string
-          aggregate_type: string
-          attempt_count: number
-          available_at: string
-          consent_id: string
-          created_at: string
-          data_categories: NonNullable<Json>
-          delivery_status: string
-          event_payload: NonNullable<Json>
-          event_type: string
-          event_version: number
-          id: string
-          idempotency_key: string
-          last_error_code: string | null
-          locked_at: string | null
-          schema_version: number
-          sent_at: string | null
-          source_region_id: string
-          target_region_id: string
-          updated_at: string
-        }[]
-        SetofOptions: {
-          from: "*"
-          to: "regional_sync_outbox"
-          isOneToOne: false
-          isSetofReturn: true
-        }
-      }
-      regional_enqueue_sync_event: {
-        Args: {
-          p_aggregate_id: string
-          p_aggregate_type: string
-          p_consent_id: string
-          p_data_categories: Json
-          p_event_payload: Json
-          p_event_type: string
-          p_event_version: number
-          p_idempotency_key: string
-          p_schema_version: number
-          p_source_region_id: string
-          p_target_region_id: string
-        }
-        Returns: string
-      }
-      regional_record_sync_delivery: {
-        Args: {
-          p_error_code?: string
-          p_event_id: string
-          p_retry_after_seconds?: number
-          p_success: boolean
-        }
-        Returns: Json
-      }
-      reply_institutional_message: {
-        Args: { p_message: string; p_thread_id: string }
-        Returns: string
-      }
-      resolve_institutional_message_recipient: {
-        Args: { p_organization_id: string; p_public_code: string }
-        Returns: {
-          consent_expires_at: string
-          country_id: string
-          display_name: string
-          public_code: string
-          recipient_kind: string
-          recipient_user_id: string
-        }[]
-      }
-      respond_to_expert_case_handover: {
-        Args: { p_accept: boolean; p_handover_id: string }
-        Returns: Json
-      }
-      review_authority_onboarding_request: {
-        Args: {
-          p_new_status: string
-          p_request_id: string
-          p_review_notes: string
-        }
-        Returns: Json
-      }
+      postgis_version: { Args: never; Returns: string }
+      postgis_wagyu_version: { Args: never; Returns: string }
       review_marketplace_seller_change_request: {
         Args: {
           p_decision: string
@@ -14852,194 +7012,6 @@ export type Database = {
           p_review_note?: string
         }
         Returns: boolean
-      }
-      review_specialist_productivity_reward: {
-        Args: {
-          p_approve: boolean
-          p_review_note?: string
-          p_reward_event_id: string
-        }
-        Returns: string
-      }
-      revoke_my_farmer_authority_consent: {
-        Args: { p_consent_id: string }
-        Returns: boolean
-      }
-      run_farm_productivity_context_analysis: {
-        Args: { p_farm_id?: string }
-        Returns: Json
-      }
-      run_farm_productivity_evaluation: {
-        Args: { p_farm_id?: string }
-        Returns: Json
-      }
-      sarina_finalize_public_chat_unknown_cost: {
-        Args: { p_request_id: string }
-        Returns: boolean
-      }
-      sarina_release_public_chat_budget: {
-        Args: { p_request_id: string }
-        Returns: boolean
-      }
-      sarina_reserve_public_chat_budget: {
-        Args: { p_request_id: string; p_user_id: string }
-        Returns: {
-          allowed: boolean
-          code: string
-          reserved_amount: number
-        }[]
-      }
-      sarina_settle_public_chat_budget: {
-        Args: {
-          p_input_tokens: number
-          p_latency_ms?: number
-          p_output_tokens: number
-          p_request_id: string
-        }
-        Returns: boolean
-      }
-      sci_authorize_task_dispatch: {
-        Args: {
-          p_human_approval_ref?: string
-          p_policy_decision_ref: string
-          p_task_id: string
-        }
-        Returns: Json
-      }
-      sci_cancel_task: {
-        Args: { p_owner_auth_user_id: string; p_task_id: string }
-        Returns: Json
-      }
-      sci_claim_tasks: {
-        Args: {
-          p_lease_seconds?: number
-          p_limit?: number
-          p_worker_id: string
-        }
-        Returns: Json[]
-      }
-      sci_complete_task: {
-        Args: { p_lease_token: string; p_result: Json; p_task_id: string }
-        Returns: Json
-      }
-      sci_create_task: { Args: { p_task: Json }; Returns: Json }
-      sci_fail_task: {
-        Args: {
-          p_error_code: string
-          p_lease_token: string
-          p_retryable?: boolean
-          p_task_id: string
-        }
-        Returns: Json
-      }
-      sci_get_task_tree: {
-        Args: { p_owner_auth_user_id: string; p_task_id: string }
-        Returns: Json
-      }
-      sci_heartbeat_task: {
-        Args: {
-          p_lease_seconds?: number
-          p_lease_token: string
-          p_task_id: string
-        }
-        Returns: Json
-      }
-      sci_recover_expired_tasks: { Args: { p_limit?: number }; Returns: Json }
-      search_sarina_agri_knowledge: {
-        Args: {
-          p_crop_code?: string
-          p_language_code?: string
-          p_limit?: number
-          p_query: string
-          p_region_code?: string
-          p_topic_slug?: string
-          p_variety_code?: string
-        }
-        Returns: {
-          answer_mode: string
-          canonical_name: string
-          causal_factors: Json
-          confidence: number
-          crop_code: string
-          diagnostic_protocol: Json
-          differential_diagnosis: Json
-          entry_id: string
-          entry_type: string
-          evidence_grade: string
-          evidence_references: Json
-          favorable_conditions: Json
-          language_code: string
-          management_biological: Json
-          management_chemical: Json
-          management_cultural: Json
-          management_prevention: Json
-          region_code: string
-          retrieval_score: number
-          risk_level: string
-          safety_and_regulatory_notes: string
-          scientific_name: string
-          summary: string
-          symptoms: Json
-          topic_slug: string
-          variety_code: string
-          version_id: string
-          yield_impact: Json
-        }[]
-      }
-      search_sarina_faq: {
-        Args: {
-          p_fallback_language_code?: string
-          p_language_code?: string
-          p_limit?: number
-          p_query: string
-          p_scope_key?: string
-          p_scope_type?: string
-          p_topic_slug?: string
-        }
-        Returns: {
-          answer_markdown: string
-          answer_mode: string
-          answer_short: string
-          canonical_question: string
-          confidence: number
-          faq_entry_id: string
-          faq_version_id: string
-          language_code: string
-          retrieval_score: number
-          risk_level: string
-          source_references: Json
-          topic_slug: string
-        }[]
-      }
-      send_institutional_message: {
-        Args: {
-          p_message: string
-          p_organization_id: string
-          p_public_code: string
-          p_subject: string
-        }
-        Returns: {
-          message_id: string
-          recipient_kind: string
-          recipient_name: string
-          thread_id: string
-        }[]
-      }
-      send_marketplace_message: {
-        Args: { p_message: string; p_quote_request_id: string }
-        Returns: string
-      }
-      send_marketplace_produce_message: {
-        Args: { p_conversation_id: string; p_message: string }
-        Returns: string
-      }
-      set_expert_profile_avatar: {
-        Args: { p_avatar_path: string }
-        Returns: undefined
-      }
-      set_my_sarina_avatar: {
-        Args: { p_avatar_path: string }
-        Returns: undefined
       }
       set_my_sarina_roles: {
         Args: { p_role_codes: string[] }
@@ -15653,20 +7625,6 @@ export type Database = {
         Returns: Json
       }
       unlockrows: { Args: { "": string }; Returns: number }
-      update_institutional_service_request: {
-        Args: {
-          p_event_message?: string
-          p_organization_response?: string
-          p_request_id: string
-          p_status: string
-        }
-        Returns: {
-          new_status: string
-          old_status: string
-          request_id: string
-          updated_at: string
-        }[]
-      }
       updategeometrysrid: {
         Args: {
           catalogn_name: string
