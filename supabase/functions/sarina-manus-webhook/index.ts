@@ -112,10 +112,9 @@ Deno.serve(async (req: Request) => {
 
   const { data: centralMission } = await admin.from("sci_external_missions")
     .select("id,status").eq("external_task_id", externalTaskId).maybeSingle();
-  if (centralMission && !["draft_received", "owner_review", "accepted", "rejected", "failed"].includes(centralMission.status)) {
-    const centralStatus = eventType === "task_created"
-      ? "submitted_external"
-      : stopReason === "ask" ? "waiting_for_input" : "stopped";
+  if (centralMission && eventType === "task_stopped"
+    && !["draft_received", "owner_review", "accepted", "rejected", "failed"].includes(centralMission.status)) {
+    const centralStatus = stopReason === "ask" ? "waiting_for_input" : "stopped";
     await admin.from("sci_external_missions").update({ status: centralStatus, updated_at: now }).eq("id", centralMission.id);
   }
 
