@@ -57,7 +57,7 @@ function IsoFarmMap({fields,crops,irrigation,recommendations,aiRecommendations,a
  </div>;
 }
 export default function FarmerMapFirstHome({session,onOpenFarms}:{session:Session;onOpenFarms:()=>void;onNavigate:(page:"weekly-plan"|"productivity")=>void}){
- const[farm,setFarm]=useState<Farm|null>(null),[fields,setFields]=useState<Field[]>([]),[crops,setCrops]=useState<CropCycle[]>([]),[irrigation,setIrrigation]=useState<IrrigationEvent[]>([]),[assets,setAssets]=useState<FarmAsset[]>([]),[ponds,setPonds]=useState<FarmPondFeature[]>([]),[routes,setRoutes]=useState<FarmRouteFeature[]>([]);
+ const[farm,setFarm]=useState<Farm|null>(null),[fields,setFields]=useState<Field[]>([]),[crops,setCrops]=useState<CropCycle[]>([]);
  const[loading,setLoading]=useState(true),[error,setError]=useState("");
  useEffect(()=>{
   let active=true;
@@ -67,8 +67,8 @@ export default function FarmerMapFirstHome({session,onOpenFarms}:{session:Sessio
     const{data:farms,error:farmsError}=await db.from("farms").select("id,farm_name,total_area,area_unit,water_structures,irrigation_systems,registration_profile").order("created_at",{ascending:false}).limit(1);
     if(farmsError)throw farmsError;
     const selectedFarm=(farms??[])[0] as Farm|undefined;
-    if(!selectedFarm){if(active){setFarm(null);setFields([]);setCrops([]);setIrrigation([]);setAssets([]);setPonds([]);setRoutes([]);}return;}
-    const [fieldResult,cropResult,waterResult,assetResult,pondResult,routeResult]=await Promise.all([
+    if(!selectedFarm){if(active){setFarm(null);setFields([]);setCrops([]);}return;}
+    const [fieldResult,cropResult]=await Promise.all([
      db.from("farm_fields").select("id,farm_id,field_name,area,area_unit,boundary").eq("farm_id",selectedFarm.id).limit(500),
      db.from("crop_cycles").select("id,farm_id,field_id,crop_label,variety_label,crop_role,tree_age_years,yield_quantity,yield_unit,yield_period,tree_count,plant_spacing_m,row_spacing_m,planting_pattern,planted_area,status").eq("farm_id",selectedFarm.id).in("status",["active","planned"]).limit(300),
      db.from("irrigation_events").select("id,farm_id,field_id,irrigation_method,water_source,started_at,notes").eq("farm_id",selectedFarm.id).order("started_at",{ascending:false}).limit(200),
