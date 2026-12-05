@@ -15,6 +15,18 @@ const normalize=(v:string)=>v.toLocaleLowerCase().replace(/[ي]/g,"ی").replace(
 const splitTags=(v:string)=>v.split(/[،,;؛\n]+/).map(x=>x.trim()).filter(Boolean).slice(0,20);
 const safeOfferImage=(value:unknown):string|undefined=>Array.isArray(value)?value.find((x):x is string=>typeof x==="string"&&x.startsWith("https://")):undefined;
 const safeHttpUrl=(value:unknown):string|undefined=>typeof value==="string"&&/^https?:\/\//i.test(value)?value:undefined;
+
+async function describeDispatchError(error:any):Promise<string>{
+ const context=error?.context;
+ let payload:any=null;
+ try{if(context&&typeof context.clone==="function")payload=await context.clone().json();}catch{}
+ if(payload?.code==="MANUS_API_KEY_NOT_CONFIGURED")return "کلید اتصال Manus در تنظیمات امن Supabase ثبت نشده است. مأموریت در صف باقی مانده و هنوز در Manus ساخته نشده است.";
+ if(payload?.code==="MANUS_WEBHOOK_SETUP_FAILED")return "ثبت وب‌هوک اعلان وضعیت در Manus انجام نشد؛ مأموریت ساخته نشده است.";
+ if(payload?.code==="ACTIVE_CONSENT_REQUIRED")return "رضایت فعال کشاورز برای اشتراک همین محصول پیدا نشد.";
+ const detail=typeof payload?.message==="string"?payload.message:typeof payload?.code==="string"?payload.code:"";
+ const status=typeof context?.status==="number"?" (HTTP "+context.status+")":"";
+ return (detail||error?.message||"خطای نامشخص در ارسال مأموریت")+status;
+};
 const availabilityLabels:Record<string,string>={pre_harvest:"پیش از برداشت · عرضه برنامه‌ریزی‌شده",ready_for_packaging:"قابل برنامه‌ریزی برای بسته‌بندی",ready_for_delivery:"آماده تحویل"};
 const offerStatusLabels:Record<string,string>={draft:"پیش‌نویس",pending_review:"در انتظار تأیید فروشندگی",published:"منتشرشده برای خریداران",paused:"متوقف‌شده",closed:"بسته‌شده"};
 const confidenceLabels:Record<string,string>={low:"اطمینان کم",medium:"اطمینان متوسط",high:"اطمینان بالا"};
@@ -260,15 +272,17 @@ export default function FarmerProduceMarketWorkspace({userId}:{userId:string}){
     throw new Error("وضعیت فعلی مأموریت برای ارسال مستقیم مناسب نیست: "+task.status);
    }
    const dispatchResult=await db.functions.invoke("sarina-manus-dispatch",{body:{task_id:task.id}});
+   let dispatchErrorMessage="";
    if(dispatchResult.error){
-    const detail=dispatchResult.error.message||"خطای نامشخص در فراخوانی تابع ارسال";
-    setError("رضایت شما محفوظ است، اما ارسال به Manus انجام نشد: "+detail);
+    dispatchErrorMessage=await describeDispatchError(dispatchResult.error);
    }else if(dispatchResult.data?.ok){
     setNotice("مأموریت به Manus ارسال شد؛ شناسه و وضعیت دریافت در همین پرونده پیگیری می‌شود.");
    }else{
-    setError("ارسال به Manus کامل نشد: "+String(dispatchResult.data?.message||dispatchResult.data?.code||"پاسخ نامشخص"));
+    dispatchErrorMessage=String(dispatchResult.data?.message||dispatchResult.data?.code||"پاسخ نامشخص");
    }
-   setManusConsent(false);await load();
+   setManusConsent(false);
+   await load();
+   if(dispatchErrorMessage)setError("رضایت شما محفوظ است، اما ارسال به Manus انجام نشد: "+dispatchErrorMessage);
   }catch(e){setError(e instanceof Error?e.message:"اشتراک کنترل‌شده اطلاعات با Manus انجام نشد.");}
   finally{setBusy(false);}
  }
@@ -278,10 +292,12 @@ export default function FarmerProduceMarketWorkspace({userId}:{userId:string}){
   setBusy(true);setError("");setNotice("");
   try{
    const {data,error}=await db.functions.invoke("sarina-manus-dispatch",{body:{task_id:task.id}});
-   if(error){setError("ارسال به Manus انجام نشد: "+(error.message||"خطای نامشخص"));}
+   let dispatchErrorMessage="";
+   if(error){dispatchErrorMessage=await describeDispatchError(error);}
    else if(data?.ok){setNotice("مأموریت با موفقیت به Manus ارسال شد و وضعیت آن در SARINA پیگیری می‌شود.");}
-   else{setError("ارسال مأموریت کامل نشد: "+String(data?.message||data?.code||"پاسخ نامشخص"));}
+   else{dispatchErrorMessage=String(data?.message||data?.code||"پاسخ نامشخص");}
    await load();
+   if(dispatchErrorMessage)setError("ارسال به Manus انجام نشد: "+dispatchErrorMessage);
   }catch(e){setError(e instanceof Error?e.message:"ارسال مأموریت به Manus انجام نشد.");}
   finally{setBusy(false);}
  }
