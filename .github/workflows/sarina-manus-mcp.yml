@@ -29,6 +29,9 @@ on:
       - "supabase/migrations/*sarina_manus_sci_mission*"
       - "supabase/migrations/*sarina_manus_sci_mission_retry_history*"
       - "src/components/FarmerProduceMarketWorkspace.tsx"
+      - "src/components/MarketplaceAdminReviewWorkspace.tsx"
+      - "src/SarinaCompanion.tsx"
+      - "supabase/migrations/*sarina_manus_catalog_review*"
       - ".github/workflows/sarina-manus-mcp.yml"
 
 jobs:
