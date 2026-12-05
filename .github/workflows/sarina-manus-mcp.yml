@@ -5,10 +5,12 @@ on:
     paths:
       - "supabase/functions/sarina-manus-mcp/**"
       - "supabase/migrations/*sarina_manus_direct_mcp*"
+      - "supabase/migrations/*sarina_manus_catalog*"
+      - "src/components/FarmerProduceMarketWorkspace.tsx"
       - ".github/workflows/sarina-manus-mcp.yml"
   push:
     branches:
-      - "feature/sarina-manus-mcp-direct"
+      - "main"
     paths:
       - "supabase/functions/sarina-manus-mcp/**"
       - "supabase/migrations/*sarina_manus_direct_mcp*"
