@@ -157,3 +157,10 @@ The API key must be stored only in Supabase Edge Function Secrets, never in sour
 ### Central SCI registry linkage
 
 Each successfully created Manus API task is also registered in `public.sci_external_missions` with its provider ID, URL, adapter, specialist role, domain, initiating auth user, and linked catalog task. The catalog task stores the current `sci_external_mission_id`; retries create a new central mission row so previous provider attempts remain auditable. Verified provider status changes and catalog draft completion/failure are synchronized back to this central registry. The Manus runtime's `dispatch_enabled` flag reflects whether `MANUS_API_KEY` is configured, while the separate MCP heartbeat still reports capability and capacity evidence.
+
+
+### Admin review and farmer companion delivery
+
+A Manus catalog is not treated as publishable when the provider stops. Only a successful `save_catalog_draft` moves it to `draft_ready`. The central admin review workspace now lists those private drafts and supports `approved`, `revision_requested`, and `rejected` decisions. Each decision records the reviewer, timestamp, notes, and an entry in the SARINA admin audit log.
+
+The review transaction writes a `catalog_result` notification linked to the catalog task. `SarinaCompanion` reads that notification type alongside market research results and presents the reviewed summary in the farmer's SARINA conversation. Client-side notification inserts remain revoked; only trusted server-side review functions can create notifications. A revision request returns the task to the Manus MCP revision path, and the next saved draft clears the previous review markers.
