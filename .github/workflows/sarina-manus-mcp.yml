@@ -4,8 +4,11 @@ on:
   pull_request:
     paths:
       - "supabase/functions/sarina-manus-mcp/**"
+      - "supabase/functions/sarina-manus-dispatch/**"
+      - "supabase/functions/sarina-manus-webhook/**"
       - "supabase/migrations/*sarina_manus_direct_mcp*"
       - "supabase/migrations/*sarina_manus_catalog*"
+      - "supabase/migrations/*sarina_manus_api_v2_dispatch*"
       - "src/components/FarmerProduceMarketWorkspace.tsx"
       - ".github/workflows/sarina-manus-mcp.yml"
   push:
@@ -13,7 +16,12 @@ on:
       - "main"
     paths:
       - "supabase/functions/sarina-manus-mcp/**"
+      - "supabase/functions/sarina-manus-dispatch/**"
+      - "supabase/functions/sarina-manus-webhook/**"
       - "supabase/migrations/*sarina_manus_direct_mcp*"
+      - "supabase/migrations/*sarina_manus_catalog*"
+      - "supabase/migrations/*sarina_manus_api_v2_dispatch*"
+      - "src/components/FarmerProduceMarketWorkspace.tsx"
       - ".github/workflows/sarina-manus-mcp.yml"
 
 jobs:
@@ -24,5 +32,8 @@ jobs:
       - uses: denoland/setup-deno@v2
         with:
           deno-version: v2.x
-      - name: Type-check direct Manus MCP Edge Function
-        run: deno check --config supabase/functions/sarina-manus-mcp/deno.json supabase/functions/sarina-manus-mcp/index.ts
+      - name: Type-check Manus MCP, dispatch, and webhook Edge Functions
+        run: |
+          deno check --config supabase/functions/sarina-manus-mcp/deno.json supabase/functions/sarina-manus-mcp/index.ts
+          deno check --config supabase/functions/sarina-manus-dispatch/deno.json supabase/functions/sarina-manus-dispatch/index.ts
+          deno check --config supabase/functions/sarina-manus-webhook/deno.json supabase/functions/sarina-manus-webhook/index.ts
