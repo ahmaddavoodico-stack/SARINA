@@ -104,6 +104,7 @@ Deno.serve(async (req: Request) => {
       provider_status: null,
       provider_message: null,
       provider_stop_reason: null,
+      sci_external_mission_id: null,
       updated_at: now,
     })
     .eq("id", taskId).eq("status", task.status)
