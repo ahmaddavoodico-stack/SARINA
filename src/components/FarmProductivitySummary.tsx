@@ -94,7 +94,7 @@ function buildSummary(baseline:Baseline|null,measurements:MetricRow[],contextRow
   if((item.key==="water_applied"||item.key==="irrigation_volume")&&indicators.some(i=>i.key==="water_productivity"))continue;
   const delta=normalizedIntensity(item);if(delta===null)continue;
   const domain:Domain=item.key==="water_applied"||item.key==="irrigation_volume"?"water":item.key==="input_cost"?"economics":"inputs";
-  scoreItems.push({key:item.key+"_per_output",domain,improvementPercent:-delta,quality:qualityValue(item.quality,null)});
+  scoreItems.push({key:item.key+"_per_output",domain,improvementPercent:-delta,quality:qualityValue(item.quality,item.confidenceScore)});
  }
  const unique=new Map<string,{key:string;domain:Domain;improvementPercent:number;quality:number}>();
  for(const item of scoreItems)if(!unique.has(item.key))unique.set(item.key,item);
