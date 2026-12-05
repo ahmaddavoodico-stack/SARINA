@@ -127,3 +127,20 @@ The admin-only `sarina-agent-operations` Edge Function supplies the existing SCI
 - Gateway version 0.2.0 exposes `list_pending_catalog_tasks`, `get_catalog_production_task`, and `save_catalog_draft`. Catalog HTML is stored as a private draft and rejects active script/form/embed content.
 - The former admin-only Manus research-draft review panel has been removed from the central admin dashboard. Seller and product regulatory review remains a separate administrative responsibility.
 - The gateway has no push dispatch worker. Manus must refresh its MCP tool list and call the pending-task tool to pick up queued work. Farmer/expert chat delivery, approval actions, and campaign start gates remain pending; no catalog is published and no buyer outreach is authorized by this queue.
+
+
+## Catalog task lifecycle hardening (2026-12-06)
+
+The catalog queue now records per-task execution evidence:
+- `claimed_at` is written only by the authenticated MCP claim operation;
+- `last_activity_at`, `attempt_count`, `error_code`, and `error_message` support operational visibility and bounded retries;
+- `external_task_id` and `external_task_url` are optional provider references, populated only when Manus registers a real provider task;
+- `register_catalog_external_execution` stores a provider task reference after the SARINA task has been claimed;
+- `report_catalog_task_failure` marks a claimed task failed with a structured error;
+- `save_catalog_draft` advances the task to `draft_ready` and records its completion timestamp.
+
+Farmers can read only status/result metadata for their own catalog tasks. They cannot read the minimized source snapshot or modify attempt counters. A farmer may retry a failed task only while the matching consent brief remains shared; retry clears stale provider references and returns the task to `queued`.
+
+The farmer produce workspace now displays task state, attempt count, error information, and a registered Manus task link when one exists. It includes a manual refresh action and a consent-bound retry action. The existing queued task is not marked started until Manus actually claims it through the authenticated MCP tool.
+
+**Dispatch limitation remains explicit:** the integration is still pull-based. This work does not create an SCI-to-Manus push dispatcher, and the task UI does not claim that a queued task has started. The connected Manus API surface available to this project does not currently expose a general task-creation/status webhook for this catalog workflow. Automated dispatch and provider-side progress polling remain a separate integration requirement.
