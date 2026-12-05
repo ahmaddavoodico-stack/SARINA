@@ -43,7 +43,7 @@ export default function FarmMapBuilder({farmId,farm,crops,fields}:{farmId:string
     for(let index=0;index<eligible.length&&visualCount<maxVisualTrees;index++){
      const crop=eligible[index],label=[crop.crop_label,crop.variety_label].filter(Boolean).join(" · ")||"درخت";
      const spacing=Number(crop.plant_spacing_m)||defaultSpacing(label),rowSpacing=Number(crop.row_spacing_m)||spacing;
-     const farmAreaValue=Number(farm.total_area)||.1,totalAreaHa=farm.area_unit==="hectare"?farmAreaValue:farmAreaValue/10000;const areaHa=Number((crop as any).planted_area)>0?Number((crop as any).planted_area):Math.max(.01,totalAreaHa||.1)/Math.max(1,eligible.length);
+     const farmAreaValue=Number(farm.total_area)||.1,totalAreaHa=!farm.area_unit||farm.area_unit==="hectare"||farm.area_unit==="ha"?farmAreaValue:farmAreaValue/10000;const areaHa=Number((crop as any).planted_area)>0?Number((crop as any).planted_area):Math.max(.01,totalAreaHa||.1)/Math.max(1,eligible.length);
      const estimated=Math.max(1,Math.floor(areaHa*10000/(spacing*rowSpacing)));
      const requested=Math.max(1,Math.min(1500,Number(crop.tree_count)>0?Number(crop.tree_count):estimated));
      const points=generateTreeGrid(fields,requested,spacing,rowSpacing,occupied,[]);
