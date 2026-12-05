@@ -46,6 +46,7 @@ export default function FarmMapBuilder({farmId,farm,crops,fields}:{farmId:string
      const requested=Number(crop.tree_count)>0?Number(crop.tree_count):estimated;
      const count=Math.max(1,Math.min(maxVisualTrees-visualCount,requested));
      const points=generateTreeGrid(fields,count,spacing,rowSpacing,occupied,[]);
+     if(!points.length){const position={x:50+(index%3-1)*12,y:48+Math.floor(index/3)*8};generated.push({id:"maquette-"+farmId+"-"+index+"-preview",kind:crop.crop_role==="forage"||crop.crop_role==="cover_crop"?"crop":"tree",label,x:position.x,y:position.y,size:62,rotation:0,source:"illustrative_auto_design",placement_status:"proposed"});visualCount++;continue;}
      points.forEach((point,treeIndex)=>{
       const position=geoToLayout(point,fields);if(!position)return;
       generated.push({id:"maquette-"+farmId+"-"+index+"-"+treeIndex,kind:crop.crop_role==="forage"||crop.crop_role==="cover_crop"?"crop":"tree",label,x:position.x,y:position.y,size:crop.crop_role==="forage"||crop.crop_role==="cover_crop"?42:Math.max(54,Math.min(86,58+(Number(crop.tree_age_years)||0)*.35)),rotation:(treeIndex%7)*7,geo:{type:"Point",coordinates:point},source:"illustrative_auto_design",placement_status:"proposed"});
@@ -70,9 +71,9 @@ export default function FarmMapBuilder({farmId,farm,crops,fields}:{farmId:string
      }
     }
     const payload={version:6,designMode:"aspirational-maquette-v1",visualStatus:"illustrative_not_surveyed",source:"farmer_questionnaire_and_field_boundary",generatedAt:new Date().toISOString(),boundarySource:"farm_fields",items:generated,features:generatedFeatures,legacyLayout:Object.keys(saved).length?saved:undefined};
+    if(active){setItems(generated);setFeatures(generatedFeatures);}
     const {error:saveError}=await db.from("farm_map_layouts").upsert({farm_id:farmId,layout:payload,updated_by_auth_user_id:(await db.auth.getUser()).data?.user?.id??null},{onConflict:"farm_id"});
     if(saveError)throw new Error("ماکت ساخته شد اما ذخیره پایدار آن انجام نشد: "+saveError.message);
-    if(active){setItems(generated);setFeatures(generatedFeatures);}
    }catch(e){if(active)setError(e instanceof Error?e.message:"ساخت ماکت سه‌بعدی انجام نشد.");}
    finally{if(active)setLoading(false);}
   }
@@ -80,6 +81,7 @@ export default function FarmMapBuilder({farmId,farm,crops,fields}:{farmId:string
  },[farmId,fields,crops,farm]);
  return <div aria-label="ماکت سه‌بعدی آرمانی مزرعه" style={{position:"absolute",inset:0,zIndex:8,pointerEvents:"none"}}>
   <div style={{position:"absolute",inset:0,pointerEvents:"auto"}}><FarmTerrain3D compact fields={fields} items={items} features={features} tools={[]}/></div>
+  <div style={{position:"absolute",top:9,right:9,zIndex:12,padding:"5px 10px",borderRadius:999,background:"#10251dcc",color:"#fff",fontSize:10,fontWeight:700}}>ماکت آرمانی · بر اساس اطلاعات ثبت‌شده</div>
   {loading&&<div role="status" style={{position:"absolute",bottom:8,right:8,zIndex:12,padding:"5px 9px",borderRadius:9,background:"#10251dcc",color:"#fff",fontSize:11}}>در حال طراحی ماکت مزرعه…</div>}
   {error&&<div role="status" style={{position:"absolute",bottom:8,right:8,zIndex:12,padding:"5px 9px",borderRadius:9,background:"#4a2525e8",color:"#fff",fontSize:11}}>{error}</div>}
  </div>;
