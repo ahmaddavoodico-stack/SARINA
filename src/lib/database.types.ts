@@ -1177,6 +1177,10 @@ export type Database = {
           variety_id: string | null
           variety_label: string | null
           tree_age_years: number | null
+          tree_count: number | null
+          plant_spacing_m: number | null
+          row_spacing_m: number | null
+          planting_pattern: string | null
           yield_quantity: number | null
           yield_unit: string | null
           yield_period: string | null
@@ -1203,6 +1207,10 @@ export type Database = {
           variety_id?: string | null
           variety_label?: string | null
           tree_age_years?: number | null
+          tree_count?: number | null
+          plant_spacing_m?: number | null
+          row_spacing_m?: number | null
+          planting_pattern?: string | null
           yield_quantity?: number | null
           yield_unit?: string | null
           yield_period?: string | null

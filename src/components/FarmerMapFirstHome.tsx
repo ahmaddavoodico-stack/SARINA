@@ -1,15 +1,16 @@
 import {useEffect,useState} from "react";
 import FarmerDailyAgenda from "./FarmerDailyAgenda";
 import type {Session} from "@supabase/supabase-js";
-import {MapPin,Plus,Sprout} from "lucide-react";
+import {MapPin,Plus} from "lucide-react";
 import {supabase} from "../lib/supabase";
 import FarmMapBuilder,{FarmMapLayoutPreview} from "./FarmMapBuilder";
+import FarmTerrain3D from "./FarmTerrain3D";
 
 type Farm={id:string;farm_name:string;total_area:number|null;area_unit:string;water_structures?:unknown[]|null;irrigation_systems?:unknown[]|null;registration_profile?:any;};
 type Field={id:string;farm_id:string;field_name:string;area:number|null;area_unit:string;boundary:any};
 type Recommendation={id:string;request_id:string;farm_id:string;title:string;instructions:string;priority:string;starts_on:string;due_on:string|null;status:string;farmer_note:string|null;field_id:string|null};
 type AIRecommendation={id:string;farm_id:string;field_id:string|null;title:string;recommendation_text:string;recommendation_type:string;confidence_level:string|null;risk_level:string;status:string;valid_until:string|null;requires_expert_review:boolean};
-type CropCycle={id:string;farm_id:string;field_id:string|null;crop_label:string|null;variety_label:string|null;crop_role:string;tree_age_years:number|null;yield_quantity:number|null;yield_unit:string|null;yield_period:string|null;tree_count:number|null;plant_spacing_m:number|null;row_spacing_m:number|null;planting_pattern:string|null;status:string};
+type CropCycle={id:string;farm_id:string;field_id:string|null;crop_id:string;crop_label:string|null;variety_label:string|null;crop_role:string;tree_age_years:number|null;yield_quantity:number|null;yield_unit:string|null;yield_period:string|null;tree_count:number|null;plant_spacing_m:number|null;row_spacing_m:number|null;planting_pattern:string|null;planted_area:number|null;status:string};
 type IrrigationEvent={id:string;farm_id:string;field_id:string|null;irrigation_method:string;water_source:string|null;started_at:string;notes:string|null};
 type FarmAssetType="tree"|"irrigation_valve"|"irrigation_pump"|"irrigation_line"|"water_tank"|"canal"|"drainage"|"building"|"sensor"|"other";
 type FarmAsset={id:string;farm_id:string;field_id:string|null;asset_type:FarmAssetType;asset_name:string;location:any;location_source:string;position_accuracy_m:number|null;is_location_confirmed:boolean;status:string;notes:string|null;metadata?:Record<string,any>};
@@ -56,7 +57,7 @@ function IsoFarmMap({fields,crops,irrigation,recommendations,aiRecommendations,a
  </div>;
 }
 export default function FarmerMapFirstHome({session,onOpenFarms}:{session:Session;onOpenFarms:()=>void;onNavigate:(page:"weekly-plan"|"productivity")=>void}){
- const[farm,setFarm]=useState<Farm|null>(null),[fields,setFields]=useState<Field[]>([]),[crops,setCrops]=useState<CropCycle[]>([]),[irrigation,setIrrigation]=useState<IrrigationEvent[]>([]),[assets,setAssets]=useState<FarmAsset[]>([]),[ponds,setPonds]=useState<FarmPondFeature[]>([]),[routes,setRoutes]=useState<FarmRouteFeature[]>([]);
+ const[farm,setFarm]=useState<Farm|null>(null),[fields,setFields]=useState<Field[]>([]),[crops,setCrops]=useState<CropCycle[]>([]);
  const[loading,setLoading]=useState(true),[error,setError]=useState("");
  useEffect(()=>{
   let active=true;
@@ -66,20 +67,14 @@ export default function FarmerMapFirstHome({session,onOpenFarms}:{session:Sessio
     const{data:farms,error:farmsError}=await db.from("farms").select("id,farm_name,total_area,area_unit,water_structures,irrigation_systems,registration_profile").order("created_at",{ascending:false}).limit(1);
     if(farmsError)throw farmsError;
     const selectedFarm=(farms??[])[0] as Farm|undefined;
-    if(!selectedFarm){if(active){setFarm(null);setFields([]);setCrops([]);setIrrigation([]);setAssets([]);setPonds([]);setRoutes([]);}return;}
-    const [fieldResult,cropResult,waterResult,assetResult,pondResult,routeResult]=await Promise.all([
+    if(!selectedFarm){if(active){setFarm(null);setFields([]);setCrops([]);}return;}
+    const [fieldResult,cropResult]=await Promise.all([
      db.from("farm_fields").select("id,farm_id,field_name,area,area_unit,boundary").eq("farm_id",selectedFarm.id).limit(500),
-     db.from("crop_cycles").select("id,farm_id,field_id,crop_label,variety_label,crop_role,tree_age_years,yield_quantity,yield_unit,yield_period,tree_count,plant_spacing_m,row_spacing_m,planting_pattern,status").eq("farm_id",selectedFarm.id).in("status",["active","planned"]).limit(300),
-     db.from("irrigation_events").select("id,farm_id,field_id,irrigation_method,water_source,started_at,notes").eq("farm_id",selectedFarm.id).order("started_at",{ascending:false}).limit(200),
-     db.from("farm_assets").select("id,farm_id,field_id,asset_type,asset_name,location,location_source,position_accuracy_m,is_location_confirmed,status,notes,metadata").eq("farm_id",selectedFarm.id).eq("status","active").limit(500),
-     db.from("farm_map_features").select("id,farm_id,field_id,feature_type,geometry,geometry_source,is_geometry_confirmed,status,width_m,depth_m,length_m,capacity_value,capacity_unit,attributes").eq("farm_id",selectedFarm.id).in("feature_type",["pond","reservoir"]).limit(500),
-     db.from("farm_map_features").select("id,feature_type,geometry,attributes,status").eq("farm_id",selectedFarm.id).in("feature_type",["farm_route","canal","drain","irrigation_pipe","irrigation_main","irrigation_lateral","fence"]).in("status",["active","inactive"]).limit(200)
+     db.from("crop_cycles").select("id,farm_id,field_id,crop_id,crop_label,variety_label,crop_role,tree_age_years,yield_quantity,yield_unit,yield_period,tree_count,plant_spacing_m,row_spacing_m,planting_pattern,planted_area,status").eq("farm_id",selectedFarm.id).in("status",["active","planned"]).limit(300),
     ]);
     if(fieldResult.error)throw fieldResult.error;
     if(!active)return;
     setFarm(selectedFarm);setFields((fieldResult.data??[]) as Field[]);setCrops((cropResult.data??[]) as CropCycle[]);
-    setIrrigation((waterResult.data??[]) as IrrigationEvent[]);setAssets((assetResult.data??[]) as FarmAsset[]);
-    setPonds((pondResult.data??[]) as FarmPondFeature[]);setRoutes((routeResult.data??[]) as FarmRouteFeature[]);
    }catch(e){if(active)setError(e instanceof Error?e.message:"دریافت نقشه مزرعه انجام نشد.");}
    finally{if(active)setLoading(false);}
   }
@@ -90,15 +85,13 @@ export default function FarmerMapFirstHome({session,onOpenFarms}:{session:Sessio
  const completeWater=(Array.isArray(farm?.water_structures)&&farm.water_structures.length>0)||(Array.isArray(farm?.irrigation_systems)&&farm.irrigation_systems.length>0);
  const complete=completeBoundary&&completeCrops&&completeWater;
  return <section className="farmer-map-first-home" dir="rtl">
-  <div className="farmer-map-heading"><h2>نقشه مزرعه</h2></div>
+  <div className="farmer-map-heading"><h2>ماکت سه‌بعدی مزرعه</h2><span className="muted">تصویر آرمانی بر اساس اطلاعات ثبت‌شده</span></div>
   {loading?<div className="empty-state">در حال دریافت نقشه مزرعه…</div>:error?<div className="notice warning" role="alert">{error}</div>:!farm?<div className="myfarm-empty">
-   <div className="myfarm-empty-map" aria-label="نقشه هنوز ساخته نشده است">
-    <div className="myfarm-empty-map-label"><Sprout size={15}/> نقشه مزرعه</div>
-    <svg viewBox="0 0 600 300" role="img" aria-label="طرح شماتیک مزرعه"><polygon points="90,105 305,22 510,108 295,195" fill="#78a978" stroke="#4c805e" strokeWidth="3"/><path d="M118 106L298 36M157 121L337 51M196 137L376 67M235 152L415 82M274 168L454 98" stroke="#fff" strokeOpacity=".5" strokeWidth="4"/></svg>
+   <div className="myfarm-empty-map" aria-label="پیش‌نمایش ماکت سه‌بعدی" style={{height:"clamp(280px,58vw,520px)",minHeight:280,maxHeight:520,overflow:"hidden",borderRadius:18,background:"#0e1114"}}>
+    <FarmTerrain3D compact fields={[{field_name:"نمونه مزرعه",boundary:{type:"Polygon",coordinates:[[[48,30],[48.0012,30],[48.0012,30.0009],[48,30.0009],[48,30]]]}}]} items={Array.from({length:18},(_,i)=>({id:"preview-tree-"+i,kind:"tree",label:"درخت نمونه",x:22+(i%6)*11,y:24+Math.floor(i/6)*22,size:62,rotation:(i%5)*8}))} features={[]} tools={[]}/>
    </div>
    <div className="myfarm-empty-copy"><h3>هنوز مزرعه‌ای ثبت نکرده‌ای</h3><button type="button" onClick={onOpenFarms}><Plus size={16}/> ثبت نخستین مزرعه</button></div>
-  </div>:<div style={{position:"relative",width:"100%",height:farm.id==="08872307-d7c5-448b-861e-ccbf85c17faf"?"clamp(280px,58vw,520px)":undefined,minHeight:farm.id==="08872307-d7c5-448b-861e-ccbf85c17faf"?280:undefined,maxHeight:farm.id==="08872307-d7c5-448b-861e-ccbf85c17faf"?520:undefined,overflow:"hidden",borderRadius:18,background:farm.id==="08872307-d7c5-448b-861e-ccbf85c17faf"?"#0e1114":undefined}}>
-   {farm.id!=="08872307-d7c5-448b-861e-ccbf85c17faf"&&<IsoFarmMap fields={fields} crops={crops} irrigation={irrigation} recommendations={[]} aiRecommendations={[]} assets={assets} ponds={ponds} routes={routes} routeDrawing={false} routeDraft={[]} onPlaceRoutePoint={()=>{}} pondDrawing={false} pondDraft={[]} onPlacePondPoint={()=>{}} selection={null} onSelect={()=>{}} placing={false} onPlacePoint={()=>{}}/>}
+  </div>:<div style={{position:"relative",width:"100%",height:"clamp(280px,58vw,520px)",minHeight:280,maxHeight:520,overflow:"hidden",borderRadius:18,background:"#0e1114"}}>
    <FarmMapBuilder farmId={farm.id} farm={farm} crops={crops} fields={fields}/>
    <div aria-label={complete?"پرونده کامل":"پرونده ناقص"} title={complete?"پرونده کامل":"پرونده ناقص"} style={{position:"absolute",right:10,top:10,zIndex:10,pointerEvents:"none",display:"inline-flex",alignItems:"center",gap:5,padding:"3px 7px",borderRadius:999,background:"rgba(255,255,255,.55)",color:complete?"#167342":"#a15b12",fontSize:12,fontWeight:800}}>
     <span>{complete?"✓":"!"}</span><span>{complete?"کامل":"ناقص"}</span>
@@ -119,9 +112,7 @@ export function SpecialistFarmMapView({farmId,stage="supervised"}:{farmId:string
   let active=true;
   async function load(){
    if(!db||!farmId){
-    setFarm(null);setFields([]);setPonds([]);setRoutes([]);setRecommendations([]);setAiRecommendations([]);setCrops([]);setIrrigation([]);setAssets([]);setSelection(null);setError("");setLoading(false);return;
    }
-   setLoading(true);setError("");setSelection(null);setFarm(null);setFields([]);setPonds([]);setRoutes([]);setRecommendations([]);setAiRecommendations([]);setCrops([]);setIrrigation([]);setAssets([]);
    try{
     const fr=await db.from("farms").select("id,farm_name,total_area,area_unit,water_structures,irrigation_systems").eq("id",farmId).maybeSingle();
     if(fr.error)throw fr.error;
@@ -130,18 +121,18 @@ export function SpecialistFarmMapView({farmId,stage="supervised"}:{farmId:string
      db.from("farm_fields").select("id,farm_id,field_name,area,area_unit,boundary").eq("farm_id",farmId).limit(500),
      db.from("expert_recommendation_actions").select("id,request_id,farm_id,field_id,title,instructions,priority,starts_on,due_on,status,farmer_note").eq("farm_id",farmId).in("status",["approved","in_progress","completed","needs_review"]).limit(200),
      db.from("farm_recommendations").select("id,farm_id,field_id,title,recommendation_text,recommendation_type,confidence_level,risk_level,status,valid_until,requires_expert_review").eq("farm_id",farmId).eq("requires_expert_review",false).in("status",["suggested","accepted","in_progress"]).limit(200),
-     db.from("crop_cycles").select("id,farm_id,field_id,crop_label,variety_label,crop_role,tree_age_years,status").eq("farm_id",farmId).in("status",["active","planned"]).limit(300),
+     db.from("crop_cycles").select("id,farm_id,field_id,crop_id,crop_label,variety_label,crop_role,tree_age_years,status").eq("farm_id",farmId).in("status",["active","planned"]).limit(300),
      db.from("irrigation_events").select("id,farm_id,field_id,irrigation_method,water_source,started_at,notes").eq("farm_id",farmId).order("started_at",{ascending:false}).limit(200),
      db.from("farm_assets").select("id,farm_id,field_id,asset_type,asset_name,location,location_source,position_accuracy_m,is_location_confirmed,status,notes,metadata").eq("farm_id",farmId).eq("status","active").limit(500),
       db.from("farm_map_features").select("id,farm_id,field_id,feature_type,geometry,is_geometry_confirmed,status,width_m,depth_m,length_m,capacity_value,capacity_unit,attributes").eq("farm_id",farmId).in("feature_type",["pond","reservoir"]).limit(500),
-      db.from("farm_map_features").select("id,feature_type,geometry,attributes,status").eq("farm_id",farmId).in("feature_type",["farm_route","canal","drain","irrigation_pipe","irrigation_main","irrigation_lateral","fence"]).in("status",["active","inactive"]).limit(200)
+     db.from("farm_map_features").select("id,feature_type,geometry,attributes,status").eq("farm_id",farmId).in("feature_type",["farm_route","canal","drain","irrigation_pipe","irrigation_main","irrigation_lateral","fence"]).in("status",["active","inactive"]).limit(200)
     ]);
     if(fieldResult.error)throw fieldResult.error;
     if(recResult.error)throw recResult.error;
     if(!active)return;
     setFarm(fr.data as Farm);setFields((fieldResult.data??[]) as Field[]);setRecommendations((recResult.data??[]) as Recommendation[]);
     setAiRecommendations(aiResult.error?[]:(aiResult.data??[]) as AIRecommendation[]);setCrops(cropResult.error?[]:(cropResult.data??[]) as CropCycle[]);
-    setIrrigation(waterResult.error?[]:(waterResult.data??[]) as IrrigationEvent[]);setAssets(assetResult.error?[]:(assetResult.data??[]) as FarmAsset[]);setPonds(pondResult.error?[]:(pondResult.data??[]) as FarmPondFeature[]);setRoutes(routeResult.error?[]:(routeResult.data??[]) as FarmRouteFeature[]);
+    setIrrigation((waterResult.data??[]) as IrrigationEvent[]);setAssets((assetResult.data??[]) as FarmAsset[]);setPonds((pondResult.data??[]) as FarmPondFeature[]);setRoutes((routeResult.data??[]) as FarmRouteFeature[]);
    }catch(e){if(active)setError(e instanceof Error?e.message:"دریافت نقشه مزرعه انجام نشد.");}
    finally{if(active)setLoading(false);}
   }
