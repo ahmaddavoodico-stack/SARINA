@@ -89,7 +89,7 @@ Deno.serve(async (req: Request) => {
   if (task.status === "dispatched" || task.status === "in_progress" || task.status === "waiting_for_input" || task.status === "awaiting_draft") {
     return response({ ok: true, already_dispatched: true, task_id: task.external_task_id, task_url: task.external_task_url, status: task.status });
   }
-  if (task.status !== "queued") return response({ ok: false, code: "TASK_NOT_QUEUED", status: task.status }, 409);
+  if (!["queued", "revision_requested"].includes(task.status)) return response({ ok: false, code: "TASK_NOT_DISPATCHABLE", status: task.status }, 409);
 
   const now = new Date().toISOString();
   const { data: claimed, error: claimError } = await admin
@@ -106,7 +106,7 @@ Deno.serve(async (req: Request) => {
       provider_stop_reason: null,
       updated_at: now,
     })
-    .eq("id", taskId).eq("status", "queued")
+    .eq("id", taskId).eq("status", task.status)
     .select("id").maybeSingle();
   if (claimError) return response({ ok: false, code: "DISPATCH_CLAIM_FAILED" }, 500);
   if (!claimed) return response({ ok: false, code: "TASK_ALREADY_CLAIMED" }, 409);
