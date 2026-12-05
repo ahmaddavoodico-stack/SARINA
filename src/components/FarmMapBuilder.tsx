@@ -34,7 +34,7 @@ export default function FarmMapBuilder({farmId,farm,crops,fields}:{farmId:string
     const saved=layoutResult.data?.layout||{};
     const registeredAssets=assetsResult.error?[]:(assetsResult.data||[]);
     const hasConfirmedKind=(kind:string)=>registeredAssets.some((asset:any)=>mapAssetKind(asset)===kind);
-    const profile=farm.registration_profile?.conversation_registration||{};const sourceSnapshot={boundary:fields.map(field=>field.boundary),crops:crops.map(c=>({crop_id:c.crop_id,crop_label:c.crop_label,variety_label:c.variety_label,crop_role:c.crop_role,tree_age_years:c.tree_age_years,tree_count:c.tree_count,plant_spacing_m:c.plant_spacing_m,row_spacing_m:c.row_spacing_m,planted_area:(c as any).planted_area})),waterStructures:farm.water_structures?.length?farm.water_structures:(profile.water_structures||profile.farm?.water_structures||[]),irrigationSystems:farm.irrigation_systems||[],irrigationMethod:farm.irrigation_method||profile.farm?.irrigation_method||null,irrigationEquipment:farm.irrigation_equipment||profile.farm?.irrigation_equipment||[]};
+    const profile=farm.registration_profile?.conversation_registration||{};const sourceSnapshot={boundary:fields.map(field=>field.boundary),registeredAssets:registeredAssets.map((asset:any)=>({id:asset.id,asset_type:asset.asset_type,asset_name:asset.asset_name,metadata:asset.metadata})),crops:crops.map(c=>({crop_id:c.crop_id,crop_label:c.crop_label,variety_label:c.variety_label,crop_role:c.crop_role,tree_age_years:c.tree_age_years,tree_count:c.tree_count,plant_spacing_m:c.plant_spacing_m,row_spacing_m:c.row_spacing_m,planted_area:(c as any).planted_area})),waterStructures:farm.water_structures?.length?farm.water_structures:(profile.water_structures||profile.farm?.water_structures||[]),irrigationSystems:farm.irrigation_systems||[],irrigationMethod:farm.irrigation_method||profile.farm?.irrigation_method||null,irrigationEquipment:farm.irrigation_equipment||profile.farm?.irrigation_equipment||[]};
     const sourceFingerprint=snapshotFingerprint(sourceSnapshot);
     if(saved.designMode==="hybrid-farm-maquette-v2"&&saved.sourceFingerprint===sourceFingerprint&&Array.isArray(saved.items)&&saved.items.length){
      if(active){setItems(saved.items as Item[]);setFeatures(Array.isArray(saved.features)?saved.features as Feature[]:[]);}
@@ -46,13 +46,15 @@ export default function FarmMapBuilder({farmId,farm,crops,fields}:{farmId:string
     const maxVisualTrees=420;
     const eligible=crops.filter(c=>c.crop_label||c.variety_label);
     for(let index=0;index<eligible.length&&visualCount<maxVisualTrees;index++){
-     const crop=eligible[index],label=[crop.crop_label,crop.variety_label].filter(Boolean).join(" · ")||"درخت";
-     const spacing=Number(crop.plant_spacing_m)||defaultSpacing(label),rowSpacing=Number(crop.row_spacing_m)||spacing;
+     const crop=eligible[index],cropName=[crop.crop_label,crop.variety_label].filter(Boolean).join(" · ")||"درخت";
+     const measuredLayout=Number(crop.tree_count)>0&&Number(crop.plant_spacing_m)>0&&Number(crop.row_spacing_m)>0;
+     const label=measuredLayout?cropName:cropName+" · چیدمان نمایشی";
+     const spacing=Number(crop.plant_spacing_m)||defaultSpacing(cropName),rowSpacing=Number(crop.row_spacing_m)||spacing;
      const farmAreaValue=Number(farm.total_area)||.1,totalAreaHa=!farm.area_unit||farm.area_unit==="hectare"||farm.area_unit==="ha"?farmAreaValue:farmAreaValue/10000;const areaHa=Number((crop as any).planted_area)>0?Number((crop as any).planted_area):Math.max(.01,totalAreaHa||.1)/Math.max(1,eligible.length);
      const estimated=Math.max(1,Math.floor(areaHa*10000/(spacing*rowSpacing)));
      const requested=Math.max(1,Math.min(1500,Number(crop.tree_count)>0?Number(crop.tree_count):estimated));
      const points=generateTreeGrid(fields,requested,spacing,rowSpacing,occupied,[]);
-     if(!points.length){const position={x:50+(index%3-1)*12,y:48+Math.floor(index/3)*8};generated.push({id:"maquette-"+farmId+"-"+index+"-preview",kind:crop.crop_role==="forage"||crop.crop_role==="cover_crop"?"crop":"tree",label,x:position.x,y:position.y,size:62,rotation:0,source:Number(crop.tree_count)>0&&Number(crop.plant_spacing_m)>0&&Number(crop.row_spacing_m)>0?"questionnaire_data":"sarina_concept_design",placement_status:"proposed"});visualCount++;continue;}
+     if(!points.length){const position={x:50+(index%3-1)*12,y:48+Math.floor(index/3)*8};generated.push({id:"maquette-"+farmId+"-"+index+"-preview",kind:crop.crop_role==="forage"||crop.crop_role==="cover_crop"?"crop":"tree",label,x:position.x,y:position.y,size:62,rotation:0,source:measuredLayout?"questionnaire_data":"sarina_concept_design",placement_status:"proposed"});visualCount++;continue;}
      const remaining=maxVisualTrees-visualCount,step=points.length>remaining?points.length/remaining:1;
      const selectedPoints=points.length>remaining?Array.from({length:remaining},(_,sampleIndex)=>points[Math.floor(sampleIndex*step)]):points;
      selectedPoints.forEach((point,treeIndex)=>{
