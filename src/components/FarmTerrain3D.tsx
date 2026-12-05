@@ -57,9 +57,6 @@ function addBox(tri:(a:P3,b:P3,c:P3,color:[number,number,number])=>void,x:number
  const faces=[[0,1,2,3],[4,7,6,5],[0,4,5,1],[1,5,6,2],[2,6,7,3],[3,7,4,0]];
  faces.forEach((f,i)=>{const col:[number,number,number]=i===1?[Math.min(1,color[0]*1.18),Math.min(1,color[1]*1.18),Math.min(1,color[2]*1.18)]:i===0?[color[0]*.72,color[1]*.72,color[2]*.72]:color;tri(p[f[0]],p[f[1]],p[f[2]],col);tri(p[f[0]],p[f[2]],p[f[3]],col);});
 }
-function addCone(tri:(a:P3,b:P3,c:P3,color:[number,number,number])=>void,x:number,z:number,r:number,y0:number,y1:number,segments:number,color:[number,number,number]){
- const top:P3=[x,y1,z];for(let i=0;i<segments;i++){const a=i*Math.PI*2/segments,b=(i+1)*Math.PI*2/segments,p:P3=[x+Math.cos(a)*r,y0,z+Math.sin(a)*r],q:P3=[x+Math.cos(b)*r,y0,z+Math.sin(b)*r];tri(p,q,top,color);tri([x,y0,z],q,p,[color[0]*.7,color[1]*.7,color[2]*.7]);}
-}
 function addPalmFrond(tri:(a:P3,b:P3,c:P3,color:[number,number,number])=>void,x:number,z:number,angle:number,length:number,baseY:number,index:number){
  const dx=Math.cos(angle),dz=Math.sin(angle),px=-dz,pz=dx;
  const segments=8,points:P3[]=[];
