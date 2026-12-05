@@ -4,7 +4,7 @@ import { McpServer, StreamableHttpTransport } from "mcp-lite";
 import { z } from "zod";
 
 const SERVER_NAME = "sarina-manus-mcp";
-const SERVER_VERSION = "0.2.0";
+const SERVER_VERSION = "0.3.0";
 const MAX_REQUEST_BYTES = 256 * 1024;
 
 function jsonResponse(status: number, body: Record<string, unknown>) {
@@ -54,6 +54,8 @@ const MANUS_CAPABILITIES = [
   "list_pending_catalog_tasks",
   "get_catalog_production_task",
   "save_catalog_draft",
+  "register_catalog_external_execution",
+  "report_catalog_task_failure",
 ] as const;
 
 async function recordManusHeartbeat(input: {
@@ -228,7 +230,9 @@ mcp.tool(
         "list_pending_catalog_tasks",
         "get_catalog_production_task",
         "save_catalog_draft",
-      ])).max(10),
+        "register_catalog_external_execution",
+        "report_catalog_task_failure",
+      ])).max(12),
     }),
     handler: async ({ active_task_count, capacity, capabilities }) => {
       try {
@@ -489,7 +493,7 @@ mcp.tool(
         const client = getAdminClient();
         const { data: task, error } = await client
           .from("sarina_manus_catalog_tasks")
-          .select("id,produce_offer_id,status,source_snapshot,created_at")
+          .select("id,produce_offer_id,status,source_snapshot,created_at,attempt_count")
           .eq("id", task_id)
           .maybeSingle();
         if (error) throw error;
@@ -497,19 +501,88 @@ mcp.tool(
         if (!["queued", "revision_requested"].includes(task.status)) {
           return { isError: true, content: [{ type: "text", text: "This catalog task is not available for production or has already been claimed." }] };
         }
+        const claimedAt = new Date().toISOString();
         const { data: claimed, error: updateError } = await client.from("sarina_manus_catalog_tasks")
-          .update({ status: "in_progress", updated_at: new Date().toISOString() })
+          .update({
+            status: "in_progress",
+            claimed_at: claimedAt,
+            last_activity_at: claimedAt,
+            attempt_count: (task.attempt_count ?? 0) + 1,
+            error_code: null,
+            error_message: null,
+            updated_at: claimedAt,
+          })
           .eq("id", task_id)
           .in("status", ["queued", "revision_requested"])
-          .select("id,produce_offer_id,source_snapshot")
+          .select("id,produce_offer_id,source_snapshot,claimed_at,attempt_count")
           .maybeSingle();
         if (updateError) throw updateError;
         if (!claimed) {
           return { isError: true, content: [{ type: "text", text: "Another Manus worker already claimed this catalog task." }] };
         }
-        return { content: [{ type: "text", text: JSON.stringify({ ok: true, task_id: claimed.id, produce_offer_id: claimed.produce_offer_id, source_snapshot: claimed.source_snapshot, instructions: "Create a Persian-first, professionally structured catalog with clear sections, product story, factual specifications, availability and contact/disclosure fields only when present. Do not invent certifications, quality grades, quantities, prices, origin details, or images. Label estimates and missing evidence clearly. Return a responsive HTML catalog and structured JSON. Keep it private for SARINA review." }) }] };
+        return { content: [{ type: "text", text: JSON.stringify({ ok: true, task_id: claimed.id, produce_offer_id: claimed.produce_offer_id, source_snapshot: claimed.source_snapshot, claimed_at: claimed.claimed_at, attempt_count: claimed.attempt_count, execution_evidence: "This authenticated MCP claim proves Manus retrieved this specific task. It does not imply catalog completion.", instructions: "Create a Persian-first, professionally structured catalog with clear sections, product story, factual specifications, availability and contact/disclosure fields only when present. Do not invent certifications, quality grades, quantities, prices, origin details, or images. Label estimates and missing evidence clearly. Return responsive safe HTML and structured JSON. Keep it private for SARINA review. Before saving, optionally register the provider task identifier and HTTPS URL with register_catalog_external_execution. If execution cannot be completed, call report_catalog_task_failure with a concise safe error code and message." }) }] };
       } catch {
         return { isError: true, content: [{ type: "text", text: "Could not claim or retrieve the catalog task." }] };
+      }
+    },
+  }
+);
+
+mcp.tool(
+  "register_catalog_external_execution",
+  {
+    description: "Attach the provider's own task ID and HTTPS task URL to a catalog task after Manus has claimed it. This records a link only; it does not fabricate progress.",
+    inputSchema: z.object({
+      task_id: z.string().uuid(),
+      external_task_id: z.string().min(3).max(160),
+      external_task_url: z.string().url().refine((value) => value.startsWith("https://"), {
+        message: "External task URL must use HTTPS.",
+      }),
+    }),
+    handler: async ({ task_id, external_task_id, external_task_url }) => {
+      try {
+        const now = new Date().toISOString();
+        const { data, error } = await getAdminClient()
+          .from("sarina_manus_catalog_tasks")
+          .update({ external_task_id, external_task_url, last_activity_at: now, updated_at: now })
+          .eq("id", task_id)
+          .eq("status", "in_progress")
+          .select("id,external_task_id,external_task_url,last_activity_at")
+          .maybeSingle();
+        if (error) throw error;
+        if (!data) return { isError: true, content: [{ type: "text", text: "Task must be claimed before an external execution can be registered." }] };
+        return { content: [{ type: "text", text: JSON.stringify({ ok: true, execution: data }) }] };
+      } catch {
+        return { isError: true, content: [{ type: "text", text: "Could not register the external execution reference." }] };
+      }
+    },
+  }
+);
+
+mcp.tool(
+  "report_catalog_task_failure",
+  {
+    description: "Record a failure for a catalog task currently claimed by Manus. This enables the farmer to retry while consent remains active.",
+    inputSchema: z.object({
+      task_id: z.string().uuid(),
+      error_code: z.string().min(2).max(80).regex(/^[A-Z0-9_]+$/),
+      error_message: z.string().min(2).max(1000),
+    }),
+    handler: async ({ task_id, error_code, error_message }) => {
+      try {
+        const now = new Date().toISOString();
+        const { data, error } = await getAdminClient()
+          .from("sarina_manus_catalog_tasks")
+          .update({ status: "failed", error_code, error_message, last_activity_at: now, updated_at: now })
+          .eq("id", task_id)
+          .eq("status", "in_progress")
+          .select("id,status,error_code,last_activity_at")
+          .maybeSingle();
+        if (error) throw error;
+        if (!data) return { isError: true, content: [{ type: "text", text: "Only a currently claimed catalog task can be marked failed." }] };
+        return { content: [{ type: "text", text: JSON.stringify({ ok: true, task: data, retry_available_if_consent_remains_active: true }) }] };
+      } catch {
+        return { isError: true, content: [{ type: "text", text: "Could not record the catalog task failure." }] };
       }
     },
   }
@@ -541,6 +614,9 @@ mcp.tool(
             catalog_html: args.catalog_html,
             quality_notes: args.quality_notes,
             status: "draft_ready",
+            error_code: null,
+            error_message: null,
+            last_activity_at: new Date().toISOString(),
             completed_at: new Date().toISOString(),
             updated_at: new Date().toISOString(),
           })
