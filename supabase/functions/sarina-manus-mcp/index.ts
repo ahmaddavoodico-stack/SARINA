@@ -83,14 +83,14 @@ async function recordManusHeartbeat(input: {
     adapter_id: "manus",
     specialist_role: "market_intelligence_specialist",
     lifecycle_state: "enabled",
-    dispatch_enabled: false,
+    dispatch_enabled: Boolean(Deno.env.get("MANUS_API_KEY")),
     last_heartbeat_at: now,
     last_capability_check_at: now,
     capability_check_ok: capabilityCheckOk,
     capabilities: input.capabilities,
     active_task_count: input.activeTaskCount,
     capacity: input.capacity,
-    runtime_metadata: { gateway_version: SERVER_VERSION, signal_source: "authenticated_manus_mcp_call" },
+    runtime_metadata: { gateway_version: SERVER_VERSION, signal_source: "authenticated_manus_mcp_call", api_v2_dispatch_enabled: Boolean(Deno.env.get("MANUS_API_KEY")) },
     updated_at: now,
   }, { onConflict: "agent_instance_id" });
   if (error) throw error;
@@ -582,7 +582,8 @@ mcp.tool(
           .maybeSingle();
         if (error) throw error;
         if (!data) return { isError: true, content: [{ type: "text", text: "Only a currently claimed catalog task can be marked failed." }] };
-        return { content: [{ type: "text", text: JSON.stringify({ ok: true, task: data, retry_available_if_consent_remains_active: true }) }] };
+        await getAdminClient().from("sci_external_missions").update({ status: "failed", updated_at: now }).eq("catalog_task_id", task_id);
+        return { content: [{ type: "text", text: JSON.stringify({ ok: true, task: data, central_mission_status: "failed", retry_available_if_consent_remains_active: true }) }] };
       } catch {
         return { isError: true, content: [{ type: "text", text: "Could not record the catalog task failure." }] };
       }
@@ -628,7 +629,11 @@ mcp.tool(
           .maybeSingle();
         if (error) throw error;
         if (!data) return { isError: true, content: [{ type: "text", text: "Task was not in progress or could not be updated. No catalog draft was saved." }] };
-        return { content: [{ type: "text", text: JSON.stringify({ ok: true, saved_as: "private_catalog_draft", catalog: data, next_step: "SARINA must present the draft to the farmer and assigned specialist for approval. Do not publish or initiate buyer contact." }) }] };
+        const receivedAt = new Date().toISOString();
+        const { error: centralError } = await getAdminClient().from("sci_external_missions")
+          .update({ status: "draft_received", report_received_at: receivedAt, updated_at: receivedAt })
+          .eq("catalog_task_id", args.task_id);
+        return { content: [{ type: "text", text: JSON.stringify({ ok: true, saved_as: "private_catalog_draft", catalog: data, central_mission_synced: !centralError, central_mission_status: centralError ? "sync_pending" : "draft_received", next_step: "SARINA must present the draft to the farmer and assigned specialist for approval. Do not publish or initiate buyer contact." }) }] };
       } catch {
         return { isError: true, content: [{ type: "text", text: "Could not save the private catalog draft." }] };
       }
