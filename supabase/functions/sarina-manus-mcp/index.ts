@@ -295,7 +295,7 @@ mcp.tool(
       findings: z.array(z.string().min(1).max(1500)).max(30),
       sources: z.array(sourceSchema).max(30),
       recommendations: z.array(z.string().min(1).max(1500)).max(20),
-      external_task_id: z.string().min(3).max(160).optional(),
+      external_task_id: z.string().min(3).max(160),
       produce_offer_id: z.string().uuid().optional(),
     }),
     handler: async (args) => {
@@ -312,45 +312,77 @@ mcp.tool(
         if (briefError) throw briefError;
         if (!brief) throw new Error("FARMER_CONSENT_REQUIRED_FOR_OFFER_ANALYSIS");
       }
-      if (args.external_task_id) {
-        const { data: mission, error: missionError } = await supabase
-          .from("sci_external_missions")
-          .select("id")
-          .eq("external_task_id", args.external_task_id)
-          .maybeSingle();
-        if (missionError) throw missionError;
-        if (!mission) throw new Error("EXTERNAL_MISSION_NOT_REGISTERED");
-        externalMissionId = mission.id;
-      }
-      const { data, error } = await supabase
-        .from("sarina_manus_market_research_drafts")
-        .insert({
-          title: args.title,
-          market_scope: args.market_scope,
-          summary: args.summary,
-          findings: args.findings,
-          sources: args.sources,
-          recommendations: args.recommendations,
-          status: "pending_review",
-          submitted_by: "manus",
-          external_mission_id: externalMissionId,
-          produce_offer_id: args.produce_offer_id ?? null,
-        })
-        .select("id,title,status,created_at,external_mission_id")
-        .single();
+      const { data: mission, error: missionError } = await supabase
+        .from("sci_external_missions")
+        .select("id,draft_id,status")
+        .eq("external_task_id", args.external_task_id)
+        .maybeSingle();
+      if (missionError) throw missionError;
+      if (!mission) throw new Error("EXTERNAL_MISSION_NOT_REGISTERED");
+      externalMissionId = mission.id;
 
-      if (error) throw error;
-      const now = new Date().toISOString();
-      let missionLinked = false;
-      if (externalMissionId) {
-        const { error: missionLinkError } = await supabase.from("sci_external_missions").update({
-          draft_id: data.id,
-          status: "owner_review",
-          report_received_at: now,
-          updated_at: now,
-        }).eq("id", externalMissionId);
-        missionLinked = !missionLinkError;
+      const reportPayload = {
+        title: args.title,
+        market_scope: args.market_scope,
+        summary: args.summary,
+        findings: args.findings,
+        sources: args.sources,
+        recommendations: args.recommendations,
+        status: "pending_review",
+        submitted_by: "manus",
+        external_mission_id: externalMissionId,
+        produce_offer_id: args.produce_offer_id ?? null,
+      };
+      let data: any = null;
+      if (mission.draft_id) {
+        const { data: updatedDraft, error: updateDraftError } = await supabase
+          .from("sarina_manus_market_research_drafts")
+          .update(reportPayload)
+          .eq("id", mission.draft_id)
+          .eq("status", "pending_review")
+          .select("id,title,status,created_at,external_mission_id")
+          .maybeSingle();
+        if (updateDraftError) throw updateDraftError;
+        if (!updatedDraft) throw new Error("EXISTING_REPORT_ALREADY_REVIEWED");
+        data = updatedDraft;
+      } else {
+        const { data: insertedDraft, error: insertError } = await supabase
+          .from("sarina_manus_market_research_drafts")
+          .insert(reportPayload)
+          .select("id,title,status,created_at,external_mission_id")
+          .single();
+        if (insertError) {
+          if (insertError.code !== "23505") throw insertError;
+          const { data: existingDraft, error: existingError } = await supabase
+            .from("sarina_manus_market_research_drafts")
+            .select("id,status")
+            .eq("external_mission_id", externalMissionId)
+            .maybeSingle();
+          if (existingError) throw existingError;
+          if (!existingDraft || existingDraft.status !== "pending_review") throw new Error("EXISTING_REPORT_ALREADY_REVIEWED");
+          const { data: updatedDraft, error: retryUpdateError } = await supabase
+            .from("sarina_manus_market_research_drafts")
+            .update(reportPayload)
+            .eq("id", existingDraft.id)
+            .eq("status", "pending_review")
+            .select("id,title,status,created_at,external_mission_id")
+            .single();
+          if (retryUpdateError) throw retryUpdateError;
+          data = updatedDraft;
+        } else {
+          data = insertedDraft;
+        }
       }
+
+      const now = new Date().toISOString();
+      const { error: missionLinkError } = await supabase.from("sci_external_missions").update({
+        draft_id: data.id,
+        status: "owner_review",
+        report_received_at: now,
+        updated_at: now,
+      }).eq("id", externalMissionId);
+      const missionLinked = !missionLinkError;
+      if (missionLinkError) throw missionLinkError;
       // A successful report submission is itself a verified MCP interaction.
       // Telemetry is best-effort: it must never turn a successfully saved draft into
       // an error that could cause the caller to retry and create duplicate reports.
@@ -523,7 +555,7 @@ mcp.tool(
         if (!claimed) {
           return { isError: true, content: [{ type: "text", text: "Another Manus worker already claimed this catalog task." }] };
         }
-        return { content: [{ type: "text", text: JSON.stringify({ ok: true, task_id: claimed.id, produce_offer_id: claimed.produce_offer_id, source_snapshot: claimed.source_snapshot, claimed_at: claimed.claimed_at, attempt_count: claimed.attempt_count, execution_evidence: "This authenticated MCP claim proves Manus retrieved this specific task. It does not imply catalog completion.", instructions: "Create a Persian-first, professionally structured catalog with clear sections, product story, factual specifications, availability and contact/disclosure fields only when present. Do not invent certifications, quality grades, quantities, prices, origin details, or images. Label estimates and missing evidence clearly. Return responsive safe HTML and structured JSON. Keep it private for SARINA review. Before saving, optionally register the provider task identifier and HTTPS URL with register_catalog_external_execution. If execution cannot be completed, call report_catalog_task_failure with a concise safe error code and message." }) }] };
+        return { content: [{ type: "text", text: JSON.stringify({ ok: true, task_id: claimed.id, produce_offer_id: claimed.produce_offer_id, source_snapshot: claimed.source_snapshot, external_task_id: task.external_task_id, claimed_at: claimed.claimed_at, attempt_count: claimed.attempt_count, execution_evidence: "This authenticated MCP claim proves Manus retrieved this specific task. It does not imply catalog completion.", instructions: "Create a Persian-first, professionally structured catalog with clear sections, product story, factual specifications, availability and contact/disclosure fields only when present. Do not invent certifications, quality grades, quantities, prices, origin details, or images. Label estimates and missing evidence clearly. Return responsive safe HTML and structured JSON. Keep it private for SARINA review. Before saving, optionally register the provider task identifier and HTTPS URL with register_catalog_external_execution. If execution cannot be completed, call report_catalog_task_failure with a concise safe error code and message." }) }] };
       } catch {
         return { isError: true, content: [{ type: "text", text: "Could not claim or retrieve the catalog task." }] };
       }
