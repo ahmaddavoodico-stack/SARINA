@@ -135,7 +135,7 @@ Deno.serve(async (req: Request) => {
     "First call get_shared_produce_offer_brief for this exact offer_id and use only that consented snapshot. Then call get_catalog_production_task with the exact task_id to claim the task and retrieve its minimized catalog snapshot.",
     "Create a polished Persian-first catalog and structured JSON. Use only facts in the consented snapshot. Never invent certifications, grades, prices, quantities, availability, origin details, images, buyer identities, or claims. Clearly mark missing information.",
     "Save the private result using save_catalog_draft with this task_id. Never publish the catalog, edit the active product, contact buyers, send outreach, change prices, make sales commitments, place orders, or access farmer identities, farm dossiers, or private conversations.",
-    "After saving the catalog, perform concise market research only if the consented snapshot supports it. Save any findings as a private draft with save_market_research_draft and the same produce_offer_id. Cite verifiable HTTPS sources and separate facts from estimates.",
+    "After saving the catalog, perform concise market research only if the consented snapshot supports it. Use the exact external_task_id returned by get_catalog_production_task, and save the research with save_market_research_draft using both that external_task_id and the same produce_offer_id. Include verifiable HTTPS sources and separate sourced facts from estimates. If no reliable research can be completed, do not invent findings or submit an empty report.",
     "If the work cannot be completed, call report_catalog_task_failure with a safe structured error code. Do not claim completion until save_catalog_draft succeeds.",
   ].join("\n\n");
 
