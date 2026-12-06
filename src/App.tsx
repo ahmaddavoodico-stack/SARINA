@@ -169,10 +169,22 @@ function Heading({eyebrow,title,description}:{eyebrow:string;title:string;descri
 function HomePage({session,go}:{session:Session;sarinaUserId:string|null;requests:RequestRow[];services:Service[];loading:boolean;go:(p:Page)=>void}){
  const first=session.user.user_metadata?.full_name?.split(" ")[0]||"کشاورز عزیز";
  return <section className="farmer-home farmer-home-map-first" dir="rtl">
-  <style>{` .farmer-green-credit-link{display:inline-flex;align-items:center;justify-content:center;white-space:nowrap;border:1px solid #d5e8d2;border-radius:999px;padding:8px 12px;background:#eff8ed;color:#28643b;font:inherit;font-weight:800;font-size:12px;cursor:pointer}`}</style>
+  <style>{`
+   .farmer-home-map-first .farmer-welcome-header{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"brand tools" "greeting greeting";align-items:center;gap:12px 18px;margin:0 0 24px;padding:18px 20px;border:1px solid #e1eadf;border-radius:22px;background:linear-gradient(125deg,#fbfdf9 0%,#f0f7ef 100%);box-shadow:0 8px 24px rgba(42,82,52,.055)}
+   .farmer-home-map-first .farmer-welcome-header>.brand{grid-area:brand;justify-self:start}
+   .farmer-home-map-first .farmer-welcome-tools{grid-area:tools;display:flex;align-items:center;gap:14px;min-width:0}
+   .farmer-home-map-first .farmer-welcome-greeting{grid-area:greeting;padding-top:2px}
+   .farmer-home-map-first .farmer-welcome-greeting .eyebrow{display:block;margin-bottom:3px;color:#718576;font-size:11px;font-weight:700}
+   .farmer-home-map-first .farmer-welcome-greeting h1{margin:0;color:#244b32;font-size:clamp(19px,3.8vw,25px);line-height:1.55;font-weight:850}
+   .farmer-home-map-first .farmer-welcome-greeting p{margin:3px 0 0;color:#7a887c;font-size:11px;line-height:1.8}
+   .farmer-home-map-first .farmer-green-credit-link{display:inline-flex;align-items:center;justify-content:center;white-space:nowrap;border:1px solid #d5e8d2;border-radius:999px;padding:9px 13px;background:#eff8ed;color:#28643b;font:inherit;font-weight:800;font-size:12px;cursor:pointer}
+   .farmer-home-map-first .farmer-green-credit-link:focus-visible{outline:3px solid #a9d1a8;outline-offset:3px}
+   @media(max-width:560px){.farmer-home-map-first .farmer-welcome-header{grid-template-columns:minmax(0,1fr) auto;gap:11px 8px;padding:15px 14px;margin-bottom:20px;border-radius:18px}.farmer-home-map-first .farmer-welcome-tools{gap:8px;flex-direction:row-reverse}.farmer-home-map-first .farmer-welcome-header>.brand{transform:scale(.94);transform-origin:right center}.farmer-home-map-first .farmer-green-credit-link{padding:8px 10px;font-size:11px}.farmer-home-map-first .farmer-welcome-greeting h1{font-size:20px}}
+  `}</style>
   <header className="farmer-welcome-header">
    <Brand/>
-   <div className="farmer-welcome-copy" style={{display:"flex",alignItems:"center",gap:12,flexWrap:"wrap"}}><button type="button" onClick={()=>go("credits")} aria-label="اعتبار سبز" className="farmer-green-credit-link">اعتبار سبز</button><AccountProfileControl userId={session.user.id} fullName={session.user.user_metadata?.full_name||"کشاورز عزیز"} roleLabel="کشاورز"/><div style={{minWidth:0}}><span className="eyebrow">نمای کلی مزرعه</span><h1>{first} عزیز 🌱</h1><p>وضعیت مزرعه و گام بعدی فعالیت‌هایت را از اینجا دنبال کن.</p></div></div>
+   <div className="farmer-welcome-tools"><AccountProfileControl userId={session.user.id} fullName={session.user.user_metadata?.full_name||"کشاورز عزیز"} roleLabel="کشاورز"/><button type="button" onClick={()=>go("credits")} aria-label="اعتبار سبز" className="farmer-green-credit-link">اعتبار سبز</button></div>
+   <div className="farmer-welcome-greeting"><span className="eyebrow">فضای کشاورز</span><h1>خوش آمدی، {first} عزیز 🌱</h1><p>وضعیت مزرعه و گام بعدی فعالیت‌هایت را از اینجا دنبال کن.</p></div>
   </header>
   <FarmerMapFirstHome session={session} onOpenFarms={()=>go("farms")} onNavigate={go}/>
   {/* The single global SARINA chat launcher is mounted by App below. */}
