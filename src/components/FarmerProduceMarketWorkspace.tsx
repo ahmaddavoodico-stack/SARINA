@@ -314,8 +314,17 @@ export default function FarmerProduceMarketWorkspace({userId}:{userId:string}){
   try{
    const now=new Date().toISOString();
    const {data,error}=await db.from("sarina_manus_catalog_tasks").update({status:"queued",error_code:null,error_message:null,claimed_at:null,last_activity_at:null,external_task_id:null,external_task_url:null,completed_at:null,updated_at:now}).eq("id",task.id).eq("status","failed").select("id").maybeSingle();
-   if(error)throw error;if(!data)throw new Error("این مأموریت دیگر در وضعیت قابل تلاش مجدد نیست یا رضایت فعال نیست.");
-   setNotice("مأموریت دوباره در صف Manus قرار گرفت؛ شروع آن پس از دریافت واقعی توسط Manus ثبت می‌شود.");
+   if(error)throw error;
+   if(!data)throw new Error("این مأموریت دیگر در وضعیت قابل تلاش مجدد نیست یا وضعیت آن تغییر کرده است.");
+   const dispatchResult=await db.functions.invoke("sarina-manus-dispatch",{body:{task_id:task.id}});
+   if(dispatchResult.error){
+    const reason=await describeDispatchError(dispatchResult.error);
+    setError("پرونده به صف برگشت، اما ارسال خودکار به Manus انجام نشد: "+reason);
+   }else if(dispatchResult.data?.ok){
+    setNotice("مأموریت مجدداً به Manus ارسال شد؛ وضعیت پذیرش و اجرای آن در SARINA پیگیری می‌شود.");
+   }else{
+    setError("پرونده به صف برگشت، اما پاسخ ارسال Manus ناموفق بود: "+(dispatchResult.data?.message||dispatchResult.data?.code||"خطای نامشخص"));
+   }
    await load();
   }catch(e){setError(e instanceof Error?e.message:"تلاش دوباره مأموریت انجام نشد.");}
   finally{setBusy(false);}
