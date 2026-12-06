@@ -495,12 +495,12 @@ mcp.tool(
         const client = getAdminClient();
         const { data: task, error } = await client
           .from("sarina_manus_catalog_tasks")
-          .select("id,produce_offer_id,status,source_snapshot,created_at,attempt_count,external_task_id")
+          .select("id,produce_offer_id,status,source_snapshot,created_at,attempt_count,external_task_id,claimed_at")
           .eq("id", task_id)
           .maybeSingle();
         if (error) throw error;
         if (!task) return { isError: true, content: [{ type: "text", text: "Catalog task not found." }] };
-        if (!["queued", "revision_requested", "dispatched"].includes(task.status)) {
+        if (!["queued", "revision_requested", "dispatched"].includes(task.status) && !(task.status === "in_progress" && !task.claimed_at && task.external_task_id)) {
           return { isError: true, content: [{ type: "text", text: "This catalog task is not available for production or has already been claimed." }] };
         }
         const claimedAt = new Date().toISOString();
@@ -515,7 +515,8 @@ mcp.tool(
             updated_at: claimedAt,
           })
           .eq("id", task_id)
-          .in("status", ["queued", "revision_requested", "dispatched"])
+          .in("status", ["queued", "revision_requested", "dispatched", "in_progress"])
+          .is("claimed_at", null)
           .select("id,produce_offer_id,source_snapshot,claimed_at,attempt_count")
           .maybeSingle();
         if (updateError) throw updateError;
