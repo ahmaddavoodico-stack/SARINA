@@ -160,7 +160,7 @@ function makeMesh(rings:P2[][],assets:AssetPlacement[],lines:{kind:string;points
   const half=FARM_MAP_SCALE,y=groundY+0.002,a:P3=[-half,y,-half],b:P3=[half,y,-half],c:P3=[half,y,half],d:P3=[-half,y,half],neutral:[number,number,number]=[.28,.31,.27];
   tri(a,b,c,neutral,[[0,0],[1,0],[1,1]],true);tri(a,c,d,neutral,[[0,0],[1,1],[0,1]],true);
  }
- const top:[number,number,number]=[0.50,0.385,0.235],sideA:[number,number,number]=[0.36,0.205,0.115],sideB:[number,number,number]=[0.27,0.15,0.085];
+ const top:[number,number,number]=[0.50,0.385,0.235],sideA:[number,number,number]=[0.36,0.205,0.115];
  const ringPoints=rings.flat(),minRX=Math.min(...ringPoints.map(p=>p.x)),maxRX=Math.max(...ringPoints.map(p=>p.x)),minRZ=Math.min(...ringPoints.map(p=>p.z)),maxRZ=Math.max(...ringPoints.map(p=>p.z));
  const uv=(p:P2):[number,number]=>[(p.x-minRX)/Math.max(maxRX-minRX,1e-8),(p.z-minRZ)/Math.max(maxRZ-minRZ,1e-8)];
  // The raised plinth is deliberately larger than the farmer-drawn boundary.
