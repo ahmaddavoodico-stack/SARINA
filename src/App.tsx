@@ -183,7 +183,7 @@ function HomePage({session,go}:{session:Session;sarinaUserId:string|null;request
   `}</style>
   <header className="farmer-welcome-header">
    <Brand/>
-   <div className="farmer-welcome-tools"><AccountProfileControl userId={session.user.id} fullName={session.user.user_metadata?.full_name||"کشاورز عزیز"} roleLabel="کشاورز"/><button type="button" onClick={()=>go("credits")} aria-label="اعتبار سبز" className="farmer-green-credit-link">اعتبار سبز</button></div>
+   <div className="farmer-welcome-tools"><AccountProfileControl userId={session.user.id} fullName={session.user.user_metadata?.full_name||"کشاورز عزیز"} roleLabel="کشاورز"/></div>
    <div className="farmer-welcome-greeting"><span className="eyebrow">فضای کشاورز</span><h1>خوش آمدی، {first} عزیز 🌱</h1><p>وضعیت مزرعه و گام بعدی فعالیت‌هایت را از اینجا دنبال کن.</p></div>
   </header>
   <FarmerMapFirstHome session={session} onOpenFarms={()=>go("farms")} onNavigate={go}/>
