@@ -1,4 +1,5 @@
 import {Award,Box,ClipboardCheck,Globe2,Search,ShieldCheck,TrendingUp,Truck} from "lucide-react";
+import ManusReportInbox from "./ManusReportInbox";
 
 const modules=[
   {icon:Search,title:"تحقیقات و فرصت‌های بازار",en:"Market Research",description:"شناخت تقاضا، روند قیمت، کشورهای واردکننده، رقبا و فرصت‌های فروش هر محصول."},
@@ -26,6 +27,8 @@ export default function MarketIntelligenceWorkspace(){
       </div>
     </article>
 
+    <ManusReportInbox/>
+
     <div>
       <div className="section-title"><div><span className="eyebrow">حوزه‌های خدمت</span><h2>چه کمکی به کشاورز می‌کنیم؟</h2></div></div>
       <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(min(100%,250px),1fr))",gap:14}}>
@@ -46,8 +49,8 @@ export default function MarketIntelligenceWorkspace(){
       <p style={{lineHeight:1.9}}>در آزمون نخست، Manus یک گزارش مستند درباره بازار هدف، الزامات استاندارد و بهداشتی، بسته‌بندی، مجوزها، حمل‌ونقل و برآورد اقتصادی تهیه می‌کند. نتیجه فقط به‌صورت پیش‌نویس خصوصی در SARINA ذخیره می‌شود و تا بررسی انسانی، دانش تأییدشده یا توصیه اجرایی محسوب نمی‌شود.</p>
       <div style={{display:"flex",flexWrap:"wrap",gap:10,alignItems:"center",padding:13,borderRadius:12,background:"#f6f8f5"}}>
         <Award size={19} color="#64804f"/>
-        <strong>وضعیت آزمون:</strong>
-        <span style={{color:"#657565"}}>آماده تعریف مأموریت · هنوز گزارشی ثبت نشده است</span>
+        <strong>وضعیت گزارش‌ها:</strong>
+        <span style={{color:"#657565"}}>گزارش‌ها و نتایج مأموریت‌های شما در بخش گزارش‌های Manus نمایش داده می‌شوند.</span>
       </div>
     </article>
 
