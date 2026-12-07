@@ -822,7 +822,7 @@ export async function handlePublicConversation(input: {
     }
     const { data: registrationDraft, error: registrationDraftError } = await serviceClient
       .from("sarina_farm_registration_drafts")
-      .select("status,draft,missing_fields")
+      .select("status,farm_id,draft,missing_fields")
       .eq("owner_user_id", profile.id)
       .order("updated_at", { ascending: false }).limit(1).maybeSingle();
     if (registrationDraftError) {
@@ -1143,7 +1143,7 @@ export async function handlePublicConversationHistory(input: {
     text: row.message_text ?? "", created_at: row.created_at,
   }));
   const { data: registrationDraft } = await serviceClient.from("sarina_farm_registration_drafts")
-    .select("status,draft,extracted_fields,missing_fields,confidence,updated_at")
+    .select("status,farm_id,draft,extracted_fields,missing_fields,confidence,updated_at")
     .eq("owner_user_id", profile.id).maybeSingle();
   return json(200, { ok: true, conversation_id: conversation.id, messages, farm_registration: registrationDraft ?? null });
 }
