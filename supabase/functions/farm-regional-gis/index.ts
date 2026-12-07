@@ -59,6 +59,7 @@ async function queryOverpass(bbox: number[]) {
     "https://overpass.kumi.systems/api/interpreter",
   ];
   let lastStatus = 0;
+  const endpointFailures: string[] = [];
   for (const endpoint of endpoints) {
     try {
       const response = await fetch(endpoint, {
@@ -67,15 +68,23 @@ async function queryOverpass(bbox: number[]) {
         body: new URLSearchParams({ data: query }),
         signal: AbortSignal.timeout(30000),
       });
-      if (!response.ok) { lastStatus = response.status; continue; }
+      if (!response.ok) {
+        lastStatus = response.status;
+        endpointFailures.push(new URL(endpoint).hostname + ":HTTP_" + response.status);
+        continue;
+      }
       const payload = await response.json();
       return {
         elements: Array.isArray(payload.elements) ? payload.elements : [],
         osm_base: typeof payload.osm3s?.timestamp_osm_base === "string" ? payload.osm3s.timestamp_osm_base : null,
         endpoint,
       };
-    } catch { /* try the next public Overpass instance */ }
+    } catch (error) {
+      const reason = error instanceof Error ? error.name : "NETWORK_ERROR";
+      endpointFailures.push(new URL(endpoint).hostname + ":" + reason);
+    }
   }
+  console.warn("All OpenStreetMap Overpass endpoints failed", endpointFailures);
   throw new Error("OVERPASS_UNAVAILABLE_" + (lastStatus || "NETWORK"));
 }
 
