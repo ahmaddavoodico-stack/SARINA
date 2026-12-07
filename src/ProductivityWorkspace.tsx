@@ -44,7 +44,7 @@ export default function ProductivityWorkspace({session}:{session:Session}){
  useEffect(()=>{void load();},[session.user.id]);
  const latestByMetric=useMemo(()=>{const map=new Map<string,Measurement>();for(const row of measurements)if(!map.has(row.metric_code))map.set(row.metric_code,row);return map;},[measurements]);
  const latestBaseline=baselines[0]??null;
- const openSarina=()=>window.dispatchEvent(new CustomEvent("sarina:open-productivity"));
+ const openSarina=()=>window.dispatchEvent(new CustomEvent("sarina:open-productivity",{detail:{farmId}}));
  return <section dir="rtl">
   <div className="page-heading"><span className="eyebrow">SARINA · Farm Productivity</span><h1>بهره‌وری مزرعه</h1><p>سارینا اطلاعات موردنیاز را در جریان گفت‌وگو تکمیل می‌کند؛ اینجا فقط وضعیت، شاخص‌ها و روند پیشرفت مزرعه را می‌بینید.</p></div>
   {error&&<div className="notice warning" role="alert">{error}</div>}
