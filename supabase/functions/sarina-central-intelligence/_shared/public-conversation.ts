@@ -45,7 +45,7 @@ function isIsoDate(value: unknown): value is string {
     !Number.isNaN(Date.parse(value + "T00:00:00Z"));
 }
 
-function sanitizeProductivityProposal(value: unknown, allowedMetrics: Set<string>): ProductivityProposal {
+function sanitizeProductivityProposal(value: unknown, allowedMetrics: Set<string>, allowedUnits?: Map<string, string>): ProductivityProposal {
   const empty: ProductivityProposal = { measurements: [], observations: [] };
   if (!value || typeof value !== "object" || Array.isArray(value)) return empty;
   const raw = value as Record<string, unknown>;
@@ -60,7 +60,7 @@ function sanitizeProductivityProposal(value: unknown, allowedMetrics: Set<string
     const unit = typeof row.unit_code === "string" ? row.unit_code.trim() : "";
     if (!allowedMetrics.has(code) || typeof valueNumber !== "number" ||
         !Number.isFinite(valueNumber) || valueNumber < 0 || valueNumber > 1_000_000_000 ||
-        !unit || unit.length > 40) continue;
+        !unit || unit.length > 40 || (allowedUnits?.has(code) && allowedUnits.get(code) !== unit)) continue;
     const basis = typeof row.basis === "string" &&
       ["individual_tree", "sample_trees", "sample_bunches", "field", "farm"].includes(row.basis)
       ? row.basis : null;
@@ -126,10 +126,11 @@ async function commitProductivityProposal(input: {
     .select("id").eq("id", farmId).eq("owner_user_id", profileId).eq("status", "active").maybeSingle();
   if (farmError || !farm) return { ok: false, code: "FARM_ACCESS_DENIED", saved_measurements: 0, saved_observations: 0 };
   const { data: metricRows, error: metricError } = await serviceClient.from("farm_productivity_metric_definitions")
-    .select("metric_code").eq("is_active", true);
+    .select("metric_code,default_unit").eq("is_active", true);
   if (metricError) return { ok: false, code: "PRODUCTIVITY_METRICS_UNAVAILABLE", saved_measurements: 0, saved_observations: 0 };
   const allowedMetrics = new Set((metricRows ?? []).map((row: any) => row.metric_code));
-  const safeProposal = sanitizeProductivityProposal(proposal, allowedMetrics);
+  const allowedUnits = new Map((metricRows ?? []).map((row: any) => [row.metric_code, row.default_unit]));
+  const safeProposal = sanitizeProductivityProposal(proposal, allowedMetrics, allowedUnits);
   const evidenceRef = (itemId: string) => [{ source: "sarina_conversation", conversation_id: conversationId, workflow_draft_id: draftId, workflow_item_id: itemId }];
   let savedMeasurements = 0;
   let savedObservations = 0;
@@ -240,6 +241,7 @@ export async function handlePublicConversation(input: {
   let workflowFarmContext = "";
   let verifiedWorkflowFarmId: string | null = null;
   let workflowMetricCodes = new Set<string>();
+  let workflowMetricUnits = new Map<string, string>();
   if (workflowContext) {
     if (!roleCodes.includes("farmer")) return json(403, { ok: false, code: "FARMER_WORKFLOW_ONLY" });
     let farmQuery = serviceClient.from("farms")
@@ -270,6 +272,7 @@ export async function handlePublicConversation(input: {
         return json(503, { ok: false, code: "PRODUCTIVITY_CONTEXT_UNAVAILABLE" });
       }
       workflowMetricCodes = new Set((definitionsResult.data ?? []).map((row: any) => row.metric_code));
+      workflowMetricUnits = new Map((definitionsResult.data ?? []).map((row: any) => [row.metric_code, row.default_unit]));
       workflowFarmContext = JSON.stringify({
         farm: workflowFarm,
         crop_cycles: cyclesResult.data ?? [],
@@ -622,7 +625,7 @@ Use nulls and empty arrays when no new facts are stated. Omit unknown scalar key
         answer = structured.answer.trim();
         farmExtraction = workflowContext ? null : structured.farm_registration ?? null;
         if (workflowContext === "productivity") {
-          productivityExtraction = sanitizeProductivityProposal(structured.productivity_updates, workflowMetricCodes);
+          productivityExtraction = sanitizeProductivityProposal(structured.productivity_updates, workflowMetricCodes, workflowMetricUnits);
         }
       } catch {
         throw new Error(isVisionRequest ? "QWEN_VISION_INVALID_FARMER_RESPONSE" : "GROQ_INVALID_FARMER_RESPONSE");
