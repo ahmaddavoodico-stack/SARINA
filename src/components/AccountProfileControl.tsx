@@ -2,9 +2,9 @@ import {useEffect,useRef,useState} from "react";
 import {Camera,LoaderCircle,UserRound} from "lucide-react";
 import {supabase} from "../lib/supabase";
 
-type Props={userId:string;fullName:string;roleLabel:string;fallbackAvatarPath?:string|null;fallbackAvatarBucket?:"expert-avatars"|"profile-avatars"};
+type Props={userId:string;fullName:string;roleLabel:string;fallbackAvatarPath?:string|null;fallbackAvatarBucket?:"expert-avatars"|"profile-avatars";onOpenProfile?:()=>void};
 
-export default function AccountProfileControl({userId,fullName,roleLabel,fallbackAvatarPath=null,fallbackAvatarBucket="expert-avatars"}:Props){
+export default function AccountProfileControl({userId,fullName,roleLabel,fallbackAvatarPath=null,fallbackAvatarBucket="expert-avatars",onOpenProfile}:Props){
  const inputRef=useRef<HTMLInputElement|null>(null);
  const [avatarPath,setAvatarPath]=useState<string|null>(null);
  const [avatarUrl,setAvatarUrl]=useState<string|null>(null);
@@ -62,7 +62,7 @@ export default function AccountProfileControl({userId,fullName,roleLabel,fallbac
    {avatarUrl?<img src={avatarUrl} alt={"تصویر پروفایل "+fullName}/>:<span className="sarina-account-avatar-fallback"><UserRound size={23}/></span>}
    <span className="sarina-account-avatar-camera">{busy?<LoaderCircle size={13} className="spin"/>:<Camera size={13}/>}</span>
   </button>
-  <div className="sarina-account-profile-copy"><strong>{fullName||"کاربر سارینا"}</strong><span>{roleLabel}</span>{notice&&<small role="status">{notice}</small>}</div>
+  <div className="sarina-account-profile-copy"><button type="button" className="sarina-account-profile-name" onClick={onOpenProfile} disabled={!onOpenProfile}>{fullName||"کاربر سارینا"}</button><span>{roleLabel}</span>{notice&&<small role="status">{notice}</small>}</div>
   <input ref={inputRef} type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={event=>void chooseFile(event.currentTarget.files?.[0]||null)}/>
   <style>{`
    .sarina-account-profile{display:flex;align-items:center;gap:10px;min-width:0}
@@ -70,7 +70,7 @@ export default function AccountProfileControl({userId,fullName,roleLabel,fallbac
    .sarina-account-avatar-button>img,.sarina-account-avatar-fallback{width:100%;height:100%;border-radius:50%;object-fit:cover;display:grid;place-items:center;color:#4b7954}
    .sarina-account-avatar-camera{position:absolute;bottom:-2px;left:-3px;width:20px;height:20px;display:grid;place-items:center;border:2px solid #fff;border-radius:50%;background:#347448;color:#fff}
    .sarina-account-profile-copy{display:grid;gap:3px;min-width:0}
-   .sarina-account-profile-copy strong{font-size:12px;color:#294a34;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+   .sarina-account-profile-copy .sarina-account-profile-name{font-size:12px;color:#294a34;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;border:0;background:transparent;padding:0;text-align:right;font:inherit;font-weight:700;cursor:pointer}.sarina-account-profile-copy .sarina-account-profile-name:disabled{cursor:default}
    .sarina-account-profile-copy>span{font-size:10px;color:#718174}
    .sarina-account-profile-copy small{font-size:9px;color:#39734a;max-width:180px}
    .sarina-account-avatar-button:disabled{opacity:.65;cursor:wait}
