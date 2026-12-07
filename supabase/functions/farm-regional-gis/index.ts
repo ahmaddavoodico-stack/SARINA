@@ -373,6 +373,7 @@ Deno.serve(async (req: Request) => {
     queryOverpass(bbox),
     queryMicrosoftBuildings(bbox, farmGeometry, farmId, auth.user.id, existing),
     queryOvertureBuildings(bbox, farmGeometry, farmId, auth.user.id, existing),
+    queryOvertureTransportation(bbox, farmId, auth.user.id, existing),
   ]);
   const records: Record<string, unknown>[] = [];
   for (const element of osm.elements.slice(0, 1200)) {
