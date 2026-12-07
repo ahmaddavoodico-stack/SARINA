@@ -40,6 +40,202 @@ type ProductivityProposal = {
   observations: Array<Record<string, unknown>>;
 };
 
+type StoreOfferProposal = {
+  crop_cycle_id: string | null;
+  product_name: string | null;
+  category_code: string | null;
+  unit_label: string | null;
+  minimum_order_qty: number | null;
+  availability_state: "pre_harvest" | "ready_for_packaging" | "ready_for_delivery" | null;
+  expected_quantity: number | null;
+  expected_ready_date: string | null;
+  description: string | null;
+  quality_claims: string | null;
+  packaging_capabilities: string[];
+};
+
+function emptyStoreOfferProposal(): StoreOfferProposal {
+  return {
+    crop_cycle_id: null, product_name: null, category_code: null, unit_label: null,
+    minimum_order_qty: null, availability_state: null, expected_quantity: null,
+    expected_ready_date: null, description: null, quality_claims: null, packaging_capabilities: [],
+  };
+}
+
+function sanitizeStoreOfferProposal(
+  value: unknown,
+  allowedCategories: Set<string>,
+  allowedCropCycles: Set<string>,
+): StoreOfferProposal {
+  const safe = emptyStoreOfferProposal();
+  if (!value || typeof value !== "object" || Array.isArray(value)) return safe;
+  const row = value as Record<string, unknown>;
+  const cropId = typeof row.crop_cycle_id === "string" ? row.crop_cycle_id : "";
+  safe.crop_cycle_id = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(cropId) &&
+    allowedCropCycles.has(cropId) ? cropId : null;
+  const productName = typeof row.product_name === "string" ? row.product_name.trim() : "";
+  safe.product_name = productName.length >= 2 && productName.length <= 220 ? productName : null;
+  const category = typeof row.category_code === "string" ? row.category_code.trim() : "";
+  safe.category_code = allowedCategories.has(category) ? category : null;
+  const unit = typeof row.unit_label === "string" ? row.unit_label.trim() : "";
+  safe.unit_label = unit.length >= 1 && unit.length <= 32 ? unit : null;
+  const minimumOrder = row.minimum_order_qty;
+  safe.minimum_order_qty = typeof minimumOrder === "number" && Number.isFinite(minimumOrder) &&
+    minimumOrder > 0 && minimumOrder <= 1_000_000_000 ? minimumOrder : null;
+  safe.availability_state = ["pre_harvest", "ready_for_packaging", "ready_for_delivery"].includes(String(row.availability_state))
+    ? row.availability_state as StoreOfferProposal["availability_state"] : null;
+  const expectedQuantity = row.expected_quantity;
+  safe.expected_quantity = typeof expectedQuantity === "number" && Number.isFinite(expectedQuantity) &&
+    expectedQuantity > 0 && expectedQuantity <= 1_000_000_000 ? expectedQuantity : null;
+  safe.expected_ready_date = isIsoDate(row.expected_ready_date) ? row.expected_ready_date : null;
+  safe.description = typeof row.description === "string" ? row.description.trim().slice(0, 1000) || null : null;
+  safe.quality_claims = typeof row.quality_claims === "string" ? row.quality_claims.trim().slice(0, 500) || null : null;
+  safe.packaging_capabilities = Array.isArray(row.packaging_capabilities)
+    ? [...new Set(row.packaging_capabilities.filter((item): item is string =>
+        typeof item === "string" && item.trim().length > 0 && item.trim().length <= 50
+      ).map(item => item.trim()))].slice(0, 5)
+    : [];
+  return safe;
+}
+
+function mergeStoreOfferProposals(previous: StoreOfferProposal | null, current: StoreOfferProposal): StoreOfferProposal {
+  const base = previous ?? emptyStoreOfferProposal();
+  return {
+    crop_cycle_id: current.crop_cycle_id ?? base.crop_cycle_id,
+    product_name: current.product_name ?? base.product_name,
+    category_code: current.category_code ?? base.category_code,
+    unit_label: current.unit_label ?? base.unit_label,
+    minimum_order_qty: current.minimum_order_qty ?? base.minimum_order_qty,
+    availability_state: current.availability_state ?? base.availability_state,
+    expected_quantity: current.expected_quantity ?? base.expected_quantity,
+    expected_ready_date: current.expected_ready_date ?? base.expected_ready_date,
+    description: current.description ?? base.description,
+    quality_claims: current.quality_claims ?? base.quality_claims,
+    packaging_capabilities: current.packaging_capabilities.length
+      ? current.packaging_capabilities : base.packaging_capabilities,
+  };
+}
+
+function isStoreOfferReady(proposal: StoreOfferProposal): boolean {
+  return Boolean(proposal.crop_cycle_id && proposal.product_name && proposal.category_code &&
+    proposal.unit_label && proposal.minimum_order_qty && proposal.availability_state);
+}
+
+async function commitStoreOfferProposal(input: {
+  serviceClient: SupabaseClient;
+  profileId: string;
+  profileName: string | null;
+  farmId: string;
+  draftId: string;
+  proposal: StoreOfferProposal;
+}) {
+  const { serviceClient, profileId, profileName, farmId, draftId, proposal } = input;
+  const { data: farm, error: farmError } = await serviceClient.from("farms")
+    .select("id,farm_name").eq("id", farmId).eq("owner_user_id", profileId).eq("status", "active").maybeSingle();
+  if (farmError || !farm) return { ok: false, code: "FARM_ACCESS_DENIED" };
+  if (!isStoreOfferReady(proposal)) return { ok: false, code: "STORE_OFFER_INCOMPLETE" };
+  const [{ data: cycle, error: cycleError }, { data: category, error: categoryError }] = await Promise.all([
+    serviceClient.from("crop_cycles").select("id,crop_label,variety_label")
+      .eq("id", proposal.crop_cycle_id).eq("farm_id", farmId).maybeSingle(),
+    serviceClient.from("marketplace_categories").select("id,code")
+      .eq("code", proposal.category_code).eq("market_section", "farmer_products").eq("is_active", true).maybeSingle(),
+  ]);
+  if (cycleError || !cycle) return { ok: false, code: "STORE_CROP_CYCLE_INVALID" };
+  if (categoryError || !category) return { ok: false, code: "STORE_CATEGORY_INVALID" };
+
+  const { data: sellerRows, error: sellerLookupError } = await serviceClient.from("marketplace_sellers")
+    .select("id,verification_status").eq("owner_user_id", profileId).eq("seller_type", "farmer").limit(1);
+  if (sellerLookupError) return { ok: false, code: "STORE_SELLER_LOOKUP_FAILED" };
+  let seller = (sellerRows ?? [])[0] ?? null;
+  if (seller?.verification_status === "suspended") return { ok: false, code: "STORE_SELLER_SUSPENDED" };
+  if (!seller) {
+    const displayName = String(farm.farm_name || profileName || "کشاورز سارینا").trim().slice(0, 180);
+    const { data: createdSeller, error: sellerCreateError } = await serviceClient.from("marketplace_sellers")
+      .insert({
+        seller_type: "farmer",
+        owner_user_id: profileId,
+        display_name: displayName.length >= 2 ? displayName : "کشاورز سارینا",
+        verification_status: "pending",
+        is_produce_market_profile: true,
+      }).select("id,verification_status").single();
+    if (sellerCreateError || !createdSeller) return { ok: false, code: "STORE_SELLER_CREATE_FAILED" };
+    seller = createdSeller;
+  }
+
+  const specifications = {
+    sarina_workflow_draft_id: draftId,
+    source: "sarina_conversation",
+    evidence_class: "farmer_reported",
+    crop_cycle_id: cycle.id,
+    category_code: category.code,
+    expected_quantity_is_estimate: proposal.expected_quantity !== null,
+    quality_claims: proposal.quality_claims,
+    packaging_capabilities: proposal.packaging_capabilities,
+  };
+  const { data: existingProducts, error: productLookupError } = await serviceClient.from("marketplace_products")
+    .select("id").eq("seller_id", seller.id).contains("specifications", { sarina_workflow_draft_id: draftId }).limit(1);
+  if (productLookupError) return { ok: false, code: "STORE_PRODUCT_LOOKUP_FAILED" };
+  let productId = existingProducts?.[0]?.id ?? null;
+  if (!productId) {
+    const { data: product, error: productError } = await serviceClient.from("marketplace_products").insert({
+      seller_id: seller.id,
+      category_id: category.id,
+      market_section: "farmer_products",
+      name: proposal.product_name,
+      description: proposal.description,
+      specifications,
+      pricing_model: "request_quote",
+      price: null,
+      unit_label: proposal.unit_label,
+      minimum_order_qty: proposal.minimum_order_qty,
+      stock_qty: null,
+      status: "draft",
+      published_at: null,
+      regulatory_status: "not_reviewed",
+      regulatory_metadata: { source: "sarina_conversation", review_required: true },
+    }).select("id").single();
+    if (productError || !product) return { ok: false, code: "STORE_PRODUCT_CREATE_FAILED" };
+    productId = product.id;
+  }
+
+  const { data: existingOffers, error: offerLookupError } = await serviceClient.from("marketplace_produce_offers")
+    .select("id").eq("seller_id", seller.id).eq("farm_id", farmId).eq("crop_cycle_id", cycle.id)
+    .eq("product_id", productId).eq("offer_status", "draft").limit(1);
+  if (offerLookupError) return { ok: false, code: "STORE_OFFER_LOOKUP_FAILED" };
+  let offerId = existingOffers?.[0]?.id ?? null;
+  if (!offerId) {
+    const { data: offer, error: offerError } = await serviceClient.from("marketplace_produce_offers").insert({
+      seller_id: seller.id,
+      farm_id: farmId,
+      crop_cycle_id: cycle.id,
+      product_id: productId,
+      offer_status: "draft",
+      availability_state: proposal.availability_state,
+      expected_quantity: proposal.expected_quantity,
+      unit_label: proposal.unit_label,
+      quantity_source: "farmer_estimate",
+      quantity_confidence: "low",
+      expected_ready_date: proposal.expected_ready_date,
+      packaging_capabilities: proposal.packaging_capabilities,
+      quality_claims: proposal.quality_claims,
+      quality_evidence_status: proposal.quality_claims ? "farmer_declared" : "not_provided",
+      buyer_disclosure_level: "region_only",
+      farmer_approved_at: null,
+      farmer_approved_by: null,
+      external_outreach_allowed: false,
+      public_farm_name: null,
+      public_producer_name: null,
+    }).select("id").single();
+    if (offerError || !offer) return { ok: false, code: "STORE_OFFER_CREATE_FAILED" };
+    offerId = offer.id;
+  }
+  return {
+    ok: true, seller_id: seller.id, seller_verification_status: seller.verification_status,
+    product_id: productId, offer_id: offerId, product_status: "draft", offer_status: "draft",
+    published: false, external_outreach_allowed: false,
+  };
+}
+
 function isIsoDate(value: unknown): value is string {
   if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
   const parsed = new Date(value + "T00:00:00Z");
