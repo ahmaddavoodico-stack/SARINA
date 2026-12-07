@@ -135,7 +135,7 @@ async function commitProductivityProposal(input: {
   let savedObservations = 0;
   for (let i = 0; i < safeProposal.measurements.length; i++) {
     const row = safeProposal.measurements[i];
-    if (!allowedMetrics.has(row.metric_code)) continue;
+    if (typeof row.metric_code !== "string" || !allowedMetrics.has(row.metric_code)) continue;
     const itemId = draftId + ":m:" + i;
     const evidence = evidenceRef(itemId);
     const { data: existing, error: existingError } = await serviceClient.from("farm_productivity_measurements")
@@ -165,6 +165,7 @@ async function commitProductivityProposal(input: {
   }
   for (let i = 0; i < safeProposal.observations.length; i++) {
     const row = safeProposal.observations[i];
+    if (typeof row.factor_code !== "string") continue;
     const itemId = draftId + ":o:" + i;
     const evidence = evidenceRef(itemId);
     const { data: existing, error: existingError } = await serviceClient.from("farm_productivity_context_observations")
