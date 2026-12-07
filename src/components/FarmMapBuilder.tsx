@@ -73,7 +73,7 @@ export default function FarmMapBuilder({farmId,farm,crops,fields}:{farmId:string
     const hasConfirmedKind=(kind:string)=>registeredAssets.some((asset:any)=>mapAssetKind(asset)===kind);
     const profile=farm.registration_profile?.conversation_registration||{};const sourceSnapshot={boundary:fields.map(field=>field.boundary),registeredAssets:registeredAssets.map((asset:any)=>({id:asset.id,asset_type:asset.asset_type,asset_name:asset.asset_name,location:asset.location,location_source:asset.location_source,is_location_confirmed:asset.is_location_confirmed,metadata:asset.metadata})),registeredTrees:registeredTrees.map((tree:any)=>({id:tree.id,tree_code:tree.tree_code,location:tree.location,location_source:tree.location_source,is_location_confirmed:tree.is_location_confirmed,lifecycle_status:tree.lifecycle_status,age_years:tree.age_years,planting_date:tree.planting_date,metadata:tree.metadata})),regionalFeatures:regionalFeatures.map((feature:any)=>({id:feature.id,feature_type:feature.feature_type,osm_id:feature.attributes?.osm_id,is_geometry_confirmed:feature.is_geometry_confirmed,width_m:feature.width_m,length_m:feature.length_m,building_type:feature.attributes?.building_type})),farmMapFeatures:farmMapFeatures.map((feature:any)=>({id:feature.id,feature_type:feature.feature_type,geometry:feature.geometry,geometry_source:feature.geometry_source,status:feature.status,action_status:feature.action_status,related_tree_id:feature.related_tree_id,related_observation_id:feature.related_observation_id})),crops:crops.map(c=>({crop_id:c.crop_id,crop_label:c.crop_label,variety_label:c.variety_label,crop_role:c.crop_role,tree_age_years:c.tree_age_years,tree_count:c.tree_count,plant_spacing_m:c.plant_spacing_m,row_spacing_m:c.row_spacing_m,planted_area:(c as any).planted_area})),waterStructures:farm.water_structures?.length?farm.water_structures:(profile.water_structures||profile.farm?.water_structures||[]),irrigationSystems:farm.irrigation_systems||[],irrigationMethod:farm.irrigation_method||profile.farm?.irrigation_method||null,irrigationEquipment:farm.irrigation_equipment||profile.farm?.irrigation_equipment||[]};
     const sourceFingerprint=snapshotFingerprint(sourceSnapshot);
-    if(saved.designMode==="hybrid-farm-maquette-v2"&&saved.sourceFingerprint===sourceFingerprint&&Array.isArray(saved.items)&&saved.items.length){
+    if(saved.designMode==="hybrid-farm-maquette-v3-gis"&&saved.sourceFingerprint===sourceFingerprint&&Array.isArray(saved.items)&&saved.items.length){
      if(active){setItems(saved.items as Item[]);setFeatures(Array.isArray(saved.features)?saved.features as Feature[]:[]);}
      return;
     }
@@ -142,56 +142,13 @@ export default function FarmMapBuilder({farmId,farm,crops,fields}:{farmId:string
      persistedMapItems.push({id:"farm-feature-"+row.id,kind,label,x:position.x,y:position.y,size:sizeForMeters(Math.max(width,length),fields),rotation:0,geo:{type:"Point",coordinates:center},source:row.geometry_source||"farmer_drawn",placement_status:row.is_geometry_confirmed?"confirmed":"proposed",source_record_table:"farm_map_features",source_record_id:row.id,width_m:width,length_m:length});
     }
     generated.push(...persistedMapItems);
-    const structures=Array.isArray(farm.water_structures)&&farm.water_structures.length?farm.water_structures:(Array.isArray(profile.water_structures)?profile.water_structures:Array.isArray(profile.farm?.water_structures)?profile.farm.water_structures:[]);
-    structures.forEach((water:any,index:number)=>{
-     const position={x:82-(index%2)*14,y:20+Math.floor(index/2)*15};
-     const rawArea=Number(water?.area)||0,area=water?.area_unit==="hectare"?rawArea*10000:rawArea;
-     const size=area>0?Math.max(72,Math.min(150,Math.sqrt(area)*3)):86;
-     generated.push({id:"maquette-"+farmId+"-water-"+index,kind:"pond",label:String(water?.name||water?.type||"استخر آب"),x:position.x,y:position.y,size,rotation:0,source:"questionnaire_data",placement_status:"proposed",width_m:Math.sqrt(Math.max(area,25)),length_m:Math.sqrt(Math.max(area,25))});
-    });
-    const irrigation=Array.isArray(farm.irrigation_systems)?farm.irrigation_systems:[];const irrigationMethod=farm.irrigation_method||profile.farm?.irrigation_method||null;const irrigationEquipment=farm.irrigation_equipment||profile.farm?.irrigation_equipment||[];const irrigationRows=irrigation.length?irrigation:irrigationMethod||irrigationEquipment.length?[{method:irrigationMethod||irrigationEquipment.join("، ")}]:[];
-    if(irrigationRows.length){
-     const rows=Math.min(3,Math.max(1,irrigationRows.length));
-     for(let i=0;i<rows;i++){
-      const y=42+i*9;
-      generatedFeatures.push({id:"maquette-"+farmId+"-irrigation-"+i,kind:"irrigation",label:String(irrigationRows[i]?.method||irrigationRows[i]?.irrigation_method||"مسیر آبیاری"),points:[{x:16,y},{x:84,y}],source:"illustrative_auto_design",placement_status:"proposed"});
-     }
-    }
-    // Complete the real farm data with a clearly-labelled SARINA concept design.
-    // These are suggestions, never claims that the structures already exist.
-    const conceptItems:Item[]=[];
-    const conceptFeatures:Feature[]=[];
-    if(fields.length){
-     const addConcept=(id:string,kind:string,label:string,x:number,y:number,size:number)=>{
-      if(kind==="house"&&hasConfirmedKind("house"))return;
-      if(kind==="warehouse"&&hasConfirmedKind("warehouse"))return;
-      if(kind==="greenhouse"&&hasConfirmedKind("greenhouse"))return;
-      if(kind==="pump"&&hasConfirmedKind("pump"))return;
-      conceptItems.push({id:"concept-"+farmId+"-"+id,kind,label,x,y,size,rotation:0,source:"sarina_concept_design",placement_status:"proposed"});
-     };
-     addConcept("farmhouse","house","خانه باغ · پیشنهاد SARINA",17,79,78);
-     addConcept("store","warehouse","انبار و محل نگهداری · پیشنهادی",34,83,72);
-     if(irrigationRows.length||structures.length)addConcept("pump","pump","ایستگاه پمپاژ · جانمایی پیشنهادی",80,76,58);
-     addConcept("nursery","greenhouse","گلخانه کوچک / نهالستان · پیشنهادی",67,87,62);
-     // A service access lane and perimeter treatment enrich the maquette without
-     // claiming that surveyed roads or fences exist on the ground.
-     conceptFeatures.push(
-      {id:"concept-"+farmId+"-access-road",kind:"dirt_road",label:"مسیر دسترسی پیشنهادی",points:[{x:8,y:91},{x:92,y:91}],source:"sarina_concept_design",placement_status:"proposed"},
-      {id:"concept-"+farmId+"-perimeter",kind:"fence",label:"حریم پیرامونی پیشنهادی",points:[{x:7,y:8},{x:93,y:8},{x:93,y:92},{x:7,y:92},{x:7,y:8}],source:"sarina_concept_design",placement_status:"proposed"}
-     );
-     // Decorative edge planting is intentionally separate from counted orchard trees.
-     for(let i=0;i<10;i++){
-      const x=11+i*8.6;
-      conceptItems.push({id:"concept-"+farmId+"-landscape-"+i,kind:"tree",label:"درختچه فضای سبز پیشنهادی",x,y:i%2?13:87,size:42,rotation:0,source:"sarina_concept_design",placement_status:"proposed"});
-     }
-    }
-    generated.push(...conceptItems);
-    generatedFeatures.push(...conceptFeatures);
-    const generatedAt=new Date().toISOString();
+    // Do not invent map coordinates for buildings, ponds, irrigation lines or access roads.
+     // Only georeferenced farmer assets and imported GIS features are drawn as spatial objects.
+     const generatedAt=new Date().toISOString();
     const previousMaquettes=Array.isArray(saved.previousMaquettes)?saved.previousMaquettes.slice(-9):[];
-    const previousSnapshot=saved.designMode==="hybrid-farm-maquette-v2"||saved.designMode==="aspirational-maquette-v1"?{generatedAt:saved.generatedAt,sourceFingerprint:saved.sourceFingerprint,items:saved.items,features:saved.features}:null;
+    const previousSnapshot=saved.designMode==="hybrid-farm-maquette-v3-gis"||saved.designMode==="hybrid-farm-maquette-v2"||saved.designMode==="aspirational-maquette-v1"?{generatedAt:saved.generatedAt,sourceFingerprint:saved.sourceFingerprint,items:saved.items,features:saved.features}:null;
     const initialMaquette=saved.initialMaquette||(previousSnapshot||{generatedAt,sourceFingerprint,items:generated,features:generatedFeatures});
-    const payload={version:8,designMode:"hybrid-farm-maquette-v2",visualStatus:"hybrid_real_dossier_plus_proposed_design",source:"farmer_questionnaire_and_field_boundary",generatedAt,sourceFingerprint,sourceSnapshot,boundarySource:"farm_fields",regionalGis:regionalGisMeta,items:generated,features:generatedFeatures,initialMaquette,previousMaquettes:previousSnapshot?[...previousMaquettes,previousSnapshot]:previousMaquettes,legacyLayout:saved.designMode==="aspirational-maquette-v1"?saved.legacyLayout:(Object.keys(saved).length?saved:undefined)};
+    const payload={version:9,designMode:"hybrid-farm-maquette-v3-gis",visualStatus:"georeferenced_assets_and_regional_gis",source:"farmer_boundary_registered_assets_and_openstreetmap_gis",generatedAt,sourceFingerprint,sourceSnapshot,boundarySource:"farm_fields",regionalGis:regionalGisMeta,items:generated,features:generatedFeatures,initialMaquette,previousMaquettes:previousSnapshot?[...previousMaquettes,previousSnapshot]:previousMaquettes,legacyLayout:saved.designMode==="aspirational-maquette-v1"?saved.legacyLayout:(Object.keys(saved).length?saved:undefined)};
     if(active){setItems(generated);setFeatures(generatedFeatures);}
     const {error:saveError}=await db.from("farm_map_layouts").upsert({farm_id:farmId,layout:payload,updated_by_auth_user_id:(await db.auth.getUser()).data?.user?.id??null},{onConflict:"farm_id"});
     if(saveError)throw new Error("ماکت ساخته شد اما ذخیره پایدار آن انجام نشد: "+saveError.message);
