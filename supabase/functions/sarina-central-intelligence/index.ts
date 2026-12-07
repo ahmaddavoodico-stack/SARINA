@@ -48,6 +48,17 @@ Deno.serve(async (req: Request) => {
     (body as Record<string, unknown>).mode === "conversation_history";
   const environmentalDossierMode = typeof body === "object" && body !== null && !Array.isArray(body) &&
     (body as Record<string, unknown>).mode === "environmental_dossier";
+  const requestRecord = typeof body === "object" && body !== null && !Array.isArray(body)
+    ? body as Record<string, unknown> : {};
+  const workflowContext = requestRecord.workflow_context === "productivity" || requestRecord.workflow_context === "store"
+    ? requestRecord.workflow_context : undefined;
+  const workflowFarmId = typeof requestRecord.workflow_farm_id === "string" &&
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(requestRecord.workflow_farm_id)
+    ? requestRecord.workflow_farm_id : undefined;
+  if ((requestRecord.workflow_context !== undefined && !workflowContext) ||
+      (requestRecord.workflow_farm_id !== undefined && !workflowFarmId)) {
+    return reply(422, { ok: false, code: "INVALID_WORKFLOW_CONTEXT" });
+  }
   if (conversationMode) {
     if (!validatePublicConversation((body as Record<string, unknown>).messages)) {
       return reply(422, { ok: false, code: "INVALID_CONVERSATION_MESSAGES" });
@@ -123,6 +134,8 @@ Deno.serve(async (req: Request) => {
       messages: request.messages as { role: "user" | "assistant"; content: string }[],
       imageDataUrl,
       conversationId,
+      workflowContext,
+      workflowFarmId,
     });
     return reply(result.status, result.body);
   }
