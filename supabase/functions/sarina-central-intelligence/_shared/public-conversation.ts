@@ -334,14 +334,18 @@ export async function handlePublicConversation(input: {
   if (saveUserError || !savedUserMessage) return json(503, { ok: false, code: "CHAT_MESSAGE_SAVE_FAILED" });
   await serviceClient.from("ai_conversations").update({ updated_at: new Date().toISOString() }).eq("id", conversationId);
   const modelMessages = [...history, latestUserMessage].slice(-8);
+  let previousWorkflowDraft: Record<string, any> | null = null;
+  let previousWorkflowDraftMessageId: string | null = null;
   if (workflowContext === "productivity" && verifiedWorkflowFarmId) {
     const { data: previousAssistant } = await serviceClient.from("ai_messages")
       .select("id,content_parts").eq("conversation_id", conversationId).eq("sender_type", "assistant")
       .order("created_at", { ascending: false }).limit(1).maybeSingle();
     const parts = Array.isArray(previousAssistant?.content_parts) ? previousAssistant.content_parts : [];
-    const workflowPart = parts.find((part: any) => part?.type === "sarina_workflow" &&
+    previousWorkflowDraft = parts.find((part: any) => part?.type === "sarina_workflow" &&
       part?.workflow_context === "productivity" && part?.farm_id === verifiedWorkflowFarmId &&
-      part?.state === "pending_confirmation");
+      part?.state === "pending_confirmation") ?? null;
+    previousWorkflowDraftMessageId = previousWorkflowDraft && previousAssistant?.id ? previousAssistant.id : null;
+    const workflowPart = previousWorkflowDraft;
     const confirmationText = latestUserMessage.content.trim().toLowerCase();
     const explicitWorkflowConfirmation = confirmationText.length <= 80 &&
       /^(تایید و ثبت کن|تأیید و ثبت کن|ثبت نهایی کن|اطلاعات را ثبت کن|ثبتش کن|confirm and save|save these)([.!؟،\\s]|$)/i.test(confirmationText);
@@ -358,7 +362,11 @@ export async function handlePublicConversation(input: {
         content_parts: [{ ...workflowPart, state: commit.ok ? "committed" : "pending_confirmation", commit_result: commit, committed_at: commit.ok ? new Date().toISOString() : null }],
       }).eq("id", previousAssistant.id);
       const { data: confirmationMessage, error: confirmationSaveError } = await serviceClient.from("ai_messages")
-        .insert({ conversation_id: conversationId, sender_type: "assistant", message_text: confirmationAnswer, status: "complete" })
+        .insert({
+          conversation_id: conversationId, sender_type: "assistant", message_text: confirmationAnswer,
+          content_parts: commit.ok ? [] : [{ ...workflowPart, state: "pending_confirmation", commit_result: commit }],
+          status: "complete",
+        })
         .select("id").single();
       if (confirmationSaveError || !confirmationMessage) return json(503, { ok: false, code: "CHAT_MESSAGE_SAVE_FAILED" });
       await serviceClient.from("ai_conversations").update({ updated_at: new Date().toISOString() }).eq("id", conversationId);
@@ -626,7 +634,7 @@ Use nulls and empty arrays when no new facts are stated. Omit unknown scalar key
     // but settle zero billable API tokens so it does not consume the $10 external-API budget.
     const totalInputTokens = isVisionRequest ? 0 : usage.prompt_tokens as number;
     const totalOutputTokens = isVisionRequest ? 0 : usage.completion_tokens as number;
-    if (roleCodes.includes("farmer")) {
+    if (roleCodes.includes("farmer") && !workflowContext) {
       try {
         farmRegistration = await extractAndSaveFarmRegistration({
           serviceClient, ownerUserId: profile.id, conversationId, extraction: farmExtraction,
@@ -668,20 +676,28 @@ Use nulls and empty arrays when no new facts are stated. Omit unknown scalar key
       return json(503, { ok: false, code: "AI_USAGE_SETTLEMENT_FAILED" });
     }
     let assistantContentParts: Array<Record<string, unknown>> = [];
-    if (workflowContext === "productivity" && verifiedWorkflowFarmId &&
-        (productivityExtraction.measurements.length > 0 || productivityExtraction.observations.length > 0)) {
-      const draftId = crypto.randomUUID();
-      assistantContentParts = [{
-        type: "sarina_workflow",
-        workflow_context: "productivity",
-        farm_id: verifiedWorkflowFarmId,
-        draft_id: draftId,
-        state: "pending_confirmation",
-        created_at: new Date().toISOString(),
-        proposal: productivityExtraction,
-        provenance: "farmer_reported_via_sarina_conversation",
-      }];
-      finalAnswer = finalAnswer + "\\n\\nبرای ثبت این موارد در پرونده بهره‌وری، اگر خلاصه بالا درست است بنویس: «تأیید و ثبت کن». تا پیش از تأیید شما چیزی ذخیره نمی‌شود.";
+    if (workflowContext === "productivity" && verifiedWorkflowFarmId) {
+      const previousProposal = previousWorkflowDraft?.proposal as ProductivityProposal | undefined;
+      const mergedProposal: ProductivityProposal = {
+        measurements: [...(previousProposal?.measurements ?? []), ...productivityExtraction.measurements].slice(0, 8),
+        observations: [...(previousProposal?.observations ?? []), ...productivityExtraction.observations].slice(0, 8),
+      };
+      if (mergedProposal.measurements.length > 0 || mergedProposal.observations.length > 0) {
+        const draftId = previousWorkflowDraft?.draft_id ?? crypto.randomUUID();
+        assistantContentParts = [{
+          type: "sarina_workflow",
+          workflow_context: "productivity",
+          farm_id: verifiedWorkflowFarmId,
+          draft_id: draftId,
+          state: "pending_confirmation",
+          created_at: previousWorkflowDraft?.created_at ?? new Date().toISOString(),
+          proposal: mergedProposal,
+          provenance: "farmer_reported_via_sarina_conversation",
+        }];
+        finalAnswer = finalAnswer + (productivityExtraction.measurements.length > 0 || productivityExtraction.observations.length > 0
+          ? "\\n\\nبرای ثبت این موارد در پرونده بهره‌وری، اگر خلاصه بالا درست است بنویس: «تأیید و ثبت کن». تا پیش از تأیید شما چیزی ذخیره نمی‌شود."
+          : "\\n\\nپیشنهاد ثبت قبلی همچنان در انتظار تأیید شماست؛ اگر درست است بنویس: «تأیید و ثبت کن».");
+      }
     }
     const { data: savedAssistantMessage, error: saveAssistantError } = await serviceClient.from("ai_messages")
       .insert({ conversation_id: conversationId, sender_type: "assistant", message_text: finalAnswer, content_parts: assistantContentParts, status: "complete" })
