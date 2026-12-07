@@ -171,8 +171,8 @@ function HomePage({session,go}:{session:Session;sarinaUserId:string|null;request
  return <section className="farmer-home farmer-home-map-first" dir="rtl">
   <style>{`
    .farmer-home-map-first .farmer-welcome-header{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"tools brand" "greeting greeting";align-items:center;gap:12px 18px;margin:0 0 24px;padding:18px 20px;border:1px solid #e1eadf;border-radius:22px;background:linear-gradient(125deg,#fbfdf9 0%,#f0f7ef 100%);box-shadow:0 8px 24px rgba(42,82,52,.055)}
-   .farmer-home-map-first .farmer-welcome-header>.brand{grid-area:brand;justify-self:start}
-   .farmer-home-map-first .farmer-welcome-tools{grid-area:tools;display:flex;align-items:center;gap:14px;min-width:0}
+   .farmer-home-map-first .farmer-welcome-header>.brand{grid-area:brand;justify-self:end;min-width:0}.farmer-home-map-first .farmer-welcome-header>.brand .brand-mark{flex:0 0 auto}
+   .farmer-home-map-first .farmer-welcome-tools{grid-area:tools;display:flex;align-items:center;justify-self:start;min-width:0;gap:14px}.farmer-home-map-first .farmer-welcome-tools>.sarina-account-profile{flex-direction:row;direction:rtl}
    .farmer-home-map-first .farmer-welcome-greeting{grid-area:greeting;padding-top:2px}
    .farmer-home-map-first .farmer-welcome-greeting .eyebrow{display:block;margin-bottom:3px;color:#718576;font-size:11px;font-weight:700}
    .farmer-home-map-first .farmer-welcome-greeting h1{margin:0;color:#244b32;font-size:clamp(19px,3.8vw,25px);line-height:1.55;font-weight:850}
