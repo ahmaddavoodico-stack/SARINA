@@ -360,7 +360,7 @@ export async function handlePublicConversation(input: {
     const confirmationText = latestUserMessage.content.trim().toLowerCase();
     const explicitWorkflowConfirmation = confirmationText.length <= 80 &&
       /^(تایید و ثبت کن|تأیید و ثبت کن|ثبت نهایی کن|اطلاعات را ثبت کن|ثبتش کن|confirm and save|save these)([.!؟،\s]|$)/i.test(confirmationText);
-    if (workflowPart && explicitWorkflowConfirmation) {
+    if (workflowPart && previousAssistant?.id && explicitWorkflowConfirmation) {
       const proposal = workflowPart.proposal as ProductivityProposal;
       const commit = await commitProductivityProposal({
         serviceClient, profileId: profile.id, farmId: verifiedWorkflowFarmId,
