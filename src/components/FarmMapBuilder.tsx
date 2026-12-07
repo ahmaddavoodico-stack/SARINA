@@ -52,11 +52,11 @@ export default function FarmMapBuilder({farmId,farm,crops,fields}:{farmId:string
     // and successful checks without imported rows after 30 days.
     const regionalRetryWindow=regionalGisMeta?.status==="provider_unavailable"?5*60*1000:regionalGisMeta?.status==="no_features_found"?24*60*60*1000:30*24*60*60*1000;
     const gisDatasetNeedsUpgrade=Number(regionalGisMeta?.version||0)<2;
-     const shouldRefreshRegionalGis=(regionalFeatures.length===0||gisDatasetNeedsUpgrade)&&(!lastRegionalCheck||Date.now()-lastRegionalCheck>regionalRetryWindow||gisDatasetNeedsUpgrade);
+     const shouldRefreshRegionalGis=(regionalFeatures.length===0||gisDatasetNeedsUpgrade)&&(!lastRegionalCheck||Date.now()-lastRegionalCheck>regionalRetryWindow||(gisDatasetNeedsUpgrade&&!regionalGisMeta?.version));
     if(shouldRefreshRegionalGis){
      try{
       const {data:gisData,error:gisError}=await db.functions.invoke("farm-regional-gis",{body:{farm_id:farmId}});
-      regionalGisMeta={checkedAt:new Date().toISOString(),version:Number(gisData?.dataset_version)||2,status:gisError?"provider_unavailable":String(gisData?.status||"checked"),code:gisError?"FUNCTION_INVOKE_FAILED":String(gisData?.code||""),insertedFeatures:Number(gisData?.inserted_features)||0,buildings:Number(gisData?.buildings)||0,roads:Number(gisData?.roads)||0,waterways:Number(gisData?.waterways)||0};
+      regionalGisMeta={checkedAt:new Date().toISOString(),version:gisError?1:Number(gisData?.dataset_version)||1,status:gisError?"provider_unavailable":String(gisData?.status||"checked"),code:gisError?"FUNCTION_INVOKE_FAILED":String(gisData?.code||""),insertedFeatures:Number(gisData?.inserted_features)||0,buildings:Number(gisData?.buildings)||0,roads:Number(gisData?.roads)||0,waterways:Number(gisData?.waterways)||0};
       if(!gisError&&gisData?.ok===true){
        const refreshed=await db.from("farm_map_features").select("id,feature_type,geometry,geometry_source,is_geometry_confirmed,attributes,status").eq("farm_id",farmId).eq("geometry_source","openstreetmap").eq("status","active").limit(500);
        if(!refreshed.error){regionalFeatures=refreshed.data||[];farmMapFeatures=[...farmMapFeatures.filter((feature:any)=>feature.geometry_source!=="openstreetmap"),...regionalFeatures];}
