@@ -33,9 +33,11 @@ function snapshotFingerprint(value:unknown){const text=JSON.stringify(value);let
 function defaultSpacing(label:string){return /خرما|نخل|date|palm/i.test(label)?8:/موز|banana/i.test(label)?3.5:/مرکبات|citrus|پرتقال|لیمو/i.test(label)?5:6;}
 export default function FarmMapBuilder({farmId,farm,crops,fields}:{farmId:string;farm:FarmLike;crops:CropLike[];fields:FieldLike[]}){
  const [items,setItems]=useState<Item[]>([]),[features,setFeatures]=useState<Feature[]>([]),[regionalFeatureCount,setRegionalFeatureCount]=useState(0),[loading,setLoading]=useState(true),[error,setError]=useState(""),[selectedTree,setSelectedTree]=useState<Item|null>(null),[showObservationForm,setShowObservationForm]=useState(false),[observationType,setObservationType]=useState("general"),[observationSeverity,setObservationSeverity]=useState("moderate"),[observationDescription,setObservationDescription]=useState(""),[observationMediaFiles,setObservationMediaFiles]=useState<File[]>([]),[recordingObservation,setRecordingObservation]=useState(false),[savingObservation,setSavingObservation]=useState(false),[observationNotice,setObservationNotice]=useState(""),[treeObservations,setTreeObservations]=useState<any[]>([]),[registeringTree,setRegisteringTree]=useState(false),[confirmingTree,setConfirmingTree]=useState(false);
+ const generationRunRef=useRef(0);
  const voiceRecorderRef=useRef<MediaRecorder|null>(null),voiceStreamRef=useRef<MediaStream|null>(null),voiceChunksRef=useRef<Blob[]>([]);
  useEffect(()=>{
   let active=true;
+  const runId=++generationRunRef.current;
   async function load(){
    setLoading(true);setError("");
    try{
@@ -72,8 +74,8 @@ export default function FarmMapBuilder({farmId,farm,crops,fields}:{farmId:string
      }catch(regionalGisError){console.warn("Regional GIS refresh deferred",regionalGisError);regionalGisMeta={checkedAt:new Date().toISOString(),version:1,status:"provider_unavailable",code:"CLIENT_INVOKE_FAILED",insertedFeatures:0,buildings:0,roads:0,waterways:0};}
      // Persist the attempt even when the map fingerprint is unchanged; otherwise
      // a failed request can be repeated on every map load or a stale cooldown retained.
-     if(active&&layoutResult.data){
-      const {error:metaSaveError}=await db.from("farm_map_layouts").update({layout:{...saved,regionalGis:regionalGisMeta}}).eq("farm_id",farmId);
+     if(active&&runId===generationRunRef.current&&layoutResult.data){
+      const {error:metaSaveError}=await db.from("farm_map_layouts").update({layout:{...saved,regionalGis:regionalGisMeta},updated_at:new Date().toISOString()}).eq("farm_id",farmId);
       if(metaSaveError)console.warn("Regional GIS retry metadata could not be saved",metaSaveError);
      }
     }
@@ -156,11 +158,20 @@ export default function FarmMapBuilder({farmId,farm,crops,fields}:{farmId:string
     const previousSnapshot=saved.designMode==="hybrid-farm-maquette-v3-gis"||saved.designMode==="hybrid-farm-maquette-v2"||saved.designMode==="aspirational-maquette-v1"?{generatedAt:saved.generatedAt,sourceFingerprint:saved.sourceFingerprint,items:saved.items,features:saved.features}:null;
     const initialMaquette=saved.initialMaquette||(previousSnapshot||{generatedAt,sourceFingerprint,items:generated,features:generatedFeatures});
     const payload={version:10,designMode:"hybrid-farm-maquette-v3-gis",visualStatus:"georeferenced_assets_and_multi_source_regional_gis",source:"farmer_boundary_registered_assets_and_multi_source_gis",generatedAt,sourceFingerprint,sourceSnapshot,boundarySource:"farm_fields",regionalGis:regionalGisMeta,items:generated,features:generatedFeatures,initialMaquette,previousMaquettes:previousSnapshot?[...previousMaquettes,previousSnapshot]:previousMaquettes,legacyLayout:saved.designMode==="aspirational-maquette-v1"?saved.legacyLayout:(Object.keys(saved).length?saved:undefined)};
-    if(active){setItems(generated);setFeatures(generatedFeatures);}
-    const {error:saveError}=await db.from("farm_map_layouts").upsert({farm_id:farmId,layout:payload,updated_by_auth_user_id:(await db.auth.getUser()).data?.user?.id??null},{onConflict:"farm_id"});
-    if(saveError)throw new Error("ماکت ساخته شد اما ذخیره پایدار آن انجام نشد: "+saveError.message);
-   }catch(e){if(active)setError(e instanceof Error?e.message:"ساخت ماکت سه‌بعدی انجام نشد.");}
-   finally{if(active)setLoading(false);}
+    if(!active||runId!==generationRunRef.current)return;
+    const authResult=await db.auth.getUser();
+    const actorId=authResult.data?.user?.id;
+    if(authResult.error||!actorId)throw new Error("نشست کاربر معتبر نیست؛ برای ذخیره پایدار ماکت دوباره وارد حساب شوید.");
+    const saveTimestamp=new Date().toISOString();
+    const {data:savedRow,error:saveError}=await db.from("farm_map_layouts").upsert({farm_id:farmId,layout:payload,updated_by_auth_user_id:actorId,updated_at:saveTimestamp},{onConflict:"farm_id"}).select("farm_id,layout,updated_at").single();
+    if(saveError)throw new Error("ثبت ماکت در پایگاه داده ناموفق بود: "+saveError.message);
+    if(!savedRow?.layout||savedRow.layout.sourceFingerprint!==sourceFingerprint||savedRow.layout.designMode!=="hybrid-farm-maquette-v3-gis")throw new Error("پایگاه داده پاسخ ذخیره داد، اما نسخه ثبت‌شده با ماکت ساخته‌شده مطابقت ندارد.");
+    const {data:verifiedRow,error:verifyError}=await db.from("farm_map_layouts").select("farm_id,layout,updated_at").eq("farm_id",farmId).single();
+    if(verifyError)throw new Error("ذخیره ارسال شد اما بازخوانی برای تأیید آن ناموفق بود: "+verifyError.message);
+    if(!verifiedRow?.layout||verifiedRow.layout.sourceFingerprint!==sourceFingerprint||verifiedRow.layout.designMode!=="hybrid-farm-maquette-v3-gis"||!Array.isArray(verifiedRow.layout.items)||verifiedRow.layout.items.length!==generated.length)throw new Error("نسخه ذخیره‌شده پس از بازخوانی با ماکت ساخته‌شده مطابقت ندارد؛ برای جلوگیری از نمایش موفقیت کاذب، ذخیره تأیید نشد.");
+    if(active&&runId===generationRunRef.current){setItems(generated);setFeatures(generatedFeatures);setError("");}
+   }catch(e){if(active&&runId===generationRunRef.current)setError(e instanceof Error?e.message:"ساخت یا ذخیره پایدار ماکت سه‌بعدی انجام نشد.");}
+   finally{if(active&&runId===generationRunRef.current)setLoading(false);}
   }
   void load();return()=>{active=false;};
  },[farmId,fields,crops,farm]);
