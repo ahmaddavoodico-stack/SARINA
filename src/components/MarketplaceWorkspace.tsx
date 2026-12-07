@@ -185,7 +185,7 @@ export default function MarketplaceWorkspace({userId}:{userId:string|null;role?:
   {sourceFilter!=="farmers"&&<div className="marketplace-category-rail" aria-label="دسته‌بندی محصولات">
    <button type="button" className={categoryId==="all"?"active":""} aria-pressed={categoryId==="all"} onClick={()=>setCategoryId("all")}><span>🌾</span><b>همه محصولات</b></button>
    {visibleCategories.map(item=><button type="button" key={item.id} className={categoryId===item.id?"active":""} aria-pressed={categoryId===item.id} onClick={()=>setCategoryId(item.id)}><span>{categorySymbol(item)}</span><b>{item.name_fa}</b></button>)}
-  </div>
+  </div>}
   {sourceFilter!=="farmers"&&<><div className="marketplace-farm-fit-note"><div><strong>انتخاب‌های مرتبط با مزرعه شما</strong><p>{farmCropLabels.length?`کشت‌های ثبت‌شده: ${farmCropLabels.join("، ")}`:farmProfileStatus==="no_farms"?"برای پیشنهاد دقیق‌تر، ابتدا مزرعه خود را ثبت کنید.":farmProfileStatus==="no_crops"?"کشت فعال یا برنامه‌ریزی‌شده‌ای در پرونده مزرعه ثبت نشده است.":"اطلاعات مزرعه فعلاً برای تطبیق در دسترس نیست."}</p></div><span>{approvedRecommendationText.length?"توصیه‌های تأییدشده متخصص نیز در تطبیق لحاظ می‌شوند.":"با ثبت توصیه تأییدشده متخصص، نیازهای فنی هم در اولویت‌بندی لحاظ می‌شود."}</span></div>
   <div className="marketplace-export-note"><BadgeCheck size={18}/><div><strong>اطلاعات روشن و قابل پیگیری</strong><p>اظهار کشاورز، برآورد مقدار، مدارک کیفیت و تأیید متخصص از یکدیگر تفکیک می‌شوند. هیچ برآوردی به‌عنوان موجودی قطعی یا کیفیت تأییدشده معرفی نمی‌شود.</p></div></div></>}
   <div className="marketplace-filters">
