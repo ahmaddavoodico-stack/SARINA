@@ -26,6 +26,20 @@ function mergeArray(oldValue:unknown,newValue:unknown,key:string):Obj[]{
  for(const item of fresh){const n=txt(item[key] ?? item.type ?? item.location_hint,160);if(!n)continue;const i=out.findIndex(x=>txt(x[key],160)?.toLowerCase()===n.toLowerCase());if(i>=0)out[i]=merge(out[i],item);else out.push(item);}
  return out.slice(0,100);
 }
+function sanitizeConversationFlow(value:unknown):Obj{
+ if(!obj(value))return {};
+ const allowedSections=["farm_basics","infrastructure","irrigation","vegetation","review"];
+ const section=txt(value.current_section,40);
+ const flow:Obj={};
+ if(section&&allowedSections.includes(section))flow.current_section=section;
+ for(const key of ["current_step","announced_next_step","pending_topic","last_resolved_topic"]){
+  const valueText=txt(value[key],240);if(valueText)flow[key]=valueText;
+ }
+ for(const key of ["completed_steps","open_questions"]){
+  if(Array.isArray(value[key]))flow[key]=[...new Set(value[key].filter((item):item is string=>typeof item==="string").map(item=>item.trim().slice(0,240)).filter(Boolean))].slice(-30);
+ }
+ return flow;
+}
 function sanitize(v:unknown):Obj{
  if(!obj(v))return {};
  const f=obj(v.farm)?v.farm:{}, farm:Obj={};
@@ -66,7 +80,7 @@ function sanitize(v:unknown):Obj{
  }).filter(Boolean) as Obj[];
  const b=obj(v.boundary)?v.boundary:{}, boundary:Obj={coordinates_provided:b.coordinates_provided===true};
  const desc=txt(b.description,1000);if(desc)boundary.description=desc;
- return {farm,crops,water_structures:water,infrastructure,map_features:mapFeatures,productivity,boundary,next_question:txt(v.next_question,500),
+ return {farm,crops,water_structures:water,infrastructure,map_features:mapFeatures,productivity,boundary,conversation_flow:sanitizeConversationFlow(v.conversation_flow),next_question:txt(v.next_question,500),
   extracted_fields:Array.isArray(v.extracted_fields)?v.extracted_fields.filter((x):x is string=>typeof x==="string").slice(0,80):[],
   missing_fields:Array.isArray(v.missing_fields)?v.missing_fields.filter((x):x is string=>typeof x==="string").slice(0,80):[],
   confidence:num(v.confidence,0,1)};
@@ -84,7 +98,8 @@ export async function extractAndSaveFarmRegistration(input:{
   (Array.isArray(patch.infrastructure)&&(patch.infrastructure as unknown[]).length>0)||
   (Array.isArray(patch.map_features)&&(patch.map_features as unknown[]).length>0)||
   (Array.isArray(patch.productivity)&&(patch.productivity as unknown[]).length>0)||
-  (obj(patch.boundary)&&Object.keys(patch.boundary).some(k=>k!=="coordinates_provided"||(patch.boundary as Obj)[k]===true));
+  (obj(patch.boundary)&&Object.keys(patch.boundary).some(k=>k!=="coordinates_provided"||(patch.boundary as Obj)[k]===true))||
+  (obj(patch.conversation_flow)&&Object.keys(patch.conversation_flow).length>0);
  if(!hasFacts)return null;
  const {data:existing,error}=await serviceClient.from("sarina_farm_registration_drafts")
   .select("id,draft,extracted_fields,status").eq("owner_user_id",ownerUserId)
@@ -92,7 +107,7 @@ export async function extractAndSaveFarmRegistration(input:{
  if(error)throw new Error("FARM_REGISTRATION_DRAFT_LOOKUP_FAILED");
  const old=obj(existing?.draft)?existing.draft:{};
  const draft:Obj={
-  ...merge(old,{farm:patch.farm,boundary:patch.boundary}),
+  ...merge(old,{farm:patch.farm,boundary:patch.boundary,conversation_flow:patch.conversation_flow}),
   crops:mergeArray(old.crops,patch.crops,"crop_name"),
   water_structures:mergeArray(old.water_structures,patch.water_structures,"name"),
   infrastructure:mergeArray(old.infrastructure,patch.infrastructure,"name"),
