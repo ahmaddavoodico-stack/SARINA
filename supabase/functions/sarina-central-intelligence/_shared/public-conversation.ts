@@ -150,6 +150,7 @@ async function commitStoreOfferProposal(input: {
     .select("id,verification_status").eq("owner_user_id", profileId).eq("seller_type", "farmer").limit(1);
   if (sellerLookupError) return { ok: false, code: "STORE_SELLER_LOOKUP_FAILED" };
   let seller = (sellerRows ?? [])[0] ?? null;
+  let sellerProfileCreated = false;
   if (seller?.verification_status === "suspended") return { ok: false, code: "STORE_SELLER_SUSPENDED" };
   if (!seller) {
     const displayName = String(farm.farm_name || profileName || "کشاورز سارینا").trim().slice(0, 180);
@@ -163,6 +164,7 @@ async function commitStoreOfferProposal(input: {
       }).select("id,verification_status").single();
     if (sellerCreateError || !createdSeller) return { ok: false, code: "STORE_SELLER_CREATE_FAILED" };
     seller = createdSeller;
+    sellerProfileCreated = true;
   }
 
   const specifications = {
@@ -234,6 +236,7 @@ async function commitStoreOfferProposal(input: {
   }
   return {
     ok: true, seller_id: seller.id, seller_verification_status: seller.verification_status,
+    seller_profile_created: sellerProfileCreated,
     product_id: productId, offer_id: offerId, product_status: "draft", offer_status: "draft",
     published: false, external_outreach_allowed: false,
   };
@@ -622,7 +625,7 @@ export async function handlePublicConversation(input: {
         farmId: verifiedWorkflowFarmId, draftId: String(previousStoreWorkflowDraft.draft_id), proposal,
       });
       const confirmationAnswer = commit.ok
-        ? `پیش‌نویس محصول و محموله با موفقیت در «فروشگاه من» ساخته شد. این پرونده خصوصی و در وضعیت پیش‌نویس است؛ هنوز منتشر نشده، قیمت و موجودی قطعی ندارد و هیچ تماسی با خریدار انجام نمی‌شود. وضعیت فروشندگی: ${commit.seller_verification_status === "verified" ? "تأییدشده" : "در انتظار بررسی"}. 🌱`
+        ? `پیش‌نویس محصول و محموله با موفقیت در «فروشگاه من» ساخته شد. این پرونده خصوصی و در وضعیت پیش‌نویس است؛ هنوز منتشر نشده، قیمت و موجودی قطعی ندارد و هیچ تماسی با خریدار انجام نمی‌شود. ${commit.seller_profile_created ? "پرونده فروشندگی نیز با نام مزرعه ایجاد و برای بررسی ارسال شد. " : ""}وضعیت فروشندگی: ${commit.seller_verification_status === "verified" ? "تأییدشده" : "در انتظار بررسی"}. 🌱`
         : `ساخت پیش‌نویس فروشگاه کامل نشد (کد ${commit.code}). اطلاعات شما محفوظ است و می‌توانیم پس از رفع مشکل دوباره تلاش کنیم.`;
       await serviceClient.from("ai_messages").update({
         content_parts: [{ ...previousStoreWorkflowDraft, state: commit.ok ? "committed" : "pending_confirmation", commit_result: commit, committed_at: commit.ok ? new Date().toISOString() : null }],
