@@ -83,6 +83,7 @@ export default function SarinaCompanion({isAdmin=false,role="farmer",userId,unre
  },[userId]);
 
  useEffect(()=>{const handler=(event:Event)=>{const isOpen=Boolean((event as CustomEvent<{open?:boolean}>).detail?.open);setMapEditorOpen(isOpen);if(isOpen)setOpen(false);};window.addEventListener("sarina-map-editor-visibility",handler);return()=>window.removeEventListener("sarina-map-editor-visibility",handler);},[]);
+ useEffect(()=>{const handler=()=>{setConversationMode("sarina");setDraft("می‌خواهم اطلاعات بهره‌وری مزرعه‌ام را تکمیل کنم. لطفاً با توجه به اطلاعات موجود، فقط یک سؤال در هر نوبت بپرس و بعد از تأیید من بگو چه چیزی ثبت شد.");setOpen(true);};window.addEventListener("sarina:open-productivity",handler);return()=>window.removeEventListener("sarina:open-productivity",handler);},[]);
  const welcomeSeenMetadataKey=role==="expert"?"sarina_expert_mission_welcome_v1":"sarina_welcome_seen_v2";
  const welcomeSeenKey=(role==="expert"?"sarina-expert-mission-welcome-v1:":"sarina-welcome-seen-v2:")+(userId||"anonymous");
  const[welcomePending,setWelcomePending]=useState(()=>{try{return localStorage.getItem(welcomeSeenKey)!=="done";}catch{return true;}});
