@@ -621,7 +621,7 @@ export async function handlePublicConversation(input: {
         } },
       }) : null;
       const confirmationAnswer = commit.ok
-        ? `اطلاعات بهره‌وری با موفقیت در پرونده همین مزرعه ثبت شد. ${commit.saved_measurements} شاخص عملکرد و ${commit.saved_observations} مشاهده زمینه‌ای ذخیره شد. منبع همه موارد «گزارش کشاورز» ثبت شده و هنوز به‌عنوان اندازه‌گیری آزمایشگاهی یا تأییدشده علامت نخورده‌اند. 🌱`
+        ? `اطلاعات بهره‌وری با موفقیت در پرونده همین مزرعه ثبت شد. ${commit.saved_measurements} شاخص عملکرد و ${commit.saved_observations} مشاهده زمینه‌ای ذخیره شد. منبع همه موارد «گزارش کشاورز» ثبت شده و هنوز به‌عنوان اندازه‌گیری آزمایشگاهی یا تأییدشده علامت نخورده‌اند. قدم بعدی ما ایجاد «فروشگاه محصولات من» و آماده‌سازی پیش‌نویس خصوصی محصولات قابل عرضه است. 🌱`
         : `ثبت اطلاعات کامل نشد (کد ${commit.code}). مواردی که پیش‌تر با موفقیت ثبت شده‌اند با شناسه همین پیش‌نویس از ثبت تکراری محافظت می‌شوند؛ لطفاً کمی بعد دوباره تلاش کنیم.`;
       const { data: confirmationMessage, error: confirmationSaveError } = await serviceClient.from("ai_messages")
         .insert({
@@ -661,7 +661,7 @@ export async function handlePublicConversation(input: {
       const sellerStatusLabel = commit.seller_verification_status === "verified" ? "تأییدشده"
         : commit.seller_verification_status === "rejected" ? "ردشده" : "در انتظار بررسی";
       const confirmationAnswer = commit.ok
-        ? `پیش‌نویس محصول و محموله با موفقیت در «فروشگاه من» ساخته شد. این پرونده خصوصی و در وضعیت پیش‌نویس است؛ هنوز منتشر نشده، قیمت و موجودی قطعی ندارد و هیچ تماسی با خریدار انجام نمی‌شود. ${commit.seller_profile_created ? "پرونده فروشندگی پایه با نام موقت «کشاورز سارینا» ایجاد و برای بررسی ارسال شد؛ نام مزرعه و تولیدکننده برای خریدار نمایش داده نشده است. " : ""}وضعیت فروشندگی: ${sellerStatusLabel}. 🌱`
+        ? `پیش‌نویس محصول و محموله با موفقیت در «فروشگاه من» ساخته شد. این پرونده خصوصی و در وضعیت پیش‌نویس است؛ هنوز منتشر نشده، قیمت و موجودی قطعی ندارد و هیچ تماسی با خریدار انجام نمی‌شود. قدم بعدی ما مرور نهایی پرونده مزرعه، شاخص‌های بهره‌وری و پیش‌نویس فروشگاه است. ${commit.seller_profile_created ? "پرونده فروشندگی پایه با نام موقت «کشاورز سارینا» ایجاد و برای بررسی ارسال شد؛ نام مزرعه و تولیدکننده برای خریدار نمایش داده نشده است. " : ""}وضعیت فروشندگی: ${sellerStatusLabel}. 🌱`
         : `ساخت پیش‌نویس فروشگاه کامل نشد (کد ${commit.code}). اطلاعات شما محفوظ است و می‌توانیم پس از رفع مشکل دوباره تلاش کنیم.`;
       const { data: confirmationMessage, error: confirmationSaveError } = await serviceClient.from("ai_messages")
         .insert({
