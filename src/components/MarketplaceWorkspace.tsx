@@ -1,14 +1,15 @@
 import {useEffect,useMemo,useState} from "react";
-import {BadgeCheck,Leaf,PackageSearch,RefreshCw,Search,ShieldCheck,ShoppingBag,ShoppingCart,Store} from "lucide-react";
+import {BadgeCheck,ChevronLeft,ChevronRight,Leaf,PackageSearch,RefreshCw,Search,Share2,ShieldCheck,ShoppingBag,ShoppingCart,Store} from "lucide-react";
 import {supabase} from "../lib/supabase";
 import MarketplaceBuyerWorkspace from "./MarketplaceBuyerWorkspace";
-import FarmerProduceMarketWorkspace from "./FarmerProduceMarketWorkspace";
+import MarketplaceShareCard from "./MarketplaceShareCard";
 
 type Category={id:string;code:string;name_fa:string;name_en:string;market_section:string;sort_order:number};
 type Product={id:string;seller_id:string;category_id:string;market_section:string;name:string;description:string|null;specifications:Record<string,unknown>;pricing_model:string;price:number|string|null;currency:string;unit_label:string;minimum_order_qty:number|string;stock_qty:number|string|null;reserved_qty:number|string;origin_country:string|null;origin_region:string|null;quality_grade:string|null;image_urls:unknown;regulated:boolean;regulatory_status:string;regulatory_reviewed_at:string|null;is_sarina_premium:boolean};
 type Seller={id:string;display_name:string;seller_type:string;country_code:string|null;region:string|null;city:string|null;verification_status:string};
 type FarmCrop={crop_id:string;crop_label:string|null;variety_label:string|null;crop_role:string};
 type ProductFit={score:number;cropMatches:string[];topicMatches:string[]};
+type FarmerOfferPublic={id:string;name:string;description:string|null;image_urls:unknown;origin_country:string|null;origin_region:string|null;availability_state:string;expected_quantity:number|null;unit_label:string;quantity_source:string;quantity_confidence:string;expected_ready_date:string|null;packaging_capabilities:string[];quality_claims:string|null;quality_evidence_status:string;buyer_disclosure_level:string;producer_label:string|null;created_at:string};
 function matchText(value:string){return value.toLocaleLowerCase().replace(/[ي]/g,"ی").replace(/[ك]/g,"ک").replace(/[ـ\u064B-\u065F]/g,"").replace(/[،؛,;.!؟?()\[\]{}]/g," ").replace(/\s+/g," ").trim();}
 function getProductFit(product:Product,crops:string[],recommendations:string[]):ProductFit{
  const specs=product.specifications||{};
@@ -43,7 +44,11 @@ function formatPrice(value:number|string|null,currency:string,unit:string){
 }
 
 export default function MarketplaceWorkspace({userId,role="farmer"}:{userId:string|null;role?:string}){
- const[view,setView]=useState<"catalog"|"buyer"|"produce">("catalog");
+ const[view,setView]=useState<"catalog"|"buyer">("catalog");
+ const[farmerOffers,setFarmerOffers]=useState<FarmerOfferPublic[]>([]);
+ const[sourceFilter,setSourceFilter]=useState<"all"|"farmers"|"companies">("all");
+ const[farmerSlide,setFarmerSlide]=useState(0);
+ const[sharedItem,setSharedItem]=useState<{type:"farmer_offer"|"catalog_product";id:string}|null>(()=>{const value=new URLSearchParams(window.location.search).get("market_share")||"";const parts=value.split(".");return (parts[0]==="farmer_offer"||parts[0]==="catalog_product")&&/^[0-9a-f-]{36}$/i.test(parts[1]||"")?{type:parts[0],id:parts[1]}:null;});
  const[categories,setCategories]=useState<Category[]>([]);
  const[products,setProducts]=useState<Product[]>([]);
  const[sellers,setSellers]=useState<Record<string,Seller>>({});
@@ -66,12 +71,12 @@ export default function MarketplaceWorkspace({userId,role="farmer"}:{userId:stri
   setLoading(true);setError("");
   try{
    const client=supabase as any;
-   const [categoryResult,productResult]=await Promise.all([
+   const [categoryResult,productResult,farmerOfferResult]=await Promise.all([
     client.from("marketplace_categories").select("id,code,name_fa,name_en,market_section,sort_order").eq("is_active",true).order("sort_order",{ascending:true}),
     client.from("marketplace_products").select("id,seller_id,category_id,market_section,name,description,specifications,pricing_model,price,currency,unit_label,minimum_order_qty,stock_qty,reserved_qty,origin_country,origin_region,quality_grade,image_urls,regulated,regulatory_status,regulatory_reviewed_at,is_sarina_premium").eq("status","published").order("published_at",{ascending:false}).limit(80)
    ]);
    if(categoryResult.error)throw categoryResult.error;
-   if(productResult.error)throw productResult.error;
+   if(productResult.error)throw productResult.error;\n   if(farmerOfferResult.error)throw farmerOfferResult.error;\n   setFarmerOffers((farmerOfferResult.data||[]) as FarmerOfferPublic[]);
    const nextProducts=(productResult.data||[]) as Product[];
    const sellerIds=[...new Set(nextProducts.map(item=>item.seller_id).filter(Boolean))];
    let nextSellers:Record<string,Seller>={};
@@ -125,7 +130,7 @@ export default function MarketplaceWorkspace({userId,role="farmer"}:{userId:stri
  useEffect(()=>{if(view==="catalog")void load();},[view]);
  const visibleCategories=useMemo(()=>categories.filter(item=>item.market_section==="company_supplies"),[categories]);
  const productFits=useMemo(()=>Object.fromEntries(products.map(item=>[item.id,getProductFit(item,farmCropLabels,approvedRecommendationText)])) as Record<string,ProductFit>,[products,farmCropLabels,approvedRecommendationText]);
- const visibleProducts=useMemo(()=>products.filter(item=>item.market_section==="company_supplies"&&(categoryId==="all"||item.category_id===categoryId)&&[item.name,item.description,item.origin_country,item.origin_region].filter(Boolean).join(" ").toLocaleLowerCase().includes(search.trim().toLocaleLowerCase())).sort((a,b)=>(productFits[b.id]?.score||0)-(productFits[a.id]?.score||0)),[products,categoryId,search,productFits]);
+ const visibleProducts=useMemo(()=>products.filter(item=>item.market_section==="company_supplies"&&(categoryId==="all"||item.category_id===categoryId)&&[item.name,item.description,item.origin_country,item.origin_region].filter(Boolean).join(" ").toLocaleLowerCase().includes(search.trim().toLocaleLowerCase())).sort((a,b)=>(productFits[b.id]?.score||0)-(productFits[a.id]?.score||0)),[products,categoryId,search,productFits]);\n const visibleFarmerOffers=useMemo(()=>farmerOffers.filter(item=>[item.name,item.description,item.origin_country,item.origin_region,item.producer_label,item.quality_claims].filter(Boolean).join(" ").toLocaleLowerCase().includes(search.trim().toLocaleLowerCase())),[farmerOffers,search]);\n useEffect(()=>{if(sourceFilter!=="all"||farmerOffers.length<2)return;const timer=window.setInterval(()=>setFarmerSlide(index=>(index+1)%farmerOffers.length),6500);return()=>window.clearInterval(timer);},[sourceFilter,farmerOffers.length]);\n async function shareMarketplaceItem(type:"farmer_offer"|"catalog_product",id:string,title:string,description?:string|null){const url=new URL(window.location.href);url.searchParams.set("market_share",type+"."+id);const shareUrl=url.toString();try{if(navigator.share){await navigator.share({title,text:description||"مشاهده محصول در بازارگاه SARINA",url:shareUrl});}else if(navigator.clipboard?.writeText){await navigator.clipboard.writeText([title,description||"",shareUrl].filter(Boolean).join("\\n"));setNotice("پیوند محصول و توضیحات برای هم‌رسانی کپی شد.");}else{window.prompt("پیوند محصول را کپی کنید",shareUrl);}}catch(error){if(error instanceof Error&&error.name!=="AbortError")setError("هم‌رسانی محصول انجام نشد.");}}
  const categoryNames=useMemo(()=>Object.fromEntries(categories.map(item=>[item.id,item.name_fa])),[categories]);
 
  async function addToCart(product:Product){
@@ -163,25 +168,25 @@ export default function MarketplaceWorkspace({userId,role="farmer"}:{userId:stri
    
    {role==="farmer"&&<button type="button" role="tab" aria-selected={view==="produce"} className={view==="produce"?"active":""} onClick={()=>setView("produce")}><Leaf size={17}/>محصولات من</button>}
   </div>
-  {view==="buyer"?<MarketplaceBuyerWorkspace userId={userId||""}/>:view==="produce"&&role==="farmer"?<FarmerProduceMarketWorkspace userId={userId||""}/>:<>
+  {view==="buyer"?<MarketplaceBuyerWorkspace userId={userId||""}/>:<>
   <div className="marketplace-heading">
-   <div><span className="marketplace-eyebrow">بازار مطمئن کشاورزی</span><h1>بازارگاه SARINA</h1><p>محصولات و نهاده‌های شرکت‌ها و فروشگاه‌های متخصصان تأییدشده را متناسب با نیاز مزرعه بررسی کنید.</p></div>
+   <div><span className="marketplace-eyebrow">بازار مطمئن کشاورزی</span><h1>بازارگاه SARINA</h1><p>محصولات کشاورزان، شرکت‌ها و متخصصان را در یک بازارگاه ببینید، مقایسه کنید و با دیگران به اشتراک بگذارید.</p></div>
    <button className="marketplace-refresh" type="button" onClick={()=>void load()} disabled={loading}><RefreshCw size={16}/>{loading?"در حال به‌روزرسانی":"به‌روزرسانی"}</button>
   </div>
-  <div className="marketplace-trust-note"><ShieldCheck size={18}/><span>فقط محصولات منتشرشده از فروشندگان تأییدشده نمایش داده می‌شوند. افزودن به سبد و استعلام قیمت در دسترس است؛ ثبت سفارش و پرداخت در فاز بعدی فعال می‌شود.</span></div>
+  <div className="marketplace-trust-note"><ShieldCheck size={18}/><span>محصولات کشاورزان پس از تأیید کشاورز و احراز فروشندگی نمایش داده می‌شوند. اطلاعات هویتی و تماس فقط مطابق اجازه صاحب محصول ارائه می‌شود.</span></div>\n  <div className="marketplace-source-filters" role="group" aria-label="فیلتر نوع فروشنده"><button type="button" className={sourceFilter==="all"?"active":""} onClick={()=>{setSourceFilter("all");setCategoryId("all");}}>همه محصولات</button><button type="button" className={sourceFilter==="farmers"?"active":""} onClick={()=>{setSourceFilter("farmers");setCategoryId("all");}}>محصولات کشاورزان</button><button type="button" className={sourceFilter==="companies"?"active":""} onClick={()=>{setSourceFilter("companies");setCategoryId("all");}}>شرکت‌ها و متخصصان</button></div>\n  {sourceFilter==="all"&&farmerOffers.length>0&&<section className="marketplace-farmer-hero" aria-label="محصولات منتخب کشاورزان"><div className="marketplace-farmer-hero-head"><div><span>از مزرعه تا بازار</span><strong>محصولات کشاورزان</strong></div><small>{(farmerSlide+1).toLocaleString("fa-IR")} از {farmerOffers.length.toLocaleString("fa-IR")}</small></div>{(()=>{const offer=farmerOffers[farmerSlide%farmerOffers.length];const image=safeImage(offer.image_urls);return <div className="marketplace-farmer-hero-slide"><div className="marketplace-farmer-hero-image">{image?<img src={image} alt={offer.name}/>:<Leaf size={48}/>}</div><div className="marketplace-farmer-hero-copy"><h3>{offer.name}</h3><p>{offer.description||"محصول عرضه‌شده مستقیم از کشاورز"}</p><div className="marketplace-farmer-hero-facts"><span>{offer.expected_quantity??"مقدار اعلام نشده"} {offer.unit_label}</span><span>{offer.availability_state==="pre_harvest"?"پیش از برداشت":offer.availability_state==="ready_for_packaging"?"آماده بسته‌بندی":"آماده تحویل"}</span><span>{[offer.origin_region,offer.origin_country].filter(Boolean).join("، ")||"مبدأ اعلام نشده"}</span></div><div className="marketplace-farmer-hero-actions"><button type="button" onClick={()=>setSourceFilter("farmers")}>دیدن آلبوم کشاورزان</button><button type="button" className="share" onClick={()=>void shareMarketplaceItem("farmer_offer",offer.id,offer.name,offer.description)}><Share2 size={15}/> هم‌رسانی</button></div></div></div>})()}<div className="marketplace-farmer-hero-nav"><button type="button" aria-label="محصول قبلی" onClick={()=>setFarmerSlide(index=>(index-1+farmerOffers.length)%farmerOffers.length)}><ChevronRight size={18}/></button><div>{farmerOffers.slice(0,8).map((offer,index)=><button type="button" key={offer.id} aria-label={"نمایش "+offer.name} className={index===farmerSlide?"active":""} onClick={()=>setFarmerSlide(index)} />)}</div><button type="button" aria-label="محصول بعدی" onClick={()=>setFarmerSlide(index=>(index+1)%farmerOffers.length)}><ChevronLeft size={18}/></button></div></section>}
   {error&&<div className="marketplace-error" role="alert">{error}</div>}{notice&&<div className="marketplace-buyer-notice">{notice}</div>}
   <div className="marketplace-tabs" role="status"><span><Store size={18}/> فروشگاه‌های شرکت‌ها و متخصصان تأییدشده</span></div>
-  <div className="marketplace-category-rail" aria-label="دسته‌بندی محصولات">
+  {sourceFilter!=="farmers"&&<div className="marketplace-category-rail" aria-label="دسته‌بندی محصولات">
    <button type="button" className={categoryId==="all"?"active":""} aria-pressed={categoryId==="all"} onClick={()=>setCategoryId("all")}><span>🌾</span><b>همه محصولات</b></button>
    {visibleCategories.map(item=><button type="button" key={item.id} className={categoryId===item.id?"active":""} aria-pressed={categoryId===item.id} onClick={()=>setCategoryId(item.id)}><span>{categorySymbol(item)}</span><b>{item.name_fa}</b></button>)}
   </div>
   <div className="marketplace-farm-fit-note"><div><strong>انتخاب‌های مرتبط با مزرعه شما</strong><p>{farmCropLabels.length?`کشت‌های ثبت‌شده: ${farmCropLabels.join("، ")}`:farmProfileStatus==="no_farms"?"برای پیشنهاد دقیق‌تر، ابتدا مزرعه خود را ثبت کنید.":farmProfileStatus==="no_crops"?"کشت فعال یا برنامه‌ریزی‌شده‌ای در پرونده مزرعه ثبت نشده است.":"اطلاعات مزرعه فعلاً برای تطبیق در دسترس نیست."}</p></div><span>{approvedRecommendationText.length?"توصیه‌های تأییدشده متخصص نیز در تطبیق لحاظ می‌شوند.":"با ثبت توصیه تأییدشده متخصص، نیازهای فنی هم در اولویت‌بندی لحاظ می‌شود."}</span></div>
-  <div className="marketplace-export-note"><BadgeCheck size={18}/><div><strong>بررسی سازگاری با بازار صادراتی</strong><p>سازگاری یک نهاده با محصول و کشور مقصد باید جداگانه و بر پایه مقررات رسمی ارزیابی شود. در این نسخه هنوز ارزیابی مقصد برای محصولات ثبت نشده است؛ بنابراین هیچ محصولی به‌طور خودکار «مناسب صادرات» تلقی نمی‌شود.</p></div></div>
+  <div className="marketplace-export-note"><BadgeCheck size={18}/><div><strong>اطلاعات روشن و قابل پیگیری</strong><p>اظهار کشاورز، برآورد مقدار، مدارک کیفیت و تأیید متخصص از یکدیگر تفکیک می‌شوند. هیچ برآوردی به‌عنوان موجودی قطعی یا کیفیت تأییدشده معرفی نمی‌شود.</p></div></div>}
   <div className="marketplace-filters">
    <label className="marketplace-search"><Search size={17}/><input value={search} onChange={event=>setSearch(event.target.value)} placeholder="جست‌وجوی نام محصول، منطقه یا مبدأ..."/></label>
   </div>
   {error&&<div className="marketplace-error" role="alert">{error}</div>}
-  {loading?<div className="marketplace-empty"><PackageSearch size={30}/><strong>در حال دریافت فهرست محصولات...</strong><p>اطلاعات فقط از جداول و دسترسی‌های موجود خوانده می‌شود.</p></div>
+  {sourceFilter==="farmers"?<>{loading?<div className="marketplace-empty"><PackageSearch size={30}/><strong>در حال دریافت محصولات کشاورزان...</strong></div>:visibleFarmerOffers.length===0?<div className="marketplace-empty"><Leaf size={32}/><strong>{search?"محصول کشاورزی با این جست‌وجو پیدا نشد":"هنوز محصول منتشرشده‌ای از کشاورزان برای نمایش وجود ندارد"}</strong><p>پس از تأیید کشاورز و فروشندگی، محصول به‌صورت خودکار در همین آلبوم نمایش داده می‌شود.</p></div>:<div className="marketplace-farmer-album">{visibleFarmerOffers.map(offer=>{const image=safeImage(offer.image_urls);return <article className="marketplace-farmer-card" key={offer.id}><div className="marketplace-farmer-card-image">{image?<img src={image} alt={offer.name} loading="lazy"/>:<div><Leaf size={32}/><span>محصول کشاورز</span></div>}</div><div className="marketplace-farmer-card-body"><span className="marketplace-farmer-tag">تولید کشاورز</span><h3>{offer.name}</h3><p>{offer.description||"توضیحات تکمیلی محصول ثبت نشده است."}</p><div className="marketplace-farmer-card-facts"><span>مقدار: <b>{offer.expected_quantity??"نامشخص"} {offer.unit_label}</b></span><span>وضعیت: <b>{offer.availability_state==="pre_harvest"?"پیش از برداشت":offer.availability_state==="ready_for_packaging"?"آماده بسته‌بندی":"آماده تحویل"}</b></span><span>کیفیت: <b>{offer.quality_evidence_status==="specialist_verified"?"تأیید متخصص":offer.quality_evidence_status==="documented"?"دارای مدرک":offer.quality_evidence_status==="farmer_declared"?"اظهار کشاورز":"ثبت نشده"}</b></span></div><small className="marketplace-farmer-origin">{[offer.origin_region,offer.origin_country].filter(Boolean).join("، ")||"مبدأ اعلام نشده"}{offer.producer_label?" · "+offer.producer_label:" · کشاورز تأییدشده"}</small><div className="marketplace-farmer-card-actions"><button type="button" onClick={()=>void shareMarketplaceItem("farmer_offer",offer.id,offer.name,offer.description)}><Share2 size={15}/> هم‌رسانی محصول</button><button type="button" className="secondary" onClick={()=>setSharedItem({type:"farmer_offer",id:offer.id})}>جزئیات محصول</button></div></div></article>;})}</div>}</>:loading?<div className="marketplace-empty"><PackageSearch size={30}/><strong>در حال دریافت فهرست محصولات...</strong><p>اطلاعات فقط از جداول و دسترسی‌های موجود خوانده می‌شود.</p></div>
    :visibleProducts.length===0?<div className="marketplace-empty"><ShoppingBag size={34}/><strong>{search||categoryId!=="all"?"محصولی با این فیلتر پیدا نشد":"هنوز محصول منتشرشده‌ای برای نمایش وجود ندارد"}</strong><p>با تأیید فروشندگان و انتشار محصولات، فهرست این بخش به‌صورت خودکار نمایش داده خواهد شد.</p></div>
    :<div className="marketplace-grid">{visibleProducts.map(product=>{
     const seller=sellers[product.seller_id];const image=safeImage(product.image_urls);const category=categoryNames[product.category_id]||"سایر محصولات";const fit=productFits[product.id]||{score:0,cropMatches:[],topicMatches:[]};
@@ -194,14 +199,14 @@ export default function MarketplaceWorkspace({userId,role="farmer"}:{userId:stri
       <div className="marketplace-seller"><Store size={14}/><span>{seller?.display_name||"فروشنده تأییدشده"}</span>{seller?.seller_type==="specialist"&&<small className="marketplace-seller-type">متخصص تأییدشده</small>}{seller?.seller_type==="company"&&<small className="marketplace-seller-type">شرکت تأییدشده</small>}{seller?.verification_status==="verified"&&<BadgeCheck size={14}/>}</div>
       <div className="marketplace-origin">{[product.origin_region,product.origin_country].filter(Boolean).length?"مبدأ اعلامی فروشنده: "+[product.origin_region,product.origin_country].filter(Boolean).join("، "):"مبدأ ثبت نشده"}{product.quality_grade?" · کیفیت اعلامی فروشنده: "+product.quality_grade:""}</div>
       <div className="marketplace-product-footer"><strong>{product.pricing_model==="request_quote"?"قیمت با استعلام":formatPrice(product.price,product.currency,product.unit_label)}</strong><small>حداقل سفارش: {Number(product.minimum_order_qty).toLocaleString("fa-IR")} {product.unit_label}</small></div>
-      {product.pricing_model==="fixed"?<button className="marketplace-action" type="button" disabled={!userId||cartBusy} onClick={()=>void addToCart(product)}>{cartBusy?"در حال ثبت...":"افزودن به سبد خرید"}</button>:<>
+      <button className="marketplace-share-inline" type="button" onClick={()=>void shareMarketplaceItem("catalog_product",product.id,product.name,product.description)}><Share2 size={14}/> هم‌رسانی محصول</button>\n      {product.pricing_model==="fixed"?<button className="marketplace-action" type="button" disabled={!userId||cartBusy} onClick={()=>void addToCart(product)}>{cartBusy?"در حال ثبت...":"افزودن به سبد خرید"}</button>:<>
        <button className="marketplace-action secondary" type="button" disabled={!userId||cartBusy} onClick={()=>{setQuoteProductId(quoteProductId===product.id?null:product.id);setQuoteQuantity(String(product.minimum_order_qty));setQuoteMessage("");setError("");}}>{quoteProductId===product.id?"بستن فرم":"درخواست قیمت"}</button>
        {quoteProductId===product.id&&<div className="marketplace-quote-form"><label>مقدار موردنیاز<input type="number" min={Number(product.minimum_order_qty)} step="0.01" value={quoteQuantity} onChange={e=>setQuoteQuantity(e.target.value)}/></label><label>توضیح درخواست<textarea rows={2} value={quoteMessage} onChange={e=>setQuoteMessage(e.target.value)} placeholder="مقدار، زمان و شرایط موردنیاز را بنویسید."/></label><button type="button" disabled={cartBusy} onClick={()=>void submitQuote(product)}>ارسال درخواست قیمت</button></div>}
       </>}
      </div>
     </article>;
    })}</div>}
-  <div className="marketplace-footnote"><ShieldCheck size={15}/><span>وضعیت تأیید فروشنده و بررسی مجوز محصول، جایگزین بررسی تخصصی و مقررات کشور مقصد صادرات نیست.</span>{refreshedAt&&<small>آخرین دریافت: {refreshedAt.toLocaleTimeString("fa-IR",{hour:"2-digit",minute:"2-digit"})}</small>}</div>
+  <div className="marketplace-footnote"><ShieldCheck size={15}/><span>اطلاعات تماس خصوصی فروشنده در پیوند هم‌رسانی منتشر نمی‌شود؛ لینک فقط اطلاعات عمومی و مجاز محصول را نمایش می‌دهد.</span>{refreshedAt&&<small>آخرین دریافت: {refreshedAt.toLocaleTimeString("fa-IR",{hour:"2-digit",minute:"2-digit"})}</small>}</div>
   </>}
  </section>;
 }
