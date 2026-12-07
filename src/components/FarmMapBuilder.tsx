@@ -46,7 +46,7 @@ export default function FarmMapBuilder({farmId,farm,crops,fields}:{farmId:string
    try{
     const [layoutResult,assetsResult,regionalFeaturesResult,treesResult]=await Promise.all([
      db.from("farm_map_layouts").select("layout").eq("farm_id",farmId).maybeSingle(),
-     db.from("farm_assets").select("id,asset_type,asset_name,location,location_source,is_location_confirmed,metadata,status").eq("farm_id",farmId).eq("status","active").limit(500),
+     db.from("farm_assets").select("id,asset_type,asset_name,location,location_source,is_location_confirmed,metadata,status").eq("farm_id",farmId).eq("status","active").limit(120),
      db.from("farm_map_features").select("id,feature_type,geometry,geometry_source,is_geometry_confirmed,width_m,length_m,attributes,status,action_status,related_tree_id,related_observation_id").eq("farm_id",farmId).eq("status","active").limit(300),
      db.from("farm_trees").select("id,field_id,crop_cycle_id,tree_code,location,location_source,position_accuracy_m,is_location_confirmed,lifecycle_status,age_years,planting_date,metadata,notes").eq("farm_id",farmId).limit(2000)
     ]);
@@ -154,6 +154,7 @@ export default function FarmMapBuilder({farmId,farm,crops,fields}:{farmId:string
       regionalGisMeta={checkedAt:new Date().toISOString(),version:3,status:"provider_unavailable",code:"CLIENT_TIMEOUT_OR_FUNCTION_ERROR",insertedFeatures:0,buildings:0,roads:0,waterways:0};
      }
     }
+    setRegionalFeatureCount(regionalFeatures.length);
     const generatedFeatures:Feature[]=[];
     for(const row of regionalFeatures.slice(0,100)){
      const geometry=readGeometry(row.geometry),label=String(row.attributes?.name||(row.feature_type==="farm_route"?"راه ثبت‌شده در GIS":row.feature_type==="building"?"ساختمان شناسایی‌شده در GIS":row.feature_type==="drain"?"آبراهه زهکش ثبت‌شده":"آبراهه ثبت‌شده در GIS"));
