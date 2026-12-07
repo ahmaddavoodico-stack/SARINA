@@ -445,6 +445,8 @@ export async function handlePublicConversation(input: {
   let verifiedWorkflowFarmId: string | null = null;
   let workflowMetricCodes = new Set<string>();
   let workflowMetricUnits = new Map<string, string>();
+  let workflowCropCycleIds = new Set<string>();
+  let workflowCategoryCodes = new Set<string>();
   if (workflowContext) {
     if (!roleCodes.includes("farmer")) return json(403, { ok: false, code: "FARMER_WORKFLOW_ONLY" });
     let farmQuery = serviceClient.from("farms")
@@ -490,11 +492,28 @@ export async function handlePublicConversation(input: {
         ],
       }).slice(0, 9000);
     } else {
-      const { data: cycles, error: cyclesError } = await serviceClient.from("crop_cycles")
-        .select("id,crop_label,variety_label,planted_area,tree_age_years,yield_quantity,yield_unit,yield_period,status")
-        .eq("farm_id", verifiedWorkflowFarmId).order("created_at", { ascending: false }).limit(20);
-      if (cyclesError) return json(503, { ok: false, code: "STORE_FARM_CONTEXT_UNAVAILABLE" });
-      workflowFarmContext = JSON.stringify({ farm: workflowFarm, crop_cycles: cycles ?? [] }).slice(0, 5000);
+      const [cyclesResult, categoriesResult] = await Promise.all([
+        serviceClient.from("crop_cycles")
+          .select("id,crop_label,variety_label,planted_area,tree_age_years,yield_quantity,yield_unit,yield_period,status,expected_harvest_date")
+          .eq("farm_id", verifiedWorkflowFarmId).order("created_at", { ascending: false }).limit(20),
+        serviceClient.from("marketplace_categories")
+          .select("code,name_fa,name_en").eq("market_section", "farmer_products").eq("is_active", true).order("sort_order"),
+      ]);
+      if (cyclesResult.error || categoriesResult.error) return json(503, { ok: false, code: "STORE_FARM_CONTEXT_UNAVAILABLE" });
+      workflowCropCycleIds = new Set((cyclesResult.data ?? []).map((row: any) => row.id));
+      workflowCategoryCodes = new Set((categoriesResult.data ?? []).map((row: any) => row.code));
+      workflowFarmContext = JSON.stringify({
+        farm: workflowFarm,
+        crop_cycles: cyclesResult.data ?? [],
+        allowed_market_categories: categoriesResult.data ?? [],
+        store_rules: [
+          "Use only crop_cycle_id values and category codes listed in this context.",
+          "Never treat historical yield as live stock.",
+          "Only set expected_quantity when the farmer explicitly estimates future supply for this offer.",
+          "Never invent price, currency, stock on hand, certifications, or delivery commitments.",
+          "Availability state must reflect what the farmer explicitly confirms.",
+        ],
+      }).slice(0, 7000);
     }
   }
 
