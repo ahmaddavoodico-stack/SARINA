@@ -47,7 +47,6 @@ function farmOrientationRotation(rings:P2[][]){
  while(rotation< -Math.PI/2)rotation+=Math.PI;
  return rotation;
 }
-function rotateFarmPoint(p:P2,rotation:number):P2{const c=Math.cos(rotation),s=Math.sin(rotation);return {x:p.x*c-p.z*s,z:p.x*s+p.z*c};}
 function area(poly:P2[]){let a=0;for(let i=0;i<poly.length;i++){const p=poly[i],q=poly[(i+1)%poly.length];a+=p.x*q.z-q.x*p.z;}return a/2;}
 function triangulate(poly:P2[]):number[]{
  const ids=poly.map((_,i)=>i);if(area(poly)<0)ids.reverse();
