@@ -128,11 +128,12 @@ async function commitProductivityProposal(input: {
     .select("metric_code").eq("is_active", true);
   if (metricError) return { ok: false, code: "PRODUCTIVITY_METRICS_UNAVAILABLE", saved_measurements: 0, saved_observations: 0 };
   const allowedMetrics = new Set((metricRows ?? []).map((row: any) => row.metric_code));
+  const safeProposal = sanitizeProductivityProposal(proposal, allowedMetrics);
   const evidenceRef = (itemId: string) => [{ source: "sarina_conversation", conversation_id: conversationId, workflow_draft_id: draftId, workflow_item_id: itemId }];
   let savedMeasurements = 0;
   let savedObservations = 0;
-  for (let i = 0; i < proposal.measurements.length; i++) {
-    const row = proposal.measurements[i];
+  for (let i = 0; i < safeProposal.measurements.length; i++) {
+    const row = safeProposal.measurements[i];
     if (!allowedMetrics.has(row.metric_code)) continue;
     const itemId = draftId + ":m:" + i;
     const evidence = evidenceRef(itemId);
@@ -161,8 +162,8 @@ async function commitProductivityProposal(input: {
     if (error) return { ok: false, code: "PRODUCTIVITY_MEASUREMENT_SAVE_FAILED", saved_measurements: savedMeasurements, saved_observations: savedObservations };
     savedMeasurements++;
   }
-  for (let i = 0; i < proposal.observations.length; i++) {
-    const row = proposal.observations[i];
+  for (let i = 0; i < safeProposal.observations.length; i++) {
+    const row = safeProposal.observations[i];
     const itemId = draftId + ":o:" + i;
     const evidence = evidenceRef(itemId);
     const { data: existing, error: existingError } = await serviceClient.from("farm_productivity_context_observations")
@@ -335,7 +336,6 @@ export async function handlePublicConversation(input: {
   await serviceClient.from("ai_conversations").update({ updated_at: new Date().toISOString() }).eq("id", conversationId);
   const modelMessages = [...history, latestUserMessage].slice(-8);
   let previousWorkflowDraft: Record<string, any> | null = null;
-  let previousWorkflowDraftMessageId: string | null = null;
   if (workflowContext === "productivity" && verifiedWorkflowFarmId) {
     const { data: previousAssistant } = await serviceClient.from("ai_messages")
       .select("id,content_parts").eq("conversation_id", conversationId).eq("sender_type", "assistant")
@@ -344,7 +344,6 @@ export async function handlePublicConversation(input: {
     previousWorkflowDraft = parts.find((part: any) => part?.type === "sarina_workflow" &&
       part?.workflow_context === "productivity" && part?.farm_id === verifiedWorkflowFarmId &&
       part?.state === "pending_confirmation") ?? null;
-    previousWorkflowDraftMessageId = previousWorkflowDraft && previousAssistant?.id ? previousAssistant.id : null;
     const workflowPart = previousWorkflowDraft;
     const confirmationText = latestUserMessage.content.trim().toLowerCase();
     const explicitWorkflowConfirmation = confirmationText.length <= 80 &&
