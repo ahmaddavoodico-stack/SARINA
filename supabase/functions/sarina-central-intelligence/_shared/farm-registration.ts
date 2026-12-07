@@ -12,7 +12,7 @@ Schema:
 "map_features":[{"feature_type":"river"|"irrigation_canal"|"drainage"|"road"|"dirt_road"|"fence"|"furrow"|"other","name":string|null,"status":string|null,"use":string|null,"location_hint":string|null,"width_m":number|null,"length_m":number|null}],
 "boundary":{"description":string|null,"coordinates_provided":boolean},
 "productivity":[{"metric_code":string,"value":number,"unit_code":string,"basis":string|null,"period":string|null,"notes":string|null}],
-"observations":[{"topic_code":"tree_health"|"pest_signs"|"soil_condition"|"soil_salinity"|"water_quality_history"|"drainage"|"fertilizer_history"|"pesticide_history"|"yield_quality"|"harvest_performance","description":string,"scope":"whole_farm"|"some_trees"|"unknown","timeframe":string|null,"evidence_class":"farmer_reported"}],"conversation_flow":{"current_section":"farm_basics"|"infrastructure"|"irrigation"|"vegetation"|"productivity"|"store"|"review"|null,"current_step":string|null,"announced_next_step":string|null,"pending_topic":string|null,"last_resolved_topic":string|null,"completed_steps":string[],"open_questions":string[]},"next_question":string|null,"extracted_fields":string[],"missing_fields":string[],"confidence":number}
+"observations":[{"topic_code":"tree_health"|"pest_signs"|"soil_condition"|"soil_salinity"|"water_quality_history"|"drainage"|"fertilizer_history"|"pesticide_history"|"yield_quality"|"harvest_performance"|"weed_pressure"|"ground_cover","description":string,"scope":"whole_farm"|"some_trees"|"unknown","timeframe":string|null,"evidence_class":"farmer_reported"}],"commercial_plan":{"product_sales_interest":boolean|null,"preferred_markets":string[],"market_research_status":"not_requested"|"pending"|"completed"|"unavailable"|null,"packaging_interest":boolean|null,"packaging_research_status":"not_requested"|"pending"|"completed"|"unavailable"|null,"expert_collaboration_interest":boolean|null,"specialist_needs":string[],"manus_missions":[{"mission_type":"market_research"|"revenue_scenario"|"packaging_supplier_search","product_name":string,"variety":string|null,"quantity":number|null,"unit":string|null,"quality_notes":string|null,"target_markets":string[],"status":"pending"}]},"conversation_flow":{"current_section":"farm_basics"|"market_research"|"sales_intent"|"harvest_economics"|"packaging"|"infrastructure"|"irrigation"|"vegetation"|"productivity"|"expert_collaboration"|"store"|"review"|null,"current_step":string|null,"announced_next_step":string|null,"pending_topic":string|null,"last_resolved_topic":string|null,"completed_steps":string[],"open_questions":string[]},"next_question":string|null,"extracted_fields":string[],"missing_fields":string[],"confidence":number}
 Use null for anything not explicitly stated. Include only array items supported by explicit statements. A crop can be named without count or age. extracted_fields lists JSON paths actually extracted. missing_fields may identify unknowns but must not trigger a long questionnaire. conversation_flow is navigation state, not a farm fact; preserve the announced next step and completed steps even when no new farm fact was supplied. Do not mark a step complete unless the farmer has explicitly supplied the needed information. Ask at most one compact question pack in next_question, combining 2–4 tightly related details where natural; never create a long checklist. Extract qualitative observations into observations with evidence_class farmer_reported. Prioritize farm identity/area, crop identity and quantity/spacing, water/irrigation, and yield. Numeric values must be numeric; keep units explicit. Confidence is 0..1.`;
 
 function obj(v: unknown): v is Obj { return Boolean(v && typeof v === "object" && !Array.isArray(v)); }
@@ -28,7 +28,7 @@ function mergeArray(oldValue:unknown,newValue:unknown,key:string):Obj[]{
 }
 function sanitizeConversationFlow(value:unknown):Obj{
  if(!obj(value))return {};
- const allowedSections=["farm_basics","infrastructure","irrigation","vegetation","productivity","store","review"];
+ const allowedSections=["farm_basics","market_research","sales_intent","harvest_economics","packaging","infrastructure","irrigation","vegetation","productivity","expert_collaboration","store","review"];
  const section=txt(value.current_section,40);
  const flow:Obj={};
  if(section&&allowedSections.includes(section))flow.current_section=section;
@@ -49,6 +49,49 @@ function mergeConversationFlow(oldValue:unknown,newValue:unknown):Obj{
  const merged={...previous,...incoming};
  if(completed.length)merged.completed_steps=completed;
  if(Array.isArray(incoming.open_questions))merged.open_questions=incoming.open_questions;
+ return merged;
+}
+function sanitizeCommercialPlan(value:unknown):Obj{
+ if(!obj(value))return {};
+ const out:Obj={};
+ for(const key of ["product_sales_interest","packaging_interest","expert_collaboration_interest"]){
+  if(typeof value[key]==="boolean")out[key]=value[key];
+ }
+ for(const key of ["market_research_status","packaging_research_status"]){
+  if(["not_requested","pending","completed","unavailable"].includes(String(value[key])))out[key]=value[key];
+ }
+ for(const key of ["preferred_markets","specialist_needs"]){
+  if(Array.isArray(value[key]))out[key]=[...new Set(value[key].filter((x):x is string=>typeof x==="string").map(x=>x.trim().slice(0,100)).filter(Boolean))].slice(0,20);
+ }
+ if(Array.isArray(value.manus_missions)){
+  out.manus_missions=value.manus_missions.filter(obj).slice(0,12).map((m)=>{
+   const type=String(m.mission_type||"");
+   const product=txt(m.product_name,160);
+   if(!["market_research","revenue_scenario","packaging_supplier_search"].includes(type)||!product)return null;
+   const markets=Array.isArray(m.target_markets)?[...new Set(m.target_markets.filter((x):x is string=>typeof x==="string").map(x=>x.trim().slice(0,80)).filter(Boolean))].slice(0,12):[];
+   return {mission_type:type,product_name:product,variety:txt(m.variety,160),quantity:num(m.quantity,0,1_000_000_000),unit:txt(m.unit,40),quality_notes:txt(m.quality_notes,500),target_markets:markets,status:"pending"};
+  }).filter(Boolean);
+ }
+ return out;
+}
+function mergeCommercialPlan(oldValue:unknown,newValue:unknown):Obj{
+ const old=sanitizeCommercialPlan(oldValue),fresh=sanitizeCommercialPlan(newValue);
+ const merged:Obj={...old,...fresh};
+ for(const key of ["preferred_markets","specialist_needs"]){
+  merged[key]=[...new Set([
+   ...(Array.isArray(old[key])?old[key] as string[]:[]),
+   ...(Array.isArray(fresh[key])?fresh[key] as string[]:[])
+  ])].slice(0,20);
+ }
+ const oldMissions=Array.isArray(old.manus_missions)?old.manus_missions as Obj[]:[];
+ const newMissions=Array.isArray(fresh.manus_missions)?fresh.manus_missions as Obj[]:[];
+ const all=[...oldMissions];
+ for(const mission of newMissions){
+  const key=[mission.mission_type,mission.product_name,mission.variety].join("|").toLowerCase();
+  const index=all.findIndex(item=>[item.mission_type,item.product_name,item.variety].join("|").toLowerCase()===key);
+  if(index>=0)all[index]={...all[index],...mission};else all.push(mission);
+ }
+ merged.manus_missions=all.slice(-12);
  return merged;
 }
 function sanitize(v:unknown):Obj{
@@ -87,7 +130,7 @@ function sanitize(v:unknown):Obj{
  }).filter(Boolean) as Obj[];
  const observations=(Array.isArray(v.observations)?v.observations:[]).filter(obj).slice(0,60).map(x=>{
   const topic=txt(x.topic_code,60),description=txt(x.description,1200);
-  const allowedTopics=["tree_health","pest_signs","soil_condition","soil_salinity","water_quality_history","drainage","fertilizer_history","pesticide_history","yield_quality","harvest_performance"];
+  const allowedTopics=["tree_health","pest_signs","soil_condition","soil_salinity","water_quality_history","drainage","fertilizer_history","pesticide_history","yield_quality","harvest_performance","weed_pressure","ground_cover"];
   if(!topic||!allowedTopics.includes(topic)||!description)return null;
   const scope=["whole_farm","some_trees","unknown"].includes(String(x.scope))?x.scope:"unknown";
   return {topic_code:topic,description,scope,timeframe:txt(x.timeframe,160),evidence_class:"farmer_reported"};
@@ -98,7 +141,7 @@ function sanitize(v:unknown):Obj{
  }).filter(Boolean) as Obj[];
  const b=obj(v.boundary)?v.boundary:{}, boundary:Obj={coordinates_provided:b.coordinates_provided===true};
  const desc=txt(b.description,1000);if(desc)boundary.description=desc;
- return {farm,crops,water_structures:water,infrastructure,map_features:mapFeatures,productivity,observations,boundary,conversation_flow:sanitizeConversationFlow(v.conversation_flow),next_question:txt(v.next_question,500),
+ return {farm,crops,water_structures:water,infrastructure,map_features:mapFeatures,productivity,observations,commercial_plan:sanitizeCommercialPlan(v.commercial_plan),boundary,conversation_flow:sanitizeConversationFlow(v.conversation_flow),next_question:txt(v.next_question,500),
   extracted_fields:Array.isArray(v.extracted_fields)?v.extracted_fields.filter((x):x is string=>typeof x==="string").slice(0,80):[],
   missing_fields:Array.isArray(v.missing_fields)?v.missing_fields.filter((x):x is string=>typeof x==="string").slice(0,80):[],
   confidence:num(v.confidence,0,1)};
@@ -116,7 +159,7 @@ export async function extractAndSaveFarmRegistration(input:{
   (Array.isArray(patch.infrastructure)&&(patch.infrastructure as unknown[]).length>0)||
   (Array.isArray(patch.map_features)&&(patch.map_features as unknown[]).length>0)||
   (Array.isArray(patch.productivity)&&(patch.productivity as unknown[]).length>0)||
-  (Array.isArray(patch.observations)&&(patch.observations as unknown[]).length>0)||
+  (Array.isArray(patch.observations)&&(patch.observations as unknown[]).length>0)||  (obj(patch.commercial_plan)&&Object.keys(patch.commercial_plan).length>0)||
   (obj(patch.boundary)&&Object.keys(patch.boundary).some(k=>k!=="coordinates_provided"||(patch.boundary as Obj)[k]===true))||
   (obj(patch.conversation_flow)&&Object.keys(patch.conversation_flow).length>0);
  if(!hasFacts)return null;
@@ -128,6 +171,7 @@ export async function extractAndSaveFarmRegistration(input:{
  const draft:Obj={
   ...merge(old,{farm:patch.farm,boundary:patch.boundary}),
   conversation_flow:mergeConversationFlow(old.conversation_flow,patch.conversation_flow),
+  commercial_plan:mergeCommercialPlan(old.commercial_plan,patch.commercial_plan),
   crops:mergeArray(old.crops,patch.crops,"crop_name"),
   water_structures:mergeArray(old.water_structures,patch.water_structures,"name"),
   infrastructure:mergeArray(old.infrastructure,patch.infrastructure,"name"),
