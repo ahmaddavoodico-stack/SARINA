@@ -201,7 +201,7 @@ async function queryMicrosoftBuildings(bbox: number[], farmGeometry: any, farmId
       const response = await fetchWithTimeout(url, {}, 35000);
       if (!response.ok || !response.body) { errors.push(key + ":HTTP_" + response.status); continue; }
       let stream: ReadableStream<Uint8Array> = response.body;
-      if (url.toLowerCase().endsWith(".gz")) stream = stream.pipeThrough(new DecompressionStream("gzip"));
+      if (url.toLowerCase().endsWith(".gz")) stream = stream.pipeThrough(new DecompressionStream("gzip") as unknown as TransformStream<Uint8Array, Uint8Array>);
       const reader = stream.getReader(), decoder = new TextDecoder();
       let buffer = "";
       while (true) {
