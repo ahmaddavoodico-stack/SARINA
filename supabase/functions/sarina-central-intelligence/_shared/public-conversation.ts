@@ -167,7 +167,7 @@ async function commitStoreOfferProposal(input: {
         display_name: displayName.length >= 2 ? displayName : "کشاورز سارینا",
         verification_status: "pending",
         is_produce_market_profile: true,
-      }).select("id,verification_status").single();
+      }).select("id,verification_status,is_produce_market_profile").single();
     if (sellerCreateError || !createdSeller) return { ok: false, code: "STORE_SELLER_CREATE_FAILED" };
     seller = createdSeller;
     sellerProfileCreated = true;
