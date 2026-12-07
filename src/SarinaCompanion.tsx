@@ -121,9 +121,6 @@ export default function SarinaCompanion({isAdmin=false,role="farmer",userId,unre
    if(!active||error||!data?.id)return;
    setWorkflowFarmId(data.id);
    setWorkflowContext(section);
-   setDraft(section==="productivity"
-    ?"قدم بعدی ما تکمیل شاخص‌های بهره‌وری مزرعه است. اطلاعات موجود را بررسی کن و فقط یک سؤال درباره داده‌های ضروری و ثبت‌نشده بپرس."
-    :"قدم بعدی ما ایجاد فروشگاه محصولات من است. از اطلاعات کشت ثبت‌شده استفاده کن و فقط اطلاعات ضروری و ثبت‌نشده برای ساخت پیش‌نویس خصوصی محصول را بپرس.");
   })();
   return()=>{active=false;};
  },[role,open,conversationMode,workflowContext,farmRegistration,userId]);
@@ -275,6 +272,10 @@ export default function SarinaCompanion({isAdmin=false,role="farmer",userId,unre
     setDraft("");
    }
    if(data.workflow_commit?.ok&&data.workflow_context==="store")window.dispatchEvent(new CustomEvent("sarina:store-updated",{detail:{farmId:workflowFarmId}}));
+   if(data.workflow_commit?.ok&&data.workflow_context==="store"){
+    setWorkflowContext(null);
+    setWorkflowFarmId("");
+   }
    const latestUserMessage=[...nextMessages].reverse().find(message=>message.role==="farmer");
    if(latestUserMessage&&typeof data.user_message_id==="string"){
     try{await moveChatAudio(latestUserMessage.id,data.user_message_id);}catch{/* Voice playback cache is optional; text remains persisted. */}
