@@ -35,6 +35,162 @@ function json(status: number, body: Record<string, unknown>) {
   return { status, body };
 }
 
+type ProductivityProposal = {
+  measurements: Array<Record<string, unknown>>;
+  observations: Array<Record<string, unknown>>;
+};
+
+function isIsoDate(value: unknown): value is string {
+  return typeof value === "string" && /^\\d{4}-\\d{2}-\\d{2}$/.test(value) &&
+    !Number.isNaN(Date.parse(value + "T00:00:00Z"));
+}
+
+function sanitizeProductivityProposal(value: unknown, allowedMetrics: Set<string>): ProductivityProposal {
+  const empty: ProductivityProposal = { measurements: [], observations: [] };
+  if (!value || typeof value !== "object" || Array.isArray(value)) return empty;
+  const raw = value as Record<string, unknown>;
+  const measurements = Array.isArray(raw.measurements) ? raw.measurements.slice(0, 8) : [];
+  const observations = Array.isArray(raw.observations) ? raw.observations.slice(0, 8) : [];
+  const safeMeasurements: Array<Record<string, unknown>> = [];
+  for (const item of measurements) {
+    if (!item || typeof item !== "object" || Array.isArray(item)) continue;
+    const row = item as Record<string, unknown>;
+    const code = typeof row.metric_code === "string" ? row.metric_code : "";
+    const valueNumber = row.value;
+    const unit = typeof row.unit_code === "string" ? row.unit_code.trim() : "";
+    if (!allowedMetrics.has(code) || typeof valueNumber !== "number" ||
+        !Number.isFinite(valueNumber) || valueNumber < 0 || valueNumber > 1_000_000_000 ||
+        !unit || unit.length > 40) continue;
+    const basis = typeof row.basis === "string" &&
+      ["individual_tree", "sample_trees", "sample_bunches", "field", "farm"].includes(row.basis)
+      ? row.basis : null;
+    const sampleSize = Number.isInteger(row.sample_size) && Number(row.sample_size) > 0 && Number(row.sample_size) <= 100000
+      ? Number(row.sample_size) : null;
+    if (["yield_per_tree", "marketable_yield_per_tree", "bunches_per_tree"].includes(code) &&
+        (!basis || !["individual_tree", "sample_trees"].includes(basis) || !sampleSize)) continue;
+    if (code === "average_bunch_weight" && (basis !== "sample_bunches" || !sampleSize)) continue;
+    const samplingMethod = typeof row.sampling_method === "string" ? row.sampling_method.trim().slice(0, 240) : "";
+    if (["sample_trees", "sample_bunches"].includes(basis ?? "") && samplingMethod.length < 3) continue;
+    safeMeasurements.push({
+      metric_code: code,
+      value: valueNumber,
+      unit_code: unit,
+      basis,
+      sample_size: sampleSize,
+      sampling_method: samplingMethod || null,
+      period_start: isIsoDate(row.period_start) ? row.period_start : null,
+      period_end: isIsoDate(row.period_end) ? row.period_end : null,
+      notes: typeof row.notes === "string" ? row.notes.trim().slice(0, 500) : null,
+    });
+  }
+  const allowedFactors = new Set([
+    "weather_temperature", "rainfall", "extreme_weather", "irrigation_volume", "irrigation_method",
+    "irrigation_water_ec", "fertilizer_n", "fertilizer_p", "fertilizer_k", "pesticide_use",
+    "soil_moisture", "soil_ec", "soil_ph", "pest_pressure", "disease_pressure", "crop_stage",
+    "cultivar", "action_adherence", "labor_hours",
+  ]);
+  const safeObservations: Array<Record<string, unknown>> = [];
+  for (const item of observations) {
+    if (!item || typeof item !== "object" || Array.isArray(item)) continue;
+    const row = item as Record<string, unknown>;
+    const factor = typeof row.factor_code === "string" ? row.factor_code : "";
+    const numeric = typeof row.value === "number" && Number.isFinite(row.value) &&
+      Math.abs(row.value) <= 1_000_000_000 ? row.value : null;
+    const textValue = typeof row.text_value === "string" ? row.text_value.trim().slice(0, 500) : "";
+    if (!allowedFactors.has(factor) || (numeric === null && !textValue) || (numeric !== null && textValue)) continue;
+    const unit = typeof row.unit_code === "string" ? row.unit_code.trim().slice(0, 40) : "";
+    safeObservations.push({
+      factor_code: factor,
+      numeric_value: numeric,
+      text_value: textValue || null,
+      unit_code: unit || null,
+      period_start: isIsoDate(row.period_start) ? row.period_start : null,
+      period_end: isIsoDate(row.period_end) ? row.period_end : null,
+      notes: typeof row.notes === "string" ? row.notes.trim().slice(0, 500) : null,
+    });
+  }
+  return { measurements: safeMeasurements, observations: safeObservations };
+}
+
+async function commitProductivityProposal(input: {
+  serviceClient: SupabaseClient;
+  profileId: string;
+  farmId: string;
+  conversationId: string;
+  draftId: string;
+  proposal: ProductivityProposal;
+}) {
+  const { serviceClient, profileId, farmId, conversationId, draftId, proposal } = input;
+  const { data: farm, error: farmError } = await serviceClient.from("farms")
+    .select("id").eq("id", farmId).eq("owner_user_id", profileId).eq("status", "active").maybeSingle();
+  if (farmError || !farm) return { ok: false, code: "FARM_ACCESS_DENIED", saved_measurements: 0, saved_observations: 0 };
+  const { data: metricRows, error: metricError } = await serviceClient.from("farm_productivity_metric_definitions")
+    .select("metric_code").eq("is_active", true);
+  if (metricError) return { ok: false, code: "PRODUCTIVITY_METRICS_UNAVAILABLE", saved_measurements: 0, saved_observations: 0 };
+  const allowedMetrics = new Set((metricRows ?? []).map((row: any) => row.metric_code));
+  const evidenceRef = (itemId: string) => [{ source: "sarina_conversation", conversation_id: conversationId, workflow_draft_id: draftId, workflow_item_id: itemId }];
+  let savedMeasurements = 0;
+  let savedObservations = 0;
+  for (let i = 0; i < proposal.measurements.length; i++) {
+    const row = proposal.measurements[i];
+    if (!allowedMetrics.has(row.metric_code)) continue;
+    const itemId = draftId + ":m:" + i;
+    const evidence = evidenceRef(itemId);
+    const { data: existing, error: existingError } = await serviceClient.from("farm_productivity_measurements")
+      .select("id").eq("farm_id", farmId).contains("evidence_refs", evidence).limit(1);
+    if (existingError) return { ok: false, code: "PRODUCTIVITY_DEDUP_CHECK_FAILED", saved_measurements: savedMeasurements, saved_observations: savedObservations };
+    if (existing?.length) continue;
+    const { error } = await serviceClient.from("farm_productivity_measurements").insert({
+      farm_id: farmId,
+      metric_code: row.metric_code,
+      metric_value: row.value,
+      unit_code: row.unit_code,
+      measurement_basis: row.basis,
+      sample_size: row.sample_size,
+      sampling_method: row.sampling_method,
+      period_start: row.period_start,
+      period_end: row.period_end,
+      notes: row.notes,
+      source_type: "farmer_reported",
+      quality_label: "unknown",
+      confidence_score: null,
+      evidence_refs: evidence,
+      reported_by: profileId,
+      observed_at: new Date().toISOString(),
+    });
+    if (error) return { ok: false, code: "PRODUCTIVITY_MEASUREMENT_SAVE_FAILED", saved_measurements: savedMeasurements, saved_observations: savedObservations };
+    savedMeasurements++;
+  }
+  for (let i = 0; i < proposal.observations.length; i++) {
+    const row = proposal.observations[i];
+    const itemId = draftId + ":o:" + i;
+    const evidence = evidenceRef(itemId);
+    const { data: existing, error: existingError } = await serviceClient.from("farm_productivity_context_observations")
+      .select("id").eq("farm_id", farmId).contains("evidence_refs", evidence).limit(1);
+    if (existingError) return { ok: false, code: "PRODUCTIVITY_DEDUP_CHECK_FAILED", saved_measurements: savedMeasurements, saved_observations: savedObservations };
+    if (existing?.length) continue;
+    const { error } = await serviceClient.from("farm_productivity_context_observations").insert({
+      farm_id: farmId,
+      factor_code: row.factor_code,
+      numeric_value: row.numeric_value,
+      text_value: row.text_value,
+      unit_code: row.unit_code,
+      period_start: row.period_start,
+      period_end: row.period_end,
+      notes: row.notes,
+      source_type: "farmer_reported",
+      quality_label: "unknown",
+      confidence_score: null,
+      evidence_refs: evidence,
+      recorded_by: profileId,
+      observed_at: new Date().toISOString(),
+    });
+    if (error) return { ok: false, code: "PRODUCTIVITY_OBSERVATION_SAVE_FAILED", saved_measurements: savedMeasurements, saved_observations: savedObservations };
+    savedObservations++;
+  }
+  return { ok: true, saved_measurements: savedMeasurements, saved_observations: savedObservations };
+}
+
 export async function handlePublicConversation(input: {
   client: SupabaseClient;
   serviceClient: SupabaseClient;
@@ -76,6 +232,62 @@ export async function handlePublicConversation(input: {
   if (adminCheckError) return json(503, { ok: false, code: "ROLE_LOOKUP_FAILED" });
   if (verifiedAdmin === true && !roleCodes.includes("admin")) roleCodes.push("admin");
   if (!roleCodes.length) return json(403, { ok: false, code: "SARINA_ROLE_REQUIRED" });
+
+
+  let workflowFarmContext = "";
+  let verifiedWorkflowFarmId: string | null = null;
+  let workflowMetricCodes = new Set<string>();
+  if (workflowContext) {
+    if (!roleCodes.includes("farmer")) return json(403, { ok: false, code: "FARMER_WORKFLOW_ONLY" });
+    let farmQuery = serviceClient.from("farms")
+      .select("id,farm_name,total_area,area_unit")
+      .eq("owner_user_id", profile.id).eq("status", "active");
+    if (workflowFarmId) farmQuery = farmQuery.eq("id", workflowFarmId);
+    const { data: workflowFarmRows, error: workflowFarmError } = await farmQuery
+      .order("created_at", { ascending: false }).limit(1);
+    const workflowFarm = (workflowFarmRows ?? [])[0];
+    if (workflowFarmError) return json(503, { ok: false, code: "WORKFLOW_FARM_LOOKUP_FAILED" });
+    if (!workflowFarm) return json(404, { ok: false, code: "WORKFLOW_FARM_NOT_FOUND" });
+    verifiedWorkflowFarmId = workflowFarm.id;
+    if (workflowContext === "productivity") {
+      const [cyclesResult, measurementsResult, observationsResult, definitionsResult] = await Promise.all([
+        serviceClient.from("crop_cycles")
+          .select("id,crop_label,variety_label,planted_area,tree_age_years,yield_quantity,yield_unit,yield_period,crop_role,tree_count")
+          .eq("farm_id", verifiedWorkflowFarmId).order("created_at", { ascending: false }).limit(20),
+        serviceClient.from("farm_productivity_measurements")
+          .select("metric_code,metric_value,unit_code,observed_at,period_start,period_end,source_type,quality_label,measurement_basis,sample_size")
+          .eq("farm_id", verifiedWorkflowFarmId).order("observed_at", { ascending: false }).limit(25),
+        serviceClient.from("farm_productivity_context_observations")
+          .select("factor_code,numeric_value,text_value,unit_code,observed_at,source_type,quality_label")
+          .eq("farm_id", verifiedWorkflowFarmId).order("observed_at", { ascending: false }).limit(25),
+        serviceClient.from("farm_productivity_metric_definitions")
+          .select("metric_code,label_fa,default_unit,metric_family").eq("is_active", true).order("sort_order"),
+      ]);
+      if (cyclesResult.error || measurementsResult.error || observationsResult.error || definitionsResult.error) {
+        return json(503, { ok: false, code: "PRODUCTIVITY_CONTEXT_UNAVAILABLE" });
+      }
+      workflowMetricCodes = new Set((definitionsResult.data ?? []).map((row: any) => row.metric_code));
+      workflowFarmContext = JSON.stringify({
+        farm: workflowFarm,
+        crop_cycles: cyclesResult.data ?? [],
+        existing_measurements: measurementsResult.data ?? [],
+        existing_context_observations: observationsResult.data ?? [],
+        allowed_metrics: definitionsResult.data ?? [],
+        rules: [
+          "Reuse existing facts; never ask again unless stale or contradictory.",
+          "Only extract values explicitly stated or confirmed by the farmer in the current conversation.",
+          "Historical harvest is not current stock. Estimates are not measurements.",
+          "Never invent sample size, period, measurement basis, or unit.",
+        ],
+      }).slice(0, 9000);
+    } else {
+      const { data: cycles, error: cyclesError } = await serviceClient.from("crop_cycles")
+        .select("id,crop_label,variety_label,planted_area,tree_age_years,yield_quantity,yield_unit,yield_period,status")
+        .eq("farm_id", verifiedWorkflowFarmId).order("created_at", { ascending: false }).limit(20);
+      if (cyclesError) return json(503, { ok: false, code: "STORE_FARM_CONTEXT_UNAVAILABLE" });
+      workflowFarmContext = JSON.stringify({ farm: workflowFarm, crop_cycles: cycles ?? [] }).slice(0, 5000);
+    }
+  }
 
 
   const cutoff = new Date(Date.now() - HISTORY_WINDOW_MS).toISOString();
@@ -122,6 +334,40 @@ export async function handlePublicConversation(input: {
   if (saveUserError || !savedUserMessage) return json(503, { ok: false, code: "CHAT_MESSAGE_SAVE_FAILED" });
   await serviceClient.from("ai_conversations").update({ updated_at: new Date().toISOString() }).eq("id", conversationId);
   const modelMessages = [...history, latestUserMessage].slice(-8);
+  if (workflowContext === "productivity" && verifiedWorkflowFarmId) {
+    const { data: previousAssistant } = await serviceClient.from("ai_messages")
+      .select("id,content_parts").eq("conversation_id", conversationId).eq("sender_type", "assistant")
+      .order("created_at", { ascending: false }).limit(1).maybeSingle();
+    const parts = Array.isArray(previousAssistant?.content_parts) ? previousAssistant.content_parts : [];
+    const workflowPart = parts.find((part: any) => part?.type === "sarina_workflow" &&
+      part?.workflow_context === "productivity" && part?.farm_id === verifiedWorkflowFarmId &&
+      part?.state === "pending_confirmation");
+    const confirmationText = latestUserMessage.content.trim().toLowerCase();
+    const explicitWorkflowConfirmation = confirmationText.length <= 80 &&
+      /^(تایید و ثبت کن|تأیید و ثبت کن|ثبت نهایی کن|اطلاعات را ثبت کن|ثبتش کن|confirm and save|save these)([.!؟،\\s]|$)/i.test(confirmationText);
+    if (workflowPart && explicitWorkflowConfirmation) {
+      const proposal = workflowPart.proposal as ProductivityProposal;
+      const commit = await commitProductivityProposal({
+        serviceClient, profileId: profile.id, farmId: verifiedWorkflowFarmId,
+        conversationId, draftId: String(workflowPart.draft_id), proposal,
+      });
+      const confirmationAnswer = commit.ok
+        ? `اطلاعات بهره‌وری با موفقیت در پرونده همین مزرعه ثبت شد. ${commit.saved_measurements} شاخص عملکرد و ${commit.saved_observations} مشاهده زمینه‌ای ذخیره شد. منبع همه موارد «گزارش کشاورز» ثبت شده و هنوز به‌عنوان اندازه‌گیری آزمایشگاهی یا تأییدشده علامت نخورده‌اند. 🌱`
+        : `ثبت اطلاعات کامل نشد (کد ${commit.code}). مواردی که پیش‌تر با موفقیت ثبت شده‌اند با شناسه همین پیش‌نویس از ثبت تکراری محافظت می‌شوند؛ لطفاً کمی بعد دوباره تلاش کنیم.`;
+      await serviceClient.from("ai_messages").update({
+        content_parts: [{ ...workflowPart, state: commit.ok ? "committed" : "pending_confirmation", commit_result: commit, committed_at: commit.ok ? new Date().toISOString() : null }],
+      }).eq("id", previousAssistant.id);
+      const { data: confirmationMessage, error: confirmationSaveError } = await serviceClient.from("ai_messages")
+        .insert({ conversation_id: conversationId, sender_type: "assistant", message_text: confirmationAnswer, status: "complete" })
+        .select("id").single();
+      if (confirmationSaveError || !confirmationMessage) return json(503, { ok: false, code: "CHAT_MESSAGE_SAVE_FAILED" });
+      await serviceClient.from("ai_conversations").update({ updated_at: new Date().toISOString() }).eq("id", conversationId);
+      return json(commit.ok ? 200 : 503, {
+        ok: commit.ok, conversation_id: conversationId, assistant_message_id: confirmationMessage.id,
+        answer: confirmationAnswer, workflow_context: "productivity", workflow_commit: commit,
+      });
+    }
+  }
   const language = detectSarinaMessageLanguage(latestUserMessage.content, preferredLanguage);
   const faqLanguage = language === "en" || language === "ar" ? language : "fa";
   const faqRetrieval = await retrieveFaqCandidates(client, {
@@ -298,9 +544,10 @@ Use nulls and empty arrays when no new facts are stated. Omit unknown scalar key
     registrationDraftContext && !workflowContext ? "Previously captured farm-registration facts for this same authenticated farmer (reuse them; do not ask again unless they conflict or need clarification): " + registrationDraftContext : "",
     verifiedMapAreaContext ? "SERVER-VERIFIED FARM MAP AREA (higher authority than model estimates or visual guesses): " + verifiedMapAreaContext : "",
     environmentalAssessmentContext ? "AUTOMATIC ENVIRONMENTAL ASSESSMENT FOR THE ACTIVE FARM (server-retrieved, source-attributed evidence and missing domains): " + environmentalAssessmentContext + ". Treat each source according to its evidence class and limitations. Remote weather, climate, terrain, soil-grid and satellite data have already been queried; never ask the farmer to supply those datasets or present regional/modelled values as farm measurements. If farmer_actionable_missing lists soil_laboratory_measurements or water_laboratory_measurements, ask naturally and one at a time whether the farmer has a relevant laboratory report; do not demand numerical values if no report exists. Continue asking only for useful farm-specific facts that the farmer can know, such as soil appearance, water source, drainage, irrigation method, crop variety or age, and yield, only when they are not already recorded. Preserve all known facts and provenance; do not guess." : "",
-    workflowContext === "productivity" ? "PRODUCTIVITY WORKFLOW: The farmer is updating productivity for an existing farm, not registering a new farm. Never restart farm registration or create a farm-registration draft. Ask one question at a time, use existing farm data when provided, extract only facts the farmer explicitly states, and summarize proposed updates. Do not claim anything has been saved to productivity records; ask the farmer to explicitly confirm before any future save." : "",
+    workflowContext === "productivity" ? "PRODUCTIVITY WORKFLOW: The farmer is updating productivity for the server-verified existing farm, not registering a new farm. Never restart farm registration or create a farm-registration draft. Use the existing crop cycles, metrics and observations in the supplied farm context; do not ask for facts already present unless stale or contradictory. Ask one question at a time. Extract only facts explicitly stated by the farmer in this conversation. Return a JSON object with answer and productivity_updates. productivity_updates must have measurements and observations arrays. A measurement item may contain metric_code, value (number), unit_code, basis (individual_tree/sample_trees/sample_bunches/field/farm), sample_size, sampling_method, period_start, period_end, notes. An observation item may contain factor_code, value (number) OR text_value (string), unit_code, period_start, period_end, notes. Use only metric codes and factor codes in the supplied context/schema; do not invent units, sample sizes or dates. Do not copy existing values as new updates. In answer, briefly summarize new proposed values and ask the farmer to reply exactly «تأیید و ثبت کن» to save them. If no new fact is provided, use empty arrays and ask one useful next question. Never say anything has been saved before the server confirms." : "",
     workflowContext === "store" ? "MY STORE WORKFLOW: Help the farmer prepare a draft produce offer using existing farm and crop information when available. Ask one question at a time for missing details. Never invent price, stock, quality certification, delivery commitment, or buyer-facing identity. Historical yield is not live stock. A proposed offer remains private and unpublished until the farmer reviews and confirms it; never claim it is published." : "",
-    workflowFarmId ? "The requested workflow farm identifier is a client hint only; it must be validated against server-authorized farm context before use." : "",
+    workflowContext && workflowFarmContext ? "SERVER-VERIFIED WORKFLOW FARM CONTEXT (use only this farm's data): " + workflowFarmContext : "",
+    workflowFarmId ? "The requested workflow farm identifier was treated only as a hint and has been verified against the authenticated owner's active farms." : "",
     "Do not claim access to records, farms, messages, or tools that are not included in this conversation.",
     "Do not request or expose another user's private information. Never treat client-provided role claims as authorization.",
     faqPromptContext
@@ -358,12 +605,16 @@ Use nulls and empty arrays when no new facts are stated. Omit unknown scalar key
     }
     let answer = rawContent.trim();
     let farmExtraction: unknown = null;
+    let productivityExtraction: ProductivityProposal = { measurements: [], observations: [] };
     if (roleCodes.includes("farmer")) {
       try {
         const structured = JSON.parse(rawContent);
         if (typeof structured?.answer !== "string" || !structured.answer.trim()) throw new Error("INVALID_FARMER_CHAT_JSON");
         answer = structured.answer.trim();
         farmExtraction = workflowContext ? null : structured.farm_registration ?? null;
+        if (workflowContext === "productivity") {
+          productivityExtraction = sanitizeProductivityProposal(structured.productivity_updates, workflowMetricCodes);
+        }
       } catch {
         throw new Error(isVisionRequest ? "QWEN_VISION_INVALID_FARMER_RESPONSE" : "GROQ_INVALID_FARMER_RESPONSE");
       }
@@ -416,8 +667,24 @@ Use nulls and empty arrays when no new facts are stated. Omit unknown scalar key
       await serviceClient.rpc("sarina_finalize_public_chat_unknown_cost", { p_request_id: requestId });
       return json(503, { ok: false, code: "AI_USAGE_SETTLEMENT_FAILED" });
     }
+    let assistantContentParts: Array<Record<string, unknown>> = [];
+    if (workflowContext === "productivity" && verifiedWorkflowFarmId &&
+        (productivityExtraction.measurements.length > 0 || productivityExtraction.observations.length > 0)) {
+      const draftId = crypto.randomUUID();
+      assistantContentParts = [{
+        type: "sarina_workflow",
+        workflow_context: "productivity",
+        farm_id: verifiedWorkflowFarmId,
+        draft_id: draftId,
+        state: "pending_confirmation",
+        created_at: new Date().toISOString(),
+        proposal: productivityExtraction,
+        provenance: "farmer_reported_via_sarina_conversation",
+      }];
+      finalAnswer = finalAnswer + "\\n\\nبرای ثبت این موارد در پرونده بهره‌وری، اگر خلاصه بالا درست است بنویس: «تأیید و ثبت کن». تا پیش از تأیید شما چیزی ذخیره نمی‌شود.";
+    }
     const { data: savedAssistantMessage, error: saveAssistantError } = await serviceClient.from("ai_messages")
-      .insert({ conversation_id: conversationId, sender_type: "assistant", message_text: finalAnswer, status: "complete" })
+      .insert({ conversation_id: conversationId, sender_type: "assistant", message_text: finalAnswer, content_parts: assistantContentParts, status: "complete" })
       .select("id").single();
     if (saveAssistantError || !savedAssistantMessage) {
       console.error("SARINA assistant message persistence failed", saveAssistantError?.code ?? "UNKNOWN");
