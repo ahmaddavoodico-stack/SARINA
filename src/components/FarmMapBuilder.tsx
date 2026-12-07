@@ -26,16 +26,19 @@ export default function FarmMapBuilder({farmId,farm,crops,fields}:{farmId:string
   async function load(){
    setLoading(true);setError("");
    try{
-    const [layoutResult,assetsResult]=await Promise.all([
+    const [layoutResult,assetsResult,regionalFeaturesResult]=await Promise.all([
      db.from("farm_map_layouts").select("layout").eq("farm_id",farmId).maybeSingle(),
-     db.from("farm_assets").select("id,asset_type,asset_name,location,location_source,is_location_confirmed,metadata,status").eq("farm_id",farmId).eq("status","active").limit(500)
+     db.from("farm_assets").select("id,asset_type,asset_name,location,location_source,is_location_confirmed,metadata,status").eq("farm_id",farmId).eq("status","active").limit(500),
+     db.from("farm_map_features").select("id,feature_type,geometry,geometry_source,is_geometry_confirmed,attributes,status").eq("farm_id",farmId).eq("geometry_source","openstreetmap").eq("status","active").limit(500)
     ]);
     if(layoutResult.error)throw layoutResult.error;
     const saved=layoutResult.data?.layout||{};
     if(assetsResult.error)throw new Error("دریافت دارایی‌های ثبت‌شده مزرعه ناموفق بود: "+assetsResult.error.message);
+    if(regionalFeaturesResult.error)throw new Error("دریافت لایه GIS منطقه ناموفق بود: "+regionalFeaturesResult.error.message);
     const registeredAssets=assetsResult.data||[];
+    const regionalFeatures=regionalFeaturesResult.data||[];
     const hasConfirmedKind=(kind:string)=>registeredAssets.some((asset:any)=>mapAssetKind(asset)===kind);
-    const profile=farm.registration_profile?.conversation_registration||{};const sourceSnapshot={boundary:fields.map(field=>field.boundary),registeredAssets:registeredAssets.map((asset:any)=>({id:asset.id,asset_type:asset.asset_type,asset_name:asset.asset_name,location:asset.location,location_source:asset.location_source,is_location_confirmed:asset.is_location_confirmed,metadata:asset.metadata})),crops:crops.map(c=>({crop_id:c.crop_id,crop_label:c.crop_label,variety_label:c.variety_label,crop_role:c.crop_role,tree_age_years:c.tree_age_years,tree_count:c.tree_count,plant_spacing_m:c.plant_spacing_m,row_spacing_m:c.row_spacing_m,planted_area:(c as any).planted_area})),waterStructures:farm.water_structures?.length?farm.water_structures:(profile.water_structures||profile.farm?.water_structures||[]),irrigationSystems:farm.irrigation_systems||[],irrigationMethod:farm.irrigation_method||profile.farm?.irrigation_method||null,irrigationEquipment:farm.irrigation_equipment||profile.farm?.irrigation_equipment||[]};
+    const profile=farm.registration_profile?.conversation_registration||{};const sourceSnapshot={boundary:fields.map(field=>field.boundary),registeredAssets:registeredAssets.map((asset:any)=>({id:asset.id,asset_type:asset.asset_type,asset_name:asset.asset_name,location:asset.location,location_source:asset.location_source,is_location_confirmed:asset.is_location_confirmed,metadata:asset.metadata})),regionalFeatures:regionalFeatures.map((feature:any)=>({id:feature.id,feature_type:feature.feature_type,geometry:feature.geometry,geometry_source:feature.geometry_source,is_geometry_confirmed:feature.is_geometry_confirmed})),crops:crops.map(c=>({crop_id:c.crop_id,crop_label:c.crop_label,variety_label:c.variety_label,crop_role:c.crop_role,tree_age_years:c.tree_age_years,tree_count:c.tree_count,plant_spacing_m:c.plant_spacing_m,row_spacing_m:c.row_spacing_m,planted_area:(c as any).planted_area})),waterStructures:farm.water_structures?.length?farm.water_structures:(profile.water_structures||profile.farm?.water_structures||[]),irrigationSystems:farm.irrigation_systems||[],irrigationMethod:farm.irrigation_method||profile.farm?.irrigation_method||null,irrigationEquipment:farm.irrigation_equipment||profile.farm?.irrigation_equipment||[]};
     const sourceFingerprint=snapshotFingerprint(sourceSnapshot);
     if(saved.designMode==="hybrid-farm-maquette-v2"&&saved.sourceFingerprint===sourceFingerprint&&Array.isArray(saved.items)&&saved.items.length){
      if(active){setItems(saved.items as Item[]);setFeatures(Array.isArray(saved.features)?saved.features as Feature[]:[]);}
@@ -76,7 +79,12 @@ export default function FarmMapBuilder({farmId,farm,crops,fields}:{farmId:string
      });
      visualCount+=selectedPoints.length;
     }
-    const generatedFeatures:Feature[]=[];
+    const generatedFeatures:Feature[]=regionalFeatures.flatMap((row:any)=>{
+     const geometry=readGeometry(row.geometry),paths=geometryPaths(geometry);
+     if(!paths.length)return [];
+     const label=String(row.attributes?.name||(row.feature_type==="farm_route"?"راه ثبت‌شده در نقشه منطقه":row.feature_type==="drain"?"آبراهه زهکش ثبت‌شده":"آبراهه ثبت‌شده در نقشه منطقه"));
+     return [{id:"osm-feature-"+row.id,kind:mapFeatureKind(row.feature_type),label,geo:geometry,source:"openstreetmap",placement_status:row.is_geometry_confirmed?"confirmed":"proposed",source_record_table:"farm_map_features",source_record_id:row.id} as Feature];
+    });
     const structures=Array.isArray(farm.water_structures)&&farm.water_structures.length?farm.water_structures:(Array.isArray(profile.water_structures)?profile.water_structures:Array.isArray(profile.farm?.water_structures)?profile.farm.water_structures:[]);
     structures.forEach((water:any,index:number)=>{
      const position={x:82-(index%2)*14,y:20+Math.floor(index/2)*15};
@@ -138,7 +146,8 @@ export default function FarmMapBuilder({farmId,farm,crops,fields}:{farmId:string
  return <div aria-label="ماکت سه‌بعدی آرمانی مزرعه" style={{position:"absolute",inset:0,zIndex:8,pointerEvents:"none"}}>
   <div style={{position:"absolute",inset:0,pointerEvents:"auto"}}><FarmTerrain3D compact fields={fields} items={items} features={features} tools={[]}/></div>
   <FarmProductivityMapIndicator farmId={farmId}/>
-  <div style={{position:"absolute",top:9,right:9,zIndex:12,padding:"5px 10px",borderRadius:999,background:"#10251dcc",color:"#fff",fontSize:10,fontWeight:700}}>ماکت ترکیبی · داده‌های پرونده + طراحی پیشنهادی SARINA</div>
+  <div style={{position:"absolute",top:9,right:9,zIndex:12,padding:"5px 10px",borderRadius:999,background:"#10251dcc",color:"#fff",fontSize:10,fontWeight:700}}>ماکت ترکیبی · داده‌های پرونده + مسیرهای GIS منطقه + طراحی پیشنهادی SARINA</div>
+  {regionalFeatures.length>0&&<div style={{position:"absolute",top:36,right:9,zIndex:12,padding:"3px 8px",borderRadius:8,background:"#ffffffdf",color:"#365b46",fontSize:9,fontWeight:700}}>© OpenStreetMap contributors · مسیرهای منطقه‌ای پیشنهادی و نیازمند تأیید</div>}
   {loading&&<div role="status" style={{position:"absolute",bottom:8,right:8,zIndex:12,padding:"5px 9px",borderRadius:9,background:"#10251dcc",color:"#fff",fontSize:11}}>در حال طراحی ماکت مزرعه…</div>}
   {error&&<div role="status" style={{position:"absolute",bottom:8,right:8,zIndex:12,padding:"5px 9px",borderRadius:9,background:"#4a2525e8",color:"#fff",fontSize:11}}>{error}</div>}
  </div>;
