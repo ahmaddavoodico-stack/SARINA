@@ -442,7 +442,7 @@ export async function handlePublicConversation(input: {
   let verifiedMapAreaContext = "";
   let environmentalAssessmentContext = "";
   let farmerHasActiveFarm = false;
-  if (roleCodes.includes("farmer")) {
+  if (roleCodes.includes("farmer") && !workflowContext) {
     const { data: activeFarmRows, error: activeFarmError } = await serviceClient
       .from("farms")
       .select("id,farm_name,total_area,area_unit")
