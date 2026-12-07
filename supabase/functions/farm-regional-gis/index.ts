@@ -118,11 +118,21 @@ async function queryOverpass(bbox: number[]) {
   const box = [south, west, north, east].join(",");
   const query = '[out:json][timeout:25];(way["highway"](' + box + ');way["waterway"~"^(river|stream|canal|drain|ditch|wadi)$"](' + box + ');way["building"](' + box + '););out tags geom;';
   const failures: string[] = [];
-  for (const endpoint of ["https://overpass-api.de/api/interpreter", "https://overpass.kumi.systems/api/interpreter"]) {
+  const endpoints = [
+    "https://ovp.dresel.systems/api-as/interpreter",
+    "https://overpass.private.coffee/api/interpreter",
+    "https://overpass.kumi.systems/api/interpreter",
+    "https://overpass-api.de/api/interpreter",
+  ];
+  for (const endpoint of endpoints) {
     try {
       const response = await fetchWithTimeout(endpoint, {
         method: "POST",
-        headers: { "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8", Accept: "application/json" },
+        headers: {
+          "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8",
+          Accept: "application/json",
+          "User-Agent": "SARINA-FarmGIS/1.0",
+        },
         body: new URLSearchParams({ data: query }),
       }, 32000);
       if (!response.ok) { failures.push(new URL(endpoint).hostname + ":HTTP_" + response.status); continue; }
