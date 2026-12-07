@@ -71,6 +71,9 @@ function sanitizeProductivityProposal(value: unknown, allowedMetrics: Set<string
     if (code === "average_bunch_weight" && (basis !== "sample_bunches" || !sampleSize)) continue;
     const samplingMethod = typeof row.sampling_method === "string" ? row.sampling_method.trim().slice(0, 240) : "";
     if (["sample_trees", "sample_bunches"].includes(basis ?? "") && samplingMethod.length < 3) continue;
+    const periodStart = isIsoDate(row.period_start) ? row.period_start : null;
+    const periodEnd = isIsoDate(row.period_end) ? row.period_end : null;
+    const periodInvalid = Boolean(periodStart && periodEnd && periodEnd < periodStart);
     safeMeasurements.push({
       metric_code: code,
       value: valueNumber,
@@ -78,8 +81,8 @@ function sanitizeProductivityProposal(value: unknown, allowedMetrics: Set<string
       basis,
       sample_size: sampleSize,
       sampling_method: samplingMethod || null,
-      period_start: isIsoDate(row.period_start) ? row.period_start : null,
-      period_end: isIsoDate(row.period_end) ? row.period_end : null,
+      period_start: periodInvalid ? null : periodStart,
+      period_end: periodInvalid ? null : periodEnd,
       notes: typeof row.notes === "string" ? row.notes.trim().slice(0, 500) : null,
     });
   }
@@ -100,13 +103,16 @@ function sanitizeProductivityProposal(value: unknown, allowedMetrics: Set<string
     const textValue = typeof row.text_value === "string" ? row.text_value.trim().slice(0, 500) : "";
     if (!allowedFactors.has(factor) || (numeric === null && !textValue) || (numeric !== null && textValue)) continue;
     const unit = typeof row.unit_code === "string" ? row.unit_code.trim().slice(0, 40) : "";
+    const periodStart = isIsoDate(row.period_start) ? row.period_start : null;
+    const periodEnd = isIsoDate(row.period_end) ? row.period_end : null;
+    const periodInvalid = Boolean(periodStart && periodEnd && periodEnd < periodStart);
     safeObservations.push({
       factor_code: factor,
       numeric_value: numeric,
       text_value: textValue || null,
       unit_code: unit || null,
-      period_start: isIsoDate(row.period_start) ? row.period_start : null,
-      period_end: isIsoDate(row.period_end) ? row.period_end : null,
+      period_start: periodInvalid ? null : periodStart,
+      period_end: periodInvalid ? null : periodEnd,
       notes: typeof row.notes === "string" ? row.notes.trim().slice(0, 500) : null,
     });
   }
