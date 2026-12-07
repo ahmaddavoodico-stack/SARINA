@@ -111,6 +111,22 @@ export default function SarinaCompanion({isAdmin=false,role="farmer",userId,unre
  const imageInputRef=useRef<HTMLInputElement|null>(null);
  const[messages,setMessages]=useState<ChatMessage[]>([]);
  const[farmRegistration,setFarmRegistration]=useState<FarmRegistrationState>(null);
+ useEffect(()=>{
+  if(role!=="farmer"||!open||conversationMode!=="sarina"||workflowContext||!supabase)return;
+  const section=farmRegistration?.draft?.conversation_flow?.current_section;
+  if(section!=="productivity"&&section!=="store")return;
+  let active=true;
+  void (async()=>{
+   const{data,error}=await supabase.from("farms").select("id").eq("owner_user_id",userId||"").eq("status","active").order("created_at",{ascending:false}).limit(1).maybeSingle();
+   if(!active||error||!data?.id)return;
+   setWorkflowFarmId(data.id);
+   setWorkflowContext(section);
+   setDraft(section==="productivity"
+    ?"قدم بعدی ما تکمیل شاخص‌های بهره‌وری مزرعه است. اطلاعات موجود را بررسی کن و فقط یک سؤال درباره داده‌های ضروری و ثبت‌نشده بپرس."
+    :"قدم بعدی ما ایجاد فروشگاه محصولات من است. از اطلاعات کشت ثبت‌شده استفاده کن و فقط اطلاعات ضروری و ثبت‌نشده برای ساخت پیش‌نویس خصوصی محصول را بپرس.");
+  })();
+  return()=>{active=false;};
+ },[role,open,conversationMode,workflowContext,farmRegistration,userId]);
  const[conversationId,setConversationId]=useState<string|null>(null);
  const[historyLoaded,setHistoryLoaded]=useState(false);
  const[welcomeAudioUrl,setWelcomeAudioUrl]=useState<string|undefined>(undefined);
@@ -254,6 +270,10 @@ export default function SarinaCompanion({isAdmin=false,role="farmer",userId,unre
    if(typeof data.conversation_id==="string")setConversationId(data.conversation_id);
    if(role==="farmer"&&data.farm_registration&&typeof data.farm_registration==="object")setFarmRegistration(data.farm_registration);
    if(data.workflow_commit?.ok&&data.workflow_context==="productivity")window.dispatchEvent(new CustomEvent("sarina:productivity-updated",{detail:{farmId:workflowFarmId}}));
+   if(data.workflow_commit?.ok&&data.workflow_context==="productivity"){
+    setWorkflowContext("store");
+    setDraft("");
+   }
    if(data.workflow_commit?.ok&&data.workflow_context==="store")window.dispatchEvent(new CustomEvent("sarina:store-updated",{detail:{farmId:workflowFarmId}}));
    const latestUserMessage=[...nextMessages].reverse().find(message=>message.role==="farmer");
    if(latestUserMessage&&typeof data.user_message_id==="string"){
