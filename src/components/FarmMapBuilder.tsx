@@ -156,7 +156,7 @@ export default function FarmMapBuilder({farmId,farm,crops,fields}:{farmId:string
     const hasBuilding=generated.some(item=>["house","warehouse","livestock","greenhouse"].includes(item.kind));
     if(!hasBuilding){
      const farmCenter=fields.map(field=>geometryCenter(field.boundary)).find((point):point is [number,number]=>!!point&&geoPointInsideFarm(point[0],point[1],fields));
-     const centerPosition=farmCenter?geoToLayout(farmCenter,fields):{x:50,y:50};
+     const centerPosition=(farmCenter?geoToLayout(farmCenter,fields):null)||{x:50,y:50};
      generated.push(
       {id:"sarina-concept-house-"+farmId,kind:"house",label:"ساختمان خدماتی پیشنهادی · طرح مفهومی سارینا",x:centerPosition.x-6,y:centerPosition.y+3,size:86,rotation:0,source:"sarina_concept_design",placement_status:"proposed"},
       {id:"sarina-concept-warehouse-"+farmId,kind:"warehouse",label:"انبار پیشنهادی · طرح مفهومی سارینا",x:centerPosition.x+7,y:centerPosition.y-4,size:96,rotation:0,source:"sarina_concept_design",placement_status:"proposed"}
