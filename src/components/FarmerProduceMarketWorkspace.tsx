@@ -370,7 +370,7 @@ export default function FarmerProduceMarketWorkspace({userId}:{userId:string}){
  }
 
  return <section className="farmer-produce-market" dir="rtl">
-  <header className="farmer-produce-head"><div><span className="eyebrow">SARINA · Farmer to Market</span><h2><Leaf size={22}/> بازار محصولات من</h2><p>پرونده محصول از اطلاعات مزرعه ساخته می‌شود؛ پیش‌فروش قبل از برداشت هم ممکن است، بدون اینکه برآورد با موجودی قطعی اشتباه شود.</p></div><button type="button" onClick={()=>void load()} disabled={loading}><RefreshCw size={15}/> تازه‌سازی</button></header>
+  <header className="farmer-produce-head"><div><span className="eyebrow">SARINA · Farmer to Market</span><h2><Leaf size={22}/> بازار محصولات من</h2><p>پرونده محصول از اطلاعات مزرعه ساخته می‌شود؛ پیش‌فروش قبل از برداشت هم ممکن است، بدون اینکه برآورد با موجودی قطعی اشتباه شود.</p></div><button type="button" onClick={()=>window.dispatchEvent(new CustomEvent("sarina:open-store",{detail:{farmId:farms[0]?.id||""}}))} disabled={loading||!farms.length||!eligibleCycles.length}><MessageCircle size={15}/> تکمیل با سارینا</button><button type="button" onClick={()=>void load()} disabled={loading}><RefreshCw size={15}/> تازه‌سازی</button></header>
   <div className="farmer-produce-guard"><ShieldCheck size={18}/><span>اطلاعات تخمینی با برچسب برآورد نمایش داده می‌شود. انتشار کاتالوگ نیازمند تأیید کشاورز و تأیید فروشندگی است؛ تماس بیرونی فقط پس از رضایت صریح و تأیید متن انجام می‌شود.</span></div>
   {error&&<div className="marketplace-error" role="alert">{error}</div>}{notice&&<div className="marketplace-buyer-notice">{notice}</div>}
   {loading?<div className="marketplace-empty">در حال آماده‌سازی پرونده‌های محصول...</div>:<>
