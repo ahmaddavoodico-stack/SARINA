@@ -606,9 +606,6 @@ export async function handlePublicConversation(input: {
       const confirmationAnswer = commit.ok
         ? `اطلاعات بهره‌وری با موفقیت در پرونده همین مزرعه ثبت شد. ${commit.saved_measurements} شاخص عملکرد و ${commit.saved_observations} مشاهده زمینه‌ای ذخیره شد. منبع همه موارد «گزارش کشاورز» ثبت شده و هنوز به‌عنوان اندازه‌گیری آزمایشگاهی یا تأییدشده علامت نخورده‌اند. 🌱`
         : `ثبت اطلاعات کامل نشد (کد ${commit.code}). مواردی که پیش‌تر با موفقیت ثبت شده‌اند با شناسه همین پیش‌نویس از ثبت تکراری محافظت می‌شوند؛ لطفاً کمی بعد دوباره تلاش کنیم.`;
-      await serviceClient.from("ai_messages").update({
-        content_parts: [{ ...previousWorkflowDraft, state: commit.ok ? "committed" : "pending_confirmation", commit_result: commit, committed_at: commit.ok ? new Date().toISOString() : null }],
-      }).eq("id", previousWorkflowAssistantId);
       const { data: confirmationMessage, error: confirmationSaveError } = await serviceClient.from("ai_messages")
         .insert({
           conversation_id: conversationId, sender_type: "assistant", message_text: confirmationAnswer,
@@ -616,6 +613,9 @@ export async function handlePublicConversation(input: {
           status: "complete",
         }).select("id").single();
       if (confirmationSaveError || !confirmationMessage) return json(503, { ok: false, code: "CHAT_MESSAGE_SAVE_FAILED" });
+      await serviceClient.from("ai_messages").update({
+        content_parts: [{ ...previousWorkflowDraft, state: commit.ok ? "committed" : "pending_confirmation", commit_result: commit, committed_at: commit.ok ? new Date().toISOString() : null }],
+      }).eq("id", previousWorkflowAssistantId);
       await serviceClient.from("ai_conversations").update({ updated_at: new Date().toISOString() }).eq("id", conversationId);
       return json(commit.ok ? 200 : 503, {
         ok: commit.ok, conversation_id: conversationId, assistant_message_id: confirmationMessage.id,
@@ -634,9 +634,6 @@ export async function handlePublicConversation(input: {
       const confirmationAnswer = commit.ok
         ? `پیش‌نویس محصول و محموله با موفقیت در «فروشگاه من» ساخته شد. این پرونده خصوصی و در وضعیت پیش‌نویس است؛ هنوز منتشر نشده، قیمت و موجودی قطعی ندارد و هیچ تماسی با خریدار انجام نمی‌شود. ${commit.seller_profile_created ? "پرونده فروشندگی نیز با نام مزرعه ایجاد و برای بررسی ارسال شد. " : ""}وضعیت فروشندگی: ${commit.seller_verification_status === "verified" ? "تأییدشده" : "در انتظار بررسی"}. 🌱`
         : `ساخت پیش‌نویس فروشگاه کامل نشد (کد ${commit.code}). اطلاعات شما محفوظ است و می‌توانیم پس از رفع مشکل دوباره تلاش کنیم.`;
-      await serviceClient.from("ai_messages").update({
-        content_parts: [{ ...previousStoreWorkflowDraft, state: commit.ok ? "committed" : "pending_confirmation", commit_result: commit, committed_at: commit.ok ? new Date().toISOString() : null }],
-      }).eq("id", previousWorkflowAssistantId);
       const { data: confirmationMessage, error: confirmationSaveError } = await serviceClient.from("ai_messages")
         .insert({
           conversation_id: conversationId, sender_type: "assistant", message_text: confirmationAnswer,
@@ -644,6 +641,9 @@ export async function handlePublicConversation(input: {
           status: "complete",
         }).select("id").single();
       if (confirmationSaveError || !confirmationMessage) return json(503, { ok: false, code: "CHAT_MESSAGE_SAVE_FAILED" });
+      await serviceClient.from("ai_messages").update({
+        content_parts: [{ ...previousStoreWorkflowDraft, state: commit.ok ? "committed" : "pending_confirmation", commit_result: commit, committed_at: commit.ok ? new Date().toISOString() : null }],
+      }).eq("id", previousWorkflowAssistantId);
       await serviceClient.from("ai_conversations").update({ updated_at: new Date().toISOString() }).eq("id", conversationId);
       return json(commit.ok ? 200 : 503, {
         ok: commit.ok, conversation_id: conversationId, assistant_message_id: confirmationMessage.id,
