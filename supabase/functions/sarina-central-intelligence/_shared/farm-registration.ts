@@ -12,8 +12,8 @@ Schema:
 "map_features":[{"feature_type":"river"|"irrigation_canal"|"drainage"|"road"|"dirt_road"|"fence"|"furrow"|"other","name":string|null,"status":string|null,"use":string|null,"location_hint":string|null,"width_m":number|null,"length_m":number|null}],
 "boundary":{"description":string|null,"coordinates_provided":boolean},
 "productivity":[{"metric_code":string,"value":number,"unit_code":string,"basis":string|null,"period":string|null,"notes":string|null}],
-"conversation_flow":{"current_section":"farm_basics"|"infrastructure"|"irrigation"|"vegetation"|"review"|null,"current_step":string|null,"announced_next_step":string|null,"pending_topic":string|null,"last_resolved_topic":string|null,"completed_steps":string[],"open_questions":string[]},"next_question":string|null,"extracted_fields":string[],"missing_fields":string[],"confidence":number}
-Use null for anything not explicitly stated. Include only array items supported by explicit statements. A crop can be named without count or age. extracted_fields lists JSON paths actually extracted. missing_fields may identify unknowns but must not trigger a long questionnaire. conversation_flow is navigation state, not a farm fact; preserve the announced next step and completed steps even when no new farm fact was supplied. Do not mark a step complete unless the farmer has explicitly supplied the needed information. Ask at most one natural follow-up question in next_question. Prioritize farm identity/area, a usable location description such as village or nearby landmark, crop identity and quantity/spacing, water/irrigation, and yield. Numeric values must be numeric; keep units explicit. Confidence is 0..1.`;
+"observations":[{"topic_code":"tree_health"|"pest_signs"|"soil_condition"|"soil_salinity"|"water_quality_history"|"drainage"|"fertilizer_history"|"pesticide_history"|"yield_quality"|"harvest_performance","description":string,"scope":"whole_farm"|"some_trees"|"unknown","timeframe":string|null,"evidence_class":"farmer_reported"}],"conversation_flow":{"current_section":"farm_basics"|"infrastructure"|"irrigation"|"vegetation"|"productivity"|"store"|"review"|null,"current_step":string|null,"announced_next_step":string|null,"pending_topic":string|null,"last_resolved_topic":string|null,"completed_steps":string[],"open_questions":string[]},"next_question":string|null,"extracted_fields":string[],"missing_fields":string[],"confidence":number}
+Use null for anything not explicitly stated. Include only array items supported by explicit statements. A crop can be named without count or age. extracted_fields lists JSON paths actually extracted. missing_fields may identify unknowns but must not trigger a long questionnaire. conversation_flow is navigation state, not a farm fact; preserve the announced next step and completed steps even when no new farm fact was supplied. Do not mark a step complete unless the farmer has explicitly supplied the needed information. Ask at most one compact question pack in next_question, combining 2–4 tightly related details where natural; never create a long checklist. Extract qualitative observations into observations with evidence_class farmer_reported. Prioritize farm identity/area, crop identity and quantity/spacing, water/irrigation, and yield. Numeric values must be numeric; keep units explicit. Confidence is 0..1.`;
 
 function obj(v: unknown): v is Obj { return Boolean(v && typeof v === "object" && !Array.isArray(v)); }
 function txt(v: unknown, max=500): string | null { if(typeof v!=="string") return null; const s=v.trim().slice(0,max); return s||null; }
@@ -85,13 +85,20 @@ function sanitize(v:unknown):Obj{
   for(const k of ["width_m","length_m"]){const z=num(x[k],0.1,100_000);if(z!==null)o[k]=z;}
   return o;
  }).filter(Boolean) as Obj[];
+ const observations=(Array.isArray(v.observations)?v.observations:[]).filter(obj).slice(0,60).map(x=>{
+  const topic=txt(x.topic_code,60),description=txt(x.description,1200);
+  const allowedTopics=["tree_health","pest_signs","soil_condition","soil_salinity","water_quality_history","drainage","fertilizer_history","pesticide_history","yield_quality","harvest_performance"];
+  if(!topic||!allowedTopics.includes(topic)||!description)return null;
+  const scope=["whole_farm","some_trees","unknown"].includes(String(x.scope))?x.scope:"unknown";
+  return {topic_code:topic,description,scope,timeframe:txt(x.timeframe,160),evidence_class:"farmer_reported"};
+ }).filter(Boolean) as Obj[];
  const productivity=(Array.isArray(v.productivity)?v.productivity:[]).filter(obj).slice(0,30).map(x=>{
   const code=txt(x.metric_code,100),unit=txt(x.unit_code,50),value=num(x.value,0,1_000_000_000);if(!code||!unit||value===null)return null;
   const o:Obj={metric_code:code,unit_code:unit,value};for(const k of ["basis","period","notes"]){const z=txt(x[k],500);if(z)o[k]=z;}return o;
  }).filter(Boolean) as Obj[];
  const b=obj(v.boundary)?v.boundary:{}, boundary:Obj={coordinates_provided:b.coordinates_provided===true};
  const desc=txt(b.description,1000);if(desc)boundary.description=desc;
- return {farm,crops,water_structures:water,infrastructure,map_features:mapFeatures,productivity,boundary,conversation_flow:sanitizeConversationFlow(v.conversation_flow),next_question:txt(v.next_question,500),
+ return {farm,crops,water_structures:water,infrastructure,map_features:mapFeatures,productivity,observations,boundary,conversation_flow:sanitizeConversationFlow(v.conversation_flow),next_question:txt(v.next_question,500),
   extracted_fields:Array.isArray(v.extracted_fields)?v.extracted_fields.filter((x):x is string=>typeof x==="string").slice(0,80):[],
   missing_fields:Array.isArray(v.missing_fields)?v.missing_fields.filter((x):x is string=>typeof x==="string").slice(0,80):[],
   confidence:num(v.confidence,0,1)};
@@ -109,6 +116,7 @@ export async function extractAndSaveFarmRegistration(input:{
   (Array.isArray(patch.infrastructure)&&(patch.infrastructure as unknown[]).length>0)||
   (Array.isArray(patch.map_features)&&(patch.map_features as unknown[]).length>0)||
   (Array.isArray(patch.productivity)&&(patch.productivity as unknown[]).length>0)||
+  (Array.isArray(patch.observations)&&(patch.observations as unknown[]).length>0)||
   (obj(patch.boundary)&&Object.keys(patch.boundary).some(k=>k!=="coordinates_provided"||(patch.boundary as Obj)[k]===true))||
   (obj(patch.conversation_flow)&&Object.keys(patch.conversation_flow).length>0);
  if(!hasFacts)return null;
@@ -125,6 +133,7 @@ export async function extractAndSaveFarmRegistration(input:{
   infrastructure:mergeArray(old.infrastructure,patch.infrastructure,"name"),
   map_features:mergeArray(old.map_features,patch.map_features,"feature_type"),
   productivity:Array.isArray(old.productivity)?[...(old.productivity as unknown[]),...(patch.productivity as unknown[])].filter((item,index,all)=>all.findIndex(other=>obj(other)&&obj(item)&&other.metric_code===item.metric_code&&other.value===item.value&&other.unit_code===item.unit_code&&other.period===item.period)===index).slice(-50):patch.productivity,
+  observations:mergeArray(old.observations,patch.observations,"topic_code"),
   schema_version:1,updated_from_conversation:true
  };
  const farmDraft=obj(draft.farm)?draft.farm:{};
