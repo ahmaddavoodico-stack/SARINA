@@ -815,7 +815,10 @@ Use nulls and empty arrays when no new facts are stated. Omit unknown scalar key
     verifiedMapAreaContext ? "SERVER-VERIFIED FARM MAP AREA (higher authority than model estimates or visual guesses): " + verifiedMapAreaContext : "",
     environmentalAssessmentContext ? "AUTOMATIC ENVIRONMENTAL ASSESSMENT FOR THE ACTIVE FARM (server-retrieved, source-attributed evidence and missing domains): " + environmentalAssessmentContext + ". Treat each source according to its evidence class and limitations. Remote weather, climate, terrain, soil-grid and satellite data have already been queried; never ask the farmer to supply those datasets or present regional/modelled values as farm measurements. If farmer_actionable_missing lists soil_laboratory_measurements or water_laboratory_measurements, ask naturally and one at a time whether the farmer has a relevant laboratory report; do not demand numerical values if no report exists. Continue asking only for useful farm-specific facts that the farmer can know, such as soil appearance, water source, drainage, irrigation method, crop variety or age, and yield, only when they are not already recorded. Preserve all known facts and provenance; do not guess." : "",
     workflowContext === "productivity" ? "PRODUCTIVITY WORKFLOW: The farmer is updating productivity for the server-verified existing farm, not registering a new farm. Never restart farm registration or create a farm-registration draft. Use the existing crop cycles, metrics and observations in the supplied farm context; do not ask for facts already present unless stale or contradictory. Ask one question at a time. Extract only facts explicitly stated by the farmer in this conversation. Return a JSON object with answer and productivity_updates. productivity_updates must have measurements and observations arrays. A measurement item may contain metric_code, value (number), unit_code, basis (individual_tree/sample_trees/sample_bunches/field/farm), sample_size, sampling_method, period_start, period_end, notes. An observation item may contain factor_code, value (number) OR text_value (string), unit_code, period_start, period_end, notes. Use only metric codes and factor codes in the supplied context/schema; do not invent units, sample sizes or dates. Do not copy existing values as new updates. In answer, briefly summarize new proposed values and ask the farmer to reply exactly «تأیید و ثبت کن» to save them. If no new fact is provided, use empty arrays and ask one useful next question. Never say anything has been saved before the server confirms." : "",
-    workflowContext === "store" ? "MY STORE WORKFLOW: Help the farmer prepare a draft produce offer using the supplied server-verified farm and crop-cycle information. Ask one question at a time for missing details. Never invent price, stock, quality certification, delivery commitment, or buyer-facing identity. Historical yield is not live stock. A proposed offer remains private and unpublished until the farmer reviews and confirms it; never claim it is published. Return a JSON object with an answer string and a store_offer object containing only explicitly stated details; use null for unknowns and do not claim that a record was saved." : "",
+    workflowContext === "store" ? "MY STORE WORKFLOW: Help the farmer prepare a private draft produce offer using the supplied server-verified farm and crop-cycle information. Ask one question at a time for missing details. Never invent price, currency, stock on hand, quality certification, delivery commitment, or buyer-facing identity. Historical yield is not live stock. Return JSON with answer and store_offer. store_offer fields: crop_cycle_id (only an ID from supplied crop_cycles), product_name, category_code (only one of supplied active allowed_market_categories), unit_label, minimum_order_qty, availability_state (pre_harvest/ready_for_packaging/ready_for_delivery), expected_quantity (only explicit future supply estimate), expected_ready_date, description, quality_claims, packaging_capabilities. Include only facts explicitly stated by the farmer; use null for unknown scalar fields and [] for packaging_capabilities when unknown. Never infer ready state from historic harvest. Do not output price or stock. Once all required fields crop_cycle_id, product_name, category_code, unit_label, minimum_order_qty and availability_state are explicitly confirmed, summarize the proposed details and ask the farmer to reply exactly «تأیید و ثبت کن». A confirmed record is still only a private draft; never claim it is published." : "",
+    workflowContext === "store" && previousStoreWorkflowDraft?.proposal
+      ? "PREVIOUSLY COLLECTED STORE OFFER DETAILS (reuse, do not ask again unless corrected): " + JSON.stringify(previousStoreWorkflowDraft.proposal)
+      : "",
     workflowContext && workflowFarmContext ? "SERVER-VERIFIED WORKFLOW FARM CONTEXT (use only this farm's data): " + workflowFarmContext : "",
     workflowFarmId ? "The requested workflow farm identifier was treated only as a hint and has been verified against the authenticated owner's active farms." : "",
     "Do not claim access to records, farms, messages, or tools that are not included in this conversation.",
@@ -876,6 +879,7 @@ Use nulls and empty arrays when no new facts are stated. Omit unknown scalar key
     let answer = rawContent.trim();
     let farmExtraction: unknown = null;
     let productivityExtraction: ProductivityProposal = { measurements: [], observations: [] };
+    let storeExtraction: StoreOfferProposal = emptyStoreOfferProposal();
     if (roleCodes.includes("farmer")) {
       try {
         const structured = JSON.parse(rawContent);
@@ -884,6 +888,9 @@ Use nulls and empty arrays when no new facts are stated. Omit unknown scalar key
         farmExtraction = workflowContext ? null : structured.farm_registration ?? null;
         if (workflowContext === "productivity") {
           productivityExtraction = sanitizeProductivityProposal(structured.productivity_updates, workflowMetricCodes, workflowMetricUnits);
+        }
+        if (workflowContext === "store") {
+          storeExtraction = sanitizeStoreOfferProposal(structured.store_offer, workflowCategoryCodes, workflowCropCycleIds);
         }
       } catch {
         throw new Error(isVisionRequest ? "QWEN_VISION_INVALID_FARMER_RESPONSE" : "GROQ_INVALID_FARMER_RESPONSE");
@@ -959,6 +966,29 @@ Use nulls and empty arrays when no new facts are stated. Omit unknown scalar key
         finalAnswer = finalAnswer + (productivityExtraction.measurements.length > 0 || productivityExtraction.observations.length > 0
           ? "\n\nبرای ثبت این موارد در پرونده بهره‌وری، اگر خلاصه بالا درست است بنویس: «تأیید و ثبت کن». تا پیش از تأیید شما چیزی ذخیره نمی‌شود."
           : "\n\nپیشنهاد ثبت قبلی همچنان در انتظار تأیید شماست؛ اگر درست است بنویس: «تأیید و ثبت کن».");
+      }
+    }
+    if (workflowContext === "store" && verifiedWorkflowFarmId) {
+      const previousProposal = previousStoreWorkflowDraft?.proposal as StoreOfferProposal | undefined;
+      const mergedProposal = mergeStoreOfferProposals(previousProposal ?? null, storeExtraction);
+      const hasAnyStoreDetail = Object.values(mergedProposal).some(value =>
+        Array.isArray(value) ? value.length > 0 : value !== null && value !== undefined
+      );
+      if (hasAnyStoreDetail) {
+        const readyForConfirmation = isStoreOfferReady(mergedProposal);
+        assistantContentParts = [{
+          type: "sarina_workflow",
+          workflow_context: "store",
+          farm_id: verifiedWorkflowFarmId,
+          draft_id: previousStoreWorkflowDraft?.draft_id ?? crypto.randomUUID(),
+          state: readyForConfirmation ? "pending_confirmation" : "pending_details",
+          created_at: previousStoreWorkflowDraft?.created_at ?? new Date().toISOString(),
+          proposal: mergedProposal,
+          provenance: "farmer_reported_via_sarina_conversation",
+        }];
+        finalAnswer = finalAnswer + (readyForConfirmation
+          ? "\\n\\nپیش‌نویس اطلاعات محصول آماده است. لطفاً نام محصول، دسته‌بندی، چرخه کشت، واحد، حداقل سفارش و وضعیت آمادگی را بررسی کنید؛ اگر همه درست است بنویسید: «تأیید و ثبت کن». این کار فقط پیش‌نویس خصوصی می‌سازد و آن را منتشر نمی‌کند."
+          : "\\n\\nاطلاعاتی که تا اینجا گفته‌اید در پیش‌نویس گفت‌وگو نگهداری شد؛ بعد از تکمیل موارد ضروری، خلاصه را برای تأیید نهایی نشان می‌دهم.");
       }
     }
     const { data: savedAssistantMessage, error: saveAssistantError } = await serviceClient.from("ai_messages")
