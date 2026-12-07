@@ -36,7 +36,20 @@ export default function FarmMapBuilder({farmId,farm,crops,fields}:{farmId:string
     if(assetsResult.error)throw new Error("دریافت دارایی‌های ثبت‌شده مزرعه ناموفق بود: "+assetsResult.error.message);
     if(regionalFeaturesResult.error)throw new Error("دریافت لایه GIS منطقه ناموفق بود: "+regionalFeaturesResult.error.message);
     const registeredAssets=assetsResult.data||[];
-    const regionalFeatures=regionalFeaturesResult.data||[];
+    let regionalFeatures=regionalFeaturesResult.data||[];
+    let regionalGisMeta=saved.regionalGis||null;
+    const lastRegionalCheck=regionalGisMeta?.checkedAt?Date.parse(regionalGisMeta.checkedAt):0;
+    const shouldRefreshRegionalGis=regionalFeatures.length===0&&(!lastRegionalCheck||Date.now()-lastRegionalCheck>30*24*60*60*1000);
+    if(shouldRefreshRegionalGis){
+     try{
+      const {data:gisData,error:gisError}=await db.functions.invoke("farm-regional-gis",{body:{farm_id:farmId}});
+      regionalGisMeta={checkedAt:new Date().toISOString(),status:gisError?"provider_unavailable":String(gisData?.status||"checked"),insertedFeatures:Number(gisData?.inserted_features)||0};
+      if(!gisError&&gisData?.ok===true){
+       const refreshed=await db.from("farm_map_features").select("id,feature_type,geometry,geometry_source,is_geometry_confirmed,attributes,status").eq("farm_id",farmId).eq("geometry_source","openstreetmap").eq("status","active").limit(500);
+       if(!refreshed.error)regionalFeatures=refreshed.data||[];
+      }
+     }catch(regionalGisError){console.warn("Regional GIS refresh deferred",regionalGisError);regionalGisMeta={checkedAt:new Date().toISOString(),status:"provider_unavailable",insertedFeatures:0};}
+    }
     setRegionalFeatureCount(regionalFeatures.length);
     const hasConfirmedKind=(kind:string)=>registeredAssets.some((asset:any)=>mapAssetKind(asset)===kind);
     const profile=farm.registration_profile?.conversation_registration||{};const sourceSnapshot={boundary:fields.map(field=>field.boundary),registeredAssets:registeredAssets.map((asset:any)=>({id:asset.id,asset_type:asset.asset_type,asset_name:asset.asset_name,location:asset.location,location_source:asset.location_source,is_location_confirmed:asset.is_location_confirmed,metadata:asset.metadata})),regionalFeatures:regionalFeatures.map((feature:any)=>({id:feature.id,feature_type:feature.feature_type,osm_id:feature.attributes?.osm_id,is_geometry_confirmed:feature.is_geometry_confirmed})),crops:crops.map(c=>({crop_id:c.crop_id,crop_label:c.crop_label,variety_label:c.variety_label,crop_role:c.crop_role,tree_age_years:c.tree_age_years,tree_count:c.tree_count,plant_spacing_m:c.plant_spacing_m,row_spacing_m:c.row_spacing_m,planted_area:(c as any).planted_area})),waterStructures:farm.water_structures?.length?farm.water_structures:(profile.water_structures||profile.farm?.water_structures||[]),irrigationSystems:farm.irrigation_systems||[],irrigationMethod:farm.irrigation_method||profile.farm?.irrigation_method||null,irrigationEquipment:farm.irrigation_equipment||profile.farm?.irrigation_equipment||[]};
@@ -135,7 +148,7 @@ export default function FarmMapBuilder({farmId,farm,crops,fields}:{farmId:string
     const previousMaquettes=Array.isArray(saved.previousMaquettes)?saved.previousMaquettes.slice(-9):[];
     const previousSnapshot=saved.designMode==="hybrid-farm-maquette-v2"||saved.designMode==="aspirational-maquette-v1"?{generatedAt:saved.generatedAt,sourceFingerprint:saved.sourceFingerprint,items:saved.items,features:saved.features}:null;
     const initialMaquette=saved.initialMaquette||(previousSnapshot||{generatedAt,sourceFingerprint,items:generated,features:generatedFeatures});
-    const payload={version:8,designMode:"hybrid-farm-maquette-v2",visualStatus:"hybrid_real_dossier_plus_proposed_design",source:"farmer_questionnaire_and_field_boundary",generatedAt,sourceFingerprint,sourceSnapshot,boundarySource:"farm_fields",items:generated,features:generatedFeatures,initialMaquette,previousMaquettes:previousSnapshot?[...previousMaquettes,previousSnapshot]:previousMaquettes,legacyLayout:saved.designMode==="aspirational-maquette-v1"?saved.legacyLayout:(Object.keys(saved).length?saved:undefined)};
+    const payload={version:8,designMode:"hybrid-farm-maquette-v2",visualStatus:"hybrid_real_dossier_plus_proposed_design",source:"farmer_questionnaire_and_field_boundary",generatedAt,sourceFingerprint,sourceSnapshot,boundarySource:"farm_fields",regionalGis:regionalGisMeta,items:generated,features:generatedFeatures,initialMaquette,previousMaquettes:previousSnapshot?[...previousMaquettes,previousSnapshot]:previousMaquettes,legacyLayout:saved.designMode==="aspirational-maquette-v1"?saved.legacyLayout:(Object.keys(saved).length?saved:undefined)};
     if(active){setItems(generated);setFeatures(generatedFeatures);}
     const {error:saveError}=await db.from("farm_map_layouts").upsert({farm_id:farmId,layout:payload,updated_by_auth_user_id:(await db.auth.getUser()).data?.user?.id??null},{onConflict:"farm_id"});
     if(saveError)throw new Error("ماکت ساخته شد اما ذخیره پایدار آن انجام نشد: "+saveError.message);
