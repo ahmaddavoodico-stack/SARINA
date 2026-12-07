@@ -133,7 +133,10 @@ async function commitStoreOfferProposal(input: {
   const { data: farm, error: farmError } = await serviceClient.from("farms")
     .select("id,farm_name").eq("id", farmId).eq("owner_user_id", profileId).eq("status", "active").maybeSingle();
   if (farmError || !farm) return { ok: false, code: "FARM_ACCESS_DENIED" };
-  if (!isStoreOfferReady(proposal)) return { ok: false, code: "STORE_OFFER_INCOMPLETE" };
+  if (!isStoreOfferReady(proposal) || !proposal.crop_cycle_id || !proposal.category_code ||
+      !proposal.product_name || !proposal.unit_label || !proposal.minimum_order_qty || !proposal.availability_state) {
+    return { ok: false, code: "STORE_OFFER_INCOMPLETE" };
+  }
   const [{ data: cycle, error: cycleError }, { data: category, error: categoryError }] = await Promise.all([
     serviceClient.from("crop_cycles").select("id,crop_label,variety_label")
       .eq("id", proposal.crop_cycle_id).eq("farm_id", farmId).maybeSingle(),
