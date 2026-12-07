@@ -62,7 +62,7 @@ function emptyStoreOfferProposal(): StoreOfferProposal {
   };
 }
 
-function sanitizeStoreOfferProposal(
+export function sanitizeStoreOfferProposal(
   value: unknown,
   allowedCategories: Set<string>,
   allowedCropCycles: Set<string>,
@@ -116,7 +116,7 @@ function mergeStoreOfferProposals(previous: StoreOfferProposal | null, current: 
   };
 }
 
-function isStoreOfferReady(proposal: StoreOfferProposal): boolean {
+export function isStoreOfferReady(proposal: StoreOfferProposal): boolean {
   return Boolean(proposal.crop_cycle_id && proposal.product_name && proposal.category_code &&
     proposal.unit_label && proposal.minimum_order_qty && proposal.availability_state);
 }
@@ -242,13 +242,13 @@ async function commitStoreOfferProposal(input: {
   };
 }
 
-function isIsoDate(value: unknown): value is string {
+export function isIsoDate(value: unknown): value is string {
   if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
   const parsed = new Date(value + "T00:00:00Z");
   return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
 }
 
-function sanitizeProductivityProposal(value: unknown, allowedMetrics: Set<string>, allowedUnits?: Map<string, string>): ProductivityProposal {
+export function sanitizeProductivityProposal(value: unknown, allowedMetrics: Set<string>, allowedUnits?: Map<string, string>): ProductivityProposal {
   const empty: ProductivityProposal = { measurements: [], observations: [] };
   if (!value || typeof value !== "object" || Array.isArray(value)) return empty;
   const raw = value as Record<string, unknown>;
