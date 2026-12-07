@@ -1074,6 +1074,7 @@ Use nulls and empty arrays when no new facts are stated. Omit unknown scalar key
       farm_commit: farmCommit,
       farm_registration: farmRegistration ? {
         status: farmCommit?.ok ? "confirmed" : typeof (farmRegistration.draft.farm as Record<string, unknown> | undefined)?.farm_name === "string" && typeof (farmRegistration.draft.farm as Record<string, unknown> | undefined)?.total_area === "number" && Array.isArray(farmRegistration.draft.crops) && (farmRegistration.draft.crops as unknown[]).length > 0 ? "ready_for_review" : "in_progress",
+        farm_id: farmCommit?.ok ? farmCommit.farmId : null,
         draft: farmRegistration.draft,
         extracted_fields: farmRegistration.extractedFields,
         missing_fields: farmRegistration.missingFields,
@@ -1128,7 +1129,7 @@ export async function handlePublicConversationHistory(input: {
   if (conversationError) return json(503, { ok: false, code: "CHAT_HISTORY_UNAVAILABLE" });
   if (!conversation) {
     const { data: registrationDraft } = await serviceClient.from("sarina_farm_registration_drafts")
-      .select("status,draft,extracted_fields,missing_fields,confidence,updated_at")
+      .select("status,farm_id,draft,extracted_fields,missing_fields,confidence,updated_at")
       .eq("owner_user_id", profile.id).order("updated_at", { ascending: false }).limit(1).maybeSingle();
     return json(200, { ok: true, conversation_id: null, messages: [], farm_registration: registrationDraft ?? null });
   }
