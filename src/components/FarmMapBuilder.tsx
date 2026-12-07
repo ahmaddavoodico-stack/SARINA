@@ -39,16 +39,26 @@ export default function FarmMapBuilder({farmId,farm,crops,fields}:{farmId:string
     let regionalFeatures=regionalFeaturesResult.data||[];
     let regionalGisMeta=saved.regionalGis||null;
     const lastRegionalCheck=regionalGisMeta?.checkedAt?Date.parse(regionalGisMeta.checkedAt):0;
-    const shouldRefreshRegionalGis=regionalFeatures.length===0&&(!lastRegionalCheck||Date.now()-lastRegionalCheck>30*24*60*60*1000);
+    // A temporary provider/network failure must never block this farm for 30 days.
+    // Retry provider failures after 5 minutes, valid empty results after 24 hours,
+    // and successful checks without imported rows after 30 days.
+    const regionalRetryWindow=regionalGisMeta?.status==="provider_unavailable"?5*60*1000:regionalGisMeta?.status==="no_features_found"?24*60*60*1000:30*24*60*60*1000;
+    const shouldRefreshRegionalGis=regionalFeatures.length===0&&(!lastRegionalCheck||Date.now()-lastRegionalCheck>regionalRetryWindow);
     if(shouldRefreshRegionalGis){
      try{
       const {data:gisData,error:gisError}=await db.functions.invoke("farm-regional-gis",{body:{farm_id:farmId}});
-      regionalGisMeta={checkedAt:new Date().toISOString(),status:gisError?"provider_unavailable":String(gisData?.status||"checked"),insertedFeatures:Number(gisData?.inserted_features)||0};
+      regionalGisMeta={checkedAt:new Date().toISOString(),status:gisError?"provider_unavailable":String(gisData?.status||"checked"),code:gisError?"FUNCTION_INVOKE_FAILED":String(gisData?.code||""),insertedFeatures:Number(gisData?.inserted_features)||0};
       if(!gisError&&gisData?.ok===true){
        const refreshed=await db.from("farm_map_features").select("id,feature_type,geometry,geometry_source,is_geometry_confirmed,attributes,status").eq("farm_id",farmId).eq("geometry_source","openstreetmap").eq("status","active").limit(500);
        if(!refreshed.error)regionalFeatures=refreshed.data||[];
       }
-     }catch(regionalGisError){console.warn("Regional GIS refresh deferred",regionalGisError);regionalGisMeta={checkedAt:new Date().toISOString(),status:"provider_unavailable",insertedFeatures:0};}
+     }catch(regionalGisError){console.warn("Regional GIS refresh deferred",regionalGisError);regionalGisMeta={checkedAt:new Date().toISOString(),status:"provider_unavailable",code:"CLIENT_INVOKE_FAILED",insertedFeatures:0};}
+     // Persist the attempt even when the map fingerprint is unchanged; otherwise
+     // a failed request can be repeated on every map load or a stale cooldown retained.
+     if(active&&layoutResult.data){
+      const {error:metaSaveError}=await db.from("farm_map_layouts").update({layout:{...saved,regionalGis:regionalGisMeta}}).eq("farm_id",farmId);
+      if(metaSaveError)console.warn("Regional GIS retry metadata could not be saved",metaSaveError);
+     }
     }
     setRegionalFeatureCount(regionalFeatures.length);
     const hasConfirmedKind=(kind:string)=>registeredAssets.some((asset:any)=>mapAssetKind(asset)===kind);
