@@ -40,6 +40,17 @@ function sanitizeConversationFlow(value:unknown):Obj{
  }
  return flow;
 }
+function mergeConversationFlow(oldValue:unknown,newValue:unknown):Obj{
+ const previous=sanitizeConversationFlow(oldValue),incoming=sanitizeConversationFlow(newValue);
+ const completed=[...new Set([
+  ...(Array.isArray(previous.completed_steps)?previous.completed_steps as string[]:[]),
+  ...(Array.isArray(incoming.completed_steps)?incoming.completed_steps as string[]:[])
+ ])].slice(-30);
+ const merged={...previous,...incoming};
+ if(completed.length)merged.completed_steps=completed;
+ if(Array.isArray(incoming.open_questions))merged.open_questions=incoming.open_questions;
+ return merged;
+}
 function sanitize(v:unknown):Obj{
  if(!obj(v))return {};
  const f=obj(v.farm)?v.farm:{}, farm:Obj={};
@@ -107,7 +118,8 @@ export async function extractAndSaveFarmRegistration(input:{
  if(error)throw new Error("FARM_REGISTRATION_DRAFT_LOOKUP_FAILED");
  const old=obj(existing?.draft)?existing.draft:{};
  const draft:Obj={
-  ...merge(old,{farm:patch.farm,boundary:patch.boundary,conversation_flow:patch.conversation_flow}),
+  ...merge(old,{farm:patch.farm,boundary:patch.boundary}),
+  conversation_flow:mergeConversationFlow(old.conversation_flow,patch.conversation_flow),
   crops:mergeArray(old.crops,patch.crops,"crop_name"),
   water_structures:mergeArray(old.water_structures,patch.water_structures,"name"),
   infrastructure:mergeArray(old.infrastructure,patch.infrastructure,"name"),
