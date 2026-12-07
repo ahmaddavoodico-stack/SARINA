@@ -169,7 +169,11 @@ async function commitStoreOfferProposal(input: {
         is_produce_market_profile: true,
       }).select("id,verification_status,is_produce_market_profile").single();
     if (sellerCreateError || !createdSeller) return { ok: false, code: "STORE_SELLER_CREATE_FAILED" };
-    seller = createdSeller;
+    seller = {
+      id: createdSeller.id,
+      verification_status: createdSeller.verification_status,
+      is_produce_market_profile: true,
+    };
     sellerProfileCreated = true;
   }
 
