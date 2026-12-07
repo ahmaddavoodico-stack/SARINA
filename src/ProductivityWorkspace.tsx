@@ -42,6 +42,14 @@ export default function ProductivityWorkspace({session}:{session:Session}){
   finally{setLoading(false);}
  }
  useEffect(()=>{void load();},[session.user.id]);
+ useEffect(()=>{
+  const handler=(event:Event)=>{
+   const updatedFarmId=(event as CustomEvent<{farmId?:string}>).detail?.farmId||farmId;
+   if(!updatedFarmId||updatedFarmId===farmId)void load(updatedFarmId);
+  };
+  window.addEventListener("sarina:productivity-updated",handler);
+  return()=>window.removeEventListener("sarina:productivity-updated",handler);
+ },[farmId,session.user.id]);
  const latestByMetric=useMemo(()=>{const map=new Map<string,Measurement>();for(const row of measurements)if(!map.has(row.metric_code))map.set(row.metric_code,row);return map;},[measurements]);
  const latestBaseline=baselines[0]??null;
  const openSarina=()=>window.dispatchEvent(new CustomEvent("sarina:open-productivity",{detail:{farmId}}));
