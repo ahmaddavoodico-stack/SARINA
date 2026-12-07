@@ -43,7 +43,7 @@ function formatPrice(value:number|string|null,currency:string,unit:string){
  return amount.toLocaleString("fa-IR",{maximumFractionDigits:2})+" "+(currencyLabels[currency]||currency)+" / "+unit;
 }
 
-export default function MarketplaceWorkspace({userId,role="farmer"}:{userId:string|null;role?:string}){
+export default function MarketplaceWorkspace({userId}:{userId:string|null;role?:string}){
  const[view,setView]=useState<"catalog"|"buyer">("catalog");
  const[farmerOffers,setFarmerOffers]=useState<FarmerOfferPublic[]>([]);
  const[sourceFilter,setSourceFilter]=useState<"all"|"farmers"|"companies">("all");
