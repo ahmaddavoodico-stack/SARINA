@@ -53,7 +53,7 @@ function expandedBbox(bbox: number[]) {
 async function queryOverpass(bbox: number[]) {
   const [west, south, east, north] = bbox;
   const box = [south, west, north, east].join(",");
-  const query = '[out:json][timeout:25];(way["highway"](' + box + ');way["waterway"~"^(river|stream|canal|drain|ditch|wadi)$"](' + box + '););out tags geom;';
+  const query = '[out:json][timeout:25];(way["highway"](' + box + ');way["waterway"~"^(river|stream|canal|drain|ditch|wadi)$"](' + box + ');way["building"](' + box + '););out tags geom;';
   const endpoints = [
     "https://overpass-api.de/api/interpreter",
     "https://overpass.kumi.systems/api/interpreter",
@@ -131,26 +131,34 @@ Deno.serve(async (req: Request) => {
 
     const seen = new Set<string>();
     const records: Record<string, unknown>[] = [];
-    let roads = 0, waterways = 0;
+    let roads = 0, waterways = 0, buildings = 0;
     for (const element of osm.elements.slice(0, 1200)) {
       if (!isRecord(element) || element.type !== "way" || !Array.isArray(element.geometry)) continue;
       const tags = isRecord(element.tags) ? element.tags : {};
       const highway = typeof tags.highway === "string" ? tags.highway : null;
       const waterway = typeof tags.waterway === "string" ? tags.waterway : null;
-      if (!highway && !["river", "stream", "canal", "drain", "ditch", "wadi"].includes(String(waterway))) continue;
+      const building = typeof tags.building === "string" && tags.building !== "no" ? tags.building : null;
+      if (!highway && !building && !["river", "stream", "canal", "drain", "ditch", "wadi"].includes(String(waterway))) continue;
       const osmId = String(element.id ?? "");
       if (!osmId || seen.has(osmId) || existingIds.has(osmId)) continue;
       seen.add(osmId);
       const coordinates = element.geometry
         .filter((point: unknown) => isRecord(point) && Number.isFinite(Number(point.lon)) && Number.isFinite(Number(point.lat)))
         .map((point: Record<string, unknown>) => [Number(point.lon), Number(point.lat)]);
-      if (coordinates.length < 2) continue;
-      const featureType = highway ? "farm_route" : (waterway === "drain" || waterway === "ditch" ? "drain" : "canal");
-      if (highway) roads++; else waterways++;
+      if (building) {
+        if (coordinates.length < 4 || coordinates[0][0] !== coordinates[coordinates.length - 1][0] || coordinates[0][1] !== coordinates[coordinates.length - 1][1]) continue;
+      } else if (coordinates.length < 2) continue;
+      const featureType = building ? "building" : highway ? "farm_route" : (waterway === "drain" || waterway === "ditch" ? "drain" : "canal");
+      if (building) buildings++; else if (highway) roads++; else waterways++;
+      const geometry = building ? { type: "Polygon", coordinates: [coordinates] } : { type: "LineString", coordinates };
+      const lons = coordinates.map((point) => point[0]), lats = coordinates.map((point) => point[1]);
+      const centerLat = (Math.min(...lats) + Math.max(...lats)) / 2;
+      const widthM = (Math.max(...lons) - Math.min(...lons)) * Math.cos(centerLat * Math.PI / 180) * 111320;
+      const lengthM = (Math.max(...lats) - Math.min(...lats)) * 111320;
       records.push({
         farm_id: farmId,
         feature_type: featureType,
-        geometry: { type: "LineString", coordinates },
+        geometry,
         geometry_source: "openstreetmap",
         is_geometry_confirmed: false,
         status: "active",
@@ -161,6 +169,7 @@ Deno.serve(async (req: Request) => {
           osm_id: osmId,
           name: typeof tags.name === "string" ? tags.name : null,
           osm_tags: tags,
+          ...(building ? { building_type: building, width_m_estimated: Math.round(widthM * 10) / 10, length_m_estimated: Math.round(lengthM * 10) / 10 } : {}),
           review_status: "needs_farmer_confirmation",
           license: "ODbL",
           attribution: "© OpenStreetMap contributors",
@@ -193,8 +202,10 @@ Deno.serve(async (req: Request) => {
       endpoint: osm.endpoint,
       total_candidate_elements: osm.elements.length,
       inserted_features: inserted,
+      dataset_version: 2,
       roads: records.filter((row) => row.feature_type === "farm_route").length,
       waterways: records.filter((row) => row.feature_type === "canal" || row.feature_type === "drain").length,
+      buildings: records.filter((row) => row.feature_type === "building").length,
       existing_features: existingResult.data?.length ?? 0,
       unconfirmed: true,
       retrieved_at: new Date().toISOString(),
