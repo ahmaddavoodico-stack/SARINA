@@ -563,42 +563,78 @@ export async function handlePublicConversation(input: {
   await serviceClient.from("ai_conversations").update({ updated_at: new Date().toISOString() }).eq("id", conversationId);
   const modelMessages = [...history, latestUserMessage].slice(-8);
   let previousWorkflowDraft: Record<string, any> | null = null;
-  if (workflowContext === "productivity" && verifiedWorkflowFarmId) {
+  let previousStoreWorkflowDraft: Record<string, any> | null = null;
+  let previousWorkflowAssistantId: string | null = null;
+  if (workflowContext && verifiedWorkflowFarmId) {
     const { data: previousAssistant } = await serviceClient.from("ai_messages")
       .select("id,content_parts").eq("conversation_id", conversationId).eq("sender_type", "assistant")
       .order("created_at", { ascending: false }).limit(1).maybeSingle();
     const parts = Array.isArray(previousAssistant?.content_parts) ? previousAssistant.content_parts : [];
-    previousWorkflowDraft = parts.find((part: any) => part?.type === "sarina_workflow" &&
-      part?.workflow_context === "productivity" && part?.farm_id === verifiedWorkflowFarmId &&
-      part?.state === "pending_confirmation") ?? null;
-    const workflowPart = previousWorkflowDraft;
+    previousWorkflowAssistantId = previousAssistant?.id ?? null;
+    if (workflowContext === "productivity") {
+      previousWorkflowDraft = parts.find((part: any) => part?.type === "sarina_workflow" &&
+        part?.workflow_context === "productivity" && part?.farm_id === verifiedWorkflowFarmId &&
+        part?.state === "pending_confirmation") ?? null;
+    }
+    if (workflowContext === "store") {
+      previousStoreWorkflowDraft = parts.find((part: any) => part?.type === "sarina_workflow" &&
+        part?.workflow_context === "store" && part?.farm_id === verifiedWorkflowFarmId &&
+        ["pending_details", "pending_confirmation"].includes(part?.state)) ?? null;
+    }
     const confirmationText = latestUserMessage.content.trim().toLowerCase();
     const explicitWorkflowConfirmation = confirmationText.length <= 80 &&
-      /^(تایید و ثبت کن|تأیید و ثبت کن|ثبت نهایی کن|اطلاعات را ثبت کن|ثبتش کن|confirm and save|save these)([.!؟،\s]|$)/i.test(confirmationText);
-    if (workflowPart && previousAssistant?.id && explicitWorkflowConfirmation) {
-      const proposal = workflowPart.proposal as ProductivityProposal;
+      /^(تایید و ثبت کن|تأیید و ثبت کن|ثبت نهایی کن|اطلاعات را ثبت کن|ثبتش کن|confirm and save|save these)([.!؟،\\s]|$)/i.test(confirmationText);
+    if (workflowContext === "productivity" && previousWorkflowDraft && previousWorkflowAssistantId && explicitWorkflowConfirmation) {
+      const proposal = previousWorkflowDraft.proposal as ProductivityProposal;
       const commit = await commitProductivityProposal({
         serviceClient, profileId: profile.id, farmId: verifiedWorkflowFarmId,
-        conversationId, draftId: String(workflowPart.draft_id), proposal,
+        conversationId, draftId: String(previousWorkflowDraft.draft_id), proposal,
       });
       const confirmationAnswer = commit.ok
         ? `اطلاعات بهره‌وری با موفقیت در پرونده همین مزرعه ثبت شد. ${commit.saved_measurements} شاخص عملکرد و ${commit.saved_observations} مشاهده زمینه‌ای ذخیره شد. منبع همه موارد «گزارش کشاورز» ثبت شده و هنوز به‌عنوان اندازه‌گیری آزمایشگاهی یا تأییدشده علامت نخورده‌اند. 🌱`
         : `ثبت اطلاعات کامل نشد (کد ${commit.code}). مواردی که پیش‌تر با موفقیت ثبت شده‌اند با شناسه همین پیش‌نویس از ثبت تکراری محافظت می‌شوند؛ لطفاً کمی بعد دوباره تلاش کنیم.`;
       await serviceClient.from("ai_messages").update({
-        content_parts: [{ ...workflowPart, state: commit.ok ? "committed" : "pending_confirmation", commit_result: commit, committed_at: commit.ok ? new Date().toISOString() : null }],
-      }).eq("id", previousAssistant.id);
+        content_parts: [{ ...previousWorkflowDraft, state: commit.ok ? "committed" : "pending_confirmation", commit_result: commit, committed_at: commit.ok ? new Date().toISOString() : null }],
+      }).eq("id", previousWorkflowAssistantId);
       const { data: confirmationMessage, error: confirmationSaveError } = await serviceClient.from("ai_messages")
         .insert({
           conversation_id: conversationId, sender_type: "assistant", message_text: confirmationAnswer,
-          content_parts: commit.ok ? [] : [{ ...workflowPart, state: "pending_confirmation", commit_result: commit }],
+          content_parts: commit.ok ? [] : [{ ...previousWorkflowDraft, state: "pending_confirmation", commit_result: commit }],
           status: "complete",
-        })
-        .select("id").single();
+        }).select("id").single();
       if (confirmationSaveError || !confirmationMessage) return json(503, { ok: false, code: "CHAT_MESSAGE_SAVE_FAILED" });
       await serviceClient.from("ai_conversations").update({ updated_at: new Date().toISOString() }).eq("id", conversationId);
       return json(commit.ok ? 200 : 503, {
         ok: commit.ok, conversation_id: conversationId, assistant_message_id: confirmationMessage.id,
         answer: confirmationAnswer, workflow_context: "productivity", workflow_commit: commit,
+      });
+    }
+    if (workflowContext === "store" && previousStoreWorkflowDraft?.state === "pending_confirmation" &&
+        previousWorkflowAssistantId && explicitWorkflowConfirmation) {
+      const proposal = sanitizeStoreOfferProposal(
+        previousStoreWorkflowDraft.proposal, workflowCategoryCodes, workflowCropCycleIds,
+      );
+      const commit = await commitStoreOfferProposal({
+        serviceClient, profileId: profile.id, profileName: profile.full_name ?? null,
+        farmId: verifiedWorkflowFarmId, draftId: String(previousStoreWorkflowDraft.draft_id), proposal,
+      });
+      const confirmationAnswer = commit.ok
+        ? `پیش‌نویس محصول و محموله با موفقیت در «فروشگاه من» ساخته شد. این پرونده خصوصی و در وضعیت پیش‌نویس است؛ هنوز منتشر نشده، قیمت و موجودی قطعی ندارد و هیچ تماسی با خریدار انجام نمی‌شود. وضعیت فروشندگی: ${commit.seller_verification_status === "verified" ? "تأییدشده" : "در انتظار بررسی"}. 🌱`
+        : `ساخت پیش‌نویس فروشگاه کامل نشد (کد ${commit.code}). اطلاعات شما محفوظ است و می‌توانیم پس از رفع مشکل دوباره تلاش کنیم.`;
+      await serviceClient.from("ai_messages").update({
+        content_parts: [{ ...previousStoreWorkflowDraft, state: commit.ok ? "committed" : "pending_confirmation", commit_result: commit, committed_at: commit.ok ? new Date().toISOString() : null }],
+      }).eq("id", previousWorkflowAssistantId);
+      const { data: confirmationMessage, error: confirmationSaveError } = await serviceClient.from("ai_messages")
+        .insert({
+          conversation_id: conversationId, sender_type: "assistant", message_text: confirmationAnswer,
+          content_parts: commit.ok ? [] : [{ ...previousStoreWorkflowDraft, state: "pending_confirmation", commit_result: commit }],
+          status: "complete",
+        }).select("id").single();
+      if (confirmationSaveError || !confirmationMessage) return json(503, { ok: false, code: "CHAT_MESSAGE_SAVE_FAILED" });
+      await serviceClient.from("ai_conversations").update({ updated_at: new Date().toISOString() }).eq("id", conversationId);
+      return json(commit.ok ? 200 : 503, {
+        ok: commit.ok, conversation_id: conversationId, assistant_message_id: confirmationMessage.id,
+        answer: confirmationAnswer, workflow_context: "store", workflow_commit: commit,
       });
     }
   }
