@@ -41,7 +41,6 @@ export default function FarmerAccountProfileWorkspace({session}:{session:Session
   if(insertError){await supabase.storage.from("farmer-documents").remove([path]);throw insertError;}setDocuments(rows=>[doc as FarmDocument,...rows]);setNotice("مدرک زمین با موفقیت ذخیره شد.");
  }catch(e){setError(e instanceof Error?e.message:"بارگذاری مدرک انجام نشد.");}finally{setBusy(false);if(documentInput.current)documentInput.current.value="";}}
  async function openDocument(path:string){if(!supabase)return;const {data,error}=await supabase.storage.from("farmer-documents").createSignedUrl(path,60);if(error){setError(error.message);return;}window.open(data.signedUrl,"_blank","noopener,noreferrer");}
- const selectedName=farms.find(f=>f.id===selectedFarm)?.farm_name||"";
  return <section className="farmer-account-profile" dir="rtl">
   <header className="page-heading"><span className="eyebrow">حساب کاربری</span><h1>پروفایل من</h1><p>مشخصات، تصویر و مدارک مزرعه را از یک محل مدیریت کنید.</p></header>
   {error&&<div className="notice warning" role="alert">{error}</div>}{notice&&<div className="notice" role="status">{notice}</div>}
