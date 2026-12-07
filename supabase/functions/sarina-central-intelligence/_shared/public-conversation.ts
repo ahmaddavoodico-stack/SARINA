@@ -149,7 +149,7 @@ async function commitProductivityProposal(input: {
     const { data: existing, error: existingError } = await serviceClient.from("farm_productivity_measurements")
       .select("id").eq("farm_id", farmId).contains("evidence_refs", evidence).limit(1);
     if (existingError) return { ok: false, code: "PRODUCTIVITY_DEDUP_CHECK_FAILED", saved_measurements: savedMeasurements, saved_observations: savedObservations };
-    if (existing?.length) continue;
+    if (existing?.length) { savedMeasurements++; continue; }
     const { error } = await serviceClient.from("farm_productivity_measurements").insert({
       farm_id: farmId,
       metric_code: row.metric_code,
@@ -179,7 +179,7 @@ async function commitProductivityProposal(input: {
     const { data: existing, error: existingError } = await serviceClient.from("farm_productivity_context_observations")
       .select("id").eq("farm_id", farmId).contains("evidence_refs", evidence).limit(1);
     if (existingError) return { ok: false, code: "PRODUCTIVITY_DEDUP_CHECK_FAILED", saved_measurements: savedMeasurements, saved_observations: savedObservations };
-    if (existing?.length) continue;
+    if (existing?.length) { savedObservations++; continue; }
     const { error } = await serviceClient.from("farm_productivity_context_observations").insert({
       farm_id: farmId,
       factor_code: row.factor_code,
