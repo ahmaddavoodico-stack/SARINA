@@ -12,8 +12,8 @@ Schema:
 "map_features":[{"feature_type":"river"|"irrigation_canal"|"drainage"|"road"|"dirt_road"|"fence"|"furrow"|"other","name":string|null,"status":string|null,"use":string|null,"location_hint":string|null,"width_m":number|null,"length_m":number|null}],
 "boundary":{"description":string|null,"coordinates_provided":boolean},
 "productivity":[{"metric_code":string,"value":number,"unit_code":string,"basis":string|null,"period":string|null,"notes":string|null}],
-"next_question":string|null,"extracted_fields":string[],"missing_fields":string[],"confidence":number}
-Use null for anything not explicitly stated. Include only array items supported by explicit statements. A crop can be named without count or age. extracted_fields lists JSON paths actually extracted. missing_fields may identify unknowns but must not trigger a long questionnaire. Ask at most one natural follow-up question in next_question. Prioritize farm identity/area, a usable location description such as village or nearby landmark, crop identity and quantity/spacing, water/irrigation, and yield. Numeric values must be numeric; keep units explicit. Confidence is 0..1.`;
+"conversation_flow":{"current_section":"farm_basics"|"infrastructure"|"irrigation"|"vegetation"|"review"|null,"current_step":string|null,"announced_next_step":string|null,"pending_topic":string|null,"last_resolved_topic":string|null,"completed_steps":string[],"open_questions":string[]},"next_question":string|null,"extracted_fields":string[],"missing_fields":string[],"confidence":number}
+Use null for anything not explicitly stated. Include only array items supported by explicit statements. A crop can be named without count or age. extracted_fields lists JSON paths actually extracted. missing_fields may identify unknowns but must not trigger a long questionnaire. conversation_flow is navigation state, not a farm fact; preserve the announced next step and completed steps even when no new farm fact was supplied. Do not mark a step complete unless the farmer has explicitly supplied the needed information. Ask at most one natural follow-up question in next_question. Prioritize farm identity/area, a usable location description such as village or nearby landmark, crop identity and quantity/spacing, water/irrigation, and yield. Numeric values must be numeric; keep units explicit. Confidence is 0..1.`;
 
 function obj(v: unknown): v is Obj { return Boolean(v && typeof v === "object" && !Array.isArray(v)); }
 function txt(v: unknown, max=500): string | null { if(typeof v!=="string") return null; const s=v.trim().slice(0,max); return s||null; }
@@ -25,6 +25,31 @@ function mergeArray(oldValue:unknown,newValue:unknown,key:string):Obj[]{
  const out=[...old];
  for(const item of fresh){const n=txt(item[key] ?? item.type ?? item.location_hint,160);if(!n)continue;const i=out.findIndex(x=>txt(x[key],160)?.toLowerCase()===n.toLowerCase());if(i>=0)out[i]=merge(out[i],item);else out.push(item);}
  return out.slice(0,100);
+}
+function sanitizeConversationFlow(value:unknown):Obj{
+ if(!obj(value))return {};
+ const allowedSections=["farm_basics","infrastructure","irrigation","vegetation","review"];
+ const section=txt(value.current_section,40);
+ const flow:Obj={};
+ if(section&&allowedSections.includes(section))flow.current_section=section;
+ for(const key of ["current_step","announced_next_step","pending_topic","last_resolved_topic"]){
+  const valueText=txt(value[key],240);if(valueText)flow[key]=valueText;
+ }
+ for(const key of ["completed_steps","open_questions"]){
+  if(Array.isArray(value[key]))flow[key]=[...new Set(value[key].filter((item):item is string=>typeof item==="string").map(item=>item.trim().slice(0,240)).filter(Boolean))].slice(-30);
+ }
+ return flow;
+}
+function mergeConversationFlow(oldValue:unknown,newValue:unknown):Obj{
+ const previous=sanitizeConversationFlow(oldValue),incoming=sanitizeConversationFlow(newValue);
+ const completed=[...new Set([
+  ...(Array.isArray(previous.completed_steps)?previous.completed_steps as string[]:[]),
+  ...(Array.isArray(incoming.completed_steps)?incoming.completed_steps as string[]:[])
+ ])].slice(-30);
+ const merged={...previous,...incoming};
+ if(completed.length)merged.completed_steps=completed;
+ if(Array.isArray(incoming.open_questions))merged.open_questions=incoming.open_questions;
+ return merged;
 }
 function sanitize(v:unknown):Obj{
  if(!obj(v))return {};
@@ -66,7 +91,7 @@ function sanitize(v:unknown):Obj{
  }).filter(Boolean) as Obj[];
  const b=obj(v.boundary)?v.boundary:{}, boundary:Obj={coordinates_provided:b.coordinates_provided===true};
  const desc=txt(b.description,1000);if(desc)boundary.description=desc;
- return {farm,crops,water_structures:water,infrastructure,map_features:mapFeatures,productivity,boundary,next_question:txt(v.next_question,500),
+ return {farm,crops,water_structures:water,infrastructure,map_features:mapFeatures,productivity,boundary,conversation_flow:sanitizeConversationFlow(v.conversation_flow),next_question:txt(v.next_question,500),
   extracted_fields:Array.isArray(v.extracted_fields)?v.extracted_fields.filter((x):x is string=>typeof x==="string").slice(0,80):[],
   missing_fields:Array.isArray(v.missing_fields)?v.missing_fields.filter((x):x is string=>typeof x==="string").slice(0,80):[],
   confidence:num(v.confidence,0,1)};
@@ -84,7 +109,8 @@ export async function extractAndSaveFarmRegistration(input:{
   (Array.isArray(patch.infrastructure)&&(patch.infrastructure as unknown[]).length>0)||
   (Array.isArray(patch.map_features)&&(patch.map_features as unknown[]).length>0)||
   (Array.isArray(patch.productivity)&&(patch.productivity as unknown[]).length>0)||
-  (obj(patch.boundary)&&Object.keys(patch.boundary).some(k=>k!=="coordinates_provided"||(patch.boundary as Obj)[k]===true));
+  (obj(patch.boundary)&&Object.keys(patch.boundary).some(k=>k!=="coordinates_provided"||(patch.boundary as Obj)[k]===true))||
+  (obj(patch.conversation_flow)&&Object.keys(patch.conversation_flow).length>0);
  if(!hasFacts)return null;
  const {data:existing,error}=await serviceClient.from("sarina_farm_registration_drafts")
   .select("id,draft,extracted_fields,status").eq("owner_user_id",ownerUserId)
@@ -93,6 +119,7 @@ export async function extractAndSaveFarmRegistration(input:{
  const old=obj(existing?.draft)?existing.draft:{};
  const draft:Obj={
   ...merge(old,{farm:patch.farm,boundary:patch.boundary}),
+  conversation_flow:mergeConversationFlow(old.conversation_flow,patch.conversation_flow),
   crops:mergeArray(old.crops,patch.crops,"crop_name"),
   water_structures:mergeArray(old.water_structures,patch.water_structures,"name"),
   infrastructure:mergeArray(old.infrastructure,patch.infrastructure,"name"),
