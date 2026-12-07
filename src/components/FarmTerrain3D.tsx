@@ -77,9 +77,9 @@ function addBox(tri:(a:P3,b:P3,c:P3,color:[number,number,number])=>void,x:number
  const faces=[[0,1,2,3],[4,7,6,5],[0,4,5,1],[1,5,6,2],[2,6,7,3],[3,7,4,0]];
  faces.forEach((f,i)=>{const col:[number,number,number]=i===1?[Math.min(1,color[0]*1.18),Math.min(1,color[1]*1.18),Math.min(1,color[2]*1.18)]:i===0?[color[0]*.72,color[1]*.72,color[2]*.72]:color;tri(p[f[0]],p[f[1]],p[f[2]],col);tri(p[f[0]],p[f[2]],p[f[3]],col);});
 }
-function addPalmFrond(tri:(a:P3,b:P3,c:P3,color:[number,number,number])=>void,x:number,z:number,angle:number,length:number,baseY:number,index:number){
+function addPalmFrond(tri:(a:P3,b:P3,c:P3,color:[number,number,number])=>void,x:number,z:number,angle:number,length:number,baseY:number,index:number,detailLevel=2){
  const dx=Math.cos(angle),dz=Math.sin(angle),px=-dz,pz=dx;
- const segments=8,points:P3[]=[];
+ const segments=detailLevel===0?4:detailLevel===1?6:8,points:P3[]=[];
  for(let j=0;j<=segments;j++){const t=j/segments,reach=length*t,drop=length*(.05*t+.23*t*t),lift=Math.sin(t*Math.PI)*length*.13;points.push([x+dx*reach,baseY+lift-drop,z+dz*reach]);}
  const greens:[[number,number,number],[number,number,number],[number,number,number]]=[[.12,.34,.16],[.20,.46,.20],[.29,.55,.24]];
  const green=greens[index%3];
@@ -89,7 +89,7 @@ function addPalmFrond(tri:(a:P3,b:P3,c:P3,color:[number,number,number])=>void,x:
   tri(aL,aR,bR,green);tri(aL,bR,bL,[green[0]*.86,green[1]*.9,green[2]*.86]);
  }
  // Individual leaflets along both sides create the characteristic feathered date-palm canopy.
- for(let j=1;j<segments;j++)for(const side of [-1,1]){
+ if(detailLevel>=1)for(let j=1;j<segments;j++)for(const side of [-1,1]){
   const t=j/segments,p=points[j],next=points[Math.min(segments,j+1)],leafLen=length*(.20*(1-t)+.045),fan=length*(.075*(1-t)+.012),tipY=p[1]-leafLen*.38;
   const root:P3=[p[0],p[1]+.006,p[2]],tip:P3=[p[0]+dx*leafLen+px*fan*side,tipY,p[2]+dz*leafLen+pz*fan*side],base:P3=[next[0],next[1],next[2]];
   tri(root,base,tip,side===1?green:[green[0]*.78,green[1]*.88,green[2]*.8]);
@@ -101,19 +101,19 @@ function addSphere(tri:(a:P3,b:P3,c:P3,color:[number,number,number])=>void,x:num
 function addAsset(tri:(a:P3,b:P3,c:P3,color:[number,number,number])=>void,item:AssetPlacement,detailLevel=2){
  const {x,z,kind,rotation}=item,label=String(item.label||"").toLowerCase(),s=Math.max(.075,Math.min(.34,item.size)),y=.308;
  // Every symbol sits on a 0.5 mm ground-hugging plinth; the object itself rises naturally above it.
- addCylinder(tri,x,z,s*.47,.30,y,20,[.39,.30,.20],[.48,.37,.24]);
+ addCylinder(tri,x,z,s*.47,.30,y,detailLevel===0?8:detailLevel===1?12:16,[.39,.30,.20],[.48,.37,.24]);
  if(kind==="tree"||kind==="crop"){
   const isPalm=/نخل|خرما|palm|date|برحی|استعمران/.test(label)||(!label&&kind==="tree"),isBanana=/موز|banana/.test(label)||kind==="crop",isCitrus=/پرتقال|مرکبات|لیمو|نارنگی|orange|citrus|lemon|mandarin/.test(label),isGrape=/انگور|grape|vine/.test(label);
   const height=isPalm?s*1.22:isBanana?s*.75:s*.9,trunk=isPalm?s*.078:s*.055;
   if(isPalm){
-   for(let band=0;band<7;band++){const y0=y+height*band/7,y1=y+height*(band+1)/7,r=trunk*(1-band*.045);addCylinder(tri,x,z,r,y0,y1,12,band%2?[.39,.23,.12]:[.48,.29,.15]);}
-   for(let k=0;k<9;k++){const a=k*Math.PI*2/9;addCylinder(tri,x+Math.cos(a)*s*.018,z+Math.sin(a)*s*.018,s*.012,y+height*.48,y+height*.52,7,[.29,.17,.09]);}
+   const trunkBands=detailLevel===0?4:detailLevel===1?5:7;for(let band=0;band<trunkBands;band++){const y0=y+height*band/trunkBands,y1=y+height*(band+1)/trunkBands,r=trunk*(1-band*.045);addCylinder(tri,x,z,r,y0,y1,12,band%2?[.39,.23,.12]:[.48,.29,.15]);}
+   if(detailLevel>=1)for(let k=0;k<9;k++){const a=k*Math.PI*2/9;addCylinder(tri,x+Math.cos(a)*s*.018,z+Math.sin(a)*s*.018,s*.012,y+height*.48,y+height*.52,7,[.29,.17,.09]);}
    const crownY=y+height*.94;
-   const frondCount=detailLevel===0?3:detailLevel===1?6:9;for(let frond=0;frond<frondCount;frond++)addPalmFrond(tri,x,z,rotation+frond*Math.PI*2/frondCount,s*(.48+(frond%3)*.035),crownY,frond);
-   for(let cluster=0;cluster<3;cluster++){const a=rotation+cluster*Math.PI*2/3,cx=x+Math.cos(a)*s*.13,cz=z+Math.sin(a)*s*.13;for(let fruit=0;fruit<4;fruit++){const aa=fruit*2.4;addCylinder(tri,cx+Math.cos(aa)*s*.035,cz+Math.sin(aa)*s*.035,s*.026,crownY-s*.22,crownY-s*.16,7,[.62,.35,.10]);}}
+   const frondCount=detailLevel===0?2:detailLevel===1?5:9;for(let frond=0;frond<frondCount;frond++)addPalmFrond(tri,x,z,rotation+frond*Math.PI*2/frondCount,s*(.48+(frond%3)*.035),crownY,frond,detailLevel);
+   if(detailLevel>=2)for(let cluster=0;cluster<3;cluster++){const a=rotation+cluster*Math.PI*2/3,cx=x+Math.cos(a)*s*.13,cz=z+Math.sin(a)*s*.13;for(let fruit=0;fruit<4;fruit++){const aa=fruit*2.4;addCylinder(tri,cx+Math.cos(aa)*s*.035,cz+Math.sin(aa)*s*.035,s*.026,crownY-s*.22,crownY-s*.16,7,[.62,.35,.10]);}}
   }else if(isBanana){
    addCylinder(tri,x,z,s*.12,y,y+s*.28,9,[.38,.32,.16],[.52,.43,.22]);
-   const bladeCount=17;
+   const bladeCount=detailLevel===0?8:detailLevel===1?12:17;
    for(let i=0;i<bladeCount;i++){const angle=rotation+i*Math.PI*2/bladeCount,dx=Math.cos(angle),dz=Math.sin(angle),length=s*(.48+(i%5)*.075),lean=s*(.13+(i%4)*.035),width=s*(.035+(i%3)*.008),base:P3=[x,y+s*.04,z],mid:P3=[x+dx*lean*.48-dz*width*.15,y+length*.58,z+dz*lean*.48+dx*width*.15],tip:P3=[x+dx*lean,y+length,z+dz*lean],side:P3=[x-dz*width,y+length*.2,z+dx*width];tri(base,side,mid,[.19,.43,.17]);tri(side,tip,mid,[.32,.57,.22]);tri(mid,base,tip,[.25,.49,.19]);}
   }else{
    addCylinder(tri,x,z,trunk,y,y+height*.58,10,[.40,.25,.13],[.54,.35,.19]);
@@ -278,9 +278,10 @@ function makeMesh(rings:P2[][],assets:AssetPlacement[],lines:{kind:string;points
    tri(p0,p1,p2,sideA);tri(p0,p2,p3,sideA);
   }
  });
- assets.forEach(item=>addGroundShadow(tri,item,solar,cloudCover,detailLevel));
- if(detailLevel>=1)assets.filter(item=>item.kind==="tree"||item.kind==="crop").forEach(item=>addTreeGroundDetail(tri,item,detailLevel));
- assets.forEach(item=>addAsset(tri,item,detailLevel));
+ const effectiveDetail=assets.length>450?0:assets.length>180?Math.min(detailLevel,1):detailLevel,shadowStride=assets.length>900?7:assets.length>420?4:assets.length>180?2:1;
+ assets.forEach((item,index)=>{if(index%shadowStride===0)addGroundShadow(tri,item,solar,cloudCover,effectiveDetail);});
+ if(effectiveDetail>=1)assets.filter(item=>item.kind==="tree"||item.kind==="crop").forEach(item=>addTreeGroundDetail(tri,item,effectiveDetail));
+ assets.forEach(item=>addAsset(tri,item,effectiveDetail));
  if(selectedId)assets.filter(item=>item.id===selectedId).forEach(item=>addSelectionRing(tri,item));
  // Roads, irrigation and drainage remain thin, ground-level ribbons rather than raised objects.
  lines.forEach(line=>{const width=line.kind==="road"?.028:line.kind==="dirt_road"?.024:line.kind==="fence"?.004:.006;for(let i=0;i<line.points.length-1;i++){const a=line.points[i],b=line.points[i+1],dx=b.x-a.x,dz=b.z-a.z,len=Math.hypot(dx,dz)||1,nx=-dz/len*width,nz=dx/len*width,y=.306;const p0:P3=[a.x+nx,y,a.z+nz],p1:P3=[a.x-nx,y,a.z-nz],p2:P3=[b.x-nx,y,b.z-nz],p3:P3=[b.x+nx,y,b.z+nz];const color:[number,number,number]=line.kind==="irrigation"?[.18,.48,.70]:line.kind==="drainage"?[.35,.39,.37]:line.kind==="dirt_road"?[.55,.37,.22]:line.kind==="fence"?[.49,.31,.16]:[.43,.39,.32];tri(p0,p1,p2,color);tri(p0,p2,p3,color);}});
