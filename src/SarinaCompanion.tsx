@@ -99,6 +99,7 @@ export default function SarinaCompanion({isAdmin=false,role="farmer",userId,unre
  const[drawerOpen,setDrawerOpen]=useState(true);
  const[conversationMode,setConversationMode]=useState<"sarina"|"specialist"|"inbox"|"expert">("sarina");
  const[workflowContext,setWorkflowContext]=useState<"productivity"|"store"|null>(null),[workflowFarmId,setWorkflowFarmId]=useState("");
+ useEffect(()=>{if(!open||conversationMode!=="sarina"){setWorkflowContext(null);setWorkflowFarmId("");}},[open,conversationMode]);
  const[expertChatProfile,setExpertChatProfile]=useState<{id:string;verification_status:string}|null>(null);
  useEffect(()=>{if(role!=="expert"||!userId||!supabase){setExpertChatProfile(null);return;}let active=true;void supabase.from("expert_profiles").select("id,verification_status").eq("user_id",userId).maybeSingle().then(({data,error})=>{if(active&&!error)setExpertChatProfile(data as {id:string;verification_status:string}|null);});return()=>{active=false;};},[role,userId]);
  useEffect(()=>{if(role!=="farmer"||!userId||!supabase){setFarmRegion(undefined);return;}let active=true;void supabase.from("farms").select("farm_province").eq("owner_user_id",userId).eq("status","active").order("created_at",{ascending:false}).limit(2).then(({data,error})=>{if(!active)return;const province=!error&&data?.length===1?data[0]?.farm_province:null;setFarmRegion(resolveVoiceRegion(province));});return()=>{active=false;};},[role,userId]);
