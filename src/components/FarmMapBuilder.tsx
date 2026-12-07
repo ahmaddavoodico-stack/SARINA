@@ -4,7 +4,7 @@ import {FarmProductivityMapIndicator} from "./FarmProductivitySummary";
 import FarmTerrain3D from "./FarmTerrain3D";
 import {farmGeoBounds,geoToLayout,layoutToGeo,generateTreeGrid} from "../lib/farmSpatial";
 
-type Item={id:string;kind:string;label:string;emoji?:string;x:number;y:number;size:number;rotation:number;geo?:{type:"Point";coordinates:[number,number]};source?:string;placement_status?:"proposed"|"confirmed";location_hint?:string;source_record_table?:"farm_assets"|"farm_map_features";source_record_id?:string;source_geometry?:any;position_changed?:boolean;width_m?:number;length_m?:number};
+type Item={id:string;kind:string;label:string;emoji?:string;x:number;y:number;size:number;rotation:number;geo?:{type:"Point";coordinates:[number,number]};source?:string;placement_status?:"proposed"|"confirmed";location_hint?:string;source_record_table?:"farm_assets"|"farm_map_features"|"farm_trees";source_record_id?:string;treeCode?:string;treeLifecycleStatus?:string;treeAgeYears?:number|null;source_geometry?:any;position_changed?:boolean;width_m?:number;length_m?:number};
 type Feature={id:string;kind:"road"|"dirt_road"|"pond"|"irrigation"|"drainage"|"plot"|"furrow_plot"|"fence";label:string;points?:{x:number;y:number}[];x?:number;y?:number;w?:number;h?:number;geo?:{type:"LineString"|"MultiLineString";coordinates:any};source?:string;placement_status?:"proposed"|"confirmed";location_hint?:string;source_record_table?:"farm_map_features";source_record_id?:string;source_geometry?:any};
 type FarmLike={farm_name?:string;total_area?:number|null;area_unit?:string|null;water_structures?:any[]|null;irrigation_systems?:any[]|null;irrigation_method?:string|null;irrigation_equipment?:string[]|null;registration_profile?:any};
 type CropLike={crop_id:string;crop_label:string|null;variety_label:string|null;tree_age_years?:number|null;crop_role:string;tree_count?:number|null;plant_spacing_m?:number|null;row_spacing_m?:number|null;planting_pattern?:string|null};
@@ -26,16 +26,19 @@ export default function FarmMapBuilder({farmId,farm,crops,fields}:{farmId:string
   async function load(){
    setLoading(true);setError("");
    try{
-    const [layoutResult,assetsResult,regionalFeaturesResult]=await Promise.all([
+    const [layoutResult,assetsResult,regionalFeaturesResult,treesResult]=await Promise.all([
      db.from("farm_map_layouts").select("layout").eq("farm_id",farmId).maybeSingle(),
      db.from("farm_assets").select("id,asset_type,asset_name,location,location_source,is_location_confirmed,metadata,status").eq("farm_id",farmId).eq("status","active").limit(500),
-     db.from("farm_map_features").select("id,feature_type,geometry,geometry_source,is_geometry_confirmed,attributes,status").eq("farm_id",farmId).eq("geometry_source","openstreetmap").eq("status","active").limit(500)
+     db.from("farm_map_features").select("id,feature_type,geometry,geometry_source,is_geometry_confirmed,attributes,status").eq("farm_id",farmId).eq("geometry_source","openstreetmap").eq("status","active").limit(500),
+     db.from("farm_trees").select("id,field_id,crop_cycle_id,tree_code,location,location_source,position_accuracy_m,is_location_confirmed,lifecycle_status,age_years,planting_date,metadata,notes").eq("farm_id",farmId).limit(2000)
     ]);
     if(layoutResult.error)throw layoutResult.error;
     const saved=layoutResult.data?.layout||{};
     if(assetsResult.error)throw new Error("دریافت دارایی‌های ثبت‌شده مزرعه ناموفق بود: "+assetsResult.error.message);
     if(regionalFeaturesResult.error)throw new Error("دریافت لایه GIS منطقه ناموفق بود: "+regionalFeaturesResult.error.message);
     const registeredAssets=assetsResult.data||[];
+    if(treesResult.error)throw new Error("دریافت پرونده درختان مزرعه ناموفق بود: "+treesResult.error.message);
+    const registeredTrees=treesResult.data||[];
     let regionalFeatures=regionalFeaturesResult.data||[];
     let regionalGisMeta=saved.regionalGis||null;
     const lastRegionalCheck=regionalGisMeta?.checkedAt?Date.parse(regionalGisMeta.checkedAt):0;
@@ -62,7 +65,7 @@ export default function FarmMapBuilder({farmId,farm,crops,fields}:{farmId:string
     }
     setRegionalFeatureCount(regionalFeatures.length);
     const hasConfirmedKind=(kind:string)=>registeredAssets.some((asset:any)=>mapAssetKind(asset)===kind);
-    const profile=farm.registration_profile?.conversation_registration||{};const sourceSnapshot={boundary:fields.map(field=>field.boundary),registeredAssets:registeredAssets.map((asset:any)=>({id:asset.id,asset_type:asset.asset_type,asset_name:asset.asset_name,location:asset.location,location_source:asset.location_source,is_location_confirmed:asset.is_location_confirmed,metadata:asset.metadata})),regionalFeatures:regionalFeatures.map((feature:any)=>({id:feature.id,feature_type:feature.feature_type,osm_id:feature.attributes?.osm_id,is_geometry_confirmed:feature.is_geometry_confirmed})),crops:crops.map(c=>({crop_id:c.crop_id,crop_label:c.crop_label,variety_label:c.variety_label,crop_role:c.crop_role,tree_age_years:c.tree_age_years,tree_count:c.tree_count,plant_spacing_m:c.plant_spacing_m,row_spacing_m:c.row_spacing_m,planted_area:(c as any).planted_area})),waterStructures:farm.water_structures?.length?farm.water_structures:(profile.water_structures||profile.farm?.water_structures||[]),irrigationSystems:farm.irrigation_systems||[],irrigationMethod:farm.irrigation_method||profile.farm?.irrigation_method||null,irrigationEquipment:farm.irrigation_equipment||profile.farm?.irrigation_equipment||[]};
+    const profile=farm.registration_profile?.conversation_registration||{};const sourceSnapshot={boundary:fields.map(field=>field.boundary),registeredAssets:registeredAssets.map((asset:any)=>({id:asset.id,asset_type:asset.asset_type,asset_name:asset.asset_name,location:asset.location,location_source:asset.location_source,is_location_confirmed:asset.is_location_confirmed,metadata:asset.metadata})),registeredTrees:registeredTrees.map((tree:any)=>({id:tree.id,tree_code:tree.tree_code,location:tree.location,location_source:tree.location_source,is_location_confirmed:tree.is_location_confirmed,lifecycle_status:tree.lifecycle_status,age_years:tree.age_years,planting_date:tree.planting_date,metadata:tree.metadata})),regionalFeatures:regionalFeatures.map((feature:any)=>({id:feature.id,feature_type:feature.feature_type,osm_id:feature.attributes?.osm_id,is_geometry_confirmed:feature.is_geometry_confirmed})),crops:crops.map(c=>({crop_id:c.crop_id,crop_label:c.crop_label,variety_label:c.variety_label,crop_role:c.crop_role,tree_age_years:c.tree_age_years,tree_count:c.tree_count,plant_spacing_m:c.plant_spacing_m,row_spacing_m:c.row_spacing_m,planted_area:(c as any).planted_area})),waterStructures:farm.water_structures?.length?farm.water_structures:(profile.water_structures||profile.farm?.water_structures||[]),irrigationSystems:farm.irrigation_systems||[],irrigationMethod:farm.irrigation_method||profile.farm?.irrigation_method||null,irrigationEquipment:farm.irrigation_equipment||profile.farm?.irrigation_equipment||[]};
     const sourceFingerprint=snapshotFingerprint(sourceSnapshot);
     if(saved.designMode==="hybrid-farm-maquette-v2"&&saved.sourceFingerprint===sourceFingerprint&&Array.isArray(saved.items)&&saved.items.length){
      if(active){setItems(saved.items as Item[]);setFeatures(Array.isArray(saved.features)?saved.features as Feature[]:[]);}
@@ -80,7 +83,9 @@ export default function FarmMapBuilder({farmId,farm,crops,fields}:{farmId:string
      return [{id:"farm-asset-"+asset.id,kind,label:String(asset.asset_name||"دارایی ثبت‌شده مزرعه"),x:position.x,y:position.y,size:76,rotation:0,geo:{type:"Point",coordinates},source:asset.location_source||"farm_assets",placement_status:asset.is_location_confirmed?"confirmed":"proposed",source_record_table:"farm_assets",source_record_id:asset.id} as Item];
     });
     generated.push(...registeredMapItems);
-    const occupied:[number,number][]=[];
+    const registeredTreeItems:Item[]=registeredTrees.flatMap((tree:any)=>{const coordinates=geometryPoint(tree.location),position=coordinates?geoToLayout(coordinates,fields):null;if(!coordinates||!position)return [];const metadata=tree.metadata||{},label=String(metadata.variety_label||metadata.crop_label||metadata.species_name||metadata.species||metadata.crop_name||"درخت ثبت‌شده")+(tree.tree_code?" · "+tree.tree_code:"");return [{id:"farm-tree-"+tree.id,kind:"tree",label,x:position.x,y:position.y,size:Math.max(58,Math.min(96,62+(Number(tree.age_years)||0)*.35)),rotation:0,geo:{type:"Point",coordinates},source:tree.location_source||"farm_trees",placement_status:tree.is_location_confirmed?"confirmed":"proposed",source_record_table:"farm_trees",source_record_id:tree.id,treeCode:tree.tree_code||undefined,treeLifecycleStatus:tree.lifecycle_status,treeAgeYears:tree.age_years} as Item];});
+    generated.push(...registeredTreeItems);
+    const occupied:[number,number][]=registeredTreeItems.flatMap(item=>item.geo?.coordinates?[[item.geo.coordinates[0],item.geo.coordinates[1]] as [number,number]]:[]);
     let visualCount=0;
     const maxVisualTrees=420;
     const eligible=crops.filter(c=>c.crop_label||c.variety_label);
@@ -91,7 +96,8 @@ export default function FarmMapBuilder({farmId,farm,crops,fields}:{farmId:string
      const spacing=Number(crop.plant_spacing_m)||defaultSpacing(cropName),rowSpacing=Number(crop.row_spacing_m)||spacing;
      const farmAreaValue=Number(farm.total_area)||.1,totalAreaHa=!farm.area_unit||farm.area_unit==="hectare"||farm.area_unit==="ha"?farmAreaValue:farmAreaValue/10000;const areaHa=Number((crop as any).planted_area)>0?Number((crop as any).planted_area):Math.max(.01,totalAreaHa||.1)/Math.max(1,eligible.length);
      const estimated=Math.max(1,Math.floor(areaHa*10000/(spacing*rowSpacing)));
-     const requested=Math.max(1,Math.min(1500,Number(crop.tree_count)>0?Number(crop.tree_count):estimated));
+     const registeredForCrop=registeredTrees.filter((tree:any)=>{const meta=tree.metadata||{},names=[meta.crop_label,meta.variety_label,meta.species_name,meta.species,meta.crop_name].filter(Boolean).map((value:any)=>String(value).toLocaleLowerCase());return names.some((name:string)=>name.includes(String(crop.crop_label||"").toLocaleLowerCase())||name.includes(String(crop.variety_label||"").toLocaleLowerCase()));}).length;
+     const requested=Math.max(0,Math.min(1500,(Number(crop.tree_count)>0?Number(crop.tree_count):estimated)-registeredForCrop));if(!requested)continue;
      const points=generateTreeGrid(fields,requested,spacing,rowSpacing,occupied,[]);
      if(!points.length){const position={x:50+(index%3-1)*12,y:48+Math.floor(index/3)*8};generated.push({id:"maquette-"+farmId+"-"+index+"-preview",kind:crop.crop_role==="forage"||crop.crop_role==="cover_crop"?"crop":"tree",label,x:position.x,y:position.y,size:62,rotation:0,source:measuredLayout?"questionnaire_data":"sarina_concept_design",placement_status:"proposed"});visualCount++;continue;}
      const remaining=maxVisualTrees-visualCount,step=points.length>remaining?points.length/remaining:1;
@@ -177,25 +183,28 @@ export default function FarmMapBuilder({farmId,farm,crops,fields}:{farmId:string
  </div>;
 }
 export function FarmMapLayoutPreview({farmId,fields}:{farmId:string;fields:FieldLike[]}){
- const [items,setItems]=useState<Item[]>([]),[features,setFeatures]=useState<Feature[]>([]);
+ const [items,setItems]=useState<Item[]>([]),[features,setFeatures]=useState<Feature[]>([]),[selectedTree,setSelectedTree]=useState<Item|null>(null);
  useEffect(()=>{
   let active=true;
   async function load(){
-   const [layoutResult,assetResult,featureResult]=await Promise.all([
+   const [layoutResult,assetResult,featureResult,treeResult]=await Promise.all([
     db.from("farm_map_layouts").select("layout").eq("farm_id",farmId).maybeSingle(),
     db.from("farm_assets").select("id,asset_type,asset_name,location,location_source,is_location_confirmed,metadata,status").eq("farm_id",farmId).eq("status","active").limit(2000),
-    db.from("farm_map_features").select("id,feature_type,geometry,geometry_source,is_geometry_confirmed,width_m,length_m,attributes,status").eq("farm_id",farmId).eq("status","active").limit(1000)
+    db.from("farm_map_features").select("id,feature_type,geometry,geometry_source,is_geometry_confirmed,width_m,length_m,attributes,status").eq("farm_id",farmId).eq("status","active").limit(1000),
+    db.from("farm_trees").select("id,field_id,crop_cycle_id,tree_code,location,location_source,position_accuracy_m,is_location_confirmed,lifecycle_status,age_years,planting_date,metadata,notes").eq("farm_id",farmId).limit(2000)
    ]);
    if(!active||layoutResult.error)return;
    const layout=layoutResult.data?.layout||{};
    const savedItems=(Array.isArray(layout.items)?layout.items:[]).map((item:any)=>{const coordinates=item.geo?.type==="Point"?item.geo.coordinates:layoutToGeo(item,fields);return {...item,geo:coordinates?{type:"Point",coordinates}:undefined};});
    const savedFeatures=(Array.isArray(layout.features)?layout.features:[]).map((feature:any)=>{const coordinates=feature.geo?.type?null:Array.isArray(feature.points)?feature.points.map((point:any)=>layoutToGeo(point,fields)).filter(Boolean):[];return {...feature,geo:feature.geo||(coordinates.length>1?{type:"LineString",coordinates}:undefined)};});
+   const knownTreeIds=new Set(savedItems.filter((item:any)=>item.source_record_table==="farm_trees").map((item:any)=>item.source_record_id));
+   const treeItems:Item[]=(treeResult.data||[]).flatMap((tree:any)=>{if(knownTreeIds.has(tree.id))return [];const coordinates=geometryPoint(tree.location),position=coordinates?geoToLayout(coordinates,fields):null;if(!coordinates||!position)return [];const metadata=tree.metadata||{},label=String(metadata.variety_label||metadata.crop_label||metadata.species_name||metadata.species||metadata.crop_name||"درخت ثبت‌شده")+(tree.tree_code?" · "+tree.tree_code:"");return [{id:"farm-tree-"+tree.id,kind:"tree",label,x:position.x,y:position.y,size:Math.max(58,Math.min(96,62+(Number(tree.age_years)||0)*.35)),rotation:0,geo:{type:"Point",coordinates},source:tree.location_source||"farm_trees",placement_status:tree.is_location_confirmed?"confirmed":"proposed",source_record_table:"farm_trees",source_record_id:tree.id,treeCode:tree.tree_code||undefined,treeLifecycleStatus:tree.lifecycle_status,treeAgeYears:tree.age_years} as Item];});
    const knownAssetIds=new Set(savedItems.filter((item:any)=>item.source_record_table==="farm_assets").map((item:any)=>item.source_record_id));
    const assetItems=(assetResult.data||[]).flatMap((row:any)=>{if(knownAssetIds.has(row.id))return [];const coordinates=geometryPoint(row.location),position=coordinates?geoToLayout(coordinates,fields):null;if(!coordinates||!position)return [];return [{id:"farm-asset-"+row.id,kind:mapAssetKind(row),label:String(row.asset_name||"دارایی مزرعه"),x:position.x,y:position.y,size:76,rotation:0,geo:{type:"Point",coordinates},source:row.location_source||"farmer_pin",placement_status:row.is_location_confirmed?"confirmed":"proposed",source_record_table:"farm_assets",source_record_id:row.id}];});
    const knownFeatureIds=new Set([...savedFeatures.filter((feature:any)=>feature.source_record_table==="farm_map_features").map((feature:any)=>feature.source_record_id),...savedItems.filter((item:any)=>item.source_record_table==="farm_map_features").map((item:any)=>item.source_record_id)]);
    const featureItems:Item[]=[],featureLines:Feature[]=[];
    for(const row of featureResult.data||[]){if(knownFeatureIds.has(row.id))continue;const geometry=readGeometry(row.geometry),paths=geometryPaths(geometry),label=String(row.attributes?.name||row.attributes?.label||"عارضه نقشه");if(paths.length){featureLines.push({id:"farm-feature-"+row.id,kind:mapFeatureKind(row.feature_type),label,geo:geometry,source:row.geometry_source||"farmer_drawn",placement_status:row.is_geometry_confirmed?"confirmed":"proposed",source_record_table:"farm_map_features",source_record_id:row.id});continue;}const center=geometryCenter(geometry),position=center?geoToLayout(center,fields):null;if(!center||!position)continue;const kind=row.feature_type==="pond"||row.feature_type==="reservoir"?"pond":row.feature_type==="greenhouse"?"greenhouse":row.feature_type==="building"?"house":row.feature_type==="crop_plot"?"crop":null;if(!kind)continue;const width=Number(row.width_m)||5,length=Number(row.length_m)||5;featureItems.push({id:"farm-feature-"+row.id,kind,label,x:position.x,y:position.y,size:sizeForMeters(Math.max(width,length),fields),rotation:0,geo:{type:"Point",coordinates:center},source:row.geometry_source||"farmer_drawn",placement_status:row.is_geometry_confirmed?"confirmed":"proposed",source_record_table:"farm_map_features",source_record_id:row.id,width_m:width,length_m:length});}
-   if(active){setItems([...savedItems,...assetItems,...featureItems]);setFeatures([...savedFeatures,...featureLines]);}
+   if(active){setItems([...savedItems,...treeItems,...assetItems,...featureItems]);setFeatures([...savedFeatures,...featureLines]);}
   }
   void load();
   return()=>{active=false;};
