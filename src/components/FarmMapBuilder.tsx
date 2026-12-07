@@ -184,7 +184,7 @@ export default function FarmMapBuilder({farmId,farm,crops,fields}:{farmId:string
      });
      visualCount+=selectedPoints.length;
     }
-    await persistStage(generated,generatedFeatures,"complete");
+    await persistStage(generated,generatedFeatures,"vegetation");
     await yieldToUi();
     // The buildings stage already contains concept buildings when no registered building exists.
     // If regional GIS later finds a real building, keep it and remove the proposed placeholders.
