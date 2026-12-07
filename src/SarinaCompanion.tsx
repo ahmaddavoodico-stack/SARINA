@@ -83,7 +83,8 @@ export default function SarinaCompanion({isAdmin=false,role="farmer",userId,unre
  },[userId]);
 
  useEffect(()=>{const handler=(event:Event)=>{const isOpen=Boolean((event as CustomEvent<{open?:boolean}>).detail?.open);setMapEditorOpen(isOpen);if(isOpen)setOpen(false);};window.addEventListener("sarina-map-editor-visibility",handler);return()=>window.removeEventListener("sarina-map-editor-visibility",handler);},[]);
- useEffect(()=>{const handler=()=>{setConversationMode("sarina");setDraft("می‌خواهم اطلاعات بهره‌وری مزرعه‌ام را تکمیل کنم. لطفاً با توجه به اطلاعات موجود، فقط یک سؤال در هر نوبت بپرس و بعد از تأیید من بگو چه چیزی ثبت شد.");setOpen(true);};window.addEventListener("sarina:open-productivity",handler);return()=>window.removeEventListener("sarina:open-productivity",handler);},[]);
+ useEffect(()=>{const handler=(event:Event)=>{const farmId=(event as CustomEvent<{farmId?:string}>).detail?.farmId||"";setWorkflowContext("productivity");setWorkflowFarmId(farmId);setConversationMode("sarina");setDraft("می‌خواهم اطلاعات بهره‌وری مزرعه‌ام را تکمیل کنم. با توجه به داده‌های موجود، فقط یک سؤال در هر نوبت بپرس و اطلاعات تکراری را دوباره نپرس.");setOpen(true);};window.addEventListener("sarina:open-productivity",handler);return()=>window.removeEventListener("sarina:open-productivity",handler);},[]);
+ useEffect(()=>{const handler=(event:Event)=>{const farmId=(event as CustomEvent<{farmId?:string}>).detail?.farmId||"";setWorkflowContext("store");setWorkflowFarmId(farmId);setConversationMode("sarina");setDraft("می‌خواهم پرونده عرضه محصول را برای فروشگاه من با کمک تو تکمیل کنم. اطلاعات مزرعه و کشت موجود را دوباره نپرس؛ فقط موارد ضروری و ناموجود را یک سؤال در هر نوبت بپرس.");setOpen(true);};window.addEventListener("sarina:open-store",handler);return()=>window.removeEventListener("sarina:open-store",handler);},[]);
  const welcomeSeenMetadataKey=role==="expert"?"sarina_expert_mission_welcome_v1":"sarina_welcome_seen_v2";
  const welcomeSeenKey=(role==="expert"?"sarina-expert-mission-welcome-v1:":"sarina-welcome-seen-v2:")+(userId||"anonymous");
  const[welcomePending,setWelcomePending]=useState(()=>{try{return localStorage.getItem(welcomeSeenKey)!=="done";}catch{return true;}});
@@ -97,6 +98,8 @@ export default function SarinaCompanion({isAdmin=false,role="farmer",userId,unre
  },[welcomeSeenKey,userId]);
  const[drawerOpen,setDrawerOpen]=useState(true);
  const[conversationMode,setConversationMode]=useState<"sarina"|"specialist"|"inbox"|"expert">("sarina");
+ const[workflowContext,setWorkflowContext]=useState<"productivity"|"store"|null>(null),[workflowFarmId,setWorkflowFarmId]=useState("");
+ useEffect(()=>{if(!open||conversationMode!=="sarina"){setWorkflowContext(null);setWorkflowFarmId("");}},[open,conversationMode]);
  const[expertChatProfile,setExpertChatProfile]=useState<{id:string;verification_status:string}|null>(null);
  useEffect(()=>{if(role!=="expert"||!userId||!supabase){setExpertChatProfile(null);return;}let active=true;void supabase.from("expert_profiles").select("id,verification_status").eq("user_id",userId).maybeSingle().then(({data,error})=>{if(active&&!error)setExpertChatProfile(data as {id:string;verification_status:string}|null);});return()=>{active=false;};},[role,userId]);
  useEffect(()=>{if(role!=="farmer"||!userId||!supabase){setFarmRegion(undefined);return;}let active=true;void supabase.from("farms").select("farm_province").eq("owner_user_id",userId).eq("status","active").order("created_at",{ascending:false}).limit(2).then(({data,error})=>{if(!active)return;const province=!error&&data?.length===1?data[0]?.farm_province:null;setFarmRegion(resolveVoiceRegion(province));});return()=>{active=false;};},[role,userId]);
@@ -242,12 +245,16 @@ export default function SarinaCompanion({isAdmin=false,role="farmer",userId,unre
    const{data,error}=await supabase.functions.invoke("sarina-central-intelligence",{body:{
     mode:"conversation",
     conversation_id:conversationId,
+    ...(workflowContext?{workflow_context:workflowContext}:{}),
+    ...(workflowFarmId?{workflow_farm_id:workflowFarmId}:{}),
     messages:nextMessages.map(message=>({role:message.role==="farmer"?"user":"assistant",content:message.internalText||message.text})).filter(message=>message.content.trim()).slice(-8),
     ...(imageDataUrl?{image_data_url:imageDataUrl}:{})
    }});
    if(error||!data?.ok||typeof data.answer!=="string")throw new Error(typeof data?.code==="string"?data.code:"SARINA_CHAT_REQUEST_FAILED");
    if(typeof data.conversation_id==="string")setConversationId(data.conversation_id);
    if(role==="farmer"&&data.farm_registration&&typeof data.farm_registration==="object")setFarmRegistration(data.farm_registration);
+   if(data.workflow_commit?.ok&&data.workflow_context==="productivity")window.dispatchEvent(new CustomEvent("sarina:productivity-updated",{detail:{farmId:workflowFarmId}}));
+   if(data.workflow_commit?.ok&&data.workflow_context==="store")window.dispatchEvent(new CustomEvent("sarina:store-updated",{detail:{farmId:workflowFarmId}}));
    const latestUserMessage=[...nextMessages].reverse().find(message=>message.role==="farmer");
    if(latestUserMessage&&typeof data.user_message_id==="string"){
     try{await moveChatAudio(latestUserMessage.id,data.user_message_id);}catch{/* Voice playback cache is optional; text remains persisted. */}

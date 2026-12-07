@@ -87,6 +87,11 @@ export default function FarmerProduceMarketWorkspace({userId}:{userId:string}){
   finally{setLoading(false);}
  },[userId]);
  useEffect(()=>{void load();},[load]);
+ useEffect(()=>{
+  const handler=()=>{void load();};
+  window.addEventListener("sarina:store-updated",handler);
+  return()=>window.removeEventListener("sarina:store-updated",handler);
+ },[load]);
  useEffect(()=>{setManusConsent(false);setManusPrompt("");},[selectedOfferId]);
  const activeOffer=offers.find(o=>o.id===selectedOfferId)||offers[0]||null;const activeCatalogTask=catalogTasks.find(t=>t.produce_offer_id===activeOffer?.id)||null;
  const cycleById=useMemo(()=>Object.fromEntries(cycles.map(c=>[c.id,c])) as Record<string,Cycle>,[cycles]);
@@ -370,7 +375,7 @@ export default function FarmerProduceMarketWorkspace({userId}:{userId:string}){
  }
 
  return <section className="farmer-produce-market" dir="rtl">
-  <header className="farmer-produce-head"><div><span className="eyebrow">SARINA · Farmer to Market</span><h2><Leaf size={22}/> بازار محصولات من</h2><p>پرونده محصول از اطلاعات مزرعه ساخته می‌شود؛ پیش‌فروش قبل از برداشت هم ممکن است، بدون اینکه برآورد با موجودی قطعی اشتباه شود.</p></div><button type="button" onClick={()=>void load()} disabled={loading}><RefreshCw size={15}/> تازه‌سازی</button></header>
+  <header className="farmer-produce-head"><div><span className="eyebrow">SARINA · Farmer to Market</span><h2><Leaf size={22}/> بازار محصولات من</h2><p>پرونده محصول از اطلاعات مزرعه ساخته می‌شود؛ پیش‌فروش قبل از برداشت هم ممکن است، بدون اینکه برآورد با موجودی قطعی اشتباه شود.</p></div><button type="button" onClick={()=>window.dispatchEvent(new CustomEvent("sarina:open-store",{detail:{farmId:eligibleCycles[0]?.farm_id||""}}))} disabled={loading||!farms.length||!eligibleCycles.length}><MessageCircle size={15}/> تکمیل با سارینا</button><button type="button" onClick={()=>void load()} disabled={loading}><RefreshCw size={15}/> تازه‌سازی</button></header>
   <div className="farmer-produce-guard"><ShieldCheck size={18}/><span>اطلاعات تخمینی با برچسب برآورد نمایش داده می‌شود. انتشار کاتالوگ نیازمند تأیید کشاورز و تأیید فروشندگی است؛ تماس بیرونی فقط پس از رضایت صریح و تأیید متن انجام می‌شود.</span></div>
   {error&&<div className="marketplace-error" role="alert">{error}</div>}{notice&&<div className="marketplace-buyer-notice">{notice}</div>}
   {loading?<div className="marketplace-empty">در حال آماده‌سازی پرونده‌های محصول...</div>:<>
