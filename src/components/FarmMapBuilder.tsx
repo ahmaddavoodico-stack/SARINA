@@ -47,7 +47,7 @@ export default function FarmMapBuilder({farmId,farm,crops,fields}:{farmId:string
     const [layoutResult,assetsResult,regionalFeaturesResult,treesResult]=await Promise.all([
      db.from("farm_map_layouts").select("layout").eq("farm_id",farmId).maybeSingle(),
      db.from("farm_assets").select("id,asset_type,asset_name,location,location_source,is_location_confirmed,metadata,status").eq("farm_id",farmId).eq("status","active").limit(500),
-     db.from("farm_map_features").select("id,feature_type,geometry,geometry_source,is_geometry_confirmed,width_m,length_m,attributes,status,action_status,related_tree_id,related_observation_id").eq("farm_id",farmId).eq("status","active").limit(1000),
+     db.from("farm_map_features").select("id,feature_type,geometry,geometry_source,is_geometry_confirmed,width_m,length_m,attributes,status,action_status,related_tree_id,related_observation_id").eq("farm_id",farmId).eq("status","active").limit(300),
      db.from("farm_trees").select("id,field_id,crop_cycle_id,tree_code,location,location_source,position_accuracy_m,is_location_confirmed,lifecycle_status,age_years,planting_date,metadata,notes").eq("farm_id",farmId).limit(2000)
     ]);
     if(layoutResult.error)throw layoutResult.error;
@@ -66,22 +66,7 @@ export default function FarmMapBuilder({farmId,farm,crops,fields}:{farmId:string
     const regionalRetryWindow=regionalGisMeta?.status==="provider_unavailable"?5*60*1000:["no_features_found","checked_no_new_features"].includes(regionalGisMeta?.status)?24*60*60*1000:30*24*60*60*1000;
     const gisDatasetNeedsUpgrade=Number(regionalGisMeta?.version||0)<3;
      const shouldRefreshRegionalGis=(regionalFeatures.length===0||gisDatasetNeedsUpgrade)&&(!lastRegionalCheck||Date.now()-lastRegionalCheck>regionalRetryWindow||(gisDatasetNeedsUpgrade&&!regionalGisMeta?.version));
-    if(shouldRefreshRegionalGis){
-     try{
-      const {data:gisData,error:gisError}=await db.functions.invoke("farm-regional-gis",{body:{farm_id:farmId}});
-      regionalGisMeta={checkedAt:new Date().toISOString(),version:gisError?1:Number(gisData?.dataset_version)||1,status:gisError?"provider_unavailable":String(gisData?.status||"checked"),code:gisError?"FUNCTION_INVOKE_FAILED":String(gisData?.code||""),insertedFeatures:Number(gisData?.inserted_features)||0,buildings:Number(gisData?.buildings)||0,roads:Number(gisData?.roads)||0,waterways:Number(gisData?.waterways)||0,providers:gisData?.providers||null};
-      if(!gisError&&gisData?.ok===true){
-       const refreshed=await db.from("farm_map_features").select("id,feature_type,geometry,geometry_source,is_geometry_confirmed,attributes,status").eq("farm_id",farmId).in("geometry_source",regionalSourceNames).eq("status","active").limit(1000);
-       if(!refreshed.error){regionalFeatures=refreshed.data||[];farmMapFeatures=[...farmMapFeatures.filter((feature:any)=>!regionalSourceNames.includes(feature.geometry_source)),...regionalFeatures];}
-      }
-     }catch(regionalGisError){console.warn("Regional GIS refresh deferred",regionalGisError);regionalGisMeta={checkedAt:new Date().toISOString(),version:1,status:"provider_unavailable",code:"CLIENT_INVOKE_FAILED",insertedFeatures:0,buildings:0,roads:0,waterways:0};}
-     // Persist the attempt even when the map fingerprint is unchanged; otherwise
-     // a failed request can be repeated on every map load or a stale cooldown retained.
-     if(active&&runId===generationRunRef.current&&layoutResult.data){
-      const {error:metaSaveError}=await db.from("farm_map_layouts").update({layout:{...saved,regionalGis:regionalGisMeta},updated_at:new Date().toISOString()}).eq("farm_id",farmId);
-      if(metaSaveError)console.warn("Regional GIS retry metadata could not be saved",metaSaveError);
-     }
-    }
+    // Regional GIS is deferred until the core and crop stages are safely persisted.
     setRegionalFeatureCount(regionalFeatures.length);
     const profile=farm.registration_profile?.conversation_registration||{};const sourceSnapshot={boundary:fields.map(field=>field.boundary),registeredAssets:registeredAssets.map((asset:any)=>({id:asset.id,asset_type:asset.asset_type,asset_name:asset.asset_name,location:asset.location,location_source:asset.location_source,is_location_confirmed:asset.is_location_confirmed,metadata:asset.metadata})),registeredTrees:registeredTrees.map((tree:any)=>({id:tree.id,tree_code:tree.tree_code,location:tree.location,location_source:tree.location_source,is_location_confirmed:tree.is_location_confirmed,lifecycle_status:tree.lifecycle_status,age_years:tree.age_years,planting_date:tree.planting_date,metadata:tree.metadata})),regionalFeatures:regionalFeatures.map((feature:any)=>({id:feature.id,feature_type:feature.feature_type,osm_id:feature.attributes?.osm_id,is_geometry_confirmed:feature.is_geometry_confirmed,width_m:feature.width_m,length_m:feature.length_m,building_type:feature.attributes?.building_type})),farmMapFeatures:farmMapFeatures.map((feature:any)=>({id:feature.id,feature_type:feature.feature_type,geometry:feature.geometry,geometry_source:feature.geometry_source,status:feature.status,action_status:feature.action_status,related_tree_id:feature.related_tree_id,related_observation_id:feature.related_observation_id})),crops:crops.map(c=>({crop_id:c.crop_id,crop_label:c.crop_label,variety_label:c.variety_label,crop_role:c.crop_role,tree_age_years:c.tree_age_years,tree_count:c.tree_count,plant_spacing_m:c.plant_spacing_m,row_spacing_m:c.row_spacing_m,planted_area:(c as any).planted_area})),waterStructures:farm.water_structures?.length?farm.water_structures:(profile.water_structures||profile.farm?.water_structures||[]),irrigationSystems:farm.irrigation_systems||[],irrigationMethod:farm.irrigation_method||profile.farm?.irrigation_method||null,irrigationEquipment:farm.irrigation_equipment||profile.farm?.irrigation_equipment||[]};
     const sourceFingerprint=snapshotFingerprint(sourceSnapshot);
@@ -152,6 +137,23 @@ export default function FarmMapBuilder({farmId,farm,crops,fields}:{farmId:string
     }
     await persistStage(generated,[],"vegetation");
     await yieldToUi();
+    if(shouldRefreshRegionalGis){
+     try{
+      const gisResult:any=await Promise.race([
+       db.functions.invoke("farm-regional-gis",{body:{farm_id:farmId}}),
+       new Promise(resolve=>setTimeout(()=>resolve({data:null,error:new Error("GIS refresh timed out; maquette generation continues")}),12000))
+      ]);
+      const gisData=gisResult?.data, gisError=gisResult?.error;
+      regionalGisMeta={checkedAt:new Date().toISOString(),version:gisError?3:Number(gisData?.dataset_version)||3,status:gisError?"provider_unavailable":String(gisData?.status||"checked"),code:gisError?"CLIENT_TIMEOUT_OR_FUNCTION_ERROR":String(gisData?.code||""),insertedFeatures:Number(gisData?.inserted_features)||0,buildings:Number(gisData?.buildings)||0,roads:Number(gisData?.roads)||0,waterways:Number(gisData?.waterways)||0,providers:gisData?.providers||null};
+      if(!gisError&&gisData?.ok===true){
+       const refreshed=await db.from("farm_map_features").select("id,feature_type,geometry,geometry_source,is_geometry_confirmed,width_m,length_m,attributes,status,action_status,related_tree_id,related_observation_id").eq("farm_id",farmId).in("geometry_source",regionalSourceNames).eq("status","active").limit(250);
+       if(!refreshed.error){regionalFeatures=refreshed.data||[];farmMapFeatures=[...farmMapFeatures.filter((feature:any)=>!regionalSourceNames.includes(feature.geometry_source)),...regionalFeatures];}
+      }
+     }catch(regionalGisError){
+      console.warn("Regional GIS refresh deferred; maquette stages continue",regionalGisError);
+      regionalGisMeta={checkedAt:new Date().toISOString(),version:3,status:"provider_unavailable",code:"CLIENT_TIMEOUT_OR_FUNCTION_ERROR",insertedFeatures:0,buildings:0,roads:0,waterways:0};
+     }
+    }
     const generatedFeatures:Feature[]=[];
     for(const row of regionalFeatures.slice(0,100)){
      const geometry=readGeometry(row.geometry),label=String(row.attributes?.name||(row.feature_type==="farm_route"?"راه ثبت‌شده در GIS":row.feature_type==="building"?"ساختمان شناسایی‌شده در GIS":row.feature_type==="drain"?"آبراهه زهکش ثبت‌شده":"آبراهه ثبت‌شده در GIS"));
@@ -186,7 +188,7 @@ export default function FarmMapBuilder({farmId,farm,crops,fields}:{farmId:string
     }
     // Real buildings and infrastructure remain sourced only from registered assets or imported GIS.
     if(!active||runId!==generationRunRef.current)return;
-    const payload=await persistStage(generated,generatedFeatures,"complete");
+    await persistStage(generated,generatedFeatures,"complete");
     const {data:verifiedRow,error:verifyError}=await db.from("farm_map_layouts").select("farm_id,layout,updated_at").eq("farm_id",farmId).single();
     if(verifyError)throw new Error("ذخیره مرحله نهایی انجام شد اما بازخوانی برای تأیید ناموفق بود: "+verifyError.message);
     if(!verifiedRow?.layout||verifiedRow.layout.sourceFingerprint!==sourceFingerprint||verifiedRow.layout.designMode!=="hybrid-farm-maquette-v5-staged"||verifiedRow.layout.generationComplete!==true||!Array.isArray(verifiedRow.layout.items)||verifiedRow.layout.items.length!==generated.length)throw new Error("نسخه نهایی ذخیره‌شده پس از بازخوانی با ماکت ساخته‌شده مطابقت ندارد.");
