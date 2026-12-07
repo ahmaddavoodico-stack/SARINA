@@ -129,7 +129,23 @@ function itemPlacements(fields:FieldLike[],items:FarmItem[],features:FarmFeature
  for(const f of fields){try{const g=typeof f.boundary==="string"?JSON.parse(f.boundary):f.boundary;const polys=g?.type==="MultiPolygon"?g.coordinates:g?.type==="Polygon"?[g.coordinates]:[];for(const p of polys){for(const xy of (p?.[0]||[])){coords.push([Number(xy[0]),Number(xy[1])]);}}}catch{}}
  if(!coords.length)return [];
  const xs=coords.map(p=>p[0]),ys=coords.map(p=>p[1]),minX=Math.min(...xs),maxX=Math.max(...xs),minZ=Math.min(...ys),maxZ=Math.max(...ys),rangeX=Math.max(maxX-minX,1e-8),rangeZ=Math.max(maxZ-minZ,1e-8),cosLat=Math.max(.1,Math.cos(((minZ+maxZ)/2)*Math.PI/180)),scale=FARM_MAP_SCALE/Math.max(rangeX*cosLat,rangeZ,1e-8);
- const padLimit=FARM_MAP_SCALE/2-.035;const keepOnRaisedPlatform=(value:number)=>Math.max(-padLimit,Math.min(padLimit,value));const placed=items.map(item=>{let mapped:AssetPlacement;if(item.geo?.type==="Point"&&item.geo.coordinates?.length===2){const [lon,lat]=item.geo.coordinates;mapped={kind:item.kind,x:(lon-(minX+maxX)/2)*cosLat*scale,z:(lat-(minZ+maxZ)/2)*scale,size:item.size*FARM_MAP_SCALE/840,rotation:item.rotation*Math.PI/180};}else{const sx=(item.x*10-500)/420,sy=(item.y*6-300)/180,nx=(sx+sy+1)/2,nz=(sy+1-sx)/2;mapped={kind:item.kind,x:(nx-.5)*rangeX*cosLat*scale,z:(nz-.5)*rangeZ*scale,size:item.size*FARM_MAP_SCALE/840,rotation:item.rotation*Math.PI/180};}return {...mapped,x:keepOnRaisedPlatform(mapped.x),z:keepOnRaisedPlatform(mapped.z)};});
+ const parcelRings=parseRings(fields);
+ const insideRing=(p:P2,ring:P2[])=>{let inside=false;for(let i=0,j=ring.length-1;i<ring.length;j=i++){const a=ring[i],b=ring[j];if(((a.z>p.z)!==(b.z>p.z))&&(p.x<(b.x-a.x)*(p.z-a.z)/(b.z-a.z)+a.x))inside=!inside;}return inside;};
+ const closestOnRing=(p:P2,ring:P2[])=>{let best={x:ring[0].x,z:ring[0].z},distance=Infinity;for(let i=0;i<ring.length;i++){const a=ring[i],b=ring[(i+1)%ring.length],dx=b.x-a.x,dz=b.z-a.z,t=Math.max(0,Math.min(1,((p.x-a.x)*dx+(p.z-a.z)*dz)/(dx*dx+dz*dz||1))),q={x:a.x+t*dx,z:a.z+t*dz},d=(p.x-q.x)**2+(p.z-q.z)**2;if(d<distance){distance=d;best=q;}}return best;};
+ const keepInsideParcel=(p:P2):P2=>{
+  if(!parcelRings.length)return p;
+  if(parcelRings.some(r=>insideRing(p,r)))return p;
+  let best:{point:P2;ring:P2[];distance:number}|null=null;
+  for(const ring of parcelRings){const q=closestOnRing(p,ring),d=(p.x-q.x)**2+(p.z-q.z)**2;if(!best||d<best.distance)best={point:q,ring,distance:d};}
+  if(!best)return p;
+  const ring=best.ring,center=ring.reduce((a,v)=>({x:a.x+v.x/ring.length,z:a.z+v.z/ring.length}),{x:0,z:0});
+  if(!insideRing(center,ring))return best.point;
+  let low=0,high=1;
+  for(let i=0;i<18;i++){const t=(low+high)/2,q={x:best.point.x+(center.x-best.point.x)*t,z:best.point.z+(center.z-best.point.z)*t};if(insideRing(q,ring))high=t;else low=t;}
+  const t=Math.min(1,high+.025);
+  return {x:best.point.x+(center.x-best.point.x)*t,z:best.point.z+(center.z-best.point.z)*t};
+ };
+ const placed=items.map(item=>{let mapped:AssetPlacement;if(item.geo?.type==="Point"&&item.geo.coordinates?.length===2){const [lon,lat]=item.geo.coordinates;mapped={kind:item.kind,x:(lon-(minX+maxX)/2)*cosLat*scale,z:(lat-(minZ+maxZ)/2)*scale,size:item.size*FARM_MAP_SCALE/840,rotation:item.rotation*Math.PI/180};}else{const sx=(item.x*10-500)/420,sy=(item.y*6-300)/180,nx=(sx+sy+1)/2,nz=(sy+1-sx)/2;mapped={kind:item.kind,x:(nx-.5)*rangeX*cosLat*scale,z:(nz-.5)*rangeZ*scale,size:item.size*FARM_MAP_SCALE/840,rotation:item.rotation*Math.PI/180};}const safe=keepInsideParcel({x:mapped.x,z:mapped.z});return {...mapped,x:safe.x,z:safe.z};});
  const ponds=features.filter(f=>f.kind==="pond"&&f.x!==undefined&&f.y!==undefined).map(f=>{const px=((f.x||0)+(f.w||5)/2),py=((f.y||0)+(f.h||5)/2),sx=(px*10-500)/420,sy=(py*6-300)/180,nx=(sx+sy+1)/2,nz=(sy+1-sx)/2;return {kind:"pond",x:(nx-.5)*rangeX*cosLat*scale,z:(nz-.5)*rangeZ*scale,size:Math.max(f.w||5,f.h||5)*10*FARM_MAP_SCALE/840,rotation:0};});
  return [...placed,...ponds].filter(p=>Number.isFinite(p.x)&&Number.isFinite(p.z));
 }
