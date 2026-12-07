@@ -261,7 +261,11 @@ function makeMesh(rings:P2[][],assets:AssetPlacement[],lines:{kind:string;points
  const uv=(p:P2):[number,number]=>[(p.x-minRX)/Math.max(maxRX-minRX,1e-8),(p.z-minRZ)/Math.max(maxRZ-minRZ,1e-8)];
  // The raised plinth is deliberately larger than the farmer-drawn boundary.
  // This gives mapped assets a continuous surface while keeping the true field outline visible.
- const padMargin=.18,padW=(maxRX-minRX)+padMargin*2,padD=(maxRZ-minRZ)+padMargin*2;
+ const padMargin=.18,padBaseW=(maxRX-minRX)+padMargin*2,padBaseD=(maxRZ-minRZ)+padMargin*2;
+ // Widen only the raised plinth's shorter visual axis. Keep its center, field rings,
+ // item coordinates, geographic measurements, and pointer-to-layout transform unchanged.
+ const padRatio=Math.min(padBaseW,padBaseD)/Math.max(padBaseW,padBaseD,1e-8),padTargetRatio=.84,padMaxStretch=1.65,padStretch=Math.min(padMaxStretch,padTargetRatio/Math.max(padRatio,1e-8));
+ const padW=padBaseW<padBaseD?padBaseW*padStretch:padBaseW,padD=padBaseD<padBaseW?padBaseD*padStretch:padBaseD;
  addBox(tri,(minRX+maxRX)/2,(minRZ+maxRZ)/2,padW,padD,.12,.30,[.49,.37,.235]);
  rings.forEach((ring)=>{
   const ids=triangulate(ring);
