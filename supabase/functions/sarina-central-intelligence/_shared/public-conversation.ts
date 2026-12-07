@@ -147,11 +147,17 @@ async function commitStoreOfferProposal(input: {
   if (categoryError || !category) return { ok: false, code: "STORE_CATEGORY_INVALID" };
 
   const { data: sellerRows, error: sellerLookupError } = await serviceClient.from("marketplace_sellers")
-    .select("id,verification_status").eq("owner_user_id", profileId).eq("seller_type", "farmer").limit(1);
+    .select("id,verification_status,is_produce_market_profile").eq("owner_user_id", profileId).eq("seller_type", "farmer").limit(1);
   if (sellerLookupError) return { ok: false, code: "STORE_SELLER_LOOKUP_FAILED" };
   let seller = (sellerRows ?? [])[0] ?? null;
   let sellerProfileCreated = false;
   if (seller?.verification_status === "suspended") return { ok: false, code: "STORE_SELLER_SUSPENDED" };
+  if (seller?.verification_status === "rejected") return { ok: false, code: "STORE_SELLER_REJECTED" };
+  if (seller && !seller.is_produce_market_profile) {
+    const { error: sellerProfileUpdateError } = await serviceClient.from("marketplace_sellers")
+      .update({ is_produce_market_profile: true, updated_at: new Date().toISOString() }).eq("id", seller.id);
+    if (sellerProfileUpdateError) return { ok: false, code: "STORE_SELLER_PROFILE_UPDATE_FAILED" };
+  }
   if (!seller) {
     const displayName = String(farm.farm_name || profileName || "کشاورز سارینا").trim().slice(0, 180);
     const { data: createdSeller, error: sellerCreateError } = await serviceClient.from("marketplace_sellers")
@@ -631,8 +637,10 @@ export async function handlePublicConversation(input: {
         serviceClient, profileId: profile.id, profileName: profile.full_name ?? null,
         farmId: verifiedWorkflowFarmId, draftId: String(previousStoreWorkflowDraft.draft_id), proposal,
       });
+      const sellerStatusLabel = commit.seller_verification_status === "verified" ? "تأییدشده"
+        : commit.seller_verification_status === "rejected" ? "ردشده" : "در انتظار بررسی";
       const confirmationAnswer = commit.ok
-        ? `پیش‌نویس محصول و محموله با موفقیت در «فروشگاه من» ساخته شد. این پرونده خصوصی و در وضعیت پیش‌نویس است؛ هنوز منتشر نشده، قیمت و موجودی قطعی ندارد و هیچ تماسی با خریدار انجام نمی‌شود. ${commit.seller_profile_created ? "پرونده فروشندگی نیز با نام مزرعه ایجاد و برای بررسی ارسال شد. " : ""}وضعیت فروشندگی: ${commit.seller_verification_status === "verified" ? "تأییدشده" : "در انتظار بررسی"}. 🌱`
+        ? `پیش‌نویس محصول و محموله با موفقیت در «فروشگاه من» ساخته شد. این پرونده خصوصی و در وضعیت پیش‌نویس است؛ هنوز منتشر نشده، قیمت و موجودی قطعی ندارد و هیچ تماسی با خریدار انجام نمی‌شود. ${commit.seller_profile_created ? "پرونده فروشندگی نیز با نام مزرعه ایجاد و برای بررسی ارسال شد. " : ""}وضعیت فروشندگی: ${sellerStatusLabel}. 🌱`
         : `ساخت پیش‌نویس فروشگاه کامل نشد (کد ${commit.code}). اطلاعات شما محفوظ است و می‌توانیم پس از رفع مشکل دوباره تلاش کنیم.`;
       const { data: confirmationMessage, error: confirmationSaveError } = await serviceClient.from("ai_messages")
         .insert({
