@@ -61,7 +61,7 @@ export default function FarmMapBuilder({farmId,farm,crops,fields}:{farmId:string
        const refreshed=await db.from("farm_map_features").select("id,feature_type,geometry,geometry_source,is_geometry_confirmed,attributes,status").eq("farm_id",farmId).eq("geometry_source","openstreetmap").eq("status","active").limit(500);
        if(!refreshed.error){regionalFeatures=refreshed.data||[];farmMapFeatures=[...farmMapFeatures.filter((feature:any)=>feature.geometry_source!=="openstreetmap"),...regionalFeatures];}
       }
-     }catch(regionalGisError){console.warn("Regional GIS refresh deferred",regionalGisError);regionalGisMeta={checkedAt:new Date().toISOString(),status:"provider_unavailable",code:"CLIENT_INVOKE_FAILED",insertedFeatures:0};}
+     }catch(regionalGisError){console.warn("Regional GIS refresh deferred",regionalGisError);regionalGisMeta={checkedAt:new Date().toISOString(),version:1,status:"provider_unavailable",code:"CLIENT_INVOKE_FAILED",insertedFeatures:0,buildings:0,roads:0,waterways:0};}
      // Persist the attempt even when the map fingerprint is unchanged; otherwise
      // a failed request can be repeated on every map load or a stale cooldown retained.
      if(active&&layoutResult.data){
