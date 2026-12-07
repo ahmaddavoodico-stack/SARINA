@@ -2881,3 +2881,73 @@ button.green-credit-ribbon:active{background:#eaf4e7}
  .specialist-productivity-section{padding:9px}
  .specialist-weekly-section{padding:11px}
 }
+
+
+/* Unified farmer-to-market catalog and shareable product cards */
+.marketplace-source-filters{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 16px}
+.marketplace-source-filters button{border:1px solid #dfe9dc;border-radius:999px;background:#fff;color:#55715c;padding:9px 15px;font:inherit;font-size:10px;font-weight:750;cursor:pointer}
+.marketplace-source-filters button.active{background:#eaf4e7;border-color:#8eb48a;color:#245c3b}
+.marketplace-farmer-hero{position:relative;overflow:hidden;margin:16px 0 20px;padding:15px;border:1px solid #dfe9d9;border-radius:19px;background:linear-gradient(125deg,#f8fbf3,#edf5e9 55%,#fdfcf7)}
+.marketplace-farmer-hero-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+.marketplace-farmer-hero-head>div{display:grid;gap:4px}
+.marketplace-farmer-hero-head span{font-size:9px;color:#8a9b82}
+.marketplace-farmer-hero-head strong{font-size:15px;color:#28573b}
+.marketplace-farmer-hero-head small{font-size:9px;color:#87968a}
+.marketplace-farmer-hero-slide{display:grid;grid-template-columns:minmax(190px,34%) 1fr;gap:18px;align-items:center;min-height:180px}
+.marketplace-farmer-hero-image{height:180px;overflow:hidden;border-radius:14px;background:#e4eddf;display:grid;place-items:center;color:#82a27c}
+.marketplace-farmer-hero-image img{width:100%;height:100%;object-fit:cover}
+.marketplace-farmer-hero-copy h3{font-size:18px;color:#294f38;margin:0 0 8px}
+.marketplace-farmer-hero-copy p{font-size:11px;color:#6e7f70;line-height:1.9;margin:0 0 10px}
+.marketplace-farmer-hero-facts{display:flex;flex-wrap:wrap;gap:7px;margin:8px 0 12px}
+.marketplace-farmer-hero-facts span{padding:5px 8px;border-radius:8px;background:#fff;color:#647766;font-size:9px}
+.marketplace-farmer-hero-actions,.marketplace-farmer-card-actions{display:flex;flex-wrap:wrap;gap:8px}
+.marketplace-farmer-hero-actions button,.marketplace-farmer-card-actions button{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:1px solid #d8e6d3;border-radius:9px;background:#2f7048;color:#fff;padding:8px 12px;font:inherit;font-size:10px;font-weight:700;cursor:pointer}
+.marketplace-farmer-hero-actions button.share,.marketplace-farmer-card-actions button.secondary{background:#fff;color:#37664a}
+.marketplace-farmer-hero-nav{display:flex;align-items:center;justify-content:center;gap:12px;margin-top:12px}
+.marketplace-farmer-hero-nav>button{display:grid;place-items:center;width:30px;height:30px;border:1px solid #dce8d8;border-radius:50%;background:#fff;color:#52785a;cursor:pointer}
+.marketplace-farmer-hero-nav>div{display:flex;align-items:center;gap:6px}
+.marketplace-farmer-hero-nav>div button{width:7px;height:7px;padding:0;border:0;border-radius:99px;background:#c5d6bf;cursor:pointer}
+.marketplace-farmer-hero-nav>div button.active{width:19px;background:#4d8656}
+.marketplace-farmer-album{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:15px}
+.marketplace-farmer-card{overflow:hidden;min-width:0;border:1px solid #e1eade;border-radius:16px;background:#fff;box-shadow:0 5px 16px rgba(37,76,43,.05)}
+.marketplace-farmer-card-image{height:180px;background:#eef4eb;display:grid;place-items:center;color:#87a583;overflow:hidden}
+.marketplace-farmer-card-image img{width:100%;height:100%;object-fit:cover}
+.marketplace-farmer-card-image>div{display:grid;justify-items:center;gap:8px;font-size:10px}
+.marketplace-farmer-card-body{padding:13px}
+.marketplace-farmer-tag{display:inline-flex;border-radius:20px;padding:4px 8px;background:#edf5e9;color:#47734b;font-size:9px;font-weight:750}
+.marketplace-farmer-card-body h3{font-size:14px;color:#294f38;margin:9px 0 5px}
+.marketplace-farmer-card-body>p{min-height:36px;margin:0 0 9px;color:#78877d;font-size:10px;line-height:1.8}
+.marketplace-farmer-card-facts{display:grid;gap:6px;padding:9px 0;border-top:1px solid #edf1eb;border-bottom:1px solid #edf1eb}
+.marketplace-farmer-card-facts span{font-size:9px;color:#748477}
+.marketplace-farmer-card-facts b{color:#3f6246}
+.marketplace-farmer-origin{display:block;min-height:24px;margin:9px 0;color:#849186;font-size:9px;line-height:1.7}
+.marketplace-farmer-card-actions{margin-top:10px}
+.marketplace-farmer-card-actions button{flex:1}
+.marketplace-share-inline{display:inline-flex;align-items:center;gap:6px;margin:8px 0;border:1px solid #dce8d9;border-radius:9px;background:#f8fbf6;color:#416c4a;padding:7px 10px;font:inherit;font-size:9px;font-weight:700;cursor:pointer}
+.market-share-modal-backdrop{position:fixed;inset:0;z-index:1000;display:grid;place-items:center;overflow:auto;padding:18px;background:rgba(17,35,25,.62)}
+.market-share-card{width:min(920px,100%);margin:0 auto;padding:20px;border:1px solid #e3ebdf;border-radius:18px;background:#fff;box-shadow:0 22px 70px rgba(0,0,0,.22);color:#34513c}
+.market-share-close{display:block;margin:0 0 12px auto;border:0;background:transparent;color:#55745a;font:inherit;font-size:11px;cursor:pointer}
+.market-share-brand{display:flex;align-items:center;justify-content:space-between;padding-bottom:12px;border-bottom:1px solid #edf1eb}
+.market-share-brand span{display:inline-flex;align-items:center;gap:7px;color:#2c6b43;font-size:14px;font-weight:850}
+.market-share-brand small{color:#829184;font-size:10px}
+.market-share-layout{display:grid;grid-template-columns:minmax(240px,42%) 1fr;gap:22px;padding-top:16px}
+.market-share-gallery{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-content:start;gap:8px}
+.market-share-gallery img{width:100%;height:155px;object-fit:cover;border-radius:10px;background:#edf4e9}
+.market-share-gallery img:first-child:nth-last-child(1){grid-column:span 2;height:270px}
+.market-share-placeholder{grid-column:span 2;min-height:230px;display:grid;place-content:center;justify-items:center;gap:8px;border-radius:12px;background:#edf4e9;color:#809b7b;font-size:10px}
+.market-share-info h1{margin:8px 0;color:#294f38;font-size:23px}
+.market-share-info>p{color:#78877d;font-size:11px;line-height:1.9}
+.market-share-category{color:#76916f;font-size:10px}
+.market-share-seller{display:flex;align-items:center;gap:7px;margin:10px 0;color:#4f7956;font-size:11px;font-weight:750}
+.market-share-facts{display:grid;gap:8px;margin:12px 0;padding:12px;border-radius:12px;background:#f7faf5}
+.market-share-facts span{display:flex;align-items:flex-start;gap:6px;color:#738174;font-size:10px;line-height:1.8}
+.market-share-facts b{color:#3c6144}
+.market-share-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.market-share-actions button{display:inline-flex;align-items:center;justify-content:center;gap:7px;border:1px solid #2e7148;border-radius:10px;background:#2e7148;color:#fff;padding:10px 15px;font:inherit;font-size:11px;font-weight:750;cursor:pointer}
+.market-share-actions button.secondary{border-color:#dbe7d7;background:#fff;color:#3e704b}
+.market-share-notice{display:block;margin-top:9px;color:#4f8154;font-size:10px}
+.market-share-disclaimer{display:block;margin-top:14px;color:#929e94;font-size:9px;line-height:1.8}
+.market-share-state{min-height:230px;display:grid;place-content:center;justify-items:center;gap:12px;color:#66816a;text-align:center;font-size:12px}
+.market-share-state button{border:1px solid #dce8d8;border-radius:9px;background:#f7faf5;padding:9px 13px;color:#426c49;font:inherit;cursor:pointer}
+@media(max-width:800px){.marketplace-farmer-album{grid-template-columns:repeat(2,minmax(0,1fr))}.marketplace-farmer-hero-slide{grid-template-columns:minmax(130px,38%) 1fr;gap:12px}.marketplace-farmer-hero-image{height:155px}.market-share-layout{grid-template-columns:minmax(180px,40%) 1fr;gap:14px}}
+@media(max-width:560px){.marketplace-source-filters{gap:6px}.marketplace-source-filters button{padding:8px 10px;font-size:9px}.marketplace-farmer-hero{padding:11px}.marketplace-farmer-hero-slide{grid-template-columns:1fr;gap:10px}.marketplace-farmer-hero-image{height:170px}.marketplace-farmer-hero-copy h3{font-size:15px}.marketplace-farmer-album{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.marketplace-farmer-card-image{height:118px}.marketplace-farmer-card-body{padding:9px}.marketplace-farmer-card-body h3{font-size:11px}.marketplace-farmer-card-body>p{font-size:9px;min-height:44px}.marketplace-farmer-card-facts span{font-size:8px}.marketplace-farmer-card-actions{flex-direction:column}.market-share-modal-backdrop{padding:8px;align-items:start}.market-share-card{padding:13px;border-radius:13px}.market-share-layout{grid-template-columns:1fr}.market-share-gallery{grid-template-columns:repeat(3,minmax(0,1fr))}.market-share-gallery img{height:105px}.market-share-gallery img:first-child:nth-last-child(1){grid-column:span 3;height:190px}.market-share-placeholder{grid-column:span 3;min-height:160px}.market-share-info h1{font-size:19px}.market-share-actions{flex-direction:column}.market-share-actions button{width:100%}}
