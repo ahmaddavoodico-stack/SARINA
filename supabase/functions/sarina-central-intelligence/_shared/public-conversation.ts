@@ -124,14 +124,13 @@ export function isStoreOfferReady(proposal: StoreOfferProposal): boolean {
 async function commitStoreOfferProposal(input: {
   serviceClient: SupabaseClient;
   profileId: string;
-  profileName: string | null;
   farmId: string;
   draftId: string;
   proposal: StoreOfferProposal;
 }) {
-  const { serviceClient, profileId, profileName, farmId, draftId, proposal } = input;
+  const { serviceClient, profileId, farmId, draftId, proposal } = input;
   const { data: farm, error: farmError } = await serviceClient.from("farms")
-    .select("id,farm_name").eq("id", farmId).eq("owner_user_id", profileId).eq("status", "active").maybeSingle();
+    .select("id").eq("id", farmId).eq("owner_user_id", profileId).eq("status", "active").maybeSingle();
   if (farmError || !farm) return { ok: false, code: "FARM_ACCESS_DENIED" };
   if (!isStoreOfferReady(proposal) || !proposal.crop_cycle_id || !proposal.category_code ||
       !proposal.product_name || !proposal.unit_label || !proposal.minimum_order_qty || !proposal.availability_state) {
@@ -159,12 +158,11 @@ async function commitStoreOfferProposal(input: {
     if (sellerProfileUpdateError) return { ok: false, code: "STORE_SELLER_PROFILE_UPDATE_FAILED" };
   }
   if (!seller) {
-    const displayName = String(farm.farm_name || profileName || "کشاورز سارینا").trim().slice(0, 180);
     const { data: createdSeller, error: sellerCreateError } = await serviceClient.from("marketplace_sellers")
       .insert({
         seller_type: "farmer",
         owner_user_id: profileId,
-        display_name: displayName.length >= 2 ? displayName : "کشاورز سارینا",
+        display_name: "کشاورز سارینا",
         verification_status: "pending",
         is_produce_market_profile: true,
       }).select("id,verification_status,is_produce_market_profile").single();
@@ -638,13 +636,13 @@ export async function handlePublicConversation(input: {
         previousStoreWorkflowDraft.proposal, workflowCategoryCodes, workflowCropCycleIds,
       );
       const commit = await commitStoreOfferProposal({
-        serviceClient, profileId: profile.id, profileName: profile.full_name ?? null,
+        serviceClient, profileId: profile.id,
         farmId: verifiedWorkflowFarmId, draftId: String(previousStoreWorkflowDraft.draft_id), proposal,
       });
       const sellerStatusLabel = commit.seller_verification_status === "verified" ? "تأییدشده"
         : commit.seller_verification_status === "rejected" ? "ردشده" : "در انتظار بررسی";
       const confirmationAnswer = commit.ok
-        ? `پیش‌نویس محصول و محموله با موفقیت در «فروشگاه من» ساخته شد. این پرونده خصوصی و در وضعیت پیش‌نویس است؛ هنوز منتشر نشده، قیمت و موجودی قطعی ندارد و هیچ تماسی با خریدار انجام نمی‌شود. ${commit.seller_profile_created ? "پرونده فروشندگی نیز با نام مزرعه ایجاد و برای بررسی ارسال شد. " : ""}وضعیت فروشندگی: ${sellerStatusLabel}. 🌱`
+        ? `پیش‌نویس محصول و محموله با موفقیت در «فروشگاه من» ساخته شد. این پرونده خصوصی و در وضعیت پیش‌نویس است؛ هنوز منتشر نشده، قیمت و موجودی قطعی ندارد و هیچ تماسی با خریدار انجام نمی‌شود. ${commit.seller_profile_created ? "پرونده فروشندگی پایه با نام موقت «کشاورز سارینا» ایجاد و برای بررسی ارسال شد؛ نام مزرعه و تولیدکننده برای خریدار نمایش داده نشده است. " : ""}وضعیت فروشندگی: ${sellerStatusLabel}. 🌱`
         : `ساخت پیش‌نویس فروشگاه کامل نشد (کد ${commit.code}). اطلاعات شما محفوظ است و می‌توانیم پس از رفع مشکل دوباره تلاش کنیم.`;
       const { data: confirmationMessage, error: confirmationSaveError } = await serviceClient.from("ai_messages")
         .insert({
@@ -1015,7 +1013,7 @@ Use nulls and empty arrays when no new facts are stated. Omit unknown scalar key
         finalAnswer = finalAnswer + (sellerBlocked
           ? `\n\nپرونده فروشندگی شما در وضعیت «${workflowSellerVerificationStatus}» است؛ تا زمان رفع این وضعیت، امکان ساخت پیش‌نویس عرضه وجود ندارد.`
           : readyForConfirmation
-            ? `\n\nپیش‌نویس اطلاعات محصول آماده است. لطفاً نام محصول، دسته‌بندی، چرخه کشت، واحد، حداقل سفارش و وضعیت آمادگی را بررسی کنید؛ اگر همه درست است بنویسید: «تأیید و ثبت کن». این کار فقط پیش‌نویس خصوصی می‌سازد و آن را منتشر نمی‌کند.${workflowSellerProfileExists ? "" : " با تأیید شما، پرونده فروشندگی نیز با نام مزرعه ایجاد می‌شود و تا بررسی مدیر منتشر نخواهد شد."}`
+            ? `\n\nپیش‌نویس اطلاعات محصول آماده است. لطفاً نام محصول، دسته‌بندی، چرخه کشت، واحد، حداقل سفارش و وضعیت آمادگی را بررسی کنید؛ اگر همه درست است بنویسید: «تأیید و ثبت کن». این کار فقط پیش‌نویس خصوصی می‌سازد و آن را منتشر نمی‌کند.${workflowSellerProfileExists ? "" : " با تأیید شما، یک پرونده فروشندگی پایه با نام موقت «کشاورز سارینا» ایجاد می‌شود؛ نام مزرعه و تولیدکننده برای خریدار نمایش داده نخواهد شد."}`
             : "\n\nاطلاعاتی که تا اینجا گفته‌اید در پیش‌نویس گفت‌وگو نگهداری شد؛ بعد از تکمیل موارد ضروری، خلاصه را برای تأیید نهایی نشان می‌دهم.");
       }
     }
