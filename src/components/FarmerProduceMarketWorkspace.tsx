@@ -87,6 +87,11 @@ export default function FarmerProduceMarketWorkspace({userId}:{userId:string}){
   finally{setLoading(false);}
  },[userId]);
  useEffect(()=>{void load();},[load]);
+ useEffect(()=>{
+  const handler=()=>{void load();};
+  window.addEventListener("sarina:store-updated",handler);
+  return()=>window.removeEventListener("sarina:store-updated",handler);
+ },[load]);
  useEffect(()=>{setManusConsent(false);setManusPrompt("");},[selectedOfferId]);
  const activeOffer=offers.find(o=>o.id===selectedOfferId)||offers[0]||null;const activeCatalogTask=catalogTasks.find(t=>t.produce_offer_id===activeOffer?.id)||null;
  const cycleById=useMemo(()=>Object.fromEntries(cycles.map(c=>[c.id,c])) as Record<string,Cycle>,[cycles]);
