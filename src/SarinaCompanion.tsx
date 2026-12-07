@@ -253,6 +253,8 @@ export default function SarinaCompanion({isAdmin=false,role="farmer",userId,unre
    if(error||!data?.ok||typeof data.answer!=="string")throw new Error(typeof data?.code==="string"?data.code:"SARINA_CHAT_REQUEST_FAILED");
    if(typeof data.conversation_id==="string")setConversationId(data.conversation_id);
    if(role==="farmer"&&data.farm_registration&&typeof data.farm_registration==="object")setFarmRegistration(data.farm_registration);
+   if(data.workflow_commit?.ok&&data.workflow_context==="productivity")window.dispatchEvent(new CustomEvent("sarina:productivity-updated",{detail:{farmId:workflowFarmId}}));
+   if(data.workflow_commit?.ok&&data.workflow_context==="store")window.dispatchEvent(new CustomEvent("sarina:store-updated",{detail:{farmId:workflowFarmId}}));
    const latestUserMessage=[...nextMessages].reverse().find(message=>message.role==="farmer");
    if(latestUserMessage&&typeof data.user_message_id==="string"){
     try{await moveChatAudio(latestUserMessage.id,data.user_message_id);}catch{/* Voice playback cache is optional; text remains persisted. */}
