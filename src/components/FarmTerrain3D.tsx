@@ -9,7 +9,9 @@ type P2={x:number;z:number};
 type P3=[number,number,number];
 const FARM_MAP_SCALE=3.7;
 // Presentation-only widening prevents long, narrow parcels from collapsing into a thin strip.
-function farmDisplayAspect(width:number,depth:number){const ratio=Math.min(width,depth)/Math.max(width,depth,1e-8),stretch=Math.min(2.6,.58/Math.max(ratio,1e-8));return width<depth?{x:stretch,z:1}:{x:1,z:stretch};}
+// Adaptive presentation-only aspect correction: expand whichever parcel dimension is shorter, regardless of orientation.
+// Geographic measurements stay untouched; all geometry and pointer inversion share this transform.
+function farmDisplayAspect(width:number,depth:number){const ratio=Math.min(width,depth)/Math.max(width,depth,1e-8),targetRatio=.72,maximumStretch=1.35,stretch=Math.min(maximumStretch,targetRatio/Math.max(ratio,1e-8));return width<depth?{x:stretch,z:1}:{x:1,z:stretch};}
 type ApproximateFarmLocation={latitude:number;longitude:number;label?:string;source?:string;precision?:string;confidence?:string};
 
 function parseRings(fields:FieldLike[]):P2[][] {
