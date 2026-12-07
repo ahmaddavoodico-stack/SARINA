@@ -453,6 +453,8 @@ export async function handlePublicConversation(input: {
   let workflowMetricUnits = new Map<string, string>();
   let workflowCropCycleIds = new Set<string>();
   let workflowCategoryCodes = new Set<string>();
+  let workflowSellerProfileExists = false;
+  let workflowSellerVerificationStatus: string | null = null;
   if (workflowContext) {
     if (!roleCodes.includes("farmer")) return json(403, { ok: false, code: "FARMER_WORKFLOW_ONLY" });
     let farmQuery = serviceClient.from("farms")
@@ -498,20 +500,25 @@ export async function handlePublicConversation(input: {
         ],
       }).slice(0, 9000);
     } else {
-      const [cyclesResult, categoriesResult] = await Promise.all([
+      const [cyclesResult, categoriesResult, sellerResult] = await Promise.all([
         serviceClient.from("crop_cycles")
           .select("id,crop_label,variety_label,planted_area,tree_age_years,yield_quantity,yield_unit,yield_period,status,expected_harvest_date")
           .eq("farm_id", verifiedWorkflowFarmId).order("created_at", { ascending: false }).limit(20),
         serviceClient.from("marketplace_categories")
           .select("code,name_fa,name_en").eq("market_section", "farmer_products").eq("is_active", true).order("sort_order"),
+        serviceClient.from("marketplace_sellers")
+          .select("id,verification_status").eq("owner_user_id", profile.id).eq("seller_type", "farmer").limit(1),
       ]);
-      if (cyclesResult.error || categoriesResult.error) return json(503, { ok: false, code: "STORE_FARM_CONTEXT_UNAVAILABLE" });
+      if (cyclesResult.error || categoriesResult.error || sellerResult.error) return json(503, { ok: false, code: "STORE_FARM_CONTEXT_UNAVAILABLE" });
       workflowCropCycleIds = new Set((cyclesResult.data ?? []).map((row: any) => row.id));
       workflowCategoryCodes = new Set((categoriesResult.data ?? []).map((row: any) => row.code));
+      workflowSellerProfileExists = Boolean(sellerResult.data?.length);
+      workflowSellerVerificationStatus = sellerResult.data?.[0]?.verification_status ?? null;
       workflowFarmContext = JSON.stringify({
         farm: workflowFarm,
         crop_cycles: cyclesResult.data ?? [],
         allowed_market_categories: categoriesResult.data ?? [],
+        seller_profile: { exists: workflowSellerProfileExists, verification_status: workflowSellerVerificationStatus },
         store_rules: [
           "Use only crop_cycle_id values and category codes listed in this context.",
           "Never treat historical yield as live stock.",
@@ -993,7 +1000,7 @@ Use nulls and empty arrays when no new facts are stated. Omit unknown scalar key
           provenance: "farmer_reported_via_sarina_conversation",
         }];
         finalAnswer = finalAnswer + (readyForConfirmation
-          ? "\n\nپیش‌نویس اطلاعات محصول آماده است. لطفاً نام محصول، دسته‌بندی، چرخه کشت، واحد، حداقل سفارش و وضعیت آمادگی را بررسی کنید؛ اگر همه درست است بنویسید: «تأیید و ثبت کن». این کار فقط پیش‌نویس خصوصی می‌سازد و آن را منتشر نمی‌کند."
+          ? `\n\nپیش‌نویس اطلاعات محصول آماده است. لطفاً نام محصول، دسته‌بندی، چرخه کشت، واحد، حداقل سفارش و وضعیت آمادگی را بررسی کنید؛ اگر همه درست است بنویسید: «تأیید و ثبت کن». این کار فقط پیش‌نویس خصوصی می‌سازد و آن را منتشر نمی‌کند.${workflowSellerProfileExists ? "" : " با تأیید شما، پرونده فروشندگی نیز با نام مزرعه ایجاد می‌شود و تا بررسی مدیر منتشر نخواهد شد."}`
           : "\n\nاطلاعاتی که تا اینجا گفته‌اید در پیش‌نویس گفت‌وگو نگهداری شد؛ بعد از تکمیل موارد ضروری، خلاصه را برای تأیید نهایی نشان می‌دهم.");
       }
     }
