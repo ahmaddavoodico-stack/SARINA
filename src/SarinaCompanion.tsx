@@ -24,7 +24,7 @@ async function prepareChatImage(file:File):Promise<string>{
  if(blob.size>1_250_000)throw new Error("حجم تصویر هنوز زیاد است؛ لطفاً عکس کوچک‌تری انتخاب کن.");
  return await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>typeof reader.result==="string"?resolve(reader.result):reject(new Error("خواندن تصویر ناموفق بود."));reader.onerror=()=>reject(new Error("خواندن تصویر ناموفق بود."));reader.readAsDataURL(blob);});
 }
-type FarmRegistrationState={status:string;draft:Record<string,any>;extracted_fields?:string[];missing_fields?:string[];confidence?:number|null;updated_at?:string}|null;
+type FarmRegistrationState={status:string;farm_id?:string|null;draft:Record<string,any>;extracted_fields?:string[];missing_fields?:string[];confidence?:number|null;updated_at?:string}|null;
 type NavTarget="learning"|"experts"|"expert-chat"|"companies"|"marketplace"|"institutions"|"farms"|"expert-guide";
 type InboxChannel="all"|"sellers"|"buyers"|"institutions";
 type SarinaRole="admin"|"expert"|"farmer"|"organization"|"livestock_keeper";
@@ -117,9 +117,14 @@ export default function SarinaCompanion({isAdmin=false,role="farmer",userId,unre
   if(section!=="productivity"&&section!=="store")return;
   let active=true;
   void (async()=>{
-   const{data,error}=await supabase.from("farms").select("id").eq("owner_user_id",userId||"").eq("status","active").order("created_at",{ascending:false}).limit(1).maybeSingle();
-   if(!active||error||!data?.id)return;
-   setWorkflowFarmId(data.id);
+   let farmId=farmRegistration?.farm_id||null;
+   if(!farmId){
+    const{data,error}=await supabase.from("farms").select("id").eq("owner_user_id",userId||"").eq("status","active").order("created_at",{ascending:false}).limit(2);
+    if(!active||error||!data||data.length!==1)return;
+    farmId=data[0].id;
+   }
+   if(!active||!farmId)return;
+   setWorkflowFarmId(farmId);
    setWorkflowContext(section);
   })();
   return()=>{active=false;};
