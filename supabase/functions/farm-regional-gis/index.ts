@@ -159,6 +159,8 @@ Deno.serve(async (req: Request) => {
         farm_id: farmId,
         feature_type: featureType,
         geometry,
+        width_m: building ? Math.round(widthM * 10) / 10 : null,
+        length_m: building ? Math.round(lengthM * 10) / 10 : null,
         geometry_source: "openstreetmap",
         is_geometry_confirmed: false,
         status: "active",
