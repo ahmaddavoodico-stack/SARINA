@@ -611,6 +611,15 @@ export async function handlePublicConversation(input: {
         serviceClient, profileId: profile.id, farmId: verifiedWorkflowFarmId,
         conversationId, draftId: String(previousWorkflowDraft.draft_id), proposal,
       });
+      const nextRegistration = commit.ok ? await extractAndSaveFarmRegistration({
+        serviceClient, ownerUserId: profile.id, conversationId,
+        extraction: { conversation_flow: {
+          current_section: "store", current_step: "prepare_product_offer",
+          announced_next_step: "قدم بعدی ایجاد فروشگاه محصولات من و آماده‌سازی پیش‌نویس عرضه است.",
+          completed_steps: ["productivity"], pending_topic: null, last_resolved_topic: "productivity",
+          open_questions: [],
+        } },
+      }) : null;
       const confirmationAnswer = commit.ok
         ? `اطلاعات بهره‌وری با موفقیت در پرونده همین مزرعه ثبت شد. ${commit.saved_measurements} شاخص عملکرد و ${commit.saved_observations} مشاهده زمینه‌ای ذخیره شد. منبع همه موارد «گزارش کشاورز» ثبت شده و هنوز به‌عنوان اندازه‌گیری آزمایشگاهی یا تأییدشده علامت نخورده‌اند. 🌱`
         : `ثبت اطلاعات کامل نشد (کد ${commit.code}). مواردی که پیش‌تر با موفقیت ثبت شده‌اند با شناسه همین پیش‌نویس از ثبت تکراری محافظت می‌شوند؛ لطفاً کمی بعد دوباره تلاش کنیم.`;
@@ -628,6 +637,7 @@ export async function handlePublicConversation(input: {
       return json(commit.ok ? 200 : 503, {
         ok: commit.ok, conversation_id: conversationId, assistant_message_id: confirmationMessage.id,
         answer: confirmationAnswer, workflow_context: "productivity", workflow_commit: commit,
+        farm_registration: nextRegistration ? { status: "in_progress", draft: nextRegistration.draft, extracted_fields: nextRegistration.extractedFields, missing_fields: nextRegistration.missingFields, confidence: nextRegistration.confidence, next_question: nextRegistration.nextQuestion } : null,
       });
     }
     if (workflowContext === "store" && previousStoreWorkflowDraft?.state === "pending_confirmation" &&
@@ -639,6 +649,15 @@ export async function handlePublicConversation(input: {
         serviceClient, profileId: profile.id,
         farmId: verifiedWorkflowFarmId, draftId: String(previousStoreWorkflowDraft.draft_id), proposal,
       });
+      const nextRegistration = commit.ok ? await extractAndSaveFarmRegistration({
+        serviceClient, ownerUserId: profile.id, conversationId,
+        extraction: { conversation_flow: {
+          current_section: "review", current_step: "final_review",
+          announced_next_step: "قدم بعدی مرور نهایی پرونده مزرعه، شاخص‌های بهره‌وری و پیش‌نویس فروشگاه است.",
+          completed_steps: ["store"], pending_topic: null, last_resolved_topic: "store",
+          open_questions: [],
+        } },
+      }) : null;
       const sellerStatusLabel = commit.seller_verification_status === "verified" ? "تأییدشده"
         : commit.seller_verification_status === "rejected" ? "ردشده" : "در انتظار بررسی";
       const confirmationAnswer = commit.ok
@@ -658,6 +677,7 @@ export async function handlePublicConversation(input: {
       return json(commit.ok ? 200 : 503, {
         ok: commit.ok, conversation_id: conversationId, assistant_message_id: confirmationMessage.id,
         answer: confirmationAnswer, workflow_context: "store", workflow_commit: commit,
+        farm_registration: nextRegistration ? { status: "in_progress", draft: nextRegistration.draft, extracted_fields: nextRegistration.extractedFields, missing_fields: nextRegistration.missingFields, confidence: nextRegistration.confidence, next_question: nextRegistration.nextQuestion } : null,
       });
     }
   }
