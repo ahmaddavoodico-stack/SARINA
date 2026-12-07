@@ -20,7 +20,7 @@ function sizeForMeters(lengthM:number,fields:FieldLike[]){const b=farmGeoBounds(
 function snapshotFingerprint(value:unknown){const text=JSON.stringify(value);let hash=2166136261;for(let i=0;i<text.length;i++)hash=Math.imul(hash^text.charCodeAt(i),16777619);return(hash>>>0).toString(16);}
 function defaultSpacing(label:string){return /خرما|نخل|date|palm/i.test(label)?8:/موز|banana/i.test(label)?3.5:/مرکبات|citrus|پرتقال|لیمو/i.test(label)?5:6;}
 export default function FarmMapBuilder({farmId,farm,crops,fields}:{farmId:string;farm:FarmLike;crops:CropLike[];fields:FieldLike[]}){
- const [items,setItems]=useState<Item[]>([]),[features,setFeatures]=useState<Feature[]>([]),[loading,setLoading]=useState(true),[error,setError]=useState("");
+ const [items,setItems]=useState<Item[]>([]),[features,setFeatures]=useState<Feature[]>([]),[regionalFeatureCount,setRegionalFeatureCount]=useState(0),[loading,setLoading]=useState(true),[error,setError]=useState("");
  useEffect(()=>{
   let active=true;
   async function load(){
@@ -37,6 +37,7 @@ export default function FarmMapBuilder({farmId,farm,crops,fields}:{farmId:string
     if(regionalFeaturesResult.error)throw new Error("دریافت لایه GIS منطقه ناموفق بود: "+regionalFeaturesResult.error.message);
     const registeredAssets=assetsResult.data||[];
     const regionalFeatures=regionalFeaturesResult.data||[];
+    setRegionalFeatureCount(regionalFeatures.length);
     const hasConfirmedKind=(kind:string)=>registeredAssets.some((asset:any)=>mapAssetKind(asset)===kind);
     const profile=farm.registration_profile?.conversation_registration||{};const sourceSnapshot={boundary:fields.map(field=>field.boundary),registeredAssets:registeredAssets.map((asset:any)=>({id:asset.id,asset_type:asset.asset_type,asset_name:asset.asset_name,location:asset.location,location_source:asset.location_source,is_location_confirmed:asset.is_location_confirmed,metadata:asset.metadata})),regionalFeatures:regionalFeatures.map((feature:any)=>({id:feature.id,feature_type:feature.feature_type,geometry:feature.geometry,geometry_source:feature.geometry_source,is_geometry_confirmed:feature.is_geometry_confirmed})),crops:crops.map(c=>({crop_id:c.crop_id,crop_label:c.crop_label,variety_label:c.variety_label,crop_role:c.crop_role,tree_age_years:c.tree_age_years,tree_count:c.tree_count,plant_spacing_m:c.plant_spacing_m,row_spacing_m:c.row_spacing_m,planted_area:(c as any).planted_area})),waterStructures:farm.water_structures?.length?farm.water_structures:(profile.water_structures||profile.farm?.water_structures||[]),irrigationSystems:farm.irrigation_systems||[],irrigationMethod:farm.irrigation_method||profile.farm?.irrigation_method||null,irrigationEquipment:farm.irrigation_equipment||profile.farm?.irrigation_equipment||[]};
     const sourceFingerprint=snapshotFingerprint(sourceSnapshot);
@@ -147,7 +148,7 @@ export default function FarmMapBuilder({farmId,farm,crops,fields}:{farmId:string
   <div style={{position:"absolute",inset:0,pointerEvents:"auto"}}><FarmTerrain3D compact fields={fields} items={items} features={features} tools={[]}/></div>
   <FarmProductivityMapIndicator farmId={farmId}/>
   <div style={{position:"absolute",top:9,right:9,zIndex:12,padding:"5px 10px",borderRadius:999,background:"#10251dcc",color:"#fff",fontSize:10,fontWeight:700}}>ماکت ترکیبی · داده‌های پرونده + مسیرهای GIS منطقه + طراحی پیشنهادی SARINA</div>
-  {regionalFeatures.length>0&&<div style={{position:"absolute",top:36,right:9,zIndex:12,padding:"3px 8px",borderRadius:8,background:"#ffffffdf",color:"#365b46",fontSize:9,fontWeight:700}}>© OpenStreetMap contributors · مسیرهای منطقه‌ای پیشنهادی و نیازمند تأیید</div>}
+  {regionalFeatureCount>0&&<div style={{position:"absolute",top:36,right:9,zIndex:12,padding:"3px 8px",borderRadius:8,background:"#ffffffdf",color:"#365b46",fontSize:9,fontWeight:700}}>© OpenStreetMap contributors · مسیرهای منطقه‌ای پیشنهادی و نیازمند تأیید</div>}
   {loading&&<div role="status" style={{position:"absolute",bottom:8,right:8,zIndex:12,padding:"5px 9px",borderRadius:9,background:"#10251dcc",color:"#fff",fontSize:11}}>در حال طراحی ماکت مزرعه…</div>}
   {error&&<div role="status" style={{position:"absolute",bottom:8,right:8,zIndex:12,padding:"5px 9px",borderRadius:9,background:"#4a2525e8",color:"#fff",fontSize:11}}>{error}</div>}
  </div>;
