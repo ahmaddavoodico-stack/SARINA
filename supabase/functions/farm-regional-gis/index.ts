@@ -271,6 +271,42 @@ async function queryOvertureBuildings(bbox: number[], farmGeometry: any, farmId:
     return { records, status: records.length ? "available" : "no_features_in_radius", error: null };
   } catch (error) { return { records: [], status: "unavailable", error: error instanceof Error ? error.name : "OVERTURE_ERROR" }; }
 }
+
+async function queryOvertureTransportation(bbox: number[], farmId: string, actorId: string, existing: Set<string>) {
+  const apiKey = Deno.env.get("OVERTURE_MAPS_API_KEY");
+  if (!apiKey) return { records: [], status: "not_configured", error: null };
+  const [west,south,east,north] = bbox, lat = (south+north)/2, lng = (west+east)/2;
+  const radius = Math.max(250, Math.min(25000, Math.ceil(Math.hypot((east-west)*111320*Math.cos(lat*Math.PI/180),(north-south)*111320)/2 + 150)));
+  try {
+    const url = new URL("https://api.overturemapsapi.com/transportation");
+    url.search = new URLSearchParams({ lat: String(lat), lng: String(lng), radius: String(radius), limit: "1000", page: "0", format: "geojson" }).toString();
+    const response = await fetchWithTimeout(url.toString(), { headers: { "x-api-key": apiKey, Accept: "application/geo+json,application/json" } }, 25000);
+    if (!response.ok) return { records: [], status: "unavailable", error: "HTTP_" + response.status };
+    const payload = await response.json();
+    const features = Array.isArray(payload?.features) ? payload.features : [];
+    const records: Record<string, unknown>[] = [];
+    for (const feature of features) {
+      const geometry = feature?.geometry;
+      if (!geometry || !["LineString","MultiLineString"].includes(geometry.type)) continue;
+      const sourceId = "overture-road:" + String(feature.id ?? JSON.stringify(geometry.coordinates?.[0] ?? geometry.coordinates));
+      if (existing.has(sourceId)) continue;
+      existing.add(sourceId);
+      const properties = isRecord(feature.properties) ? feature.properties : {};
+      records.push({ farm_id: farmId, feature_type: "farm_route", geometry,
+        geometry_source: "overture_maps", is_geometry_confirmed: false, status: "active",
+        created_by_auth_user_id: actorId,
+        attributes: { source: "Overture Maps Transportation", source_feature_id: sourceId,
+          road_class: properties.class ?? null, road_subtype: properties.subtype ?? null,
+          name: properties.names?.primary ?? properties.name ?? null,
+          review_status: "needs_farmer_confirmation", license: "ODbL",
+          attribution: "© Overture Maps Foundation; source attributions apply",
+          source_url: "https://docs.overturemaps.org/guides/transportation/", retrieved_at: new Date().toISOString() } });
+      if (records.length >= MAX_FEATURES) break;
+    }
+    return { records, status: records.length ? "available" : "no_features_in_radius", error: null };
+  } catch (error) { return { records: [], status: "unavailable", error: error instanceof Error ? error.name : "OVERTURE_TRANSPORTATION_ERROR" }; }
+}
+
 function normalizeOsmElement(element: any, farmId: string, actorId: string, existing: Set<string>) {
   if (!isRecord(element) || element.type !== "way" || !Array.isArray(element.geometry)) return null;
   const tags = isRecord(element.tags) ? element.tags : {};
@@ -333,7 +369,7 @@ Deno.serve(async (req: Request) => {
   const existing = new Set((existingResult.data ?? []).map((row: any) =>
     isRecord(row.attributes) ? String(row.attributes.source_feature_id ?? "") : "").filter(Boolean));
 
-  const [osm, microsoft, overture] = await Promise.all([
+  const [osm, microsoft, overture, overtureRoads] = await Promise.all([
     queryOverpass(bbox),
     queryMicrosoftBuildings(bbox, farmGeometry, farmId, auth.user.id, existing),
     queryOvertureBuildings(bbox, farmGeometry, farmId, auth.user.id, existing),
@@ -344,7 +380,7 @@ Deno.serve(async (req: Request) => {
     if (record) records.push(record);
     if (records.length >= MAX_FEATURES) break;
   }
-  for (const record of [...microsoft.records, ...overture.records]) {
+  for (const record of [...microsoft.records, ...overture.records, ...overtureRoads.records]) {
     if (records.length >= MAX_FEATURES) break;
     records.push(record);
   }
@@ -360,7 +396,7 @@ Deno.serve(async (req: Request) => {
   const roads = records.filter((row) => row.feature_type === "farm_route").length;
   const waterways = records.filter((row) => row.feature_type === "canal" || row.feature_type === "drain").length;
   const buildings = records.filter((row) => row.feature_type === "building").length;
-  const successfulProviders = [osm.elements.length > 0 || !osm.error, microsoft.status === "available" || microsoft.status === "no_features_in_tiles" || microsoft.status === "no_iran_tile_for_bbox", overture.status === "available" || overture.status === "no_features_in_radius"].filter(Boolean).length;
+  const successfulProviders = [osm.elements.length > 0 || !osm.error, microsoft.status === "available" || microsoft.status === "no_features_in_tiles" || microsoft.status === "no_iran_tile_for_bbox", overture.status === "available" || overture.status === "no_features_in_radius" || overtureRoads.status === "available" || overtureRoads.status === "no_features_in_radius"].filter(Boolean).length;
   return reply(200, {
     ok: true, farm_id: farmId, status: inserted ? "available" : successfulProviders ? "checked_no_new_features" : "provider_unavailable",
     source: "multi_source_regional_gis", dataset_version: 3, inserted_features: inserted,
@@ -368,7 +404,7 @@ Deno.serve(async (req: Request) => {
     providers: {
       openstreetmap: { status: osm.error ? "unavailable" : osm.elements.length ? "available" : "no_features", error: osm.error, osm_base: osm.osm_base },
       microsoft_global_buildings: { status: microsoft.status, tiles: microsoft.tiles, candidates: microsoft.records.length, error: microsoft.error, license: "CDLA-Permissive-2.0" },
-      overture_maps: { status: overture.status, candidates: overture.records.length, error: overture.error, requires_api_key: !Deno.env.get("OVERTURE_MAPS_API_KEY"), license: "ODbL" },
+      overture_maps: { buildings: { status: overture.status, candidates: overture.records.length, error: overture.error }, transportation: { status: overtureRoads.status, candidates: overtureRoads.records.length, error: overtureRoads.error }, requires_api_key: !Deno.env.get("OVERTURE_MAPS_API_KEY"), license: "ODbL" },
     },
     coverage_bbox: bbox, existing_features: existingResult.data?.length ?? 0,
     unconfirmed: true, retrieved_at: new Date().toISOString(),
