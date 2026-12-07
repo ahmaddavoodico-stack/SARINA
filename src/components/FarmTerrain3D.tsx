@@ -77,7 +77,7 @@ function addPalmFrond(tri:(a:P3,b:P3,c:P3,color:[number,number,number])=>void,x:
  }
 }
 function addSphere(tri:(a:P3,b:P3,c:P3,color:[number,number,number])=>void,x:number,y:number,z:number,r:number,color:[number,number,number],segments=9){
- for(let lat=0;lat<segments;lat++){const t0=-Math.PI/2+lat*Math.PI/segments,t1=-Math.PI/2+(lat+1)*Math.PI/segments;for(let lon=0;lon<segments*2;lon++){const p0=lon*Math.PI/segments,p1=(lon+1)*Math.PI/segments,point=(t:number,p:number):P3=>[x+r*Math.cos(t)*Math.cos(p),y+r*Math.sin(t),z+r*Math.cos(t)*Math.sin(p)],a=point(t0,p0),b=point(t1,p0),c=point(t1,p1),d=point(t0,p1),shade=lat>segments*.55?1.08:lat<segments*.2?.78:1;const col:[number,number,number]=[Math.min(1,color[0]*shade),Math.min(1,color[1]*shade),Math.min(1,color[2]*shade)];tri(a,b,c,col);tri(a,c,d,col);}}
+ for(let lat=0;lat<segments;lat++){const t0=-Math.PI/2+lat*Math.PI/segments,t1=-Math.PI/2+(lat+1)*Math.PI/segments;for(let lon=0;lon<segments*2;lon++){const p0=lon*Math.PI/segments,p1=(lon+1)*Math.PI/segments,point=(t:number,p:number):P3=>[x+r*Math.cos(t)*Math.cos(p),y+r*Math.sin(t),z+r*Math.cos(t)*Math.sin(p)],a=point(t0,p0),b=point(t1,p0),c=point(t1,p1),d=point(t0,p1),shade=lat>segments*.55?1.08:lat<segments*.2 ? .78 : 1;const col:[number,number,number]=[Math.min(1,color[0]*shade),Math.min(1,color[1]*shade),Math.min(1,color[2]*shade)];tri(a,b,c,col);tri(a,c,d,col);}}
 }
 function addAsset(tri:(a:P3,b:P3,c:P3,color:[number,number,number])=>void,item:AssetPlacement){
  const {x,z,kind,rotation}=item,label=String(item.label||"").toLowerCase(),s=Math.max(.075,Math.min(.34,item.size)),y=.308;
@@ -101,7 +101,7 @@ function addAsset(tri:(a:P3,b:P3,c:P3,color:[number,number,number])=>void,item:A
    const crownY=y+height*.67,foliage:[number,number,number]=isCitrus?[.22,.43,.19]:isGrape?[.19,.39,.19]:[.24,.46,.22];
    if(isGrape)addBox(tri,x,z,s*.95,s*.38,y+height*.48,y+height*.55,[.40,.29,.17],rotation);
    const clusters=isGrape?5:3;
-   for(let j=0;j<clusters;j++){const a=rotation+j*Math.PI*2/clusters,cx=x+Math.cos(a)*s*.16,cz=z+Math.sin(a)*s*.16;addSphere(tri,cx,crownY+(j%2)*s*.045,cz,s*(isGrape?.22:.27),foliage,8);}
+   for(let j=0;j<clusters;j++){const a=rotation+j*Math.PI*2/clusters,cx=x+Math.cos(a)*s*.16,cz=z+Math.sin(a)*s*.16;addSphere(tri,cx,crownY+(j%2)*s*.045,cz,s*(isGrape ? .22 : .27),foliage,8);}
    if(isCitrus){const fruitColor:[number,number,number]=/لیمو|lemon/.test(label)?[.78,.69,.16]:[.91,.48,.08];for(let j=0;j<7;j++){const a=j*2.399,cx=x+Math.cos(a)*s*.22,cz=z+Math.sin(a)*s*.22,fy=crownY+Math.sin(j*1.7)*s*.15;addSphere(tri,cx,fy,cz,s*.045,fruitColor,5);}}
   }
  }else if(["house","warehouse","livestock","greenhouse"].includes(kind)){
@@ -155,7 +155,7 @@ function itemPlacements(fields:FieldLike[],items:FarmItem[],features:FarmFeature
   const t=Math.min(1,high+.002);
   return {x:best.point.x+(center.x-best.point.x)*t,z:best.point.z+(center.z-best.point.z)*t};
  };
- const placed=items.map(item=>{let mapped:AssetPlacement;if(item.geo?.type==="Point"&&item.geo.coordinates?.length===2){const [lon,lat]=item.geo.coordinates;mapped={kind:item.kind,label:item.label,x:(lon-(minX+maxX)/2)*cosLat*scale,z:(lat-(minZ+maxZ)/2)*scale,size:item.size*FARM_MAP_SCALE/840,rotation:item.rotation*Math.PI/180};}else{const sx=(item.x*10-500)/420,sy=(item.y*6-300)/180,nx=(sx+sy+1)/2,nz=(sy+1-sx)/2;mapped={kind:item.kind,x:(nx-.5)*rangeX*cosLat*scale,z:(nz-.5)*rangeZ*scale,size:item.size*FARM_MAP_SCALE/840,rotation:item.rotation*Math.PI/180};}const safe=keepInsideParcel({x:mapped.x,z:mapped.z},Math.max(.018,Math.min(.2,mapped.size*.54)));return {...mapped,x:safe.x,z:safe.z};});
+ const placed=items.map(item=>{let mapped:AssetPlacement;if(item.geo?.type==="Point"&&item.geo.coordinates?.length===2){const [lon,lat]=item.geo.coordinates;mapped={kind:item.kind,label:item.label,x:(lon-(minX+maxX)/2)*cosLat*scale,z:(lat-(minZ+maxZ)/2)*scale,size:item.size*FARM_MAP_SCALE/840,rotation:item.rotation*Math.PI/180};}else{const sx=(item.x*10-500)/420,sy=(item.y*6-300)/180,nx=(sx+sy+1)/2,nz=(sy+1-sx)/2;mapped={kind:item.kind,label:item.label,x:(nx-.5)*rangeX*cosLat*scale,z:(nz-.5)*rangeZ*scale,size:item.size*FARM_MAP_SCALE/840,rotation:item.rotation*Math.PI/180};}const safe=keepInsideParcel({x:mapped.x,z:mapped.z},Math.max(.018,Math.min(.2,mapped.size*.54)));return {...mapped,x:safe.x,z:safe.z};});
  const ponds=features.filter(f=>f.kind==="pond"&&f.x!==undefined&&f.y!==undefined).map(f=>{const px=((f.x||0)+(f.w||5)/2),py=((f.y||0)+(f.h||5)/2),sx=(px*10-500)/420,sy=(py*6-300)/180,nx=(sx+sy+1)/2,nz=(sy+1-sx)/2;return {kind:"pond",x:(nx-.5)*rangeX*cosLat*scale,z:(nz-.5)*rangeZ*scale,size:Math.max(f.w||5,f.h||5)*10*FARM_MAP_SCALE/840,rotation:0};});
  return [...placed,...ponds].filter(p=>Number.isFinite(p.x)&&Number.isFinite(p.z));
 }
