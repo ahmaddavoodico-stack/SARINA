@@ -21,6 +21,9 @@ function isUuid(value: unknown): value is string {
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (req.method !== "POST") return reply(405, { ok: false, code: "METHOD_NOT_ALLOWED" });
+  if (Deno.env.get("SCI_DURABLE_TASKS_ENABLED") !== "true") {
+    return reply(503, { ok: false, code: "DURABLE_TASKS_DISABLED" });
+  }
 
   const authorization = req.headers.get("Authorization");
   if (!authorization?.startsWith("Bearer ")) return reply(401, { ok: false, code: "AUTH_REQUIRED" });

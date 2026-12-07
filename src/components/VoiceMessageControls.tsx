@@ -1,5 +1,5 @@
 import {useEffect,useRef,useState} from "react";
-import {LoaderCircle,Mic,Square,Volume2} from "lucide-react";
+import {LoaderCircle,Mic,Square} from "lucide-react";
 import {supabase} from "../lib/supabase";
 import "./voice-message-controls.css";
 
@@ -8,10 +8,30 @@ type Props={
   onTranscription:(text:string)=>void;
   onVoiceMessage:(payload:VoicePayload)=>void|Promise<void>;
   textToSpeak?:string;
+  speechRequestId?:string|number;
+  speechLanguage?:"fa"|"ar";
+  region?:string;
   disabled?:boolean;
+  autoGenerateAudio?:boolean;
+  onVoiceReplyAudio:(payload:VoicePayload)=>void|Promise<void>;
+  onAudioGenerationComplete:(success:boolean)=>void;
 };
 
-const apiBase=(import.meta.env.VITE_SARINA_VOICE_API_URL||"").replace(/\/$/,"");
+const apiBase=(import.meta.env.VITE_SARINA_VOICE_API_URL||"/api/voice").replace(/\/$/,"");
+const VOICE_REQUEST_TIMEOUT_MS=55_000;
+
+async function fetchVoice(input:RequestInfo|URL,init:RequestInit):Promise<Response>{
+  const controller=new AbortController();
+  const timeout=setTimeout(()=>controller.abort(),VOICE_REQUEST_TIMEOUT_MS);
+  try{
+    return await fetch(input,{...init,signal:controller.signal});
+  }catch(error){
+    if(controller.signal.aborted)throw new Error("پاسخ سرویس صوتی بیش از حد طول کشید؛ لطفاً دوباره تلاش کنید.");
+    throw error;
+  }finally{
+    clearTimeout(timeout);
+  }
+}
 
 async function accessToken():Promise<string>{
   if(!supabase)throw new Error("نشست کاربری در دسترس نیست.");
@@ -20,26 +40,26 @@ async function accessToken():Promise<string>{
   return data.session.access_token;
 }
 
-export default function VoiceMessageControls({onTranscription,onVoiceMessage,textToSpeak,disabled=false}:Props){
+export default function VoiceMessageControls({onTranscription,onVoiceMessage,textToSpeak,speechRequestId,speechLanguage="fa",region,disabled=false,autoGenerateAudio=false,onVoiceReplyAudio,onAudioGenerationComplete}:Props){
   const [recording,setRecording]=useState(false);
   const [processing,setProcessing]=useState(false);
-  const [speaking,setSpeaking]=useState(false);
   const [notice,setNotice]=useState("");
   const recorderRef=useRef<MediaRecorder|null>(null);
   const streamRef=useRef<MediaStream|null>(null);
   const chunksRef=useRef<BlobPart[]>([]);
-  const audioRef=useRef<HTMLAudioElement|null>(null);
-  const audioUrlRef=useRef<string|null>(null);
 
-  useEffect(()=>{const stop=()=>audioRef.current?.pause();window.addEventListener("sarina:stop-voice-playback",stop);return()=>{window.removeEventListener("sarina:stop-voice-playback",stop);streamRef.current?.getTracks().forEach(track=>track.stop());audioRef.current?.pause();if(audioUrlRef.current)URL.revokeObjectURL(audioUrlRef.current);};},[]);
+  useEffect(()=>()=>{streamRef.current?.getTracks().forEach(track=>track.stop());},[]);
 
   async function transcribe(blob:Blob){
     if(!apiBase)throw new Error("نشانی سرویس صوتی SARINA هنوز تنظیم نشده است.");
     const token=await accessToken();
     const form=new FormData();
-    const extension=blob.type.includes("ogg")?"ogg":blob.type.includes("mp4")?"m4a":blob.type.includes("wav")?"wav":"webm";
+    const normalizedMime=blob.type.toLowerCase();
+    const extension=normalizedMime.includes("ogg")?"ogg":normalizedMime.includes("mp4")?"m4a":normalizedMime.includes("aac")?"aac":normalizedMime.includes("wav")?"wav":normalizedMime.includes("mpeg")?"mp3":"webm";
     form.append("file",blob,"sarina-voice."+extension);
-    const response=await fetch(apiBase+"/v1/transcribe",{method:"POST",headers:{Authorization:"Bearer "+token},body:form});
+    form.append("language","fa");
+    if(region)form.append("region",region);
+    const response=await fetchVoice(apiBase+"/v1/transcribe",{method:"POST",headers:{Authorization:"Bearer "+token},body:form});
     if(!response.ok){const payload=await response.json().catch(()=>({}));throw new Error(payload.detail||"تبدیل صدا به متن انجام نشد.");}
     const payload=await response.json();
     if(!payload.ok||typeof payload.transcript!=="string"||!payload.transcript.trim())throw new Error("صدای دریافت‌شده قابل تشخیص نبود؛ می‌توانید دوباره ضبط کنید.");
@@ -55,7 +75,7 @@ export default function VoiceMessageControls({onTranscription,onVoiceMessage,tex
     try{
       const stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}});
       streamRef.current=stream;
-      const mimeType=["audio/webm;codecs=opus","audio/ogg;codecs=opus","audio/webm"].find(type=>MediaRecorder.isTypeSupported(type));
+      const mimeType=["audio/webm;codecs=opus","audio/ogg;codecs=opus","audio/mp4","audio/aac","audio/webm"].find(type=>MediaRecorder.isTypeSupported(type));
       const recorder=new MediaRecorder(stream,mimeType?{mimeType}:undefined);
       chunksRef.current=[];
       recorder.ondataavailable=event=>{if(event.data.size>0)chunksRef.current.push(event.data);};
@@ -80,28 +100,32 @@ export default function VoiceMessageControls({onTranscription,onVoiceMessage,tex
     if(recorderRef.current?.state==="recording"){recorderRef.current.stop();setRecording(false);}
   }
 
-  async function speakText(){
+  async function generateReplyAudio(){
     const text=textToSpeak?.trim();
-    if(!text||!apiBase||disabled||processing||speaking)return;
+    if(!text||!apiBase||disabled||processing)return;
     setNotice("");
-    document.querySelectorAll<HTMLAudioElement>(".sarina-chat-body audio").forEach(audio=>audio.pause());
-    window.dispatchEvent(new Event("sarina:stop-voice-playback"));
-    setSpeaking(true);
+    setProcessing(true);
+    let generated=false;
     try{
       const token=await accessToken();
-      const response=await fetch(apiBase+"/v1/synthesize",{method:"POST",headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},body:JSON.stringify({text,language:"fa"})});
-      if(!response.ok){const payload=await response.json().catch(()=>({}));throw new Error(payload.detail||"تولید پاسخ صوتی انجام نشد.");}
+      const response=await fetchVoice(apiBase+"/v1/synthesize",{method:"POST",headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},body:JSON.stringify({text,language:speechLanguage})});
+      if(!response.ok){const payload=await response.json().catch(()=>({}));throw new Error(payload.detail||"تولید فایل صوتی پاسخ انجام نشد.");}
       const blob=await response.blob();
-      if(audioUrlRef.current)URL.revokeObjectURL(audioUrlRef.current);
-      const url=URL.createObjectURL(blob);
-      audioUrlRef.current=url;
-      const audio=new Audio(url);
-      audioRef.current=audio;
-      audio.onended=()=>setSpeaking(false);
-      audio.onerror=()=>{setSpeaking(false);setNotice("پخش پاسخ صوتی با خطا روبه‌رو شد.");};
-      await audio.play();
-    }catch(error){setSpeaking(false);setNotice(error instanceof Error?error.message:"پاسخ صوتی در دسترس نیست.");}
+      await onVoiceReplyAudio({audio:blob,mimeType:blob.type||"audio/wav"});
+      generated=true;
+    }catch(error){setNotice(error instanceof Error?error.message:"تولید فایل صوتی پاسخ ناموفق بود.");}
+    finally{setProcessing(false);onAudioGenerationComplete(generated);}
   }
+
+  const lastGeneratedRef=useRef<string|number|undefined>(undefined);
+  useEffect(()=>{
+    const text=textToSpeak?.trim();
+    const requestId=speechRequestId??text;
+    if(autoGenerateAudio&&text&&requestId!==lastGeneratedRef.current&&!disabled&&!processing){
+      lastGeneratedRef.current=requestId;
+      void generateReplyAudio();
+    }
+  },[autoGenerateAudio,textToSpeak,speechRequestId,disabled,processing]);
 
   return <div className="sarina-voice-controls" dir="rtl">
     <div className="sarina-voice-actions">
@@ -109,11 +133,7 @@ export default function VoiceMessageControls({onTranscription,onVoiceMessage,tex
         {recording?<Square size={17}/>:<Mic size={19}/>}
         <span>{recording?"پایان ضبط":"پیام صوتی"}</span>
       </button>
-      {textToSpeak?.trim()&&<button type="button" className="sarina-voice-button secondary" onClick={()=>void speakText()} disabled={disabled||processing||speaking} aria-label="پخش پاسخ صوتی" title="شنیدن پاسخ سارینا">
-        {speaking?<LoaderCircle size={17} className="is-spinning"/>:<Volume2 size={18}/>}
-        <span>{speaking?"در حال پخش":"شنیدن پاسخ"}</span>
-      </button>}
-      {processing&&<span className="sarina-voice-status"><LoaderCircle size={15} className="is-spinning"/> در حال تبدیل صدا...</span>}
+      {processing&&<span className="sarina-voice-status"><LoaderCircle size={15} className="is-spinning"/> در حال پردازش پیام صوتی...</span>}
     </div>
     {notice&&<p className="sarina-voice-notice" role="status">{notice}</p>}
   </div>;

@@ -1,0 +1,38 @@
+{
+  "schema_version":"1.0.0",
+  "id":"intercrop.date-palm.banana",
+  "status":"draft",
+  "primary_crop_id":"date-palm.barhi",
+  "companion_plant_id":"banana.musa-spp",
+  "objective":["additional_market_crop"],
+  "compatibility":{
+    "status":"conditionally_supported",
+    "rationale":"Date-palm oasis systems include intercropping, and some technical material describes banana among possible intercrops. This does not establish universal suitability. Banana has relatively high water demand and is sensitive to waterlogging; date-palm root zones also require irrigation and drainage management. Site-specific water, drainage, shade, spacing and cultivar checks are mandatory.",
+    "confidence":"moderate",
+    "evidence_grade":"B",
+    "hard_constraints":["Do not recommend where persistent saturation or inadequate drainage cannot be corrected.","Do not rank as suitable without adequate water availability and water-quality context.","Do not prescribe spacing until palm geometry, banana cultivar and machinery/access needs are known."],
+    "conditions":["Confirm banana cultivar and planting material.","Measure or obtain reliable soil and irrigation-water salinity data.","Assess drainage, infiltration and seasonal root-zone saturation.","Map palm spacing, canopy/shade and irrigation layout.","Monitor water use and performance of both crops separately."]
+  },
+  "context":{"region_scope":"Not yet regionally validated","agroecological_zone":null,"soil_textures":["well-drained soils; heavy soils only with demonstrated drainage adequacy"],"soil_ph":null,"salinity_context":"Unknown; measure","drainage_context":"Must be adequate; site-specific verification required","water_availability":"Must support both crops without reducing primary-crop needs","water_quality":"Unknown; test required","climate_or_season":null,"primary_crop_stage":"Established date-palm orchard","cultivar_scope":["Barhi only as pilot target; relation remains draft"]}
+  ,
+  "interaction_assessment":{
+    "water_competition":"high",
+    "light_interaction":"unknown",
+    "root_zone_overlap":"unknown",
+    "nutrient_competition":"unknown",
+    "shared_pests_or_diseases":[],
+    "allelopathy_or_toxicity":[],
+    "operational_conflicts":["Additional irrigation and harvest operations may complicate orchard management."],
+    "potential_benefits":["Additional marketable crop where local climate, water, drainage and market conditions support it."],
+    "potential_harms":["Water competition during hot/dry periods.","Banana decline under prolonged waterlogging or poorly aerated soil.","Shade or spatial competition as palms and banana mats mature."]
+  },
+  "design":{"spatial_pattern":null,"spacing_m":null,"row_or_strip_layout":"Not specified until farm map and crop geometry are available.","seasonal_timing":null,"root_or_canopy_clearance":"Measure on site; avoid assumed universal clearance.","management_requirements":["Separate irrigation monitoring where feasible.","Record banana and palm performance independently.","Review drainage before increasing planting density."],"monitoring_indicators":["Soil moisture by root-zone depth","Irrigation volume and interval","Drainage and saturation duration","Banana survival, growth and bunch yield","Palm yield, bunch quality and health"],"stop_conditions":["Persistent waterlogging or root-zone oxygen stress","Declining palm water status or yield plausibly associated with intercrop competition","Unmanageable salinity accumulation"]}
+  ,
+  "provenance":{"source_type":"mixed","sources":[
+    {"title":"Intercropping between date palms in oases","source_url":"https://www.natae-agroecology.eu/wp-content/uploads/2025/12/EN-NATAE-5_Intercropping-between-date-palms-in-oases.pdf","publisher":"NATAE project","published_date":null,"license":null,"notes":"Describes date-palm oasis intercropping and emphasizes competition for water, light and nutrients; not a Barhi-specific recommendation."},
+    {"title":"Banana Growing in the Florida Home Landscape (MG040)","source_url":"https://ask.ifas.ufl.edu/publication/mg040","publisher":"University of Florida IFAS Extension","published_date":null,"license":null,"notes":"Supports banana drainage and waterlogging cautions; regional context differs from the pilot."},
+    {"title":"Date Palm Cultivation — FAO: Irrigation","source_url":"https://www.fao.org/4/Y4360E/y4360e0b.htm","publisher":"FAO","published_date":null,"license":null,"notes":"Supports assessment of date-palm root-zone irrigation and water management."}
+  ],"evidence_grade":"B","limitations":["Intercropping evidence is context dependent and does not validate this combination for the pilot region.","No planting distance, yield benefit or water requirement is inferred."]},
+  "review":{"review_state":"not_reviewed","reviewer_role":null,"reviewer_id":null,"reviewed_at":null,"review_notes":[]},
+  "validity":{"valid_from":null,"valid_until":null,"review_trigger":["Pilot baseline and follow-up measurements","Local specialist review","Cultivar and regional evidence"]}
+}

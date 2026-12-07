@@ -14,6 +14,62 @@ export type Database = {
   }
   public: {
     Tables: {
+      farm_environmental_assessments: {
+        Row: {
+          assessment_schema_version: string
+          assessment_status: string
+          assessed_at: string
+          created_at: string
+          created_by_auth_user_id: string | null
+          evidence_payload: Json
+          farm_id: string
+          id: string
+          missing_domains: Json
+          quality_summary: Json
+          source_manifest: Json
+          valid_until: string | null
+          version: number
+        }
+        Insert: {
+          assessment_schema_version?: string
+          assessment_status?: string
+          assessed_at?: string
+          created_at?: string
+          created_by_auth_user_id?: string | null
+          evidence_payload?: Json
+          farm_id: string
+          id?: string
+          missing_domains?: Json
+          quality_summary?: Json
+          source_manifest?: Json
+          valid_until?: string | null
+          version?: number
+        }
+        Update: {
+          assessment_schema_version?: string
+          assessment_status?: string
+          assessed_at?: string
+          created_at?: string
+          created_by_auth_user_id?: string | null
+          evidence_payload?: Json
+          farm_id?: string
+          id?: string
+          missing_domains?: Json
+          quality_summary?: Json
+          source_manifest?: Json
+          valid_until?: string | null
+          version?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "farm_environmental_assessments_farm_id_fkey"
+            columns: ["farm_id"]
+            isOneToOne: false
+            referencedRelation: "farms"
+            referencedColumns: ["id"]
+          }
+        ]
+      }
       ai_analysis_runs: {
         Row: {
           analysis_type: string
@@ -1106,6 +1162,7 @@ export type Database = {
           created_at: string
           created_by: string | null
           crop_id: string
+          crop_label: string | null
           cycle_name: string | null
           expected_harvest_date: string | null
           farm_id: string
@@ -1118,6 +1175,16 @@ export type Database = {
           status: string
           updated_at: string
           variety_id: string | null
+          variety_label: string | null
+          tree_age_years: number | null
+          tree_count: number | null
+          plant_spacing_m: number | null
+          row_spacing_m: number | null
+          planting_pattern: string | null
+          yield_quantity: number | null
+          yield_unit: string | null
+          yield_period: string | null
+          crop_role: string
         }
         Insert: {
           actual_harvest_date?: string | null
@@ -1125,6 +1192,7 @@ export type Database = {
           created_at?: string
           created_by?: string | null
           crop_id: string
+          crop_label?: string | null
           cycle_name?: string | null
           expected_harvest_date?: string | null
           farm_id: string
@@ -1137,6 +1205,16 @@ export type Database = {
           status?: string
           updated_at?: string
           variety_id?: string | null
+          variety_label?: string | null
+          tree_age_years?: number | null
+          tree_count?: number | null
+          plant_spacing_m?: number | null
+          row_spacing_m?: number | null
+          planting_pattern?: string | null
+          yield_quantity?: number | null
+          yield_unit?: string | null
+          yield_period?: string | null
+          crop_role?: string
         }
         Update: {
           actual_harvest_date?: string | null
@@ -1144,6 +1222,7 @@ export type Database = {
           created_at?: string
           created_by?: string | null
           crop_id?: string
+          crop_label?: string | null
           cycle_name?: string | null
           expected_harvest_date?: string | null
           farm_id?: string
@@ -1156,6 +1235,12 @@ export type Database = {
           status?: string
           updated_at?: string
           variety_id?: string | null
+          variety_label?: string | null
+          tree_age_years?: number | null
+          yield_quantity?: number | null
+          yield_unit?: string | null
+          yield_period?: string | null
+          crop_role?: string
         }
         Relationships: [
           {
@@ -1380,9 +1465,10 @@ export type Database = {
           credential_ref: string | null
           credential_type: string
           document_ref: string | null
-          expert_profile_id: string
+          expert_profile_id: string | null
           expires_on: string | null
           id: string
+          owner_user_id: string
           issued_on: string | null
           issuing_body: string | null
           review_note: string | null
@@ -1396,9 +1482,10 @@ export type Database = {
           credential_ref?: string | null
           credential_type: string
           document_ref?: string | null
-          expert_profile_id: string
+          expert_profile_id?: string | null
           expires_on?: string | null
           id?: string
+          owner_user_id: string
           issued_on?: string | null
           issuing_body?: string | null
           review_note?: string | null
@@ -1412,9 +1499,10 @@ export type Database = {
           credential_ref?: string | null
           credential_type?: string
           document_ref?: string | null
-          expert_profile_id?: string
+          expert_profile_id?: string | null
           expires_on?: string | null
           id?: string
+          owner_user_id?: string
           issued_on?: string | null
           issuing_body?: string | null
           review_note?: string | null
@@ -1424,6 +1512,13 @@ export type Database = {
           verification_status?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "expert_credentials_owner_user_id_fkey"
+            columns: ["owner_user_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "expert_credentials_expert_profile_id_fkey"
             columns: ["expert_profile_id"]
@@ -1723,6 +1818,7 @@ export type Database = {
       }
       expert_profiles: {
         Row: {
+          avatar_path: string | null
           biography: string | null
           consultation_modes: Json
           country_id: string | null
@@ -1737,6 +1833,7 @@ export type Database = {
           years_experience: number | null
         }
         Insert: {
+          avatar_path?: string | null
           biography?: string | null
           consultation_modes?: Json
           country_id?: string | null
@@ -1751,6 +1848,7 @@ export type Database = {
           years_experience?: number | null
         }
         Update: {
+          avatar_path?: string | null
           biography?: string | null
           consultation_modes?: Json
           country_id?: string | null
@@ -1864,6 +1962,83 @@ export type Database = {
           {
             foreignKeyName: "expert_recognition_awards_issuer_user_id_fkey"
             columns: ["issuer_user_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      expert_award_documents: {
+        Row: {
+          id: string
+          award_id: string
+          expert_profile_id: string
+          storage_path: string
+          original_file_name: string
+          mime_type: string
+          file_size_bytes: number
+          uploaded_by_user_id: string
+          verification_status: string
+          reviewed_by_user_id: string | null
+          reviewed_at: string | null
+          review_note: string | null
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          award_id: string
+          expert_profile_id: string
+          storage_path: string
+          original_file_name: string
+          mime_type: string
+          file_size_bytes: number
+          uploaded_by_user_id: string
+          verification_status?: string
+          reviewed_by_user_id?: string | null
+          reviewed_at?: string | null
+          review_note?: string | null
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          award_id?: string
+          expert_profile_id?: string
+          storage_path?: string
+          original_file_name?: string
+          mime_type?: string
+          file_size_bytes?: number
+          uploaded_by_user_id?: string
+          verification_status?: string
+          reviewed_by_user_id?: string | null
+          reviewed_at?: string | null
+          review_note?: string | null
+          created_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "expert_award_documents_award_id_fkey"
+            columns: ["award_id"]
+            isOneToOne: false
+            referencedRelation: "expert_recognition_awards"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "expert_award_documents_expert_profile_id_fkey"
+            columns: ["expert_profile_id"]
+            isOneToOne: false
+            referencedRelation: "expert_profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "expert_award_documents_reviewed_by_user_id_fkey"
+            columns: ["reviewed_by_user_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "expert_award_documents_uploaded_by_user_id_fkey"
+            columns: ["uploaded_by_user_id"]
             isOneToOne: false
             referencedRelation: "users"
             referencedColumns: ["id"]
@@ -2742,36 +2917,48 @@ export type Database = {
           country_id: string | null
           created_at: string
           farm_name: string
+          farm_province: string | null
+          farm_district: string | null
           id: string
           organization_id: string | null
           owner_user_id: string
           status: string
           total_area: number | null
           updated_at: string
+          water_structures: Json
+          irrigation_systems: Json
         }
         Insert: {
           area_unit?: string
           country_id?: string | null
           created_at?: string
           farm_name: string
+          farm_province?: string | null
+          farm_district?: string | null
           id?: string
           organization_id?: string | null
           owner_user_id: string
           status?: string
           total_area?: number | null
           updated_at?: string
+          water_structures?: Json
+          irrigation_systems?: Json
         }
         Update: {
           area_unit?: string
           country_id?: string | null
           created_at?: string
           farm_name?: string
+          farm_province?: string | null
+          farm_district?: string | null
           id?: string
           organization_id?: string | null
           owner_user_id?: string
           status?: string
           total_area?: number | null
           updated_at?: string
+          water_structures?: Json
+          irrigation_systems?: Json
         }
         Relationships: [
           {
@@ -6171,6 +6358,7 @@ export type Database = {
           account_status: string
           auth_user_id: string | null
           communication_preferences: Json
+          conversation_locale: string
           country_id: string | null
           created_at: string
           email: string | null
@@ -6178,12 +6366,15 @@ export type Database = {
           id: string
           phone_e164: string | null
           preferred_language: string
+          ui_locale: string
           updated_at: string
+          voice_locale: string
         }
         Insert: {
           account_status?: string
           auth_user_id?: string | null
           communication_preferences?: Json
+          conversation_locale?: string
           country_id?: string | null
           created_at?: string
           email?: string | null
@@ -6191,12 +6382,15 @@ export type Database = {
           id?: string
           phone_e164?: string | null
           preferred_language?: string
+          ui_locale?: string
           updated_at?: string
+          voice_locale?: string
         }
         Update: {
           account_status?: string
           auth_user_id?: string | null
           communication_preferences?: Json
+          conversation_locale?: string
           country_id?: string | null
           created_at?: string
           email?: string | null
@@ -6204,7 +6398,9 @@ export type Database = {
           id?: string
           phone_e164?: string | null
           preferred_language?: string
+          ui_locale?: string
           updated_at?: string
+          voice_locale?: string
         }
         Relationships: [
           {
@@ -6585,6 +6781,10 @@ export type Database = {
           p_unit_label: string
         }
         Returns: string
+      }
+      admin_review_expert_profile: {
+        Args: { p_profile_id: string; p_status: string }
+        Returns: Json
       }
       current_sarina_user_id: { Args: never; Returns: string }
       current_user_has_role: { Args: { p_role_code: string }; Returns: boolean }

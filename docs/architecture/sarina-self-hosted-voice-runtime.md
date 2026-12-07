@@ -1,6 +1,6 @@
 # SARINA Self-hosted Voice Runtime
 
-Status: implementation foundation committed to the development branch; not deployed or connected to a live chat.
+Status: Persian female Parisa TTS is integrated into the existing restricted spoken-reply path; production release and end-to-end audio verification are pending.
 
 ## Product scope
 
@@ -9,10 +9,11 @@ Voice support covers three roles and two distinct conversation types:\n- Farmer 
 ## Runtime
 
 - STT: faster-whisper, multilingual `small` model, CPU INT8 by default.
-- TTS: Piper, Persian Iran `fa_IR-amir-medium` voice.
+- TTS (Persian): tiny-ava ONNX, Parisa female voice, with the compact Persian G2P ONNX frontend; local CPU inference. Model license CC BY 4.0; attribution is required.
+- TTS (Arabic): Piper `ar_JO-kareem-medium` voice.
 - Runtime: a dedicated FastAPI service in `services/voice-runtime`, packaged with Docker.
 - Authentication: validate the current SARINA Supabase access token using SARINA's own Auth endpoint.
-- Inference: local CPU process only. No OpenAI, Google, Azure, ElevenLabs, or other external AI inference API.
+- Inference: local CPU process only. No OpenAI, Google, Azure, ElevenLabs, or other external AI inference API. Model assets are downloaded and cached; inference itself remains local.
 - Temporary audio: the runtime deletes temporary input/output files after processing. Durable conversation media storage remains the responsibility of the authorized chat service.
 
 ## API contract
@@ -31,7 +32,7 @@ The first version limits input size, duration, text length, synthesis language, 
 - requests a transcript from the self-hosted STT service and returns it to the parent;
 - requests local TTS playback for an assistant message.
 
-Set `VITE_SARINA_VOICE_API_URL` to the HTTPS URL of SARINA's own voice runtime when that service is installed. No provider key or model API key is present in the frontend.
+Set `VITE_SARINA_VOICE_API_URL` to the HTTPS URL of SARINA's own voice runtime when that service is installed. No provider key or model API key is present in the frontend. Required Persian voice attribution: “Powered by tiny-ava (Mehdi Allahyari / OncillaAI)” with a link to https://huggingface.co/mehdi-hf/tiny-ava.
 
 The parent chat must persist the audio in private storage and link it to the authenticated conversation. The component itself does not create a message row or bypass RLS.
 
@@ -45,3 +46,13 @@ The parent chat must persist the audio in private storage and link it to the aut
 6. Test farmer/specialist participant authorization, reassignment and revoked-specialist access, plus cross-user isolation, expired tokens, unsupported media, oversize recordings, retries and mobile microphone permissions.
 
 No Supabase migration, RLS change, production deployment, DNS change, server operation, or paid API was performed by this repository change.
+
+## Regional colloquial learning
+
+The first regional-learning increment is deliberately conservative and does not fine-tune Whisper or retain raw conversation audio.
+
+- services/voice-runtime/tools/mine_regional_phrases.py mines repeated 2–4 word phrase candidates from explicitly consented, text-only transcript exports. It retains only region-scoped phrase counts in its output, not transcripts, speaker identifiers, timestamps, or audio.
+- Candidate entries remain pending_review; frequency alone never establishes dialect meaning. A local speaker and agricultural reviewer must approve a phrase before it is added to app/persian_regional_lexicon.json with status=approved.
+- POST /v1/transcribe accepts an optional region key. Only approved phrases for that region are added to the existing bounded Whisper hotword hint. The existing model, CPU inference limit, and TTS path are unchanged.
+- Region is optional and must be provided only from a reliable, consented user profile/context. Invalid region values are rejected. No automatic location inference is performed by the voice runtime.
+- This is a lexical adaptation layer, not model training. The next integration step is a governed, consent-aware handoff from SARINA's chat layer to the offline candidate-mining workflow; it is not currently automatic.

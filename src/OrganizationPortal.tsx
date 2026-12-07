@@ -1,8 +1,13 @@
 import {useEffect,useState} from "react";
 import type {ChangeEvent} from "react";
+import JihadAuthorityWorkspace from "./components/JihadAuthorityWorkspace";
+import JihadAuthorityOnboarding from "./components/JihadAuthorityOnboarding";
 import type {Session} from "@supabase/supabase-js";
-import {ArrowLeft,Building2,CheckCircle2,Save,ShieldCheck,UploadCloud} from "lucide-react";
+import {ArrowLeft,Building2,CheckCircle2,Save,ShieldCheck,Store,UploadCloud} from "lucide-react";
 import {supabase} from "./lib/supabase";
+import JihadServiceLayerWorkspace from "./components/JihadServiceLayerWorkspace";
+import CompanyStoreWorkspace from "./components/CompanyStoreWorkspace";
+import {MarketplaceBuyerDemandWorkspace} from "./components/FarmerProduceMarketWorkspace";
 
 type Profile = {
   legal_name:string; display_name:string; organization_type:string; registration_number:string;
@@ -39,8 +44,8 @@ function toPayload(f:Profile){
   legal_documents:lines(f.legal_documents).map(x=>{const [document_type,title,storage_path]=x.split("|").map(y=>y.trim());return {document_type:document_type||"other",title:title||document_type,storage_path:storage_path||null};})
  };
 }
-export default function OrganizationPortal({session,onLogout}:{session:Session;onLogout:()=>void}){
- const [form,setForm]=useState<Profile>(empty),[percent,setPercent]=useState(0),[status,setStatus]=useState("draft"),[application,setApplication]=useState<any>(null),[busy,setBusy]=useState(false),[uploading,setUploading]=useState(false),[loading,setLoading]=useState(true),[message,setMessage]=useState("");
+export default function OrganizationPortal({session,userId,onLogout}:{session:Session;userId:string|null;onLogout:()=>void}){
+ const [form,setForm]=useState<Profile>(empty),[percent,setPercent]=useState(0),[status,setStatus]=useState("draft"),[application,setApplication]=useState<any>(null),[busy,setBusy]=useState(false),[uploading,setUploading]=useState(false),[loading,setLoading]=useState(true),[message,setMessage]=useState(""),[showRegionalWorkspace,setShowRegionalWorkspace]=useState(false),[showCompanyStore,setShowCompanyStore]=useState(false),[showBuyerDemand,setShowBuyerDemand]=useState(false);
  const locked=["under_review","verified","suspended"].includes(status);
  const statusText:Record<string,string>={draft:"پیش‌نویس؛ قابل تکمیل",needs_correction:"نیازمند اصلاح",under_review:"در حال بررسی سارینا",verified:"تأییدشده",suspended:"تعلیق‌شده"};
  async function refresh(){
@@ -62,8 +67,7 @@ export default function OrganizationPortal({session,onLogout}:{session:Session;o
  }
  async function uploadDocuments(e:ChangeEvent<HTMLInputElement>){
   if(!supabase)return;
-  const files=Array.from(e.target.files??[]);
-  if(!files.length)return;
+  const files=Array.from(e.target.files??[]);if(!files.length)return;
   setUploading(true);setMessage("");
   try{
    const added:string[]=[];
@@ -98,7 +102,15 @@ export default function OrganizationPortal({session,onLogout}:{session:Session;o
  return <div className="org-shell" dir="rtl">
   <header className="org-top"><div className="org-brand"><span><Building2/></span><div><b>SARINA</b><small>پنل سازمانی</small></div></div><div className="org-user"><span>{session.user.email}</span><button onClick={onLogout}>خروج</button></div></header>
   <main className="org-main">
+   <JihadAuthorityOnboarding session={session}/>
+   <JihadAuthorityWorkspace session={session}/>
    <div className="org-welcome"><div><span className="eyebrow">فضای اختصاصی شرکت‌ها</span><h1>به سارینا خوش آمدید</h1><p>اطلاعات شرکت را هر زمان خواستید تکمیل کنید؛ برای آشنایی با محیط نیازی به تکمیل همه مدارک نیست.</p></div><div className="org-status"><ShieldCheck/><b>{statusText[status]||"پیش‌نویس"}</b></div></div>
+   <button type="button" onClick={()=>setShowRegionalWorkspace(v=>!v)} style={{display:"flex",alignItems:"center",gap:9,border:"1px solid #dce9dc",background:"#f4f8f2",color:"#315b3c",borderRadius:12,padding:"11px 14px",font:"inherit",fontSize:13,fontWeight:700,cursor:"pointer",marginBottom:14}}><Building2 size={17}/>{showRegionalWorkspace?"بستن پیش‌نمایش همکاری منطقه‌ای":"مشاهده پیش‌نمایش خدمات منطقه‌ای جهاد کشاورزی"} <ArrowLeft size={15}/></button>
+   {showRegionalWorkspace&&<div style={{marginBottom:18}}><JihadServiceLayerWorkspace mode="organization"/></div>}
+   <button type="button" onClick={()=>setShowCompanyStore(v=>!v)} style={{display:"flex",alignItems:"center",gap:9,border:"1px solid #dce9dc",background:"#f4f8f2",color:"#315b3c",borderRadius:12,padding:"11px 14px",font:"inherit",fontSize:13,fontWeight:700,cursor:"pointer",marginBottom:14}}><Store size={17}/>{showCompanyStore?"بستن فروشگاه سازمانی":"مدیریت فروشگاه و عرضه محصولات"} <ArrowLeft size={15}/></button>
+   {showCompanyStore&&<div style={{marginBottom:18}}><CompanyStoreWorkspace session={session}/></div>}
+   <button type="button" onClick={()=>setShowBuyerDemand(v=>!v)} style={{display:"flex",alignItems:"center",gap:9,border:"1px solid #dce9dc",background:"#f4f8f2",color:"#315b3c",borderRadius:12,padding:"11px 14px",font:"inherit",fontSize:13,fontWeight:700,cursor:"pointer",marginBottom:14}}><Store size={17}/>{showBuyerDemand?"بستن تقاضای خرید":"ثبت نیاز خرید محصولات کشاورزی"} <ArrowLeft size={15}/></button>
+   {showBuyerDemand&&userId&&<div style={{marginBottom:18}}><MarketplaceBuyerDemandWorkspace userId={userId}/></div>}
    <section className="org-progress"><div><strong>تکمیل پروفایل شرکت</strong><b>{percent.toLocaleString("fa-IR")}٪</b></div><div className="org-track"><span style={{width:percent+"%"}}/></div><small>پیشرفت ذخیره می‌شود و می‌توانید بعداً از همین‌جا ادامه دهید.</small></section>
    {message&&<div className="notice">{message}</div>}
    {application&&<div className="org-application"><CheckCircle2/><div><b>درخواست بررسی ثبت شده</b><small>وضعیت: {application.status==="pending"?"در صف بررسی":application.status}</small></div></div>}

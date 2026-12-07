@@ -144,3 +144,15 @@ Never compare unlike units, different crop cycles, incompatible harvest windows 
 ## Verified specialist workspace integration
 
 The specialist workspace exposes supervised farms, recorded productivity measurements, and due/overdue improvement actions through existing specialist-scoped database views. Access is restricted to verified specialists; it does not create parallel farm or productivity records or claim autonomous agronomic diagnosis.
+
+
+## Age- and region-aware initial baseline (2026-12-05)
+
+- Farm registration already collects crop, variety label, tree age, tree count and farmer-reported yield. The registration flow now turns those answers into a dated **draft** productivity baseline instead of leaving them isolated in the crop-cycle record.
+- Farmer-reported yield is retained as reported. It is converted to kg/tree only when the submitted basis and tree count/area support a valid conversion; season-only yields remain season-labelled and are not compared to annual references.
+- Published regional benchmarks are eligible only when crop, exact variety, age interval, district/province and per-tree annual basis match. The benchmark source, license, sample size, quality, period and methodology are retained in the baseline snapshot.
+- The farmer dossier shows actual yield, matched reference yield and the percentage gap, with the source link. If no valid reference exists, SARINA says so rather than substituting a generic number.
+- Existing farms can create a versioned initial baseline from their saved dossier, and can rebuild a new version after better regional references are curated.
+- The admin productivity oversight workspace now includes a benchmark curation form. Only authenticated SARINA administrators can publish references; publication requires a source URL, license, sample size, crop, variety, region and age interval. Low-quality references are retained for review but are not used to calculate expected yield.
+- The additive migration `20261205230000_age_region_aware_productivity_baselines.sql` adds the annual per-tree metric and age/basis metadata to benchmark records. Until that migration is applied, the registration flow remains non-blocking and stores the draft snapshot without a regional comparison; it does not change or delete existing farm data.
+- Baselines created from initial registration remain drafts. A farmer-reported yield is not a verified measurement, and the regional reference is not an individual farm's guaranteed attainable yield.

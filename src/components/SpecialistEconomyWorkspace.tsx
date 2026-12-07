@@ -1,19 +1,45 @@
-import {useEffect,useMemo,useState} from "react";
+import {useEffect,useState} from "react";
 import type {FormEvent} from "react";
-import {RefreshCw,Wallet,PlusCircle} from "lucide-react";
 import {supabase} from "../lib/supabase";
 const db=supabase as any;
 type Pricing={currency_code:string;workspace_monthly_fee:number;included_monthly_credits:number;credit_unit_price:number;ai_price_per_1k_tokens:number;reward_multiplier:number;grace_period_days:number;overage_enabled:boolean;billing_enabled:boolean;reward_review_required:boolean};
 type Rule={id:string;product_id:string;credit_units:number;minimum_measurements:number;requires_expert_review:boolean;is_active:boolean;valid_from:string;valid_until:string|null;rule_notes:string|null};
-const money=(v:number,c:string)=>new Intl.NumberFormat("en-US",{maximumFractionDigits:2}).format(v)+" "+c;
 export function SpecialistGreenCreditsPanel({profileId}:{profileId:string}){
- const [pricing,setPricing]=useState<Pricing|null>(null),[subscription,setSubscription]=useState<any>(null),[ledger,setLedger]=useState<any[]>([]),[events,setEvents]=useState<any[]>([]),[rules,setRules]=useState<Rule[]>([]),[farmId,setFarmId]=useState(""),[actionId,setActionId]=useState(""),[measurementId,setMeasurementId]=useState(""),[productId,setProductId]=useState(""),[evidence,setEvidence]=useState(""),[busy,setBusy]=useState(false),[notice,setNotice]=useState(""),[loading,setLoading]=useState(true);
- async function refresh(){if(!supabase)return;setLoading(true);const [p,s,l,e,r]=await Promise.all([db.from("specialist_workspace_pricing").select("*").eq("id",1).maybeSingle(),db.from("specialist_workspace_subscriptions").select("*").eq("expert_profile_id",profileId).maybeSingle(),db.from("specialist_workspace_credit_ledger").select("id,delta_units,entry_type,description_code,created_at").eq("expert_profile_id",profileId).order("created_at",{ascending:false}).limit(40),db.from("specialist_productivity_reward_events").select("id,product_id,farm_id,requested_credit_units,awarded_credit_units,status,review_note,created_at").eq("expert_profile_id",profileId).order("created_at",{ascending:false}).limit(30),db.from("specialist_productivity_reward_rules").select("id,product_id,credit_units,minimum_measurements,requires_expert_review,is_active,valid_from,valid_until,rule_notes").eq("is_active",true)]);
- const errors=[p,s,l,e,r].filter(x=>x.error);if(errors.length)setNotice(errors.map(x=>x.error.message).join(" · "));setPricing(p.data||null);setSubscription(s.data||null);setLedger(l.data||[]);setEvents(e.data||[]);setRules(r.data||[]);setLoading(false);}
- useEffect(()=>{void refresh();},[profileId]);
- const balance=useMemo(()=>ledger.reduce((n,x)=>n+Number(x.delta_units||0),0),[ledger]);
- async function submitReward(ev:FormEvent){ev.preventDefault();const rule=rules.find(x=>x.product_id===productId);if(!rule||!supabase)return;setBusy(true);setNotice("");const {error}=await db.from("specialist_productivity_reward_events").insert({expert_profile_id:profileId,farm_id:farmId.trim(),product_id:productId,improvement_action_id:actionId.trim()||null,measurement_id:measurementId.trim()||null,evidence_summary:{description:evidence.trim()},requested_credit_units:rule.credit_units,status:"pending"});setBusy(false);if(error)setNotice("درخواست ثبت نشد: "+error.message);else{setNotice("درخواست پاداش برای بررسی ثبت شد؛ اعتبار فقط پس از تأیید معتبر افزوده می‌شود.");setFarmId("");setActionId("");setMeasurementId("");setEvidence("");await refresh();}}
- return <section className="specialist-economy-panel" dir="rtl"><div className="specialist-economy-head"><div><span>دفتر حرفه‌ای SARINA</span><h2><Wallet size={19}/> اعتبار سبز متخصص</h2><p>اعتبار بر اساس ثبت‌های دفترکل و پاداش‌های تأییدشده محاسبه می‌شود.</p></div><button onClick={()=>void refresh()} disabled={loading}><RefreshCw size={15}/> تازه‌سازی</button></div>{notice&&<div className="notice">{notice}</div>}{loading?<p>در حال دریافت اطلاعات اعتبار…</p>:<><div className="specialist-credit-grid"><article><small>مانده فعلی دفترکل</small><strong>{balance.toLocaleString("fa-IR")}</strong><span>واحد اعتبار</span></article><article><small>اعتبار پایه ماهانه تنظیم‌شده</small><strong>{(pricing?.included_monthly_credits||0).toLocaleString("fa-IR")}</strong><span>{subscription?.status==="active"?"اشتراک فعال":subscription?.status==="trial"?"دوره آزمایشی":"اشتراک ثبت‌نشده"}</span></article><article><small>هزینه دفتر کار</small><strong>{pricing?money(Number(pricing.workspace_monthly_fee),pricing.currency_code):"—"}</strong><span>{pricing?.billing_enabled?"تنظیم شده؛ پرداخت هنوز وابسته به ارائه‌دهنده است":"صورتحساب غیرفعال"}</span></article></div><div className="specialist-economy-columns"><section><h3>درخواست پاداش بهره‌وری محصول ممتاز</h3><p>درخواست باید به مزرعه، اقدام اجرایی و شواهد اندازه‌گیری مرتبط باشد. ارسال درخواست به‌تنهایی اعتبار ایجاد نمی‌کند.</p>{rules.length===0?<div className="empty-state">در حال حاضر قاعده پاداش فعالی برای محصولی ثبت نشده است.</div>:<form onSubmit={submitReward} className="specialist-economy-form"><label>محصول و قاعده پاداش<select required value={productId} onChange={e=>setProductId(e.target.value)}><option value="">انتخاب محصول</option>{rules.map(r=><option key={r.id} value={r.product_id}>{r.product_id} · {r.credit_units} اعتبار</option>)}</select></label><label>شناسه مزرعه<input required value={farmId} onChange={e=>setFarmId(e.target.value)} placeholder="UUID مزرعه"/></label><label>شناسه اقدام بهبود<input value={actionId} onChange={e=>setActionId(e.target.value)} placeholder="UUID اقدام اجرایی" required/></label><label>شناسه اندازه‌گیری<input value={measurementId} onChange={e=>setMeasurementId(e.target.value)} placeholder="UUID اندازه‌گیری" required/></label><label className="wide">شرح شواهد ثبت‌شده<textarea required minLength={20} rows={3} value={evidence} onChange={e=>setEvidence(e.target.value)} placeholder="اقدام انجام‌شده، تاریخ، شاخص قبل و بعد و نتیجه مشاهده‌شده"/></label><button className="expert-primary" disabled={busy||!productId}><PlusCircle size={15}/>{busy?"در حال ثبت…":"ثبت درخواست پاداش"}</button></form>}</section><section><h3>گردش اعتبار</h3>{ledger.length===0?<div className="empty-state">هنوز رویدادی در دفترکل اعتبار ثبت نشده است.</div>:<div className="expert-list">{ledger.map(x=><article key={x.id}><div><b>{x.description_code}</b><small>{new Date(x.created_at).toLocaleDateString("fa-IR")} · {x.entry_type}</small></div><strong className={x.delta_units>0?"credit-positive":"credit-negative"}>{x.delta_units>0?"+":""}{x.delta_units}</strong></article>)}</div>}</section></div><section><h3>وضعیت درخواست‌های پاداش</h3>{events.length===0?<p>درخواستی ثبت نشده است.</p>:<div className="expert-list">{events.map(x=><article key={x.id}><div><b>{x.requested_credit_units} واحد · محصول {x.product_id.slice(0,8)}</b><small>{new Date(x.created_at).toLocaleDateString("fa-IR")} · {x.review_note||"در انتظار بررسی"}</small></div><span className="expert-tag">{({pending:"در انتظار بررسی",approved:"تأییدشده",credited:"اعتبار افزوده شد",declined:"ردشده",cancelled:"لغوشده"} as Record<string,string>)[x.status]||x.status}</span></article>)}</div>}</section></>}</section>;
+ const [balance,setBalance]=useState(0);
+ const [monthlyCredits,setMonthlyCredits]=useState(0);
+ useEffect(()=>{
+  let active=true;
+  const refresh=async()=>{
+   if(!supabase)return;
+   const [pricing,firstPage]=await Promise.all([
+    db.from("specialist_workspace_pricing").select("included_monthly_credits").eq("id",1).maybeSingle(),
+    db.from("specialist_workspace_credit_ledger").select("delta_units").eq("expert_profile_id",profileId).order("created_at",{ascending:true}).range(0,999)
+   ]);
+   if(!active)return;
+   if(!pricing.error)setMonthlyCredits(Math.max(0,Number(pricing.data?.included_monthly_credits||0)));
+   if(firstPage.error){setBalance(0);return;}
+   let total=(firstPage.data||[]).reduce((sum:any,row:any)=>sum+Number(row.delta_units||0),0);
+   let offset=1000;
+   while((firstPage.data||[]).length===1000){
+    const page=await db.from("specialist_workspace_credit_ledger").select("delta_units").eq("expert_profile_id",profileId).order("created_at",{ascending:true}).range(offset,offset+999);
+    if(!active||page.error)break;
+    total+=(page.data||[]).reduce((sum:any,row:any)=>sum+Number(row.delta_units||0),0);
+    if((page.data||[]).length<1000)break;
+    offset+=1000;
+   }
+   if(active)setBalance(Math.max(0,total));
+  };
+  void refresh();
+  const channel=supabase?.channel("specialist-green-credit-"+profileId).on("postgres_changes",{event:"*",schema:"public",table:"specialist_workspace_credit_ledger",filter:"expert_profile_id=eq."+profileId},()=>{void refresh();}).subscribe();
+  return()=>{active=false;if(channel)void supabase?.removeChannel(channel);};
+ },[profileId]);
+ const progress=monthlyCredits>0?Math.max(0,Math.min(100,balance/monthlyCredits*100)):(balance>0?100:0);
+ return <div className="specialist-green-credit-line" dir="rtl" aria-label="اعتبار سبز متخصص">
+  <span>اعتبار سبز متخصص</span>
+  <div className="specialist-green-credit-track" role="meter" aria-label="میزان اعتبار سبز متخصص" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(progress)}>
+   <span className="specialist-green-credit-fill" style={{width:progress+"%"}}/>
+  </div>
+ </div>;
 }
 export function SpecialistEconomyAdminPanel(){
  const [pricing,setPricing]=useState<Pricing|null>(null),[rules,setRules]=useState<Rule[]>([]),[events,setEvents]=useState<any[]>([]),[productId,setProductId]=useState(""),[credits,setCredits]=useState(""),[minimum,setMinimum]=useState("1"),[notes,setNotes]=useState(""),[busy,setBusy]=useState(false),[notice,setNotice]=useState("");

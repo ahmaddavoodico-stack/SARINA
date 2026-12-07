@@ -1,0 +1,90 @@
+import {
+  isIsoDate,
+  isStoreOfferReady,
+  sanitizeProductivityProposal,
+  sanitizeStoreOfferProposal,
+} from "./public-conversation.ts";
+
+Deno.test("workflow date validation rejects impossible calendar dates", () => {
+  if (!isIsoDate("2026-12-07")) throw new Error("valid date was rejected");
+  if (isIsoDate("2026-02-31")) throw new Error("impossible date was accepted");
+  if (isIsoDate("07-12-2026")) throw new Error("non-ISO date was accepted");
+});
+
+Deno.test("productivity extraction accepts only known metrics, units and sample bases", () => {
+  const result = sanitizeProductivityProposal({
+    measurements: [
+      {
+        metric_code: "yield_per_tree",
+        value: 42,
+        unit_code: "kg/tree",
+        basis: "sample_trees",
+        sample_size: 5,
+        sampling_method: "five representative trees",
+      },
+      {
+        metric_code: "unknown_metric",
+        value: 100,
+        unit_code: "kg",
+        basis: "farm",
+      },
+      {
+        metric_code: "yield_per_tree",
+        value: 30,
+        unit_code: "kg/tree",
+        basis: "sample_trees",
+        sample_size: 0,
+        sampling_method: "sample",
+      },
+    ],
+    observations: [
+      { factor_code: "soil_ph", value: 7.2, unit_code: "pH" },
+      { factor_code: "unapproved_factor", value: 1, unit_code: "unit" },
+    ],
+  }, new Set(["yield_per_tree"]), new Map([["yield_per_tree", "kg/tree"]]));
+
+  if (result.measurements.length !== 1) throw new Error("invalid productivity measurements were not filtered");
+  if (result.observations.length !== 1) throw new Error("unapproved context observations were not filtered");
+});
+
+Deno.test("store offer proposal requires a valid farm crop cycle and active category", () => {
+  const cropCycleId = "08872307-d7c5-448b-861e-ccbf85c17faf";
+  const valid = sanitizeStoreOfferProposal({
+    crop_cycle_id: cropCycleId,
+    product_name: "خرمای برحی",
+    category_code: "dates",
+    unit_label: "kg",
+    minimum_order_qty: 10,
+    availability_state: "pre_harvest",
+    expected_quantity: 1200,
+    expected_ready_date: "2027-08-15",
+    quality_claims: null,
+    packaging_capabilities: [],
+  }, new Set(["dates"]), new Set([cropCycleId]));
+  if (!isStoreOfferReady(valid)) throw new Error("complete valid offer was rejected");
+  if (valid.expected_quantity !== 1200) throw new Error("farmer estimate was lost");
+
+  const invalid = sanitizeStoreOfferProposal({
+    crop_cycle_id: cropCycleId,
+    product_name: "خرمای برحی",
+    category_code: "not-an-active-category",
+    unit_label: "kg",
+    minimum_order_qty: 10,
+    availability_state: "pre_harvest",
+  }, new Set(["dates"]), new Set([cropCycleId]));
+  if (isStoreOfferReady(invalid)) throw new Error("unknown category was accepted");
+});
+
+Deno.test("store offer sanitizer rejects crop cycles outside the selected farm", () => {
+  const result = sanitizeStoreOfferProposal({
+    crop_cycle_id: "08872307-d7c5-448b-861e-ccbf85c17faf",
+    product_name: "خرمای برحی",
+    category_code: "dates",
+    unit_label: "kg",
+    minimum_order_qty: 10,
+    availability_state: "pre_harvest",
+  }, new Set(["dates"]), new Set());
+  if (result.crop_cycle_id !== null || isStoreOfferReady(result)) {
+    throw new Error("crop cycle outside selected farm was accepted");
+  }
+});

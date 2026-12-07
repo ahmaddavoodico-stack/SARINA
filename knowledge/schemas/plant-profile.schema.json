@@ -1,0 +1,195 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://sarina.example/schemas/plant-profile.v1.json",
+  "title": "SARINA Plant Profile",
+  "description": "Context-bounded agricultural plant and crop profile. A schema contract only; it does not imply approval or publication.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "id", "status", "identity", "categories", "provenance", "review"],
+  "properties": {
+    "schema_version": { "const": "1.0.0" },
+    "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9._-]{2,127}$" },
+    "status": { "enum": ["draft", "pending_review", "approved", "published", "deprecated", "rejected"] },
+    "identity": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["scientific_name", "names"],
+      "properties": {
+        "scientific_name": { "type": "string", "minLength": 2 },
+        "taxonomic_authority": { "type": ["string", "null"] },
+        "names": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["language", "name"],
+            "properties": {
+              "language": { "type": "string", "minLength": 2 },
+              "name": { "type": "string", "minLength": 1 },
+              "region": { "type": ["string", "null"] },
+              "kind": { "enum": ["common", "local", "synonym", "cultivar"] }
+            }
+          }
+        },
+        "cultivar": { "type": ["string", "null"] },
+        "synonyms": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "categories": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "enum": ["fruit_tree", "field_crop", "vegetable", "forage", "medicinal", "aromatic", "cover_crop", "ornamental", "agroforestry", "other"] }
+    },
+    "growth": {
+      "type": "object",
+      "properties": {
+        "life_cycle": { "enum": ["annual", "biennial", "perennial", "unknown"] },
+        "phenological_stages": { "type": "array", "items": { "type": "string" } },
+        "mature_height_m": { "$ref": "#/$defs/optionalRange" },
+        "root_depth_m": { "$ref": "#/$defs/optionalRange" },
+        "root_spread_m": { "$ref": "#/$defs/optionalRange" }
+      },
+      "additionalProperties": false
+    },
+    "regional_suitability": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["region_scope", "suitability_status"],
+        "properties": {
+          "region_scope": { "type": "string" },
+          "agroecological_zone": { "type": ["string", "null"] },
+          "suitability_status": { "enum": ["suitable", "conditional", "unsuitable", "unknown"] },
+          "temperature_c": { "$ref": "#/$defs/optionalRange" },
+          "heat_tolerance": { "type": ["string", "null"] },
+          "cold_tolerance": { "type": ["string", "null"] },
+          "seasonal_window": { "type": ["string", "null"] },
+          "limitations": { "type": "array", "items": { "type": "string" } },
+          "evidence_refs": { "type": "array", "items": { "type": "string" } }
+        }
+      }
+    },
+    "requirements": {
+      "type": "object",
+      "properties": {
+        "light": { "type": ["string", "null"] },
+        "soil_textures": { "type": "array", "items": { "type": "string" } },
+        "soil_ph": { "$ref": "#/$defs/optionalRange" },
+        "salinity_tolerance": { "type": ["string", "null"] },
+        "drainage": { "type": ["string", "null"] },
+        "water_need": { "type": ["string", "null"] },
+        "water_quality_sensitivity": { "type": ["string", "null"] },
+        "nutrition_notes": { "type": "array", "items": { "type": "string" } }
+      },
+      "additionalProperties": false
+    },
+    "cultivation": {
+      "type": "object",
+      "properties": {
+        "spacing_m": { "$ref": "#/$defs/optionalRange" },
+        "planting_density_per_ha": { "$ref": "#/$defs/optionalRange" },
+        "propagation": { "type": "array", "items": { "type": "string" } },
+        "planting_method": { "type": ["string", "null"] },
+        "pruning_and_maintenance": { "type": "array", "items": { "type": "string" } },
+        "harvest_notes": { "type": "array", "items": { "type": "string" } }
+      },
+      "additionalProperties": false
+    },
+    "productivity_metrics": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["metric", "value", "unit", "measurement_basis"],
+        "properties": {
+          "metric": { "type": "string" },
+          "value": { "type": ["number", "null"] },
+          "unit": { "type": "string" },
+          "measurement_basis": { "type": "string" },
+          "sample_size": { "type": ["integer", "null"], "minimum": 1 },
+          "period": { "type": ["string", "null"] },
+          "methodology": { "type": ["string", "null"] },
+          "evidence_refs": { "type": "array", "items": { "type": "string" } }
+        }
+      }
+    },
+    "hazards": {
+      "type": "object",
+      "properties": {
+        "pests": { "type": "array", "items": { "type": "string" } },
+        "diseases": { "type": "array", "items": { "type": "string" } },
+        "toxic_or_safety_notes": { "type": "array", "items": { "type": "string" } },
+        "known_contraindications": { "type": "array", "items": { "type": "string" } }
+      },
+      "additionalProperties": false
+    },
+    "provenance": { "$ref": "#/$defs/provenance" },
+    "review": { "$ref": "#/$defs/review" },
+    "validity": {
+      "type": "object",
+      "properties": {
+        "valid_from": { "type": ["string", "null"], "format": "date" },
+        "valid_until": { "type": ["string", "null"], "format": "date" },
+        "review_trigger": { "type": "array", "items": { "type": "string" } }
+      },
+      "additionalProperties": false
+    }
+  },
+  "$defs": {
+    "optionalRange": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["min", "max", "unit"],
+      "properties": {
+        "min": { "type": ["number", "null"] },
+        "max": { "type": ["number", "null"] },
+        "unit": { "type": "string" },
+        "method": { "type": ["string", "null"] }
+      }
+    },
+    "provenance": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["source_type", "sources"],
+      "properties": {
+        "source_type": { "enum": ["peer_reviewed_research", "official_guidance", "university_extension", "laboratory_measurement", "specialist_assessment", "farmer_report", "sensor_dataset", "model_hypothesis", "mixed"] },
+        "repository_path": { "type": ["string", "null"] },
+        "content_commit": { "type": ["string", "null"] },
+        "sources": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["title", "source_url"],
+            "properties": {
+              "title": { "type": "string" },
+              "publisher": { "type": ["string", "null"] },
+              "source_url": { "type": "string", "format": "uri" },
+              "published_date": { "type": ["string", "null"], "format": "date" },
+              "accessed_date": { "type": ["string", "null"], "format": "date" },
+              "license": { "type": ["string", "null"] },
+              "notes": { "type": ["string", "null"] }
+            }
+          }
+        },
+        "evidence_grade": { "enum": ["A", "B", "C", "D", "E", "ungraded"] },
+        "confidence": { "enum": ["high", "moderate", "low", "unknown"] },
+        "limitations": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "review": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["review_state"],
+      "properties": {
+        "review_state": { "enum": ["not_reviewed", "pending", "approved", "rejected", "expired"] },
+        "reviewer_role": { "type": ["string", "null"] },
+        "reviewer_id": { "type": ["string", "null"] },
+        "reviewed_at": { "type": ["string", "null"], "format": "date-time" },
+        "review_notes": { "type": "array", "items": { "type": "string" } }
+      }
+    }
+  }
+}

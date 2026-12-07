@@ -1,54 +1,166 @@
 # SARINA ↔ Manus direct MCP integration
 
-Status: implementation prepared on `feature/sarina-manus-mcp-direct`; not deployed or live-tested.
+**Status:** Manus catalog queue and private draft-save tools are deployed. Farmer/expert chat delivery and automated SCI-to-Manus dispatch remain incomplete; do not describe the end-to-end workflow as live yet.
+**First adapter:** Manus for the Market Intelligence specialist role.
+**Authority:** SARINA Central Intelligence (SCI).
 
-## Architecture
+## Architecture and role
+
+Manus is an external research execution adapter serving SARINA's `market_intelligence_specialist` capability. It is not a second command center, does not own the market domain, does not own canonical SARINA data, and cannot grant itself permissions.
+
+SCI remains responsible for task intent, assignment policy, data scope, execution authorization, quality evaluation, result aggregation, and operational reporting. The farmer remains the final decision-maker for farm and commercial choices.
 
 Manus connects directly to the SARINA Supabase Edge Function using Streamable HTTP MCP. Activepieces is not part of this route.
 
-Endpoint after deployment:
+Production endpoint:
 
-`https://<SARINA_PROJECT_REF>.supabase.co/functions/v1/sarina-manus-mcp`
+`https://wwgkiclcpgpdktneovrx.supabase.co/functions/v1/sarina-manus-mcp`
 
 Manus authentication is a dedicated bearer token in the `Authorization` header. Never put the token in the URL, source code, GitHub, prompts, or chat messages.
 
-## Initial permission boundary
+## Current deployed capabilities
 
-The first release exposes only:
-- `sarina_connection_check`
-- `sarina_integration_capabilities`
-- `save_market_research_draft`
-- `list_market_research_drafts`
-- `get_market_research_draft`
+The deployed Edge Function exposes:
+- `sarina_connection_check` — connection and private draft-store readiness check;
+- `sarina_integration_capabilities` — read-only capability and permission description;
+- `save_market_research_draft` — insert-only private draft submission;
+- `list_market_research_drafts` — list drafts submitted through the integration;
+- `get_market_research_draft` — retrieve one draft by ID.
 
-Manus cannot read farmer identities, farms, private conversations, orders, payment data, or the active product catalog. It cannot publish products, alter prices/inventory, contact companies, or publish external content.
+The deployed function was observed as ACTIVE (version 1, platform JWT verification disabled because the function performs its own bearer-token authentication). A previous authenticated connection check returned `ok=true`, `database_connected=true`, and `draft_store_ready=true`. These are historical observations, not a live health assertion for every future moment.
 
-Market research is saved to `public.sarina_manus_market_research_drafts` with status `pending_review`. The table has RLS enabled and no client policies; only the Edge Function's server-side service role can access it. Approval remains a human SARINA action.
+## Permission boundary
+
+Manus cannot:
+- read farmer identities, farm records, private conversations, orders, payments, or the active product catalog;
+- publish or edit active products;
+- change prices or inventory;
+- place orders, issue refunds, or make payments;
+- contact buyers or companies;
+- publish external content;
+- change production configuration.
+
+Market research is saved to `public.sarina_manus_market_research_drafts` with status `pending_review`. The table has RLS enabled and no client policies; only the Edge Function's server-side service role can access it. Draft submission is not publication, factual verification, or promotion to SARINA Agricultural Intelligence (SAI).
+
+## Operational status semantics
+
+Do not infer that Manus is currently ready merely because the Edge Function is deployed or because a previous connection check succeeded.
+
+- `responding`: a recent authenticated MCP request was received.
+- `ready`: a fresh heartbeat and capability/capacity report confirms availability for new work.
+- `busy`: a known active mission is running.
+- `degraded`: communication works but capability, quota, or reliability is limited.
+- `offline`: the configured health window elapsed without a heartbeat.
+- `unknown`: current evidence is insufficient.
+
+The authenticated heartbeat tool and fleet dashboard are now implemented. The runtime registry is still empty until Manus sends a fresh signal; the console must not display a fabricated green readiness state.
+
+## First pilot mission
+
+The first controlled research mission is:
+
+- Title: `Assess Khuzestan Dates Export Readiness for the UAE`
+- Manus task ID: `Eii9EWz735xAwtbPSDNrBh`
+- Task URL: https://manus.im/app/Eii9EWz735xAwtbPSDNrBh
+
+Do not create a duplicate mission or poll its status. When Manus completes, it should save exactly one private draft and retrieve that same draft ID if its tools permit. If it cannot complete the save/read round-trip, it must state that explicitly.
+
+The first report is intentionally presented to the project owner for a one-time pilot evaluation. Evaluate source quality, regulatory applicability, coverage, evidence discipline, practical usefulness, and governance compliance. This one-time review does not establish a permanent requirement that a human read every agent mission.
+
+## Current limitations
+
+- The connection check has previously succeeded, but a real research-draft save/get round-trip has not yet been verified.
+- The first mission's report quality and Manus performance have not yet been assessed.
+- The current MCP flow is Manus → SARINA (tool calls and draft submission). A secure SCI → Manus mission-dispatch path has not yet been demonstrated.
+- The SCI durable queue primitives exist, but a production worker does not yet consume them.
+- The current specialist collaboration planner and aggregator still require human review; exception-based automated quality review is a target operating policy, not an active runtime feature.\n- Catalog queue records are created automatically when a farmer shares a produce brief with Manus. Manus must call the new list/get/save tools to consume and complete the task. This is pull-based MCP task pickup, not a push notification or background worker.\n- A saved catalog is private and not yet attached to farmer/expert chat messages. The chat approval workflow and the rule that both parties approve before marketing starts still need implementation.
+- No Manus heartbeat/capacity report has yet been received to support a truthful `ready` status.
 
 ## Required server secrets
 
 Configure these only in Supabase Edge Function secrets:
 - `SARINA_MANUS_ACCESS_TOKEN`: independently generated random secret, at least 32 characters.
-- `SUPABASE_URL`: Supabase project URL (normally already available to Edge Functions).
-- `SUPABASE_SERVICE_ROLE_KEY`: server-only service role key (normally already available to Edge Functions). Never expose it to Manus or browser clients.
+- `SUPABASE_URL`: project URL (normally already available to Edge Functions).
+- `SUPABASE_SERVICE_ROLE_KEY`: server-only service role key. Never expose it to Manus or browser clients.
 
 The Manus token must be different from all Supabase API keys. Rotate it if exposed.
 
-## Deployment and connection checklist
-
-1. Review and test this branch before production deployment.
-2. Apply migration `20261125010000_sarina_manus_direct_mcp_drafts.sql`.
-3. Configure `SARINA_MANUS_ACCESS_TOKEN` as an Edge Function secret.
-4. Deploy `sarina-manus-mcp` with platform JWT verification disabled because this endpoint authenticates using its own bearer token. The function rejects requests unless the token is present and valid.
-5. Test the MCP handshake and tool listing with a valid token; confirm missing/invalid tokens return 401 and missing server secret returns 503.
-6. In Manus → Connectors → Custom MCP → Direct configuration, add:
-   - Name: `SARINA`
-   - Transport: `HTTP`
-   - URL: the endpoint above
-   - Header: `Authorization` = `Bearer <SARINA_MANUS_ACCESS_TOKEN>`
-7. Run `sarina_connection_check`, then verify a sample report can be saved as a private draft and appears in SARINA.
-8. Do not merge or claim live connectivity until the acceptance checks pass.
-
 ## Rollback
 
-Disable or delete the Edge Function and revoke/rotate `SARINA_MANUS_ACCESS_TOKEN`. The draft table is isolated and can remain in place for audit/history.
+Disable or delete the Edge Function and revoke/rotate `SARINA_MANUS_ACCESS_TOKEN`. The private draft table is isolated and can remain in place for audit/history.
+
+
+## SCI runtime heartbeat and mission linkage
+
+The gateway now exposes `sarina_agent_heartbeat`. It accepts Manus-reported active task count, declared capacity, and the MCP capability names it can access. The gateway persists an authenticated heartbeat and append-only health event for the `manus_market_intelligence` runtime. The existing `sarina_connection_check` also records a capability/connection signal after the database draft store check succeeds.
+
+SCI derives readiness from a fresh heartbeat and capability signal; stale heartbeats become offline and incomplete capability evidence remains responding/unknown. A heartbeat does not enable provider dispatch: `dispatch_enabled` remains false, and there is still no production queue worker or SCI-to-Manus dispatch path.
+
+`save_market_research_draft` accepts an optional `external_task_id`. When it matches a mission already registered in SCI, the private draft is linked to that mission and the mission enters owner review. The existing Khuzestan dates → UAE task is recorded as an external mission link; no farmer, farm, or owner identity is fabricated. The owner console can also link a saved Manus draft explicitly. A successful draft save also refreshes or creates a minimal responding runtime signal; this never claims capacity or ready status, and telemetry failure does not invalidate a successfully saved draft.
+
+The admin-only `sarina-agent-operations` Edge Function supplies the existing SCI admin console with fleet status, mission links, and private Manus drafts. It verifies the caller with `is_sarina_admin` before reading operational records. No provider secret or farmer data is returned.
+
+
+## Deployment verification (2026-11-26)
+
+- Supabase Edge Function `sarina-manus-mcp`: ACTIVE version 3; custom bearer authentication remains enabled.
+- Supabase Edge Function `sarina-agent-operations`: ACTIVE version 1; JWT verification enabled and admin authorization checked in the handler.
+- Database migration version `20261126102437` is applied. Runtime and health-event tables are service-role-only; no direct anon/authenticated table privileges are granted.
+- The production frontend deployment for the SCI console is READY on commit `2b2fd1c5cdfdfe039441cb8f052d4415c0a6797f`.
+- At verification time the runtime registry contained no heartbeat rows and the Manus draft store contained no reports. No agent is therefore labelled ready, and the first mission remains linked but awaiting a saved report.
+
+
+## Farmer-consented produce analysis (MCP gateway version 5)
+
+- `get_shared_produce_offer_brief` reads one minimized offer snapshot only while a matching `marketplace_manus_offer_briefs` row remains in `shared` state.
+- The snapshot is created only after the farmer explicitly opts in from the offer workspace. It excludes farm/user identifiers, private contact information and conversation history; farm or producer names are included only when the farmer selected that disclosure level.
+- `save_market_research_draft` accepts optional `produce_offer_id`. When supplied, the gateway requires an active farmer-consented brief and links the resulting private draft to that offer. The draft remains `pending_review` and is not published or treated as verified guidance.
+- The farmer can revoke a brief in SARINA; after revocation the MCP read tool no longer returns it. Manus cannot contact buyers, publish products, change price/stock, or make commercial commitments.
+- The in-app flow prepares a research prompt and consented brief; it does not dispatch a Manus mission automatically. The mission must still be started through the configured Manus interface.
+
+
+## Catalog production queue (2026-12-03)
+
+- Database migration: `20261203060000_sarina_manus_catalog_production_queue`.
+- A private `sarina_manus_catalog_tasks` row is created when a farmer-consented `marketplace_manus_offer_briefs` row enters `shared`; existing shared briefs were backfilled.
+- Manus receives only the minimized consent snapshot. It does not receive farm records, user identities, private conversations, or the live product catalog.
+- Gateway version 0.2.0 exposes `list_pending_catalog_tasks`, `get_catalog_production_task`, and `save_catalog_draft`. Catalog HTML is stored as a private draft and rejects active script/form/embed content.
+- The former admin-only Manus research-draft review panel has been removed from the central admin dashboard. Seller and product regulatory review remains a separate administrative responsibility.
+- The gateway has no push dispatch worker. Manus must refresh its MCP tool list and call the pending-task tool to pick up queued work. Farmer/expert chat delivery, approval actions, and campaign start gates remain pending; no catalog is published and no buyer outreach is authorized by this queue.
+
+
+## Catalog task lifecycle hardening (2026-12-06)
+
+The catalog queue now records per-task execution evidence:
+- `claimed_at` is written only by the authenticated MCP claim operation;
+- `last_activity_at`, `attempt_count`, `error_code`, and `error_message` support operational visibility and bounded retries;
+- `external_task_id` and `external_task_url` are optional provider references, populated only when Manus registers a real provider task;
+- `register_catalog_external_execution` stores a provider task reference after the SARINA task has been claimed;
+- `report_catalog_task_failure` marks a claimed task failed with a structured error;
+- `save_catalog_draft` advances the task to `draft_ready` and records its completion timestamp.
+
+Farmers can read only status/result metadata for their own catalog tasks. They cannot read the minimized source snapshot or modify attempt counters. A farmer may retry a failed task only while the matching consent brief remains shared; retry clears stale provider references and returns the task to `queued`.
+
+The farmer produce workspace now displays task state, attempt count, error information, and a registered Manus task link when one exists. It includes a manual refresh action and a consent-bound retry action. The existing queued task is not marked started until Manus actually claims it through the authenticated MCP tool.
+
+## Official Manus API v2 dispatch
+
+The farmer workspace now invokes the `sarina-manus-dispatch` Edge Function immediately after consent is recorded. The function verifies the authenticated farmer, seller ownership, offer ownership, and still-active consent brief before creating a private Manus task with `POST /v2/task.create`. It stores the returned provider task ID and HTTPS task URL, then performs an initial `task.listMessages` status check.
+
+The dispatcher registers the SARINA webhook URL through `webhook.list` / `webhook.create` when needed. The separate `sarina-manus-webhook` Edge Function verifies Manus RSA-SHA256 signatures and a five-minute timestamp window before processing `task_created` and `task_stopped` events. Event IDs are stored in a service-role-only idempotency ledger. A stopped Manus task is not treated as a finished catalog: SARINA waits for `save_catalog_draft` to succeed before showing the catalog as ready.
+
+Required Supabase Edge Function secret: `MANUS_API_KEY`. Optional secrets: `MANUS_SARINA_CONNECTOR_ID` (when the SARINA MCP connector should be explicitly selected) and `MANUS_PROJECT_ID` (when a Manus project with the correct default connectors is configured). The dispatcher keeps tasks private and uses the user's default enabled connectors when no connector ID or project is supplied. If `MANUS_API_KEY` is absent, the task remains queued and the function returns `MANUS_API_KEY_NOT_CONFIGURED`; it does not pretend the task was sent.
+
+The API key must be stored only in Supabase Edge Function Secrets, never in source code, a database row, the browser, or chat. Once configured, no farmer copy/paste is required for dispatch. The existing MCP pull tools remain available as a controlled fallback and for task-specific catalog retrieval/saving.
+
+
+### Central SCI registry linkage
+
+Each successfully created Manus API task is also registered in `public.sci_external_missions` with its provider ID, URL, adapter, specialist role, domain, initiating auth user, and linked catalog task. The catalog task stores the current `sci_external_mission_id`; retries create a new central mission row so previous provider attempts remain auditable. Verified provider status changes and catalog draft completion/failure are synchronized back to this central registry. The Manus runtime's `dispatch_enabled` flag reflects whether `MANUS_API_KEY` is configured, while the separate MCP heartbeat still reports capability and capacity evidence.
+
+
+### Admin review and farmer companion delivery
+
+A Manus catalog is not treated as publishable when the provider stops. Only a successful `save_catalog_draft` moves it to `draft_ready`. The central admin review workspace now lists those private drafts and supports `approved`, `revision_requested`, and `rejected` decisions. Each decision records the reviewer, timestamp, notes, and an entry in the SARINA admin audit log.
+
+The review transaction writes a `catalog_result` notification linked to the catalog task. `SarinaCompanion` reads that notification type alongside market research results and presents the reviewed summary in the farmer's SARINA conversation. Client-side notification inserts remain revoked; only trusted server-side review functions can create notifications. A revision request returns the task to the Manus MCP revision path, and the next saved draft clears the previous review markers.

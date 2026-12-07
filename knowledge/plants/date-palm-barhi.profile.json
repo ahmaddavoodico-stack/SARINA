@@ -1,0 +1,54 @@
+{
+  "schema_version": "1.0.0",
+  "id": "date-palm.barhi",
+  "status": "draft",
+  "identity": {
+    "scientific_name": "Phoenix dactylifera L.",
+    "names": [
+      {"language":"fa","name":"خرما","kind":"common"},
+      {"language":"fa","name":"برحی","kind":"cultivar"},
+      {"language":"en","name":"Date palm","kind":"common"},
+      {"language":"en","name":"Barhi","kind":"cultivar"}
+    ],
+    "cultivar": "Barhi",
+    "synonyms": []
+  },
+  "categories": ["fruit_tree","agroforestry"],
+  "growth": {"life_cycle":"perennial","phenological_stages":["vegetative growth","flowering","fruit set","Kimri","Khalal","Rutab","Tamar"]},
+  "regional_suitability": [],
+  "requirements": {
+    "light":"Full sun is generally required for commercial fruit production; local cultivar and climate context must be checked.",
+    "soil_textures":["sandy","loamy","clay only where drainage is adequate"],
+    "soil_ph":{"min":null,"max":null,"unit":"pH","method":null},
+    "salinity_tolerance":"Relatively salt tolerant compared with many fruit crops, but growth and yield can decline under high salinity; quantify soil and irrigation-water salinity.",
+    "drainage":"Good drainage is important, particularly where soil or irrigation water is saline. Heavy soils require site-specific drainage assessment.",
+    "water_need":"High and climate-dependent. Determine irrigation scheduling from local evapotranspiration, soil water-holding capacity, water quality, rooting zone and drainage.",
+    "water_quality_sensitivity":"Assess electrical conductivity, sodium and other relevant ions; do not infer suitability from source name alone.",
+    "nutrition_notes":["Base nutrient management on soil, water and where appropriate leaf analysis; no generic fertilizer dose is specified."]
+  },
+  "cultivation": {
+    "spacing_m":{"min":null,"max":null,"unit":"m","method":"Cultivar, climate, machinery and intercropping layout dependent; use locally validated orchard design."},
+    "planting_density_per_ha":{"min":null,"max":null,"unit":"plants/ha","method":null},
+    "propagation":["Offshoots or tissue-culture plants from verified true-to-type sources; seedling palms may not retain cultivar traits."],
+    "planting_method":"Use healthy, correctly identified planting material and avoid damage to the growing point and roots.",
+    "pruning_and_maintenance":["Monitor irrigation and drainage together.","Record cultivar, palm age, spacing, pollination and bunch-management practices."],
+    "harvest_notes":["Record harvest stage and market grade when measuring yield; Barhi is marketed at more than one maturity stage depending on market."]
+  },
+  "productivity_metrics": [],
+  "hazards": {"pests":[],"diseases":[],"toxic_or_safety_notes":[],"known_contraindications":["Do not apply a universal irrigation or leaching prescription without soil, water and drainage measurements."]},
+  "provenance": {
+    "source_type":"official_guidance",
+    "repository_path":"knowledge/plants/date-palm-barhi.profile.json",
+    "content_commit":null,
+    "sources":[
+      {"title":"Date Palm Cultivation — FAO: Land preparation, planting and fertilisation","publisher":"Food and Agriculture Organization of the United Nations","source_url":"https://www.fao.org/4/y4360e/y4360e0a.htm","published_date":null,"accessed_date":"2026-11-30","license":null,"notes":"General species-level guidance; not a Barhi-specific prescription."},
+      {"title":"Date Palm Cultivation — FAO: Irrigation","publisher":"Food and Agriculture Organization of the United Nations","source_url":"https://www.fao.org/4/Y4360E/y4360e0b.htm","published_date":null,"accessed_date":"2026-11-30","license":null,"notes":"General irrigation and root-zone discussion; schedules require local calibration."},
+      {"title":"Date Palm Cultivation — FAO: Establishment of a modern date plantation","publisher":"Food and Agriculture Organization of the United Nations","source_url":"https://www.fao.org/4/y4360e/y4360e0e.htm","published_date":null,"accessed_date":"2026-11-30","license":null,"notes":"General site selection and drainage guidance."}
+    ],
+    "evidence_grade":"B",
+    "confidence":"moderate",
+    "limitations":["This is a species-level starter profile, not a validated Barhi regional package.","Regional suitability and cultivar-specific production values have not yet been added.","All numeric recommendations remain unset pending locally relevant sources."]
+  },
+  "review": {"review_state":"not_reviewed","reviewer_role":null,"reviewer_id":null,"reviewed_at":null,"review_notes":[]},
+  "validity": {"valid_from":null,"valid_until":null,"review_trigger":["New Barhi-specific regional research","Changes to local irrigation-water quality or regulations"]}
+}

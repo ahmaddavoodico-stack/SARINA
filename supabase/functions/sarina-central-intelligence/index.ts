@@ -1,6 +1,7 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.57.4";
 import { validateFarmContexts, validateSciRequest } from "./_shared/sci-contract.ts";
+import { runSciDryRun } from "./_shared/sci-dry-run.ts";
 import { routeTask, getRegisteredAgent } from "./_shared/task-orchestrator.ts";
 import {
   planSpecialistCollaboration,
@@ -8,6 +9,14 @@ import {
   type CollaborationPlan,
 } from "./_shared/specialist-collaboration.ts";
 import { createDurableTaskStore } from "../_shared/durable-task-store.ts";
+import { retrieveFaqCandidates } from "./_shared/faq-retrieval.ts";
+import { buildAgriKnowledgePromptContext, inferAgriKnowledgeScope, retrieveAgriKnowledgeCandidates } from "./_shared/agri-knowledge-retrieval.ts";
+import { buildIntercroppingPromptContext, retrievePublishedIntercroppingAssessments } from "./_shared/agri-intercropping-retrieval.ts";
+import { buildIntercroppingFarmContext } from "./_shared/agri-intercropping-farm-context.ts";
+import { recordFaqQuestionSignal } from "./_shared/faq-question-signal.ts";
+import { handlePublicConversation, handlePublicConversationHistory, validatePublicConversation } from "./_shared/public-conversation.ts";
+import { buildEnvironmentalDossier } from "./_shared/environmental-dossier.ts";
+import { expandSarinaDictionaryTerms } from "../_shared/sarina-dictionary.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -33,8 +42,39 @@ Deno.serve(async (req: Request) => {
   try { body = await req.json(); }
   catch { return reply(400, { ok: false, code: "INVALID_JSON" }); }
 
-  const issues = validateSciRequest(body);
-  if (issues.length) return reply(422, { ok: false, code: "INVALID_REQUEST", issues });
+  const conversationMode = typeof body === "object" && body !== null && !Array.isArray(body) &&
+    (body as Record<string, unknown>).mode === "conversation";
+  const conversationHistoryMode = typeof body === "object" && body !== null && !Array.isArray(body) &&
+    (body as Record<string, unknown>).mode === "conversation_history";
+  const environmentalDossierMode = typeof body === "object" && body !== null && !Array.isArray(body) &&
+    (body as Record<string, unknown>).mode === "environmental_dossier";
+  const requestRecord = typeof body === "object" && body !== null && !Array.isArray(body)
+    ? body as Record<string, unknown> : {};
+  const workflowContext = requestRecord.workflow_context === "productivity" || requestRecord.workflow_context === "store"
+    ? requestRecord.workflow_context : undefined;
+  const workflowFarmId = typeof requestRecord.workflow_farm_id === "string" &&
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(requestRecord.workflow_farm_id)
+    ? requestRecord.workflow_farm_id : undefined;
+  if ((requestRecord.workflow_context !== undefined && !workflowContext) ||
+      (requestRecord.workflow_farm_id !== undefined && !workflowFarmId)) {
+    return reply(422, { ok: false, code: "INVALID_WORKFLOW_CONTEXT" });
+  }
+  if (conversationMode) {
+    if (!validatePublicConversation((body as Record<string, unknown>).messages)) {
+      return reply(422, { ok: false, code: "INVALID_CONVERSATION_MESSAGES" });
+    }
+  } else if (conversationHistoryMode) {
+    // History retrieval is authenticated and ownership-scoped in the handler.
+  } else if (environmentalDossierMode) {
+    const request = body as Record<string, unknown>;
+    if (typeof request.farm_id !== "string" ||
+        !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(request.farm_id)) {
+      return reply(422, { ok: false, code: "INVALID_FARM_ID" });
+    }
+  } else {
+    const issues = validateSciRequest(body);
+    if (issues.length) return reply(422, { ok: false, code: "INVALID_REQUEST", issues });
+  }
 
   const supabaseUrl = Deno.env.get("SUPABASE_URL");
   const publishableKey = Deno.env.get("SUPABASE_ANON_KEY") ?? Deno.env.get("SUPABASE_PUBLISHABLE_KEY");
@@ -49,10 +89,82 @@ Deno.serve(async (req: Request) => {
   const { data: authData, error: authError } = await client.auth.getUser();
   if (authError || !authData.user) return reply(401, { ok: false, code: "INVALID_SESSION" });
 
+  if (environmentalDossierMode) {
+    const farmId = ((body as Record<string, unknown>).farm_id as string).trim();
+    // Resolve farm scope under the caller JWT and RLS before any context function is invoked.
+    const { data: authorizedFarm, error: authorizationError } = await client
+      .from("farms").select("id").eq("id", farmId).maybeSingle();
+    if (authorizationError || !authorizedFarm) {
+      return reply(404, { ok: false, code: "FARM_ACCESS_DENIED" });
+    }
+    const correlationId = crypto.randomUUID();
+    const dossier = await buildEnvironmentalDossier({
+      supabaseUrl,
+      publishableKey,
+      authorization,
+      farmId,
+      correlationId,
+    });
+    return reply(200, { ok: true, dossier });
+  }
+
+  if (conversationMode || conversationHistoryMode) {
+    const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+    if (!serviceRoleKey) return reply(503, { ok: false, code: "SERVER_CONFIGURATION_ERROR" });
+    const serviceClient = createClient(supabaseUrl, serviceRoleKey, {
+      auth: { persistSession: false, autoRefreshToken: false },
+    });
+    if (conversationHistoryMode) {
+      const result = await handlePublicConversationHistory({ client, serviceClient, authUser: authData.user });
+      return reply(result.status, result.body);
+    }
+    const request = body as Record<string, unknown>;
+    const conversationId = typeof request.conversation_id === "string" ? request.conversation_id : undefined;
+    const imageDataUrl = typeof request.image_data_url === "string" ? request.image_data_url : undefined;
+    if (request.image_data_url !== undefined && (!imageDataUrl || imageDataUrl.length > 1_800_000 || !/^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/.test(imageDataUrl))) {
+      return reply(422, { ok: false, code: "INVALID_IMAGE_ATTACHMENT" });
+    }
+    if (conversationId && !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(conversationId)) {
+      return reply(422, { ok: false, code: "INVALID_CONVERSATION_ID" });
+    }
+    const result = await handlePublicConversation({
+      client,
+      serviceClient,
+      authUser: authData.user,
+      messages: request.messages as { role: "user" | "assistant"; content: string }[],
+      imageDataUrl,
+      conversationId,
+      workflowContext,
+      workflowFarmId,
+    });
+    return reply(result.status, result.body);
+  }
+
   const farmId = (body as Record<string, unknown>).farm_id as string;
   const { data: farm, error: farmError } = await client
     .from("farms").select("id").eq("id", farmId).maybeSingle();
   if (farmError || !farm) return reply(404, { ok: false, code: "FARM_ACCESS_DENIED" });
+
+  const requestBody = body as Record<string, unknown>;
+  const question = requestBody.question as string;
+  const language = requestBody.language === "en" || requestBody.language === "ar"
+    ? requestBody.language
+    : "fa";
+  // FAQ is a read-only candidate source. It never bypasses SCI routing,
+  // risk policy, specialist review, or farmer-specific context validation.
+  const faqRetrieval = await retrieveFaqCandidates(client, { question, language });
+
+  // Optional, privacy-preserving FAQ frequency capture. It is disabled unless
+  // explicitly enabled; only an HMAC fingerprint is stored, never question text.
+  if (Deno.env.get("SCI_FAQ_SIGNALS_ENABLED") === "true") {
+    const signalServiceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+    if (signalServiceKey) {
+      const signalClient = createClient(supabaseUrl, signalServiceKey, {
+        auth: { persistSession: false, autoRefreshToken: false },
+      });
+      await recordFaqQuestionSignal(signalClient, signalServiceKey, { question, language });
+    }
+  }
 
   // Assemble minimum farm context through existing caller-JWT Edge Functions.
   // These endpoints independently enforce the same user's RLS access; no
@@ -104,6 +216,138 @@ Deno.serve(async (req: Request) => {
     return reply(422, { ok: false, code: "FARM_CONTEXT_VALIDATION_FAILED", issues: contextIssues });
   }
 
+  // Crop scope comes only from the caller-authorized farm crop-cycle records.
+  // If the crop/variety cannot be recognized, crop-specific knowledge is not queried.
+  const { data: cropCycleRows, error: cropCycleError } = await client
+    .from("crop_cycles")
+    .select("crop_label,variety_label")
+    .eq("farm_id", farmId)
+    .order("created_at", { ascending: false })
+    .limit(20);
+  const cropScope = inferAgriKnowledgeScope([
+    ...(cropCycleError ? [] : cropCycleRows ?? []),
+    ...(Array.isArray(landPayload.crop_groups) ? landPayload.crop_groups : []),
+  ]);
+  const agriKnowledgeRetrieval = await retrieveAgriKnowledgeCandidates(client, {
+    question,
+    language,
+    cropCode: cropScope.cropCode,
+    varietyCode: cropScope.varietyCode,
+  });
+
+  const intercroppingFarmContext = buildIntercroppingFarmContext({
+    land: landPayload,
+    cropCode: cropScope.cropCode,
+    varietyCode: cropScope.varietyCode,
+    question,
+  });
+  const intercroppingIntent = /کشت\s*ترکیبی|گیاهان?\s*همراه|هم‌کشت|همکشت|زیرکشت|کاشت\s*بین|intercropping|companion\s*plant|cover\s*crop/i.test(question);
+  const intercroppingRetrieval = intercroppingIntent
+    ? await retrievePublishedIntercroppingAssessments(client, {
+      cropCode: cropScope.cropCode,
+      varietyCode: cropScope.varietyCode,
+      farmContext: intercroppingFarmContext.context,
+    })
+    : { status: "skipped_no_crop_scope" as const, assessments: [] };
+  const intercroppingPromptContext = intercroppingIntent
+    ? buildIntercroppingPromptContext(
+      intercroppingRetrieval.assessments,
+      intercroppingFarmContext.evidence,
+      intercroppingRetrieval.status,
+    )
+    : "";
+
+
+  if (requestBody.mode === "dry_run") {
+    // This explicit dry-run mode does not call a real agent,
+    // model, provider, durable queue, or domain operation. Human-review routes
+    // are held; other routes receive only a synthetic result.
+    const requestId = crypto.randomUUID();
+    const dryRun = runSciDryRun({
+      farmId,
+      question: (body as Record<string, unknown>).question as string,
+      requestId,
+      modalities: ["text"],
+    });
+    return reply(202, {
+      ok: true,
+      request_id: requestId,
+      status: "simulated_task_lifecycle_completed_or_held_for_review",
+      execution_mode: "simulated",
+      persistence: "in_memory_invocation_only",
+      orchestration: dryRun,
+      faq_retrieval: {
+        status: faqRetrieval.status,
+        candidate_count: faqRetrieval.candidates.length,
+        candidates: faqRetrieval.candidates,
+        automatic_answering_enabled: false,
+      },
+      agri_knowledge_retrieval: {
+        status: agriKnowledgeRetrieval.status,
+        crop_code: agriKnowledgeRetrieval.crop_code,
+        variety_code: agriKnowledgeRetrieval.variety_code,
+        candidate_count: agriKnowledgeRetrieval.candidates.length,
+        candidate_refs: agriKnowledgeRetrieval.candidates.map((candidate) => ({
+          entry_id: candidate.entry_id,
+          version_id: candidate.version_id,
+          risk_level: candidate.risk_level,
+          answer_mode: candidate.answer_mode,
+          evidence_grade: candidate.evidence_grade,
+          confidence: candidate.confidence,
+          retrieval_score: candidate.retrieval_score,
+        })),
+        knowledge_context: buildAgriKnowledgePromptContext(agriKnowledgeRetrieval.candidates),
+        automatic_answering_enabled: false,
+      },
+      intercropping_retrieval: {
+        status: intercroppingRetrieval.status,
+        assessment_count: intercroppingRetrieval.assessments.length,
+        assessments: intercroppingRetrieval.assessments,
+        prompt_context: intercroppingPromptContext,
+        farm_context_quality: intercroppingFarmContext.quality,
+        farm_context_evidence: intercroppingFarmContext.evidence,
+        automatic_planting_recommendation_enabled: false,
+      },
+      farm_access: "verified_under_caller_jwt_and_rls",
+      context_manifest: {
+        farm_id: farmId,
+        weather: {
+          source: weatherPayload.source,
+          retrieved_at: weatherPayload.retrieved_at,
+          forecast_days: Array.isArray(weatherPayload.forecast) ? weatherPayload.forecast.length : 0,
+        },
+        land: {
+          schema: landPayload.schema,
+          retrieved_at: landPayload.retrieved_at,
+          soil_test_count: Array.isArray(landPayload.soil_tests) ? landPayload.soil_tests.length : 0,
+          water_test_count: Array.isArray(landPayload.water_tests) ? landPayload.water_tests.length : 0,
+          farmer_report_count: Array.isArray(landPayload.farmer_reports) ? landPayload.farmer_reports.length : 0,
+          regional_context_status: (landPayload.regional_context as Record<string, unknown>)?.status ?? "unknown",
+        },
+      },
+      model_invoked: false,
+      provider_selected: false,
+      physical_action_authorized: false,
+    });
+  }
+
+  if (Deno.env.get("SCI_DURABLE_TASKS_ENABLED") !== "true") {
+    // Never substitute a synthetic result for a real request. If durable
+    // dispatch is disabled, leave the validated request pending and explicit.
+    return reply(202, {
+      ok: true,
+      request_id: crypto.randomUUID(),
+      status: "context_validated_pending_signed_dispatch",
+      execution_mode: "not_dispatched",
+      persistence: "not_started",
+      farm_access: "verified_under_caller_jwt_and_rls",
+      model_invoked: false,
+      provider_selected: false,
+      physical_action_authorized: false,
+      dispatch_authorized: false,
+    });
+  }
+
   const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
   if (!serviceRoleKey) return reply(500, { ok: false, code: "DURABLE_TASK_STORE_NOT_CONFIGURED" });
 
@@ -117,18 +361,75 @@ Deno.serve(async (req: Request) => {
   });
   const taskStore = createDurableTaskStore(adminClient);
   const requestId = crypto.randomUUID();
-  const question = (body as Record<string, unknown>).question as string;
-  const language = (body as Record<string, unknown>).language === "en" ? "en" : "fa";
   const references = Array.isArray((body as Record<string, unknown>).references)
     ? (body as Record<string, unknown>).references as string[]
     : [];
-  const route = routeTask({ text: question, modalities: ["text"] });
+  const route = routeTask({ text: question + " " + expandSarinaDictionaryTerms(question), modalities: ["text"] });
+  const knowledgeRequiresReview = agriKnowledgeRetrieval.candidates.some((candidate) =>
+    candidate.risk_level === "high" || candidate.risk_level === "critical" || candidate.answer_mode === "must_escalate"
+  ) || intercroppingRetrieval.assessments.length > 0;
   const agent = getRegisteredAgent(route.agentId);
   if (!agent) return reply(500, { ok: false, code: "SCI_AGENT_REGISTRY_INCONSISTENT" });
 
+  // The coordinator handles low-risk conversational turns with the existing
+  // authenticated, budget-guarded Groq adapter. Domain/safety escalations keep
+  // their durable authorization and human-review gates below.
+  if (route.agentId === "conversation_coordinator" && route.domain === "conversation" &&
+      route.status !== "agent_unavailable" && !route.humanReviewRequired && !knowledgeRequiresReview) {
+    const result = await handlePublicConversation({
+      client,
+      serviceClient: adminClient,
+      authUser: authData.user,
+      messages: [{ role: "user", content: question }],
+      agriKnowledgeContext: [
+        buildAgriKnowledgePromptContext(agriKnowledgeRetrieval.candidates),
+        intercroppingPromptContext,
+      ].filter(Boolean).join("\n\n"),
+    });
+    return reply(result.status, {
+      ...result.body,
+      execution_mode: "live_model",
+      orchestration: {
+        route,
+        execution_status: result.body.ok === true ? "completed" : "failed",
+      },
+      model_invoked: result.body.ok === true,
+      provider_selected: result.body.ok === true ? "groq" : false,
+      physical_action_authorized: false,
+      faq_retrieval: {
+        status: faqRetrieval.status,
+        candidate_count: faqRetrieval.candidates.length,
+        automatic_answering_enabled: false,
+      },
+      intercropping_retrieval: {
+        status: intercroppingRetrieval.status,
+        assessments: intercroppingRetrieval.assessments,
+        prompt_context: intercroppingPromptContext,
+        farm_context_quality: intercroppingFarmContext.quality,
+        farm_context_evidence: intercroppingFarmContext.evidence,
+        automatic_planting_recommendation_enabled: false,
+      },
+      agri_knowledge_retrieval: {
+        status: agriKnowledgeRetrieval.status,
+        crop_code: agriKnowledgeRetrieval.crop_code,
+        candidate_count: agriKnowledgeRetrieval.candidates.length,
+        candidate_refs: agriKnowledgeRetrieval.candidates.map((candidate) => ({
+          version_id: candidate.version_id,
+          risk_level: candidate.risk_level,
+          answer_mode: candidate.answer_mode,
+          evidence_grade: candidate.evidence_grade,
+          confidence: candidate.confidence,
+        })),
+        consumed_by_model: result.body.ok === true,
+        knowledge_context: buildAgriKnowledgePromptContext(agriKnowledgeRetrieval.candidates),
+        automatic_answering_enabled: false,
+      },
+    });
+  }
+
   const now = Date.now();
   const deadlineAt = new Date(now + 15 * 60_000).toISOString();
-  const initialStatus = route.status === "assigned" && !route.humanReviewRequired
+  const initialStatus = route.status === "assigned" && !route.humanReviewRequired && !knowledgeRequiresReview
     ? "validated" as const
     : "waiting_for_human" as const;
 
@@ -150,12 +451,57 @@ Deno.serve(async (req: Request) => {
       priority: "normal",
       risk: route.humanReviewRequired ? "high" : "low",
       modalities: ["text"],
-      context_refs: ["farm:" + farmId, "weather-context:" + farmId, "land-context:" + farmId],
+      context_refs: [
+        "farm:" + farmId,
+        "weather-context:" + farmId,
+        "land-context:" + farmId,
+        ...faqRetrieval.candidates.map((candidate) => "faq-version:" + candidate.faq_version_id),
+        ...agriKnowledgeRetrieval.candidates.map((candidate) => "agri-knowledge-version:" + candidate.version_id),
+      ],
       payload_refs: ["request:" + idempotencyKey],
       permissions: ["read:verified_farm_context"],
-      request_payload: { question, language, references },
+      request_payload: {
+        question,
+        language,
+        references,
+        faq_retrieval: {
+          status: faqRetrieval.status,
+          candidate_refs: faqRetrieval.candidates.map((candidate) => ({
+            faq_entry_id: candidate.faq_entry_id,
+            faq_version_id: candidate.faq_version_id,
+            risk_level: candidate.risk_level,
+            answer_mode: candidate.answer_mode,
+            confidence: candidate.confidence,
+            retrieval_score: candidate.retrieval_score,
+          })),
+        },
+        intercropping_retrieval: {
+          status: intercroppingRetrieval.status,
+          assessments: intercroppingRetrieval.assessments,
+          prompt_context: intercroppingPromptContext,
+          farm_context_quality: intercroppingFarmContext.quality,
+          farm_context_evidence: intercroppingFarmContext.evidence,
+          automatic_planting_recommendation_enabled: false,
+        },
+        agri_knowledge_retrieval: {
+          status: agriKnowledgeRetrieval.status,
+          crop_code: agriKnowledgeRetrieval.crop_code,
+          variety_code: agriKnowledgeRetrieval.variety_code,
+          candidate_refs: agriKnowledgeRetrieval.candidates.map((candidate) => ({
+            entry_id: candidate.entry_id,
+            version_id: candidate.version_id,
+            risk_level: candidate.risk_level,
+            answer_mode: candidate.answer_mode,
+            evidence_grade: candidate.evidence_grade,
+            confidence: candidate.confidence,
+            retrieval_score: candidate.retrieval_score,
+          })),
+          knowledge_context: buildAgriKnowledgePromptContext(agriKnowledgeRetrieval.candidates),
+          automatic_answering_enabled: false,
+        },
+      },
       idempotency_key: idempotencyKey,
-      human_review_required: route.humanReviewRequired || route.status !== "assigned",
+      human_review_required: route.humanReviewRequired || route.status !== "assigned" || knowledgeRequiresReview,
       deadline_at: deadlineAt,
       max_attempts: 3,
     });
@@ -229,6 +575,14 @@ Deno.serve(async (req: Request) => {
             purpose: item.purpose,
             expected_output: item.expectedOutput,
             blocked_reasons: item.blockedReasons,
+            intercropping_retrieval: {
+              status: intercroppingRetrieval.status,
+              assessments: intercroppingRetrieval.assessments,
+              prompt_context: intercroppingPromptContext,
+              farm_context_quality: intercroppingFarmContext.quality,
+              farm_context_evidence: intercroppingFarmContext.evidence,
+              automatic_planting_recommendation_enabled: false,
+            },
             dispatch_authorized: false,
           },
           idempotency_key: idempotencyKey + ":specialist:" + item.domain,
@@ -256,6 +610,12 @@ Deno.serve(async (req: Request) => {
     status: parentTask.status,
     execution_mode: "durable_pending_authorization",
     persistence: "supabase_postgres_and_pgmq",
+    faq_retrieval: {
+      status: faqRetrieval.status,
+      candidate_count: faqRetrieval.candidates.length,
+      candidates: faqRetrieval.candidates,
+      automatic_answering_enabled: false,
+    },
     orchestration: {
       route,
       collaboration_status: collaboration?.status ?? "not_required",

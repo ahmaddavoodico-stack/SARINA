@@ -1,0 +1,128 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://sarina.example/schemas/intercropping-relation.v1.json",
+  "title": "SARINA Intercropping Relationship",
+  "description": "Directed, objective-specific and context-bounded relationship between a primary crop and a companion plant.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "id", "status", "primary_crop_id", "companion_plant_id", "objective", "compatibility", "context", "provenance", "review"],
+  "properties": {
+    "schema_version": { "const": "1.0.0" },
+    "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9._-]{2,127}$" },
+    "status": { "enum": ["draft", "pending_review", "approved", "published", "deprecated", "rejected"] },
+    "primary_crop_id": { "type": "string" },
+    "companion_plant_id": { "type": "string" },
+    "objective": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "enum": ["additional_market_crop", "ground_cover", "nitrogen_fixation", "soil_organic_matter", "erosion_control", "pollinator_support", "beneficial_insects", "shade_or_microclimate", "pest_management_research", "biodiversity", "other"] }
+    },
+    "compatibility": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["status", "rationale"],
+      "properties": {
+        "status": { "enum": ["supported", "conditionally_supported", "neutral_or_unproven", "competitive_or_risky", "not_recommended", "unknown"] },
+        "rationale": { "type": "string" },
+        "confidence": { "enum": ["high", "moderate", "low", "unknown"] },
+        "evidence_grade": { "enum": ["A", "B", "C", "D", "E", "ungraded"] },
+        "hard_constraints": { "type": "array", "items": { "type": "string" } },
+        "conditions": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "context": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["region_scope"],
+      "properties": {
+        "region_scope": { "type": "string" },
+        "agroecological_zone": { "type": ["string", "null"] },
+        "soil_textures": { "type": "array", "items": { "type": "string" } },
+        "soil_ph": { "type": ["number", "null"] },
+        "salinity_context": { "type": ["string", "null"] },
+        "drainage_context": { "type": ["string", "null"] },
+        "water_availability": { "type": ["string", "null"] },
+        "water_quality": { "type": ["string", "null"] },
+        "climate_or_season": { "type": ["string", "null"] },
+        "primary_crop_stage": { "type": ["string", "null"] },
+        "cultivar_scope": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "interaction_assessment": {
+      "type": "object",
+      "properties": {
+        "water_competition": { "enum": ["low", "moderate", "high", "unknown"] },
+        "light_interaction": { "enum": ["beneficial", "neutral", "competitive", "unknown"] },
+        "root_zone_overlap": { "enum": ["low", "moderate", "high", "unknown"] },
+        "nutrient_competition": { "enum": ["low", "moderate", "high", "unknown"] },
+        "shared_pests_or_diseases": { "type": "array", "items": { "type": "string" } },
+        "allelopathy_or_toxicity": { "type": "array", "items": { "type": "string" } },
+        "operational_conflicts": { "type": "array", "items": { "type": "string" } },
+        "potential_benefits": { "type": "array", "items": { "type": "string" } },
+        "potential_harms": { "type": "array", "items": { "type": "string" } }
+      },
+      "additionalProperties": false
+    },
+    "design": {
+      "type": "object",
+      "properties": {
+        "spatial_pattern": { "type": ["string", "null"] },
+        "spacing_m": { "type": ["number", "null"] },
+        "row_or_strip_layout": { "type": ["string", "null"] },
+        "seasonal_timing": { "type": ["string", "null"] },
+        "root_or_canopy_clearance": { "type": ["string", "null"] },
+        "management_requirements": { "type": "array", "items": { "type": "string" } },
+        "monitoring_indicators": { "type": "array", "items": { "type": "string" } },
+        "stop_conditions": { "type": "array", "items": { "type": "string" } }
+      },
+      "additionalProperties": false
+    },
+    "provenance": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["source_type", "sources"],
+      "properties": {
+        "source_type": { "enum": ["peer_reviewed_research", "official_guidance", "university_extension", "specialist_assessment", "farmer_report", "field_trial", "model_hypothesis", "mixed"] },
+        "sources": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["title", "source_url"],
+            "properties": {
+              "title": { "type": "string" },
+              "source_url": { "type": "string", "format": "uri" },
+              "publisher": { "type": ["string", "null"] },
+              "published_date": { "type": ["string", "null"], "format": "date" },
+              "license": { "type": ["string", "null"] },
+              "notes": { "type": ["string", "null"] }
+            }
+          }
+        },
+        "evidence_grade": { "enum": ["A", "B", "C", "D", "E", "ungraded"] },
+        "limitations": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "review": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["review_state"],
+      "properties": {
+        "review_state": { "enum": ["not_reviewed", "pending", "approved", "rejected", "expired"] },
+        "reviewer_role": { "type": ["string", "null"] },
+        "reviewer_id": { "type": ["string", "null"] },
+        "reviewed_at": { "type": ["string", "null"], "format": "date-time" },
+        "review_notes": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "validity": {
+      "type": "object",
+      "properties": {
+        "valid_from": { "type": ["string", "null"], "format": "date" },
+        "valid_until": { "type": ["string", "null"], "format": "date" },
+        "review_trigger": { "type": "array", "items": { "type": "string" } }
+      },
+      "additionalProperties": false
+    }
+  }
+}

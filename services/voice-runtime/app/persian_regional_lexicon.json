@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "description": "Only human-reviewed and approved regional Persian phrases may be used as ASR hints.",
+  "regions": {
+    "khuzestan": [],
+    "fars": [],
+    "east-azerbaijan": [],
+    "west-azerbaijan": [],
+    "kerman": [],
+    "khorasan-razavi": []
+  }
+}

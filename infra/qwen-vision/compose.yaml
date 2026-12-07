@@ -1,0 +1,26 @@
+services:
+  qwen-vision:
+    image: ghcr.io/ggml-org/llama.cpp:server
+    restart: unless-stopped
+    command:
+      - -m
+      - /models/Qwen3VL-2B-Instruct-Q4_K_M.gguf
+      - --mmproj
+      - /models/mmproj-Qwen3VL-2B-Instruct-Q8_0.gguf
+      - --jinja
+      - --host
+      - 0.0.0.0
+      - --port
+      - "8080"
+      - --api-key
+      - ${SARINA_QWEN_VISION_API_KEY:?Set SARINA_QWEN_VISION_API_KEY in .env}
+      - --alias
+      - sarina-qwen3-vl-2b
+      - --ctx-size
+      - "4096"
+      - --n-predict
+      - "700"
+    expose:
+      - "8080"
+    volumes:
+      - ./models:/models:ro
