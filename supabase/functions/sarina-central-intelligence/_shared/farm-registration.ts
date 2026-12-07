@@ -28,7 +28,7 @@ function mergeArray(oldValue:unknown,newValue:unknown,key:string):Obj[]{
 }
 function sanitizeConversationFlow(value:unknown):Obj{
  if(!obj(value))return {};
- const allowedSections=["farm_basics","infrastructure","irrigation","vegetation","review"];
+ const allowedSections=["farm_basics","infrastructure","irrigation","vegetation","productivity","store","review"];
  const section=txt(value.current_section,40);
  const flow:Obj={};
  if(section&&allowedSections.includes(section))flow.current_section=section;
