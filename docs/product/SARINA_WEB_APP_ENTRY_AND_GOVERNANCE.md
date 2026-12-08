@@ -148,3 +148,31 @@ This section supersedes the guest-commerce restriction in sections 2, 3, and 10 
 Search engine → public product page → cart → guest checkout → secure order confirmation and tracking. At any point, the customer may optionally register to communicate with the farmer; they may optionally install the app for a more convenient experience.
 
 The previous rule “guests cannot add to cart or purchase” is retired. The enduring rule is: **purchase is open to guests; direct farmer communication requires registration; app installation is optional convenience.**
+
+
+## 12. Approved Manus catalog design and merchandising mandate — 2026-12-08
+
+**Owner-approved direction:** Manus is responsible for helping design and prepare an attractive, professional, easy-to-use product catalog and product merchandising content for SARINA. The catalog must work as a practical buying interface, not merely as a collection of decorative product cards.
+
+### Design principle
+
+**Beauty attracts attention; structure builds trust; simplicity gets the buyer to the right product and purchase.**
+
+### Catalog experience requirements
+- Present a coherent, recognizable SARINA visual identity, using the established brand direction without allowing decoration to compete with product information.
+- Use high-quality, genuine product imagery where available. Do not fabricate product photos, product attributes, certifications, quality claims, origin, seller identity, or availability.
+- Establish a clear visual hierarchy: product image, concise product name, current approved price and unit, availability, key factual attributes, producer/seller identity, and a clear next action.
+- Make it easy to scan and compare products. Use concise descriptions, readable typography, consistent spacing, meaningful categories, and useful search/filtering where supported by the actual catalog.
+- Keep the path to the buyer's goal short: discover → understand → verify seller/product details → add to cart → checkout. Avoid unnecessary steps, confusing labels, intrusive popups, and decorative elements that obscure the purchase action.
+- Design mobile-first and responsively, with accessible contrast, readable text, comfortable touch targets, and efficient loading.
+- Product detail pages must provide enough verified information to support a confident decision while keeping secondary information organized and easy to find.
+- Maintain consistency across catalog listings, product detail pages, seller storefronts, and campaign landing destinations.
+
+### Manus responsibilities and boundaries
+- Manus may research merchandising patterns, propose catalog structures, prepare product descriptions and visual/layout concepts, and create campaign-ready catalog presentations using approved public product data.
+- Manus must treat SARINA's approved product records as the source of truth for product names, prices, units, stock, seller identity, and other factual attributes. It must not independently invent or alter these values.
+- Manus may recommend improvements to product presentation and discoverability, but changes to live catalog records, pricing, inventory, seller data, checkout, or website production require the appropriate authorized workflow and owner approval.
+- Draft designs and promotional material must be reviewed before publication. Public campaign links should point to the canonical, current SARINA product page, not an obsolete copy or a generic destination when a specific product page exists.
+- Catalog design must support the approved buyer policy in section 11: guests can browse, add to cart, and complete checkout without an account or app; registration is needed for direct farmer communication; app installation remains optional.
+
+This mandate approves the product and design direction. It does not mean that Manus has already generated or published a catalog, or that the live website/catalog implementation is complete.
