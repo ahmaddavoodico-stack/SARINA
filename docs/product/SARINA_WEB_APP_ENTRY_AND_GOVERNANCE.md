@@ -204,7 +204,7 @@ A serverless HTML metadata handler is now added for the existing public product 
 - The handler validates UUIDs, relies on the public RPC's publication and seller-verification checks, escapes HTML metadata, limits images to HTTPS URLs, returns noindex for unavailable records, and emits product-specific title, description, canonical, Open Graph, Twitter and Schema.org Product data in the first HTML response.
 - The handler then returns the current deployment's Vite HTML shell so normal browsers continue to boot the existing React application at the same public URL. The document language/direction is set to Persian for this first response.
 - Server responses are cached briefly (five minutes) to balance crawler performance with publication changes. Lookup and shell fetch timeouts are bounded to fit a short serverless request.
-- The dynamic sitemap now attempts to list both published catalog products and the existing public farmer-offer view `marketplace_produce_offers_public`. It uses only the anonymous/publishable key and does not query private offer rows.
+- The dynamic sitemap lists only published `company_supplies` catalog products, matching the public share-card RPC's catalog-product scope and the existing anonymous read policy. The farmer-offer page itself remains publicly resolvable through the share-card RPC, but offers are not enumerated in the sitemap because the existing `marketplace_produce_offers_public` view grants SELECT only to authenticated users. No broader database grant or new listing RPC is introduced.
 
 ### Remaining verification gates
 
@@ -215,4 +215,4 @@ A serverless HTML metadata handler is now added for the existing public product 
 - Verify `/sitemap.xml` contains only public product/offer URLs, then test representative URLs with Google Search Console URL Inspection and social link-preview debuggers.
 - Confirm that an unauthenticated browser still loads the React product detail view after receiving the server-rendered HTML shell.
 
-This implementation does not introduce a database migration, new database function, service-role access, private seller data, payment flow, or production deployment. Offer sitemap inclusion depends on anonymous read access to the already-public `marketplace_produce_offers_public` view; if that view is unavailable, the sitemap handler skips that source without failing the product sitemap.
+This implementation does not introduce a database migration, new database function, service-role access, private seller data, payment flow, or production deployment. The sitemap deliberately does not attempt anonymous reads from `marketplace_produce_offers_public`, whose existing grant is authenticated-only.
