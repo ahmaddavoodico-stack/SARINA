@@ -22,11 +22,11 @@ export default function MarketplaceShareCard({itemType,itemId,onLogin,onClose,on
   if(!data)return;
   const canonical=window.location.origin+window.location.pathname;
   const pageTitle=`${data.title} | SARINA`;
-  const description=(data.description||"مشاهده مشخصات و اطلاعات عمومی محصول در بازارگاه SARINA.").replace(/\\s+/g," ").slice(0,300);
+  const description=(data.description||"مشاهده مشخصات و اطلاعات عمومی محصول در بازارگاه SARINA.").replace(/\s+/g," ").slice(0,300);
   document.documentElement.lang="fa";document.documentElement.dir="rtl";document.title=pageTitle;
   const setMeta=(selector:string,attribute:string,value:string)=>{
    let element=document.head.querySelector(selector) as HTMLMetaElement|null;
-   if(!element){element=document.createElement("meta");const [key,val]=selector.match(/\\[(name|property)="([^"]+)"\\]/)?.slice(1)||[];if(key)element.setAttribute(key,val);document.head.appendChild(element);}
+   if(!element){element=document.createElement("meta");const [key,val]=selector.match(/\[(name|property)="([^"]+)"\]/)?.slice(1)||[];if(key)element.setAttribute(key,val);document.head.appendChild(element);}
    element.setAttribute(attribute,value);
   };
   setMeta('meta[name="description"]',"content",description);
