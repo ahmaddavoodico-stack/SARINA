@@ -176,3 +176,19 @@ The previous rule “guests cannot add to cart or purchase” is retired. The en
 - Catalog design must support the approved buyer policy in section 11: guests can browse, add to cart, and complete checkout without an account or app; registration is needed for direct farmer communication; app installation remains optional.
 
 This mandate approves the product and design direction. It does not mean that Manus has already generated or published a catalog, or that the live website/catalog implementation is complete.
+
+## 13. Public product-page implementation — initial branch delivery
+
+The first implementation slice is committed on `feature/farmer-portal-foundation` and is not yet merged or deployed.
+
+- Public canonical paths are `/product/{product-id}` for catalog products and `/offer/{offer-id}` for public farmer offers. These routes render independently of the authenticated application entry and use the existing public share-card RPC as their data source.
+- Product share links now use stable path-based URLs rather than query-string-only modal links.
+- After the public record loads, the page sets a product-specific document title, description, canonical URL, Open Graph and Twitter metadata, and Schema.org Product structured data. Structured data deliberately omits unverified stock availability.
+- `/sitemap.xml` is routed to a serverless sitemap handler that lists published catalog product IDs using the public Supabase REST interface when the required runtime environment variables are present. If the catalog endpoint is unavailable, the sitemap safely falls back to the public homepage.
+- `robots.txt` allows public discovery and advertises the sitemap.
+
+### Validation status and known limitation
+
+This is an initial client-rendered SEO implementation, not server-side rendering or static pre-rendering. Google can process JavaScript-rendered metadata, but some social crawlers and link-preview bots do not execute JavaScript; reliable first-response Open Graph previews will require a later server-rendered/edge HTML metadata layer. The sitemap's full product list also depends on the Supabase URL and publishable key being available to the serverless runtime. Verify the deployed sitemap response, direct deep-link refresh, Google Search Console discovery, and social preview behavior before treating SEO acceptance criteria as complete.
+
+No database schema, RLS, grants, seller-private data, payment configuration, or production deployment was changed as part of this implementation.
