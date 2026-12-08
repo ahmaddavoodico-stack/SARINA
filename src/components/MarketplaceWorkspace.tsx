@@ -84,13 +84,15 @@ export default function MarketplaceWorkspace({userId}:{userId:string|null;role?:
    const nextProducts=(productResult.data||[]) as Product[];
    const sellerIds=[...new Set(nextProducts.map(item=>item.seller_id).filter(Boolean))];
    let nextSellers:Record<string,Seller>={};
-   if(sellerIds.length){
+   if(userId&&sellerIds.length){
     const {data,error:sellerError}=await client.from("marketplace_sellers").select("id,display_name,seller_type,country_code,region,city,verification_status").in("id",sellerIds);
     if(sellerError)throw sellerError;
     nextSellers=Object.fromEntries(((data||[]) as Seller[]).map(seller=>[seller.id,seller]));
    }
    setCategories((categoryResult.data||[]) as Category[]);
-   setProducts(nextProducts.filter(item=>nextSellers[item.seller_id]?.verification_status==="verified"));
+   // Anonymous product rows are already constrained by the published-product RLS policy.
+   // Seller verification and private seller fields are not queried for anonymous visitors.
+   setProducts(userId?nextProducts.filter(item=>nextSellers[item.seller_id]?.verification_status==="verified"):nextProducts);
    setSellers(nextSellers);
 
    let nextCrops:string[]=[];
@@ -175,7 +177,7 @@ export default function MarketplaceWorkspace({userId}:{userId:string|null;role?:
  return <section className="marketplace-workspace" dir="rtl">
   <div className="marketplace-mode-tabs" role="tablist" aria-label="بخش‌های بازارگاه">
    <button type="button" role="tab" aria-selected={view==="catalog"} className={view==="catalog"?"active":""} onClick={()=>setView("catalog")}><ShoppingBag size={17}/>مشاهده بازارگاه</button>
-   <button type="button" role="tab" aria-selected={view==="buyer"} className={view==="buyer"?"active":""} onClick={()=>setView("buyer")}><ShoppingCart size={17}/>سبد خرید</button>
+   <button type="button" role="tab" aria-selected={view==="buyer"} className={view==="buyer"?"active":""} onClick={()=>{if(!userId){setNotice("برای استفاده از سبد خرید و ادامه فرایند تجاری، ابتدا در SARINA ثبت‌نام کنید یا وارد حساب شوید.");setView("catalog");return;}setView("buyer");}}><ShoppingCart size={17}/>{userId?"سبد خرید":"ورود برای خرید"}</button>
   </div>
   {view==="buyer"?<MarketplaceBuyerWorkspace userId={userId||""}/>:<>
   <div className="marketplace-heading">
@@ -210,9 +212,9 @@ export default function MarketplaceWorkspace({userId}:{userId:string|null;role?:
       <div className="marketplace-seller"><Store size={14}/><span>{seller?.display_name||"فروشنده تأییدشده"}</span>{seller?.seller_type==="specialist"&&<small className="marketplace-seller-type">متخصص تأییدشده</small>}{seller?.seller_type==="company"&&<small className="marketplace-seller-type">شرکت تأییدشده</small>}{seller?.verification_status==="verified"&&<BadgeCheck size={14}/>}</div>
       <div className="marketplace-origin">{[product.origin_region,product.origin_country].filter(Boolean).length?"مبدأ اعلامی فروشنده: "+[product.origin_region,product.origin_country].filter(Boolean).join("، "):"مبدأ ثبت نشده"}{product.quality_grade?" · کیفیت اعلامی فروشنده: "+product.quality_grade:""}</div>
       <div className="marketplace-product-footer"><strong>{product.pricing_model==="request_quote"?"قیمت با استعلام":formatPrice(product.price,product.currency,product.unit_label)}</strong><small>حداقل سفارش: {Number(product.minimum_order_qty).toLocaleString("fa-IR")} {product.unit_label}</small></div>
-      <button className="marketplace-share-inline" type="button" onClick={()=>void shareMarketplaceItem("catalog_product",product.id,product.name,product.description)}><Share2 size={14}/> هم‌رسانی محصول</button>
-      {product.pricing_model==="fixed"?<button className="marketplace-action" type="button" disabled={!userId||cartBusy} onClick={()=>void addToCart(product)}>{cartBusy?"در حال ثبت...":"افزودن به سبد خرید"}</button>:<>
-       <button className="marketplace-action secondary" type="button" disabled={!userId||cartBusy} onClick={()=>{setQuoteProductId(quoteProductId===product.id?null:product.id);setQuoteQuantity(String(product.minimum_order_qty));setQuoteMessage("");setError("");}}>{quoteProductId===product.id?"بستن فرم":"درخواست قیمت"}</button>
+      <div className="marketplace-public-actions"><button className="marketplace-share-inline" type="button" onClick={()=>void shareMarketplaceItem("catalog_product",product.id,product.name,product.description)}><Share2 size={14}/> هم‌رسانی محصول</button><button className="marketplace-share-inline" type="button" onClick={()=>setSharedItem({type:"catalog_product",id:product.id})}>جزئیات و هویت فروشنده</button></div>
+      {product.pricing_model==="fixed"?<button className="marketplace-action" type="button" disabled={cartBusy} onClick={()=>userId?void addToCart(product):setNotice("برای افزودن محصول به سبد خرید، ابتدا در SARINA ثبت‌نام کنید یا وارد حساب شوید.")}>{cartBusy?"در حال ثبت...":userId?"افزودن به سبد خرید":"ورود برای خرید"}</button>:<>
+       <button className="marketplace-action secondary" type="button" disabled={cartBusy} onClick={()=>{if(!userId){setNotice("برای درخواست قیمت و گفت‌وگو با فروشنده، ابتدا در SARINA ثبت‌نام کنید یا وارد حساب شوید.");return;}setQuoteProductId(quoteProductId===product.id?null:product.id);setQuoteQuantity(String(product.minimum_order_qty));setQuoteMessage("");setError("");}}>{quoteProductId===product.id?"بستن فرم":userId?"درخواست قیمت":"ورود برای استعلام قیمت"}</button>
        {quoteProductId===product.id&&<div className="marketplace-quote-form"><label>مقدار موردنیاز<input type="number" min={Number(product.minimum_order_qty)} step="0.01" value={quoteQuantity} onChange={e=>setQuoteQuantity(e.target.value)}/></label><label>توضیح درخواست<textarea rows={2} value={quoteMessage} onChange={e=>setQuoteMessage(e.target.value)} placeholder="مقدار، زمان و شرایط موردنیاز را بنویسید."/></label><button type="button" disabled={cartBusy} onClick={()=>void submitQuote(product)}>ارسال درخواست قیمت</button></div>}
       </>}
      </div>
