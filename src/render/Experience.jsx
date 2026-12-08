@@ -10,6 +10,7 @@ import { plotHeight } from './geometry.js';
 
 export default function Experience({ shadowMapSize }) {
   const model = useFarmStore((s) => s.model);
+  const farmLocation = useFarmStore((s) => s.farmLocation);
   const layers = useFarmStore((s) => s.layers);
   const inspector = useFarmStore((s) => s.inspector);
   if (!model) return null;
@@ -22,7 +23,7 @@ export default function Experience({ shadowMapSize }) {
 
   return (
     <>
-      <Environment geometry={geometry} shadowMapSize={shadowMapSize} />
+      <Environment geometry={geometry} farmLocation={farmLocation} shadowMapSize={shadowMapSize} />
       <CameraRig model={model} />
 
       {on('plot') && (
