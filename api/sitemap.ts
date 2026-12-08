@@ -1,33 +1,38 @@
 export default async function handler(req: any, res: any) {
   const origin = "https://sarina-two.vercel.app";
-  const base = `${origin}/`;
-  const supabaseUrl = process.env.VITE_SUPABASE_URL;
-  const anonKey = process.env.VITE_SUPABASE_PUBLISHABLE_KEY;
-  let urls = [`<url><loc>${base}</loc></url>`];
+  const supabaseUrl = (process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || "").replace(/\/$/, "");
+  const anonKey = process.env.SUPABASE_ANON_KEY || process.env.VITE_SUPABASE_PUBLISHABLE_KEY || "";
+  const urls = [`<url><loc>${origin}/</loc></url>`];
 
-  if (supabaseUrl && anonKey) {
+  const addPublicRows = async (table: string, idPrefix: string, dateColumn: string) => {
+    if (!supabaseUrl || !anonKey) return;
     try {
-      const endpoint = new URL("/rest/v1/marketplace_products", supabaseUrl);
-      endpoint.searchParams.set("select", "id,published_at");
-      endpoint.searchParams.set("status", "eq.published");
-      endpoint.searchParams.set("order", "published_at.desc");
+      const endpoint = new URL(`/rest/v1/${table}`, supabaseUrl);
+      endpoint.searchParams.set("select", `id,${dateColumn}`);
+      if (table === "marketplace_products") endpoint.searchParams.set("status", "eq.published");
+      endpoint.searchParams.set("order", `${dateColumn}.desc`);
       endpoint.searchParams.set("limit", "1000");
       const response = await fetch(endpoint, {
-        headers: { apikey: anonKey, Authorization: `Bearer ${anonKey}` }
+        headers: { apikey: anonKey, Authorization: `Bearer ${anonKey}` },
+        signal: AbortSignal.timeout(7000),
       });
-      if (response.ok) {
-        const products = await response.json();
-        urls = urls.concat(products
-          .filter((item: any) => typeof item.id === "string" && /^[0-9a-f-]{36}$/i.test(item.id))
-          .map((item: any) => {
-            const lastmod = item.published_at ? `<lastmod>${new Date(item.published_at).toISOString()}</lastmod>` : "";
-            return `<url><loc>${origin}/product/${item.id}</loc>${lastmod}</url>`;
-          }));
+      if (!response.ok) return;
+      const rows = await response.json();
+      for (const row of rows) {
+        if (typeof row.id !== "string" || !/^[0-9a-f-]{36}$/i.test(row.id)) continue;
+        const date = row[dateColumn] ? new Date(row[dateColumn]) : null;
+        const lastmod = date && Number.isFinite(date.getTime()) ? `<lastmod>${date.toISOString()}</lastmod>` : "";
+        urls.push(`<url><loc>${origin}/${idPrefix}/${row.id}</loc>${lastmod}</url>`);
       }
     } catch {
-      // Keep the public homepage in the sitemap if the catalog endpoint is temporarily unavailable.
+      // A failed public source must not prevent the rest of the sitemap from being served.
     }
-  }
+  };
+
+  await Promise.all([
+    addPublicRows("marketplace_products", "product", "published_at"),
+    addPublicRows("marketplace_produce_offers_public", "offer", "created_at"),
+  ]);
 
   res.setHeader("Content-Type", "application/xml; charset=utf-8");
   res.setHeader("Cache-Control", "public, s-maxage=900, stale-while-revalidate=3600");
