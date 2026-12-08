@@ -44,3 +44,17 @@ Deno.test("behavior guidance never treats casual tone as permission to weaken ac
     throw new Error("Expected professional accuracy and respectful dialect handling");
   }
 });
+
+
+Deno.test("emoji-only reactions receive a short social reply without repeating the prior answer", () => {
+  const guide = buildSarinaConversationBehaviorGuide([
+    { role: "user", content: "ممنون، توضیحت خیلی کمک کرد." },
+    { role: "assistant", content: "خوشحالم که مفید بود؛ هر وقت خواستی ادامه می‌دهیم." },
+    { role: "user", content: "❤️🙏" },
+  ], "fa");
+  if (!guide.includes("emoji-only social reaction") ||
+      !guide.includes("Do not repeat, resend, paraphrase") ||
+      !guide.includes("one short, natural social response")) {
+    throw new Error("Expected sticker-like emoji acknowledgement without repeating the prior answer");
+  }
+});
