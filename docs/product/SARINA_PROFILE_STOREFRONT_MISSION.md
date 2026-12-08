@@ -216,3 +216,20 @@ Security implementation requirements:
 - Do not alter RLS, grants, functions, migrations, or production data without a separate explicit owner approval after presenting the exact proposed change and its impact.
 
 This section supersedes any earlier interpretation in this mission that would require registration to view seller identity, storefronts, or ordinary published product details. The registration gate applies to interaction and account-bound commerce actions, not to viewing the public marketplace.
+
+
+## 12. Implementation progress — 2026-12-08
+The following frontend changes have been committed to `feature/farmer-portal-foundation` only:
+- Added a public marketplace entry route at `?marketplace=public`; anonymous visitors can browse published product listings without querying the private seller table.
+- Anonymous product detail opens the existing `get_marketplace_public_share_card` projection. Catalog-product detail can navigate to a seller storefront filtered by the product's `seller_id`; the seller label comes from the approved public share-card function.
+- Added clear registration/login prompts for anonymous cart, quote, and buyer-workspace actions. No anonymous message, quote, or purchase write was added.
+- Added an owner-facing farmer profile preview as the default profile view, with a same-page edit toggle. The preview omits phone, email, farm documents, and precise location. The farm summary query is scoped to the signed-in owner.
+
+Limitations still requiring follow-up:
+- The profile preview is currently the signed-in farmer's owner preview, not yet a shareable public profile URL or a role-aware storefront for specialists and companies.
+- The seller storefront navigation currently covers published catalog products. Farmer produce-offer cross-listing needs a safe public seller identifier in the existing public projection or a separately approved database change.
+- The public catalog relies on the existing anonymous RLS policy for published products and the existing public share-card RPC. This implementation did not change database grants, RLS, functions, migrations, storage policies, or production data.
+- Server-side authorization for every authenticated write path remains subject to the separate Supabase privilege/policy audit; frontend prompts are not a substitute for RLS/RPC authorization.
+- GitHub Actions build for the latest code commit is still running; do not treat this implementation as build-verified or production-ready until it completes successfully and manual mobile/browser checks are performed.
+
+No merge to `main` and no production deployment were performed.
