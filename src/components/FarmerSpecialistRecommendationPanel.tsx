@@ -16,6 +16,7 @@ const categoryAliases:Array<[RegExp,string]>=[
  [/خاک|آب|شوری|soil|water/i,"soil_water"],[/فروش|بازار|بازاریابی|sales/i,"agri_economics"],
  [/استاندارد|درجه.?بندی|بسته.?بندی|standard|grade/i,"product_standards"],[/نخل|خرما|date/i,"date_palm"],
 ];
+const requestTypeForCategory=(code?:string)=>({plant_nutrition:"nutrition",plant_protection:"pest_disease",soil_water:"soil_water",irrigation:"irrigation",agri_economics:"business",product_standards:"business",sales_marketing:"business",date_palm:"crop_diagnosis",horticulture:"crop_diagnosis",field_crops:"crop_diagnosis",greenhouse:"crop_diagnosis"} as Record<string,string>)[code||""]||"general";
 const friendlyStatus=(value:string)=>value==="submitted"?"درخواست ارسال شده و منتظر پاسخ متخصص است":value==="accepted"?"متخصص درخواست مطالعه را پذیرفته است":value==="in_progress"?"مطالعه مزرعه در حال انجام است":value==="completed"?"مطالعه مزرعه تکمیل شده است":"درخواست در حال پیگیری است";
 export default function FarmerSpecialistRecommendationPanel({sarinaUserId,farmId,specialistNeeds=[]}:Props){
  const[experts,setExperts]=useState<Expert[]>([]),[selectedFarmId,setSelectedFarmId]=useState(farmId||"");
@@ -69,7 +70,7 @@ export default function FarmerSpecialistRecommendationPanel({sarinaUserId,farmId
     requester_user_id:sarinaUserId,farm_id:selectedFarmId,assigned_expert_profile_id:recommended.id,
     referral_source:"sarina_suggested",
     referral_context:{version:2,selection_mode:"sarina_suggested",request_category:matched?.category_code||"general",specialist_needs:specialistNeeds,ranking:"specialty_availability_experience_and_verified_reviews"},
-    subject,problem_description:problem,request_type:matched?.category_code||"general",priority:"normal",status:"submitted",
+    subject,problem_description:problem,request_type:requestTypeForCategory(matched?.category_code),priority:"normal",status:"submitted",
     preferred_language:document.documentElement.lang||"fa",requested_mode:"in_app_message",consent_at:new Date().toISOString(),
     consent_scope:{farm_context:true,farm_map_preview:true,farm_profile_basics:true,problem_description:true,expert_consultation:true,attachments:false},
     consented_context_snapshot:{source:"sarina_chat_recommendation",purpose:"farm_study",purpose_label:"درخواست مطالعه مزرعه",specialist_needs:specialistNeeds,captured_at:new Date().toISOString()}
