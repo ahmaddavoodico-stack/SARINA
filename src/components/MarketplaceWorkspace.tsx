@@ -46,7 +46,8 @@ function formatPrice(value:number|string|null,currency:string,unit:string){
 
 export default function MarketplaceWorkspace({userId}:{userId:string|null;role?:string}){
  const[view,setView]=useState<"catalog"|"buyer">("catalog");
- const[selectedSellerId,setSelectedSellerId]=useState<string|null>(null);\n const[selectedSellerName,setSelectedSellerName]=useState<string>("");
+ const[selectedSellerId,setSelectedSellerId]=useState<string|null>(null);
+ const[selectedSellerName,setSelectedSellerName]=useState<string>("");
  const[farmerOffers,setFarmerOffers]=useState<FarmerOfferPublic[]>([]);
  const[sourceFilter,setSourceFilter]=useState<"all"|"farmers"|"companies">("all");
  const[farmerSlide,setFarmerSlide]=useState(0);
