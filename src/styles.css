@@ -2951,3 +2951,103 @@ button.green-credit-ribbon:active{background:#eaf4e7}
 .market-share-state button{border:1px solid #dce8d8;border-radius:9px;background:#f7faf5;padding:9px 13px;color:#426c49;font:inherit;cursor:pointer}
 @media(max-width:800px){.marketplace-farmer-album{grid-template-columns:repeat(2,minmax(0,1fr))}.marketplace-farmer-hero-slide{grid-template-columns:minmax(130px,38%) 1fr;gap:12px}.marketplace-farmer-hero-image{height:155px}.market-share-layout{grid-template-columns:minmax(180px,40%) 1fr;gap:14px}}
 @media(max-width:560px){.marketplace-source-filters{gap:6px}.marketplace-source-filters button{padding:8px 10px;font-size:9px}.marketplace-farmer-hero{padding:11px}.marketplace-farmer-hero-slide{grid-template-columns:1fr;gap:10px}.marketplace-farmer-hero-image{height:170px}.marketplace-farmer-hero-copy h3{font-size:15px}.marketplace-farmer-album{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.marketplace-farmer-card-image{height:118px}.marketplace-farmer-card-body{padding:9px}.marketplace-farmer-card-body h3{font-size:11px}.marketplace-farmer-card-body>p{font-size:9px;min-height:44px}.marketplace-farmer-card-facts span{font-size:8px}.marketplace-farmer-card-actions{flex-direction:column}.market-share-modal-backdrop{padding:8px;align-items:start}.market-share-card{padding:13px;border-radius:13px}.market-share-layout{grid-template-columns:1fr}.market-share-gallery{grid-template-columns:repeat(3,minmax(0,1fr))}.market-share-gallery img{height:105px}.market-share-gallery img:first-child:nth-last-child(1){grid-column:span 3;height:190px}.market-share-placeholder{grid-column:span 3;min-height:160px}.market-share-info h1{font-size:19px}.market-share-actions{flex-direction:column}.market-share-actions button{width:100%}}
+
+
+/* SARINA catalog refinement — editorial clarity, fast discovery, mobile-first */
+.marketplace-workspace{max-width:1440px;margin-inline:auto}
+.marketplace-mode-tabs{gap:18px;margin-bottom:20px;border-color:#e7ece5}
+.marketplace-mode-tabs button{min-height:42px;padding:10px 4px;color:#77877c;font-size:11px}
+.marketplace-mode-tabs button.active{color:#245d3d;border-bottom-width:3px}
+.marketplace-heading{align-items:center;padding:2px 0 17px;margin-bottom:16px}
+.marketplace-heading h1{margin:5px 0 4px;font-size:clamp(22px,2.1vw,28px);letter-spacing:-.35px}
+.marketplace-heading p{max-width:650px;font-size:11px;line-height:1.9}
+.marketplace-heading-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.marketplace-refresh{min-height:38px;border-radius:11px;padding:9px 12px;font-size:10px}
+.marketplace-trust-note{margin-bottom:14px}
+.marketplace-source-filters{gap:7px;margin:13px 0}
+.marketplace-source-filters button{padding:8px 13px;font-size:10px;transition:background .18s,border-color .18s}
+.marketplace-farmer-hero{margin:14px 0 17px;padding:16px 18px;border-radius:18px;background:linear-gradient(112deg,#f7faf4 0%,#edf4e9 58%,#faf8f0 100%)}
+.marketplace-farmer-hero-head strong{font-size:14px}
+.marketplace-farmer-hero-slide{grid-template-columns:minmax(210px,32%) 1fr;gap:22px;min-height:205px}
+.marketplace-farmer-hero-image{height:205px;border-radius:13px}
+.marketplace-farmer-hero-copy h3{font-size:19px;line-height:1.5}
+.marketplace-farmer-hero-copy p{max-width:650px;font-size:11px}
+.marketplace-tabs{margin:18px 0 12px}
+.marketplace-tabs>span{font-size:12px;font-weight:800;color:#315b40}
+.marketplace-category-rail{gap:8px;padding:4px 1px 10px}
+.marketplace-category-rail button{flex-basis:96px;min-height:78px;gap:6px;border-radius:13px;background:#fff;box-shadow:none}
+.marketplace-category-rail button>span{width:32px;height:32px;border-radius:10px;font-size:17px}
+.marketplace-category-rail button>b{font-size:9px}
+.marketplace-farm-fit-note{margin:10px 0;padding:12px 14px}
+.marketplace-export-note{margin-bottom:13px}
+.marketplace-filters{display:flex;align-items:center;gap:10px;margin:14px 0 15px}
+.marketplace-search{height:45px;min-width:160px;border-radius:12px}
+.marketplace-search input{font-size:11px}
+.marketplace-sort{display:flex;align-items:center;gap:7px;flex:none;color:#7d8b80;font-size:10px}
+.marketplace-sort select{height:45px;min-width:128px;padding:0 11px;border:1px solid #e1e9df;border-radius:12px;background:#fff;color:#3e6248;font:inherit;font-size:10px}
+.marketplace-result-count{flex:none;color:#89958b;font-size:10px;white-space:nowrap}
+.marketplace-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:15px}
+.marketplace-product-card{border-color:#e4ebe1;border-radius:16px;box-shadow:0 3px 13px rgba(31,74,40,.045)}
+.marketplace-product-card:hover{transform:translateY(-2px);box-shadow:0 9px 22px rgba(31,74,40,.085)}
+.marketplace-product-media{height:178px}
+.marketplace-product-body{padding:14px}
+.marketplace-product-body h3{font-size:13px;line-height:1.7}
+.marketplace-product-body>p{display:-webkit-box;min-height:0;max-height:3.8em;overflow:hidden;-webkit-box-orient:vertical;-webkit-line-clamp:2;font-size:10px;line-height:1.9}
+.marketplace-product-meta{justify-content:flex-start}
+.marketplace-seller{min-height:22px}
+.marketplace-origin{min-height:28px}
+.marketplace-product-footer{min-height:48px;margin-top:9px;padding-top:9px}
+.marketplace-product-footer strong{font-size:11px}
+.marketplace-public-actions{display:flex;align-items:center;gap:7px;margin:8px 0}
+.marketplace-share-inline{display:inline-flex;align-items:center;justify-content:center;gap:5px;min-height:32px;margin:0;padding:6px 9px;border-radius:9px;font-size:9px}
+.marketplace-share-inline.detail{flex:1;background:#f2f7ef;border-color:#dce8d9;color:#326541}
+.marketplace-action{width:100%;min-height:40px;font-size:10px}
+.marketplace-quote-form{display:grid;gap:9px}
+.marketplace-empty{min-height:190px}
+.marketplace-footnote{gap:8px;flex-wrap:wrap}
+@media(max-width:900px){
+ .marketplace-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+ .marketplace-farmer-hero-slide{grid-template-columns:minmax(180px,36%) 1fr}
+}
+@media(max-width:600px){
+ .marketplace-mode-tabs{gap:14px;margin-bottom:15px}
+ .marketplace-mode-tabs button{font-size:10px}
+ .marketplace-heading{min-height:0;flex-direction:row;align-items:flex-start;padding:0 0 14px;border-radius:0}
+ .marketplace-heading h1{font-size:21px}
+ .marketplace-heading p{font-size:10px}
+ .marketplace-heading-actions{flex-direction:column;align-items:stretch}
+ .marketplace-refresh{min-height:34px;padding:7px 9px}
+ .marketplace-source-filters{flex-wrap:nowrap;overflow-x:auto;padding-bottom:3px}
+ .marketplace-source-filters button{white-space:nowrap;flex:none}
+ .marketplace-farmer-hero{padding:12px;border-radius:15px}
+ .marketplace-farmer-hero-slide{grid-template-columns:1fr;gap:11px}
+ .marketplace-farmer-hero-image{height:155px}
+ .marketplace-farmer-hero-copy h3{font-size:16px;margin-bottom:5px}
+ .marketplace-farmer-hero-copy p{font-size:10px}
+ .marketplace-farmer-hero-facts{gap:5px}
+ .marketplace-farmer-hero-facts span{font-size:8px}
+ .marketplace-category-rail button{flex-basis:84px;min-height:72px}
+ .marketplace-filters{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
+ .marketplace-search{grid-column:1/-1;height:43px}
+ .marketplace-sort{justify-content:flex-start}
+ .marketplace-sort select{height:39px;min-width:112px}
+ .marketplace-result-count{align-self:center;justify-self:end}
+ .marketplace-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ .marketplace-product-media{height:118px}
+ .marketplace-product-body{padding:9px}
+ .marketplace-product-body h3{font-size:10px;margin:8px 0 4px}
+ .marketplace-product-body>p{font-size:9px;line-height:1.75;max-height:3.5em}
+ .marketplace-product-meta>span:first-child{font-size:7px;padding:4px 6px}
+ .marketplace-product-footer{min-height:0;gap:3px;flex-direction:column;align-items:flex-start}
+ .marketplace-product-footer strong{font-size:9px;line-height:1.7}
+ .marketplace-product-footer small{font-size:7px}
+ .marketplace-seller{font-size:8px;gap:4px}
+ .marketplace-origin{font-size:7px;min-height:0}
+ .marketplace-public-actions{gap:5px}
+ .marketplace-share-inline{min-height:30px;padding:5px 6px;font-size:8px}
+ .marketplace-action{min-height:35px;padding:7px 5px;font-size:8px}
+ .marketplace-premium{top:6px;right:6px;font-size:7px}
+}
+@media(prefers-reduced-motion:reduce){
+ .marketplace-product-card,.marketplace-product-media img{transition:none!important}
+}
