@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import { Canvas } from "@react-three/fiber";
 import { supabase } from "../lib/supabase";
 // @ts-ignore - plain JavaScript engine modules are independently tested.
@@ -10,7 +10,7 @@ import useFarmStore from "../state/farmStore.js";
 
 type Farm = { id: string; farm_name: string; total_area?: number | null; area_unit?: string | null; registration_profile?: any };
 type Field = { id: string; field_name: string; boundary: any; area?: number | null; area_unit?: string | null };
-type Crop = { id: string; crop_id: string; crop_label: string | null; variety_label: string | null; crop_role: string; tree_age_years: number | null; tree_count: number | null; plant_spacing_m: number | null; row_spacing_m: number | null; planting_pattern: string | null; planted_area: number | null; status: string };
+type Crop = { id: string; crop_id: string; crop_label: string | null; variety_label: string | null; crop_role: string; tree_age_years: number | null; tree_count: number | null; plant_spacing_m: number | null; row_spacing_m: number | null; planting_pattern: string | null; planted_area: number | null; area_unit?: string | null; status: string };
 type Props = { farm: Farm; fields: Field[]; crops: Crop[]; height?: number | string };
 const db = supabase as any;
 const fallbackSpacing: Record<string, number> = { date_palm: 8, banana: 3.5, citrus: 5, olive: 6, grape: 3, annual: 1.2 };
@@ -75,7 +75,8 @@ function buildDocument(farm: Farm, fields: Field[], crops: Crop[], trees: any[],
   const confirmedByCycle = new Map<string, { species: string; plants: any[] }>();
   for (const tree of trees) {
     const point = geoPoint(tree.location);
-    const species = speciesFor({ crop_id: tree.metadata?.crop_id, crop_label: tree.metadata?.crop_label, variety_label: tree.metadata?.variety_label, crop_role: tree.metadata?.crop_role, species: tree.metadata?.species, species_name: tree.metadata?.species_name });
+    const linkedCrop = crops.find((item) => item.id === tree.crop_cycle_id);
+    const species = speciesFor({ ...linkedCrop, ...tree.metadata, crop_id: linkedCrop?.crop_id || tree.metadata?.crop_id, crop_label: linkedCrop?.crop_label || tree.metadata?.crop_label });
     if (!point || !species) continue;
     const cycle = String(tree.crop_cycle_id || ("unlinked-" + species));
     if (!confirmedByCycle.has(cycle)) confirmedByCycle.set(cycle, { species, plants: [] });
@@ -100,7 +101,7 @@ function buildDocument(farm: Farm, fields: Field[], crops: Crop[], trees: any[],
     const spacingValue = Number(crop.plant_spacing_m);
     const spacing = spacingValue > 0 ? spacingValue : fallbackSpacing[species];
     if (!(spacingValue > 0)) notes.push("فاصله‌گذاری " + (crop.crop_label || species) + " تخمینی است؛ تعداد ثبت‌شده حفظ شده اما آرایش مکانی هنوز تأیید نشده است.");
-    const plantedArea = areaToSqM(crop.planted_area, "ha");
+    const plantedArea = areaToSqM(crop.planted_area, crop.area_unit || "ha");
     const radius = Math.max(spacing * 1.5, Math.sqrt((plantedArea || (areaSqM || 10000) * 0.45) / Math.PI) * 0.82);
     plantings.push({
       id: "crop-cycle-" + safeId(crop.id, "crop"),
@@ -170,7 +171,7 @@ export default function FarmSceneEngineView({ farm, fields, crops, height = "cla
   const clearSelection = useFarmStore((s: any) => s.clearSelection);
   const setCameraMode = useFarmStore((s: any) => s.setCameraMode);
   const fieldKey = useMemo(() => JSON.stringify(fields.map((f) => [f.id, f.boundary, f.area])), [fields]);
-  const cropKey = useMemo(() => JSON.stringify(crops.map((c) => [c.id, c.status, c.tree_count, c.plant_spacing_m, c.planted_area, c.crop_label])), [crops]);
+  const cropKey = useMemo(() => JSON.stringify(crops.map((c) => [c.id, c.status, c.tree_count, c.plant_spacing_m, c.planted_area, c.area_unit, c.crop_label])), [crops]);
 
   useEffect(() => {
     let active = true;
@@ -200,7 +201,7 @@ export default function FarmSceneEngineView({ farm, fields, crops, height = "cla
     return () => { active = false; };
   }, [farm.id, fieldKey, cropKey, loadFarm]);
 
-  const shell: React.CSSProperties = { position: "relative", width: "100%", height, minHeight: 300, maxHeight: 620, overflow: "hidden", borderRadius: 18, background: "#dce8d8", border: "1px solid #d5dfd1" };
+  const shell: CSSProperties = { position: "relative", width: "100%", height, minHeight: 300, maxHeight: 620, overflow: "hidden", borderRadius: 18, background: "#dce8d8", border: "1px solid #d5dfd1" };
   if (loading) return <div style={{ ...shell, display: "grid", placeItems: "center", color: "#31543c", fontSize: 13 }}>در حال ساخت ماکت سه‌بعدی از پرونده مزرعه…</div>;
   if (error || !summary) return <div style={{ ...shell, display: "grid", placeItems: "center", padding: 18, color: "#8a3d2c", fontSize: 13, textAlign: "center" }}>{error || "اطلاعات کافی برای نمایش نقشه وجود ندارد."}</div>;
 
@@ -231,4 +232,4 @@ export default function FarmSceneEngineView({ farm, fields, crops, height = "cla
   );
 }
 
-const controlStyle: React.CSSProperties = { border: "1px solid #c8d8c6", background: "#ffffffed", color: "#294a34", borderRadius: 9, padding: "6px 9px", fontSize: 10, fontWeight: 700, cursor: "pointer" };
+const controlStyle: CSSProperties = { border: "1px solid #c8d8c6", background: "#ffffffed", color: "#294a34", borderRadius: 9, padding: "6px 9px", fontSize: 10, fontWeight: 700, cursor: "pointer" };
