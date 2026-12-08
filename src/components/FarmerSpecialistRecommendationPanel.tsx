@@ -83,7 +83,6 @@ export default function FarmerSpecialistRecommendationPanel({sarinaUserId,farmId
   }catch(e){setError(requestId?(assignmentCreated?"درخواست ثبت شده اما ایجاد کانال گفت‌وگو کامل نشد؛ برای جلوگیری از ارجاع تکراری، با پشتیبانی سارینا هماهنگ کنید.":"درخواست اولیه ثبت شد اما ارجاع متخصص کامل نشد؛ ارسال موفق تلقی نمی‌شود."):(e instanceof Error?e.message:"ارسال درخواست مطالعه انجام نشد."));}
   finally{setBusy(false);}
  }
- if(!specialistNeeds.length)return null;
  return <section className="sarina-specialist-recommendation" dir="rtl" style={{margin:"12px 0",padding:14,border:"1px solid #dce8d9",borderRadius:16,background:"#fbfdf9",color:"#294a34"}}>
   <div style={{display:"flex",alignItems:"center",gap:7,marginBottom:10}}><ShieldCheck size={17}/><strong style={{fontSize:13}}>پیشنهاد متخصص همراه مزرعه</strong></div>
   {loading?<p style={{fontSize:12,color:"#718174"}}>در حال بررسی متخصصان تأییدشده و حوزه‌های موردنیاز...</p>:error&&!recommended?<p role="alert" style={{fontSize:12,color:"#a33"}}>{error}</p>:!recommended?<p style={{fontSize:12,color:"#718174"}}>در حال حاضر متخصص تأییدشده متناسب با این حوزه‌ها در فهرست عمومی موجود نیست. سارینا این نیاز را در پرونده نگه می‌دارد و بدون پیشنهاد تأییدنشده، ارجاعی انجام نمی‌دهد.</p>:<>
