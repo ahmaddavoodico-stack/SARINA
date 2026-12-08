@@ -1,3 +1,6 @@
+// Vercel runs API handlers in Node.js; keep the runtime env typed without requiring Node globals in the browser tsconfig.
+declare const process: { env: Record<string, string | undefined> };
+
 export default async function handler(req: any, res: any) {
   const origin = "https://sarina-two.vercel.app";
   const supabaseUrl = (process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || "").replace(/\/$/, "");
