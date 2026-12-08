@@ -1,5 +1,5 @@
 # SARINA Web, App Entry & Project Governance
-**Status:** Approved product direction; technical verification and implementation pending  
+**Status:** Approved product direction; implementation in progress and production verification pending  
 **Date:** 2026-12-08
 
 ## 1. Product decision
@@ -114,3 +114,105 @@ The public website and authenticated app should share brand, identity, and marke
 
 ---
 This document records the approved direction and work sequence. It is not evidence that the browser-entry issue has already been fixed or that the public website has been implemented.
+
+## 11. Approved buyer access and checkout policy — 2026-12-08
+
+**Owner-approved decision:** Buying must not require account registration or app installation. Registration is required for direct communication with a farmer; installing the app is optional and exists to make repeat use more convenient.
+
+This section supersedes the guest-commerce restriction in sections 2, 3, and 10 wherever they conflict.
+
+### Guest buyer (no account)
+- May discover and browse public product pages, inspect approved product and public seller information, and view the seller storefront.
+- May add products to a cart and complete a guest checkout without creating an account or installing the app.
+- Must receive an order confirmation and a secure order reference/tracking path. Any necessary order-contact information is collected only at checkout and protected as private data.
+- May not use direct chat, messaging, or other direct communication with the farmer.
+
+### Registered buyer (web or app)
+- Retains all browsing and purchasing capabilities.
+- May access authorized communication with the farmer and manage their account and order history.
+- Registration/account access must work in a normal browser; app installation is not required for communication access.
+
+### App user
+- The app is an optional convenience layer over the same account and marketplace, offering a more convenient experience such as faster access and supported notifications.
+- Do not make installation a prerequisite for browsing, checkout, order confirmation, order tracking, or authenticated web communication.
+
+### Security and implementation requirements
+- Guest checkout must be implemented and authorized server-side; hiding or showing UI controls is not an authorization boundary.
+- Validate price, stock/availability, seller status, shipping/delivery terms, and order totals on the server at checkout.
+- Protect guest order access with an appropriately unguessable, scoped order reference or equivalent secure mechanism; do not expose other customers' orders.
+- Keep personal contact details, payment data, private farm data, exact farm coordinates, and internal account information private.
+- Payment processing and any required identity/consumer-law checks must follow applicable provider and jurisdiction requirements; do not assume guest checkout removes those obligations.
+- No database schema, grants, RLS, payment-provider, or production configuration changes are authorized merely by approving this product policy. Design and present the implementation plan first; obtain separate approval for sensitive infrastructure or security changes.
+
+### Updated buyer journey
+Search engine → public product page → cart → guest checkout → secure order confirmation and tracking. At any point, the customer may optionally register to communicate with the farmer; they may optionally install the app for a more convenient experience.
+
+The previous rule “guests cannot add to cart or purchase” is retired. The enduring rule is: **purchase is open to guests; direct farmer communication requires registration; app installation is optional convenience.**
+
+
+## 12. Approved Manus catalog design and merchandising mandate — 2026-12-08
+
+**Owner-approved direction:** Manus is responsible for helping design and prepare an attractive, professional, easy-to-use product catalog and product merchandising content for SARINA. The catalog must work as a practical buying interface, not merely as a collection of decorative product cards.
+
+### Design principle
+
+**Beauty attracts attention; structure builds trust; simplicity gets the buyer to the right product and purchase.**
+
+### Catalog experience requirements
+- Present a coherent, recognizable SARINA visual identity, using the established brand direction without allowing decoration to compete with product information.
+- Use high-quality, genuine product imagery where available. Do not fabricate product photos, product attributes, certifications, quality claims, origin, seller identity, or availability.
+- Establish a clear visual hierarchy: product image, concise product name, current approved price and unit, availability, key factual attributes, producer/seller identity, and a clear next action.
+- Make it easy to scan and compare products. Use concise descriptions, readable typography, consistent spacing, meaningful categories, and useful search/filtering where supported by the actual catalog.
+- Keep the path to the buyer's goal short: discover → understand → verify seller/product details → add to cart → checkout. Avoid unnecessary steps, confusing labels, intrusive popups, and decorative elements that obscure the purchase action.
+- Design mobile-first and responsively, with accessible contrast, readable text, comfortable touch targets, and efficient loading.
+- Product detail pages must provide enough verified information to support a confident decision while keeping secondary information organized and easy to find.
+- Maintain consistency across catalog listings, product detail pages, seller storefronts, and campaign landing destinations.
+
+### Manus responsibilities and boundaries
+- Manus may research merchandising patterns, propose catalog structures, prepare product descriptions and visual/layout concepts, and create campaign-ready catalog presentations using approved public product data.
+- Manus must treat SARINA's approved product records as the source of truth for product names, prices, units, stock, seller identity, and other factual attributes. It must not independently invent or alter these values.
+- Manus may recommend improvements to product presentation and discoverability, but changes to live catalog records, pricing, inventory, seller data, checkout, or website production require the appropriate authorized workflow and owner approval.
+- Draft designs and promotional material must be reviewed before publication. Public campaign links should point to the canonical, current SARINA product page, not an obsolete copy or a generic destination when a specific product page exists.
+- Catalog design must support the approved buyer policy in section 11: guests can browse, add to cart, and complete checkout without an account or app; registration is needed for direct farmer communication; app installation remains optional.
+
+This mandate approves the product and design direction. It does not mean that Manus has already generated or published a catalog, or that the live website/catalog implementation is complete.
+
+## 13. Public product-page implementation — initial branch delivery
+
+The first implementation slice is committed on `feature/farmer-portal-foundation` and is not yet merged or deployed.
+
+- Public canonical paths are `/product/{product-id}` for catalog products and `/offer/{offer-id}` for public farmer offers. These routes render independently of the authenticated application entry and use the existing public share-card RPC as their data source.
+- Product share links now use stable path-based URLs rather than query-string-only modal links.
+- After the public record loads, the page sets a product-specific document title, description, canonical URL, Open Graph and Twitter metadata, and Schema.org Product structured data. Structured data deliberately omits unverified stock availability.
+- `/sitemap.xml` is routed to a serverless sitemap handler that lists published catalog product IDs using the public Supabase REST interface when the required runtime environment variables are present. If the catalog endpoint is unavailable, the sitemap safely falls back to the public homepage.
+- `robots.txt` allows public discovery and advertises the sitemap.
+
+### Initial implementation validation
+
+The initial client-rendered metadata layer remains as a browser enhancement. The server-rendered first-response layer is recorded in section 14 below. The implementation is committed to the development branch only and has not yet been built, deployed, or verified against the live domain.
+
+No database schema, RLS, grants, seller-private data, payment configuration, or production deployment was changed as part of this implementation.
+
+
+## 14. Server-rendered product metadata and public discovery — development-branch implementation
+
+A serverless HTML metadata handler is now added for the existing public product paths:
+
+- `/product/{uuid}` resolves only `catalog_product` records through the existing consent-safe `get_marketplace_public_share_card` RPC.
+- `/offer/{uuid}` resolves only `farmer_offer` records through the same public projection.
+- Vercel rewrites these paths to `api/public-product.ts`. The handler uses only the Supabase publishable/anonymous key (server environment names `SUPABASE_URL` and `SUPABASE_ANON_KEY`, with the existing `VITE_*` names as fallback); it must never use a service-role key.
+- The handler validates UUIDs, relies on the public RPC's publication and seller-verification checks, escapes HTML metadata, limits images to HTTPS URLs, returns noindex for unavailable records, and emits product-specific title, description, canonical, Open Graph, Twitter and Schema.org Product data in the first HTML response.
+- The handler then returns the current deployment's Vite HTML shell so normal browsers continue to boot the existing React application at the same public URL. The document language/direction is set to Persian for this first response.
+- Server responses are cached briefly (five minutes) to balance crawler performance with publication changes. Lookup and shell fetch timeouts are bounded to fit a short serverless request.
+- The dynamic sitemap lists only published `company_supplies` catalog products, matching the public share-card RPC's catalog-product scope and the existing anonymous read policy. The farmer-offer page itself remains publicly resolvable through the share-card RPC, but offers are not enumerated in the sitemap because the existing `marketplace_produce_offers_public` view grants SELECT only to authenticated users. No broader database grant or new listing RPC is introduced.
+
+### Remaining verification gates
+
+- Confirm the Vercel runtime has the Supabase URL and publishable/anonymous key available to Functions. No Vercel environment settings have been changed.
+- Run the production build and verify TypeScript/Vercel Function compilation.
+- Verify direct open and refresh for both `/product/{uuid}` and `/offer/{uuid}`, plus 404/noindex for unpublished or invalid IDs.
+- Inspect the raw first HTML response (not only the rendered DOM) to confirm correct title, description, canonical, Open Graph image and JSON-LD.
+- Verify `/sitemap.xml` contains only public product/offer URLs, then test representative URLs with Google Search Console URL Inspection and social link-preview debuggers.
+- Confirm that an unauthenticated browser still loads the React product detail view after receiving the server-rendered HTML shell.
+
+This implementation does not introduce a database migration, new database function, service-role access, private seller data, payment flow, or production deployment. The sitemap deliberately does not attempt anonymous reads from `marketplace_produce_offers_public`, whose existing grant is authenticated-only.

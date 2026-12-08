@@ -5,6 +5,18 @@
   "outputDirectory": "dist",
   "rewrites": [
     {
+      "source": "/sitemap.xml",
+      "destination": "/api/sitemap"
+    },
+    {
+      "source": "/product/:id",
+      "destination": "/api/public-product?type=product&id=:id"
+    },
+    {
+      "source": "/offer/:id",
+      "destination": "/api/public-product?type=offer&id=:id"
+    },
+    {
       "source": "/api/voice/healthz",
       "destination": "/api/voice?__voice_route=/healthz"
     },

@@ -16,8 +16,34 @@ const money=(value:any,currency?:string,unit?:string)=>value===null||value===und
 export default function MarketplaceShareCard({itemType,itemId,onLogin,onClose,onSellerClick}:{itemType:"farmer_offer"|"catalog_product";itemId:string;onLogin?:()=>void;onClose?:()=>void;onSellerClick?:(sellerLabel:string)=>void}){
  const[data,setData]=useState<ShareCardData|null>(null);const[loading,setLoading]=useState(true);const[error,setError]=useState("");const[shareNotice,setShareNotice]=useState("");
  useEffect(()=>{let active=true;(async()=>{if(!supabase){setError("اتصال بازارگاه در دسترس نیست.");setLoading(false);return;}const{data,error}=await (supabase as any).rpc("get_marketplace_public_share_card",{p_item_type:itemType,p_item_id:itemId});if(!active)return;if(error||!data){setError("این محصول دیگر برای نمایش عمومی در دسترس نیست یا انتشار آن لغو شده است.");setLoading(false);return;}setData(data as ShareCardData);setLoading(false);})();return()=>{active=false;};},[itemType,itemId]);
- const shareUrl=()=>{const url=new URL(window.location.href);url.searchParams.set("market_share",itemType+"."+itemId);return url.toString();};
+ const shareUrl=()=>window.location.origin+(itemType==="catalog_product"?"/product/":"/offer/")+itemId;
  async function share(){const url=shareUrl();const text=[data?.title,data?.description||"",...images.slice(0,3),url].filter(Boolean).join(" | ");try{if(navigator.share){await navigator.share({title:data?.title||"محصول در بازارگاه SARINA",text,url});setShareNotice("هم‌رسانی باز شد.");}else if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(text);setShareNotice("پیوند محصول و توضیحات کپی شد.");}else{window.prompt("پیوند محصول را کپی کنید",url);}}catch(e){if(e instanceof Error&&e.name!=="AbortError")setShareNotice("هم‌رسانی انجام نشد؛ دوباره تلاش کنید.");}}
+ useEffect(()=>{
+  if(!data)return;
+  const canonical=window.location.origin+window.location.pathname;
+  const pageTitle=`${data.title} | SARINA`;
+  const description=(data.description||"مشاهده مشخصات و اطلاعات عمومی محصول در بازارگاه SARINA.").replace(/\s+/g," ").slice(0,300);
+  document.documentElement.lang="fa";document.documentElement.dir="rtl";document.title=pageTitle;
+  const setMeta=(selector:string,attribute:string,value:string)=>{
+   let element=document.head.querySelector(selector) as HTMLMetaElement|null;
+   if(!element){element=document.createElement("meta");const [key,val]=selector.match(/\[(name|property)="([^"]+)"\]/)?.slice(1)||[];if(key)element.setAttribute(key,val);document.head.appendChild(element);}
+   element.setAttribute(attribute,value);
+  };
+  setMeta('meta[name="description"]',"content",description);
+  setMeta('meta[property="og:type"]',"content","product");
+  setMeta('meta[property="og:title"]',"content",pageTitle);
+  setMeta('meta[property="og:description"]',"content",description);
+  setMeta('meta[property="og:url"]',"content",canonical);
+  setMeta('meta[name="twitter:card"]',"content","summary_large_image");
+  setMeta('meta[name="twitter:title"]',"content",pageTitle);
+  setMeta('meta[name="twitter:description"]',"content",description);
+  const image=safeImages(data.images)[0];if(image){setMeta('meta[property="og:image"]',"content",image);setMeta('meta[name="twitter:image"]',"content",image);}
+  let link=document.head.querySelector('link[rel="canonical"]') as HTMLLinkElement|null;
+  if(!link){link=document.createElement("link");link.rel="canonical";document.head.appendChild(link);}link.href=canonical;
+  const schema={ "@context":"https://schema.org","@type":"Product","name":data.title,"description":description,"image":safeImages(data.images), "category":data.category||undefined,"brand":{"@type":"Brand","name":"SARINA"}, "offers":data.price!==null&&data.price!==undefined?{"@type":"Offer","price":Number(data.price),"priceCurrency":data.currency||undefined,"url":canonical}:undefined};
+  let script=document.getElementById("sarina-product-jsonld") as HTMLScriptElement|null;
+  if(!script){script=document.createElement("script");script.id="sarina-product-jsonld";script.type="application/ld+json";document.head.appendChild(script);}script.textContent=JSON.stringify(schema).replace(/</g,"\\u003c");
+ },[data]);
  const images=safeImages(data?.images);
  return <section className="market-share-card" dir="rtl" aria-label="نمایش محصول هم‌رسانی‌شده">
   {onClose&&<button type="button" className="market-share-close" onClick={onClose}>بازگشت به بازارگاه</button>}
