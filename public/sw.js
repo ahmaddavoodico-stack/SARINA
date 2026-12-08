@@ -1,4 +1,4 @@
-const CACHE="sarina-shell-v11";
+const CACHE="sarina-shell-v12";
 const SHELL=[
  "/",
  "/manifest.webmanifest",
@@ -11,7 +11,11 @@ const SHELL=[
 ];
 
 self.addEventListener("install",event=>{
- event.waitUntil((async()=>{const cache=await caches.open(CACHE);await cache.addAll(SHELL);// Keep the new worker waiting until the user chooses to update.})());
+ event.waitUntil((async()=>{
+  const cache=await caches.open(CACHE);
+  await cache.addAll(SHELL);
+  // Keep the new worker waiting until the user chooses to update.
+ })());
 });
 
 self.addEventListener("activate",event=>{
@@ -45,14 +49,14 @@ self.addEventListener("fetch",event=>{
   return;
  }
 
- const hashedAsset=url.pathname.startsWith("/assets/")&&/[-.][a-zA-Z0-9_-]{8,}\.(js|css|woff2?|png|svg|webp|jpg)$/.test(url.pathname);
+ const hashedAsset=url.pathname.startsWith("/assets/")&&/[-.][a-zA-Z0-9_-]{8,}\\.(js|css|woff2?|png|svg|webp|jpg)$/.test(url.pathname);
  if(hashedAsset){
   event.respondWith((async()=>{
    try{
-   const response=await fetch(request,{cache:"no-store"});
-   if(response.ok){const copy=response.clone();void caches.open(CACHE).then(cache=>cache.put(request,copy));}
-   return response;
-  }catch{return (await caches.match(request))||Response.error();}
+    const response=await fetch(request,{cache:"no-store"});
+    if(response.ok){const copy=response.clone();void caches.open(CACHE).then(cache=>cache.put(request,copy));}
+    return response;
+   }catch{return (await caches.match(request))||Response.error();}
   })());
   return;
  }
