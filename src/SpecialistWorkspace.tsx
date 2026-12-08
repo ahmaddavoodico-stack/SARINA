@@ -180,24 +180,7 @@ export default function SpecialistWorkspace({session,profileId,sarinaUserId,veri
     </div>
     </section>
     
-    <details className="specialist-dashboard-card specialist-summary-card" aria-label="خلاصه پرونده" style={{border:"1px solid var(--expert-border, #dce5dc)",borderRadius:18,padding:16,background:"var(--expert-surface, #fff)",marginBottom:16}}>
-     <summary className="specialist-dashboard-card-title" style={{display:"flex",alignItems:"center",gap:10,marginBottom:0,color:"#36764a",cursor:"pointer",listStyle:"none"}}><FolderOpen size={19}/><h2 style={{margin:0}}>خلاصه پرونده</h2><span style={{marginInlineStart:"auto",fontSize:12,color:"#718174"}}>برای مشاهده باز کنید⌄</span></summary>
-     <div className="specialist-map-summary-content">
-     {activeFarm&&<div className="specialist-farm-facts"><article className="specialist-panel">
-       <div className="specialist-panel-head"><div><span className="eyebrow">پرونده مزرعه</span><h2>{activeFarm.farm_name}</h2></div><span className="specialist-panel-icon"><ClipboardList size={18}/></span></div>
-       <div className="specialist-facts">
-        <div><small>مساحت</small><strong>{activeFarm.total_area?Number(activeFarm.total_area).toLocaleString("fa-IR")+" "+activeFarm.area_unit:"ثبت نشده"}</strong></div>
-        <div><small>شروع همکاری</small><strong>{faDate(activeFarm.service_start_at)}</strong></div>
-        <div><small>آخرین اندازه‌گیری بهره‌وری</small><strong>{faDate(activeFarm.latest_productivity_measurement_at)}</strong></div>
-        <div><small>آخرین مشاهده مزرعه</small><strong>{faDate(activeFarm.latest_farm_observation_at)}</strong></div>
-       </div>
-       <p className="specialist-panel-foot">{activeFarm.access_source==="accepted_case"?"این پرونده در مرحله مطالعه و کمک موردی است؛ بدون توافق طرفین، نظارت قراردادی آغاز نمی‌شود.":"اطلاعات این بخش از پرونده اصلی مزرعه و قرارداد خدمات خوانده می‌شود؛ تغییرات پرونده از مسیرهای مجاز SARINA ثبت می‌شوند."}</p>
-      </article></div>}
-     <SpecialistFarmCaseSummary farmId={activeFarmId} actions={actions.filter(action=>action.farm_id===activeFarmId)} onActionSaved={()=>void load()}/>
-     <div className="specialist-kpis"><article className="specialist-kpi"><span className="blue"><Activity size={19}/></span><small>مزارع نیازمند ثبت مشاهده</small><strong>{summary.stale.length.toLocaleString("fa-IR")}</strong><em>شاخص پایش پرونده‌های تحت نظارت</em></article></div>
-      </div>
-    </details>
-    <section className="specialist-dashboard-card specialist-productivity-section" aria-label="نمودار بهره‌وری" style={{border:"1px solid var(--expert-border, #dce5dc)",borderRadius:18,padding:16,background:"var(--expert-surface, #fff)",marginBottom:16}}>
+    <section className="specialist-dashboard-card specialist-productivity-section" aria-label="نمودار بهره‌وری" style={{border:"1px solid var(--expert-border, #dce5dc)",borderRadius:18,padding:16,background:"var(--expert-surface, #fff)",marginBottom:16,width:"min(100%, 560px)",maxWidth:"100%",marginRight:"auto",marginLeft:0,boxSizing:"border-box"}}>
      <div className="specialist-dashboard-card-title" style={{display:"flex",alignItems:"center",gap:10,marginBottom:12,color:"#36764a"}}><TrendingUp size={19}/><h2>نمودار بهره‌وری</h2></div>
      <article className="specialist-panel specialist-chart-panel">
        <div className="specialist-panel-head"><div><span className="eyebrow">روند اندازه‌گیری‌ها</span><h2>نمودار بهره‌وری مزرعه</h2></div><span className="specialist-panel-icon"><TrendingUp size={18}/></span></div>
@@ -217,6 +200,23 @@ export default function SpecialistWorkspace({session,profileId,sarinaUserId,veri
       </article>
     </section>
     
+    <details className="specialist-dashboard-card specialist-summary-card" aria-label="خلاصه پرونده" style={{border:"1px solid var(--expert-border, #dce5dc)",borderRadius:18,padding:16,background:"var(--expert-surface, #fff)",marginBottom:16}}>
+     <summary className="specialist-dashboard-card-title" style={{display:"flex",alignItems:"center",gap:10,marginBottom:0,color:"#36764a",cursor:"pointer",listStyle:"none"}}><FolderOpen size={19}/><h2 style={{margin:0}}>خلاصه پرونده</h2><span style={{marginInlineStart:"auto",fontSize:12,color:"#718174"}}>برای مشاهده باز کنید⌄</span></summary>
+     <div className="specialist-map-summary-content">
+     {activeFarm&&<div className="specialist-farm-facts"><article className="specialist-panel">
+       <div className="specialist-panel-head"><div><span className="eyebrow">پرونده مزرعه</span><h2>{activeFarm.farm_name}</h2></div><span className="specialist-panel-icon"><ClipboardList size={18}/></span></div>
+       <div className="specialist-facts">
+        <div><small>مساحت</small><strong>{activeFarm.total_area?Number(activeFarm.total_area).toLocaleString("fa-IR")+" "+activeFarm.area_unit:"ثبت نشده"}</strong></div>
+        <div><small>شروع همکاری</small><strong>{faDate(activeFarm.service_start_at)}</strong></div>
+        <div><small>آخرین اندازه‌گیری بهره‌وری</small><strong>{faDate(activeFarm.latest_productivity_measurement_at)}</strong></div>
+        <div><small>آخرین مشاهده مزرعه</small><strong>{faDate(activeFarm.latest_farm_observation_at)}</strong></div>
+       </div>
+       <p className="specialist-panel-foot">{activeFarm.access_source==="accepted_case"?"این پرونده در مرحله مطالعه و کمک موردی است؛ بدون توافق طرفین، نظارت قراردادی آغاز نمی‌شود.":"اطلاعات این بخش از پرونده اصلی مزرعه و قرارداد خدمات خوانده می‌شود؛ تغییرات پرونده از مسیرهای مجاز SARINA ثبت می‌شوند."}</p>
+      </article></div>}
+     <SpecialistFarmCaseSummary farmId={activeFarmId} actions={actions.filter(action=>action.farm_id===activeFarmId)} onActionSaved={()=>void load()}/>
+     <div className="specialist-kpis"><article className="specialist-kpi"><span className="blue"><Activity size={19}/></span><small>مزارع نیازمند ثبت مشاهده</small><strong>{summary.stale.length.toLocaleString("fa-IR")}</strong><em>شاخص پایش پرونده‌های تحت نظارت</em></article></div>
+      </div>
+    </details>
     {profileId&&<section id="specialist-weekly-plan" className="specialist-dashboard-card specialist-weekly-section" aria-label="برنامه هفتگی" style={{border:"1px solid var(--expert-border, #dce5dc)",borderRadius:18,padding:16,background:"var(--expert-surface, #fff)",marginBottom:16}}><div className="specialist-dashboard-card-title" style={{display:"flex",alignItems:"center",gap:10,marginBottom:12,color:"#36764a"}}><CalendarDays size={19}/><h2>برنامه هفتگی</h2></div><ExpertWeeklyPlanner profileId={profileId} sarinaUserId={sarinaUserId} verified={verified} assignments={assignments} onOpenCase={onOpenCase}/></section>}
     {profileId&&activeFarm&&<section className="specialist-dashboard-card specialist-honors-card" aria-label="آلبوم افتخارات" style={{border:"1px solid var(--expert-border, #dce5dc)",borderRadius:18,padding:16,background:"var(--expert-surface, #fff)",marginBottom:16}}><div className="specialist-dashboard-card-title" style={{display:"flex",alignItems:"center",gap:10,marginBottom:12,color:"#36764a"}}><Award size={19}/><h2>آلبوم افتخارات</h2></div><SpecialistFarmAchievements farmId={activeFarmId} farmName={activeFarm.farm_name} profileId={profileId} verified points={chartRows} metricLabel={metrics.find(m=>m.code===metricCode)?.label||metricCode||"شاخص بهره‌وری"}/></section>}
     
