@@ -44,8 +44,8 @@ export default function FarmerSpecialistRecommendationPanel({sarinaUserId,farmId
    if(specialtyResult.error)throw specialtyResult.error;
    const specialtyMap=new Map<string,Array<{category_code:string;display_name:string}>>();
    for(const row of specialtyResult.data||[]){const category=Array.isArray(row.expertise_categories)?row.expertise_categories[0]:row.expertise_categories;if(category?.category_code){const list=specialtyMap.get(row.expert_profile_id)||[];list.push({category_code:category.category_code,display_name:category.display_name});specialtyMap.set(row.expert_profile_id,list);}}
-   const availabilityMap=new Map((availabilityResult.data||[]).map((x:any)=>[x.expert_profile_id,x]));
-   const ratingMap=new Map((ratingResult.data||[]).map((x:any)=>[x.expert_profile_id,x]));
+   const availabilityMap=new Map<string,any>((availabilityResult.data||[]).map((x:any)=>[x.expert_profile_id,x] as [string,any]));
+   const ratingMap=new Map<string,any>((ratingResult.data||[]).map((x:any)=>[x.expert_profile_id,x] as [string,any]));
    const rows=(profiles||[]).map((p:any)=>{const rating=ratingMap.get(p.id) as any;return {...p,specialties:specialtyMap.get(p.id)||[],availability:availabilityMap.get(p.id),average_rating:rating?Number(rating.average_rating):null,review_count:rating?Number(rating.review_count):0};});
    rows.sort((a:Expert,b:Expert)=>{
     const score=(x:Expert)=>{const specialty=x.specialties.some(s=>neededCategories.includes(s.category_code))?100:0;const extra=x.support_domains.filter(d=>specialistNeeds.some(n=>categoryAliases.some(([pattern,code])=>pattern.test(n)&&((code==="agri_economics"&&d==="sales_marketing")||(code==="product_standards"&&d==="product_standards"))))).length*25;const available=x.availability?.availability_status==="available"&&!x.availability?.pause_new_cases?10:0;return specialty+extra+available+(x.average_rating||0)*2+Math.min(x.years_experience||0,20);};
