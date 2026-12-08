@@ -114,3 +114,37 @@ The public website and authenticated app should share brand, identity, and marke
 
 ---
 This document records the approved direction and work sequence. It is not evidence that the browser-entry issue has already been fixed or that the public website has been implemented.
+
+## 11. Approved buyer access and checkout policy — 2026-12-08
+
+**Owner-approved decision:** Buying must not require account registration or app installation. Registration is required for direct communication with a farmer; installing the app is optional and exists to make repeat use more convenient.
+
+This section supersedes the guest-commerce restriction in sections 2, 3, and 10 wherever they conflict.
+
+### Guest buyer (no account)
+- May discover and browse public product pages, inspect approved product and public seller information, and view the seller storefront.
+- May add products to a cart and complete a guest checkout without creating an account or installing the app.
+- Must receive an order confirmation and a secure order reference/tracking path. Any necessary order-contact information is collected only at checkout and protected as private data.
+- May not use direct chat, messaging, or other direct communication with the farmer.
+
+### Registered buyer (web or app)
+- Retains all browsing and purchasing capabilities.
+- May access authorized communication with the farmer and manage their account and order history.
+- Registration/account access must work in a normal browser; app installation is not required for communication access.
+
+### App user
+- The app is an optional convenience layer over the same account and marketplace, offering a more convenient experience such as faster access and supported notifications.
+- Do not make installation a prerequisite for browsing, checkout, order confirmation, order tracking, or authenticated web communication.
+
+### Security and implementation requirements
+- Guest checkout must be implemented and authorized server-side; hiding or showing UI controls is not an authorization boundary.
+- Validate price, stock/availability, seller status, shipping/delivery terms, and order totals on the server at checkout.
+- Protect guest order access with an appropriately unguessable, scoped order reference or equivalent secure mechanism; do not expose other customers' orders.
+- Keep personal contact details, payment data, private farm data, exact farm coordinates, and internal account information private.
+- Payment processing and any required identity/consumer-law checks must follow applicable provider and jurisdiction requirements; do not assume guest checkout removes those obligations.
+- No database schema, grants, RLS, payment-provider, or production configuration changes are authorized merely by approving this product policy. Design and present the implementation plan first; obtain separate approval for sensitive infrastructure or security changes.
+
+### Updated buyer journey
+Search engine → public product page → cart → guest checkout → secure order confirmation and tracking. At any point, the customer may optionally register to communicate with the farmer; they may optionally install the app for a more convenient experience.
+
+The previous rule “guests cannot add to cart or purchase” is retired. The enduring rule is: **purchase is open to guests; direct farmer communication requires registration; app installation is optional convenience.**
