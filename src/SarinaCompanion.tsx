@@ -55,7 +55,7 @@ function welcomeAudioAlreadyPlayed(userId?:string){try{return localStorage.getIt
 
 const guideItems:{title:string;description:string;icon:any;target:NavTarget|null;mode?:"specialist"|"inbox"|"expert";channel?:InboxChannel}[]=[
  {title:"گفت‌وگو با سارینا",description:"پاسخ‌گویی هوشمند و همراهی روزانه",icon:Leaf,target:null},
- {title:"گفت‌وگو با متخصصان",description:"نمایش گفتگوهای متخصصان؛ انتخاب متخصص در منوی مستقل",icon:UserRound,target:null,mode:"specialist"},
+ {title:"گفت‌وگو با متخصصان",description:"پیام‌های متخصصی که درخواست مطالعه مزرعه را پذیرفته است",icon:UserRound,target:null,mode:"specialist"},
  {title:"مکالمات با کشاورزان",description:"نمایش مکالمات پرونده‌های ارجاع‌شده به شما",icon:UserRound,target:null,mode:"expert"},
  {title:"راهنمای مأموریت‌های متخصص",description:"آموزش شش مأموریت و ابزارهای SARINA",icon:BookOpen,target:"expert-guide"},
  {title:"پیام شرکت‌ها و فروشندگان",description:"فقط پیام‌ها و گفتگوهای فروشندگان",icon:Store,target:null,mode:"inbox",channel:"sellers"},
@@ -354,7 +354,7 @@ export default function SarinaCompanion({isAdmin=false,role="farmer",userId,unre
   setStatus("سارینا در حال آماده‌کردن پاسخ پیام صوتی شماست…");void requestSarinaReply(next);
  }
 
- const activeGuideItems=role==="expert"?[guideItems[0],guideItems.find(item=>item.mode==="expert")!,guideItems.find(item=>item.target==="expert-guide")!,guideItems[4],guideItems[5]]:role==="farmer"?guideItems.filter(item=>item.mode!=="expert"):guideItems;
+ const activeGuideItems=role==="expert"?[guideItems[0],guideItems.find(item=>item.mode==="expert")!,guideItems.find(item=>item.target==="expert-guide")!,guideItems[4],guideItems[5]]:role==="farmer"?guideItems.filter(item=>item.mode==="specialist"||item.mode==="inbox"):guideItems;
  const latestSarinaReplyMessage=[...messages].reverse().find(message=>message.role==="sarina");
  const welcomeAudioNeeded=welcomeVisible&&!welcomeAudioUrl&&!welcomeAudioAlreadyGenerated(userId);
  const latestSarinaReply=welcomeVisible?welcomeText:latestSarinaReplyMessage?.text;
