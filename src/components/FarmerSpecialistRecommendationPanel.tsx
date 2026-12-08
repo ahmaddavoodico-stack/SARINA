@@ -29,7 +29,7 @@ export default function FarmerSpecialistRecommendationPanel({sarinaUserId,farmId
    if(!resolvedFarmId){const {data,error}=await db.from("farms").select("id").eq("owner_user_id",sarinaUserId).eq("status","active").order("created_at",{ascending:false}).limit(1).maybeSingle();if(error)throw error;resolvedFarmId=data?.id||"";}
    if(!active)return;setSelectedFarmId(resolvedFarmId);
    if(resolvedFarmId){
-    const {data:existing,error:existingError}=await db.from("expert_requests").select("id,status,created_at").eq("requester_user_id",sarinaUserId).eq("farm_id",resolvedFarmId).in("status",["submitted","accepted","in_progress"]).order("created_at",{ascending:false}).limit(1).maybeSingle();
+    const {data:existing,error:existingError}=await db.from("expert_requests").select("id,status,created_at").eq("requester_user_id",sarinaUserId).eq("farm_id",resolvedFarmId).eq("referral_source","sarina_suggested").in("status",["submitted","accepted","in_progress"]).order("created_at",{ascending:false}).limit(1).maybeSingle();
     if(existingError)throw existingError;if(existing)setRequest({id:existing.id,status:existing.status});
    }
    const {data:profiles,error:profileError}=await db.from("expert_profiles").select("id,public_name,biography,avatar_path,years_experience,can_visit_farm,support_domains").eq("verification_status","verified").in("profile_visibility",["directory","public"]).order("public_name").limit(100);
@@ -80,7 +80,7 @@ export default function FarmerSpecialistRecommendationPanel({sarinaUserId,farmId
    const {error:consultationError}=await db.from("expert_consultations").insert({request_id:req.id,consultation_mode:"in_app_message",status:"scheduled"});
    if(consultationError)throw consultationError;
    setRequest({id:req.id,status:"submitted"});setNotice("درخواست مطالعه برای متخصص ارسال شد. پرونده فقط پس از پذیرش متخصص در اختیار او قرار می‌گیرد.");
-  }catch(e){setError(requestId?(assignmentCreated?"درخواست ثبت شده اما ایجاد کانال گفت‌وگو کامل نشد؛ برای جلوگیری از ارجاع تکراری، با پشتیبانی سارینا هماهنگ کنید.":"درخواست اولیه ثبت شد اما ارجاع متخصص کامل نشد؛ ارسال موفق تلقی نمی‌شود."):(e instanceof Error?e.message:"ارسال درخواست مطالعه انجام نشد."));}
+  }catch(e){if(requestId)setRequest({id:requestId,status:assignmentCreated?"submitted":"needs_information"});setError(requestId?(assignmentCreated?"درخواست ثبت شده اما ایجاد کانال گفت‌وگو کامل نشد؛ برای جلوگیری از ارجاع تکراری، پرونده نیازمند بررسی است.":"درخواست اولیه ثبت شد اما ارجاع متخصص کامل نشد؛ پرونده نیازمند بررسی است."):(e instanceof Error?e.message:"ارسال درخواست مطالعه انجام نشد."));}
   finally{setBusy(false);}
  }
  return <section className="sarina-specialist-recommendation" dir="rtl" style={{margin:"12px 0",padding:14,border:"1px solid #dce8d9",borderRadius:16,background:"#fbfdf9",color:"#294a34"}}>
