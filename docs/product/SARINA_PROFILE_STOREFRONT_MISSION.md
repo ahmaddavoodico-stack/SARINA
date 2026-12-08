@@ -193,3 +193,26 @@ The first milestone is accepted when:
 **SARINA should build the storefront for the user from information it already knows. The user should only confirm, complete, and control what is shared.**
 
 A product is not an isolated listing. It is an entry point into the trusted identity, catalog, and professional world of its producer or seller.
+
+
+## 11. Owner clarification — public storefront, authenticated interaction
+**Owner-confirmed product rule (2026-12-08):** The marketplace and seller storefront are public-facing discovery surfaces. Anonymous visitors may inspect published products, reasonable product details, seller identity, seller storefronts, and other published offerings. The purpose is to let buyers assess the offer and seller before joining SARINA.
+
+Authentication is required for actions that create direct interaction or commercial commitments. Anonymous visitors must not be able to:
+- Send a message to a registered SARINA user or seller.
+- Start a seller conversation or inquiry thread.
+- Submit a quotation request or negotiation message.
+- Add items to a personal cart or initiate an order/purchase.
+- Use follow/favorite or other account-bound actions where an authenticated identity is required.
+
+For these actions, show a clear, friendly sign-in/registration prompt instead of a dead disabled control. Preserve the product and seller context through the authentication handoff where the existing routing supports it.
+
+Security implementation requirements:
+- Enforce authenticated identity and ownership/role checks server-side for all message, quote, cart, order, and other write paths. UI gating alone is insufficient.
+- Public reads must remain limited to published/approved records and explicitly public fields. Never expose private contact details, account data, precise farm coordinates, private farm records, or restricted documents.
+- Do not make all seller or farm tables public merely to support storefront rendering. Use the existing approved public projections, views, or narrowly scoped functions where available.
+- Public-share functions with SECURITY DEFINER may remain callable by anonymous visitors only when their explicit output is appropriate for public product discovery and excludes private fields. Review their exact returned columns and execution safeguards; do not block public product sharing merely because it is anonymous.
+- Do not introduce a blanket rule that hides seller identity or product detail from anonymous visitors. The owner has explicitly approved public discovery and seller visibility.
+- Do not alter RLS, grants, functions, migrations, or production data without a separate explicit owner approval after presenting the exact proposed change and its impact.
+
+This section supersedes any earlier interpretation in this mission that would require registration to view seller identity, storefronts, or ordinary published product details. The registration gate applies to interaction and account-bound commerce actions, not to viewing the public marketplace.
