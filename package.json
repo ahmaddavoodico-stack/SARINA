@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite --host 0.0.0.0",
-    "build": "tsc -b && vite build",
+    "build": "npm run test:farm-scene-engine && tsc -b && vite build",
     "preview": "vite preview --host 0.0.0.0",
     "test:farm-scene-engine": "node --test tests/engine/*.test.mjs tests/sarina/bridge.test.mjs"
   },
