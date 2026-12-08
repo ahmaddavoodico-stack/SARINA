@@ -1,9 +1,9 @@
-import {useEffect,useState} from "react";
+import {useEffect,useState,lazy,Suspense} from "react";
 import FarmerDailyAgenda from "./FarmerDailyAgenda";
 import type {Session} from "@supabase/supabase-js";
 import {MapPin,Plus} from "lucide-react";
 import {supabase} from "../lib/supabase";
-import FarmSceneEngineView from "./FarmSceneEngineView";
+const FarmSceneEngineView=lazy(()=>import("./FarmSceneEngineView"));
 
 type Farm={id:string;farm_name:string;total_area:number|null;area_unit:string;water_structures?:unknown[]|null;irrigation_systems?:unknown[]|null;registration_profile?:any;};
 type Field={id:string;farm_id:string;field_name:string;area:number|null;area_unit:string;boundary:any};
@@ -89,7 +89,7 @@ export default function FarmerMapFirstHome({session,onOpenFarms,onNavigate}:{ses
    <div className="myfarm-empty-map" aria-label="پیش‌نمایش نقشه پس از ثبت مرز" style={{height:"clamp(280px,58vw,520px)",minHeight:280,maxHeight:520,display:"grid",placeItems:"center",borderRadius:18,background:"linear-gradient(145deg,#e7efe2,#cbdcc7)",color:"#42624a",fontSize:13}}>پس از ثبت مرز مزرعه، موتور سه‌بعدی نقشه اختصاصی را می‌سازد.</div>
    <div className="myfarm-empty-copy"><h3>ماکت سه‌بعدی پیشنهادی SARINA</h3><p>با ثبت مزرعه و پاسخ به پرسش‌ها، این ماکت به طرح اختصاصی مزرعه شما تبدیل می‌شود.</p><button type="button" onClick={onOpenFarms}><Plus size={16}/> ثبت نخستین مزرعه</button></div>
   </div>:<div style={{position:"relative",width:"100%",height:"clamp(280px,58vw,520px)",minHeight:280,maxHeight:520,overflow:"hidden",borderRadius:18,background:"#e8ece3"}}>
-   <FarmSceneEngineView farm={farm} crops={crops} fields={fields}/>
+   <Suspense fallback={<div className="empty-state">در حال آماده‌سازی موتور نقشه سه‌بعدی…</div>}><FarmSceneEngineView farm={farm} crops={crops} fields={fields}/></Suspense>
    <div aria-label={complete?"پرونده کامل":"پرونده ناقص"} title={complete?"پرونده کامل":"پرونده ناقص"} style={{position:"absolute",right:10,top:10,zIndex:10,pointerEvents:"none",display:"inline-flex",alignItems:"center",gap:5,padding:"3px 7px",borderRadius:999,background:"rgba(255,255,255,.55)",color:complete?"#167342":"#a15b12",fontSize:12,fontWeight:800}}>
     <span>{complete?"✓":"!"}</span><span>{complete?"کامل":"ناقص"}</span>
    </div>
@@ -140,7 +140,7 @@ export function SpecialistFarmMapView({farmId,stage="supervised"}:{farmId:string
   {!farmId?<div className="specialist-map-canvas-empty"><div className="specialist-map-empty-mark"><MapPin size={30}/></div><strong>هنوز کشاورزی را انتخاب نکرده‌اید</strong><span>پس از انتخاب پرونده کشاورز، نقشه ایزومتریک و اطلاعات همان مزرعه در این بوم نمایش داده می‌شود.</span></div>:loading?<div className="specialist-chart-empty">در حال دریافت نقشه و لایه‌های ثبت‌شده مزرعه…</div>:error?<div className="notice warning" role="alert">{error}</div>:<>
    <div style={{position:"relative",height:farmId==="08872307-d7c5-448b-861e-ccbf85c17faf"?"clamp(280px,58vw,520px)":undefined,minHeight:farmId==="08872307-d7c5-448b-861e-ccbf85c17faf"?280:undefined,maxHeight:farmId==="08872307-d7c5-448b-861e-ccbf85c17faf"?520:undefined,overflow:"hidden",borderRadius:18,background:farmId==="08872307-d7c5-448b-861e-ccbf85c17faf"?"#0e1114":undefined}}>
    {stage==="suggested"&&<IsoFarmMap fields={fields} crops={crops} irrigation={irrigation} recommendations={recommendations} aiRecommendations={aiRecommendations} assets={assets} ponds={ponds} routes={routes} routeDrawing={false} routeDraft={[]} onPlaceRoutePoint={()=>{}} pondDrawing={false} pondDraft={[]} onPlacePondPoint={()=>{}} selection={selection} onSelect={setSelection} placing={false} onPlacePoint={()=>{}}/>}
-   {stage==="supervised"&&farm&&<FarmSceneEngineView farm={farm} fields={fields} crops={crops}/>}
+   {stage==="supervised"&&farm&&<Suspense fallback={<div className="specialist-chart-empty">در حال آماده‌سازی موتور نقشه سه‌بعدی…</div>}><FarmSceneEngineView farm={farm} fields={fields} crops={crops}/></Suspense>}
    </div>
    <p className="specialist-source-note">این نمای فقط‌خواندنی از همان مرز قطعات، کشت‌ها، دارایی‌های تأییدشده و اقدامات مجاز پرونده مزرعه استفاده می‌کند. ویرایش نقشه و ثبت موقعیت فقط از کارتابل کشاورز انجام می‌شود.</p>
   </>}
