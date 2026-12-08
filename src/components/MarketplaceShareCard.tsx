@@ -40,7 +40,7 @@ export default function MarketplaceShareCard({itemType,itemId,onLogin,onClose,on
   const image=safeImages(data.images)[0];if(image){setMeta('meta[property="og:image"]',"content",image);setMeta('meta[name="twitter:image"]',"content",image);}
   let link=document.head.querySelector('link[rel="canonical"]') as HTMLLinkElement|null;
   if(!link){link=document.createElement("link");link.rel="canonical";document.head.appendChild(link);}link.href=canonical;
-  const schema={ "@context":"https://schema.org","@type":"Product","name":data.title,"description":description,"image":safeImages(data.images), "category":data.category||undefined,"brand":{"@type":"Brand","name":"SARINA"}, "offers":data.price!==null&&data.price!==undefined?{"@type":"Offer","price":Number(data.price),"priceCurrency":data.currency||undefined,"url":canonical,"availability":"https://schema.org/InStock"}:undefined};
+  const schema={ "@context":"https://schema.org","@type":"Product","name":data.title,"description":description,"image":safeImages(data.images), "category":data.category||undefined,"brand":{"@type":"Brand","name":"SARINA"}, "offers":data.price!==null&&data.price!==undefined?{"@type":"Offer","price":Number(data.price),"priceCurrency":data.currency||undefined,"url":canonical}:undefined};
   let script=document.getElementById("sarina-product-jsonld") as HTMLScriptElement|null;
   if(!script){script=document.createElement("script");script.id="sarina-product-jsonld";script.type="application/ld+json";document.head.appendChild(script);}script.textContent=JSON.stringify(schema);
  },[data]);
