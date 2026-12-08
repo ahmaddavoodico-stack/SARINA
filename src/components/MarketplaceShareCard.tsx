@@ -42,7 +42,7 @@ export default function MarketplaceShareCard({itemType,itemId,onLogin,onClose,on
   if(!link){link=document.createElement("link");link.rel="canonical";document.head.appendChild(link);}link.href=canonical;
   const schema={ "@context":"https://schema.org","@type":"Product","name":data.title,"description":description,"image":safeImages(data.images), "category":data.category||undefined,"brand":{"@type":"Brand","name":"SARINA"}, "offers":data.price!==null&&data.price!==undefined?{"@type":"Offer","price":Number(data.price),"priceCurrency":data.currency||undefined,"url":canonical}:undefined};
   let script=document.getElementById("sarina-product-jsonld") as HTMLScriptElement|null;
-  if(!script){script=document.createElement("script");script.id="sarina-product-jsonld";script.type="application/ld+json";document.head.appendChild(script);}script.textContent=JSON.stringify(schema);
+  if(!script){script=document.createElement("script");script.id="sarina-product-jsonld";script.type="application/ld+json";document.head.appendChild(script);}script.textContent=JSON.stringify(schema).replace(/</g,"\\u003c");
  },[data]);
  const images=safeImages(data?.images);
  return <section className="market-share-card" dir="rtl" aria-label="نمایش محصول هم‌رسانی‌شده">
