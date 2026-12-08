@@ -99,6 +99,9 @@ export default function ExpertDashboard({session,sarinaUserId,onLogout,conversat
    if(!profileId){
     const {data,error}=await db.from("expert_profiles").insert({user_id:sarinaUserId,public_name:profileForm.public_name.trim(),biography:profileForm.biography.trim()||null,years_experience:profileForm.years_experience?Number(profileForm.years_experience):null,can_visit_farm:profileForm.can_visit_farm,support_domains:profileForm.support_domains,verification_status:"pending",profile_visibility:"private"}).select("id").single();
     if(error)throw error;profileId=data.id;setPendingProfileId(profileId);
+   }else{
+    const {error:updateProfileError}=await db.from("expert_profiles").update({public_name:profileForm.public_name.trim(),biography:profileForm.biography.trim()||null,years_experience:profileForm.years_experience?Number(profileForm.years_experience):null,can_visit_farm:profileForm.can_visit_farm,support_domains:profileForm.support_domains}).eq("id",profileId).eq("user_id",sarinaUserId);
+    if(updateProfileError)throw updateProfileError;
    }
    if(profileForm.primary_specialty_id){
     const {data:existingSpecialty,error:specialtyLookupError}=await db.from("expert_specialties").select("expert_profile_id").eq("expert_profile_id",profileId).eq("expertise_category_id",profileForm.primary_specialty_id).maybeSingle();
