@@ -1,3 +1,6 @@
+// Vercel runs API handlers in Node.js; keep the runtime env typed without requiring Node globals in the browser tsconfig.
+declare const process: { env: Record<string, string | undefined> };
+
 type PublicItem = {
   item_type?: string;
   item_id?: string;
