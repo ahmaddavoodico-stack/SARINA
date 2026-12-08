@@ -1,5 +1,5 @@
 # SARINA Web, App Entry & Project Governance
-**Status:** Approved product direction; technical verification and implementation pending  
+**Status:** Approved product direction; implementation in progress and production verification pending  
 **Date:** 2026-12-08
 
 ## 1. Product decision
@@ -187,8 +187,32 @@ The first implementation slice is committed on `feature/farmer-portal-foundation
 - `/sitemap.xml` is routed to a serverless sitemap handler that lists published catalog product IDs using the public Supabase REST interface when the required runtime environment variables are present. If the catalog endpoint is unavailable, the sitemap safely falls back to the public homepage.
 - `robots.txt` allows public discovery and advertises the sitemap.
 
-### Validation status and known limitation
+### Initial implementation validation
 
-This is an initial client-rendered SEO implementation, not server-side rendering or static pre-rendering. Google can process JavaScript-rendered metadata, but some social crawlers and link-preview bots do not execute JavaScript; reliable first-response Open Graph previews will require a later server-rendered/edge HTML metadata layer. The sitemap's full product list also depends on the Supabase URL and publishable key being available to the serverless runtime. Verify the deployed sitemap response, direct deep-link refresh, Google Search Console discovery, and social preview behavior before treating SEO acceptance criteria as complete.
+The initial client-rendered metadata layer remains as a browser enhancement. The server-rendered first-response layer is recorded in section 14 below. The implementation is committed to the development branch only and has not yet been built, deployed, or verified against the live domain.
 
 No database schema, RLS, grants, seller-private data, payment configuration, or production deployment was changed as part of this implementation.
+
+
+## 14. Server-rendered product metadata and public discovery — development-branch implementation
+
+A serverless HTML metadata handler is now added for the existing public product paths:
+
+- `/product/{uuid}` resolves only `catalog_product` records through the existing consent-safe `get_marketplace_public_share_card` RPC.
+- `/offer/{uuid}` resolves only `farmer_offer` records through the same public projection.
+- Vercel rewrites these paths to `api/public-product.ts`. The handler uses only the Supabase publishable/anonymous key (server environment names `SUPABASE_URL` and `SUPABASE_ANON_KEY`, with the existing `VITE_*` names as fallback); it must never use a service-role key.
+- The handler validates UUIDs, relies on the public RPC's publication and seller-verification checks, escapes HTML metadata, limits images to HTTPS URLs, returns noindex for unavailable records, and emits product-specific title, description, canonical, Open Graph, Twitter and Schema.org Product data in the first HTML response.
+- The handler then returns the current deployment's Vite HTML shell so normal browsers continue to boot the existing React application at the same public URL. The document language/direction is set to Persian for this first response.
+- Server responses are cached briefly (five minutes) to balance crawler performance with publication changes. Lookup and shell fetch timeouts are bounded to fit a short serverless request.
+- The dynamic sitemap now attempts to list both published catalog products and the existing public farmer-offer view `marketplace_produce_offers_public`. It uses only the anonymous/publishable key and does not query private offer rows.
+
+### Remaining verification gates
+
+- Confirm the Vercel runtime has the Supabase URL and publishable/anonymous key available to Functions. No Vercel environment settings have been changed.
+- Run the production build and verify TypeScript/Vercel Function compilation.
+- Verify direct open and refresh for both `/product/{uuid}` and `/offer/{uuid}`, plus 404/noindex for unpublished or invalid IDs.
+- Inspect the raw first HTML response (not only the rendered DOM) to confirm correct title, description, canonical, Open Graph image and JSON-LD.
+- Verify `/sitemap.xml` contains only public product/offer URLs, then test representative URLs with Google Search Console URL Inspection and social link-preview debuggers.
+- Confirm that an unauthenticated browser still loads the React product detail view after receiving the server-rendered HTML shell.
+
+This implementation does not introduce a database migration, new database function, service-role access, private seller data, payment flow, or production deployment. Offer sitemap inclusion depends on anonymous read access to the already-public `marketplace_produce_offers_public` view; if that view is unavailable, the sitemap handler skips that source without failing the product sitemap.
