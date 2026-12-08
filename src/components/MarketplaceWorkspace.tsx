@@ -46,6 +46,7 @@ function formatPrice(value:number|string|null,currency:string,unit:string){
 
 export default function MarketplaceWorkspace({userId}:{userId:string|null;role?:string}){
  const[view,setView]=useState<"catalog"|"buyer">("catalog");
+ const[selectedSellerId,setSelectedSellerId]=useState<string|null>(null);
  const[farmerOffers,setFarmerOffers]=useState<FarmerOfferPublic[]>([]);
  const[sourceFilter,setSourceFilter]=useState<"all"|"farmers"|"companies">("all");
  const[farmerSlide,setFarmerSlide]=useState(0);
@@ -136,7 +137,7 @@ export default function MarketplaceWorkspace({userId}:{userId:string|null;role?:
  useEffect(()=>{if(view==="catalog")void load();},[view]);
  const visibleCategories=useMemo(()=>categories.filter(item=>item.market_section==="company_supplies"),[categories]);
  const productFits=useMemo(()=>Object.fromEntries(products.map(item=>[item.id,getProductFit(item,farmCropLabels,approvedRecommendationText)])) as Record<string,ProductFit>,[products,farmCropLabels,approvedRecommendationText]);
- const visibleProducts=useMemo(()=>products.filter(item=>item.market_section==="company_supplies"&&(categoryId==="all"||item.category_id===categoryId)&&[item.name,item.description,item.origin_country,item.origin_region].filter(Boolean).join(" ").toLocaleLowerCase().includes(search.trim().toLocaleLowerCase())).sort((a,b)=>(productFits[b.id]?.score||0)-(productFits[a.id]?.score||0)),[products,categoryId,search,productFits]);
+ const visibleProducts=useMemo(()=>products.filter(item=>(!selectedSellerId||item.seller_id===selectedSellerId)&&item.market_section==="company_supplies"&&(categoryId==="all"||item.category_id===categoryId)&&[item.name,item.description,item.origin_country,item.origin_region].filter(Boolean).join(" ").toLocaleLowerCase().includes(search.trim().toLocaleLowerCase())).sort((a,b)=>(productFits[b.id]?.score||0)-(productFits[a.id]?.score||0)),[products,categoryId,search,productFits,selectedSellerId]);
  const visibleFarmerOffers=useMemo(()=>farmerOffers.filter(item=>[item.name,item.description,item.origin_country,item.origin_region,item.producer_label,item.quality_claims].filter(Boolean).join(" ").toLocaleLowerCase().includes(search.trim().toLocaleLowerCase())),[farmerOffers,search]);
  const featuredSlides=useMemo<FeaturedMarketSlide[]>(()=>[
   ...farmerOffers.slice(0,8).map(offer=>({kind:"farmer" as const,id:offer.id,name:offer.name,description:offer.description,image_urls:offer.image_urls,origin_country:offer.origin_country,origin_region:offer.origin_region,unit_label:offer.unit_label,expected_quantity:offer.expected_quantity,availability_state:offer.availability_state})),
@@ -181,8 +182,8 @@ export default function MarketplaceWorkspace({userId}:{userId:string|null;role?:
   </div>
   {view==="buyer"?<MarketplaceBuyerWorkspace userId={userId||""}/>:<>
   <div className="marketplace-heading">
-   <div><span className="marketplace-eyebrow">بازار مطمئن کشاورزی</span><h1>بازارگاه SARINA</h1><p>محصولات کشاورزان، شرکت‌ها و متخصصان را در یک بازارگاه ببینید، مقایسه کنید و با دیگران به اشتراک بگذارید.</p></div>
-   <button className="marketplace-refresh" type="button" onClick={()=>void load()} disabled={loading}><RefreshCw size={16}/>{loading?"در حال به‌روزرسانی":"به‌روزرسانی"}</button>
+   <div><span className="marketplace-eyebrow">{selectedSellerId?"ویترین فروشنده":"بازار مطمئن کشاورزی"}</span><h1>{selectedSellerId?(sellers[selectedSellerId]?.display_name||"فروشگاه فروشنده"):"بازارگاه SARINA"}</h1><p>{selectedSellerId?"محصولات منتشرشده و تأییدشده این فروشنده را یک‌جا ببینید.":"محصولات کشاورزان، شرکت‌ها و متخصصان را در یک بازارگاه ببینید، مقایسه کنید و با دیگران به اشتراک بگذارید."}</p></div>
+   <div className="marketplace-heading-actions">{selectedSellerId&&<button type="button" className="marketplace-refresh" onClick={()=>setSelectedSellerId(null)}>بازگشت به بازارگاه</button>}<button className="marketplace-refresh" type="button" onClick={()=>void load()} disabled={loading}><RefreshCw size={16}/>{loading?"در حال به‌روزرسانی":"به‌روزرسانی"}</button></div>
   </div>
   <div className="marketplace-trust-note"><ShieldCheck size={18}/><span>محصولات کشاورزان پس از تأیید کشاورز و احراز فروشندگی نمایش داده می‌شوند. اطلاعات هویتی و تماس فقط مطابق اجازه صاحب محصول ارائه می‌شود.</span></div>
   <div className="marketplace-source-filters" role="group" aria-label="فیلتر نوع فروشنده"><button type="button" className={sourceFilter==="all"?"active":""} onClick={()=>{setSourceFilter("all");setCategoryId("all");}}>همه محصولات</button><button type="button" className={sourceFilter==="farmers"?"active":""} onClick={()=>{setSourceFilter("farmers");setCategoryId("all");}}>محصولات کشاورزان</button><button type="button" className={sourceFilter==="companies"?"active":""} onClick={()=>{setSourceFilter("companies");setCategoryId("all");}}>شرکت‌ها و متخصصان</button></div>
@@ -222,6 +223,6 @@ export default function MarketplaceWorkspace({userId}:{userId:string|null;role?:
    })}</div>}
   <div className="marketplace-footnote"><ShieldCheck size={15}/><span>اطلاعات تماس خصوصی فروشنده در پیوند هم‌رسانی منتشر نمی‌شود؛ لینک فقط اطلاعات عمومی و مجاز محصول را نمایش می‌دهد.</span>{refreshedAt&&<small>آخرین دریافت: {refreshedAt.toLocaleTimeString("fa-IR",{hour:"2-digit",minute:"2-digit"})}</small>}</div>
   </>}
-  {sharedItem&&<div className="market-share-modal-backdrop"><MarketplaceShareCard itemType={sharedItem.type} itemId={sharedItem.id} onClose={()=>{setSharedItem(null);const url=new URL(window.location.href);url.searchParams.delete("market_share");window.history.replaceState({}, "", url.toString());}}/></div>}
+  {sharedItem&&<div className="market-share-modal-backdrop"><MarketplaceShareCard itemType={sharedItem.type} itemId={sharedItem.id} onSellerClick={sharedItem.type==="catalog_product"&&userId?()=>{const product=products.find(item=>item.id===sharedItem.id);if(product)setSelectedSellerId(product.seller_id);setSharedItem(null);const url=new URL(window.location.href);url.searchParams.delete("market_share");window.history.replaceState({}, "", url.toString());}:undefined} onClose={()=>{setSharedItem(null);const url=new URL(window.location.href);url.searchParams.delete("market_share");window.history.replaceState({}, "", url.toString());}}/></div>}
  </section>;
 }
