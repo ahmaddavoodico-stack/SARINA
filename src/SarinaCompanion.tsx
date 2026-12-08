@@ -8,6 +8,7 @@ import PwaInstall from "./PwaInstall";
 import VoiceMessageControls from "./components/VoiceMessageControls";
 import FarmerSpecialistChatInbox from "./components/FarmerSpecialistChatInbox";
 import FarmerExternalCommunicationInbox from "./components/FarmerExternalCommunicationInbox";
+import FarmerSpecialistRecommendationPanel from "./components/FarmerSpecialistRecommendationPanel";
 import "./components/sarina-communication-center.css";
 
 type ChatMessage={id:string|number;role:"farmer"|"sarina";text:string;internalText?:string;audioUrl?:string;imageUrl?:string;created_at?:string};
@@ -54,7 +55,7 @@ function welcomeAudioAlreadyPlayed(userId?:string){try{return localStorage.getIt
 
 const guideItems:{title:string;description:string;icon:any;target:NavTarget|null;mode?:"specialist"|"inbox"|"expert";channel?:InboxChannel}[]=[
  {title:"گفت‌وگو با سارینا",description:"پاسخ‌گویی هوشمند و همراهی روزانه",icon:Leaf,target:null},
- {title:"گفت‌وگو با متخصصان",description:"نمایش گفتگوهای متخصصان؛ انتخاب متخصص در منوی مستقل",icon:UserRound,target:null,mode:"specialist"},
+ {title:"پیام متخصص پرونده",description:"پیام‌های متخصصی که درخواست مطالعه مزرعه را پذیرفته است",icon:UserRound,target:null,mode:"specialist"},
  {title:"مکالمات با کشاورزان",description:"نمایش مکالمات پرونده‌های ارجاع‌شده به شما",icon:UserRound,target:null,mode:"expert"},
  {title:"راهنمای مأموریت‌های متخصص",description:"آموزش شش مأموریت و ابزارهای SARINA",icon:BookOpen,target:"expert-guide"},
  {title:"پیام شرکت‌ها و فروشندگان",description:"فقط پیام‌ها و گفتگوهای فروشندگان",icon:Store,target:null,mode:"inbox",channel:"sellers"},
@@ -353,7 +354,7 @@ export default function SarinaCompanion({isAdmin=false,role="farmer",userId,unre
   setStatus("سارینا در حال آماده‌کردن پاسخ پیام صوتی شماست…");void requestSarinaReply(next);
  }
 
- const activeGuideItems=role==="expert"?[guideItems[0],guideItems.find(item=>item.mode==="expert")!,guideItems.find(item=>item.target==="expert-guide")!,guideItems[4],guideItems[5]]:role==="farmer"?guideItems.filter(item=>item.mode!=="expert"):guideItems;
+ const activeGuideItems=role==="expert"?[guideItems[0],guideItems.find(item=>item.mode==="expert")!,guideItems.find(item=>item.target==="expert-guide")!,guideItems[4],guideItems[5]]:role==="farmer"?guideItems.filter(item=>item.mode==="specialist"||item.mode==="inbox"):guideItems;
  const latestSarinaReplyMessage=[...messages].reverse().find(message=>message.role==="sarina");
  const welcomeAudioNeeded=welcomeVisible&&!welcomeAudioUrl&&!welcomeAudioAlreadyGenerated(userId);
  const latestSarinaReply=welcomeVisible?welcomeText:latestSarinaReplyMessage?.text;
@@ -371,7 +372,7 @@ export default function SarinaCompanion({isAdmin=false,role="farmer",userId,unre
     <header className="sarina-chat-header">
      {!isAdmin&&!drawerOpen&&<button type="button" className="sarina-guide-open" onClick={()=>setDrawerOpen(true)} aria-label="بازکردن راهنمای سریع"><PanelRightOpen size={18}/></button>}
      <SarinaCharacter className="sarina-avatar"/>
-     <div className="sarina-chat-identity"><strong>{conversationMode==="inbox"?"صندوق پیام‌های من":conversationMode==="specialist"?"گفت‌وگوی پرونده":conversationMode==="expert"?"مکالمات کشاورزان":"سارینا"}</strong><span><i/>{conversationMode==="inbox"?"پیام‌های سازمان‌ها، شرکت‌ها و خریداران":conversationMode==="specialist"?"سارینا و متخصص پرونده":conversationMode==="expert"?"گفت‌وگو با کشاورزان ارجاع‌شده":isAdmin?"دستیار مدیر":role==="expert"?"ارتباطات متخصص":role==="organization"?"ارتباطات سازمانی":role==="livestock_keeper"?"ارتباطات دامدار":"همراه کشاورزی شما"}</span></div>
+     <div className="sarina-chat-identity"><strong>{conversationMode==="inbox"?"صندوق پیام‌های من":conversationMode==="specialist"?"پیام متخصص پرونده":conversationMode==="expert"?"مکالمات کشاورزان":"سارینا"}</strong><span><i/>{conversationMode==="inbox"?"پیام‌های سازمان‌ها، شرکت‌ها و خریداران":conversationMode==="specialist"?"سارینا و متخصص پرونده":conversationMode==="expert"?"گفت‌وگو با کشاورزان ارجاع‌شده":isAdmin?"دستیار مدیر":role==="expert"?"ارتباطات متخصص":role==="organization"?"ارتباطات سازمانی":role==="livestock_keeper"?"ارتباطات دامدار":"همراه کشاورزی شما"}</span></div>
      {role==="farmer"&&userId&&<div className="sarina-mode-switches"><button type="button" className={"sarina-mode-switch"+(conversationMode==="inbox"?" active":"")} onClick={()=>setConversationMode(value=>value==="inbox"?"sarina":"inbox")}>{conversationMode==="inbox"?"گفت‌وگو با سارینا":"صندوق پیام‌ها"}</button><button type="button" className={"sarina-mode-switch"+(conversationMode==="specialist"?" active":"")} onClick={()=>setConversationMode(value=>value==="specialist"?"sarina":"specialist")}>{conversationMode==="specialist"?"گفت‌وگو با سارینا":"پیام‌های متخصص"}</button></div>}
      <button type="button" className="sarina-chat-close" onClick={closePanel} aria-label="بستن گفتگو"><X size={18}/></button>
     </header>
@@ -404,6 +405,7 @@ export default function SarinaCompanion({isAdmin=false,role="farmer",userId,unre
        {farmRegistration.status==="confirmed"&&<div style={{marginTop:6,fontWeight:600}}>پرونده اولیه ثبت شده است؛ مرز و موقعیت دقیق اجزای مزرعه در مرحله نقشه تکمیل می‌شود.</div>}
       </div>
      </section>}
+     {role==="farmer"&&farmRegistration?.draft?.commercial_plan?.expert_collaboration_interest===true&&<FarmerSpecialistRecommendationPanel sarinaUserId={userId||""} farmId={farmRegistration.farm_id||null} specialistNeeds={Array.isArray(farmRegistration.draft?.commercial_plan?.specialist_needs)?farmRegistration.draft.commercial_plan.specialist_needs:[]}/>}
      {showNotice&&<div className="sarina-prototype-note">{role==="farmer"?"پیامت در این پیش‌نمایش ثبت شد. اتصال پاسخ‌گوی هوشمند برای این نقش هنوز فعال نشده است.":"گفت‌وگوی عمومی این نقش هنوز به منبع پیام‌رسانی تأییدشده متصل نشده است؛ از نمایش یا ثبت پیام غیرواقعی خودداری می‌شود."}</div>}
      {status&&<div className="sarina-prototype-note" role="status">{status}</div>}
     </div>
