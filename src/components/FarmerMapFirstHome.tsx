@@ -3,8 +3,7 @@ import FarmerDailyAgenda from "./FarmerDailyAgenda";
 import type {Session} from "@supabase/supabase-js";
 import {MapPin,Plus} from "lucide-react";
 import {supabase} from "../lib/supabase";
-import FarmMapBuilder,{FarmMapLayoutPreview} from "./FarmMapBuilder";
-import FarmTerrain3D from "./FarmTerrain3D";
+import FarmSceneEngineView from "./FarmSceneEngineView";
 
 type Farm={id:string;farm_name:string;total_area:number|null;area_unit:string;water_structures?:unknown[]|null;irrigation_systems?:unknown[]|null;registration_profile?:any;};
 type Field={id:string;farm_id:string;field_name:string;area:number|null;area_unit:string;boundary:any};
@@ -87,12 +86,10 @@ export default function FarmerMapFirstHome({session,onOpenFarms,onNavigate}:{ses
  return <section className="farmer-map-first-home" dir="rtl">
   <div className="farmer-map-heading" style={{display:"flex",flexDirection:"column",alignItems:"stretch",gap:5,marginBottom:12}}><button type="button" onClick={()=>onNavigate("credits")} aria-label="اعتبار سبز" className="farmer-map-credit-link" style={{alignSelf:"flex-start",display:"inline-flex",alignItems:"center",gap:6,border:"1px solid #d5e8d2",borderRadius:999,padding:"6px 11px",background:"#eff8ed",color:"#28643b",font:"inherit",fontWeight:800,fontSize:11,cursor:"pointer"}}>اعتبار سبز</button><h2 style={{margin:0}}>نمای ایزومتریک مزرعه من</h2><span className="muted">بازسازی تصویری بر پایه اطلاعات ثبت‌شده در پرونده مزرعه</span></div>
   {loading?<div className="empty-state">در حال دریافت نقشه مزرعه…</div>:error?<div className="notice warning" role="alert">{error}</div>:!farm?<div className="myfarm-empty">
-   <div className="myfarm-empty-map" aria-label="پیش‌نمایش ماکت سه‌بعدی پیشنهادی" style={{height:"clamp(280px,58vw,520px)",minHeight:280,maxHeight:520,overflow:"hidden",borderRadius:18,background:"#e8ece3"}}>
-    <FarmTerrain3D compact fields={[{field_name:"نمونه مزرعه",boundary:{type:"Polygon",coordinates:[[[48,30],[48.0012,30],[48.0012,30.0009],[48,30.0009],[48,30]]]}}]} items={[...Array.from({length:30},(_,i)=>({id:"preview-palm-"+i,kind:"tree",label:"نخل نمونه",x:22+(i%6)*11,y:22+Math.floor(i/6)*17,size:72+(i%4)*4,rotation:(i%7)*9})),{id:"preview-house",kind:"house",label:"ساختمان نمونه",x:29,y:72,size:108,rotation:0},{id:"preview-warehouse",kind:"warehouse",label:"انبار نمونه",x:72,y:73,size:82,rotation:0},{id:"preview-greenhouse",kind:"greenhouse",label:"گلخانه نمونه",x:75,y:29,size:94,rotation:0},{id:"preview-pond",kind:"pond",label:"حوض آب نمونه",x:53,y:20,size:116,rotation:0},{id:"preview-pump",kind:"pump",label:"تجهیزات آب نمونه",x:62,y:22,size:55,rotation:0}]} features={[{id:"preview-road-1",kind:"dirt_road",label:"مسیر نمونه",points:[{x:12,y:84},{x:88,y:84}]},{id:"preview-road-2",kind:"road",label:"مسیر داخلی",points:[{x:18,y:50},{x:82,y:50}]},{id:"preview-irrigation",kind:"irrigation",label:"مسیر آبیاری نمونه",points:[{x:18,y:38},{x:82,y:38}]},{id:"preview-fence",kind:"fence",label:"مرز نمونه",points:[{x:12,y:12},{x:88,y:12},{x:88,y:88},{x:12,y:88},{x:12,y:12}]}]} tools={[]}/>
-   </div>
+   <div className="myfarm-empty-map" aria-label="پیش‌نمایش نقشه پس از ثبت مرز" style={{height:"clamp(280px,58vw,520px)",minHeight:280,maxHeight:520,display:"grid",placeItems:"center",borderRadius:18,background:"linear-gradient(145deg,#e7efe2,#cbdcc7)",color:"#42624a",fontSize:13}}>پس از ثبت مرز مزرعه، موتور سه‌بعدی نقشه اختصاصی را می‌سازد.</div>
    <div className="myfarm-empty-copy"><h3>ماکت سه‌بعدی پیشنهادی SARINA</h3><p>با ثبت مزرعه و پاسخ به پرسش‌ها، این ماکت به طرح اختصاصی مزرعه شما تبدیل می‌شود.</p><button type="button" onClick={onOpenFarms}><Plus size={16}/> ثبت نخستین مزرعه</button></div>
   </div>:<div style={{position:"relative",width:"100%",height:"clamp(280px,58vw,520px)",minHeight:280,maxHeight:520,overflow:"hidden",borderRadius:18,background:"#e8ece3"}}>
-   <FarmMapBuilder farmId={farm.id} farm={farm} crops={crops} fields={fields}/>
+   <FarmSceneEngineView farm={farm} crops={crops} fields={fields}/>
    <div aria-label={complete?"پرونده کامل":"پرونده ناقص"} title={complete?"پرونده کامل":"پرونده ناقص"} style={{position:"absolute",right:10,top:10,zIndex:10,pointerEvents:"none",display:"inline-flex",alignItems:"center",gap:5,padding:"3px 7px",borderRadius:999,background:"rgba(255,255,255,.55)",color:complete?"#167342":"#a15b12",fontSize:12,fontWeight:800}}>
     <span>{complete?"✓":"!"}</span><span>{complete?"کامل":"ناقص"}</span>
    </div>
