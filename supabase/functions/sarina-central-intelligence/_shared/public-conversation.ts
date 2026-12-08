@@ -343,7 +343,7 @@ async function commitProductivityProposal(input: {
     .select("id").eq("id", farmId).eq("owner_user_id", profileId).eq("status", "active").maybeSingle();
   if (farmError || !farm) return { ok: false, code: "FARM_ACCESS_DENIED", saved_measurements: 0, saved_observations: 0 };
   const { data: metricRows, error: metricError } = await serviceClient.from("farm_productivity_metric_definitions")
-    .select("metric_code,default_unit").eq("is_active", true);
+    .select("metric_code,default_unit,is_core,label_fa").eq("is_active", true);
   if (metricError) return { ok: false, code: "PRODUCTIVITY_METRICS_UNAVAILABLE", saved_measurements: 0, saved_observations: 0 };
   const allowedMetrics = new Set((metricRows ?? []).map((row: any) => row.metric_code));
   const allowedUnits = new Map((metricRows ?? []).map((row: any) => [row.metric_code, row.default_unit]));
@@ -409,7 +409,47 @@ async function commitProductivityProposal(input: {
     if (error) return { ok: false, code: "PRODUCTIVITY_OBSERVATION_SAVE_FAILED", saved_measurements: savedMeasurements, saved_observations: savedObservations };
     savedObservations++;
   }
-  return { ok: true, saved_measurements: savedMeasurements, saved_observations: savedObservations };
+  let baselineCreated = false;
+  if (savedMeasurements > 0) {
+    const { data: existingBaseline, error: baselineLookupError } = await serviceClient.from("farm_productivity_baselines")
+      .select("id").eq("farm_id", farmId).eq("status", "confirmed")
+      .is("field_id", null).is("crop_cycle_id", null).order("baseline_date", { ascending: false }).limit(1).maybeSingle();
+    if (baselineLookupError) return { ok: false, code: "PRODUCTIVITY_BASELINE_LOOKUP_FAILED", saved_measurements: savedMeasurements, saved_observations: savedObservations };
+    if (!existingBaseline) {
+      const { data: currentRows, error: currentRowsError } = await serviceClient.from("farm_productivity_measurements")
+        .select("id,metric_code,metric_value,unit_code,observed_at,period_start,period_end,source_type,quality_label,confidence_score")
+        .eq("farm_id", farmId).is("field_id", null).is("crop_cycle_id", null)
+        .order("observed_at", { ascending: false }).limit(200);
+      if (currentRowsError) return { ok: false, code: "PRODUCTIVITY_BASELINE_SOURCE_LOOKUP_FAILED", saved_measurements: savedMeasurements, saved_observations: savedObservations };
+      const latestByMetric = new Map<string, any>();
+      for (const row of currentRows ?? []) if (!latestByMetric.has(row.metric_code)) latestByMetric.set(row.metric_code, row);
+      const metricsSnapshot: Record<string, unknown> = {};
+      for (const [metricCode, row] of latestByMetric) {
+        metricsSnapshot[metricCode] = {
+          value: Number(row.metric_value), unit: row.unit_code, quality: row.quality_label || "unknown",
+          confidence: row.confidence_score, observed_at: row.observed_at, source_type: row.source_type,
+          measurement_id: row.id,
+        };
+      }
+      const coreCodes = (metricRows ?? []).filter((row: any) => row.is_core === true).map((row: any) => row.metric_code);
+      const presentCore = coreCodes.filter((code: string) => latestByMetric.has(code));
+      const missingCore = coreCodes.filter((code: string) => !latestByMetric.has(code));
+      const completeness = coreCodes.length ? Math.round((presentCore.length / coreCodes.length) * 100) : 0;
+      const periodsStart = (currentRows ?? []).map((row: any) => row.period_start).filter(Boolean).sort();
+      const periodsEnd = (currentRows ?? []).map((row: any) => row.period_end).filter(Boolean).sort();
+      const { error: baselineInsertError } = await serviceClient.from("farm_productivity_baselines").insert({
+        farm_id: farmId, status: "confirmed", completeness_percent: completeness,
+        missing_metric_codes: missingCore, metrics_snapshot: metricsSnapshot,
+        methodology_version: "farmer-reported-initial-v1",
+        period_start: periodsStart[0] || null, period_end: periodsEnd[periodsEnd.length - 1] || null,
+        notes: "خط پایه اولیه بر پایه گزارش‌هایی که کشاورز در گفت‌وگو تأیید کرده است. کیفیت داده‌ها همچنان گزارش‌شده/نامشخص است؛ این خط پایه به‌تنهایی مبنای مقایسه علمی یا انتساب اثر نیست.",
+        created_by: profileId,
+      });
+      if (baselineInsertError) return { ok: false, code: "PRODUCTIVITY_BASELINE_SAVE_FAILED", saved_measurements: savedMeasurements, saved_observations: savedObservations };
+      baselineCreated = true;
+    }
+  }
+  return { ok: true, saved_measurements: savedMeasurements, saved_observations: savedObservations, baseline_created: baselineCreated };
 }
 
 export async function handlePublicConversation(input: {
@@ -621,7 +661,7 @@ export async function handlePublicConversation(input: {
         } },
       }) : null;
       const confirmationAnswer = commit.ok
-        ? `اطلاعات بهره‌وری با موفقیت در پرونده همین مزرعه ثبت شد. ${commit.saved_measurements} شاخص عملکرد و ${commit.saved_observations} مشاهده زمینه‌ای ذخیره شد. منبع همه موارد «گزارش کشاورز» ثبت شده و هنوز به‌عنوان اندازه‌گیری آزمایشگاهی یا تأییدشده علامت نخورده‌اند. حالا می‌خواهم بدانم آیا دوست داری یک متخصص انسانی هم در کنار سارینا همراهت باشد تا در زمینه‌های موردنیازت کمک کند؟ تلاش می‌کنیم همکاری با حداقل هزینه و بدون فشار مالی باشد. 🌱`
+        ? `اطلاعات بهره‌وری با موفقیت در پرونده همین مزرعه ثبت شد. ${commit.saved_measurements} شاخص عملکرد و ${commit.saved_observations} مشاهده زمینه‌ای ذخیره شد. ${commit.baseline_created ? "یک خط پایه اولیه و گزارش‌شده هم ثبت شد؛ کامل‌بودن آن بر اساس شاخص‌های اصلی " + "محاسبه شده و تا زمانی که داده‌های معتبرتر نداشته باشیم، برای مقایسه علمی استفاده نمی‌شود. " : ""}منبع همه موارد «گزارش کشاورز» ثبت شده و هنوز به‌عنوان اندازه‌گیری آزمایشگاهی یا تأییدشده مستقل علامت نخورده‌اند. حالا می‌خواهم بدانم آیا دوست داری یک متخصص انسانی هم در کنار سارینا همراهت باشد تا در زمینه‌های موردنیازت کمک کند؟ تلاش می‌کنیم همکاری با حداقل هزینه و بدون فشار مالی باشد. 🌱`
         : `ثبت اطلاعات کامل نشد (کد ${commit.code}). مواردی که پیش‌تر با موفقیت ثبت شده‌اند با شناسه همین پیش‌نویس از ثبت تکراری محافظت می‌شوند؛ لطفاً کمی بعد دوباره تلاش کنیم.`;
       const { data: confirmationMessage, error: confirmationSaveError } = await serviceClient.from("ai_messages")
         .insert({
