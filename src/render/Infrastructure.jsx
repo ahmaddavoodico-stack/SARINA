@@ -1,0 +1,153 @@
+import { useEffect, useMemo } from 'react';
+import * as THREE from 'three';
+import { toBufferGeometry } from './geometry.js';
+import useFarmStore from '../state/farmStore.js';
+
+const ROAD_COLOURS = { compacted_gravel: '#d2c5b0', dirt_track: '#cfc2ac', walkway: '#b8a892' };
+
+/** Generic click/hover wiring for any selectable group. */
+function usePick(id) {
+  const select = useFarmStore((s) => s.select);
+  const hover = useFarmStore((s) => s.hover);
+  return {
+    onClick: (e) => { e.stopPropagation(); select(id); },
+    onPointerOver: (e) => { e.stopPropagation(); hover(id); document.body.style.cursor = 'pointer'; },
+    onPointerOut: () => { hover(null); document.body.style.cursor = 'default'; },
+  };
+}
+
+function Road({ road }) {
+  const geo = useMemo(() => toBufferGeometry(road), [road]);
+  useEffect(() => () => geo.dispose(), [geo]);
+  const pick = usePick(road.id);
+  return (
+    <mesh geometry={geo} receiveShadow {...pick}>
+      <meshStandardMaterial color={ROAD_COLOURS[road.type] ?? '#cfc2ac'} roughness={0.94} side={THREE.DoubleSide} />
+    </mesh>
+  );
+}
+
+export function Roads({ roads }) {
+  return <group>{roads.map((r) => <Road key={r.id} road={r} />)}</group>;
+}
+
+function Canal({ w }) {
+  const chan = useMemo(() => toBufferGeometry(w.channel), [w]);
+  const water = useMemo(() => toBufferGeometry(w.water), [w]);
+  useEffect(() => () => { chan.dispose(); water.dispose(); }, [chan, water]);
+  const pick = usePick(w.id);
+  const concrete = w.type === 'concrete_flume';
+  return (
+    <group>
+      <mesh geometry={chan} receiveShadow castShadow {...pick}>
+        <meshStandardMaterial color={concrete ? '#c2beaf' : '#2c1a0e'} roughness={0.7} side={THREE.DoubleSide} />
+      </mesh>
+      <mesh geometry={water} {...pick}>
+        <meshStandardMaterial color="#289cb8" roughness={0.1} metalness={0.3} transparent opacity={0.88} side={THREE.DoubleSide} />
+      </mesh>
+      {w.gates.map((g) => (
+        <group key={g.id} position={[g.x, g.y, g.z]} rotation={[0, g.yaw, 0]}>
+          <mesh position={[0, 0.45, 0]} castShadow>
+            <boxGeometry args={[0.3, 0.9, g.canalWidth + 0.8]} />
+            <meshStandardMaterial color="#374151" metalness={0.8} roughness={0.3} />
+          </mesh>
+          <mesh position={[0, 0.95, 0]} rotation={[Math.PI / 2, 0, 0]}>
+            <torusGeometry args={[0.18, 0.03, 8, 16]} />
+            <meshStandardMaterial color="#ef4444" roughness={0.3} />
+          </mesh>
+        </group>
+      ))}
+    </group>
+  );
+}
+
+export function Waterways({ waterways }) {
+  return <group>{waterways.map((w) => <Canal key={w.id} w={w} />)}</group>;
+}
+
+/** Structures are drawn from their type and footprint; the engine owns the numbers. */
+function Structure({ s }) {
+  const pick = usePick(s.id);
+  const hl = useFarmStore((st) => st.selectedId === s.id || st.hoveredId === s.id);
+  const f = s.footprint;
+  const wallColour = hl ? '#fde047' : (s.colors.wall ?? '#e7e0cf');
+  const roofColour = s.colors.roof ?? '#475569';
+
+  if (s.shape === 'cylinder') {
+    const r = f.diameter / 2;
+    return (
+      <group position={[s.x, s.y, s.z]} {...pick}>
+        <mesh position={[0, f.height / 2, 0]} castShadow receiveShadow>
+          <cylinderGeometry args={[r, r, f.height, 32]} />
+          <meshStandardMaterial color={hl ? '#fde047' : '#cbd5e1'} metalness={0.6} roughness={0.35} />
+        </mesh>
+        <mesh position={[0, f.height + 0.4, 0]} castShadow>
+          <coneGeometry args={[r * 1.05, 0.8, 32]} />
+          <meshStandardMaterial color="#64748b" metalness={0.5} roughness={0.4} />
+        </mesh>
+      </group>
+    );
+  }
+
+  if (s.type === 'weather_station') {
+    return (
+      <group position={[s.x, s.y, s.z]} rotation={[0, s.yawRad, 0]} {...pick}>
+        <mesh position={[0, f.height / 2, 0]} castShadow>
+          <cylinderGeometry args={[0.06, 0.08, f.height, 12]} />
+          <meshStandardMaterial color="#e2e8f0" metalness={0.8} roughness={0.3} />
+        </mesh>
+        <mesh position={[0, f.height * 0.82, 0.25]} castShadow>
+          <boxGeometry args={[0.45, 0.45, 0.35]} />
+          <meshStandardMaterial color="#ffffff" roughness={0.2} />
+        </mesh>
+      </group>
+    );
+  }
+
+  return (
+    <group position={[s.x, s.y, s.z]} rotation={[0, s.yawRad, 0]} {...pick}>
+      <mesh position={[0, f.height / 2, 0]} castShadow receiveShadow>
+        <boxGeometry args={[f.width, f.height, f.depth]} />
+        <meshStandardMaterial color={wallColour} roughness={0.6} />
+      </mesh>
+      <mesh position={[0, f.height + 0.12, 0]} castShadow>
+        <boxGeometry args={[f.width + 0.2, 0.22, f.depth + 0.2]} />
+        <meshStandardMaterial color={roofColour} roughness={0.5} />
+      </mesh>
+    </group>
+  );
+}
+
+export function Structures({ structures }) {
+  return <group>{structures.map((s) => <Structure key={s.id} s={s} />)}</group>;
+}
+
+/** Soil probes: few enough to draw individually; positions and readings come from the engine. */
+export function Sensors({ sensors }) {
+  return (
+    <group>
+      {sensors.map((s) => <Probe key={s.id} s={s} />)}
+    </group>
+  );
+}
+
+function Probe({ s }) {
+  const pick = usePick(s.id);
+  const hl = useFarmStore((st) => st.selectedId === s.id || st.hoveredId === s.id);
+  return (
+    <group position={[s.x, s.y, s.z]} {...pick}>
+      <mesh position={[0, 0.05, 0]}>
+        <cylinderGeometry args={[0.15, 0.18, 0.1, 12]} />
+        <meshStandardMaterial color="#1e293b" />
+      </mesh>
+      <mesh position={[0, 0.6, 0]} castShadow>
+        <cylinderGeometry args={[0.04, 0.04, 1.1, 8]} />
+        <meshStandardMaterial color="#94a3b8" metalness={0.8} roughness={0.3} />
+      </mesh>
+      <mesh position={[0, 1.2, 0]} castShadow>
+        <cylinderGeometry args={[0.12, 0.12, 0.25, 12]} />
+        <meshStandardMaterial color={hl ? '#38bdf8' : '#eab308'} roughness={0.4} />
+      </mesh>
+    </group>
+  );
+}
