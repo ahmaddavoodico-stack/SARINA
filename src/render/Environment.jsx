@@ -1,4 +1,3 @@
-import { useMemo } from 'react';
 import { Sky } from '@react-three/drei';
 
 /**
@@ -10,18 +9,6 @@ export default function Environment({ geometry, shadowMapSize }) {
   const size = Math.max(bbox.width, bbox.depth, 40);
   const cx = centroid[0], cz = centroid[1];
   const y0 = elevation.baseMeters;
-
-  const windbreaks = useMemo(() => {
-    const count = Math.max(6, Math.ceil(size / 7.5));
-    const rows = [bbox.minZ - 30, bbox.maxZ + 30];
-    const trees = [];
-    rows.forEach((z, r) => {
-      for (let i = 0; i < count; i++) {
-        trees.push({ key: `${r}-${i}`, x: cx - (count / 2) * 7.5 + i * 7.5, z, colour: r ? '#2a4726' : '#2d4f29' });
-      }
-    });
-    return trees;
-  }, [bbox, cx, cz, size]);
 
   const sh = size * 0.9;
 
@@ -52,12 +39,6 @@ export default function Environment({ geometry, shadowMapSize }) {
         mieCoefficient={0.005}
         mieDirectionalG={0.8}
       />
-      {windbreaks.map((t) => (
-        <mesh key={t.key} position={[t.x, y0 + 3.5, t.z]} castShadow>
-          <coneGeometry args={[2.2, 7, 6]} />
-          <meshStandardMaterial color={t.colour} roughness={0.8} />
-        </mesh>
-      ))}
     </>
   );
 }
