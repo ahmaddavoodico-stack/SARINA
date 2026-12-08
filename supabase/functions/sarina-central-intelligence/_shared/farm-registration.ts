@@ -163,8 +163,21 @@ export async function extractAndSaveFarmRegistration(input:{
   (obj(patch.boundary)&&Object.keys(patch.boundary).some(k=>k!=="coordinates_provided"||(patch.boundary as Obj)[k]===true))||
   (obj(patch.conversation_flow)&&Object.keys(patch.conversation_flow).length>0);
  if(!hasFacts)return null;
+ const {data:conversation,error:conversationError}=await serviceClient.from("ai_conversations")
+  .select("id,farm_id").eq("id",conversationId).eq("user_id",ownerUserId).maybeSingle();
+ if(conversationError)throw new Error("FARM_REGISTRATION_CONVERSATION_LOOKUP_FAILED");
+ let contextFarmId=conversation?.farm_id??null;
+ if(!contextFarmId){
+  const {data:ownedFarms,error:ownedFarmError}=await serviceClient.from("farms")
+   .select("id").eq("owner_user_id",ownerUserId).eq("status","active").limit(2);
+  if(ownedFarmError)throw new Error("FARM_REGISTRATION_FARM_LOOKUP_FAILED");
+  if(ownedFarms?.length===1){
+   contextFarmId=ownedFarms[0].id;
+   await serviceClient.from("ai_conversations").update({farm_id:contextFarmId}).eq("id",conversationId).eq("user_id",ownerUserId);
+  }
+ }
  const {data:existing,error}=await serviceClient.from("sarina_farm_registration_drafts")
-  .select("id,draft,extracted_fields,status").eq("owner_user_id",ownerUserId)
+  .select("id,draft,extracted_fields,status,farm_id").eq("owner_user_id",ownerUserId).eq("conversation_id",conversationId)
   .in("status",["in_progress","ready_for_review"]).order("updated_at",{ascending:false}).limit(1).maybeSingle();
  if(error)throw new Error("FARM_REGISTRATION_DRAFT_LOOKUP_FAILED");
  const old=obj(existing?.draft)?existing.draft:{};
@@ -206,7 +219,7 @@ export async function extractAndSaveFarmRegistration(input:{
  const farm=obj(draft.farm)?draft.farm:{};
  const ready=typeof farm.farm_name==="string"&&typeof farm.total_area==="number"&&Array.isArray(draft.crops)&&draft.crops.length>0;
  const savePayload={
-  owner_user_id:ownerUserId,conversation_id:conversationId,status:ready?"ready_for_review":"in_progress",
+  owner_user_id:ownerUserId,conversation_id:conversationId,farm_id:existing?.farm_id??contextFarmId,status:ready?"ready_for_review":"in_progress",
   draft,extracted_fields:extractedFields,missing_fields:missingFields,confidence,
   last_extracted_message_at:new Date().toISOString(),updated_at:new Date().toISOString()
  };
@@ -262,16 +275,50 @@ export async function confirmFarmRegistration(input:{serviceClient:SupabaseClien
   export_interest:typeof farm.export_interest==="boolean"?farm.export_interest:null,
   registration_profile:draft,
  };
- const {data:created,error:createError}=await serviceClient.from("farms").insert(payload).select("id").single();
- if(createError||!created)return {ok:false,reason:"FARM_CREATE_FAILED"};
- const farmId=created.id;
- try{
+ let farmId:string|null=row.farm_id||null;
+ let fieldId:string|null=null;
+ let createdFarm=false;
+ if(!farmId){
+  const {data:ownedFarms,error:ownedFarmError}=await serviceClient.from("farms")
+   .select("id,farm_name").eq("owner_user_id",ownerUserId).eq("status","active").limit(100);
+  if(ownedFarmError)return {ok:false,reason:"FARM_LOOKUP_FAILED"};
+  const exactMatches=(ownedFarms??[]).filter((item:any)=>normalize(String(item.farm_name||""))===normalize(farmName));
+  if(exactMatches.length===1)farmId=exactMatches[0].id;
+  else if((ownedFarms??[]).length===1)farmId=ownedFarms![0].id;
+ }
+ if(farmId){
+  const {data:existingFarm,error:existingFarmError}=await serviceClient.from("farms")
+   .select("id").eq("id",farmId).eq("owner_user_id",ownerUserId).eq("status","active").maybeSingle();
+  if(existingFarmError||!existingFarm)return {ok:false,reason:"FARM_ACCESS_DENIED"};
+  const {data:existingField,error:existingFieldError}=await serviceClient.from("farm_fields")
+   .select("id,area,area_unit,boundary").eq("farm_id",farmId).not("boundary","is",null)
+   .order("area",{ascending:false}).limit(1).maybeSingle();
+  if(existingFieldError||!existingField)return {ok:false,reason:"FARM_BOUNDARY_REQUIRED"};
+  fieldId=existingField.id;
+  const fieldArea=Number(existingField.area);
+  const fieldUnit=String(existingField.area_unit||"hectare").toLowerCase();
+  const boundaryAreaHa=fieldUnit==="hectare"||fieldUnit==="hectares"||fieldUnit==="ha"?fieldArea:
+   fieldUnit==="acre"||fieldUnit==="acres"?fieldArea*0.4046856422:
+   fieldUnit==="square_meter"||fieldUnit==="m2"?fieldArea/10000:areaHa;
+  const finalAreaHa=Number.isFinite(boundaryAreaHa)&&boundaryAreaHa>0?boundaryAreaHa:areaHa;
+  const {error:updateFarmError}=await serviceClient.from("farms").update({...payload,total_area:finalAreaHa,area_unit:"hectare"})
+   .eq("id",farmId).eq("owner_user_id",ownerUserId);
+  if(updateFarmError)return {ok:false,reason:"FARM_UPDATE_FAILED"};
+  await serviceClient.from("farm_fields").update({area:finalAreaHa,area_unit:"hectare"})
+   .eq("id",fieldId).eq("farm_id",farmId);
+ }else{
+  const {data:created,error:createError}=await serviceClient.from("farms").insert(payload).select("id").single();
+  if(createError||!created)return {ok:false,reason:"FARM_CREATE_FAILED"};
+  farmId=created.id;createdFarm=true;
   const {data:field,error:fieldError}=await serviceClient.from("farm_fields").insert({
    farm_id:farmId,field_name:"قطعه اول",area:areaHa,area_unit:"hectare"
   }).select("id").single();
-  if(fieldError||!field)throw new Error("FIELD_CREATE_FAILED");
+  if(fieldError||!field){await serviceClient.from("farms").delete().eq("id",farmId);return {ok:false,reason:"FIELD_CREATE_FAILED"};}
+  fieldId=field.id;
+ }
+ try{
   const cropRows=matched.map(({crop,found})=>({
-   farm_id:farmId,field_id:field.id,crop_id:(found as any).id,
+   farm_id:farmId,field_id:fieldId,crop_id:(found as any).id,
    crop_label:txt(crop.crop_name,160),variety_label:txt(crop.variety,160),
    tree_age_years:num(crop.tree_age_years,0,300),yield_quantity:num(crop.yield_quantity,0,1_000_000_000),
    yield_unit:txt(crop.yield_unit,60),yield_period:txt(crop.yield_period,60),
@@ -298,18 +345,14 @@ export async function confirmFarmRegistration(input:{serviceClient:SupabaseClien
    const {error:productivityError}=await serviceClient.from("farm_productivity_measurements").insert(productivityRows);
    if(productivityError)throw new Error("PRODUCTIVITY_MEASUREMENT_CREATE_FAILED");
   }
-  const {error:layoutError}=await serviceClient.from("farm_map_layouts").upsert({
-   farm_id:farmId,layout:{version:3,scene:{type:"farm-terrain-3d",terrain:"raised-farm-parcel",boundarySource:"farm_fields",renderMode:"webgl",fieldNames:["قطعه اول"]},items:[],features:[]}
-  },{onConflict:"farm_id"});
-  if(layoutError)throw new Error("FARM_MAP_LAYOUT_CREATE_FAILED");
   const {error:updateDraftError}=await serviceClient.from("sarina_farm_registration_drafts").update({
    status:"confirmed",farm_id:farmId,updated_at:new Date().toISOString()
   }).eq("id",row.id);
   if(updateDraftError)throw new Error("DRAFT_CONFIRM_FAILED");
-  await serviceClient.from("ai_conversations").update({farm_id:farmId}).eq("id",conversationId);
+  await serviceClient.from("ai_conversations").update({farm_id:farmId}).eq("id",conversationId).eq("user_id",ownerUserId);
   return {ok:true,farmId};
  }catch(error){
-  await serviceClient.from("farms").delete().eq("id",farmId);
+  if(createdFarm)await serviceClient.from("farms").delete().eq("id",farmId);
   return {ok:false,reason:error instanceof Error?error.message:"FARM_CONFIRM_FAILED"};
  }
 }
