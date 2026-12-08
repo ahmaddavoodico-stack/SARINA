@@ -91,7 +91,7 @@ export default async function handler(req: any, res: any) {
         "Content-Type": "application/json",
       },
       body: JSON.stringify({ p_item_type: itemType, p_item_id: itemId }),
-      signal: AbortSignal.timeout(9000),
+      signal: AbortSignal.timeout(4500),
     });
     if (response.status === 404 || response.status === 406) {
       res.status(404).setHeader("X-Robots-Tag", "noindex").setHeader("Cache-Control", "no-store").send("این محصول برای نمایش عمومی در دسترس نیست.");
@@ -109,7 +109,7 @@ export default async function handler(req: any, res: any) {
     const deploymentHost = process.env.VERCEL_URL || "sarina-two.vercel.app";
     const shellResponse = await fetch(`https://${deploymentHost}/index.html`, {
       headers: { "Accept": "text/html" },
-      signal: AbortSignal.timeout(7000),
+      signal: AbortSignal.timeout(3500),
     });
     if (!shellResponse.ok) throw new Error("Could not load application HTML shell");
     let html = await shellResponse.text();
