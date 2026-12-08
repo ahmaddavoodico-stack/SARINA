@@ -56,7 +56,7 @@ export default function FarmerSpecialistRecommendationPanel({sarinaUserId,farmId
   }catch(e){if(active)setError(e instanceof Error?e.message:"دریافت پیشنهاد متخصص انجام نشد.");}
   finally{if(active)setLoading(false);}
  }void load();return()=>{active=false;};},[sarinaUserId,farmId,neededCategories.join("|"),specialistNeeds.join("|")]);
- const recommended=experts.find(x=>!x.availability?.pause_new_cases&&x.availability?.availability_status!=="away")||experts[0];
+ const recommended=experts.find(x=>x.availability?.availability_status==="available"&&!x.availability.pause_new_cases)||experts.find(x=>!x.availability);
  async function confirmStudy(){
   if(!supabase||!recommended||!selectedFarmId||busy||request)return;
   setBusy(true);setError("");setNotice("");
@@ -98,7 +98,7 @@ export default function FarmerSpecialistRecommendationPanel({sarinaUserId,farmId
      </div>
     </div>
    </article>
-   <div style={{display:"flex",gap:8,flexWrap:"wrap",marginTop:11,fontSize:11}}>
+   <div style={{display:"flex",gap:8,flexWrap:"wrap",marginTop:11,fontSize:11}}><span style={{padding:"5px 8px",borderRadius:20,background:"#f0f6ee"}}>{recommended.availability?.availability_status==="available"?"پذیرش پرونده جدید": "وضعیت پذیرش جدید اعلام نشده"}</span>
     <span style={{display:"inline-flex",alignItems:"center",gap:4,padding:"5px 8px",borderRadius:20,background:"#f0f6ee"}}>{recommended.can_visit_farm?<><MapPin size={12}/> امکان بازدید حضوری دارد</>:"بازدید حضوری در پروفایل اعلام نشده"}</span>
     {recommended.support_domains.map(domain=><span key={domain} style={{padding:"5px 8px",borderRadius:20,background:"#f0f6ee"}}>{supportLabels[domain]||domain}</span>)}
    </div>
