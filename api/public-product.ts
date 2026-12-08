@@ -115,8 +115,8 @@ export default async function handler(req: any, res: any) {
     let html = await shellResponse.text();
     html = html.replace(/<html\b[^>]*>/i, '<html lang="fa" dir="rtl">');
     html = html.replace(/<meta\b(?=[^>]*\bname=["']description["'])[^>]*>/i, "");
-    html = html.replace(/<title>[^<]*<\/title>/i, \`<title>\${escapeHtml(seo.title)} | SARINA</title>\`);
-    html = html.replace("</head>", \`\${seo.head}\n</head>\`);
+    html = html.replace(/<title>[^<]*<\/title>/i, "<title>" + escapeHtml(seo.title) + " | SARINA</title>");
+    html = html.replace("</head>", seo.head + "\n</head>");
     res.status(200);
     res.setHeader("Content-Type", "text/html; charset=utf-8");
     res.setHeader("X-Robots-Tag", "index, follow, max-image-preview:large");
