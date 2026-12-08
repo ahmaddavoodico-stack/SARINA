@@ -73,15 +73,17 @@ export default function SarinaCompanion({isAdmin=false,role="farmer",userId,unre
  useEffect(()=>{
   let active=true;
   const client=supabase;
-  if(!client||!userId){setCurrentAvatarUrl(null);return;}
-  void (client as any).from("users").select("full_name,avatar_path").eq("auth_user_id",userId).maybeSingle().then(({data,error}:any)=>{
-   if(!active||error||!data)return;
+  if(!client||!userId){setCurrentAvatarUrl(null);setCurrentDisplayName("");return;}
+  // SarinaCompanion receives the internal public.users.id (sarinaUserId), not auth.uid().
+  void (client as any).from("users").select("full_name,avatar_path").eq("id",userId).maybeSingle().then(({data,error}:any)=>{
+   if(!active)return;
+   if(error||!data){setCurrentAvatarUrl(null);setCurrentDisplayName("");return;}
    setCurrentDisplayName(data.full_name||"");
-   if(data.avatar_path){const {data:publicData}=client.storage.from("profile-avatars").getPublicUrl(data.avatar_path);setCurrentAvatarUrl(publicData.publicUrl);}
+   if(data.avatar_path){const {data:publicData}=client.storage.from("profile-avatars").getPublicUrl(data.avatar_path);setCurrentAvatarUrl(publicData.publicUrl+"?v="+Date.now());}
    else setCurrentAvatarUrl(null);
   });
   return()=>{active=false;};
- },[userId]);
+ },[userId,open]);
 
  useEffect(()=>{const handler=(event:Event)=>{const isOpen=Boolean((event as CustomEvent<{open?:boolean}>).detail?.open);setMapEditorOpen(isOpen);if(isOpen)setOpen(false);};window.addEventListener("sarina-map-editor-visibility",handler);return()=>window.removeEventListener("sarina-map-editor-visibility",handler);},[]);
  useEffect(()=>{const handler=(event:Event)=>{const farmId=(event as CustomEvent<{farmId?:string}>).detail?.farmId||"";setWorkflowContext("productivity");setWorkflowFarmId(farmId);setConversationMode("sarina");setDraft("می‌خواهم اطلاعات بهره‌وری مزرعه‌ام را تکمیل کنم. با توجه به داده‌های موجود، فقط یک سؤال در هر نوبت بپرس و اطلاعات تکراری را دوباره نپرس.");setOpen(true);};window.addEventListener("sarina:open-productivity",handler);return()=>window.removeEventListener("sarina:open-productivity",handler);},[]);
@@ -259,6 +261,13 @@ export default function SarinaCompanion({isAdmin=false,role="farmer",userId,unre
 
  async function requestSarinaReply(nextMessages:ChatMessage[],imageDataUrl?:string){
   if(!supabase)return;
+  const latestMessage=nextMessages[nextMessages.length-1];
+  const latestContent=latestMessage?.internalText||latestMessage?.text||"";
+  // Never silently drop an empty sticker/attachment and resend the previous farmer turn.
+  if(!latestMessage||latestMessage.role!=="farmer"||(!latestContent.trim()&&!imageDataUrl)){
+   setStatus("این استیکر یا پیوست هنوز به شکل قابل‌خواندن دریافت نشده است؛ لطفاً آن را به‌صورت متن یا تصویرِ پشتیبانی‌شده دوباره بفرستید.");
+   return;
+  }
   setBusy(true);setStatus("سارینا در حال آماده‌کردن پاسخ شماست…");
   try{
    const{data,error}=await supabase.functions.invoke("sarina-central-intelligence",{body:{
