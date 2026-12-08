@@ -44,3 +44,31 @@ Deno.test("behavior guidance never treats casual tone as permission to weaken ac
     throw new Error("Expected professional accuracy and respectful dialect handling");
   }
 });
+
+
+Deno.test("emoji-only reactions receive a short social reply without repeating the prior answer", () => {
+  const guide = buildSarinaConversationBehaviorGuide([
+    { role: "user", content: "ممنون، توضیحت خیلی کمک کرد." },
+    { role: "assistant", content: "خوشحالم که مفید بود؛ هر وقت خواستی ادامه می‌دهیم." },
+    { role: "user", content: "❤️🙏" },
+  ], "fa");
+  if (!guide.includes("emoji-only social reaction") ||
+      !guide.includes("Do not repeat, resend, paraphrase") ||
+      !guide.includes("one short, natural social response")) {
+    throw new Error("Expected sticker-like emoji acknowledgement without repeating the prior answer");
+  }
+});
+
+
+Deno.test("SARINA persona stays fictional, transparent, context-sensitive and separate from real credit", () => {
+  const guide = buildSarinaConversationBehaviorGuide([
+    { role: "user", content: "خودت چند سالته و ازدواج کردی؟" },
+  ], "fa");
+  if (!guide.includes("fictional female persona") ||
+      !guide.includes("SARINA is an AI assistant") ||
+      !guide.includes("symbolic fiction only") ||
+      !guide.includes("Never change, promise to change") ||
+      !guide.includes("Do not use flirtation or persona jokes during serious agricultural decisions")) {
+    throw new Error("Expected fictional persona, AI transparency, real-credit protection and professional-context boundaries");
+  }
+});
