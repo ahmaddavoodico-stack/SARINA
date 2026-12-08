@@ -1,0 +1,76 @@
+import { create } from 'zustand';
+import { createFarmEngine } from '../engine/index.js';
+
+/** One engine instance for the app. The store only holds UI state and engine outputs. */
+export const farmEngine = createFarmEngine();
+
+const useFarmStore = create((set, get) => ({
+  model: null,
+  summary: null,
+  layerList: [],
+  layers: {},
+  warnings: [],
+  errors: [],
+
+  selectedId: null,
+  hoveredId: null,
+  inspector: null,
+
+  cameraMode: 'isometric',
+  cameraSeq: 0,
+  heading: 45,
+
+  loadFarm(doc) {
+    const r = farmEngine.load(doc);
+    if (!r.ok) {
+      set({ errors: r.errors, warnings: r.warnings });
+      return r;
+    }
+    const layerList = farmEngine.getLayers();
+    const prev = get().layers;
+    const layers = {};
+    for (const l of layerList) layers[l.key] = prev[l.key] ?? true;
+    set((s) => ({
+      model: farmEngine.getModel(),
+      summary: farmEngine.getSummary(),
+      layerList,
+      layers,
+      warnings: r.warnings,
+      errors: [],
+      selectedId: null,
+      hoveredId: null,
+      inspector: null,
+      cameraMode: 'isometric',
+      cameraSeq: s.cameraSeq + 1,
+    }));
+    return r;
+  },
+
+  select(id) {
+    if (!id) return get().clearSelection();
+    const inspector = farmEngine.getEntity(id);
+    set({ selectedId: id, inspector, hoveredId: null });
+  },
+
+  clearSelection() {
+    set({ selectedId: null, inspector: null });
+  },
+
+  hover(id) {
+    if (get().hoveredId !== id) set({ hoveredId: id });
+  },
+
+  toggleLayer(key) {
+    set((s) => ({ layers: { ...s.layers, [key]: !(s.layers[key] ?? true) } }));
+  },
+
+  setCameraMode(mode) {
+    set((s) => ({ cameraMode: mode, cameraSeq: s.cameraSeq + 1 }));
+  },
+
+  setHeading(h) {
+    if (get().heading !== h) set({ heading: h });
+  },
+}));
+
+export default useFarmStore;

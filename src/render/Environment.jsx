@@ -1,0 +1,44 @@
+import { Sky } from '@react-three/drei';
+
+/**
+ * Lighting and surroundings, sized from the farm's own bounds so the same
+ * component frames a 2-hectare plot and a 10-hectare estate.
+ */
+export default function Environment({ geometry, shadowMapSize }) {
+  const { bbox, centroid, elevation } = geometry;
+  const size = Math.max(bbox.width, bbox.depth, 40);
+  const cx = centroid[0], cz = centroid[1];
+  const y0 = elevation.baseMeters;
+
+  const sh = size * 0.9;
+
+  return (
+    <>
+      <directionalLight
+        position={[cx + size, y0 + size * 1.2, cz + size * 0.8]}
+        intensity={1.8}
+        castShadow
+        shadow-mapSize={[shadowMapSize, shadowMapSize]}
+        shadow-camera-left={-sh}
+        shadow-camera-right={sh}
+        shadow-camera-top={sh}
+        shadow-camera-bottom={-sh}
+        shadow-camera-near={5}
+        shadow-camera-far={size * 4}
+        shadow-bias={-0.0003}
+      />
+      <ambientLight intensity={0.65} color="#fff8ee" />
+      <hemisphereLight args={['#fef3c7', '#785434', 0.55]} />
+      <Sky
+        distance={450000}
+        sunPosition={[size, size * 0.6, size * 0.8]}
+        inclination={0.4}
+        azimuth={0.25}
+        turbidity={6}
+        rayleigh={1.2}
+        mieCoefficient={0.005}
+        mieDirectionalG={0.8}
+      />
+    </>
+  );
+}
