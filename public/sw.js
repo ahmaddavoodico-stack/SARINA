@@ -49,7 +49,7 @@ self.addEventListener("fetch",event=>{
   return;
  }
 
- const hashedAsset=url.pathname.startsWith("/assets/")&&/[-.][a-zA-Z0-9_-]{8,}\\.(js|css|woff2?|png|svg|webp|jpg)$/.test(url.pathname);
+ const hashedAsset=url.pathname.startsWith("/assets/")&&/[-.][a-zA-Z0-9_-]{8,}\.(js|css|woff2?|png|svg|webp|jpg)$/.test(url.pathname);
  if(hashedAsset){
   event.respondWith((async()=>{
    try{
