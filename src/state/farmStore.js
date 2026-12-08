@@ -6,6 +6,7 @@ export const farmEngine = createFarmEngine();
 
 const useFarmStore = create((set, get) => ({
   model: null,
+  farmLocation: null,
   summary: null,
   layerList: [],
   layers: {},
@@ -30,8 +31,11 @@ const useFarmStore = create((set, get) => ({
     const prev = get().layers;
     const layers = {};
     for (const l of layerList) layers[l.key] = prev[l.key] ?? true;
+    const latitude = Number(doc?.location?.latitude);
+    const longitude = Number(doc?.location?.longitude);
     set((s) => ({
       model: farmEngine.getModel(),
+      farmLocation: Number.isFinite(latitude) && Number.isFinite(longitude) ? { latitude, longitude } : null,
       summary: farmEngine.getSummary(),
       layerList,
       layers,
