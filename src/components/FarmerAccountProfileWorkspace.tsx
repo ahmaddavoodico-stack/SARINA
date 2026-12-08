@@ -14,7 +14,7 @@ export default function FarmerAccountProfileWorkspace({session}:{session:Session
  useEffect(()=>{let active=true;async function load(){if(!supabase)return;setLoading(true);
   const [{data:profile,error:profileError},{data:farmRows,error:farmError},{data:docRows,error:docError}]=await Promise.all([
    (supabase as any).from("users").select("id,full_name,email,phone_e164,avatar_path").eq("auth_user_id",session.user.id).maybeSingle(),
-   supabase.from("farms").select("id,farm_name").order("created_at",{ascending:false}),
+   supabase.from("farms").select("id,farm_name").eq("owner_user_id",session.user.id).order("created_at",{ascending:false}),
    supabase.from("farm_documents").select("id,farm_id,file_name,storage_path,mime_type,file_size_bytes,created_at").order("created_at",{ascending:false})
   ]);
   if(!active)return;
