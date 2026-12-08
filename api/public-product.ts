@@ -99,7 +99,7 @@ export default async function handler(req: any, res: any) {
     }
     if (!response.ok) throw new Error(`Public product lookup failed: ${response.status}`);
     const item = await response.json() as PublicItem | null;
-    if (!item || !item.title || item.item_id !== itemId) {
+    if (!item || !item.title || String(item.item_id).toLowerCase() !== itemId.toLowerCase()) {
       res.status(404).setHeader("X-Robots-Tag", "noindex").setHeader("Cache-Control", "no-store").send("این محصول برای نمایش عمومی در دسترس نیست.");
       return;
     }
