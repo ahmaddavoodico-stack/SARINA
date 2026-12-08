@@ -43,15 +43,18 @@ function Section({title,icon:Icon,children}:{title:string;icon:any;children:stri
 }
 export default function PartnershipPactPanel({requestId,canCreateOffer=false,canAccept=false,partyRole}:{requestId:string;canCreateOffer?:boolean;canAccept?:boolean;partyRole?:"farmer"|"expert"}){
  const [pacts,setPacts]=useState<Pact[]>([]),[loading,setLoading]=useState(true),[error,setError]=useState("");
+ const [studyReportSubmitted,setStudyReportSubmitted]=useState(false);
  const [offer,setOffer]=useState<OfferForm>(initialOffer),[saving,setSaving]=useState(false),[notice,setNotice]=useState(""),[reviewing,setReviewing]=useState(false);
  async function load(){
   if(!supabase){setLoading(false);return;}
   setLoading(true);setError("");
-  const {data,error}=await db.from("service_contracts")
-   .select("id,contract_code,title,description,status,service_type,pricing_model,base_amount,currency_code,payment_schedule,result_definition,terms_snapshot,version,start_at,end_at,proposed_at,farmer_accepted_at,expert_accepted_at,created_at")
-   .eq("source_request_id",requestId).order("created_at",{ascending:false}).limit(5);
-  if(error){setError("وضعیت پیمان به دلیل محدودیت دسترسی یا اتصال بارگذاری نشد.");setPacts([]);}
-  else setPacts((data||[]) as Pact[]);
+  const [contractResult,reportResult]=await Promise.all([
+   db.from("service_contracts").select("id,contract_code,title,description,status,service_type,pricing_model,base_amount,currency_code,payment_schedule,result_definition,terms_snapshot,version,start_at,end_at,proposed_at,farmer_accepted_at,expert_accepted_at,created_at").eq("source_request_id",requestId).order("created_at",{ascending:false}).limit(5),
+   db.from("expert_request_reports").select("id,created_at").eq("request_id",requestId).order("created_at",{ascending:false}).limit(1),
+  ]);
+  if(contractResult.error){setError("وضعیت پیمان به دلیل محدودیت دسترسی یا اتصال بارگذاری نشد.");setPacts([]);}
+  else setPacts((contractResult.data||[]) as Pact[]);
+  setStudyReportSubmitted(!reportResult.error&&Boolean(reportResult.data?.length));
   setLoading(false);
  }
  useEffect(()=>{void load();},[requestId]);
@@ -120,7 +123,8 @@ export default function PartnershipPactPanel({requestId,canCreateOffer=false,can
   <div style={{display:"flex",alignItems:"center",gap:9,color:"#28623a"}}><Handshake size={21}/><div><span className="specialist-workflow-kicker">همکاری حرفه‌ای و شفاف</span><h3 style={{margin:"3px 0"}}>پیمان همکاری SARINA</h3></div></div>
   <p style={{lineHeight:1.9,marginBottom:8}}>این پرونده در مرحله مطالعه مزرعه و بررسی اولیه است. اگر برای ادامه کار به همکاری مستمر نیاز باشد، پیشنهاد متخصص در همین‌جا به شکل روشن و قابل فهم نمایش داده می‌شود.</p>
   <small style={{color:"#657665"}}>درخواست مطالعه به‌تنهایی قرارداد یا تعهد مالی ایجاد نمی‌کند.</small>
-  {canCreateOffer&&<form onSubmit={submitOffer} style={{marginTop:16,borderTop:"1px solid #dce9dc",paddingTop:14,display:"grid",gap:11}}>
+  {canCreateOffer&&!studyReportSubmitted&&<div style={{marginTop:14,padding:12,borderRadius:12,background:"#f5f8f3",color:"#657665",fontSize:13,lineHeight:1.9}}>پیشنهاد همکاری پس از مطالعه مزرعه و ثبت گزارش اولیه متخصص فعال می‌شود. در حال حاضر هنوز گزارش مطالعه‌ای در این پرونده ثبت نشده است.</div>}
+  {canCreateOffer&&studyReportSubmitted&&<form onSubmit={submitOffer} style={{marginTop:16,borderTop:"1px solid #dce9dc",paddingTop:14,display:"grid",gap:11}}>
    <div><h4 style={{margin:"0 0 4px",color:"#28623a"}}>ساخت پیشنهاد همکاری</h4><p style={{margin:0,fontSize:13,lineHeight:1.8,color:"#657665"}}>پیشنهاد را با جزئیات روشن تکمیل و پیش از ارسال مرور کنید. کشاورز جداگانه تصمیم می‌گیرد و هیچ پذیرش خودکاری انجام نمی‌شود.</p></div>
    {!reviewing?<>
    <label style={{display:"grid",gap:5}}>عنوان همکاری<input value={offer.title} onChange={e=>change("title",e.target.value)} minLength={3} maxLength={180} required /></label>
