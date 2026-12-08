@@ -58,3 +58,17 @@ Deno.test("emoji-only reactions receive a short social reply without repeating t
     throw new Error("Expected sticker-like emoji acknowledgement without repeating the prior answer");
   }
 });
+
+
+Deno.test("SARINA persona stays fictional, transparent, context-sensitive and separate from real credit", () => {
+  const guide = buildSarinaConversationBehaviorGuide([
+    { role: "user", content: "خودت چند سالته و ازدواج کردی؟" },
+  ], "fa");
+  if (!guide.includes("fictional female persona") ||
+      !guide.includes("SARINA is an AI assistant") ||
+      !guide.includes("symbolic fiction only") ||
+      !guide.includes("Never change, promise to change") ||
+      !guide.includes("Do not use flirtation or persona jokes during serious agricultural decisions")) {
+    throw new Error("Expected fictional persona, AI transparency, real-credit protection and professional-context boundaries");
+  }
+});
