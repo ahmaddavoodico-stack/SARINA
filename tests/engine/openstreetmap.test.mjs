@@ -92,7 +92,7 @@ test('retries all Overpass endpoints and never caches a valid empty GIS response
   };
   globalThis.fetch = async () => {
     calls += 1;
-    return { ok: true, status: 200, json: async () => ({ elements: [], osm3s: {} }) };
+    return { ok: true, status: 200, headers: { get: () => 'application/json' }, text: async () => JSON.stringify({ elements: [], osm3s: {} }) };
   };
   try {
     const boundary = [[48.0000, 30.0000], [48.0010, 30.0000], [48.0010, 30.0010], [48.0000, 30.0010], [48.0000, 30.0000]];
@@ -115,12 +115,56 @@ test('rejects malformed Overpass payloads instead of treating them as empty GIS 
   const previousFetch = globalThis.fetch;
   const previousStorage = globalThis.localStorage;
   globalThis.localStorage = { getItem: () => null, setItem: () => {} };
-  globalThis.fetch = async () => ({ ok: true, status: 200, json: async () => ({ remark: 'runtime error' }) });
+  globalThis.fetch = async () => ({ ok: true, status: 200, headers: { get: () => 'application/json' }, text: async () => JSON.stringify({ remark: 'runtime error' }) });
   try {
     const boundary = [[48.0000, 30.0000], [48.0010, 30.0000], [48.0010, 30.0010], [48.0000, 30.0010], [48.0000, 30.0000]];
     await assert.rejects(
       fetchFarmOpenStreetMapFeatures({ farmId: 'bad-gis-test', boundary }),
       /runtime error/,
+    );
+  } finally {
+    globalThis.fetch = previousFetch;
+    if (previousStorage === undefined) delete globalThis.localStorage;
+    else globalThis.localStorage = previousStorage;
+  }
+});
+
+test('reports XML Overpass error details instead of a JSON parser token error', async () => {
+  const previousFetch = globalThis.fetch;
+  const previousStorage = globalThis.localStorage;
+  globalThis.localStorage = { getItem: () => null, setItem: () => {} };
+  globalThis.fetch = async () => ({
+    ok: true, status: 200,
+    headers: { get: () => 'application/xml; charset=utf-8' },
+    text: async () => '<?xml version="1.0"?><osm><remark>runtime error: query timed out</remark></osm>',
+  });
+  try {
+    const boundary = [[48.0000, 30.0000], [48.0010, 30.0000], [48.0010, 30.0010], [48.0000, 30.0010], [48.0000, 30.0000]];
+    await assert.rejects(
+      fetchFarmOpenStreetMapFeatures({ farmId: 'xml-gis-test', boundary }),
+      /XML\\/HTML.*HTTP 200.*application\\/xml.*query timed out/,
+    );
+  } finally {
+    globalThis.fetch = previousFetch;
+    if (previousStorage === undefined) delete globalThis.localStorage;
+    else globalThis.localStorage = previousStorage;
+  }
+});
+
+test('summarizes HTML gateway responses without exposing the full page', async () => {
+  const previousFetch = globalThis.fetch;
+  const previousStorage = globalThis.localStorage;
+  globalThis.localStorage = { getItem: () => null, setItem: () => {} };
+  globalThis.fetch = async () => ({
+    ok: false, status: 503,
+    headers: { get: () => 'text/html; charset=utf-8' },
+    text: async () => '<html><head><title>Service temporarily unavailable</title></head><body>long gateway page</body></html>',
+  });
+  try {
+    const boundary = [[48.0000, 30.0000], [48.0010, 30.0000], [48.0010, 30.0010], [48.0000, 30.0010], [48.0000, 30.0000]];
+    await assert.rejects(
+      fetchFarmOpenStreetMapFeatures({ farmId: 'html-gis-test', boundary }),
+      /HTTP 503.*text\\/html.*Service temporarily unavailable/,
     );
   } finally {
     globalThis.fetch = previousFetch;
