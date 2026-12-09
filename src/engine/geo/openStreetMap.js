@@ -108,12 +108,16 @@ function roadContextRing(boundary) {
   const margin = Math.max(ROAD_CONTEXT_MIN_MARGIN_M, Math.min(ROAD_CONTEXT_MAX_MARGIN_M, maxDimension * 0.32));
   const minX = Math.min(...xs) - margin, maxX = Math.max(...xs) + margin;
   const minZ = Math.min(...zs) - margin, maxZ = Math.max(...zs) + margin;
+  const toGeo = (x, z) => {
+    const point = projection.toWgs84(x, z);
+    return [point.longitude, point.latitude];
+  };
   return [
-    projection.toWgs84(minX, maxZ),
-    projection.toWgs84(maxX, maxZ),
-    projection.toWgs84(maxX, minZ),
-    projection.toWgs84(minX, minZ),
-    projection.toWgs84(minX, maxZ),
+    toGeo(minX, maxZ),
+    toGeo(maxX, maxZ),
+    toGeo(maxX, minZ),
+    toGeo(minX, minZ),
+    toGeo(minX, maxZ),
   ];
 }
 function parseWidth(tags, fallback) {
