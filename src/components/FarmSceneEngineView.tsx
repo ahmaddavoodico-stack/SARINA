@@ -163,7 +163,7 @@ function buildDocument(farm: Farm, fields: Field[], crops: Crop[], trees: any[],
     } else if (["house", "warehouse", "livestock_shed", "greenhouse", "water_reservoir", "fish_pond"].includes(modelKind) || ["building", "warehouse", "house", "greenhouse"].includes(kind)) {
       const resolvedKind = modelKind || (kind === "greenhouse" ? "greenhouse" : kind === "warehouse" ? "warehouse" : "house");
       const width = Number(meta.width_m) || 5, depth = Number(meta.depth_m) || 4, height = Number(meta.height_m) || 3;
-      structures.push({ id: "asset-" + safeId(asset.id, "farm-asset"), name: asset.asset_name || "امکان مزرعه", type: resolvedKind, shape: "box", position, rotationDeg: Number(meta.rotation_deg) || 0, footprint: { width, depth, height, diameter: Number(meta.diameter_m) || width }, details: { measurementStatus: meta.measurement_status || "farmer_estimate", areaSqM: Number(meta.area_m2) || width * depth, volumeM3: meta.volume_m3 ?? null } });
+      structures.push({ id: "asset-" + safeId(asset.id, "farm-asset"), name: asset.asset_name || "امکان مزرعه", type: resolvedKind, shape: "box", position, rotationDeg: Number(meta.rotation_deg) || 0, footprint: { width, depth, height, diameter: Number(meta.diameter_m) || width }, details: meta.dimensions_are_display_only ? { measurementStatus: "display_scale_only", dimensionsAreDisplayOnly: true, visualScale: Number(meta.visual_scale) || 1 } : { measurementStatus: meta.measurement_status || "farmer_estimate", areaSqM: Number(meta.area_m2) || width * depth, volumeM3: meta.volume_m3 ?? null } });
     }
   }
 
