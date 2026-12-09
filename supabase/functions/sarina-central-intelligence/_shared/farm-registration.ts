@@ -345,6 +345,27 @@ export async function confirmFarmRegistration(input:{serviceClient:SupabaseClien
   fieldId=field.id;
  }
  try{
+  const deviceLocation=obj(farm.device_location)?farm.device_location:null;
+  const gpsLatitude=deviceLocation?Number(deviceLocation.latitude):NaN;
+  const gpsLongitude=deviceLocation?Number(deviceLocation.longitude):NaN;
+  if(deviceLocation&&Number.isFinite(gpsLatitude)&&gpsLatitude>=-90&&gpsLatitude<=90&&Number.isFinite(gpsLongitude)&&gpsLongitude>=-180&&gpsLongitude<=180){
+   const {data:primaryLocation,error:primaryLocationError}=await serviceClient.from("farm_locations")
+    .select("id,latitude,longitude").eq("farm_id",farmId).eq("is_primary",true).limit(1).maybeSingle();
+   if(primaryLocationError)throw new Error("FARM_LOCATION_LOOKUP_FAILED");
+   if(!primaryLocation){
+    const {error:locationInsertError}=await serviceClient.from("farm_locations").insert({
+     farm_id:farmId,latitude:gpsLatitude,longitude:gpsLongitude,location_source:"device_gps",
+     precision_m:num(deviceLocation.accuracy_m,0,100000),captured_at:txt(deviceLocation.captured_at,80),is_primary:true,confirmed_by_user:false
+    });
+    if(locationInsertError)throw new Error("FARM_LOCATION_SAVE_FAILED");
+   }else if(primaryLocation.latitude===null||primaryLocation.longitude===null){
+    const {error:locationUpdateError}=await serviceClient.from("farm_locations").update({
+     latitude:gpsLatitude,longitude:gpsLongitude,location_source:"device_gps",
+     precision_m:num(deviceLocation.accuracy_m,0,100000),captured_at:txt(deviceLocation.captured_at,80),confirmed_by_user:false
+    }).eq("id",primaryLocation.id).eq("farm_id",farmId);
+    if(locationUpdateError)throw new Error("FARM_LOCATION_SAVE_FAILED");
+   }
+  }
   const cropRows=matched.map(({crop,found})=>({
    farm_id:farmId,field_id:fieldId,crop_id:(found as any).id,
    crop_label:txt(crop.crop_name,160),variety_label:txt(crop.variety,160),
