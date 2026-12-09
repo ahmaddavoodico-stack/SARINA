@@ -136,6 +136,8 @@ Deno.serve(async (req: Request) => {
       conversationId,
       workflowContext,
       workflowFarmId,
+      deviceGps: request.device_gps,
+      deviceGpsStatus: request.device_gps_status === "available" || request.device_gps_status === "unavailable" || request.device_gps_status === "pending" ? request.device_gps_status : "idle",
     });
     return reply(result.status, result.body);
   }
