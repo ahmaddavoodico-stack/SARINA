@@ -351,6 +351,6 @@ export async function fetchFarmOpenStreetMapFeatures({ farmId, boundary }) {
 
   if (stale) return { ...stale, stale: true, cached: true, refreshFailures: failures };
   if (emptyResult) return { ...emptyResult, attempts: failures };
-  const reasons = failures.map((item) => item.reason).filter(Boolean).join(' | ');
+  const reasons = failures.map((item) => { let host = item.endpoint; try { host = new URL(item.endpoint).host; } catch { /* retain endpoint */ } return host + ': ' + item.reason; }).filter(Boolean).join(' | ');
   throw new Error('دریافت اطلاعات OpenStreetMap از همه سرویس‌ها ناموفق بود. ' + reasons);
 }
