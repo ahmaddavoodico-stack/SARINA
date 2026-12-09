@@ -1,8 +1,10 @@
 import { createProjection } from './projection.js';
 
+// Use independent providers: Asia regional extract, VK global, and Private.coffee global.
+// overpass.kumi.systems was the former hostname for Private.coffee and is not an independent fallback.
 const ENDPOINTS = [
-  'https://overpass-api.de/api/interpreter',
-  'https://overpass.kumi.systems/api/interpreter',
+  'https://ovp.dresel.systems/api-as/interpreter',
+  'https://maps.vk.com/osm/tools/overpass/api/interpreter',
   'https://overpass.private.coffee/api/interpreter',
 ];
 const CACHE_TTL_MS = 30 * 24 * 60 * 60 * 1000;
@@ -164,7 +166,7 @@ function queryForBounds(ring) {
   const box = [south, west, north, east].join(',');
   return {
     box,
-    query: '[out:json][timeout:25];('
+    query: '[out:json][timeout:20];('
       + 'way["highway"~"^(motorway|trunk|primary|secondary|tertiary|unclassified|residential|living_street|service|track|path|footway|cycleway)$"](' + box + ');'
       + 'way["waterway"~"^(river|stream|canal|ditch|drain)$"](' + box + ');'
       + 'way["building"](' + box + ');'
@@ -310,11 +312,14 @@ export async function fetchFarmOpenStreetMapFeatures({ farmId, boundary }) {
 
   for (const endpoint of ENDPOINTS) {
     const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 15000);
+    const timeout = setTimeout(() => controller.abort(), 25000);
     try {
       const response = await fetch(endpoint, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' },
+        headers: {
+          'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8',
+          'Accept': 'application/json',
+        },
         body: 'data=' + encodeURIComponent(query),
         signal: controller.signal,
       });

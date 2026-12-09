@@ -172,3 +172,46 @@ test('summarizes HTML gateway responses without exposing the full page', async (
     else globalThis.localStorage = previousStorage;
   }
 });
+
+
+test('falls through independent Overpass providers after an unavailable regional endpoint', async () => {
+  const previousFetch = globalThis.fetch;
+  const previousStorage = globalThis.localStorage;
+  const calls = [];
+  globalThis.localStorage = { getItem: () => null, setItem: () => {} };
+  globalThis.fetch = async (url) => {
+    calls.push(String(url));
+    if (calls.length === 1) {
+      return {
+        ok: false, status: 503,
+        headers: { get: () => 'text/html; charset=utf-8' },
+        text: async () => '<html><title>Temporarily unavailable</title></html>',
+      };
+    }
+    return {
+      ok: true, status: 200,
+      headers: { get: () => 'application/json; charset=utf-8' },
+      text: async () => JSON.stringify({
+        osm3s: { timestamp_osm_base: '2026-12-09T00:00:00Z' },
+        elements: [{
+          type: 'way', id: 901, tags: { highway: 'track', name: 'Fallback farm road' },
+          geometry: [{ lon: 48.0002, lat: 30.0005 }, { lon: 48.0008, lat: 30.0005 }],
+        }],
+      }),
+    };
+  };
+  try {
+    const boundary = [[48.0000, 30.0000], [48.0010, 30.0000], [48.0010, 30.0010], [48.0000, 30.0010], [48.0000, 30.0000]];
+    const result = await fetchFarmOpenStreetMapFeatures({ farmId: 'provider-fallback-test', boundary });
+    assert.equal(calls.length, 2, 'the second independent provider is tried after the first fails');
+    assert.match(calls[0], /ovp\.dresel\.systems\/api-as/);
+    assert.match(calls[1], /maps\.vk\.com\/osm\/tools\/overpass/);
+    assert.equal(result.counts.roads, 1);
+    assert.equal(result.roads[0].name, 'Fallback farm road');
+    assert.equal(result.endpoint, calls[1]);
+  } finally {
+    globalThis.fetch = previousFetch;
+    if (previousStorage === undefined) delete globalThis.localStorage;
+    else globalThis.localStorage = previousStorage;
+  }
+});
