@@ -264,6 +264,7 @@ export default function FarmSceneEngineView({ farm, fields, crops, height = "cla
         <button type="button" onClick={() => setShowLayers((v) => !v)} style={controlStyle}>لایه‌ها</button>
       </div>
       {showLayers && <div style={{ position: "absolute", left: 10, top: 48, width: 190, maxHeight: "55%", overflow: "auto", background: "#ffffffed", border: "1px solid #cbd9c8", borderRadius: 12, padding: 9, color: "#294a34", fontSize: 11, pointerEvents: "auto" }}>
+        <div role="status" aria-live="polite" style={{ marginBottom: 7, padding: "7px 8px", borderRadius: 8, background: "#eef5ec", color: "#31543c", fontSize: 10, lineHeight: 1.5 }}>{gisStatus}</div>
         {layerList.map((layer: any) => <label key={layer.key} style={{ display: "flex", justifyContent: "space-between", gap: 8, padding: "5px 2px" }}><span>{layer.label} ({layer.count})</span><input type="checkbox" checked={layers[layer.key] !== false} onChange={() => toggleLayer(layer.key)} /></label>)}
       </div>}
       {inspector && <div style={{ position: "absolute", right: 10, bottom: 10, width: "min(280px, calc(100% - 20px))", maxHeight: "45%", overflow: "auto", background: "#ffffffed", border: "1px solid #cbd9c8", borderRadius: 13, padding: 11, color: "#294a34", boxShadow: "0 4px 18px #203b2825", pointerEvents: "auto" }}>
