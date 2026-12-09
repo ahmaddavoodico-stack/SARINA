@@ -6,6 +6,8 @@ const ENDPOINTS = [
   'https://overpass.private.coffee/api/interpreter',
 ];
 const CACHE_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+const ROAD_CONTEXT_MIN_MARGIN_M = 45;
+const ROAD_CONTEXT_MAX_MARGIN_M = 180;
 const MAX_ELEMENTS = 2500;
 
 function openRing(ring) {
@@ -91,6 +93,33 @@ function averagePoint(points) {
   return [sum[0] / points.length, sum[1] / points.length];
 }
 
+/**
+ * Build a modest geographic context around the parcel for nearby roads.
+ * The parcel boundary itself is never expanded or altered.
+ */
+function roadContextRing(boundary) {
+  const ring = openRing(boundary);
+  const origin = averagePoint(ring);
+  const projection = createProjection({ latitude: origin[1], longitude: origin[0] });
+  const local = ring.map((point) => projection.toLocal(point[0], point[1]));
+  const xs = local.map((point) => point[0]);
+  const zs = local.map((point) => point[1]);
+  const maxDimension = Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...zs) - Math.min(...zs));
+  const margin = Math.max(ROAD_CONTEXT_MIN_MARGIN_M, Math.min(ROAD_CONTEXT_MAX_MARGIN_M, maxDimension * 0.32));
+  const minX = Math.min(...xs) - margin, maxX = Math.max(...xs) + margin;
+  const minZ = Math.min(...zs) - margin, maxZ = Math.max(...zs) + margin;
+  const toGeo = (x, z) => {
+    const point = projection.toWgs84(x, z);
+    return [point.longitude, point.latitude];
+  };
+  return [
+    toGeo(minX, maxZ),
+    toGeo(maxX, maxZ),
+    toGeo(maxX, minZ),
+    toGeo(minX, minZ),
+    toGeo(minX, maxZ),
+  ];
+}
 function parseWidth(tags, fallback) {
   const raw = String(tags.width || '').trim().toLowerCase();
   const match = raw.match(/^([0-9]+(?:\.[0-9]+)?)(?:\s*(m|meter|metre))?$/);
@@ -111,7 +140,7 @@ function stableHash(value) {
 }
 
 function cacheKey(farmId, ring) {
-  return 'sarina:osm:v1:' + String(farmId) + ':' + stableHash(ring);
+  return 'sarina:osm:v2:' + String(farmId) + ':' + stableHash(ring);
 }
 
 function readCache(key) {
@@ -128,7 +157,8 @@ function writeCache(key, data) {
 }
 
 function queryForBounds(ring) {
-  const lons = ring.map((p) => p[0]), lats = ring.map((p) => p[1]);
+  const context = roadContextRing(ring);
+  const lons = context.map((p) => p[0]), lats = context.map((p) => p[1]);
   const south = Math.min(...lats), west = Math.min(...lons);
   const north = Math.max(...lats), east = Math.max(...lons);
   const box = [south, west, north, east].join(',');
@@ -150,6 +180,7 @@ export function convertOpenStreetMapElements(elements, boundary) {
   const projection = createProjection({ latitude: origin[1], longitude: origin[0] });
   const toLocal = (p) => projection.toLocal(p[0], p[1]);
   const roads = [], waterways = [], structures = [];
+  const contextBounds = roadContextRing(ring);
   const list = (Array.isArray(elements) ? elements : []).slice(0, MAX_ELEMENTS);
 
   for (const element of list) {
@@ -162,11 +193,15 @@ export function convertOpenStreetMapElements(elements, boundary) {
 
     if (tags.highway) {
       const highway = String(tags.highway);
-      const fallback = /^(path|footway|cycleway)$/.test(highway) ? 1.4 : /^(track|service)$/.test(highway) ? 2.8 : 4.5;
-      const width = parseWidth(tags, fallback);
+      const fallback = /^(motorway|trunk)$/.test(highway) ? 6.5
+        : /^(primary|secondary)$/.test(highway) ? 5.8
+          : /^(tertiary|unclassified|residential|living_street)$/.test(highway) ? 4.5
+            : highway === 'service' ? 3.2 : highway === 'track' ? 2.8 : 1.8;
+      // Keep contextual roads legible at farm-map scale without oversized ribbons.
+      const width = Math.max(1.8, Math.min(6.5, parseWidth(tags, fallback)));
       const type = /^(path|footway|cycleway)$/.test(highway) ? 'walkway'
         : tags.surface && /^(asphalt|paved|concrete|paving_stones)$/.test(tags.surface) ? 'compacted_gravel' : 'dirt_track';
-      const clipped = clipLineToPolygon(geo, ring);
+      const clipped = clipLineToPolygon(geo, contextBounds);
       let part = 0;
       for (const segment of clipped) {
         const path = segment.map(toLocal);
@@ -182,7 +217,7 @@ export function convertOpenStreetMapElements(elements, boundary) {
       const waterway = String(tags.waterway);
       const fallback = waterway === 'river' ? 5 : waterway === 'canal' ? 3 : waterway === 'stream' ? 1.8 : 1.1;
       const width = parseWidth(tags, fallback);
-      const clipped = clipLineToPolygon(geo, ring);
+      const clipped = clipLineToPolygon(geo, contextBounds);
       let part = 0;
       for (const segment of clipped) {
         const path = segment.map(toLocal);
