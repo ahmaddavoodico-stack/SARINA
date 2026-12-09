@@ -225,7 +225,7 @@ export default function FarmSceneEngineView({ farm, fields, crops, height = "cla
         if (!active) return;
         const built = buildDocument(farm, fields, crops, treeResult.data || [], assetResult.data || [], featureResult.data || [], osmFeatures);
         const gisTotal = osmFeatures.counts.roads + osmFeatures.counts.waterways + osmFeatures.counts.structures;
-        setGisStatus(gisTotal > 0 ? `دریافت شد: ${osmFeatures.counts.roads} راه، ${osmFeatures.counts.waterways} آبراه` : osmFeatures.error ? "خطا در دریافت اطلاعات GIS" : "پاسخ معتبر، بدون عارضه در محدوده جست‌وجو");
+        setGisStatus(gisTotal > 0 ? `دریافت شد: ${osmFeatures.counts.roads} راه، ${osmFeatures.counts.waterways} آبراه` : osmFeatures.error ? `خطای GIS: ${(osmFeatures.error instanceof Error ? osmFeatures.error.message : String(osmFeatures.error)).slice(0, 260)}` : "پاسخ معتبر، بدون عارضه در محدوده جست‌وجو");
         const result = loadFarm(built.document);
         if (!result?.ok) throw new Error(result?.errors?.map((e: any) => e.message).join("؛ ") || "موتور نقشه نتوانست پرونده مزرعه را آماده کند.");
         const extra: string[] = [...built.notes];
