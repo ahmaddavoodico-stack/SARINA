@@ -183,8 +183,7 @@ export default function SarinaCompanion({isAdmin=false,role="farmer",userId,unre
     const previousKeys=new Set(previousInfrastructure.map((item:any)=>String(item?.name||"").trim().toLowerCase()+"|"+String(item?.asset_type||"").trim().toLowerCase()));
     const newlyReported=nextInfrastructure.filter((item:any)=>item&&typeof item.name==="string"&&!previousKeys.has(String(item.name).trim().toLowerCase()+"|"+String(item.asset_type||"").trim().toLowerCase()));
     if(newlyReported.length){
-     const asset=newlyReported[newlyReported.length-1];
-     window.dispatchEvent(new CustomEvent("sarina:place-farm-asset",{detail:{asset}}));
+     window.dispatchEvent(new CustomEvent("sarina:place-farm-asset",{detail:{assets:newlyReported}}));
     }
     setFarmRegistration(data.farm_registration);
    }
