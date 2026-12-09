@@ -3,6 +3,8 @@ import { Canvas } from "@react-three/fiber";
 import { supabase } from "../lib/supabase";
 // @ts-ignore - plain JavaScript engine modules are independently tested.
 import { createProjection } from "../engine/geo/projection.js";
+// @ts-ignore - plain JavaScript GIS importer is independently tested.
+import { fetchFarmOpenStreetMapFeatures } from "../engine/geo/openStreetMap.js";
 // @ts-ignore - renderer is the JavaScript React Three Fiber layer from engine v2.
 import Experience from "../render/Experience.jsx";
 // @ts-ignore - shared store owns the active farm-scene engine instance.
@@ -36,6 +38,17 @@ function lines(value: any): [number, number][][] {
   const raw = g?.type === "LineString" ? [g.coordinates] : g?.type === "MultiLineString" ? g.coordinates : [];
   return raw.map((line: any[]) => (line || []).map((p: any) => [Number(p?.[0]), Number(p?.[1])] as [number, number]).filter((p: [number, number]) => Number.isFinite(p[0]) && Number.isFinite(p[1]))).filter((line: [number, number][]) => line.length > 1);
 }
+function pointSegmentDistance(p: [number, number], a: [number, number], b: [number, number]) {
+  const dx = b[0] - a[0], dz = b[1] - a[1];
+  const lengthSq = dx * dx + dz * dz;
+  const t = lengthSq ? Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dz) / lengthSq)) : 0;
+  return Math.hypot(p[0] - (a[0] + t * dx), p[1] - (a[1] + t * dz));
+}
+function pathsNear(a: [number, number][], b: [number, number][], threshold = 4) {
+  if (a.length < 2 || b.length < 2) return false;
+  return a.some((p) => b.slice(0, -1).some((q, i) => pointSegmentDistance(p, q, b[i + 1]) <= threshold))
+    || b.some((p) => a.slice(0, -1).some((q, i) => pointSegmentDistance(p, q, a[i + 1]) <= threshold));
+}
 function speciesFor(c: any): string | null {
   const v = [c.crop_id, c.crop_label, c.variety_label, c.crop_role, c.species, c.species_name].filter(Boolean).join(" ").toLowerCase();
   if (/date.?palm|palm|خرما|نخل/.test(v)) return "date_palm";
@@ -58,7 +71,7 @@ function areaToSqM(value: any, unit: any) {
   if (["acre", "acres", "ac"].includes(u)) return n * 4046.8564224;
   return n;
 }
-function buildDocument(farm: Farm, fields: Field[], crops: Crop[], trees: any[], assets: any[], features: any[]) {
+function buildDocument(farm: Farm, fields: Field[], crops: Crop[], trees: any[], assets: any[], features: any[], osmFeatures: any = null) {
   const usable = fields.map((f) => ({ field: f, ring: outerRing(f.boundary) })).filter((x) => x.ring.length >= 4);
   if (!usable.length) throw new Error("مرز معتبر قطعه برای ساخت نقشه پیدا نشد.");
   usable.sort((a, b) => (Number(b.field.area) || 0) - (Number(a.field.area) || 0));
@@ -126,6 +139,13 @@ function buildDocument(farm: Farm, fields: Field[], crops: Crop[], trees: any[],
     }
   }
 
+  for (const road of osmFeatures?.roads || []) {
+    if (!roads.some((existing) => pathsNear(existing.path, road.path, 4))) roads.push(road);
+  }
+  for (const waterway of osmFeatures?.waterways || []) {
+    if (!waterways.some((existing) => pathsNear(existing.path, waterway.path, 4))) waterways.push(waterway);
+  }
+
   const structures: any[] = [];
   for (const asset of assets) {
     const point = geoPoint(asset.location);
@@ -143,13 +163,23 @@ function buildDocument(farm: Farm, fields: Field[], crops: Crop[], trees: any[],
     }
   }
 
+  for (const structure of osmFeatures?.structures || []) {
+    const duplicate = structures.some((existing) => Math.hypot(existing.position[0] - structure.position[0], existing.position[1] - structure.position[1]) < 5);
+    if (!duplicate) structures.push(structure);
+  }
+  if (osmFeatures && !osmFeatures.error) {
+    const total = osmFeatures.counts.roads + osmFeatures.counts.waterways + osmFeatures.counts.structures;
+    if (total) notes.push(String(total) + " عارضهٔ نقشه‌ای از OpenStreetMap دریافت شد؛ این داده‌ها راهنمای نقشه‌اند و هنوز برداشت میدانی/تأییدشده نیستند.");
+    if (osmFeatures.stale) notes.push("به‌دلیل در دسترس نبودن سرویس نقشه، از نسخهٔ ذخیره‌شدهٔ قبلی OpenStreetMap استفاده شد.");
+  }
+
   return {
     document: {
       schemaVersion: "1.0", farmId: farm.id, name: farm.farm_name || field.field_name || "مزرعه",
-      provenance: { kind: "imported", note: "Mapped from SARINA's authenticated farm dossier. Confirmed geometry/assets are retained; crop placement without surveyed coordinates is estimated." },
+      provenance: { kind: "imported", note: "Mapped from SARINA farm dossier and cached OpenStreetMap context. OSM features are contextual, not surveyed or confirmed farm assets." },
       location: { latitude, longitude }, ...(areaSqM ? { declaredAreaSqM: areaSqM } : {}),
       generation: { seed: farm.id }, boundary: { crs: "wgs84", ring },
-      elevation: { baseMeters: 0.6, slopePercent: { x: 0, z: 0 } },
+      elevation: { baseMeters: 0.9, slopePercent: { x: 0, z: 0 } },
       soil: { classification: String(farm.registration_profile?.soil_type || farm.registration_profile?.soil_classification || "خاک ثبت‌نشده") },
       roads, waterways, structures, plantings, sensors: [],
     },
@@ -178,19 +208,28 @@ export default function FarmSceneEngineView({ farm, fields, crops, height = "cla
     async function load() {
       setLoading(true); setError("");
       try {
-        const [treeResult, assetResult, featureResult] = await Promise.all([
+        const primaryField = fields.map((f) => ({ field: f, ring: outerRing(f.boundary) }))
+          .filter((x) => x.ring.length >= 4)
+          .sort((a, b) => (Number(b.field.area) || 0) - (Number(a.field.area) || 0))[0];
+        const osmRequest = primaryField
+          ? fetchFarmOpenStreetMapFeatures({ farmId: farm.id, boundary: primaryField.ring })
+            .catch((error) => ({ roads: [], waterways: [], structures: [], counts: { roads: 0, waterways: 0, structures: 0 }, error }))
+          : Promise.resolve({ roads: [], waterways: [], structures: [], counts: { roads: 0, waterways: 0, structures: 0 }, error: new Error("Farm boundary unavailable") });
+        const [treeResult, assetResult, featureResult, osmFeatures] = await Promise.all([
           db.from("farm_trees").select("id,crop_cycle_id,tree_code,location,age_years,lifecycle_status,metadata,is_location_confirmed").eq("farm_id", farm.id).eq("is_location_confirmed", true).eq("lifecycle_status", "alive").limit(5000),
           db.from("farm_assets").select("id,asset_type,asset_name,location,is_location_confirmed,status,metadata").eq("farm_id", farm.id).eq("is_location_confirmed", true).eq("status", "active").limit(1000),
           db.from("farm_map_features").select("id,feature_type,geometry,is_geometry_confirmed,status,width_m,depth_m,attributes").eq("farm_id", farm.id).eq("is_geometry_confirmed", true).eq("status", "active").limit(1000),
+          osmRequest,
         ]);
         if (!active) return;
-        const built = buildDocument(farm, fields, crops, treeResult.data || [], assetResult.data || [], featureResult.data || []);
+        const built = buildDocument(farm, fields, crops, treeResult.data || [], assetResult.data || [], featureResult.data || [], osmFeatures);
         const result = loadFarm(built.document);
         if (!result?.ok) throw new Error(result?.errors?.map((e: any) => e.message).join("؛ ") || "موتور نقشه نتوانست پرونده مزرعه را آماده کند.");
         const extra: string[] = [...built.notes];
         if (treeResult.error) extra.push("دریافت درختان تأییدشده ممکن نشد؛ فقط داده‌های ساختاریافته کشت نمایش داده می‌شوند.");
         if (assetResult.error) extra.push("دارایی‌های مکانی تأییدشده در دسترس نبودند.");
         if (featureResult.error) extra.push("مسیرهای مکانی تأییدشده در دسترس نبودند.");
+        if (osmFeatures.error) extra.push("دادهٔ OpenStreetMap در دسترس نیست؛ نقشه با اطلاعات ثبت‌شدهٔ مزرعه ساخته شد.");
         if (result.warnings?.length) extra.push(...result.warnings.map((w: any) => w.message));
         setNotes(extra);
       } catch (e) {
@@ -210,6 +249,7 @@ export default function FarmSceneEngineView({ farm, fields, crops, height = "cla
       <Canvas shadows dpr={[1, 1.5]} camera={{ position: [60, 50, 60], fov: 42, near: 0.2, far: 2000 }} gl={{ antialias: true, alpha: false, powerPreference: "high-performance" }} onPointerMissed={() => clearSelection()}>
         <Experience shadowMapSize={1024} />
       </Canvas>
+      <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer" style={{ position: "absolute", right: 10, bottom: 8, padding: "3px 6px", borderRadius: 6, background: "#ffffffc9", color: "#52675a", fontSize: 9, textDecoration: "none" }}>© OpenStreetMap contributors</a>
       <div style={{ position: "absolute", top: 10, right: 10, display: "flex", gap: 6, alignItems: "center", flexWrap: "wrap", pointerEvents: "none" }}>
         <span style={{ borderRadius: 999, background: "#ffffffdc", color: "#294a34", padding: "5px 9px", fontSize: 11, fontWeight: 800, boxShadow: "0 2px 9px #294a3420" }}>{summary.name} · {summary.areaHa.toLocaleString("fa-IR", { maximumFractionDigits: 2 })} هکتار</span>
         <span style={{ borderRadius: 999, background: "#ffffffdc", color: "#294a34", padding: "5px 9px", fontSize: 11 }}>{summary.totalPlants.toLocaleString("fa-IR")} گیاه</span>
