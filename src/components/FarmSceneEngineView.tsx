@@ -191,6 +191,7 @@ export default function FarmSceneEngineView({ farm, fields, crops, height = "cla
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [notes, setNotes] = useState<string[]>([]);
+  const [gisStatus, setGisStatus] = useState("در حال بررسی");
   const [showLayers, setShowLayers] = useState(false);
   const loadFarm = useFarmStore((s: any) => s.loadFarm);
   const inspector = useFarmStore((s: any) => s.inspector);
@@ -223,13 +224,16 @@ export default function FarmSceneEngineView({ farm, fields, crops, height = "cla
         ]);
         if (!active) return;
         const built = buildDocument(farm, fields, crops, treeResult.data || [], assetResult.data || [], featureResult.data || [], osmFeatures);
+        const gisTotal = osmFeatures.counts.roads + osmFeatures.counts.waterways + osmFeatures.counts.structures;
+        setGisStatus(gisTotal > 0 ? `دریافت شد: ${osmFeatures.counts.roads} راه، ${osmFeatures.counts.waterways} آبراه` : osmFeatures.error ? "خطا در دریافت اطلاعات GIS" : "پاسخ معتبر، بدون عارضه در محدوده جست‌وجو");
         const result = loadFarm(built.document);
         if (!result?.ok) throw new Error(result?.errors?.map((e: any) => e.message).join("؛ ") || "موتور نقشه نتوانست پرونده مزرعه را آماده کند.");
         const extra: string[] = [...built.notes];
         if (treeResult.error) extra.push("دریافت درختان تأییدشده ممکن نشد؛ فقط داده‌های ساختاریافته کشت نمایش داده می‌شوند.");
         if (assetResult.error) extra.push("دارایی‌های مکانی تأییدشده در دسترس نبودند.");
         if (featureResult.error) extra.push("مسیرهای مکانی تأییدشده در دسترس نبودند.");
-        if (osmFeatures.error) extra.push("دادهٔ OpenStreetMap در دسترس نیست؛ نقشه با اطلاعات ثبت‌شدهٔ مزرعه ساخته شد.");
+        if (osmFeatures.error) extra.push("خطای دریافت GIS: " + (osmFeatures.error instanceof Error ? osmFeatures.error.message : String(osmFeatures.error)));
+        else if (osmFeatures.empty) extra.push("سرویس‌های نقشه پاسخ معتبر دادند، اما در محدوده اطراف زمین هیچ راه یا آبراهی پیدا نکردند. نتیجه خالی ذخیره نشده و در بارگذاری بعدی دوباره بررسی می‌شود.");
         if (result.warnings?.length) extra.push(...result.warnings.map((w: any) => w.message));
         setNotes(extra);
       } catch (e) {
@@ -260,6 +264,7 @@ export default function FarmSceneEngineView({ farm, fields, crops, height = "cla
         <button type="button" onClick={() => setShowLayers((v) => !v)} style={controlStyle}>لایه‌ها</button>
       </div>
       {showLayers && <div style={{ position: "absolute", left: 10, top: 48, width: 190, maxHeight: "55%", overflow: "auto", background: "#ffffffed", border: "1px solid #cbd9c8", borderRadius: 12, padding: 9, color: "#294a34", fontSize: 11, pointerEvents: "auto" }}>
+        <div role="status" aria-live="polite" style={{ marginBottom: 7, padding: "7px 8px", borderRadius: 8, background: "#eef5ec", color: "#31543c", fontSize: 10, lineHeight: 1.5 }}>{gisStatus}</div>
         {layerList.map((layer: any) => <label key={layer.key} style={{ display: "flex", justifyContent: "space-between", gap: 8, padding: "5px 2px" }}><span>{layer.label} ({layer.count})</span><input type="checkbox" checked={layers[layer.key] !== false} onChange={() => toggleLayer(layer.key)} /></label>)}
       </div>}
       {inspector && <div style={{ position: "absolute", right: 10, bottom: 10, width: "min(280px, calc(100% - 20px))", maxHeight: "45%", overflow: "auto", background: "#ffffffed", border: "1px solid #cbd9c8", borderRadius: 13, padding: 11, color: "#294a34", boxShadow: "0 4px 18px #203b2825", pointerEvents: "auto" }}>

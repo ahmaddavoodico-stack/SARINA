@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { clipLineToPolygon, convertOpenStreetMapElements } from '../../src/engine/geo/openStreetMap.js';
+import { clipLineToPolygon, convertOpenStreetMapElements, fetchFarmOpenStreetMapFeatures } from '../../src/engine/geo/openStreetMap.js';
 
 const square = [[0, 0], [10, 0], [10, 10], [0, 10], [0, 0]];
 
@@ -78,4 +78,53 @@ test('does not turn unmapped outside buildings into farm assets', () => {
   ] }];
   const result = convertOpenStreetMapElements(elements, boundary);
   assert.equal(result.structures.length, 0);
+});
+
+
+test('retries all Overpass endpoints and never caches a valid empty GIS response', async () => {
+  const previousFetch = globalThis.fetch;
+  const previousStorage = globalThis.localStorage;
+  const storage = new Map();
+  let calls = 0;
+  globalThis.localStorage = {
+    getItem: (key) => storage.get(key) ?? null,
+    setItem: (key, value) => storage.set(key, value),
+  };
+  globalThis.fetch = async () => {
+    calls += 1;
+    return { ok: true, status: 200, json: async () => ({ elements: [], osm3s: {} }) };
+  };
+  try {
+    const boundary = [[48.0000, 30.0000], [48.0010, 30.0000], [48.0010, 30.0010], [48.0000, 30.0010], [48.0000, 30.0000]];
+    const first = await fetchFarmOpenStreetMapFeatures({ farmId: 'empty-gis-test', boundary });
+    assert.equal(first.empty, true);
+    assert.equal(first.counts.roads, 0);
+    assert.equal(calls, 3, 'all fallback endpoints are attempted');
+    const second = await fetchFarmOpenStreetMapFeatures({ farmId: 'empty-gis-test', boundary });
+    assert.equal(second.empty, true);
+    assert.equal(calls, 6, 'empty results are not cached for the next load');
+    assert.equal(storage.size, 0);
+  } finally {
+    globalThis.fetch = previousFetch;
+    if (previousStorage === undefined) delete globalThis.localStorage;
+    else globalThis.localStorage = previousStorage;
+  }
+});
+
+test('rejects malformed Overpass payloads instead of treating them as empty GIS success', async () => {
+  const previousFetch = globalThis.fetch;
+  const previousStorage = globalThis.localStorage;
+  globalThis.localStorage = { getItem: () => null, setItem: () => {} };
+  globalThis.fetch = async () => ({ ok: true, status: 200, json: async () => ({ remark: 'runtime error' }) });
+  try {
+    const boundary = [[48.0000, 30.0000], [48.0010, 30.0000], [48.0010, 30.0010], [48.0000, 30.0010], [48.0000, 30.0000]];
+    await assert.rejects(
+      fetchFarmOpenStreetMapFeatures({ farmId: 'bad-gis-test', boundary }),
+      /runtime error/,
+    );
+  } finally {
+    globalThis.fetch = previousFetch;
+    if (previousStorage === undefined) delete globalThis.localStorage;
+    else globalThis.localStorage = previousStorage;
+  }
 });
