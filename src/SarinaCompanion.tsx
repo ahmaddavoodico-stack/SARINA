@@ -147,6 +147,9 @@ export default function SarinaCompanion({isAdmin=false,role="farmer",userId,unre
  const showNotice=false;
  const farmerGuideMessages=[{id:"farm-guide-1",title:"قدم اول: محدوده مزرعه",text:"برای شروع، محدوده زمینت رو روی نقشه نقطه‌گذاری کن. لازم نیست فعلاً اندازه‌گیری دقیق انجام بدی؛ فقط مرز تقریبی مزرعه رو مشخص کن."},{id:"farm-guide-2",title:"قدم دوم: شناخت منطقه",text:"بعد از مشخص‌شدن محدوده، من موقعیت زمین و اطلاعات اولیه محیطی مثل منطقه و آب‌وهوا رو بررسی می‌کنم."},{id:"farm-guide-3",title:"قدم سوم: تکمیل پرونده",text:"بعد با چند سؤال کوتاه درباره درخت‌ها، آب و آبیاری و بخش‌های مختلف مزرعه، اطلاعات رو قدم‌به‌قدم کامل می‌کنیم. اگر قبلاً مزرعه‌ات رو ثبت کردی، فقط بخش‌های ناقص رو تکمیل می‌کنیم."}];
  const[busy,setBusy]=useState(false);
+ const[deviceGps,setDeviceGps]=useState<{latitude:number;longitude:number;accuracy_m:number;captured_at:string;source:"device_gps"}|null>(null);
+ const[deviceGpsStatus,setDeviceGpsStatus]=useState<"idle"|"pending"|"available"|"unavailable">("idle");
+ const gpsRequestedRef=useRef(false);
  const[status,setStatus]=useState("");
  const[unreadMarketCount,setUnreadMarketCount]=useState(0);
  const[farmRegion,setFarmRegion]=useState<string|undefined>(undefined);
@@ -154,6 +157,27 @@ export default function SarinaCompanion({isAdmin=false,role="farmer",userId,unre
  const chatBodyRef=useRef<HTMLDivElement|null>(null);
  const pendingVoiceIdRef=useRef<number|null>(null);
  const stickToBottomRef=useRef(true);
+ useEffect(()=>{
+  if(!open||role!=="farmer"||conversationMode!=="sarina"||workflowContext||!supabase||gpsRequestedRef.current)return;
+  let active=true;
+  gpsRequestedRef.current=true;
+  void (async()=>{
+   const {data,error}=await supabase.from("farms").select("id").eq("owner_user_id",userId||"").eq("status","active").limit(1);
+   if(!active)return;
+   if(error){setDeviceGpsStatus("unavailable");return;}
+   if((data??[]).length>0){setDeviceGpsStatus("idle");return;}
+   if(!navigator.geolocation){setDeviceGpsStatus("unavailable");return;}
+   setDeviceGpsStatus("pending");
+   navigator.geolocation.getCurrentPosition(position=>{
+    if(!active)return;
+    const {latitude,longitude,accuracy}=position.coords;
+    if(!Number.isFinite(latitude)||!Number.isFinite(longitude)||Math.abs(latitude)>90||Math.abs(longitude)>180){setDeviceGpsStatus("unavailable");return;}
+    setDeviceGps({latitude,longitude,accuracy_m:Number.isFinite(accuracy)?accuracy:0,captured_at:new Date(position.timestamp||Date.now()).toISOString(),source:"device_gps"});
+    setDeviceGpsStatus("available");
+   },()=>{if(active)setDeviceGpsStatus("unavailable");},{enableHighAccuracy:true,maximumAge:300000,timeout:12000});
+  })();
+  return()=>{active=false;};
+ },[open,role,conversationMode,workflowContext,userId]);
 
  function commitMessages(next:ChatMessage[]){messagesRef.current=next;setMessages(next);}
  async function refreshConversationMessages(){
@@ -285,7 +309,9 @@ export default function SarinaCompanion({isAdmin=false,role="farmer",userId,unre
     ...(workflowContext?{workflow_context:workflowContext}:{}),
     ...(workflowFarmId?{workflow_farm_id:workflowFarmId}:{}),
     messages:nextMessages.map(message=>({role:message.role==="farmer"?"user":"assistant",content:message.internalText||message.text})).filter(message=>message.content.trim()).slice(-8),
-    ...(imageDataUrl?{image_data_url:imageDataUrl}:{})
+    ...(imageDataUrl?{image_data_url:imageDataUrl}:{}),
+    ...(deviceGps?{device_gps:deviceGps}:{}),
+    device_gps_status:deviceGpsStatus
    }});
    if(error||!data?.ok||typeof data.answer!=="string")throw new Error(typeof data?.code==="string"?data.code:"SARINA_CHAT_REQUEST_FAILED");
    if(typeof data.conversation_id==="string")setConversationId(data.conversation_id);
