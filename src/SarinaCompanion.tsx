@@ -177,7 +177,17 @@ export default function SarinaCompanion({isAdmin=false,role="farmer",userId,unre
    }).slice(-12);
    commitMessages(merged);
    if(typeof data.conversation_id==="string"&&data.conversation_id!==conversationId)setConversationId(data.conversation_id);
-   if(role==="farmer"&&data.farm_registration&&typeof data.farm_registration==="object")setFarmRegistration(data.farm_registration);
+   if(role==="farmer"&&data.farm_registration&&typeof data.farm_registration==="object"){
+    const nextInfrastructure=Array.isArray(data.farm_registration.draft?.infrastructure)?data.farm_registration.draft.infrastructure:[];
+    const previousInfrastructure=Array.isArray(farmRegistration?.draft?.infrastructure)?farmRegistration.draft.infrastructure:[];
+    const previousKeys=new Set(previousInfrastructure.map((item:any)=>String(item?.name||"").trim().toLowerCase()+"|"+String(item?.asset_type||"").trim().toLowerCase()));
+    const newlyReported=nextInfrastructure.filter((item:any)=>item&&typeof item.name==="string"&&!previousKeys.has(String(item.name).trim().toLowerCase()+"|"+String(item.asset_type||"").trim().toLowerCase()));
+    if(newlyReported.length){
+     const asset=newlyReported[newlyReported.length-1];
+     window.dispatchEvent(new CustomEvent("sarina:place-farm-asset",{detail:{asset}}));
+    }
+    setFarmRegistration(data.farm_registration);
+   }
   }catch{/* Live synchronization retries automatically; the current conversation remains usable. */}
  }
  async function refreshMarketMessages(markAsRead=false){
