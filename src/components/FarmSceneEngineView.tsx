@@ -7,6 +7,7 @@ import { createProjection } from "../engine/geo/projection.js";
 import { fetchFarmOpenStreetMapFeatures } from "../engine/geo/openStreetMap.js";
 // @ts-ignore - renderer is the JavaScript React Three Fiber layer from engine v2.
 import Experience from "../render/Experience.jsx";
+import FarmAssetPlacementPanel from "./FarmAssetPlacementPanel";
 // @ts-ignore - shared store owns the active farm-scene engine instance.
 import useFarmStore from "../state/farmStore.js";
 
@@ -153,13 +154,16 @@ function buildDocument(farm: Farm, fields: Field[], crops: Crop[], trees: any[],
     const position = toLocal(point);
     const kind = String(asset.asset_type || "").toLowerCase();
     const meta = asset.metadata || {};
+    const modelKind = String(meta.kind || "");
     if (kind === "sensor") continue;
-    if (["building", "warehouse", "house", "greenhouse"].includes(kind)) {
-      structures.push({ id: "asset-" + safeId(asset.id, "building"), name: asset.asset_name || "ساختمان مزرعه", type: "field_shed", shape: "box", position, rotationDeg: 0, footprint: { width: Number(meta.width_m) || 5, depth: Number(meta.depth_m) || 4, height: Number(meta.height_m) || 3 }, details: { provenance: "confirmed asset; dimensions may be approximate" } });
-    } else if (kind === "irrigation_pump" || kind === "pump") {
-      structures.push({ id: "asset-" + safeId(asset.id, "pump"), name: asset.asset_name || "پمپ آبیاری", type: "pump_house", shape: "box", position, rotationDeg: 0, footprint: { width: 2.5, depth: 2.5, height: 2.2 } });
-    } else if (kind === "water_tank") {
-      structures.push({ id: "asset-" + safeId(asset.id, "tank"), name: asset.asset_name || "مخزن آب", type: "water_tank", shape: "cylinder", position, rotationDeg: 0, footprint: { diameter: Number(meta.diameter_m) || 2.5, height: Number(meta.height_m) || 3 } });
+    if (kind === "water_tank" || modelKind === "water_tank") {
+      structures.push({ id: "asset-" + safeId(asset.id, "tank"), name: asset.asset_name || "مخزن آب", type: "water_tank", shape: "cylinder", position, rotationDeg: Number(meta.rotation_deg) || 0, footprint: { diameter: Number(meta.diameter_m) || Number(meta.width_m) || 2.5, height: Number(meta.height_m) || 3 } });
+    } else if (kind === "irrigation_pump" || kind === "pump" || modelKind === "pump_house") {
+      structures.push({ id: "asset-" + safeId(asset.id, "pump"), name: asset.asset_name || "ایستگاه پمپاژ", type: "pump_house", shape: "box", position, rotationDeg: Number(meta.rotation_deg) || 0, footprint: { width: Number(meta.width_m) || 2.5, depth: Number(meta.depth_m) || 2.5, height: Number(meta.height_m) || 2.2 } });
+    } else if (["house", "warehouse", "livestock_shed", "greenhouse", "water_reservoir", "fish_pond"].includes(modelKind) || ["building", "warehouse", "house", "greenhouse"].includes(kind)) {
+      const resolvedKind = modelKind || (kind === "greenhouse" ? "greenhouse" : kind === "warehouse" ? "warehouse" : "house");
+      const width = Number(meta.width_m) || 5, depth = Number(meta.depth_m) || 4, height = Number(meta.height_m) || 3;
+      structures.push({ id: "asset-" + safeId(asset.id, "farm-asset"), name: asset.asset_name || "امکان مزرعه", type: resolvedKind, shape: "box", position, rotationDeg: Number(meta.rotation_deg) || 0, footprint: { width, depth, height, diameter: Number(meta.diameter_m) || width }, details: { measurementStatus: meta.measurement_status || "farmer_estimate", areaSqM: Number(meta.area_m2) || width * depth, volumeM3: meta.volume_m3 ?? null } });
     }
   }
 
@@ -193,6 +197,7 @@ export default function FarmSceneEngineView({ farm, fields, crops, height = "cla
   const [notes, setNotes] = useState<string[]>([]);
   const [gisStatus, setGisStatus] = useState("در حال بررسی");
   const [showLayers, setShowLayers] = useState(false);
+  const [assetRefresh, setAssetRefresh] = useState(0);
   const loadFarm = useFarmStore((s: any) => s.loadFarm);
   const inspector = useFarmStore((s: any) => s.inspector);
   const summary = useFarmStore((s: any) => s.summary);
@@ -242,7 +247,7 @@ export default function FarmSceneEngineView({ farm, fields, crops, height = "cla
     }
     void load();
     return () => { active = false; };
-  }, [farm.id, fieldKey, cropKey, loadFarm]);
+  }, [farm.id, fieldKey, cropKey, loadFarm, assetRefresh]);
 
   const shell: CSSProperties = { position: "relative", width: "100%", height, minHeight: 300, maxHeight: 620, overflow: "hidden", borderRadius: 18, background: "#dce8d8", border: "1px solid #d5dfd1" };
   if (loading) return <div style={{ ...shell, display: "grid", placeItems: "center", color: "#31543c", fontSize: 13 }}>در حال ساخت ماکت سه‌بعدی از پرونده مزرعه…</div>;
@@ -253,7 +258,7 @@ export default function FarmSceneEngineView({ farm, fields, crops, height = "cla
       <Canvas shadows dpr={[1, 1.5]} camera={{ position: [60, 50, 60], fov: 42, near: 0.2, far: 2000 }} gl={{ antialias: true, alpha: false, powerPreference: "high-performance" }} onPointerMissed={() => clearSelection()}>
         <Experience shadowMapSize={1024} />
       </Canvas>
-      <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer" style={{ position: "absolute", right: 10, bottom: 8, padding: "3px 6px", borderRadius: 6, background: "#ffffffc9", color: "#52675a", fontSize: 9, textDecoration: "none" }}>© OpenStreetMap contributors</a>
+      <FarmAssetPlacementPanel farmId={farm.id} fields={fields} onSaved={() => setAssetRefresh((v) => v + 1)} />\n      <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer" style={{ position: "absolute", right: 10, bottom: 8, padding: "3px 6px", borderRadius: 6, background: "#ffffffc9", color: "#52675a", fontSize: 9, textDecoration: "none" }}>© OpenStreetMap contributors</a>
       <div style={{ position: "absolute", top: 10, right: 10, display: "flex", gap: 6, alignItems: "center", flexWrap: "wrap", pointerEvents: "none" }}>
         <span style={{ borderRadius: 999, background: "#ffffffdc", color: "#294a34", padding: "5px 9px", fontSize: 11, fontWeight: 800, boxShadow: "0 2px 9px #294a3420" }}>{summary.name} · {summary.areaHa.toLocaleString("fa-IR", { maximumFractionDigits: 2 })} هکتار</span>
         <span style={{ borderRadius: 999, background: "#ffffffdc", color: "#294a34", padding: "5px 9px", fontSize: 11 }}>{summary.totalPlants.toLocaleString("fa-IR")} گیاه</span>
