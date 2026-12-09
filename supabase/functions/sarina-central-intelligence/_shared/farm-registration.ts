@@ -350,6 +350,7 @@ export async function confirmFarmRegistration(input:{serviceClient:SupabaseClien
   }).eq("id",row.id);
   if(updateDraftError)throw new Error("DRAFT_CONFIRM_FAILED");
   await serviceClient.from("ai_conversations").update({farm_id:farmId}).eq("id",conversationId).eq("user_id",ownerUserId);
+  if(!farmId)throw new Error("FARM_CREATE_FAILED");
   return {ok:true,farmId};
  }catch(error){
   if(createdFarm)await serviceClient.from("farms").delete().eq("id",farmId);
