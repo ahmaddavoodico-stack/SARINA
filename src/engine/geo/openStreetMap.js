@@ -140,7 +140,7 @@ function stableHash(value) {
 }
 
 function cacheKey(farmId, ring) {
-  return 'sarina:osm:v2:' + String(farmId) + ':' + stableHash(ring);
+  return 'sarina:osm:v3:' + String(farmId) + ':' + stableHash(ring);
 }
 
 function readCache(key) {
@@ -257,8 +257,9 @@ export function convertOpenStreetMapElements(elements, boundary) {
 }
 
 /**
- * Fetch a small farm-bounded OSM extract. Results are cached on this device for
- * 30 days; they are contextual map hints, not surveyed or confirmed farm data.
+ * Fetch contextual OSM features around a farm. Only positive results are cached.
+ * Empty responses are retried against alternate Overpass instances and never
+ * cached, so a temporary coverage/backend issue cannot hide future data.
  */
 export async function fetchFarmOpenStreetMapFeatures({ farmId, boundary }) {
   const ring = openRing(boundary);
@@ -268,7 +269,8 @@ export async function fetchFarmOpenStreetMapFeatures({ farmId, boundary }) {
   if (cached && !cached.stale) return cached;
   const stale = cached;
   const { query } = queryForBounds(ring);
-  let lastError = null;
+  const failures = [];
+  let emptyResult = null;
 
   for (const endpoint of ENDPOINTS) {
     const controller = new AbortController();
@@ -280,25 +282,38 @@ export async function fetchFarmOpenStreetMapFeatures({ farmId, boundary }) {
         body: 'data=' + encodeURIComponent(query),
         signal: controller.signal,
       });
-      if (!response.ok) throw new Error('OpenStreetMap query returned HTTP ' + response.status);
+      if (!response.ok) throw new Error('HTTP ' + response.status);
       const payload = await response.json();
+      if (!payload || !Array.isArray(payload.elements) || payload.remark) {
+        throw new Error(payload?.remark || 'Invalid or incomplete Overpass response.');
+      }
       const data = convertOpenStreetMapElements(payload.elements, ring);
+      const total = data.counts.roads + data.counts.waterways + data.counts.structures;
       const result = {
         ...data,
         source: 'OpenStreetMap',
         retrievedAt: payload.osm3s?.timestamp_osm_base || new Date().toISOString(),
         cached: false,
         stale: false,
+        empty: total === 0,
+        endpoint,
+        attempts: [...failures],
       };
-      writeCache(key, result);
-      return result;
+      if (total > 0) {
+        writeCache(key, result);
+        return result;
+      }
+      emptyResult = result;
+      failures.push({ endpoint, reason: 'پاسخ معتبر بود اما در محدوده اطراف زمین عارضه‌ای پیدا نشد.' });
     } catch (error) {
-      lastError = error;
+      failures.push({ endpoint, reason: error instanceof Error ? error.message : String(error) });
     } finally {
       clearTimeout(timeout);
     }
   }
 
-  if (stale) return { ...stale, stale: true, cached: true };
-  throw lastError || new Error('OpenStreetMap data is temporarily unavailable.');
+  if (stale) return { ...stale, stale: true, cached: true, refreshFailures: failures };
+  if (emptyResult) return { ...emptyResult, attempts: failures };
+  const reasons = failures.map((item) => item.reason).filter(Boolean).join(' | ');
+  throw new Error('دریافت اطلاعات OpenStreetMap از همه سرویس‌ها ناموفق بود. ' + reasons);
 }
