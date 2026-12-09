@@ -40,6 +40,7 @@ function resolveKind(asset: AssetIntent): Kind {
 
 export default function FarmAssetPlacementPanel({ farmId, fields, onSaved }: { farmId: string; fields: Field[]; onSaved?: () => void }) {
   const [intent, setIntent] = useState<{ kind: Kind; name: string; locationHint: string } | null>(null);
+  const [assetQueue, setAssetQueue] = useState<AssetIntent[]>([]);
   const [scale, setScale] = useState(1);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -64,20 +65,27 @@ export default function FarmAssetPlacementPanel({ farmId, fields, onSaved }: { f
 
   useEffect(() => {
     const receiveIntent = (event: Event) => {
-      const detail = (event as CustomEvent<{ farmId?: string; asset?: AssetIntent }>).detail;
-      if (!detail?.asset || (detail.farmId && detail.farmId !== farmId)) return;
-      const asset = detail.asset;
-      const kind = resolveKind(asset);
-      const name = String(asset.name || catalog[kind].label).trim().slice(0, 160);
-      setIntent({ kind, name, locationHint: String(asset.location_hint || "").slice(0, 240) });
-      setScale(1);
-      setError("");
-      setNotice("سارینا این امکان را از گفت‌وگو تشخیص داد. محل آن را روی نقشه مشخص کن؛ اندازه ماکت فقط نمایشی است.");
-      beginPlacement({ kind, scale: 1, name });
+      const detail = (event as CustomEvent<{ farmId?: string; asset?: AssetIntent; assets?: AssetIntent[] }>).detail;
+      if (!detail || (detail.farmId && detail.farmId !== farmId)) return;
+      const incoming = Array.isArray(detail.assets) ? detail.assets : detail.asset ? [detail.asset] : [];
+      if (incoming.length) setAssetQueue((current) => [...current, ...incoming].slice(0, 20));
     };
     window.addEventListener("sarina:place-farm-asset", receiveIntent);
     return () => window.removeEventListener("sarina:place-farm-asset", receiveIntent);
-  }, [farmId, beginPlacement]);
+  }, [farmId]);
+
+  useEffect(() => {
+    if (intent || assetQueue.length === 0) return;
+    const [asset] = assetQueue;
+    setAssetQueue((current) => current.slice(1));
+    const kind = resolveKind(asset);
+    const name = String(asset.name || catalog[kind].label).trim().slice(0, 160);
+    setIntent({ kind, name, locationHint: String(asset.location_hint || "").slice(0, 240) });
+    setScale(1);
+    setError("");
+    setNotice("سارینا این امکان را از گفت‌وگو تشخیص داد. محل آن را روی نقشه مشخص کن؛ اندازه ماکت فقط نمایشی است.");
+    beginPlacement({ kind, scale: 1, name });
+  }, [assetQueue, intent, beginPlacement]);
 
   function changeScale(value: number) {
     setScale(value);
@@ -131,7 +139,7 @@ export default function FarmAssetPlacementPanel({ farmId, fields, onSaved }: { f
     <div dir="rtl" style={panelStyle}>
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
         <b style={{ fontSize: 12 }}>{intent.name}</b>
-        <button type="button" onClick={() => { cancelPlacement(); setIntent(null); setError(""); }} style={smallButton}>انصراف</button>
+        <button type="button" onClick={() => { cancelPlacement(); setIntent(null); setAssetQueue([]); setError(""); }} style={smallButton}>انصراف</button>
       </div>
       <div style={noticeStyle}>{placementPoint ? "ماکت را روی نقشه می‌بینی. اگر محل درست است، تأیید کن." : "برای جانمایی، روی محل موردنظر درون مرز مزرعه لمس کن."}</div>
       {intent.locationHint && <div style={{ fontSize: 10, color: "#607a63", marginTop: 6 }}>توضیح مکانی اعلام‌شده: {intent.locationHint} — این توضیح به‌تنهایی مختصات دقیق نیست.</div>}
