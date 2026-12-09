@@ -265,15 +265,15 @@ function decodeEntities(value) {
 function summarizeResponseBody(body, contentType) {
   const raw = String(body || "").trim();
   if (!raw) return "پاسخ سرویس خالی بود.";
-  const xmlRemark = raw.match(/<(?:remark|error)(?:\\s[^>]*)?>([\\s\\S]*?)<\\/(?:remark|error)>/i);
-  if (xmlRemark) return "پیام سرویس: " + decodeEntities(xmlRemark[1].replace(/<[^>]*>/g, " ")).replace(/\\s+/g, " ").trim().slice(0, 220);
+  const xmlRemark = raw.match(/<(?:remark|error)(?:\s[^>]*)?>([\s\S]*?)<\/(?:remark|error)>/i);
+  if (xmlRemark) return "پیام سرویس: " + decodeEntities(xmlRemark[1].replace(/<[^>]*>/g, " ")).replace(/\s+/g, " ").trim().slice(0, 220);
   if (/^</.test(raw) || /xml|html/i.test(contentType || "")) {
-    const title = raw.match(/<title[^>]*>([\\s\\S]*?)<\\/title>/i);
-    const text = (title?.[1] || raw.replace(/<script[\\s\\S]*?<\\/script>/gi, " ").replace(/<style[\\s\\S]*?<\\/style>/gi, " ").replace(/<[^>]*>/g, " "))
-      .replace(/\\s+/g, " ").trim();
+    const title = raw.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
+    const text = (title?.[1] || raw.replace(/<script[\s\S]*?<\/script>/gi, " ").replace(/<style[\s\S]*?<\/style>/gi, " ").replace(/<[^>]*>/g, " "))
+      .replace(/\s+/g, " ").trim();
     return (title ? "صفحه غیرمنتظره: " : "پاسخ غیر JSON از سرویس: ") + decodeEntities(text).slice(0, 180);
   }
-  return raw.replace(/\\s+/g, " ").slice(0, 180);
+  return raw.replace(/\s+/g, " ").slice(0, 180);
 }
 
 function parseOverpassResponse(body, contentType, status) {
