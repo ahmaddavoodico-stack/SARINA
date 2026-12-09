@@ -172,7 +172,7 @@ export function convertOpenStreetMapElements(elements, boundary) {
         const path = segment.map(toLocal);
         if (path.length > 1) roads.push({
           id: id + '-road-' + (++part), name: tags.name || tags.ref || 'مسیر شناسایی‌شده از نقشه',
-          type, width, path,
+          type, width, path, isContextual: true,
           details: { source: 'OpenStreetMap', osmId: element.id, highway, confidence: 'mapped-not-surveyed' },
         });
       }
@@ -189,7 +189,7 @@ export function convertOpenStreetMapElements(elements, boundary) {
         if (path.length > 1) waterways.push({
           id: id + '-water-' + (++part), name: tags.name || 'آبراه شناسایی‌شده از نقشه',
           type: 'earthen_rill', width, depth: 0.25, waterLevel: 0,
-          path,
+          path, isContextual: true,
           details: { source: 'OpenStreetMap', osmId: element.id, waterway, confidence: 'mapped-not-surveyed' },
         });
       }
@@ -211,7 +211,7 @@ export function convertOpenStreetMapElements(elements, boundary) {
         : Number.isFinite(levels) && levels > 0 ? levels * 3 : 3;
       structures.push({
         id: id + '-building', name: tags.name || 'ساختمان ثبت‌شده در نقشه',
-        type: 'field_shed', shape: 'box', position: toLocal(center), rotationDeg: 0,
+        type: 'field_shed', shape: 'box', position: toLocal(center), rotationDeg: 0, isContextual: true,
         footprint: { width: Math.max(2.5, width), depth: Math.max(2.5, depth), height: Math.max(2.4, Math.min(12, height)) },
         colors: { wall: '#d8d0bd', roof: '#64748b' },
         details: { source: 'OpenStreetMap', osmId: element.id, building: tags.building, confidence: 'mapped-not-surveyed', note: 'Footprint and height are approximate.' },
