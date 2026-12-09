@@ -14,7 +14,7 @@ function solarPosition(date, latitude, longitude, utcOffsetSeconds = -date.getTi
   const lat = THREE.MathUtils.degToRad(latitude);
   const elevation = Math.asin(Math.sin(lat) * Math.sin(declination) + Math.cos(lat) * Math.cos(declination) * Math.cos(hourAngle));
   const azimuth = Math.atan2(Math.sin(hourAngle), Math.cos(hourAngle) * Math.sin(lat) - Math.tan(declination) * Math.cos(lat)) + Math.PI;
-  return { elevation, azimuth };
+  return { elevation, azimuth, solarTime };
 }
 
 function RainField({ size, y }) {
@@ -118,7 +118,13 @@ export default function Environment({ geometry, farmLocation, shadowMapSize }) {
     Math.sin(sun.elevation),
     Math.cos(sun.azimuth) * Math.cos(sun.elevation),
   ).normalize(), [sun.azimuth, sun.elevation]);
-  const night = weather ? !weather.isDay : sun.elevation < THREE.MathUtils.degToRad(-3);
+  const solarElevation = THREE.MathUtils.radToDeg(sun.elevation);
+  // Keep the map readable through astronomical night; twilight is a separate
+  // lighting state rather than a dimmed version of either day or night.
+  const night = solarElevation < -6;
+  const twilight = !night && solarElevation < 8;
+  const dawn = twilight && sun.solarTime < 12;
+  const dusk = twilight && !dawn;
   const cloudy = weather ? weather.cloud >= 35 : false;
   const raining = weather ? (weather.precipitation > 0.1 || weather.rain > 0.1 || (weather.code >= 51 && weather.code <= 82)) : false;
   const heavyCloud = weather ? weather.cloud >= 70 || (weather.code >= 45 && weather.code <= 48) : false;
@@ -126,14 +132,20 @@ export default function Environment({ geometry, farmLocation, shadowMapSize }) {
   const sunPosition = [cx + sunVector.x * size * 2.2, y0 + sunVector.y * size * 2.2, cz + sunVector.z * size * 2.2];
   const moonPosition = [cx - sunVector.x * size * 1.75, y0 - sunVector.y * size * 1.75, cz - sunVector.z * size * 1.75];
   const lightLevel = THREE.MathUtils.clamp((sun.elevation + 0.12) * 2.6, 0.12, 1.35);
+  const moonlight = heavyCloud ? 0.3 : cloudy ? 0.36 : 0.46;
+  const twilightLight = THREE.MathUtils.clamp((sun.elevation + THREE.MathUtils.degToRad(6)) * 3.2, 0.2, 0.78);
+  const keyIntensity = night ? moonlight : twilight ? twilightLight : lightLevel * (heavyCloud ? 0.45 : 1.25);
+  const keyColor = night ? '#b9cbed' : twilight ? (dawn ? '#ffd0a0' : '#f0a77e') : '#fff1d2';
+  const ambientIntensity = night ? (heavyCloud ? 0.64 : 0.58) : twilight ? 0.62 : (heavyCloud ? 0.48 : 0.65);
+  const ambientColor = night ? '#a9bfdf' : twilight ? (dawn ? '#ffe0c2' : '#f1c0a3') : '#fff8ee';
   const cloudOpacity = heavyCloud ? 0.82 : cloudy ? 0.58 : 0.3;
 
   return (
     <>
       <directionalLight
-        position={sunPosition}
-        intensity={night ? 0.12 : lightLevel * (heavyCloud ? 0.45 : 1.25)}
-        color={night ? '#9db8df' : sun.elevation < 0.18 ? '#ffd09a' : '#fff1d2'}
+        position={night ? moonPosition : sunPosition}
+        intensity={keyIntensity}
+        color={keyColor}
         castShadow={!night}
         shadow-mapSize={[shadowMapSize, shadowMapSize]}
         shadow-camera-left={-sh}
@@ -144,16 +156,22 @@ export default function Environment({ geometry, farmLocation, shadowMapSize }) {
         shadow-camera-far={size * 4}
         shadow-bias={-0.0003}
       />
-      <ambientLight intensity={night ? 0.22 : (heavyCloud ? 0.48 : 0.65)} color={night ? '#9aafd0' : '#fff8ee'} />
-      <hemisphereLight args={[night ? '#17243d' : '#fef3c7', '#785434', night ? 0.28 : 0.55]} />
+      {/* Broad fill light keeps trees, paths and buildings legible at night,
+          including under cloud cover, without flattening the daytime shadows. */}
+      <ambientLight intensity={ambientIntensity} color={ambientColor} />
+      <hemisphereLight args={[
+        night ? '#344b70' : twilight ? (dawn ? '#f5c7a1' : '#e8a98c') : '#fef3c7',
+        night ? '#786b61' : '#785434',
+        night ? 0.58 : twilight ? 0.62 : 0.55,
+      ]} />
       <Sky
         distance={450000}
         sunPosition={sunPosition}
         inclination={0.4}
         azimuth={0.25}
         turbidity={heavyCloud ? 12 : cloudy ? 8 : 5}
-        rayleigh={night ? 0.15 : 1.2}
-        mieCoefficient={heavyCloud ? 0.012 : 0.005}
+        rayleigh={night ? 0.15 : twilight ? 0.8 : 1.2}
+        mieCoefficient={heavyCloud ? 0.012 : twilight ? 0.007 : 0.005}
         mieDirectionalG={0.8}
       />
 
