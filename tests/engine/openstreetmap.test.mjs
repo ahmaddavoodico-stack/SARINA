@@ -39,6 +39,21 @@ test('converts mapped roads, waterways and building footprints into local farm f
   assert.ok(result.structures[0].footprint.width > 2);
 });
 
+test('includes nearby roads outside the parcel with farm-scale width', () => {
+  const boundary = [[48.0000, 30.0000], [48.0010, 30.0000], [48.0010, 30.0010], [48.0000, 30.0010], [48.0000, 30.0000]];
+  const elements = [
+    { type: 'way', id: 301, tags: { highway: 'primary', width: '14' }, geometry: [
+      { lon: 48.0002, lat: 30.0012 }, { lon: 48.0008, lat: 30.0012 },
+    ] },
+    { type: 'way', id: 302, tags: { highway: 'track' }, geometry: [
+      { lon: 48.0002, lat: 30.0030 }, { lon: 48.0008, lat: 30.0030 },
+    ] },
+  ];
+  const result = convertOpenStreetMapElements(elements, boundary);
+  assert.equal(result.roads.length, 1, 'nearby road is included while distant road is excluded');
+  assert.ok(result.roads[0].path.every((point) => point[1] < -55), 'road remains outside the northern parcel edge');
+  assert.equal(result.roads[0].width, 6.5, 'oversized mapped width is capped for the farm scene');
+});
 test('does not turn unmapped outside buildings into farm assets', () => {
   const boundary = [[48, 30], [48.001, 30], [48.001, 30.001], [48, 30.001], [48, 30]];
   const elements = [{ type: 'way', id: 200, tags: { building: 'yes' }, geometry: [
