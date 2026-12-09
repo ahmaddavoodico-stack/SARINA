@@ -138,6 +138,7 @@ export default function FarmEnvironmentalAssessment({ farmId, farmName, autoRun 
       const missingDomains = [
         ...(soilCount === 0 ? ["آزمایش اختصاصی خاک"] : []),
         ...(waterCount === 0 ? ["آزمایش کیفیت آب"] : []),
+        "داده معتبر کیفیت آب منطقه‌ای (منبع رسمی هنوز متصل نیست)",
         ...(soilGridStatus !== "available" ? ["برآورد منطقه‌ای خاک"] : []),
         ...(climatePayload.status !== "available" ? ["اقلیم بلندمدت و میانگین‌های چندساله"] : []),
         ...(spatialPayload.analysis_area?.not_farm_boundary ? ["مرز مکانی دقیق قطعه برای تحلیل ماهواره‌ای"] : []),
@@ -193,6 +194,12 @@ export default function FarmEnvironmentalAssessment({ farmId, farmName, autoRun 
           status: soilCount + waterCount > 0 ? "available" : "no_records",
           soil_test_count: soilCount,
           water_test_count: waterCount,
+        },
+        {
+          source: "SARINA regional data registry",
+          source_type: "regional_water_quality_dataset",
+          status: "no_approved_dataset",
+          limitation: "در حال حاضر منبع معتبر و قابل استناد برای کیفیت آب منطقه‌ای به این پرونده متصل نیست؛ گزارش کشاورز و آزمایش اختصاصی آب جداگانه نگهداری می‌شوند و با داده منطقه‌ای جایگزین نمی‌شوند.",
         },
       ];
 
