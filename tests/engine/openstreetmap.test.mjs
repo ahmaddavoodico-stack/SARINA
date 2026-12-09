@@ -54,6 +54,21 @@ test('includes nearby roads outside the parcel with farm-scale width', () => {
   assert.ok(result.roads[0].path.every((point) => point[1] < -55), 'road remains outside the northern parcel edge');
   assert.equal(result.roads[0].width, 6.5, 'oversized mapped width is capped for the farm scene');
 });
+test('includes nearby canals and rivers outside the parcel but excludes distant waterways', () => {
+  const boundary = [[48.0000, 30.0000], [48.0010, 30.0000], [48.0010, 30.0010], [48.0000, 30.0010], [48.0000, 30.0000]];
+  const elements = [
+    { type: 'way', id: 401, tags: { waterway: 'canal', name: 'Nearby canal' }, geometry: [
+      { lon: 48.0002, lat: 30.0012 }, { lon: 48.0008, lat: 30.0012 },
+    ] },
+    { type: 'way', id: 402, tags: { waterway: 'river', name: 'Distant river' }, geometry: [
+      { lon: 48.0002, lat: 30.0030 }, { lon: 48.0008, lat: 30.0030 },
+    ] },
+  ];
+  const result = convertOpenStreetMapElements(elements, boundary);
+  assert.equal(result.waterways.length, 1, 'nearby canal is included while distant river is excluded');
+  assert.equal(result.waterways[0].name, 'Nearby canal');
+  assert.ok(result.waterways[0].path.every((point) => point[1] < -55), 'canal remains outside the northern parcel edge');
+});
 test('does not turn unmapped outside buildings into farm assets', () => {
   const boundary = [[48, 30], [48.001, 30], [48.001, 30.001], [48, 30.001], [48, 30]];
   const elements = [{ type: 'way', id: 200, tags: { building: 'yes' }, geometry: [
