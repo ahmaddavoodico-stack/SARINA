@@ -12,9 +12,9 @@ export const MARGINS = {
 import { distanceTo } from '../geo/polyline.js';
 
 export function buildExclusion(farm) {
-  const roads = farm.roads.map((r) => ({ path: r.path, halfWidth: r.width / 2 + MARGINS.plantToRoad }));
-  const canals = farm.waterways.map((w) => ({ path: w.path, halfWidth: w.width / 2 + MARGINS.plantToCanal }));
-  const structs = farm.structures.map((s) => {
+  const roads = farm.roads.filter((r) => !r.isContextual).map((r) => ({ path: r.path, halfWidth: r.width / 2 + MARGINS.plantToRoad }));
+  const canals = farm.waterways.filter((w) => !w.isContextual).map((w) => ({ path: w.path, halfWidth: w.width / 2 + MARGINS.plantToCanal }));
+  const structs = farm.structures.filter((s) => !s.isContextual).map((s) => {
     const [cx, cz] = s.position;
     const yaw = (s.rotationDeg * Math.PI) / 180;
     if (s.shape === 'cylinder') {
