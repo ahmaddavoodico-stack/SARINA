@@ -142,7 +142,7 @@ test('reports XML Overpass error details instead of a JSON parser token error', 
     const boundary = [[48.0000, 30.0000], [48.0010, 30.0000], [48.0010, 30.0010], [48.0000, 30.0010], [48.0000, 30.0000]];
     await assert.rejects(
       fetchFarmOpenStreetMapFeatures({ farmId: 'xml-gis-test', boundary }),
-      /XML\\/HTML.*HTTP 200.*application\\/xml.*query timed out/,
+      /XML\/HTML.*HTTP 200.*application\/xml.*query timed out/,
     );
   } finally {
     globalThis.fetch = previousFetch;
@@ -164,7 +164,7 @@ test('summarizes HTML gateway responses without exposing the full page', async (
     const boundary = [[48.0000, 30.0000], [48.0010, 30.0000], [48.0010, 30.0010], [48.0000, 30.0010], [48.0000, 30.0000]];
     await assert.rejects(
       fetchFarmOpenStreetMapFeatures({ farmId: 'html-gis-test', boundary }),
-      /HTTP 503.*text\\/html.*Service temporarily unavailable/,
+      /HTTP 503.*text\/html.*Service temporarily unavailable/,
     );
   } finally {
     globalThis.fetch = previousFetch;
