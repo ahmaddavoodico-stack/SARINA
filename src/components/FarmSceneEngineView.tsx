@@ -154,13 +154,16 @@ function buildDocument(farm: Farm, fields: Field[], crops: Crop[], trees: any[],
     const position = toLocal(point);
     const kind = String(asset.asset_type || "").toLowerCase();
     const meta = asset.metadata || {};
+    const modelKind = String(meta.kind || "");
     if (kind === "sensor") continue;
-    if (["building", "warehouse", "house", "greenhouse"].includes(kind)) {
-      structures.push({ id: "asset-" + safeId(asset.id, "building"), name: asset.asset_name || "ساختمان مزرعه", type: "field_shed", shape: "box", position, rotationDeg: 0, footprint: { width: Number(meta.width_m) || 5, depth: Number(meta.depth_m) || 4, height: Number(meta.height_m) || 3 }, details: { provenance: "confirmed asset; dimensions may be approximate" } });
-    } else if (kind === "irrigation_pump" || kind === "pump") {
-      structures.push({ id: "asset-" + safeId(asset.id, "pump"), name: asset.asset_name || "پمپ آبیاری", type: "pump_house", shape: "box", position, rotationDeg: 0, footprint: { width: 2.5, depth: 2.5, height: 2.2 } });
-    } else if (kind === "water_tank" || meta.kind === "water_tank") {
-      structures.push({ id: "asset-" + safeId(asset.id, "tank"), name: asset.asset_name || "مخزن آب", type: "water_tank", shape: "cylinder", position, rotationDeg: 0, footprint: { diameter: Number(meta.diameter_m) || 2.5, height: Number(meta.height_m) || 3 } });
+    if (kind === "water_tank" || modelKind === "water_tank") {
+      structures.push({ id: "asset-" + safeId(asset.id, "tank"), name: asset.asset_name || "مخزن آب", type: "water_tank", shape: "cylinder", position, rotationDeg: Number(meta.rotation_deg) || 0, footprint: { diameter: Number(meta.diameter_m) || Number(meta.width_m) || 2.5, height: Number(meta.height_m) || 3 } });
+    } else if (kind === "irrigation_pump" || kind === "pump" || modelKind === "pump_house") {
+      structures.push({ id: "asset-" + safeId(asset.id, "pump"), name: asset.asset_name || "ایستگاه پمپاژ", type: "pump_house", shape: "box", position, rotationDeg: Number(meta.rotation_deg) || 0, footprint: { width: Number(meta.width_m) || 2.5, depth: Number(meta.depth_m) || 2.5, height: Number(meta.height_m) || 2.2 } });
+    } else if (["house", "warehouse", "livestock_shed", "greenhouse", "water_reservoir", "fish_pond"].includes(modelKind) || ["building", "warehouse", "house", "greenhouse"].includes(kind)) {
+      const resolvedKind = modelKind || (kind === "greenhouse" ? "greenhouse" : kind === "warehouse" ? "warehouse" : "house");
+      const width = Number(meta.width_m) || 5, depth = Number(meta.depth_m) || 4, height = Number(meta.height_m) || 3;
+      structures.push({ id: "asset-" + safeId(asset.id, "farm-asset"), name: asset.asset_name || "امکان مزرعه", type: resolvedKind, shape: resolvedKind === "water_reservoir" || resolvedKind === "fish_pond" ? "pond" : "box", position, rotationDeg: Number(meta.rotation_deg) || 0, footprint: { width, depth, height, diameter: Number(meta.diameter_m) || width }, details: { measurementStatus: meta.measurement_status || "farmer_estimate", areaSqM: Number(meta.area_m2) || width * depth, volumeM3: meta.volume_m3 ?? null } });
     }
   }
 
