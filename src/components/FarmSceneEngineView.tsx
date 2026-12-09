@@ -213,7 +213,7 @@ export default function FarmSceneEngineView({ farm, fields, crops, height = "cla
           .sort((a, b) => (Number(b.field.area) || 0) - (Number(a.field.area) || 0))[0];
         const osmRequest = primaryField
           ? fetchFarmOpenStreetMapFeatures({ farmId: farm.id, boundary: primaryField.ring })
-            .catch((error) => ({ roads: [], waterways: [], structures: [], counts: { roads: 0, waterways: 0, structures: 0 }, error }))
+            .catch((error: unknown) => ({ roads: [], waterways: [], structures: [], counts: { roads: 0, waterways: 0, structures: 0 }, error }))
           : Promise.resolve({ roads: [], waterways: [], structures: [], counts: { roads: 0, waterways: 0, structures: 0 }, error: new Error("Farm boundary unavailable") });
         const [treeResult, assetResult, featureResult, osmFeatures] = await Promise.all([
           db.from("farm_trees").select("id,crop_cycle_id,tree_code,location,age_years,lifecycle_status,metadata,is_location_confirmed").eq("farm_id", farm.id).eq("is_location_confirmed", true).eq("lifecycle_status", "alive").limit(5000),
