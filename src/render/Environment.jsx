@@ -132,11 +132,13 @@ export default function Environment({ geometry, farmLocation, shadowMapSize }) {
   const sunPosition = [cx + sunVector.x * size * 2.2, y0 + sunVector.y * size * 2.2, cz + sunVector.z * size * 2.2];
   const moonPosition = [cx - sunVector.x * size * 1.75, y0 - sunVector.y * size * 1.75, cz - sunVector.z * size * 1.75];
   const lightLevel = THREE.MathUtils.clamp((sun.elevation + 0.12) * 2.6, 0.12, 1.35);
-  const moonlight = heavyCloud ? 0.3 : cloudy ? 0.36 : 0.46;
+  // Intentional visual lift: the farm scene is a readable model, not a
+  // photometric night simulation. Keep a strong cool key even beneath clouds.
+  const moonlight = heavyCloud ? 0.62 : cloudy ? 0.76 : 0.92;
   const twilightLight = THREE.MathUtils.clamp((sun.elevation + THREE.MathUtils.degToRad(6)) * 3.2, 0.2, 0.78);
   const keyIntensity = night ? moonlight : twilight ? twilightLight : lightLevel * (heavyCloud ? 0.45 : 1.25);
   const keyColor = night ? '#b9cbed' : twilight ? (dawn ? '#ffd0a0' : '#f0a77e') : '#fff1d2';
-  const ambientIntensity = night ? (heavyCloud ? 0.64 : 0.58) : twilight ? 0.62 : (heavyCloud ? 0.48 : 0.65);
+  const ambientIntensity = night ? (heavyCloud ? 1.12 : cloudy ? 1.04 : 0.96) : twilight ? 0.62 : (heavyCloud ? 0.48 : 0.65);
   const ambientColor = night ? '#a9bfdf' : twilight ? (dawn ? '#ffe0c2' : '#f1c0a3') : '#fff8ee';
   const cloudOpacity = heavyCloud ? 0.82 : cloudy ? 0.58 : 0.3;
 
@@ -162,7 +164,7 @@ export default function Environment({ geometry, farmLocation, shadowMapSize }) {
       <hemisphereLight args={[
         night ? '#344b70' : twilight ? (dawn ? '#f5c7a1' : '#e8a98c') : '#fef3c7',
         night ? '#786b61' : '#785434',
-        night ? 0.58 : twilight ? 0.62 : 0.55,
+        night ? 0.88 : twilight ? 0.62 : 0.55,
       ]} />
       <Sky
         distance={450000}
