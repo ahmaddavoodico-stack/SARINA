@@ -256,6 +256,42 @@ export function convertOpenStreetMapElements(elements, boundary) {
   return { roads, waterways, structures, counts: { roads: roads.length, waterways: waterways.length, structures: structures.length } };
 }
 
+function decodeEntities(value) {
+  return String(value || "")
+    .replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'");
+}
+
+function summarizeResponseBody(body, contentType) {
+  const raw = String(body || "").trim();
+  if (!raw) return "پاسخ سرویس خالی بود.";
+  const xmlRemark = raw.match(/<(?:remark|error)(?:\\s[^>]*)?>([\\s\\S]*?)<\\/(?:remark|error)>/i);
+  if (xmlRemark) return "پیام سرویس: " + decodeEntities(xmlRemark[1].replace(/<[^>]*>/g, " ")).replace(/\\s+/g, " ").trim().slice(0, 220);
+  if (/^</.test(raw) || /xml|html/i.test(contentType || "")) {
+    const title = raw.match(/<title[^>]*>([\\s\\S]*?)<\\/title>/i);
+    const text = (title?.[1] || raw.replace(/<script[\\s\\S]*?<\\/script>/gi, " ").replace(/<style[\\s\\S]*?<\\/style>/gi, " ").replace(/<[^>]*>/g, " "))
+      .replace(/\\s+/g, " ").trim();
+    return (title ? "صفحه غیرمنتظره: " : "پاسخ غیر JSON از سرویس: ") + decodeEntities(text).slice(0, 180);
+  }
+  return raw.replace(/\\s+/g, " ").slice(0, 180);
+}
+
+function parseOverpassResponse(body, contentType, status) {
+  const raw = String(body || "").trim();
+  if (!raw) throw new Error("پاسخ خالی دریافت شد (HTTP " + status + ", " + (contentType || "نوع محتوا نامشخص") + ").");
+  let payload;
+  try {
+    payload = JSON.parse(raw);
+  } catch {
+    const kind = /^</.test(raw) || /xml|html/i.test(contentType || "") ? "XML/HTML" : "متن غیر JSON";
+    throw new Error("پاسخ " + kind + " به‌جای JSON دریافت شد (HTTP " + status + ", " + (contentType || "نوع محتوا نامشخص") + "). " + summarizeResponseBody(raw, contentType));
+  }
+  if (!payload || !Array.isArray(payload.elements) || payload.remark) {
+    throw new Error(payload?.remark ? "خطای Overpass: " + String(payload.remark).slice(0, 220) : "ساختار JSON سرویس معتبر نیست؛ فیلد elements وجود ندارد.");
+  }
+  return payload;
+}
+
 /**
  * Fetch contextual OSM features around a farm. Only positive results are cached.
  * Empty responses are retried against alternate Overpass instances and never
@@ -282,11 +318,12 @@ export async function fetchFarmOpenStreetMapFeatures({ farmId, boundary }) {
         body: 'data=' + encodeURIComponent(query),
         signal: controller.signal,
       });
-      if (!response.ok) throw new Error('HTTP ' + response.status);
-      const payload = await response.json();
-      if (!payload || !Array.isArray(payload.elements) || payload.remark) {
-        throw new Error(payload?.remark || 'Invalid or incomplete Overpass response.');
+      const contentType = response.headers?.get?.('content-type') || 'نوع محتوا اعلام نشده';
+      const responseBody = await response.text();
+      if (!response.ok) {
+        throw new Error('خطای HTTP ' + response.status + ' (' + contentType + '). ' + summarizeResponseBody(responseBody, contentType));
       }
+      const payload = parseOverpassResponse(responseBody, contentType, response.status);
       const data = convertOpenStreetMapElements(payload.elements, ring);
       const total = data.counts.roads + data.counts.waterways + data.counts.structures;
       const result = {
