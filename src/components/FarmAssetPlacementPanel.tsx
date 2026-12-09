@@ -5,7 +5,7 @@ import { createProjection } from "../engine/geo/projection.js";
 // @ts-ignore - shared scene interaction state.
 import useFarmStore from "../state/farmStore.js";
 
-type Field = { id: string; field_name: string; boundary: any };
+type Field = { id: string; field_name: string; boundary: any; area?: number | null };
 type Kind = "house" | "warehouse" | "livestock_shed" | "greenhouse" | "water_tank" | "water_reservoir" | "fish_pond" | "pump_house";
 const catalog: Record<Kind, { label: string; asset_type: string; width: number; depth: number; height: number }> = {
   house: { label: "خانه و ساختمان", asset_type: "other", width: 10, depth: 8, height: 3.5 },
@@ -43,7 +43,8 @@ export default function FarmAssetPlacementPanel({ farmId, fields, onSaved }: { f
     .sort((a, b) => (Number(b.field.area) || 0) - (Number(a.field.area) || 0))[0], [fields]);
   const projection = useMemo(() => {
     if (!primary) return null;
-    const ring = primary.ring.slice(0, -1);
+    const sourceRing = primary.ring;
+    const ring = sourceRing.length > 1 && sourceRing[0][0] === sourceRing[sourceRing.length - 1][0] && sourceRing[0][1] === sourceRing[sourceRing.length - 1][1] ? sourceRing.slice(0, -1) : sourceRing;
     const center = {
       longitude: ring.reduce((sum, p) => sum + p[0], 0) / ring.length,
       latitude: ring.reduce((sum, p) => sum + p[1], 0) / ring.length,
