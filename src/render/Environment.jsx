@@ -157,13 +157,13 @@ export default function Environment({ geometry, farmLocation, shadowMapSize }) {
         mieDirectionalG={0.8}
       />
 
-      {!night && !heavyCloud && (
+      {!night && !cloudy && (
         <mesh position={sunPosition}>
           <sphereGeometry args={[size * 0.075, 24, 24]} />
           <meshBasicMaterial color={sun.elevation < 0.18 ? '#ffd08a' : '#fff2bf'} />
         </mesh>
       )}
-      {night && (
+      {night && !cloudy && (
         <>
           <mesh position={moonPosition}>
             <sphereGeometry args={[size * 0.052, 24, 24]} />
