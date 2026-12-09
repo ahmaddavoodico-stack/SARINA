@@ -1,0 +1,51 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { clipLineToPolygon, convertOpenStreetMapElements } from '../../src/engine/geo/openStreetMap.js';
+
+const square = [[0, 0], [10, 0], [10, 10], [0, 10], [0, 0]];
+
+test('clips a road crossing the farm boundary to the exact parcel edges', () => {
+  const clipped = clipLineToPolygon([[-5, 5], [15, 5]], square);
+  assert.equal(clipped.length, 1);
+  assert.deepEqual(clipped[0][0], [0, 5]);
+  assert.deepEqual(clipped[0][1], [10, 5]);
+});
+
+test('keeps separate inside segments when a road leaves and re-enters the parcel', () => {
+  const clipped = clipLineToPolygon([[-5, 2], [5, 2], [15, 2], [5, 8], [-5, 8]], square);
+  assert.equal(clipped.length, 2);
+  assert.ok(clipped.every((line) => line.length >= 2));
+});
+
+test('converts mapped roads, waterways and building footprints into local farm features', () => {
+  const boundary = [[48.0000, 30.0000], [48.0010, 30.0000], [48.0010, 30.0010], [48.0000, 30.0010], [48.0000, 30.0000]];
+  const elements = [
+    { type: 'way', id: 101, tags: { highway: 'track', name: 'Farm track' }, geometry: [{ lon: 47.9998, lat: 30.0005 }, { lon: 48.0012, lat: 30.0005 }] },
+    { type: 'way', id: 102, tags: { waterway: 'ditch' }, geometry: [{ lon: 48.0002, lat: 29.9998 }, { lon: 48.0002, lat: 30.0012 }] },
+    { type: 'way', id: 103, tags: { building: 'yes', name: 'Store' }, geometry: [
+      { lon: 48.0004, lat: 30.0004 }, { lon: 48.0006, lat: 30.0004 },
+      { lon: 48.0006, lat: 30.0006 }, { lon: 48.0004, lat: 30.0006 },
+      { lon: 48.0004, lat: 30.0004 },
+    ] },
+    { type: 'way', id: 104, tags: { highway: 'track' }, geometry: [{ lon: 48.002, lat: 30.002 }, { lon: 48.003, lat: 30.003 }] },
+  ];
+  const result = convertOpenStreetMapElements(elements, boundary);
+  assert.equal(result.roads.length, 1);
+  assert.equal(result.waterways.length, 1);
+  assert.equal(result.structures.length, 1);
+  assert.deepEqual(result.counts, { roads: 1, waterways: 1, structures: 1 });
+  assert.equal(result.roads[0].details.source, 'OpenStreetMap');
+  assert.equal(result.structures[0].name, 'Store');
+  assert.ok(result.structures[0].footprint.width > 2);
+});
+
+test('does not turn unmapped outside buildings into farm assets', () => {
+  const boundary = [[48, 30], [48.001, 30], [48.001, 30.001], [48, 30.001], [48, 30]];
+  const elements = [{ type: 'way', id: 200, tags: { building: 'yes' }, geometry: [
+    { lon: 48.002, lat: 30.002 }, { lon: 48.0022, lat: 30.002 },
+    { lon: 48.0022, lat: 30.0022 }, { lon: 48.002, lat: 30.0022 },
+    { lon: 48.002, lat: 30.002 },
+  ] }];
+  const result = convertOpenStreetMapElements(elements, boundary);
+  assert.equal(result.structures.length, 0);
+});
