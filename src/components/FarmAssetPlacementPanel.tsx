@@ -1,4 +1,4 @@
-import { useMemo, useState, type CSSProperties } from "react";
+import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import { supabase } from "../lib/supabase";
 // @ts-ignore - plain JavaScript projection module.
 import { createProjection } from "../engine/geo/projection.js";
@@ -7,6 +7,7 @@ import useFarmStore from "../state/farmStore.js";
 
 type Field = { id: string; field_name: string; boundary: any; area?: number | null };
 type Kind = "house" | "warehouse" | "livestock_shed" | "greenhouse" | "water_tank" | "water_reservoir" | "fish_pond" | "pump_house";
+type AssetIntent = { name?: string; asset_type?: string; use?: string; status?: string; location_hint?: string };
 const catalog: Record<Kind, { label: string; asset_type: string; width: number; depth: number; height: number }> = {
   house: { label: "خانه و ساختمان", asset_type: "other", width: 10, depth: 8, height: 3.5 },
   warehouse: { label: "انبار کشاورزی", asset_type: "other", width: 16, depth: 12, height: 5 },
@@ -24,19 +25,28 @@ function ringOf(value: any): [number, number][] {
   const ring = g?.type === "Polygon" ? g.coordinates?.[0] : g?.type === "MultiPolygon" ? g.coordinates?.[0]?.[0] : null;
   return Array.isArray(ring) ? ring.map((p: any) => [Number(p[0]), Number(p[1])] as [number, number]).filter((p: number[]) => p.every(Number.isFinite)) : [];
 }
+function resolveKind(asset: AssetIntent): Kind {
+  const raw = String(asset.asset_type || "").toLowerCase();
+  const label = [asset.name, asset.use, raw].filter(Boolean).join(" ").toLowerCase();
+  if (/greenhouse|گلخانه/.test(label)) return "greenhouse";
+  if (/warehouse|انبار|سوله/.test(label)) return "warehouse";
+  if (/livestock|livestock_shed|دامداری|آغل|طویله/.test(label)) return "livestock_shed";
+  if (/water_tank|مخزن|تانکر/.test(label)) return "water_tank";
+  if (/fish_pond|fish.?pond|پرورش ماهی|استخر ماهی/.test(label)) return "fish_pond";
+  if (/water_reservoir|reservoir|استخر ذخیره|حوضچه ذخیره/.test(label)) return "water_reservoir";
+  if (/pump|پمپ|ایستگاه پمپاژ/.test(label)) return "pump_house";
+  return "house";
+}
 
 export default function FarmAssetPlacementPanel({ farmId, fields, onSaved }: { farmId: string; fields: Field[]; onSaved?: () => void }) {
-  const [open, setOpen] = useState(false);
-  const [kind, setKind] = useState<Kind>("house");
-  const [name, setName] = useState("");
+  const [intent, setIntent] = useState<{ kind: Kind; name: string; locationHint: string } | null>(null);
   const [scale, setScale] = useState(1);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
-  const [editingId, setEditingId] = useState<string | null>(null);
-  const placementMode = useFarmStore((s: any) => s.placementMode);
   const placementPoint = useFarmStore((s: any) => s.placementPoint);
   const beginPlacement = useFarmStore((s: any) => s.beginPlacement);
+  const updatePlacementDraft = useFarmStore((s: any) => s.updatePlacementDraft);
   const cancelPlacement = useFarmStore((s: any) => s.cancelPlacement);
   const primary = useMemo(() => fields.map((field) => ({ field, ring: ringOf(field.boundary) }))
     .filter((item) => item.ring.length >= 4)
@@ -52,30 +62,46 @@ export default function FarmAssetPlacementPanel({ farmId, fields, onSaved }: { f
     return createProjection(center);
   }, [primary]);
 
-  function startPlacement() {
-    if (!primary) { setError("مرز معتبر قطعه پیدا نشد."); return; }
-    if (!name.trim()) { setError("نام این امکان را وارد کن."); return; }
-    setError(""); setNotice("حالا روی خود نقشه سه‌بعدی، محل تقریبی بنا را لمس کن.");
-    beginPlacement({ kind, scale });
+  useEffect(() => {
+    const receiveIntent = (event: Event) => {
+      const detail = (event as CustomEvent<{ farmId?: string; asset?: AssetIntent }>).detail;
+      if (!detail?.asset || (detail.farmId && detail.farmId !== farmId)) return;
+      const asset = detail.asset;
+      const kind = resolveKind(asset);
+      const name = String(asset.name || catalog[kind].label).trim().slice(0, 160);
+      setIntent({ kind, name, locationHint: String(asset.location_hint || "").slice(0, 240) });
+      setScale(1);
+      setError("");
+      setNotice("سارینا این امکان را از گفت‌وگو تشخیص داد. محل آن را روی نقشه مشخص کن؛ اندازه ماکت فقط نمایشی است.");
+      beginPlacement({ kind, scale: 1, name });
+    };
+    window.addEventListener("sarina:place-farm-asset", receiveIntent);
+    return () => window.removeEventListener("sarina:place-farm-asset", receiveIntent);
+  }, [farmId, beginPlacement]);
+
+  function changeScale(value: number) {
+    setScale(value);
+    updatePlacementDraft({ scale: value });
   }
 
   async function save() {
-    if (!primary || !projection || !placementPoint) { setError("ابتدا محل بنا را روی نقشه سه‌بعدی انتخاب کن."); return; }
+    if (!intent || !primary || !projection || !placementPoint) { setError("برای ادامه، محل بنا را روی نقشه انتخاب کن."); return; }
     const p = projection.toWgs84(placementPoint[0], placementPoint[1]);
-    const def = catalog[kind];
+    const def = catalog[intent.kind];
     const visualScale = Math.max(0.5, Math.min(2.5, scale));
     const payload = {
       farm_id: farmId,
       field_id: primary.field.id,
       asset_type: def.asset_type,
-      asset_name: name.trim(),
+      asset_name: intent.name,
       location: { type: "Point", coordinates: [p.longitude, p.latitude] },
       location_source: "farmer_pin",
       is_location_confirmed: true,
       location_confirmed_at: new Date().toISOString(),
       status: "active",
+      notes: intent.locationHint || null,
       metadata: {
-        kind,
+        kind: intent.kind,
         width_m: def.width * visualScale,
         depth_m: def.depth * visualScale,
         height_m: def.height * visualScale,
@@ -85,72 +111,46 @@ export default function FarmAssetPlacementPanel({ farmId, fields, onSaved }: { f
         measurement_status: "display_scale_only",
         placement_status: "farmer_confirmed",
         placement_source: "farmer_selected_on_3d_scene",
+        reported_via: "sarina_conversation",
       },
     };
     setBusy(true); setError("");
     try {
-      if (editingId) {
-        const { error: updateError } = await db.from("farm_assets").update(payload).eq("id", editingId).eq("farm_id", farmId);
-        if (updateError) throw updateError;
-      } else {
-        const { error: insertError } = await db.from("farm_assets").insert(payload);
-        if (insertError) throw insertError;
-      }
-      setNotice("بنا روی نقشه ثبت شد و جای آن تثبیت شد.");
-      setEditingId(null); setName(""); setScale(1); cancelPlacement();
+      const { error: insertError } = await db.from("farm_assets").insert(payload);
+      if (insertError) throw insertError;
+      setNotice("موقعیت این بنا با تأیید تو در پرونده مزرعه ثبت شد. 🌱");
+      setIntent(null); setScale(1); cancelPlacement();
       onSaved?.();
     } catch (e: any) {
       setError(e?.message || "ذخیره بنا انجام نشد.");
     } finally { setBusy(false); }
   }
 
+  if (!intent) return null;
   return (
-    <>
-      <button type="button" onClick={() => setOpen((value) => !value)} style={toggleStyle}>
-        {open ? "بستن" : "افزودن امکانات"}
+    <div dir="rtl" style={panelStyle}>
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+        <b style={{ fontSize: 12 }}>{intent.name}</b>
+        <button type="button" onClick={() => { cancelPlacement(); setIntent(null); setError(""); }} style={smallButton}>انصراف</button>
+      </div>
+      <div style={noticeStyle}>{placementPoint ? "ماکت را روی نقشه می‌بینی. اگر محل درست است، تأیید کن." : "برای جانمایی، روی محل موردنظر درون مرز مزرعه لمس کن."}</div>
+      {intent.locationHint && <div style={{ fontSize: 10, color: "#607a63", marginTop: 6 }}>توضیح مکانی اعلام‌شده: {intent.locationHint} — این توضیح به‌تنهایی مختصات دقیق نیست.</div>}
+      <label style={labelStyle}>اندازه نمایشی ماکت
+        <input type="range" min="0.5" max="2.5" step="0.1" value={scale} onChange={(event) => changeScale(Number(event.target.value))} style={{ width: "100%" }} />
+        <span style={{ fontSize: 10, color: "#607a63" }}>{scale.toFixed(1)}× — فقط اندازه نمایشی، نه ابعاد واقعی</span>
+      </label>
+      {notice && <div role="status" style={noticeStyle}>{notice}</div>}
+      {error && <div role="alert" style={errorStyle}>{error}</div>}
+      <button type="button" disabled={busy || !placementPoint} onClick={save} style={{ ...primaryButton, opacity: placementPoint ? 1 : 0.5 }}>
+        {busy ? "در حال ثبت…" : "تأیید محل و ثبت بنا"}
       </button>
-      {open && (
-        <div dir="rtl" style={panelStyle}>
-          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
-            <b style={{ fontSize: 13 }}>امکانات مزرعه</b>
-            <button type="button" onClick={() => { cancelPlacement(); setOpen(false); }} style={smallButton}>×</button>
-          </div>
-          <label style={labelStyle}>چه امکاناتی در مزرعه داری؟
-            <select value={kind} onChange={(event) => { setKind(event.target.value as Kind); cancelPlacement(); }} style={inputStyle}>
-              {Object.entries(catalog).map(([key, item]) => <option key={key} value={key}>{item.label}</option>)}
-            </select>
-          </label>
-          <label style={labelStyle}>نام یا توضیح کوتاه
-            <input value={name} onChange={(event) => setName(event.target.value)} placeholder={catalog[kind].label} style={inputStyle} />
-          </label>
-          <label style={labelStyle}>اندازه نمایشی ماکت
-            <input type="range" min="0.5" max="2.5" step="0.1" value={scale} onChange={(event) => { setScale(Number(event.target.value)); cancelPlacement(); }} style={{ width: "100%" }} />
-            <span style={{ fontSize: 10, color: "#607a63" }}>{scale.toFixed(1)}× — فقط اندازه نمایشی؛ نه ابعاد واقعی بنا</span>
-          </label>
-          <button type="button" disabled={busy} onClick={startPlacement} style={primaryButton}>
-            {placementMode ? "انتخاب محل روی نقشه فعال است" : "انتخاب محل روی نقشه سه‌بعدی"}
-          </button>
-          {placementMode && <div style={noticeStyle}>برای تعیین محل، روی نقطه موردنظر درون مرز مزرعه لمس کن. ماکت نیمه‌شفاف پیش‌نمایش می‌شود.</div>}
-          {placementPoint && <div style={noticeStyle}>محل انتخاب شد. پس از بررسی پیش‌نمایش، ثبت نهایی را بزن.</div>}
-          {notice && <div role="status" style={noticeStyle}>{notice}</div>}
-          {error && <div role="alert" style={errorStyle}>{error}</div>}
-          <button type="button" disabled={busy || !placementPoint} onClick={save} style={{ ...primaryButton, opacity: placementPoint ? 1 : 0.5 }}>
-            {busy ? "در حال ذخیره…" : "تأیید و تثبیت بنا"}
-          </button>
-          <div style={{ fontSize: 9, lineHeight: 1.6, color: "#718472", marginTop: 8 }}>
-            موقعیت با انتخاب کشاورز ثبت می‌شود. مقیاس ماکت صرفاً نمایشی است و به‌عنوان مساحت، حجم یا ابعاد واقعی گزارش نخواهد شد.
-          </div>
-        </div>
-      )}
-    </>
+    </div>
   );
 }
 
-const toggleStyle: CSSProperties = { position: "absolute", right: 10, top: 52, zIndex: 4, border: "1px solid #b9cbb8", background: "#fff", color: "#294a34", borderRadius: 10, padding: "8px 11px", fontSize: 11, fontWeight: 800 };
-const panelStyle: CSSProperties = { position: "absolute", zIndex: 5, right: 10, top: 94, width: "min(320px,calc(100% - 20px))", maxHeight: "calc(100% - 112px)", overflow: "auto", background: "#fffffffa", border: "1px solid #cbd9c8", borderRadius: 15, padding: 12, boxShadow: "0 8px 30px #203b2830", color: "#294a34" };
+const panelStyle: CSSProperties = { position: "absolute", zIndex: 5, right: 10, bottom: 42, width: "min(300px,calc(100% - 20px))", background: "#fffffffa", border: "1px solid #cbd9c8", borderRadius: 13, padding: 11, boxShadow: "0 8px 30px #203b2830", color: "#294a34" };
 const labelStyle: CSSProperties = { display: "block", fontSize: 10, fontWeight: 700, color: "#49634b", margin: "8px 0 4px" };
-const inputStyle: CSSProperties = { display: "block", width: "100%", boxSizing: "border-box", marginTop: 4, border: "1px solid #cbd9c8", borderRadius: 8, padding: 8, fontSize: 11, color: "#294a34", background: "#fff" };
-const smallButton: CSSProperties = { border: "1px solid #cbd9c8", borderRadius: 7, background: "#fff", color: "#294a34", padding: "3px 8px", cursor: "pointer" };
+const smallButton: CSSProperties = { border: "1px solid #cbd9c8", borderRadius: 7, background: "#fff", color: "#294a34", padding: "3px 8px", cursor: "pointer", fontSize: 10 };
 const primaryButton: CSSProperties = { width: "100%", border: "1px solid #2f7548", borderRadius: 9, background: "#2f7548", color: "#fff", padding: 9, fontSize: 11, fontWeight: 800, marginTop: 9, cursor: "pointer" };
 const noticeStyle: CSSProperties = { fontSize: 10, color: "#31543c", background: "#eef5ec", padding: 8, borderRadius: 8, marginTop: 8, lineHeight: 1.6 };
 const errorStyle: CSSProperties = { fontSize: 10, color: "#9a3f2d", background: "#fff0eb", padding: 8, borderRadius: 8, marginTop: 8 };
