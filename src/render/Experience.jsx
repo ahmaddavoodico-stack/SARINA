@@ -8,6 +8,46 @@ import { Roads, Waterways, Structures, Sensors } from './Infrastructure.jsx';
 import Selection from './Selection.jsx';
 import { plotHeight } from './geometry.js';
 
+function PlacementSurface({ geometry }) {
+  const active = useFarmStore((s) => s.placementMode);
+  const setPoint = useFarmStore((s) => s.setPlacementPoint);
+  return (
+    <mesh
+      rotation={[-Math.PI / 2, 0, 0]}
+      position={[0, geometry.elevation?.baseMeters ?? 0.9, 0]}
+      onClick={(event) => {
+        if (!active) return;
+        event.stopPropagation();
+        const point = [event.point.x, event.point.z];
+        if (containsPoint(geometry.ring, point)) setPoint(point);
+      }}
+    >
+      <planeGeometry args={[4000, 4000]} />
+      <meshBasicMaterial transparent opacity={0} depthWrite={false} side={2} />
+    </mesh>
+  );
+}
+
+function PlacementPreview() {
+  const point = useFarmStore((s) => s.placementPoint);
+  const draft = useFarmStore((s) => s.placementDraft);
+  if (!point || !draft) return null;
+  const dimensions = {
+    house: [10, 3.5, 8], warehouse: [16, 5, 12], livestock_shed: [18, 4, 10],
+    greenhouse: [20, 4, 8], water_tank: [3, 3, 3], water_reservoir: [12, 2.5, 10],
+    fish_pond: [12, 2, 8], pump_house: [3, 2.5, 3],
+  }[draft.kind] || [8, 3, 6];
+  const scale = Number(draft.scale) || 1;
+  const [width, height, depth] = dimensions.map((value) => value * scale);
+  return (
+    <group position={[point[0], 0.92, point[1]]}>
+      {draft.kind === 'water_tank'
+        ? <mesh position={[0, height / 2, 0]}><cylinderGeometry args={[width / 2, width / 2, height, 24]} /><meshStandardMaterial color="#e6a23c" transparent opacity={0.58} /></mesh>
+        : <mesh position={[0, height / 2, 0]}><boxGeometry args={[width, height, depth]} /><meshStandardMaterial color="#e6a23c" transparent opacity={0.58} /></mesh>}
+    </group>
+  );
+}
+
 export default function Experience({ shadowMapSize }) {
   const model = useFarmStore((s) => s.model);
   const farmLocation = useFarmStore((s) => s.farmLocation);
@@ -25,15 +65,11 @@ export default function Experience({ shadowMapSize }) {
     <>
       <Environment geometry={geometry} farmLocation={farmLocation} shadowMapSize={shadowMapSize} />
       <CameraRig model={model} />
-
       {on('plot') && (
-        <Terrain
-          plot={model.plot}
-          soil={on('soil') ? model.soil : []}
+        <Terrain plot={model.plot} soil={on('soil') ? model.soil : []}
           baseColour={geometry.soilStyle.colour}
           furrowSpacing={geometry.soilStyle.furrowSpacingM}
-          furrowAxis={geometry.soilStyle.furrowAxis}
-        />
+          furrowAxis={geometry.soilStyle.furrowAxis} />
       )}
       {on('plot') && on('species:date_palm') && <SoilBasins geometry={model.plants.basins} />}
       {on('roads') && <Roads roads={model.roads} />}
@@ -41,6 +77,8 @@ export default function Experience({ shadowMapSize }) {
       {on('structures') && <Structures structures={model.structures} />}
       {on('sensors') && <Sensors sensors={model.sensors} />}
       <PlantLayer batches={model.plants.batches} templates={model.templates} layers={layers} />
+      <PlacementSurface geometry={geometry} />
+      <PlacementPreview />
       <Selection entity={inspector} groundY={groundY} />
     </>
   );
