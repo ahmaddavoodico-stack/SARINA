@@ -86,6 +86,17 @@ test('slope is applied to the soil surface and does not change the footprint are
   assert.ok(Math.max(...ys) - Math.min(...ys) > 0.5, 'surface height varies across the parcel');
 });
 
+test('unverified contextual GIS features do not change generated planting positions', () => {
+  const contextual = clone(irregularEastBlock);
+  contextual.roads = [...(contextual.roads || []), {
+    id: 'OSM-CONTEXT-ROAD', name: 'Mapped but not surveyed', type: 'dirt_track',
+    width: 10, path: [[-30, 0], [32, 0]], isContextual: true,
+  }];
+  const baseline = loaded(irregularEastBlock).e.getModel().plants.records.map((p) => [p.id, p.x, p.z]);
+  const withContext = loaded(contextual).e.getModel().plants.records.map((p) => [p.id, p.x, p.z]);
+  assert.deepEqual(withContext, baseline);
+});
+
 test('build is deterministic: identical inputs give identical scene hashes and instance matrices', () => {
   const a = loaded(alWahaPlot4).e.getModel();
   const b = loaded(alWahaPlot4).e.getModel();
