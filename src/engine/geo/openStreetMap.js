@@ -180,7 +180,7 @@ export function convertOpenStreetMapElements(elements, boundary) {
   const projection = createProjection({ latitude: origin[1], longitude: origin[0] });
   const toLocal = (p) => projection.toLocal(p[0], p[1]);
   const roads = [], waterways = [], structures = [];
-  const roadBounds = roadContextRing(ring);
+  const contextBounds = roadContextRing(ring);
   const list = (Array.isArray(elements) ? elements : []).slice(0, MAX_ELEMENTS);
 
   for (const element of list) {
@@ -201,7 +201,7 @@ export function convertOpenStreetMapElements(elements, boundary) {
       const width = Math.max(1.8, Math.min(6.5, parseWidth(tags, fallback)));
       const type = /^(path|footway|cycleway)$/.test(highway) ? 'walkway'
         : tags.surface && /^(asphalt|paved|concrete|paving_stones)$/.test(tags.surface) ? 'compacted_gravel' : 'dirt_track';
-      const clipped = clipLineToPolygon(geo, roadBounds);
+      const clipped = clipLineToPolygon(geo, contextBounds);
       let part = 0;
       for (const segment of clipped) {
         const path = segment.map(toLocal);
@@ -217,7 +217,7 @@ export function convertOpenStreetMapElements(elements, boundary) {
       const waterway = String(tags.waterway);
       const fallback = waterway === 'river' ? 5 : waterway === 'canal' ? 3 : waterway === 'stream' ? 1.8 : 1.1;
       const width = parseWidth(tags, fallback);
-      const clipped = clipLineToPolygon(geo, ring);
+      const clipped = clipLineToPolygon(geo, contextBounds);
       let part = 0;
       for (const segment of clipped) {
         const path = segment.map(toLocal);
