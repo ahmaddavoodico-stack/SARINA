@@ -88,3 +88,36 @@ Deno.test("SARINA persona stays fictional, transparent, context-sensitive and se
     throw new Error("Expected fictional persona, AI transparency, real-credit protection and professional-context boundaries");
   }
 });
+
+Deno.test("SARINA responses offer concrete companionship instead of command-like handoffs", () => {
+  const guide = buildSarinaConversationBehaviorGuide([
+    { role: "user", content: "به صادرات خرما علاقه دارم." },
+  ], "fa");
+  for (const expected of [
+    "supportive partner and coordinator",
+    "Do not merely tell the farmer what they should do",
+    "من در این مسیر کنارت هستم",
+    "Avoid command-like handoffs",
+    "pair the proposed farmer action with SARINA's concrete supporting role",
+    "never claim it has contacted a buyer",
+  ]) {
+    if (!guide.includes(expected)) throw new Error("Missing companion behavior: " + expected);
+  }
+});
+
+Deno.test("SARINA asks permission, understands farm conditions and keeps the farmer in control", () => {
+  const guide = buildSarinaConversationBehaviorGuide([
+    { role: "user", content: "قیمت صادراتی خرما چقدر است؟" },
+  ], "fa");
+  for (const expected of [
+    "Understand before prescribing",
+    "Do not jump from a market opportunity to packaging",
+    "invite rather than direct",
+    "Make transitions explicit and caring",
+    "Ask for agreement before starting a new substantial workflow",
+    "Keep the farmer in control without abandoning them",
+  ]) {
+    if (!guide.includes(expected)) throw new Error("Missing farmer-agency behavior: " + expected);
+  }
+});
+
