@@ -89,8 +89,9 @@ export default function CameraRig({ model }) {
       dampingFactor={0.07}
       minDistance={2}
       maxDistance={size * 2.2}
-      maxPolarAngle={Math.PI / 2 - 0.03}
-      screenSpacePanning
+      minPolarAngle={0.12}
+      maxPolarAngle={Math.PI / 2 - 0.28}
+      screenSpacePanning={false}
       rotateSpeed={coarse ? 0.7 : 1}
       zoomSpeed={coarse ? 0.9 : 1}
     />
