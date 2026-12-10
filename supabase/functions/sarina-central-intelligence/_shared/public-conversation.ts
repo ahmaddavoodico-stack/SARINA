@@ -35,6 +35,28 @@ function json(status: number, body: Record<string, unknown>) {
   return { status, body };
 }
 
+function normalizeConversationText(value: string): string {
+  return value.normalize("NFKC").toLocaleLowerCase()
+    .replace(/[\\u064B-\\u065F\\u0670\\u0640]/g, "")
+    .replace(/[\\u200c\\u200e\\u200f]/g, " ")
+    .replace(/[^\\p{L}\\p{N}]+/gu, " ")
+    .replace(/\\s+/g, " ").trim();
+}
+
+function isAffirmativeMarketPlanningReply(previousAssistant: ChatMessage | undefined, currentUser: ChatMessage): boolean {
+  if (!previousAssistant || previousAssistant.role !== "assistant") return false;
+  const previous = normalizeConversationText(previousAssistant.content);
+  const current = normalizeConversationText(currentUser.content);
+  const affirmativeReplies = new Set([
+    "بله", "بلی", "آره", "اره", "حتما", "میخواهم", "میخوام",
+    "بله میخواهم", "بله میخوام", "بله عزیزم میخواهم", "بله عزیزم میخوام",
+    "آره میخواهم", "آره میخوام", "بله دوست دارم", "بله عزیزم", "مایلم",
+  ].map(normalizeConversationText));
+  return affirmativeReplies.has(current) &&
+    previous.includes("بازار داخلی") && previous.includes("صادرات") &&
+    (previous.includes("برنامه ریزی") || previous.includes("برنامهریزی"));
+}
+
 type ProductivityProposal = {
   measurements: Array<Record<string, unknown>>;
   observations: Array<Record<string, unknown>>;
@@ -638,6 +660,24 @@ export async function handlePublicConversation(input: {
   if (saveUserError || !savedUserMessage) return json(503, { ok: false, code: "CHAT_MESSAGE_SAVE_FAILED" });
   await serviceClient.from("ai_conversations").update({ updated_at: new Date().toISOString() }).eq("id", conversationId);
   const modelMessages = [...history, latestUserMessage].slice(-8);
+  // A positive answer to an either/or market question confirms intent to plan sales,
+  // but does not choose the market. Clarify the missing choice once instead of
+  // sending the same compound question back to the model for repetition.
+  const previousAssistantTurn = history[history.length - 1];
+  if (!workflowContext && isAffirmativeMarketPlanningReply(previousAssistantTurn, latestUserMessage)) {
+    const clarificationAnswer = "حتماً؛ پس برنامه‌ریزی فروش را شروع می‌کنیم. ترجیح می‌دهی اول بازار داخلی را بررسی کنیم، صادرات را، یا هر دو را با هم؟";
+    const { data: clarificationMessage, error: clarificationSaveError } = await serviceClient.from("ai_messages")
+      .insert({ conversation_id: conversationId, sender_type: "assistant", message_text: clarificationAnswer, content_parts: [], status: "complete" })
+      .select("id").single();
+    if (clarificationSaveError || !clarificationMessage) return json(503, { ok: false, code: "CHAT_MESSAGE_SAVE_FAILED" });
+    await serviceClient.from("ai_conversations").update({ updated_at: new Date().toISOString() }).eq("id", conversationId);
+    return json(200, {
+      ok: true, request_id: crypto.randomUUID(), conversation_id: conversationId,
+      user_message_id: savedUserMessage.id, assistant_message_id: clarificationMessage.id,
+      answer: clarificationAnswer, provider: "sarina-conversation-rule", model: "market-scope-clarifier",
+      role: roleCodes, language: detectSarinaMessageLanguage(latestUserMessage.content, preferredLanguage),
+    });
+  }
   let previousWorkflowDraft: Record<string, any> | null = null;
   let previousStoreWorkflowDraft: Record<string, any> | null = null;
   let previousWorkflowAssistantId: string | null = null;
