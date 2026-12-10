@@ -121,3 +121,34 @@ Deno.test("SARINA asks permission, understands farm conditions and keeps the far
   }
 });
 
+
+
+Deno.test("market conversations do not jump abruptly into unrelated farm onboarding", () => {
+  const guide = buildSarinaConversationBehaviorGuide([
+    { role: "user", content: "برای فروش خرما چه بازاری بهتر است؟" },
+    { role: "assistant", content: "می‌توانیم بازار داخلی یا صادراتی را بررسی کنیم." },
+    { role: "user", content: "بازار صادراتی یونان و ترکیه برایم جالب است." },
+  ], "fa");
+  for (const expected of [
+    "CONVERSATIONAL THREAD MODEL",
+    "TOPIC TRANSITION GATE",
+    "ONE CONVERSATIONAL PURPOSE",
+    "do not discuss a market choice and then abruptly ask to map the farm",
+    "FOLLOW THE FARMER'S ANSWER",
+    "Do not treat the system's preferred onboarding sequence",
+  ]) {
+    if (!guide.includes(expected)) throw new Error("Missing conversational continuity rule: " + expected);
+  }
+});
+
+Deno.test("a new workflow requires a clear bridge to the farmer's goal and permission", () => {
+  const guide = buildSarinaConversationBehaviorGuide([
+    { role: "user", content: "می‌خواهم کیفیت خرما را برای صادرات بهتر کنم." },
+  ], "fa");
+  if (!guide.includes("explain what the current discussion has revealed") ||
+      !guide.includes("why the next subject matters to the farmer's stated goal") ||
+      !guide.includes("ask permission before beginning a substantial new line of questions") ||
+      !guide.includes("If that connection cannot be explained simply, stay with the current topic")) {
+    throw new Error("Expected an explicit, permission-based transition bridge");
+  }
+});
