@@ -28,7 +28,7 @@ function mergeArray(oldValue:unknown,newValue:unknown,key:string):Obj[]{
 }
 function sanitizeConversationFlow(value:unknown):Obj{
  if(!obj(value))return {};
- const allowedSections=["farm_basics","market_research","sales_intent","harvest_economics","packaging","infrastructure","irrigation","vegetation","productivity","expert_collaboration","store","review"];
+ const allowedSections=["farm_basics","market_research","sales_intent","harvest_economics","packaging","map_design","infrastructure","irrigation","vegetation","productivity","expert_collaboration","store","review"];
  const section=txt(value.current_section,40);
  const flow:Obj={};
  if(section&&allowedSections.includes(section))flow.current_section=section;
