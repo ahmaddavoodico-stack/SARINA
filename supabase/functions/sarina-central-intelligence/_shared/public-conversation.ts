@@ -1126,7 +1126,7 @@ Use observations for qualitative farmer-reported facts that do not fit a numeric
     }
     if (marketResearchReport && !farmCommit) finalAnswer = formatMarketResearchReport(marketResearchReport, marketResearchProductName);
     if (marketResearchDispatch?.ok && marketResearchDispatch.status === "dispatched" && !marketResearchDispatch.duplicate && farmCommit) {
-      finalAnswer += "\\n\\nمأموریت پژوهش بازار محصول شما نیز به Manus ارسال شد؛ نتیجه پس از دریافت گزارش مستند در گفت‌وگو ارائه می‌شود.";
+      finalAnswer += "\n\nمأموریت پژوهش بازار محصول شما نیز به Manus ارسال شد؛ نتیجه پس از دریافت گزارش مستند در گفت‌وگو ارائه می‌شود.";
     }
     const { error: settleError } = await serviceClient.rpc("sarina_settle_public_chat_budget", {
       p_request_id: requestId,
