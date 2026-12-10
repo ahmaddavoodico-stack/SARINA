@@ -75,7 +75,7 @@ export default function Experience({ shadowMapSize }) {
       {on('plot') && on('species:date_palm') && <SoilBasins geometry={model.plants.basins} />}
       {on('roads') && <Roads roads={model.roads} />}
       {on('waterways') && <Waterways waterways={model.waterways} />}
-      <SurroundingVegetation model={model} />
+      <SurroundingVegetation model={model} showRoads={on('roads')} showWaterways={on('waterways')} />
       {on('structures') && <Structures structures={model.structures} />}
       {on('sensors') && <Sensors sensors={model.sensors} />}
       <PlantLayer batches={model.plants.batches} templates={model.templates} layers={layers} />
