@@ -16,35 +16,46 @@ const MAX_OUTPUT_TOKENS = 750;
 
 type ChatMessage = { role: "user" | "assistant"; content: string };
 type StoredMessage = { id: string; sender_type: "user" | "assistant"; message_text: string | null; created_at: string };
-function formatMarketResearchReport(draft: Record<string, any>, productName: string) {
+export function formatMarketResearchReport(draft: Record<string, any>, productName: string) {
+  const findings = Array.isArray(draft.findings)
+    ? draft.findings.filter((item: unknown): item is string => typeof item === "string")
+    : [];
+  const take = (prefix: RegExp) => findings
+    .filter((item) => prefix.test(item))
+    .map((item) => item.replace(prefix, "").trim())
+    .filter(Boolean)
+    .slice(0, 8);
+  const retail = take(/^خرده.?فروشی\s*[|:：-]\s*/i);
+  const wholesale = take(/^عمده.?فروشی\s*[|:：-]\s*/i);
+  const importingCountries = take(/^(?:کشورها(?:ی|ي) واردکننده|کشورها(?:ی|ي) خریدار|بازارها(?:ی|ي) واردکننده)\s*[|:：-]\s*/i);
+  const classified = /^(?:خرده.?فروشی|عمده.?فروشی|کشورها(?:ی|ي) واردکننده|کشورها(?:ی|ي) خریدار|بازارها(?:ی|ي) واردکننده)\s*[|:：-]/i;
+  const otherFindings = findings.filter((item) => !classified.test(item)).slice(0, 4);
   const lines: string[] = [
-    "## گزارش اولیه پژوهش بازار «" + productName + "»",
+    "## نمای کلی بازار «" + productName + "»",
     "",
-    draft.summary || "گزارش پژوهش بازار دریافت شده است.",
+    typeof draft.summary === "string" && draft.summary.trim()
+      ? draft.summary.trim()
+      : "اطلاعات بازار این محصول بررسی شده است.",
+    "",
+    "## قیمت در فروشگاه‌ها (خرده‌فروشی)",
+    ...(retail.length ? retail.map((item) => "• " + item) : ["• قیمت خرده‌فروشی قابل اتکا در منابع بررسی‌شده پیدا نشد."]),
+    "",
+    "## قیمت خرید عمده",
+    ...(wholesale.length
+      ? wholesale.map((item) => "• " + item)
+      : ["• قیمت عمده‌فروشی قابل اتکا در منابع بررسی‌شده پیدا نشد؛ قیمت‌های فروشگاهی، قیمت عمده‌فروشی نیستند."]),
+    "",
+    "## کشورهای واردکننده",
+    ...(importingCountries.length
+      ? importingCountries.map((item) => "• " + item)
+      : ["• کشور واردکننده با شواهد کافی در این گزارش مشخص نشد."]),
   ];
-  const findings = Array.isArray(draft.findings) ? draft.findings.filter((item: unknown): item is string => typeof item === "string").slice(0, 12) : [];
-  if (findings.length) lines.push("", "## یافته‌های مهم", ...findings.map((item: string) => "• " + item));
-  const recommendations = Array.isArray(draft.recommendations) ? draft.recommendations.filter((item: unknown): item is string => typeof item === "string").slice(0, 8) : [];
-  if (recommendations.length) lines.push("", "## پیشنهادهای اولیه", ...recommendations.map((item: string) => "• " + item));
-  const sources = Array.isArray(draft.sources) ? draft.sources.filter((item: any) => item && typeof item === "object").slice(0, 12) : [];
-  if (sources.length) {
-    lines.push("", "## منابع و تاریخ دسترسی");
-    for (const source of sources) {
-      const title = typeof source.title === "string" ? source.title : "منبع";
-      const publisher = typeof source.publisher === "string" ? " — " + source.publisher : "";
-      const date = typeof source.accessed_at === "string" ? " — " + source.accessed_at : "";
-      const url = typeof source.url === "string" ? " — " + source.url : "";
-      lines.push("• " + title + publisher + date + url);
-    }
-  }
+  if (otherFindings.length) lines.push("", "## نکات بازار", ...otherFindings.map((item) => "• " + item));
   lines.push(
     "",
-    "این گزارش یک بررسی اولیه بر پایه منابع ذکرشده است؛ قیمت‌ها به سطح بازار، کیفیت، واحد، فصل و تاریخ وابسته‌اند و پیشنهاد قطعی خرید یا تضمین فروش نیستند.",
-    "",
-    "## قدم بعدی",
-    "حالا که فرصت‌های بازار را دیدیم، وقت آن است زمین خودت را هم با هم بشناسیم و برای ساخت نقشه ایزومتریک مزرعه آماده شویم. قدم‌به‌قدم جلو می‌رویم.",
+    "توجه: قیمت فروشگاهی، مبلغ پرداختی مصرف‌کننده است و قیمت دریافتی کشاورز یا پیشنهاد قطعی خرید محسوب نمی‌شود.",
   );
-  return lines.join("\n").slice(0, 7800);
+  return lines.join("\n").slice(0, 5200);
 }
 
 const HISTORY_WINDOW_MS = 24 * 60 * 60 * 1000;
