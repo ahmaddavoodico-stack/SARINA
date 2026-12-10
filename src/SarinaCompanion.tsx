@@ -335,7 +335,7 @@ export default function SarinaCompanion({isAdmin=false,role="farmer",userId,unre
     conversation_id:conversationId,
     ...(workflowContext?{workflow_context:workflowContext}:{}),
     ...(workflowFarmId?{workflow_farm_id:workflowFarmId}:{}),
-    messages:nextMessages.map(message=>({role:message.role==="farmer"?"user":"assistant",content:message.internalText||message.text})).filter(message=>message.content.trim()).slice(-8),
+    messages:(()=>{const bounded:Array<{role:"user"|"assistant";content:string}>=[];let remaining=8000;for(const message of [...nextMessages].reverse()){const raw=(message.internalText||message.text||"").trim();if(!raw)continue;const content=raw.slice(0,2000);if(content.length>remaining)continue;bounded.unshift({role:message.role==="farmer"?"user":"assistant",content});remaining-=content.length;if(bounded.length>=8)break;}return bounded;})(),
     ...(imageDataUrl?{image_data_url:imageDataUrl}:{}),
     ...(deviceGps?{device_gps:deviceGps}:{}),
     device_gps_status:deviceGpsStatus
@@ -378,6 +378,7 @@ export default function SarinaCompanion({isAdmin=false,role="farmer",userId,unre
   if((!normalized&&!pendingImage)||busy||!historyLoaded)return;
   const image=pendingImage;
   const messageText=normalized||(image?"لطفاً این تصویر را بررسی کن و برای راهنمایی مزرعه‌ام کمکم کن.":"");
+  if(messageText.length>2000){setStatus("پیامت کمی طولانی است؛ لطفاً آن را در دو پیام کوتاه‌تر بفرست.");return;}
   const next=[...messagesRef.current,{id:Date.now(),role:"farmer" as const,text:messageText,imageUrl:image?.previewUrl,created_at:new Date().toISOString()}].slice(-12);
   commitMessages(next);setDraft("");setPendingImage(null);setImageInputError("");
   await requestSarinaReply(next,image?.dataUrl);
