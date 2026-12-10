@@ -1087,6 +1087,12 @@ Use observations for qualitative farmer-reported facts that do not fit a numeric
             qualityNotes: typeof crop.quality_notes === "string" ? crop.quality_notes : null,
           });
           marketResearchDispatch = dispatch;
+          if (!dispatch.duplicate) {
+            await extractAndSaveFarmRegistration({ serviceClient, ownerUserId: profile.id, conversationId, extraction: {
+              commercial_plan: { market_research_status: dispatch.ok ? "pending" : "unavailable" },
+              conversation_flow: { current_section: "market_research", current_step: dispatch.ok ? "waiting_for_manus_report" : "market_research_connection", announced_next_step: dispatch.ok ? "مأموریت پژوهش بازار به Manus ارسال شده و پس از دریافت گزارش، نتیجه در گفت‌وگو ارائه می‌شود." : "اتصال پژوهش بازار هنوز تأیید نشده است؛ پس از رفع مشکل، مأموریت ارسال می‌شود.", pending_topic: "market_research", last_resolved_topic: "sales_intent", open_questions: [] },
+            } });
+          }
           if (dispatch.ok && dispatch.status === "dispatched" && !dispatch.duplicate) {
             finalAnswer += "\n\n## مأموریت پژوهش بازار ارسال شد\nاطلاعات لازم درباره «" + crop.crop_name +
               (typeof crop.variety === "string" ? "، رقم " + crop.variety : "") +
@@ -1118,7 +1124,7 @@ Use observations for qualitative farmer-reported facts that do not fit a numeric
         }
       }
     }
-    if (marketResearchReport) finalAnswer = formatMarketResearchReport(marketResearchReport, marketResearchProductName);
+    if (marketResearchReport && !farmCommit) finalAnswer = formatMarketResearchReport(marketResearchReport, marketResearchProductName);
     const { error: settleError } = await serviceClient.rpc("sarina_settle_public_chat_budget", {
       p_request_id: requestId,
       p_input_tokens: totalInputTokens,
@@ -1187,9 +1193,15 @@ Use observations for qualitative farmer-reported facts that do not fit a numeric
       console.error("SARINA assistant message persistence failed", saveAssistantError?.code ?? "UNKNOWN");
       return json(503, { ok: false, code: "CHAT_MESSAGE_SAVE_FAILED" });
     }
-    if (marketResearchRequestId) await serviceClient.from("sarina_manus_market_research_requests")
-      .update({ status: "presented", presented_at: new Date().toISOString(), updated_at: new Date().toISOString() })
-      .eq("id", marketResearchRequestId).eq("status", "report_received");
+    if (marketResearchRequestId) {
+      await serviceClient.from("sarina_manus_market_research_requests")
+        .update({ status: "presented", presented_at: new Date().toISOString(), updated_at: new Date().toISOString() })
+        .eq("id", marketResearchRequestId).eq("status", "report_received");
+      await extractAndSaveFarmRegistration({ serviceClient, ownerUserId: profile.id, conversationId, extraction: {
+        commercial_plan: { market_research_status: "completed" },
+        conversation_flow: { current_section: "map_design", current_step: "land_shape", announced_next_step: "قدم بعدی شناخت مرز و شکل زمین برای ساخت نقشه ایزومتریک مزرعه است.", completed_steps: ["market_research"], pending_topic: "map_design", last_resolved_topic: "market_research", open_questions: [] },
+      } });
+    }
     await serviceClient.from("ai_conversations").update({ updated_at: new Date().toISOString() }).eq("id", conversationId);
     return json(200, {
       ok: true,
