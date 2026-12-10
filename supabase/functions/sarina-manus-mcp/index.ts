@@ -258,7 +258,7 @@ const sourceSchema = z.object({
     message: "Sources must use HTTPS URLs.",
   }),
   publisher: z.string().max(200).optional(),
-  accessed_at: z.string().max(40).optional(),
+  accessed_at: z.string().min(10).max(40),
 });
 
 mcp.tool(
@@ -292,8 +292,8 @@ mcp.tool(
       title: z.string().min(1).max(200),
       market_scope: z.string().min(1).max(300),
       summary: z.string().min(1).max(8000),
-      findings: z.array(z.string().min(1).max(1500)).max(30),
-      sources: z.array(sourceSchema).max(30),
+      findings: z.array(z.string().min(1).max(1500)).min(1).max(30),
+      sources: z.array(sourceSchema).min(1).max(30),
       recommendations: z.array(z.string().min(1).max(1500)).max(20),
       external_task_id: z.string().min(3).max(160),
       produce_offer_id: z.string().uuid().optional(),
@@ -383,6 +383,12 @@ mcp.tool(
       }).eq("id", externalMissionId);
       const missionLinked = !missionLinkError;
       if (missionLinkError) throw missionLinkError;
+      let requestLinked = false;
+      const { data: linkedRequest, error: requestUpdateError } = await supabase.from("sarina_manus_market_research_requests")
+        .update({ status: "report_received", report_draft_id: data.id, report_received_at: now, updated_at: now })
+        .eq("external_task_id", args.external_task_id).select("id").maybeSingle();
+      if (!requestUpdateError && linkedRequest) requestLinked = true;
+      else console.error("market research request delivery link failed", requestUpdateError.code ?? "UNKNOWN");
       // A successful report submission is itself a verified MCP interaction.
       // Telemetry is best-effort: it must never turn a successfully saved draft into
       // an error that could cause the caller to retry and create duplicate reports.
@@ -435,7 +441,7 @@ mcp.tool(
       return {
         content: [{
           type: "text",
-          text: JSON.stringify({ ok: true, saved_as: "private_draft", draft: data, mission_linked: missionLinked, runtime_signal_recorded: runtimeSignalRecorded }),
+          text: JSON.stringify({ ok: true, saved_as: "private_draft", draft: data, mission_linked: missionLinked, request_linked: requestLinked, runtime_signal_recorded: runtimeSignalRecorded }),
         }],
       };
     } catch (error) {

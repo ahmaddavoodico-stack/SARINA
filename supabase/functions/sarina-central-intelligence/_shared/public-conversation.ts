@@ -3,6 +3,7 @@ import { buildSarinaLanguageGuide, detectSarinaMessageLanguage, type SarinaDicti
 import { buildSarinaConversationPhraseGuide } from "../../_shared/sarina-conversation-phrases.ts";
 import { buildSarinaConversationBehaviorGuide } from "../../_shared/sarina-conversation-behavior.ts";
 import { confirmFarmRegistration, extractAndSaveFarmRegistration } from "./farm-registration.ts";
+import { dispatchSarinaMarketResearch } from "./manus-market-research.ts";
 import { retrieveFaqCandidates, buildFaqPromptContext } from "./faq-retrieval.ts";
 import { recordFaqQuestionSignal } from "./faq-question-signal.ts";
 
@@ -15,7 +16,74 @@ const MAX_OUTPUT_TOKENS = 750;
 
 type ChatMessage = { role: "user" | "assistant"; content: string };
 type StoredMessage = { id: string; sender_type: "user" | "assistant"; message_text: string | null; created_at: string };
+function formatMarketResearchReport(draft: Record<string, any>, productName: string) {
+  const lines: string[] = [
+    "## گزارش اولیه پژوهش بازار «" + productName + "»",
+    "",
+    draft.summary || "گزارش پژوهش بازار دریافت شده است.",
+  ];
+  const findings = Array.isArray(draft.findings) ? draft.findings.filter((item: unknown): item is string => typeof item === "string").slice(0, 12) : [];
+  if (findings.length) lines.push("", "## یافته‌های مهم", ...findings.map((item: string) => "• " + item));
+  const recommendations = Array.isArray(draft.recommendations) ? draft.recommendations.filter((item: unknown): item is string => typeof item === "string").slice(0, 8) : [];
+  if (recommendations.length) lines.push("", "## پیشنهادهای اولیه", ...recommendations.map((item: string) => "• " + item));
+  const sources = Array.isArray(draft.sources) ? draft.sources.filter((item: any) => item && typeof item === "object").slice(0, 12) : [];
+  if (sources.length) {
+    lines.push("", "## منابع و تاریخ دسترسی");
+    for (const source of sources) {
+      const title = typeof source.title === "string" ? source.title : "منبع";
+      const publisher = typeof source.publisher === "string" ? " — " + source.publisher : "";
+      const date = typeof source.accessed_at === "string" ? " — " + source.accessed_at : "";
+      const url = typeof source.url === "string" ? " — " + source.url : "";
+      lines.push("• " + title + publisher + date + url);
+    }
+  }
+  lines.push(
+    "",
+    "این گزارش یک بررسی اولیه بر پایه منابع ذکرشده است؛ قیمت‌ها به سطح بازار، کیفیت، واحد، فصل و تاریخ وابسته‌اند و پیشنهاد قطعی خرید یا تضمین فروش نیستند.",
+    "",
+    "## قدم بعدی",
+    "حالا که فرصت‌های بازار را دیدیم، وقت آن است زمین خودت را هم با هم بشناسیم و برای ساخت نقشه ایزومتریک مزرعه آماده شویم. قدم‌به‌قدم جلو می‌رویم.",
+  );
+  return lines.join("\n").slice(0, 7800);
+}
+
 const HISTORY_WINDOW_MS = 24 * 60 * 60 * 1000;
+
+function normalizeConversationSignal(value: string): string {
+  return value.normalize("NFKC").toLocaleLowerCase()
+    .replace(/[\u200c\u200e\u200f]/g, " ")
+    .replace(/[يى]/g, "ی").replace(/ك/g, "ک")
+    .replace(/[^\p{L}\p{N}]+/gu, " ").replace(/\s+/g, " ").trim();
+}
+
+export function hasAffirmativeSalesIntent(messages: readonly ChatMessage[]): boolean {
+  for (let index = 1; index < messages.length; index++) {
+    const previous = messages[index - 1];
+    const current = messages[index];
+    if (previous.role !== "assistant" || current.role !== "user") continue;
+    const prompt = normalizeConversationSignal(previous.content);
+    const reply = normalizeConversationSignal(current.content);
+    const asksAboutSales = /(فروش|صادرات|بازار|بازاریابی)/.test(prompt) &&
+      /(می خواهی|می خوای|دوست داری|تمایل|علاقه|برنامه ریزی|میخواهی)/.test(prompt);
+    const affirmative = /^(بله|بلی|آره|اره|حتما|می خواهم|میخوام|دوست دارم|مایلم|yes|yeah|sure|i do|i want to)(?:\s|$)/.test(reply);
+    if (asksAboutSales && affirmative) return true;
+  }
+  return false;
+}
+
+export function isSocialAcknowledgementMessage(value: string): boolean {
+  const normalized = normalizeConversationSignal(value);
+  const match = normalized.match(/^(?:خیلی )?(متشکرم|ممنون(?:م)?|سپاسگزارم|سپاس|مرسی|دستت درد نکنه)(?:\s+(.*))?$/);
+  if (!match) return false;
+  const tail = (match[2] ?? "").trim();
+  if (!tail) return true;
+  const allowed = new Set([
+    "لطفا", "هر", "وقت", "زمان", "به", "محض", "وقتی", "آماده", "شد", "بشود",
+    "اطلاع", "خبر", "بده", "بدهی", "من", "منتظر", "هستم", "می", "مانم",
+    "مرحله", "بعد", "رسید", "رسیدن", "اعلام", "کن", "کنی",
+  ]);
+  return tail.split(/\s+/).every((word) => allowed.has(word));
+}
 
 export function validatePublicConversation(value: unknown): value is ChatMessage[] {
   if (!Array.isArray(value) || value.length === 0 || value.length > MAX_MESSAGES) return false;
@@ -837,6 +905,9 @@ export async function handlePublicConversation(input: {
 
   const roleLabel = roleCodes.join(", ");
   let registrationDraftContext = "";
+  let marketResearchReport: Record<string, any> | null = null;
+  let marketResearchRequestId: string | null = null;
+  let marketResearchProductName = "";
   let activeFarmIdentityContext = "";
   let verifiedMapAreaContext = "";
   let environmentalAssessmentContext = "";
@@ -925,6 +996,21 @@ export async function handlePublicConversation(input: {
     } else if (registrationDraft) {
       registrationDraftContext = JSON.stringify(registrationDraft).slice(0, 2500);
     }
+    const { data: pendingResearch } = await serviceClient.from("sarina_manus_market_research_requests")
+      .select("id,product_name,report_draft_id")
+      .eq("owner_user_id", profile.id).eq("status", "report_received")
+      .not("report_draft_id", "is", null)
+      .order("report_received_at", { ascending: true }).limit(1).maybeSingle();
+    if (pendingResearch?.report_draft_id) {
+      const { data: researchDraft } = await serviceClient.from("sarina_manus_market_research_drafts")
+        .select("id,title,market_scope,summary,findings,sources,recommendations,status")
+        .eq("id", pendingResearch.report_draft_id).eq("status", "pending_review").maybeSingle();
+      if (researchDraft) {
+        marketResearchReport = researchDraft;
+        marketResearchRequestId = pendingResearch.id;
+        marketResearchProductName = pendingResearch.product_name;
+      }
+    }
   }
   const system = [
     "You are SARINA, a multilingual, human-first agricultural and rural-life assistant.",
@@ -932,27 +1018,32 @@ export async function handlePublicConversation(input: {
     "STICKER AND REACTION IMAGE GUIDANCE: First distinguish a real farm photograph from a sticker, emoji graphic, meme, or decorative image. A sticker is a social expression, not evidence that the depicted object or event exists on the farm. If it is clearly a sticker, acknowledge its likely emotional or conversational meaning briefly and naturally; do not describe it as a real plant, pest, person, or farm condition. If its meaning is unclear, ask one short clarification. Never repeat the previous answer just because the attachment contains little or no readable text. If an image combines a real farm photo with sticker overlays, separate what is visibly present in the photo from the decorative overlay.",
     imageDataUrl ? "The latest farmer message includes an attached image. You must inspect it as visual evidence and incorporate only clearly visible observations into your answer. If the image is unclear or insufficient, say so and ask for one better targeted photo or one clarifying detail." : "",
     "Reply in the user's language. Be warm, respectful, clear, practical, and concise.",
+    "STRUCTURED LONG REPLIES: Keep simple answers as one natural, short message. When an answer genuinely covers multiple topics or needs more than three sentences, organize it into at most 3–4 compact Markdown sections using headings (## ...). Give each section one clear subject, short paragraphs, and avoid repeating facts. For Persian answers, finish with one clearly labeled «قدم بعدی:» containing only the single most useful next action or question. Do not force headings on short replies; never ask multiple unrelated questions in the same turn.",
+    "FARMER JOURNEY ORDER: First create interest with evidence-backed market opportunities as soon as the main crop and variety are known. Explain that SARINA and the farmer will prepare the farm together gradually. Only after market insight and the farmer's sales interest should you move into the detailed farm dossier and land-design conversation. Introduce the isometric map as an enjoyable view of the farmer's own land, then collect the minimum boundary, orientation, crop rows, trees and infrastructure facts needed to build it accurately. Never make the farmer operate a technical map editor or claim a map exists before a trusted map-generation action confirms it.",
+    "MAP DESIGN HANDOFF: Once the market opportunity has been discussed and the farmer is motivated to continue, progress through the farm dossier in small conversational steps. When the essential farm identity, location, area, main crop and basic planting pattern are known, set conversation_flow.current_section to map_design and explain that the next activity is to shape the farmer's own land into an attractive, rotatable isometric orchard model. Collect boundary/orientation and spatial features gradually; reuse already saved GIS and farmer-confirmed data, and ask for confirmation only where the map would otherwise be misleading. Then continue infrastructure, irrigation, vegetation and productivity details without restarting the market conversation.",
+    "MANUS DISPATCH TRUTH: A conversational promise or a prepared mission description is not a dispatched task. Only say that Manus has received or is researching a task when a trusted server action confirms successful dispatch and returns its external task ID/status. If no market-research dispatch confirmation is available, tell the farmer honestly that the research request is prepared but has not yet been sent; show no researched prices until a completed report with dated, verifiable sources is received.",
+    marketResearchReport ? "A NEW PRIVATE MANUS MARKET RESEARCH REPORT HAS ARRIVED for " + marketResearchProductName + ". Present its exact summary, findings, recommendations and source/date details to the farmer in this answer before moving to the map-design step. Treat it as a preliminary private report pending review; do not claim guaranteed prices or confirmed buyers. Do not say the mission is still running." : "",
+
     "The SARINA application has built-in text-to-speech and automatically attempts to synthesize and attach audio to assistant replies. Audio file generation and playback are handled by the application, not by you directly.",
     "Never claim that SARINA lacks voice or audio-reply capability, and never direct users to external text-to-speech services as a workaround. Do not promise that a particular audio file was successfully delivered; the application handles synthesis and playback after your text response.",
     "The authenticated user's role was verified by the server. Verified roles: " + roleLabel + ".",
     roleCodes.includes("farmer") && !farmerHasActiveFarm ? "FARM REGISTRATION GATE: Do not advance to productivity indicators or the farmer product store until the farm registration has been explicitly confirmed and the server has created the authenticated farmer's active farm. Continue collecting only missing farm facts and announce the next farm-registration step." : "",
-    roleCodes.includes("farmer") && !workflowContext ? "FARMER CONVERSATION NAVIGATION: This is one continuous, value-first journey, not a long interview. Follow this order and persist it in conversation_flow: (1) collect only the minimum identity needed to begin: farm name, location/region, area, main crop and variety; (2) as soon as the product variety is known, pause other questions and say briefly: «چند لحظه بهم فرصت بده تا قیمتش رو در بازارهای مختلف بررسی کنم و فرصت‌های فروش رو ببینیم.» Prepare a structured Manus market-research mission for this crop/variety and the farmer's location. Never invent or display prices as researched unless a real Manus result with dated sources is available. Compare domestic and relevant export markets (Europe, UAE, Iraq, Russia, China when applicable), clearly separating farmgate, wholesale and retail, grade, fresh/dry form, pack size, season and currency/date; convert currencies only with a current sourced exchange rate. If the Manus research connection is unavailable, say the research is being prepared and do not fabricate a result; keep the mission pending. (3) After market insight, ask: «دوست داری برای فروش بهتر در بازار داخلی یا صادرات محصولت برنامه‌ریزی کنیم؟» Record the answer and preferred markets. If yes, prepare the farmer's private store-product intent; never publish, contact buyers or create an external offer without the existing explicit confirmation flow. (4) Ask one compact production pack: approximate harvest quantity and period, marketable share/quality, and current sales channel. Use these facts to ask Manus for realistic sales scenarios and packaging capacity/cost estimates. Clearly separate gross revenue from costs and net proceeds; never call proceeds net profit unless production costs are included. Then ask briefly whether the farmer wants a packaging plan. If yes, create a Manus supplier-search mission for suitable packaging type/capacity/providers; compare verified suppliers and let the farmer choose. Never purchase or contact a supplier without explicit consent. (5) Before the detailed agronomic questions, ask simply whether the farmer considers harvest quantity and quality satisfactory or wants to improve them: «به نظرت مقدار برداشت و کیفیت محصولت مناسبه یا دوست داری هر دو رو بهتر کنیم؟» If they want improvement, say briefly that SARINA needs to know the farm better to prepare a suitable nutrition and pest-management plan with the lowest practical cost. Do not promise results or prescribe treatments yet. (6) Then complete farm and map discovery in compact packs: boundary/location and area; buildings, roads, canals and drains; when a farmer reports an existing building or facility, capture it in infrastructure with its explicit name, asset_type, use and any verbal location_hint, then let the map interface offer placement; do not send the farmer to a form or ask them to choose the asset type in a menu; ask one brief clarification only if the type is genuinely unclear; never infer coordinates or real dimensions; irrigation and water source; crop/species/variety, number or area, age, tree-to-tree and row spacing, planting pattern, intercrops/ground cover and weeds; soil texture/salinity, drainage, water quality history; tree condition, pests/disease signs, fertilizer and management history. Extract every explicitly reported fact into its correct farm/crop/map/observation field. Do not diagnose pests or diseases from symptoms alone. Do not re-ask known facts; at most one short pack per turn, 2–4 closely related prompts, and defer nonessential unknowns. After the farm profile is ready, use the existing productivity workflow/tables to register available measurements and observations; never duplicate productivity data in the registration draft. (7) After the farm profile and productivity indicators are clear and saved, ask whether the farmer wants a human agricultural specialist alongside them across the relevant areas, aiming for the lowest feasible cost and no financial pressure. This is optional; record yes/no and requested domains. If yes, prepare the collaboration request for the existing specialist-review process; if no, continue SARINA support without pressure. After recording this answer, set conversation_flow.current_section to store, current_step to prepare_product_offer, and announce «قدم بعدی آماده‌سازی فروشگاه محصولات من است». (8) The existing private store workflow then creates a draft offer only after explicit confirmation. (9) Finish with a concise review: isometric-map inputs and any map-generation status, completed farm record, productivity goals/known gaps, private store draft status, Manus missions and status, packaging/supplier choices, and specialist preference/request. Never claim any map, market research, supplier comparison, store draft, specialist request or database write succeeded unless its trusted action confirms it. Keep spoken replies short and natural. At each section transition, announce the next step naturally in Persian. When interrupted, answer the side question first, extract any explicit facts, then resume the saved current step without repeating answered questions. Mark each fact as farmer-reported, estimated or externally verified; never blend them." : "",
+    roleCodes.includes("farmer") && !workflowContext ? "FARMER CONVERSATION NAVIGATION: This is one continuous, value-first journey, not a long interview. Follow this order and persist it in conversation_flow: (1) collect only the minimum identity needed to begin: farm name, location/region, area, main crop and variety; (2) as soon as the product variety is known, pause other questions and say briefly: «چند لحظه بهم فرصت بده تا فرصت‌های فروش محصولت رو بررسی کنیم.» If the farmer has ALREADY explicitly expressed interest in selling/exporting, immediately dispatch the crop-level Manus market-research mission using the saved product and variety facts; do not ask again for consent and do not delay it until farm registration is complete. If sales/export interest has NOT yet been expressed, ask once whether the farmer wants to explore selling/exporting before dispatching. Share only the minimum product/variety/quantity/quality facts needed; never include farmer identity, farm name, private conversation history or unrelated farm records. Compare domestic and relevant export markets (Europe, UAE, Iraq, Russia, China when applicable), clearly separating farmgate, wholesale and retail, grade, fresh/dry form, pack size, season and currency/date; convert currencies only with a current sourced exchange rate. If Manus dispatch is confirmed, tell the farmer it has been sent; if not, state that honestly. Never invent or display prices as researched unless a real Manus report with dated sources has been received. (3) Once the market report is received and presented, continue toward the farm dossier and map design. Ask for a preferred domestic/export market only if it is still unknown; do not repeat an already answered question. If yes, prepare the farmer's private store-product intent; never publish, contact buyers or create an external offer without the existing explicit confirmation flow. (4) Ask one compact production pack: approximate harvest quantity and period, marketable share/quality, and current sales channel. Use these facts to ask Manus for realistic sales scenarios and packaging capacity/cost estimates. Clearly separate gross revenue from costs and net proceeds; never call proceeds net profit unless production costs are included. Then ask briefly whether the farmer wants a packaging plan. If yes, create a Manus supplier-search mission for suitable packaging type/capacity/providers; compare verified suppliers and let the farmer choose. Never purchase or contact a supplier without explicit consent. (5) Before the detailed agronomic questions, ask simply whether the farmer considers harvest quantity and quality satisfactory or wants to improve them: «به نظرت مقدار برداشت و کیفیت محصولت مناسبه یا دوست داری هر دو رو بهتر کنیم؟» If they want improvement, say briefly that SARINA needs to know the farm better to prepare a suitable nutrition and pest-management plan with the lowest practical cost. Do not promise results or prescribe treatments yet. (6) Then complete farm and map discovery in compact packs: boundary/location and area; buildings, roads, canals and drains; irrigation and water source; crop/species/variety, number or area, age, tree-to-tree and row spacing, planting pattern, intercrops/ground cover and weeds; soil texture/salinity, drainage, water quality history; tree condition, pests/disease signs, fertilizer and management history. Extract every explicitly reported fact into its correct farm/crop/map/observation field. Do not diagnose pests or diseases from symptoms alone. Do not re-ask known facts; at most one short pack per turn, 2–4 closely related prompts, and defer nonessential unknowns. After the farm profile is ready, use the existing productivity workflow/tables to register available measurements and observations; never duplicate productivity data in the registration draft. (7) After the farm profile and productivity indicators are clear and saved, ask whether the farmer wants a human agricultural specialist alongside them across the relevant areas, aiming for the lowest feasible cost and no financial pressure. This is optional; record yes/no and requested domains. If yes, prepare the collaboration request for the existing specialist-review process; if no, continue SARINA support without pressure. After recording this answer, set conversation_flow.current_section to store, current_step to prepare_product_offer, and announce «قدم بعدی آماده‌سازی فروشگاه محصولات من است». (8) The existing private store workflow then creates a draft offer only after explicit confirmation. (9) Finish with a concise review: isometric-map inputs and any map-generation status, completed farm record, productivity goals/known gaps, private store draft status, Manus missions and status, packaging/supplier choices, and specialist preference/request. Never claim any map, market research, supplier comparison, store draft, specialist request or database write succeeded unless its trusted action confirms it. Keep spoken replies short and natural. At each section transition, announce the next step naturally in Persian. When interrupted, answer the side question first, extract any explicit facts, then resume the saved current step without repeating answered questions. Mark each fact as farmer-reported, estimated or externally verified; never blend them." : "",
     "Adapt the framing to the verified role: farmer (farm decisions), expert (evidence and professional collaboration), organization (programs and aggregate operational guidance), livestock_keeper (livestock and farm management), admin (platform oversight).",
     roleCodes.includes("farmer") && !workflowContext ? "For farmers, make initial farm registration conversational: gather facts through compact question packs, combining closely related details in one natural message (maximum 3–4 prompts), and avoid serial symptom-by-symptom follow-ups; never send the farmer to fill a form, never invent missing values, and explain that uncertain facts need confirmation. The server extracts explicitly stated facts into a private draft. If a farmer asks to edit an already-saved farm, collect the requested change but do not claim it was applied until a dedicated update action confirms it. Do not claim a farm was permanently created or a map was generated unless a trusted action confirms it." : "",
-    roleCodes.includes("farmer") && !workflowContext && !registrationDraftContext && !farmerHasActiveFarm ? "FIRST FARM ONBOARDING: The farmer has just seen SARINA's first welcome message inviting them to begin farm registration. Treat the farmer's current reply as the response to that invitation. If they agree or share farm details, warmly begin registration immediately in this chat; do not send them to a form or tell them to navigate elsewhere. Start with one easy question: ask the farm's name. If a valid device GPS location is available in the server context, do not ask for province, city, village, or location; use the GPS-derived administrative region. If GPS is unavailable, ask for a nearby village/landmark only as a fallback. If they decline or are unsure, respect that and offer to begin whenever they are ready. Keep guiding one question at a time and extract only explicitly provided facts into the draft." : "",
-    roleCodes.includes("farmer") && !workflowContext && !!registrationDraftContext && !farmerHasActiveFarm ? "CONTINUE FARM ONBOARDING: An unfinished private farm-registration draft already exists for this farmer. Continue the registration now; do not restart, repeat the welcome, or wait for the farmer to ask what comes next. Read the saved draft and the latest farmer reply together. Acknowledge the farm name if it was just provided. Then ask one compact next question pack based on what is still missing, combining closely related essentials without exceeding 3–4 prompts: location only if GPS is unavailable and no location description exists; then total area and unit if absent; then main crop/tree and approximate count or cultivated area if absent. If the latest reply already contains one of these facts, save it and move to the next missing item in the same response. Never ask again for facts already in the saved draft. Keep the conversation natural and concise; no forms." : "",
+    roleCodes.includes("farmer") && !workflowContext && !registrationDraftContext && !farmerHasActiveFarm ? "FIRST FARM ONBOARDING: The farmer has just seen SARINA's first welcome message inviting them to begin farm registration. Treat the farmer's current reply as the response to that invitation. If they agree or share farm details, warmly begin registration immediately in this chat; do not send them to a form or tell them to navigate elsewhere. Start with one easy question: ask the farm's name. If they already supplied the name, acknowledge it and ask the next single essential question (location/region). If they decline or are unsure, respect that and offer to begin whenever they are ready. Keep guiding one question at a time and extract only explicitly provided facts into the draft." : "",
+    roleCodes.includes("farmer") && !workflowContext && !!registrationDraftContext && !farmerHasActiveFarm ? "CONTINUE FARM ONBOARDING: An unfinished private farm-registration draft already exists for this farmer. Continue the registration now; do not restart, repeat the welcome, or wait for the farmer to ask what comes next. Read the saved draft and the latest farmer reply together. Acknowledge the farm name if it was just provided. Then ask one compact next question pack based on what is still missing, combining closely related essentials without exceeding 3–4 prompts: first location (village/region or nearby landmark) if absent; then total area and unit if absent; then main crop/tree and approximate count or cultivated area if absent. If the latest reply already contains one of these facts, save it and move to the next missing item in the same response. Never ask again for facts already in the saved draft. Keep the conversation natural and concise; no forms." : "",
     roleCodes.includes("farmer") && !workflowContext ? `For this farmer response, output a compact JSON object only: {"answer":"natural Persian reply","farm_registration":{...}}. The farm_registration object is a PATCH containing only facts explicitly stated by the farmer in the conversation; do not infer. Use this compact schema:
 {"farm":{"farm_name":string|null,"province":string|null,"district":string|null,"total_area":number|null,"area_unit":string|null,"soil_description":string|null,"water_source_description":string|null,"irrigation_notes":string|null,"irrigation_method":string|null,"irrigation_equipment":string[],"drainage_description":string|null,"production_notes":string|null,"export_interest":boolean|null},
 "crops":[{"crop_name":string,"variety":string|null,"crop_role":string|null,"tree_count":number|null,"tree_age_years":number|null,"yield_quantity":number|null,"yield_unit":string|null,"yield_period":string|null,"planted_area":number|null,"planting_pattern":string|null,"plant_spacing_m":number|null,"row_spacing_m":number|null,"intercrop_notes":string|null}],
 "water_structures":[{"name":string|null,"type":string|null,"status":string|null,"capacity_m3":number|null,"area_m2":number|null,"location_hint":string|null}],
-"infrastructure":[{"name":string,"asset_type":"house"|"warehouse"|"livestock"|"greenhouse"|"pump"|"well"|"gate"|"other","use":string|null,"status":string|null,"location_hint":string|null}],
+"infrastructure":[{"name":string,"asset_type":string,"use":string|null,"status":string|null,"location_hint":string|null}],
 "map_features":[{"feature_type":string,"name":string|null,"status":string|null,"use":string|null,"location_hint":string|null,"width_m":number|null,"length_m":number|null}],
 "boundary":{"description":string|null,"coordinates_provided":boolean},
 "productivity":[{"metric_code":string,"value":number,"unit_code":string,"basis":string|null,"period":string|null,"notes":string|null}],"observations":[{"topic_code":"tree_health"|"pest_signs"|"soil_condition"|"soil_salinity"|"water_quality_history"|"drainage"|"fertilizer_history"|"pesticide_history"|"yield_quality"|"harvest_performance"|"weed_pressure"|"ground_cover","description":string,"scope":"whole_farm"|"some_trees"|"unknown","timeframe":string|null,"evidence_class":"farmer_reported"}],"commercial_plan":{"product_sales_interest":boolean|null,"preferred_markets":string[],"market_research_status":"not_requested"|"pending"|"completed"|"unavailable"|null,"packaging_interest":boolean|null,"packaging_research_status":"not_requested"|"pending"|"completed"|"unavailable"|null,"expert_collaboration_interest":boolean|null,"specialist_needs":string[],"manus_missions":[{"mission_type":"market_research"|"revenue_scenario"|"packaging_supplier_search","product_name":string,"variety":string|null,"quantity":number|null,"unit":string|null,"quality_notes":string|null,"target_markets":string[],"status":"pending"}]},
-"conversation_flow":{"current_section":"farm_basics"|"market_research"|"sales_intent"|"harvest_economics"|"packaging"|"infrastructure"|"irrigation"|"vegetation"|"productivity"|"expert_collaboration"|"store"|"review"|null,"current_step":string|null,"announced_next_step":string|null,"pending_topic":string|null,"last_resolved_topic":string|null,"completed_steps":string[],"open_questions":string[]},"next_question":string|null,"extracted_fields":string[],"missing_fields":string[],"confidence":number}.
-Use observations for qualitative farmer-reported facts that do not fit a numeric productivity measurement (tree weakness, canopy/leaf symptoms, pest signs, soil texture/salinity, water quality history, drainage, fertilizer and pesticide history, yield quality). Use nulls and empty arrays when no new facts are stated. Omit unknown scalar keys instead of filling the object with nulls; include only explicitly known facts and new array items. Keep the answer concise so the full JSON fits the 500-token response limit. Ask at most one question in answer. Reuse prior saved facts from the system context and never ask for them again unless contradictory.` : "",
+"conversation_flow":{"current_section":"farm_basics"|"market_research"|"sales_intent"|"harvest_economics"|"packaging"|"map_design"|"infrastructure"|"irrigation"|"vegetation"|"productivity"|"expert_collaboration"|"store"|"review"|null,"current_step":string|null,"announced_next_step":string|null,"pending_topic":string|null,"last_resolved_topic":string|null,"completed_steps":string[],"open_questions":string[]},"next_question":string|null,"extracted_fields":string[],"missing_fields":string[],"confidence":number}.
+Use observations for qualitative farmer-reported facts that do not fit a numeric productivity measurement (tree weakness, canopy/leaf symptoms, pest signs, soil texture/salinity, water quality history, drainage, fertilizer and pesticide history, yield quality). Use nulls and empty arrays when no new facts are stated. Omit unknown scalar keys instead of filling the object with nulls; include only explicitly known facts and new array items. Keep the answer concise so the full JSON fits the 750-token response limit. Ask at most one question in answer. Reuse prior saved facts from the system context and never ask for them again unless contradictory.` : "",
     registrationDraftContext && !workflowContext ? "Previously captured farm-registration facts for this same authenticated farmer (reuse them; do not ask again unless they conflict or need clarification): " + registrationDraftContext : "",
-     deviceGps && deviceGpsStatus === "available" ? "DEVICE GPS STATUS: The authenticated farmer's device location was captured at the start of first-farm onboarding. SARINA is resolving the administrative region automatically. Do not ask for province, county, city, village, or a location description. Continue with farm name, area, and crops; the GPS point is only a farm reference point, never a parcel boundary." : deviceGpsStatus === "pending" ? "DEVICE GPS STATUS: Device location capture is still in progress. Do not ask for region or location in this turn; continue with farm name, area, and crops. If GPS is unavailable, SARINA will use a fallback later." : deviceGpsStatus === "unavailable" ? "DEVICE GPS STATUS: Device geolocation was unavailable or permission was not granted. Ask for a nearby village/landmark only if location is essential; do not repeatedly ask for province and city. A map pin can be used as a fallback later." : "",
     verifiedMapAreaContext ? "SERVER-VERIFIED FARM MAP AREA (higher authority than model estimates or visual guesses): " + verifiedMapAreaContext : "",
     environmentalAssessmentContext ? "AUTOMATIC ENVIRONMENTAL ASSESSMENT FOR THE ACTIVE FARM (server-retrieved, source-attributed evidence and missing domains): " + environmentalAssessmentContext + ". Treat each source according to its evidence class and limitations. Remote weather, climate, terrain, soil-grid and satellite data have already been queried; never ask the farmer to supply those datasets or present regional/modelled values as farm measurements. If farmer_actionable_missing lists soil_laboratory_measurements or water_laboratory_measurements, ask naturally and one at a time whether the farmer has a relevant laboratory report; do not demand numerical values if no report exists. Continue asking only for useful farm-specific facts that the farmer can know, such as soil appearance, water source, drainage, irrigation method, crop variety or age, and yield, only when they are not already recorded. Preserve all known facts and provenance; do not guess." : "",
     workflowContext === "productivity" ? "PRODUCTIVITY WORKFLOW: The farmer is updating productivity for the server-verified existing farm, not registering a new farm. Never restart farm registration or create a farm-registration draft. Reuse existing crop cycles, measurements and observations; never ask again for known facts unless stale or contradictory. Your purpose is to complete the productivity record gradually without exhausting the farmer. Ask at most one compact pack per turn, with 2–4 short related prompts; extract every explicitly stated fact across the whole answer, then ask only for the most important missing item. Use these packs progressively, not all at once: (A) production baseline: harvest period/season, total quantity and unit, farm area or tree count basis, quantity per tree or hectare only when explicitly known; (B) saleable yield and quality: saleable share, grade/quality classes, average bunch/fruit weight or bunch count only when relevant, harvest and sorting losses; (C) water and irrigation: irrigation method/frequency, estimated volume or hours per turn, source and any known water salinity; (D) inputs and crop protection: fertilizer type and N/P/K amount only if known, manure/organic inputs, pesticide use and approximate cost, pest/disease pressure; (E) economics and work: input cost, gross revenue/sales value, labor hours or labor cost, and current sales channel; (F) action and follow-up: which nutrition, irrigation, pest-control or other improvement actions were actually carried out, approximately when, whether completed or still pending, the farmer-observed result, and any reason an action could not be done. If server-provided weather context is missing or does not cover the period, ask only about major farm-impacting events such as severe heat, storm, flood or frost. Use action_adherence only for explicitly reported implementation status; do not infer compliance or success. Do not pressure the farmer to know exact figures; accept ranges and verbal estimates as farmer-reported with low/unknown confidence, and defer laboratory-only values. Do not invent a baseline, benchmark, cost, revenue, sample size, period, measurement basis or unit. Never compare unlike units or periods. For the initial productivity baseline, progressively try to collect the four core catalog metrics when the farmer knows them: marketable_yield in kg/ha, yield_per_tree in kg/tree/year, water_applied in m3/ha, and input_cost in local_currency/ha. Reuse farm area and crop/tree data already in context; convert units or normalize per hectare only when every required quantity and area is explicitly known. For yield_per_tree, only submit a measurement when the farmer explicitly reports an individual tree or a sample with valid basis, sample_size and sampling_method; never infer these. If any core value is unknown or not measurable, leave it missing and continue without pressure; the server keeps the baseline as a draft until all core metrics are present. When all four are present, the server may mark the baseline confirmed for completeness, but describe it only as a complete initial farmer-reported baseline, never as independently verified, laboratory-confirmed or scientifically validated. A baseline alone does not establish improvement: only discuss a productivity score when later measurements provide at least three valid comparisons across at least two domains, matching scope, units and comparable periods. Use measurement codes only from supplied allowed_metrics: marketable_yield, marketable_yield_per_tree, yield_per_tree, bunches_per_tree, average_bunch_weight, fruit_quality_grade_a_share, water_applied, water_productivity, input_cost, gross_revenue, marketable_loss_rate, harvest_loss_rate, soil_ec, soil_organic_matter, labor_hours. For tree/bunch measurements, include basis, sample_size and sampling_method only when explicitly provided; never guess them. Use context factors only from the allowed schema, including irrigation_volume, irrigation_method, irrigation_water_ec, fertilizer_n/p/k, pesticide_use, soil_moisture, soil_ec, soil_ph, pest_pressure, disease_pressure, crop_stage, cultivar, action_adherence and labor_hours. Return JSON with answer and productivity_updates containing measurements and observations arrays. Extract only facts explicitly stated by the farmer in this conversation. A measurement may include metric_code, value, unit_code, basis (individual_tree/sample_trees/sample_bunches/field/farm), sample_size, sampling_method, period_start, period_end, notes. An observation may include factor_code, value (number) OR text_value (string), unit_code, period_start, period_end, notes. Do not copy existing values as new updates. Summarize only newly proposed values and ask «تأیید و ثبت کن» before saving. If no new fact is provided, use empty arrays and ask one useful next question or close the section when sufficient data exists. Never say anything has been saved before the server confirms." : "",
@@ -1040,6 +1131,7 @@ Use observations for qualitative farmer-reported facts that do not fit a numeric
     let farmRegistration: Awaited<ReturnType<typeof extractAndSaveFarmRegistration>> | null = null;
     let farmCommit: Awaited<ReturnType<typeof confirmFarmRegistration>> | null = null;
     let finalAnswer = answer;
+    let marketResearchDispatch: { ok: boolean; status: string; code?: string; task_id?: string; task_url?: string; duplicate?: boolean } | null = null;
     // Self-hosted Qwen has no per-token API charge. Keep it inside the shared request/rate guard,
     // but settle zero billable API tokens so it does not consume the $10 external-API budget.
     const totalInputTokens = isVisionRequest ? 0 : usage.prompt_tokens as number;
@@ -1051,6 +1143,55 @@ Use observations for qualitative farmer-reported facts that do not fit a numeric
         });
       } catch (registrationError) {
         console.error("SARINA farm registration extraction failed", registrationError instanceof Error ? registrationError.message : "UNKNOWN");
+      }
+      // A clear affirmative reply to SARINA's immediately preceding sales/export question is
+      // explicit consent. Persist it deterministically instead of relying on model extraction.
+      if (hasAffirmativeSalesIntent(modelMessages)) {
+        try {
+          const consentUpdate = await extractAndSaveFarmRegistration({
+            serviceClient, ownerUserId: profile.id, conversationId,
+            extraction: { commercial_plan: { product_sales_interest: true, market_research_status: "not_requested" } },
+          });
+          if (consentUpdate) farmRegistration = consentUpdate;
+        } catch (consentError) {
+          console.error("SARINA sales-intent persistence failed", consentError instanceof Error ? consentError.message : "UNKNOWN");
+        }
+      }
+      if (farmRegistration) {
+        const savedDraft = farmRegistration.draft as Record<string, any>;
+        const farmFacts = savedDraft.farm && typeof savedDraft.farm === "object" ? savedDraft.farm as Record<string, any> : {};
+        const commercial = savedDraft.commercial_plan && typeof savedDraft.commercial_plan === "object" ? savedDraft.commercial_plan as Record<string, any> : {};
+        const crops = Array.isArray(savedDraft.crops) ? savedDraft.crops as Array<Record<string, any>> : [];
+        const crop = crops.find((item) => item.crop_role === "main_crop") ?? crops[0];
+        const salesIntent = commercial.product_sales_interest === true || farmFacts.export_interest === true;
+        if (salesIntent && crop && typeof crop.crop_name === "string") {
+          const dispatch = await dispatchSarinaMarketResearch({
+            serviceClient,
+            ownerUserId: profile.id,
+            authUserId: authUser.id,
+            conversationId,
+            productName: crop.crop_name,
+            variety: typeof crop.variety === "string" ? crop.variety : null,
+            targetMarkets: Array.isArray(commercial.preferred_markets) ? commercial.preferred_markets : [],
+            quantity: typeof crop.yield_quantity === "number" ? crop.yield_quantity : null,
+            unit: typeof crop.yield_unit === "string" ? crop.yield_unit : null,
+            qualityNotes: typeof crop.quality_notes === "string" ? crop.quality_notes : null,
+          });
+          marketResearchDispatch = dispatch;
+          if (!dispatch.duplicate) {
+            await extractAndSaveFarmRegistration({ serviceClient, ownerUserId: profile.id, conversationId, extraction: {
+              commercial_plan: { market_research_status: dispatch.ok ? "pending" : "unavailable" },
+              conversation_flow: { current_section: "market_research", current_step: dispatch.ok ? "waiting_for_manus_report" : "market_research_connection", announced_next_step: dispatch.ok ? "مأموریت پژوهش بازار به Manus ارسال شده و پس از دریافت گزارش، نتیجه در گفت‌وگو ارائه می‌شود." : "اتصال پژوهش بازار هنوز تأیید نشده است؛ پس از رفع مشکل، مأموریت ارسال می‌شود.", pending_topic: "market_research", last_resolved_topic: "sales_intent", open_questions: [] },
+            } });
+          }
+          if (dispatch.ok && dispatch.status === "dispatched" && !dispatch.duplicate) {
+            finalAnswer += "\n\n## مأموریت پژوهش بازار ارسال شد\nاطلاعات لازم درباره «" + crop.crop_name +
+              (typeof crop.variety === "string" ? "، رقم " + crop.variety : "") +
+              "» را بدون نام و مشخصات شخصی یا پرونده خصوصی مزرعه، برای Manus فرستادم. به‌محض اینکه گزارش همراه با قیمت‌های تاریخ‌دار و منابع قابل‌بررسی به SARINA برسد، آن را در پاسخ بعدی به تو نشان می‌دهم.\n\n## قدم بعدی\nدر همین فاصله می‌توانیم آرام‌آرام برای شناخت و طراحی زمین آماده شویم.";
+          } else if (!dispatch.ok && !dispatch.duplicate) {
+            finalAnswer += "\n\n## وضعیت پژوهش بازار\nدرخواست پژوهش آماده است، اما ارسال آن به Manus هنوز تأیید نشده است. قیمت یا نتیجه‌ای را حدس نمی‌زنم؛ پس از آماده‌شدن اتصال، مأموریت را پیگیری می‌کنیم.";
+          }
+        }
       }
       const confirmationText = latestUserMessage.content.trim().toLowerCase();
       const explicitConfirmation = confirmationText.length <= 80 &&
@@ -1072,6 +1213,22 @@ Use observations for qualitative farmer-reported facts that do not fit a numeric
         } else {
           finalAnswer = "ثبت نهایی فعلاً انجام نشد و اطلاعات گفت‌وگو در پیش‌نویس امن باقی مانده است. کمی بعد دوباره تلاش می‌کنیم.";
         }
+      }
+    }
+    if (marketResearchReport && !farmCommit) finalAnswer = formatMarketResearchReport(marketResearchReport, marketResearchProductName);
+    if (marketResearchDispatch?.ok && marketResearchDispatch.status === "dispatched" && !marketResearchDispatch.duplicate && farmCommit) {
+      finalAnswer += "\n\nمأموریت پژوهش بازار محصول شما نیز به Manus ارسال شد؛ نتیجه پس از دریافت گزارش مستند در گفت‌وگو ارائه می‌شود.";
+    }
+    // Social acknowledgements should not trigger another generated copy of the previous answer.
+    if (isSocialAcknowledgementMessage(latestUserMessage.content) && !marketResearchReport && !farmCommit) {
+      if (marketResearchDispatch?.ok && marketResearchDispatch.status === "dispatched") {
+        finalAnswer = "خواهش می‌کنم. مأموریت پژوهش بازار به Manus ارسال شد؛ به‌محض دریافت گزارش مستند، نتیجه را همین‌جا به تو نشان می‌دهم. 🌱";
+      } else if (marketResearchDispatch?.ok) {
+        finalAnswer = "خواهش می‌کنم. درخواست پژوهش بازار در سامانه ثبت شده و وضعیتش را پیگیری می‌کنم؛ وقتی گزارش مستند برسد، همین‌جا به تو نشان می‌دهم. 🌱";
+      } else if (marketResearchDispatch) {
+        finalAnswer = "خواهش می‌کنم. هنوز ارسال مأموریت به Manus از طرف سامانه تأیید نشده است؛ قیمت یا گزارشی را حدس نمی‌زنم و مشکل را پیگیری می‌کنیم. 🌱";
+      } else {
+        finalAnswer = "خواهش می‌کنم. وقتی گزارش واقعی به SARINA برسد، همین‌جا خبرت می‌کنم. 🌱";
       }
     }
     const { error: settleError } = await serviceClient.rpc("sarina_settle_public_chat_budget", {
@@ -1142,6 +1299,19 @@ Use observations for qualitative farmer-reported facts that do not fit a numeric
       console.error("SARINA assistant message persistence failed", saveAssistantError?.code ?? "UNKNOWN");
       return json(503, { ok: false, code: "CHAT_MESSAGE_SAVE_FAILED" });
     }
+    if (marketResearchRequestId && marketResearchReport && !farmCommit) {
+      await serviceClient.from("sarina_manus_market_research_requests")
+        .update({ status: "presented", presented_at: new Date().toISOString(), updated_at: new Date().toISOString() })
+        .eq("id", marketResearchRequestId).eq("status", "report_received");
+      try {
+        await extractAndSaveFarmRegistration({ serviceClient, ownerUserId: profile.id, conversationId, extraction: {
+          commercial_plan: { market_research_status: "completed" },
+          conversation_flow: { current_section: "map_design", current_step: "land_shape", announced_next_step: "قدم بعدی شناخت مرز و شکل زمین برای ساخت نقشه ایزومتریک مزرعه است.", completed_steps: ["market_research"], pending_topic: "map_design", last_resolved_topic: "market_research", open_questions: [] },
+        } });
+      } catch (flowError) {
+        console.error("SARINA map-design handoff state save failed", flowError instanceof Error ? flowError.message : "UNKNOWN");
+      }
+    }
     await serviceClient.from("ai_conversations").update({ updated_at: new Date().toISOString() }).eq("id", conversationId);
     return json(200, {
       ok: true,
@@ -1168,6 +1338,7 @@ Use observations for qualitative farmer-reported facts that do not fit a numeric
         })),
       },
       usage: { input_tokens: totalInputTokens, output_tokens: totalOutputTokens },
+      market_research_dispatch: marketResearchDispatch ? { ok: marketResearchDispatch.ok, status: marketResearchDispatch.status, code: marketResearchDispatch.code ?? null } : null,
       farm_commit: farmCommit,
       farm_registration: farmRegistration ? {
         status: farmCommit?.ok ? "confirmed" : typeof (farmRegistration.draft.farm as Record<string, unknown> | undefined)?.farm_name === "string" && typeof (farmRegistration.draft.farm as Record<string, unknown> | undefined)?.total_area === "number" && Array.isArray(farmRegistration.draft.crops) && (farmRegistration.draft.crops as unknown[]).length > 0 ? "ready_for_review" : "in_progress",
