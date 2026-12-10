@@ -255,10 +255,6 @@ export default function FarmSceneEngineView({ farm, fields, crops, height = "cla
         <Experience shadowMapSize={1024} />
       </Canvas>
       <FarmAssetPlacementPanel farmId={farm.id} fields={fields} onSaved={() => setAssetRefresh((v) => v + 1)} />\n      <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer" style={{ position: "absolute", right: 10, bottom: 8, padding: "3px 6px", borderRadius: 6, background: "#ffffffc9", color: "#52675a", fontSize: 9, textDecoration: "none" }}>© OpenStreetMap contributors</a>
-      <div style={{ position: "absolute", top: 10, right: 10, display: "flex", gap: 6, alignItems: "center", flexWrap: "wrap", pointerEvents: "none" }}>
-        <span style={{ borderRadius: 999, background: "#ffffffdc", color: "#294a34", padding: "5px 9px", fontSize: 11, fontWeight: 800, boxShadow: "0 2px 9px #294a3420" }}>{summary.name} · {summary.areaHa.toLocaleString("fa-IR", { maximumFractionDigits: 2 })} هکتار</span>
-        <span style={{ borderRadius: 999, background: "#ffffffdc", color: "#294a34", padding: "5px 9px", fontSize: 11 }}>{summary.totalPlants.toLocaleString("fa-IR")} گیاه</span>
-      </div>
       <div style={{ position: "absolute", left: 10, top: 10, display: "flex", gap: 5, pointerEvents: "auto" }}>
         <button type="button" onClick={() => setCameraMode("isometric")} style={controlStyle}>ایزومتریک</button>
         <button type="button" onClick={() => setCameraMode("overview")} style={controlStyle}>نمای بالا</button>
