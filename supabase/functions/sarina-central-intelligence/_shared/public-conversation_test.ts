@@ -1,4 +1,6 @@
 import {
+  hasAffirmativeSalesIntent,
+  isSocialAcknowledgementMessage,
   isIsoDate,
   isStoreOfferReady,
   sanitizeProductivityProposal,
@@ -86,5 +88,26 @@ Deno.test("store offer sanitizer rejects crop cycles outside the selected farm",
   }, new Set(["dates"]), new Set());
   if (result.crop_cycle_id !== null || isStoreOfferReady(result)) {
     throw new Error("crop cycle outside selected farm was accepted");
+  }
+});
+
+
+Deno.test("explicit yes after a sales or export question is retained as consent", () => {
+  const messages = [
+    { role: "assistant" as const, content: "آیا می‌خواهی برای بازار داخلی یا صادرات محصولت برنامه‌ریزی کنیم؟" },
+    { role: "user" as const, content: "بله میخواهم" },
+    { role: "assistant" as const, content: "درخواست را بررسی می‌کنم." },
+    { role: "user" as const, content: "متشکرم هر زمان آماده شد اطلاع بده" },
+  ];
+  if (!hasAffirmativeSalesIntent(messages)) throw new Error("explicit market-planning consent was not detected");
+});
+
+Deno.test("short gratitude and notify-me messages are treated as social acknowledgements", () => {
+  if (!isSocialAcknowledgementMessage("متشکرم هر زمان آماده شد اطلاع بده")) {
+    throw new Error("gratitude plus a notification request was not recognized");
+  }
+  if (!isSocialAcknowledgementMessage("ممنون")) throw new Error("simple thanks was not recognized");
+  if (isSocialAcknowledgementMessage("متشکرم قیمت خرما در عراق چقدر است؟")) {
+    throw new Error("a substantive question was misclassified as a social acknowledgement");
   }
 });
