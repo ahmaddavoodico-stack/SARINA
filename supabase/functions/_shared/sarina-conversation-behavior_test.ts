@@ -60,6 +60,22 @@ Deno.test("emoji-only reactions receive a short social reply without repeating t
 });
 
 
+Deno.test("emoji guidance supports simple text-only emoji input and restrained assistant replies", () => {
+  const guide = buildSarinaConversationBehaviorGuide([
+    { role: "user", content: "ممنون ❤️" },
+  ], "fa");
+  for (const expected of [
+    "simple, familiar Unicode emojis",
+    "zero to two per message",
+    "ordinary conversation input",
+    "not evidence of a farm condition",
+    "Keep emoji communication text-only",
+    "Do not request, generate, upload, or route an image or vision model",
+  ]) {
+    if (!guide.includes(expected)) throw new Error("Missing emoji policy: " + expected);
+  }
+});
+
 Deno.test("SARINA persona stays fictional, transparent, context-sensitive and separate from real credit", () => {
   const guide = buildSarinaConversationBehaviorGuide([
     { role: "user", content: "خودت چند سالته و ازدواج کردی؟" },
