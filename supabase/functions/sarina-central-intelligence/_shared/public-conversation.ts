@@ -1104,7 +1104,7 @@ Use observations for qualitative farmer-reported facts that do not fit a numeric
       }
       // A clear affirmative reply to SARINA's immediately preceding sales/export question is
       // explicit consent. Persist it deterministically instead of relying on model extraction.
-      if (farmRegistration && hasAffirmativeSalesIntent(modelMessages)) {
+      if (hasAffirmativeSalesIntent(modelMessages)) {
         try {
           const consentUpdate = await extractAndSaveFarmRegistration({
             serviceClient, ownerUserId: profile.id, conversationId,
