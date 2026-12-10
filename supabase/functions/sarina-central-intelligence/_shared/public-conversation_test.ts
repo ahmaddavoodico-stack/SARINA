@@ -1,11 +1,28 @@
 import {
   hasAffirmativeSalesIntent,
   isSocialAcknowledgementMessage,
+  validatePublicConversation,
   isIsoDate,
   isStoreOfferReady,
   sanitizeProductivityProposal,
   sanitizeStoreOfferProposal,
 } from "./public-conversation.ts";
+
+Deno.test("public conversation accepts Unicode emoji-only and mixed text messages", () => {
+  const emojiOnly = validatePublicConversation([
+    { role: "user", content: "❤️🙏" },
+  ]);
+  const mixed = validatePublicConversation([
+    { role: "assistant", content: "خوشحالم که مفید بود 🌱" },
+    { role: "user", content: "آبیاری رو کمتر کنم؟ 💧" },
+  ]);
+  const whitespaceOnly = validatePublicConversation([
+    { role: "user", content: "   " },
+  ]);
+  if (!emojiOnly || !mixed || whitespaceOnly) {
+    throw new Error("Unicode emoji text must pass ordinary conversation validation without accepting blank messages");
+  }
+});
 
 Deno.test("workflow date validation rejects impossible calendar dates", () => {
   if (!isIsoDate("2026-12-07")) throw new Error("valid date was rejected");
