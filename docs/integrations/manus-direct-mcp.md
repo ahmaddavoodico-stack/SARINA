@@ -1,6 +1,6 @@
 # SARINA ↔ Manus direct MCP integration
 
-**Status:** Manus catalog queue and private draft-save tools are deployed. Farmer/expert chat delivery and automated SCI-to-Manus dispatch remain incomplete; do not describe the end-to-end workflow as live yet.
+**Status:** The crop-level farmer-chat Manus market-research dispatch and next-reply report-delivery implementation is prepared on feature/farmer-portal-foundation. It is not live until migration 20261210120000 is approved/applied and the sarina-central-intelligence and sarina-manus-mcp Edge Functions are deployed.
 **First adapter:** Manus for the Market Intelligence specialist role.
 **Authority:** SARINA Central Intelligence (SCI).
 
@@ -164,3 +164,21 @@ Each successfully created Manus API task is also registered in `public.sci_exter
 A Manus catalog is not treated as publishable when the provider stops. Only a successful `save_catalog_draft` moves it to `draft_ready`. The central admin review workspace now lists those private drafts and supports `approved`, `revision_requested`, and `rejected` decisions. Each decision records the reviewer, timestamp, notes, and an entry in the SARINA admin audit log.
 
 The review transaction writes a `catalog_result` notification linked to the catalog task. `SarinaCompanion` reads that notification type alongside market research results and presents the reviewed summary in the farmer's SARINA conversation. Client-side notification inserts remain revoked; only trusted server-side review functions can create notifications. A revision request returns the task to the Manus MCP revision path, and the next saved draft clears the previous review markers.
+
+
+## Farmer chat → Manus market research → next SARINA reply (prepared 2026-12-10)
+
+The new implementation is designed for the exact point where a farmer has already identified a crop/variety and explicitly expressed interest in selling or exporting:
+
+1. The central conversation handler reads only the saved crop/variety and explicit sales/export intent from the authenticated farmer's private registration draft.
+2. A private idempotent request row is created in sarina_manus_market_research_requests. The request key is scoped to conversation + product + variety, so repeated chat turns do not create duplicate Manus tasks.
+3. sarina-central-intelligence calls Manus API v2 task.create with a minimized crop-level brief. It excludes farmer identity, farm name, private chat history, farm records and unrelated personal data. Historical yield, when present, is labelled as historical production and never treated as current stock.
+4. A real returned task ID/HTTPS URL is linked to sci_external_missions. SARINA tells the farmer that Manus received the task only after both provider creation and central mission linkage are confirmed.
+5. Manus uses save_market_research_draft to submit a private report. The MCP gateway links that report to the request ledger and marks it report_received. Reports require at least one finding and one dated HTTPS source; the draft remains pending_review.
+6. On the farmer's next SARINA chat turn, the server retrieves the pending report, presents its summary/findings/recommendations/sources, then advances the saved conversation flow to map_design. The report is presented as preliminary evidence, not a guaranteed offer or confirmed sale.
+
+The mission asks Manus to compare relevant importing countries and, only when the origin country is explicitly known, the domestic market. Every price must identify currency, unit, product/grade, market level, country/market and date. It forbids buyer outreach, publication, price changes and commercial commitments.
+
+### Deployment gate
+
+This source change includes a new service-role-only table and therefore requires the migration to be reviewed and applied before deploying the updated Edge Functions. Do not deploy the updated sarina-central-intelligence or sarina-manus-mcp while the migration is unapplied. No production database migration or Edge Function deployment is performed by this source-only change.
