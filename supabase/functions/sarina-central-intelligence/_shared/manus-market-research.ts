@@ -56,14 +56,15 @@ export async function dispatchSarinaMarketResearch(input: MissionInput) {
     .eq("request_key", key)
     .maybeSingle();
   if (existingError) return { ok: false, status: "unavailable", code: "MISSION_LOOKUP_FAILED" };
-  if (existing && ["dispatched", "report_received", "presented", "dispatch_unknown"].includes(existing.status)) {
+  if (existing && ["queued", "dispatching", "dispatched", "report_received", "presented", "dispatch_unknown"].includes(existing.status)) {
     return { ok: true, status: existing.status, task_id: existing.external_task_id, task_url: existing.external_task_url, duplicate: true };
   }
 
   let requestId = existing?.id as string | undefined;
   if (requestId) {
+    if (!["failed", "unavailable"].includes(existing.status)) return { ok: false, status: existing.status, code: "MISSION_NOT_RETRYABLE" };
     const { error } = await input.serviceClient.from("sarina_manus_market_research_requests")
-      .update(payload).eq("id", requestId).eq("status", "failed");
+      .update(payload).eq("id", requestId).eq("status", existing.status);
     if (error) return { ok: false, status: "unavailable", code: "MISSION_RETRY_CLAIM_FAILED" };
   } else {
     const { data, error } = await input.serviceClient.from("sarina_manus_market_research_requests")
