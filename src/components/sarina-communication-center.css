@@ -115,3 +115,8 @@
 .sarina-guide-message audio{display:block;width:100%;height:36px;margin:6px 0}
 .sarina-message.is-unread{background:#f3f8f0;border-color:#c5d9c0;box-shadow:inset -3px 0 #6ca36d}
 .sarina-read-receipt{display:block;margin-top:5px;text-align:left;font-size:8px;color:#91a094}
+.sarina-answer-sections{display:grid;gap:8px;line-height:1.95}
+.sarina-answer-section-title{margin:8px 0 0;padding:8px 11px;border-right:3px solid #79a66e;border-radius:0 9px 9px 0;background:#f0f6ec;color:#315c3d;font-size:12px;font-weight:800;line-height:1.8}
+.sarina-answer-section-text{margin:0;padding:0 2px;color:inherit;white-space:pre-wrap;line-height:2}
+.sarina-answer-section-text+.sarina-answer-section-title{margin-top:5px}
+
