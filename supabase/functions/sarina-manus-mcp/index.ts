@@ -388,7 +388,7 @@ mcp.tool(
         .update({ status: "report_received", report_draft_id: data.id, report_received_at: now, updated_at: now })
         .eq("external_task_id", args.external_task_id).select("id").maybeSingle();
       if (!requestUpdateError && linkedRequest) requestLinked = true;
-      else console.error("market research request delivery link failed", requestUpdateError.code ?? "UNKNOWN");
+      else console.error("market research request delivery link failed", requestUpdateError?.code ?? "NO_ROW_UPDATED");
       // A successful report submission is itself a verified MCP interaction.
       // Telemetry is best-effort: it must never turn a successfully saved draft into
       // an error that could cause the caller to retry and create duplicate reports.
