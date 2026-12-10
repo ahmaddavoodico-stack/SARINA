@@ -12,7 +12,7 @@ on:
       - "supabase/migrations/*siacp*"
       - ".github/workflows/sci-contract-tests.yml"
   push:
-    branches: [main, development, feature/local-ai-runtime-evaluation, feature/sci-task-orchestrator-v1, feature/sci-task-lifecycle-v1]
+    branches: [main, development, feature/farmer-portal-foundation, feature/local-ai-runtime-evaluation, feature/sci-task-orchestrator-v1, feature/sci-task-lifecycle-v1]
     paths:
       - "supabase/functions/sarina-central-intelligence/**"
       - "supabase/functions/sai-evidence-assembler/**"
