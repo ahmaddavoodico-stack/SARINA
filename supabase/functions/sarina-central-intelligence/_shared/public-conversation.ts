@@ -726,9 +726,26 @@ export async function handlePublicConversation(input: {
     .in("sender_type", ["user", "assistant"]).not("message_text", "is", null)
     .order("created_at", { ascending: false }).limit(7);
   if (historyError) return json(503, { ok: false, code: "CHAT_HISTORY_UNAVAILABLE" });
-  const history = (previousMessages ?? []).reverse().map((item: { sender_type: string; message_text: string }) => ({
-    role: item.sender_type as "user" | "assistant", content: item.message_text,
-  }));
+  // Stored assistant replies can be much longer than the client-side message limit.
+  // Bound the persisted history before sending it to Groq; otherwise several old
+  // long replies can make the provider request exceed its payload limit (HTTP 413).
+  const rawHistory = (previousMessages ?? []).reverse().map((item: { sender_type: string; message_text: string }) => ({
+    role: item.sender_type as "user" | "assistant",
+    content: String(item.message_text ?? "").trim(),
+  })).filter((item: ChatMessage) => item.content);
+  const history: ChatMessage[] = [];
+  let remainingHistoryChars = 5_000;
+  for (let index = rawHistory.length - 1; index >= 0 && history.length < 6; index--) {
+    const item = rawHistory[index];
+    if (remainingHistoryChars <= 0) break;
+    const clipped = item.content.length > 1_400 ? item.content.slice(-1_400) : item.content;
+    const content = clipped.length > remainingHistoryChars
+      ? clipped.slice(-remainingHistoryChars)
+      : clipped;
+    if (!content) continue;
+    history.unshift({ role: item.role, content });
+    remainingHistoryChars -= content.length;
+  }
   const { data: savedUserMessage, error: saveUserError } = await serviceClient.from("ai_messages")
     .insert({ conversation_id: conversationId, sender_type: "user", sender_user_id: profile.id, message_text: latestUserMessage.content, status: "complete" })
     .select("id").single();
