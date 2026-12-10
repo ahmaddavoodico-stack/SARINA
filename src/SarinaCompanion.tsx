@@ -14,15 +14,15 @@ import "./components/sarina-communication-center.css";
 type ChatMessage={id:string|number;role:"farmer"|"sarina";text:string;internalText?:string;audioUrl?:string;imageUrl?:string;created_at?:string};
 type SarinaAnswerPart={kind:"heading"|"paragraph";text:string};
 function renderSarinaAnswer(value:string){
- const lines=value.split(/\\r?\\n/),parts:SarinaAnswerPart[]=[],paragraph:string[]=[];
- const flush=()=>{if(paragraph.length){parts.push({kind:"paragraph",text:paragraph.join("\\n")});paragraph.length=0;}};
+ const lines=value.split(/\r?\n/),parts:SarinaAnswerPart[]=[],paragraph:string[]=[];
+ const flush=()=>{if(paragraph.length){parts.push({kind:"paragraph",text:paragraph.join("\n")});paragraph.length=0;}};
  for(const raw of lines){
   const line=raw.trim();
-  const markdownHeading=line.match(/^#{1,3}\\s+(.+)$/);
-  const boldHeading=line.match(/^\\*\\*(.{2,100})\\*\\*[:：]?$/);
-  const semanticHeading=line.match(/^(بخش\\s+[۰-۹0-9]+\\s*[:：.)-]?\\s*.+|قدم\\s+بعدی\\s*[:：]?|گام\\s+بعدی\\s*[:：]?|Next\\s+step\\s*[:：]?|Step\\s+[0-9]+\\s*[:：].+)$/i);
+  const markdownHeading=line.match(/^#{1,3}\s+(.+)$/);
+  const boldHeading=line.match(/^\*\*(.{2,100})\*\*[:：]?$/);
+  const semanticHeading=line.match(/^(بخش\s+[۰-۹0-9]+\s*[:：.)-]?\s*.+|قدم\s+بعدی\s*[:：]?|گام\s+بعدی\s*[:：]?|Next\s+step\s*[:：]?|Step\s+[0-9]+\s*[:：].+)$/i);
   const heading=markdownHeading?.[1]||boldHeading?.[1]||semanticHeading?.[1];
-  if(heading){flush();parts.push({kind:"heading",text:heading.replace(/\\*\\*/g,"").trim()});}
+  if(heading){flush();parts.push({kind:"heading",text:heading.replace(/\*\*/g,"").trim()});}
   else if(!line){flush();}
   else paragraph.push(raw);
  }
