@@ -269,7 +269,6 @@ export default function FarmSceneEngineView({ farm, fields, crops, height = "cla
         <div style={{ fontSize: 10, color: "#607a63", margin: "4px 0 7px" }}>{inspector.subtitle || inspector.kind} · {inspector.id}</div>
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 6 }}>{inspector.fields.map((f: any, i: number) => <div key={i} style={{ background: "#f0f5ed", borderRadius: 7, padding: 6 }}><div style={{ fontSize: 9, color: "#718472" }}>{f.label}</div><b style={{ fontSize: 10 }}>{f.value == null ? "ثبت نشده" : String(f.value)}</b></div>)}</div>
       </div>}
-      {!!notes.length && <div style={{ position: "absolute", right: 10, top: 48, maxWidth: "min(320px, calc(100% - 20px))", pointerEvents: "none", background: "#fff8e9e8", color: "#74521e", borderRadius: 9, padding: "6px 9px", fontSize: 9, lineHeight: 1.5 }}>{notes.slice(0, 2).join(" · ")}</div>}
     </div>
   );
 }
