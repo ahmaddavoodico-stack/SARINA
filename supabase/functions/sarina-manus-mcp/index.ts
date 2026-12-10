@@ -258,7 +258,7 @@ const sourceSchema = z.object({
     message: "Sources must use HTTPS URLs.",
   }),
   publisher: z.string().max(200).optional(),
-  accessed_at: z.string().max(40).optional(),
+  accessed_at: z.string().min(10).max(40),
 });
 
 mcp.tool(
@@ -384,10 +384,10 @@ mcp.tool(
       const missionLinked = !missionLinkError;
       if (missionLinkError) throw missionLinkError;
       let requestLinked = false;
-      const { error: requestUpdateError } = await supabase.from("sarina_manus_market_research_requests")
+      const { data: linkedRequest, error: requestUpdateError } = await supabase.from("sarina_manus_market_research_requests")
         .update({ status: "report_received", report_draft_id: data.id, report_received_at: now, updated_at: now })
-        .eq("external_task_id", args.external_task_id);
-      if (!requestUpdateError) requestLinked = true;
+        .eq("external_task_id", args.external_task_id).select("id").maybeSingle();
+      if (!requestUpdateError && linkedRequest) requestLinked = true;
       else console.error("market research request delivery link failed", requestUpdateError.code ?? "UNKNOWN");
       // A successful report submission is itself a verified MCP interaction.
       // Telemetry is best-effort: it must never turn a successfully saved draft into
