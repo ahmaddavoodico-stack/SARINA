@@ -48,8 +48,12 @@ export default function VoiceMessageControls({onTranscription,onVoiceMessage,tex
   const recorderRef=useRef<MediaRecorder|null>(null);
   const streamRef=useRef<MediaStream|null>(null);
   const chunksRef=useRef<BlobPart[]>([]);
+  const cancelledRef=useRef(false);
 
-  useEffect(()=>()=>{streamRef.current?.getTracks().forEach(track=>track.stop());},[]);
+  useEffect(()=>{
+    cancelledRef.current=false;
+    return()=>{cancelledRef.current=true;streamRef.current?.getTracks().forEach(track=>track.stop());};
+  },[]);
 
   async function transcribe(blob:Blob){
     if(!apiBase)throw new Error("نشانی سرویس صوتی SARINA هنوز تنظیم نشده است.");
@@ -112,8 +116,10 @@ export default function VoiceMessageControls({onTranscription,onVoiceMessage,tex
         const text=messages[index].trim();
         if(!text)continue;
         const response=await fetchVoice(apiBase+"/v1/synthesize",{method:"POST",headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},body:JSON.stringify({text,language:speechLanguage})});
+        if(cancelledRef.current)break;
         if(!response.ok){const payload=await response.json().catch(()=>({}));throw new Error(payload.detail||"تولید پیام صوتی انجام نشد.");}
         const blob=await response.blob();
+        if(cancelledRef.current)break;
         await onVoiceReplyAudio({audio:blob,mimeType:blob.type||"audio/wav"},index);
         completed++;
       }
