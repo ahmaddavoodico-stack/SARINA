@@ -63,9 +63,10 @@ export async function dispatchSarinaMarketResearch(input: MissionInput) {
   let requestId = existing?.id as string | undefined;
   if (requestId) {
     if (!["failed", "unavailable"].includes(existing.status)) return { ok: false, status: existing.status, code: "MISSION_NOT_RETRYABLE" };
-    const { error } = await input.serviceClient.from("sarina_manus_market_research_requests")
-      .update(payload).eq("id", requestId).eq("status", existing.status);
+    const { data: claimed, error } = await input.serviceClient.from("sarina_manus_market_research_requests")
+      .update(payload).eq("id", requestId).eq("status", existing.status).select("id").maybeSingle();
     if (error) return { ok: false, status: "unavailable", code: "MISSION_RETRY_CLAIM_FAILED" };
+    if (!claimed) return { ok: true, status: "dispatching", duplicate: true };
   } else {
     const { data, error } = await input.serviceClient.from("sarina_manus_market_research_requests")
       .insert(payload).select("id").single();
