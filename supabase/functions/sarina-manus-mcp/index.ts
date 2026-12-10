@@ -383,6 +383,12 @@ mcp.tool(
       }).eq("id", externalMissionId);
       const missionLinked = !missionLinkError;
       if (missionLinkError) throw missionLinkError;
+      let requestLinked = false;
+      const { error: requestUpdateError } = await supabase.from("sarina_manus_market_research_requests")
+        .update({ status: "report_received", report_draft_id: data.id, report_received_at: now, updated_at: now })
+        .eq("external_task_id", args.external_task_id);
+      if (!requestUpdateError) requestLinked = true;
+      else console.error("market research request delivery link failed", requestUpdateError.code ?? "UNKNOWN");
       // A successful report submission is itself a verified MCP interaction.
       // Telemetry is best-effort: it must never turn a successfully saved draft into
       // an error that could cause the caller to retry and create duplicate reports.
@@ -435,7 +441,7 @@ mcp.tool(
       return {
         content: [{
           type: "text",
-          text: JSON.stringify({ ok: true, saved_as: "private_draft", draft: data, mission_linked: missionLinked, runtime_signal_recorded: runtimeSignalRecorded }),
+          text: JSON.stringify({ ok: true, saved_as: "private_draft", draft: data, mission_linked: missionLinked, request_linked: requestLinked, runtime_signal_recorded: runtimeSignalRecorded }),
         }],
       };
     } catch (error) {
