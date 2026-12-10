@@ -16,6 +16,37 @@ const MAX_OUTPUT_TOKENS = 750;
 
 type ChatMessage = { role: "user" | "assistant"; content: string };
 type StoredMessage = { id: string; sender_type: "user" | "assistant"; message_text: string | null; created_at: string };
+function formatMarketResearchReport(draft: Record<string, any>, productName: string) {
+  const lines: string[] = [
+    "## گزارش اولیه پژوهش بازار «" + productName + "»",
+    "",
+    draft.summary || "گزارش پژوهش بازار دریافت شده است.",
+  ];
+  const findings = Array.isArray(draft.findings) ? draft.findings.filter((item: unknown): item is string => typeof item === "string").slice(0, 12) : [];
+  if (findings.length) lines.push("", "## یافته‌های مهم", ...findings.map((item: string) => "• " + item));
+  const recommendations = Array.isArray(draft.recommendations) ? draft.recommendations.filter((item: unknown): item is string => typeof item === "string").slice(0, 8) : [];
+  if (recommendations.length) lines.push("", "## پیشنهادهای اولیه", ...recommendations.map((item: string) => "• " + item));
+  const sources = Array.isArray(draft.sources) ? draft.sources.filter((item: any) => item && typeof item === "object").slice(0, 12) : [];
+  if (sources.length) {
+    lines.push("", "## منابع و تاریخ دسترسی");
+    for (const source of sources) {
+      const title = typeof source.title === "string" ? source.title : "منبع";
+      const publisher = typeof source.publisher === "string" ? " — " + source.publisher : "";
+      const date = typeof source.accessed_at === "string" ? " — " + source.accessed_at : "";
+      const url = typeof source.url === "string" ? " — " + source.url : "";
+      lines.push("• " + title + publisher + date + url);
+    }
+  }
+  lines.push(
+    "",
+    "این گزارش یک بررسی اولیه بر پایه منابع ذکرشده است؛ قیمت‌ها به سطح بازار، کیفیت، واحد، فصل و تاریخ وابسته‌اند و پیشنهاد قطعی خرید یا تضمین فروش نیستند.",
+    "",
+    "## قدم بعدی",
+    "حالا که فرصت‌های بازار را دیدیم، وقت آن است زمین خودت را هم با هم بشناسیم و برای ساخت نقشه ایزومتریک مزرعه آماده شویم. قدم‌به‌قدم جلو می‌رویم.",
+  );
+  return lines.join("\n").slice(0, 7800);
+}
+
 const HISTORY_WINDOW_MS = 24 * 60 * 60 * 1000;
 
 export function validatePublicConversation(value: unknown): value is ChatMessage[] {
@@ -796,6 +827,9 @@ export async function handlePublicConversation(input: {
 
   const roleLabel = roleCodes.join(", ");
   let registrationDraftContext = "";
+  let marketResearchReport: Record<string, any> | null = null;
+  let marketResearchRequestId: string | null = null;
+  let marketResearchProductName = "";
   let activeFarmIdentityContext = "";
   let verifiedMapAreaContext = "";
   let environmentalAssessmentContext = "";
@@ -884,6 +918,21 @@ export async function handlePublicConversation(input: {
     } else if (registrationDraft) {
       registrationDraftContext = JSON.stringify(registrationDraft).slice(0, 2500);
     }
+    const { data: pendingResearch } = await serviceClient.from("sarina_manus_market_research_requests")
+      .select("id,product_name,report_draft_id")
+      .eq("owner_user_id", profile.id).eq("status", "report_received")
+      .not("report_draft_id", "is", null)
+      .order("report_received_at", { ascending: true }).limit(1).maybeSingle();
+    if (pendingResearch?.report_draft_id) {
+      const { data: researchDraft } = await serviceClient.from("sarina_manus_market_research_drafts")
+        .select("id,title,market_scope,summary,findings,sources,recommendations,status")
+        .eq("id", pendingResearch.report_draft_id).eq("status", "pending_review").maybeSingle();
+      if (researchDraft) {
+        marketResearchReport = researchDraft;
+        marketResearchRequestId = pendingResearch.id;
+        marketResearchProductName = pendingResearch.product_name;
+      }
+    }
   }
   const system = [
     "You are SARINA, a multilingual, human-first agricultural and rural-life assistant.",
@@ -895,6 +944,7 @@ export async function handlePublicConversation(input: {
     "FARMER JOURNEY ORDER: First create interest with evidence-backed market opportunities as soon as the main crop and variety are known. Explain that SARINA and the farmer will prepare the farm together gradually. Only after market insight and the farmer's sales interest should you move into the detailed farm dossier and land-design conversation. Introduce the isometric map as an enjoyable view of the farmer's own land, then collect the minimum boundary, orientation, crop rows, trees and infrastructure facts needed to build it accurately. Never make the farmer operate a technical map editor or claim a map exists before a trusted map-generation action confirms it.",
     "MAP DESIGN HANDOFF: Once the market opportunity has been discussed and the farmer is motivated to continue, progress through the farm dossier in small conversational steps. When the essential farm identity, location, area, main crop and basic planting pattern are known, set conversation_flow.current_section to map_design and explain that the next activity is to shape the farmer's own land into an attractive, rotatable isometric orchard model. Collect boundary/orientation and spatial features gradually; reuse already saved GIS and farmer-confirmed data, and ask for confirmation only where the map would otherwise be misleading. Then continue infrastructure, irrigation, vegetation and productivity details without restarting the market conversation.",
     "MANUS DISPATCH TRUTH: A conversational promise or a prepared mission description is not a dispatched task. Only say that Manus has received or is researching a task when a trusted server action confirms successful dispatch and returns its external task ID/status. If no market-research dispatch confirmation is available, tell the farmer honestly that the research request is prepared but has not yet been sent; show no researched prices until a completed report with dated, verifiable sources is received.",
+    marketResearchReport ? "A NEW PRIVATE MANUS MARKET RESEARCH REPORT HAS ARRIVED for " + marketResearchProductName + ". Present its exact summary, findings, recommendations and source/date details to the farmer in this answer before moving to the map-design step. Treat it as a preliminary private report pending review; do not claim guaranteed prices or confirmed buyers. Do not say the mission is still running." : "",
 
     "The SARINA application has built-in text-to-speech and automatically attempts to synthesize and attach audio to assistant replies. Audio file generation and playback are handled by the application, not by you directly.",
     "Never claim that SARINA lacks voice or audio-reply capability, and never direct users to external text-to-speech services as a workaround. Do not promise that a particular audio file was successfully delivered; the application handles synthesis and playback after your text response.",
@@ -1068,6 +1118,7 @@ Use observations for qualitative farmer-reported facts that do not fit a numeric
         }
       }
     }
+    if (marketResearchReport) finalAnswer = formatMarketResearchReport(marketResearchReport, marketResearchProductName);
     const { error: settleError } = await serviceClient.rpc("sarina_settle_public_chat_budget", {
       p_request_id: requestId,
       p_input_tokens: totalInputTokens,
@@ -1136,6 +1187,9 @@ Use observations for qualitative farmer-reported facts that do not fit a numeric
       console.error("SARINA assistant message persistence failed", saveAssistantError?.code ?? "UNKNOWN");
       return json(503, { ok: false, code: "CHAT_MESSAGE_SAVE_FAILED" });
     }
+    if (marketResearchRequestId) await serviceClient.from("sarina_manus_market_research_requests")
+      .update({ status: "presented", presented_at: new Date().toISOString(), updated_at: new Date().toISOString() })
+      .eq("id", marketResearchRequestId).eq("status", "report_received");
     await serviceClient.from("ai_conversations").update({ updated_at: new Date().toISOString() }).eq("id", conversationId);
     return json(200, {
       ok: true,
