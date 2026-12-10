@@ -169,7 +169,6 @@ function queryForBounds(ring) {
     query: '[out:json][timeout:20];('
       + 'way["highway"~"^(motorway|trunk|primary|secondary|tertiary|unclassified|residential|living_street|service|track|path|footway|cycleway)$"](' + box + ');'
       + 'way["waterway"~"^(river|stream|canal|ditch|drain)$"](' + box + ');'
-      + 'way["building"](' + box + ');'
       + ');out tags geom;',
   };
 }
