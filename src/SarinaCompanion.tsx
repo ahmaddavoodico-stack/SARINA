@@ -71,7 +71,6 @@ type VoicePayload={audio:Blob;mimeType:string};
 const voiceRegionAliases:Record<string,string>={"خوزستان":"khuzestan","khuzestan":"khuzestan","فارس":"fars","fars":"fars","آذربایجان شرقی":"east-azerbaijan","east azerbaijan":"east-azerbaijan","آذربایجان غربی":"west-azerbaijan","west azerbaijan":"west-azerbaijan","کرمان":"kerman","kerman":"kerman","خراسان رضوی":"khorasan-razavi","razavi khorasan":"khorasan-razavi","khorasan razavi":"khorasan-razavi"};
 function resolveVoiceRegion(value?:string|null){if(!value)return undefined;const key=value.trim().replace(/[يى]/g,"ی").replace(/ك/g,"ک").replace(/\s+/g," ").toLowerCase();return voiceRegionAliases[key];}
 
-function welcomeAudioAlreadyGenerated(userId?:string){try{return localStorage.getItem("sarina-welcome-audio-v1:"+(userId||"anonymous"))==="done";}catch{return false;}}
 function welcomeAudioAlreadyPlayed(userId?:string){try{return localStorage.getItem("sarina-welcome-played-v1:"+(userId||"anonymous"))==="done";}catch{return false;}}
 
 const guideItems:{title:string;description:string;icon:any;target:NavTarget|null;mode?:"specialist"|"inbox"|"expert";channel?:InboxChannel}[]=[
@@ -431,7 +430,6 @@ export default function SarinaCompanion({isAdmin=false,role="farmer",userId,unre
  }
 
  const activeGuideItems=role==="expert"?[guideItems[0],guideItems.find(item=>item.mode==="expert")!,guideItems.find(item=>item.target==="expert-guide")!,guideItems[4],guideItems[5]]:role==="farmer"?guideItems.filter(item=>item.mode==="specialist"||item.mode==="inbox"):guideItems;
- const latestSarinaReplyMessage=[...messages].reverse().find(message=>message.role==="sarina");
  // Audio is queued only for a newly received reply or an explicitly requested guide.
  // Opening the chat/history never starts synthesis.
  if(mapEditorOpen)return null;
