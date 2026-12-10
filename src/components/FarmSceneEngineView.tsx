@@ -190,7 +190,6 @@ function buildDocument(farm: Farm, fields: Field[], crops: Crop[], trees: any[],
 export default function FarmSceneEngineView({ farm, fields, crops, height = "clamp(300px, 58vw, 560px)" }: Props) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [notes, setNotes] = useState<string[]>([]);
   const [gisStatus, setGisStatus] = useState("در حال بررسی");
   const [showLayers, setShowLayers] = useState(false);
   const [assetRefresh, setAssetRefresh] = useState(0);
@@ -229,14 +228,6 @@ export default function FarmSceneEngineView({ farm, fields, crops, height = "cla
         setGisStatus(gisTotal > 0 ? `دریافت شد: ${osmFeatures.counts.roads} راه، ${osmFeatures.counts.waterways} آبراه` : osmFeatures.error ? `خطای GIS: ${(osmFeatures.error instanceof Error ? osmFeatures.error.message : String(osmFeatures.error)).slice(0, 260)}` : "پاسخ معتبر، بدون عارضه در محدوده جست‌وجو");
         const result = loadFarm(built.document);
         if (!result?.ok) throw new Error(result?.errors?.map((e: any) => e.message).join("؛ ") || "موتور نقشه نتوانست پرونده مزرعه را آماده کند.");
-        const extra: string[] = [...built.notes];
-        if (treeResult.error) extra.push("دریافت درختان تأییدشده ممکن نشد؛ فقط داده‌های ساختاریافته کشت نمایش داده می‌شوند.");
-        if (assetResult.error) extra.push("دارایی‌های مکانی تأییدشده در دسترس نبودند.");
-        if (featureResult.error) extra.push("مسیرهای مکانی تأییدشده در دسترس نبودند.");
-        if (osmFeatures.error) extra.push("خطای دریافت GIS: " + (osmFeatures.error instanceof Error ? osmFeatures.error.message : String(osmFeatures.error)));
-        else if (osmFeatures.empty) extra.push("سرویس‌های نقشه پاسخ معتبر دادند، اما در محدوده اطراف زمین هیچ راه یا آبراهی پیدا نکردند. نتیجه خالی ذخیره نشده و در بارگذاری بعدی دوباره بررسی می‌شود.");
-        if (result.warnings?.length) extra.push(...result.warnings.map((w: any) => w.message));
-        setNotes(extra);
       } catch (e) {
         if (active) setError(e instanceof Error ? e.message : "ساخت نقشه مزرعه انجام نشد.");
       } finally { if (active) setLoading(false); }
