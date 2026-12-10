@@ -20,42 +20,28 @@ export function formatMarketResearchReport(draft: Record<string, any>, productNa
   const findings = Array.isArray(draft.findings)
     ? draft.findings.filter((item: unknown): item is string => typeof item === "string")
     : [];
-  const take = (prefix: RegExp) => findings
+  const take = (prefix: RegExp, limit = 1) => findings
     .filter((item) => prefix.test(item))
     .map((item) => item.replace(prefix, "").trim())
     .filter(Boolean)
-    .slice(0, 8);
-  const retail = take(/^خرده.?فروشی\s*[|:：-]\s*/i);
+    .slice(0, limit)
+    .map((item) => item.slice(0, 180));
+  const retail = take(/^خرده.?فروشی\s*[|:：-]\s*/i, 2);
   const wholesale = take(/^عمده.?فروشی\s*[|:：-]\s*/i);
   const importingCountries = take(/^(?:کشورها(?:ی|ي) واردکننده|کشورها(?:ی|ي) خریدار|بازارها(?:ی|ي) واردکننده)\s*[|:：-]\s*/i);
-  const classified = /^(?:خرده.?فروشی|عمده.?فروشی|کشورها(?:ی|ي) واردکننده|کشورها(?:ی|ي) خریدار|بازارها(?:ی|ي) واردکننده)\s*[|:：-]/i;
-  const otherFindings = findings.filter((item) => !classified.test(item)).slice(0, 4);
-  const lines: string[] = [
-    "## نمای کلی بازار «" + productName + "»",
-    "",
-    typeof draft.summary === "string" && draft.summary.trim()
-      ? draft.summary.trim()
-      : "اطلاعات بازار این محصول بررسی شده است.",
-    "",
-    "## قیمت در فروشگاه‌ها (خرده‌فروشی)",
-    ...(retail.length ? retail.map((item) => "• " + item) : ["• قیمت خرده‌فروشی قابل اتکا در منابع بررسی‌شده پیدا نشد."]),
-    "",
-    "## قیمت خرید عمده",
-    ...(wholesale.length
-      ? wholesale.map((item) => "• " + item)
-      : ["• قیمت عمده‌فروشی قابل اتکا در منابع بررسی‌شده پیدا نشد؛ قیمت‌های فروشگاهی، قیمت عمده‌فروشی نیستند."]),
-    "",
-    "## کشورهای واردکننده",
-    ...(importingCountries.length
-      ? importingCountries.map((item) => "• " + item)
-      : ["• کشور واردکننده با شواهد کافی در این گزارش مشخص نشد."]),
+  const summary = typeof draft.summary === "string" && draft.summary.trim()
+    ? draft.summary.trim().slice(0, 240)
+    : "بازار این محصول در منابع در دسترس بررسی شد.";
+  const lines = [
+    "خلاصه بازار «" + productName + "»:",
+    summary,
+    "قیمت فروشگاهی: " + (retail.length ? retail.join("؛ ") : "قیمت خرده‌فروشی قابل اتکا پیدا نشد."),
+    "قیمت عمده: " + (wholesale[0] || "قیمت عمده‌فروشی قابل اتکا پیدا نشد؛ قیمت فروشگاهی، قیمت عمده نیست."),
+    "کشورهای واردکننده: " + (importingCountries[0] || "با شواهد کافی مشخص نشد."),
+    "یادآوری: قیمت فروشگاهی، مبلغ پرداختی مصرف‌کننده است؛ نه قیمت دریافتی کشاورز.",
   ];
-  if (otherFindings.length) lines.push("", "## نکات بازار", ...otherFindings.map((item) => "• " + item));
-  lines.push(
-    "",
-    "توجه: قیمت فروشگاهی، مبلغ پرداختی مصرف‌کننده است و قیمت دریافتی کشاورز یا پیشنهاد قطعی خرید محسوب نمی‌شود.",
-  );
-  return lines.join("\n").slice(0, 5200);
+  // The full research draft remains stored internally; only this short farmer-facing summary is returned and sent to TTS.
+  return lines.join("\n").slice(0, 1050);
 }
 
 const HISTORY_WINDOW_MS = 24 * 60 * 60 * 1000;
@@ -1033,7 +1019,7 @@ export async function handlePublicConversation(input: {
     "FARMER JOURNEY ORDER: First create interest with evidence-backed market opportunities as soon as the main crop and variety are known. Explain that SARINA and the farmer will prepare the farm together gradually. Only after market insight and the farmer's sales interest should you move into the detailed farm dossier and land-design conversation. Introduce the isometric map as an enjoyable view of the farmer's own land, then collect the minimum boundary, orientation, crop rows, trees and infrastructure facts needed to build it accurately. Never make the farmer operate a technical map editor or claim a map exists before a trusted map-generation action confirms it.",
     "MAP DESIGN HANDOFF: Once the market opportunity has been discussed and the farmer is motivated to continue, progress through the farm dossier in small conversational steps. When the essential farm identity, location, area, main crop and basic planting pattern are known, set conversation_flow.current_section to map_design and explain that the next activity is to shape the farmer's own land into an attractive, rotatable isometric orchard model. Collect boundary/orientation and spatial features gradually; reuse already saved GIS and farmer-confirmed data, and ask for confirmation only where the map would otherwise be misleading. Then continue infrastructure, irrigation, vegetation and productivity details without restarting the market conversation.",
     "MANUS DISPATCH TRUTH: A conversational promise or a prepared mission description is not a dispatched task. Only say that Manus has received or is researching a task when a trusted server action confirms successful dispatch and returns its external task ID/status. If no market-research dispatch confirmation is available, tell the farmer honestly that the research request is prepared but has not yet been sent; show no researched prices until a completed report with dated, verifiable sources is received.",
-    marketResearchReport ? "A NEW PRIVATE MANUS MARKET RESEARCH REPORT HAS ARRIVED for " + marketResearchProductName + ". Present its exact summary, findings, recommendations and source/date details to the farmer in this answer before moving to the map-design step. Treat it as a preliminary private report pending review; do not claim guaranteed prices or confirmed buyers. Do not say the mission is still running." : "",
+    marketResearchReport ? "A NEW PRIVATE MANUS MARKET RESEARCH REPORT HAS ARRIVED for " + marketResearchProductName + ". The complete report and source details remain stored internally. Present ONLY a concise farmer-facing summary (maximum 5 short sentences, about 90 words) covering the clearest retail price example, wholesale-price availability or absence, importing countries when supported, and the distinction between retail prices and farmer income. Never read or reproduce the full report, long findings, recommendations, source lists or URLs in the chat reply; the reply is automatically converted to audio. Then move to the map-design step. Treat the research as preliminary pending review; do not claim guaranteed prices or confirmed buyers. Do not say the mission is still running." : "",
 
     "The SARINA application has built-in text-to-speech and automatically attempts to synthesize and attach audio to assistant replies. Audio file generation and playback are handled by the application, not by you directly.",
     "Never claim that SARINA lacks voice or audio-reply capability, and never direct users to external text-to-speech services as a workaround. Do not promise that a particular audio file was successfully delivered; the application handles synthesis and playback after your text response.",
