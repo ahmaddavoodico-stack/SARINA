@@ -1,6 +1,4 @@
 import { useMemo } from 'react';
-import { InstancedMesh } from 'three';
-import { useFarmStore } from '../state/farmStore.js';
 import { containsPoint } from '../engine/index.js';
 import * as THREE from 'three';
 
@@ -14,7 +12,7 @@ function hash(n) {
  * It is generated only beside mapped roads and waterways; it never enters
  * the farm polygon and is not included in crop counts or farm records.
  */
-export default function SurroundingVegetation({ model }) {
+export default function SurroundingVegetation({ model, showRoads = true, showWaterways = true }) {
   const placements = useMemo(() => {
     const ring = model.geometry.ring;
     const candidates = [];
@@ -46,11 +44,11 @@ export default function SurroundingVegetation({ model }) {
         }
       }
     };
-    addAlong(model.roads, 'road');
-    addAlong(model.waterways, 'water');
+    if (showRoads) addAlong(model.roads, 'road');
+    if (showWaterways) addAlong(model.waterways, 'water');
     // Deterministic thinning keeps mobile rendering light and the vegetation natural.
     return candidates.filter((_, i) => hash(i + 91) > 0.2).slice(0, 520);
-  }, [model]);
+  }, [model, showRoads, showWaterways]);
 
   const groups = useMemo(() => ({
     canopy: placements.filter((p) => p.kind === 'road' || p.kind === 'water'),
