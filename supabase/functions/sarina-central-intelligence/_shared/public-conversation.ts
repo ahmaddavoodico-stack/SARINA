@@ -3,6 +3,7 @@ import { buildSarinaLanguageGuide, detectSarinaMessageLanguage, type SarinaDicti
 import { buildSarinaConversationPhraseGuide } from "../../_shared/sarina-conversation-phrases.ts";
 import { buildSarinaConversationBehaviorGuide } from "../../_shared/sarina-conversation-behavior.ts";
 import { confirmFarmRegistration, extractAndSaveFarmRegistration } from "./farm-registration.ts";
+import { dispatchSarinaMarketResearch } from "./manus-market-research.ts";
 import { retrieveFaqCandidates, buildFaqPromptContext } from "./faq-retrieval.ts";
 import { recordFaqQuestionSignal } from "./faq-question-signal.ts";
 
@@ -1002,6 +1003,7 @@ Use observations for qualitative farmer-reported facts that do not fit a numeric
     let farmRegistration: Awaited<ReturnType<typeof extractAndSaveFarmRegistration>> | null = null;
     let farmCommit: Awaited<ReturnType<typeof confirmFarmRegistration>> | null = null;
     let finalAnswer = answer;
+    let marketResearchDispatch: { ok: boolean; status: string; code?: string; task_id?: string; task_url?: string; duplicate?: boolean } | null = null;
     // Self-hosted Qwen has no per-token API charge. Keep it inside the shared request/rate guard,
     // but settle zero billable API tokens so it does not consume the $10 external-API budget.
     const totalInputTokens = isVisionRequest ? 0 : usage.prompt_tokens as number;
@@ -1013,6 +1015,36 @@ Use observations for qualitative farmer-reported facts that do not fit a numeric
         });
       } catch (registrationError) {
         console.error("SARINA farm registration extraction failed", registrationError instanceof Error ? registrationError.message : "UNKNOWN");
+      }
+      if (farmRegistration) {
+        const savedDraft = farmRegistration.draft as Record<string, any>;
+        const farmFacts = savedDraft.farm && typeof savedDraft.farm === "object" ? savedDraft.farm as Record<string, any> : {};
+        const commercial = savedDraft.commercial_plan && typeof savedDraft.commercial_plan === "object" ? savedDraft.commercial_plan as Record<string, any> : {};
+        const crops = Array.isArray(savedDraft.crops) ? savedDraft.crops as Array<Record<string, any>> : [];
+        const crop = crops.find((item) => item.crop_role === "main_crop") ?? crops[0];
+        const salesIntent = commercial.product_sales_interest === true || farmFacts.export_interest === true;
+        if (salesIntent && crop && typeof crop.crop_name === "string") {
+          const dispatch = await dispatchSarinaMarketResearch({
+            serviceClient,
+            ownerUserId: profile.id,
+            authUserId: authUser.id,
+            conversationId,
+            productName: crop.crop_name,
+            variety: typeof crop.variety === "string" ? crop.variety : null,
+            targetMarkets: Array.isArray(commercial.preferred_markets) ? commercial.preferred_markets : [],
+            quantity: typeof crop.yield_quantity === "number" ? crop.yield_quantity : null,
+            unit: typeof crop.yield_unit === "string" ? crop.yield_unit : null,
+            qualityNotes: typeof crop.quality_notes === "string" ? crop.quality_notes : null,
+          });
+          marketResearchDispatch = dispatch;
+          if (dispatch.ok && dispatch.status === "dispatched" && !dispatch.duplicate) {
+            finalAnswer += "\n\n## مأموریت پژوهش بازار ارسال شد\nاطلاعات لازم درباره «" + crop.crop_name +
+              (typeof crop.variety === "string" ? "، رقم " + crop.variety : "") +
+              "» را بدون نام و مشخصات شخصی یا پرونده خصوصی مزرعه، برای Manus فرستادم. به‌محض اینکه گزارش همراه با قیمت‌های تاریخ‌دار و منابع قابل‌بررسی به SARINA برسد، آن را در پاسخ بعدی به تو نشان می‌دهم.\n\n## قدم بعدی\nدر همین فاصله می‌توانیم آرام‌آرام برای شناخت و طراحی زمین آماده شویم.";
+          } else if (!dispatch.ok && !dispatch.duplicate) {
+            finalAnswer += "\n\n## وضعیت پژوهش بازار\nدرخواست پژوهش آماده است، اما ارسال آن به Manus هنوز تأیید نشده است. قیمت یا نتیجه‌ای را حدس نمی‌زنم؛ پس از آماده‌شدن اتصال، مأموریت را پیگیری می‌کنیم.";
+          }
+        }
       }
       const confirmationText = latestUserMessage.content.trim().toLowerCase();
       const explicitConfirmation = confirmationText.length <= 80 &&
