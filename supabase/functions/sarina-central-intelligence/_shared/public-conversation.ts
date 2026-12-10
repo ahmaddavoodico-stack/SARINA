@@ -16,6 +16,16 @@ const MAX_OUTPUT_TOKENS = 750;
 
 type ChatMessage = { role: "user" | "assistant"; content: string };
 type StoredMessage = { id: string; sender_type: "user" | "assistant"; message_text: string | null; created_at: string };
+export function sanitizeSpeechMessages(value: unknown, fallbackText: string): string[] {
+  const supplied = Array.isArray(value)
+    ? value.filter((item): item is string => typeof item === "string").map((item) => item.trim()).filter(Boolean).slice(0, 3)
+    : [];
+  const messages = supplied.map((item) => item.slice(0, 220)).filter(Boolean);
+  if (messages.length) return messages;
+  const sentences = fallbackText.split(/(?<=[.!؟。])\s+|\n+/u).map((item) => item.trim()).filter(Boolean);
+  return sentences.slice(0, 2).map((item) => item.slice(0, 180));
+}
+
 export function formatMarketResearchReport(draft: Record<string, any>, productName: string) {
   const findings = Array.isArray(draft.findings)
     ? draft.findings.filter((item: unknown): item is string => typeof item === "string")
@@ -1021,7 +1031,8 @@ export async function handlePublicConversation(input: {
     "MANUS DISPATCH TRUTH: A conversational promise or a prepared mission description is not a dispatched task. Only say that Manus has received or is researching a task when a trusted server action confirms successful dispatch and returns its external task ID/status. If no market-research dispatch confirmation is available, tell the farmer honestly that the research request is prepared but has not yet been sent; show no researched prices until a completed report with dated, verifiable sources is received.",
     marketResearchReport ? "A NEW PRIVATE MANUS MARKET RESEARCH REPORT HAS ARRIVED for " + marketResearchProductName + ". The complete report and source details remain stored internally. Present ONLY a concise farmer-facing summary (maximum 5 short sentences, about 90 words) covering the clearest retail price example, wholesale-price availability or absence, importing countries when supported, and the distinction between retail prices and farmer income. Never read or reproduce the full report, long findings, recommendations, source lists or URLs in the chat reply; the reply is automatically converted to audio. Then move to the map-design step. Treat the research as preliminary pending review; do not claim guaranteed prices or confirmed buyers. Do not say the mission is still running." : "",
 
-    "The SARINA application has built-in text-to-speech and automatically attempts to synthesize and attach audio to assistant replies. Audio file generation and playback are handled by the application, not by you directly.",
+    "VOICE SUMMARY: In every farmer JSON response, include speech_messages as an array of 1–3 short Persian spoken messages. Summarize, do not read the full answer. Each item must be at most 180 characters, sound natural when spoken, avoid URLs/source lists/markdown, and cover the most important result plus the single next action. Preserve urgent warnings and critical constraints. Split genuinely important multi-part information into separate short messages; ordinary replies should use one. The full answer remains in answer for on-screen reading. If the answer is already very short, speech_messages may contain one concise version of it.",
+    "The SARINA application has built-in text-to-speech. It synthesizes only the separate short speech_messages queue for a newly received reply; it must never synthesize old conversation history merely because the chat opens. Audio failure or exhausted quota must not affect text delivery or conversation state.",
     "Never claim that SARINA lacks voice or audio-reply capability, and never direct users to external text-to-speech services as a workaround. Do not promise that a particular audio file was successfully delivered; the application handles synthesis and playback after your text response.",
     "The authenticated user's role was verified by the server. Verified roles: " + roleLabel + ".",
     roleCodes.includes("farmer") && !farmerHasActiveFarm ? "FARM REGISTRATION GATE: Do not advance to productivity indicators or the farmer product store until the farm registration has been explicitly confirmed and the server has created the authenticated farmer's active farm. Continue collecting only missing farm facts and announce the next farm-registration step." : "",
@@ -1106,6 +1117,7 @@ Use observations for qualitative farmer-reported facts that do not fit a numeric
       throw new Error(isVisionRequest ? "QWEN_VISION_INVALID_RESPONSE" : "GROQ_INVALID_RESPONSE");
     }
     let answer = rawContent.trim();
+    let speechMessages: string[] = [];
     let farmExtraction: unknown = null;
     let productivityExtraction: ProductivityProposal = { measurements: [], observations: [] };
     let storeExtraction: StoreOfferProposal = emptyStoreOfferProposal();
@@ -1114,6 +1126,7 @@ Use observations for qualitative farmer-reported facts that do not fit a numeric
         const structured = JSON.parse(rawContent);
         if (typeof structured?.answer !== "string" || !structured.answer.trim()) throw new Error("INVALID_FARMER_CHAT_JSON");
         answer = structured.answer.trim();
+        speechMessages = sanitizeSpeechMessages(structured.speech_messages, answer);
         farmExtraction = workflowContext ? null : structured.farm_registration ?? null;
         if (workflowContext === "productivity") {
           productivityExtraction = sanitizeProductivityProposal(structured.productivity_updates, workflowMetricCodes, workflowMetricUnits);
@@ -1317,6 +1330,7 @@ Use observations for qualitative farmer-reported facts that do not fit a numeric
       user_message_id: savedUserMessage.id,
       assistant_message_id: savedAssistantMessage.id,
       answer: finalAnswer,
+      speech_messages: sanitizeSpeechMessages(speechMessages, finalAnswer),
       provider: isVisionRequest ? "self-hosted-qwen" : "groq",
       model: isVisionRequest ? visionModel : MODEL,
       role: roleCodes,
