@@ -85,12 +85,12 @@ export default function SurroundingVegetation({ model, showRoads = true, showWat
   if (!placements.length) return null;
   return (
     <group>
-      <instancedMesh ref={canopyRef} args={[undefined, undefined, groups.canopy.length]} castShadow receiveShadow>
+      <instancedMesh ref={canopyRef} args={[null, null, groups.canopy.length]} castShadow receiveShadow>
         <icosahedronGeometry args={[1, 1]} />
         <meshStandardMaterial color="#668b50" roughness={1} />
       </instancedMesh>
       {groups.low.length > 0 && (
-        <instancedMesh ref={lowRef} args={[undefined, undefined, groups.low.length]} castShadow receiveShadow>
+        <instancedMesh ref={lowRef} args={[null, null, groups.low.length]} castShadow receiveShadow>
           <icosahedronGeometry args={[1, 0]} />
           <meshStandardMaterial color="#8da66a" roughness={1} />
         </instancedMesh>
