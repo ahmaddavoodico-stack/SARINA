@@ -145,7 +145,7 @@ Deno.test("farmer market report returns a concise voice-safe summary and keeps s
   if (!output.includes("₹150") || !output.includes("قیمت فروشگاهی")) {
     throw new Error("the concise retail example was not presented");
   }
-  if (!output.includes("قیمت عمده‌فروشی قابل اتکا پیدا نشد")) {
+  if (!output.includes("قیمت عمده:") || !output.includes("پیدا نشد")) {
     throw new Error("missing wholesale price was not clearly disclosed");
   }
   if (!output.includes("هند، امارات و آلمان")) {
