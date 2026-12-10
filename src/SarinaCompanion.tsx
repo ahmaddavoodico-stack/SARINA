@@ -270,9 +270,15 @@ export default function SarinaCompanion({isAdmin=false,role="farmer",userId,unre
     if(role==="farmer"){const cached:Record<string,string>={};for(const item of [{id:"farm-guide-1"},{id:"farm-guide-2"},{id:"farm-guide-3"}]){try{const blob=await loadSharedGuideAudio(item.id);if(blob)cached[item.id]=URL.createObjectURL(blob);}catch{/* Shared guide audio can be generated once on first use. */}}if(active)setGuideAudioUrls(cached);}
     const restored=Array.isArray(data.messages)?await Promise.all(data.messages.map(async(item:any)=>{
      const id=String(item.id);
-     let audioUrl:string|undefined;
-     try{const blob=await loadChatAudio(id);if(blob)audioUrl=URL.createObjectURL(blob);}catch{/* Text history remains available if local audio storage is unavailable. */}
-     return {id,role:item.role==="farmer"?"farmer":"sarina",text:audioUrl&&item.role==="farmer"?"پیام صوتی":typeof item.text==="string"?item.text:"",audioUrl,created_at:item.created_at} as ChatMessage;
+     const audioUrls:string[]=[];
+     try{
+      for(let index=0;index<3;index++){
+       const blob=await loadChatAudio(index===0?id:id+":speech:"+index);
+       if(blob)audioUrls[index]=URL.createObjectURL(blob);
+      }
+     }catch{/* Text history remains available if local audio storage is unavailable. */}
+     const compactAudioUrls=audioUrls.filter(Boolean);
+     return {id,role:item.role==="farmer"?"farmer":"sarina",text:compactAudioUrls.length&&item.role==="farmer"?"پیام صوتی":typeof item.text==="string"?item.text:"",audioUrl:compactAudioUrls[0],audioUrls:compactAudioUrls,created_at:item.created_at} as ChatMessage;
     })):[];
     commitMessages(restored);
    }catch{
