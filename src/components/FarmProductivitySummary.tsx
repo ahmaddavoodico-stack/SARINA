@@ -198,7 +198,7 @@ export function FarmProductivityCompactLine({farmId,onOpen}:{farmId:string;onOpe
    <span style={{display:"block",height:"100%",width:score===null?"0%":score+"%",borderRadius:999,background:color,transition:"width .35s ease"}}/>
   </span>
   <span style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:8,marginTop:4}}>
-   <strong style={{fontSize:16,lineHeight:1.2,fontVariantNumeric:"tabular-nums",color}}>{score===null?"—":fa(score)+"٪"}</strong>
+   <strong style={{fontSize:16,lineHeight:1.2,fontVariantNumeric:"tabular-nums",color}}>{score===null?"—":fa(score)}</strong><span style={{fontSize:9,color:"#7b887e"}}>از ۱۰۰</span>
    <span style={{fontSize:9,color:"#7b887e"}}>{label}</span>
   </span>
  </button>;
