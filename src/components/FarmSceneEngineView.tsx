@@ -167,13 +167,9 @@ function buildDocument(farm: Farm, fields: Field[], crops: Crop[], trees: any[],
     }
   }
 
-  for (const structure of osmFeatures?.structures || []) {
-    const duplicate = structures.some((existing) => Math.hypot(existing.position[0] - structure.position[0], existing.position[1] - structure.position[1]) < 5);
-    if (!duplicate) structures.push(structure);
-  }
   if (osmFeatures && !osmFeatures.error) {
-    const total = osmFeatures.counts.roads + osmFeatures.counts.waterways + osmFeatures.counts.structures;
-    if (total) notes.push(String(total) + " عارضهٔ نقشه‌ای از OpenStreetMap دریافت شد؛ این داده‌ها راهنمای نقشه‌اند و هنوز برداشت میدانی/تأییدشده نیستند.");
+    const total = osmFeatures.counts.roads + osmFeatures.counts.waterways;
+    if (total) notes.push(String(total) + " مسیر جاده و آبراه از OpenStreetMap دریافت شد؛ این داده‌ها راهنمای نقشه‌اند و هنوز برداشت میدانی/تأییدشده نیستند.");
     if (osmFeatures.stale) notes.push("به‌دلیل در دسترس نبودن سرویس نقشه، از نسخهٔ ذخیره‌شدهٔ قبلی OpenStreetMap استفاده شد.");
   }
 
@@ -229,7 +225,7 @@ export default function FarmSceneEngineView({ farm, fields, crops, height = "cla
         ]);
         if (!active) return;
         const built = buildDocument(farm, fields, crops, treeResult.data || [], assetResult.data || [], featureResult.data || [], osmFeatures);
-        const gisTotal = osmFeatures.counts.roads + osmFeatures.counts.waterways + osmFeatures.counts.structures;
+        const gisTotal = osmFeatures.counts.roads + osmFeatures.counts.waterways;
         setGisStatus(gisTotal > 0 ? `دریافت شد: ${osmFeatures.counts.roads} راه، ${osmFeatures.counts.waterways} آبراه` : osmFeatures.error ? `خطای GIS: ${(osmFeatures.error instanceof Error ? osmFeatures.error.message : String(osmFeatures.error)).slice(0, 260)}` : "پاسخ معتبر، بدون عارضه در محدوده جست‌وجو");
         const result = loadFarm(built.document);
         if (!result?.ok) throw new Error(result?.errors?.map((e: any) => e.message).join("؛ ") || "موتور نقشه نتوانست پرونده مزرعه را آماده کند.");
