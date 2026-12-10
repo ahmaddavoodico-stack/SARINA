@@ -8,12 +8,13 @@ type Props={
   onTranscription:(text:string)=>void;
   onVoiceMessage:(payload:VoicePayload)=>void|Promise<void>;
   textToSpeak?:string;
+  speechMessages?:string[];
   speechRequestId?:string|number;
   speechLanguage?:"fa"|"ar";
   region?:string;
   disabled?:boolean;
   autoGenerateAudio?:boolean;
-  onVoiceReplyAudio:(payload:VoicePayload)=>void|Promise<void>;
+  onVoiceReplyAudio:(payload:VoicePayload,segmentIndex:number)=>void|Promise<void>;
   onAudioGenerationComplete:(success:boolean)=>void;
 };
 
@@ -40,7 +41,7 @@ async function accessToken():Promise<string>{
   return data.session.access_token;
 }
 
-export default function VoiceMessageControls({onTranscription,onVoiceMessage,textToSpeak,speechRequestId,speechLanguage="fa",region,disabled=false,autoGenerateAudio=false,onVoiceReplyAudio,onAudioGenerationComplete}:Props){
+export default function VoiceMessageControls({onTranscription,onVoiceMessage,textToSpeak,speechMessages,speechRequestId,speechLanguage="fa",region,disabled=false,autoGenerateAudio=false,onVoiceReplyAudio,onAudioGenerationComplete}:Props){
   const [recording,setRecording]=useState(false);
   const [processing,setProcessing]=useState(false);
   const [notice,setNotice]=useState("");
@@ -100,32 +101,39 @@ export default function VoiceMessageControls({onTranscription,onVoiceMessage,tex
     if(recorderRef.current?.state==="recording"){recorderRef.current.stop();setRecording(false);}
   }
 
-  async function generateReplyAudio(){
-    const text=textToSpeak?.trim();
-    if(!text||!apiBase||disabled||processing)return;
+  async function generateReplyAudio(messages:string[]){
+    if(!messages.length||!apiBase||disabled||processing)return;
     setNotice("");
     setProcessing(true);
-    let generated=false;
+    let completed=0;
     try{
       const token=await accessToken();
-      const response=await fetchVoice(apiBase+"/v1/synthesize",{method:"POST",headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},body:JSON.stringify({text,language:speechLanguage})});
-      if(!response.ok){const payload=await response.json().catch(()=>({}));throw new Error(payload.detail||"تولید فایل صوتی پاسخ انجام نشد.");}
-      const blob=await response.blob();
-      await onVoiceReplyAudio({audio:blob,mimeType:blob.type||"audio/wav"});
-      generated=true;
-    }catch(error){setNotice(error instanceof Error?error.message:"تولید فایل صوتی پاسخ ناموفق بود.");}
-    finally{setProcessing(false);onAudioGenerationComplete(generated);}
+      for(let index=0;index<messages.length;index++){
+        const text=messages[index].trim();
+        if(!text)continue;
+        const response=await fetchVoice(apiBase+"/v1/synthesize",{method:"POST",headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},body:JSON.stringify({text,language:speechLanguage})});
+        if(!response.ok){const payload=await response.json().catch(()=>({}));throw new Error(payload.detail||"تولید پیام صوتی انجام نشد.");}
+        const blob=await response.blob();
+        await onVoiceReplyAudio({audio:blob,mimeType:blob.type||"audio/wav"},index);
+        completed++;
+      }
+    }catch(error){
+      setNotice(error instanceof Error?error.message:"تولید فایل صوتی پاسخ ناموفق بود. پاسخ متنی همچنان در دسترس است.");
+    }finally{
+      setProcessing(false);
+      onAudioGenerationComplete(completed===messages.length);
+    }
   }
 
   const lastGeneratedRef=useRef<string|number|undefined>(undefined);
   useEffect(()=>{
-    const text=textToSpeak?.trim();
-    const requestId=speechRequestId??text;
-    if(autoGenerateAudio&&text&&requestId!==lastGeneratedRef.current&&!disabled&&!processing){
+    const messages=(speechMessages?.length?speechMessages:[textToSpeak?.trim()||""]).filter(Boolean);
+    const requestId=speechRequestId??messages.join("|");
+    if(autoGenerateAudio&&messages.length&&requestId!==lastGeneratedRef.current&&!disabled&&!processing){
       lastGeneratedRef.current=requestId;
-      void generateReplyAudio();
+      void generateReplyAudio(messages);
     }
-  },[autoGenerateAudio,textToSpeak,speechRequestId,disabled,processing]);
+  },[autoGenerateAudio,textToSpeak,speechMessages,speechRequestId,disabled,processing]);
 
   return <div className="sarina-voice-controls" dir="rtl">
     <div className="sarina-voice-actions">
