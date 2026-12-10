@@ -1,5 +1,6 @@
 import {
   formatMarketResearchReport,
+  sanitizeSpeechMessages,
   hasAffirmativeSalesIntent,
   isSocialAcknowledgementMessage,
   validatePublicConversation,
@@ -22,6 +23,22 @@ Deno.test("public conversation accepts Unicode emoji-only and mixed text message
   ]);
   if (!emojiOnly || !mixed || whitespaceOnly) {
     throw new Error("Unicode emoji text must pass ordinary conversation validation without accepting blank messages");
+  }
+});
+
+Deno.test("speech summaries are short, limited, and never required for text delivery", () => {
+  const supplied = sanitizeSpeechMessages([
+    "نتیجه اصلی بازار مشخص شد.",
+    "قیمت عمده هنوز با منبع معتبر تأیید نشده است.",
+    "قدم بعدی بررسی بسته‌بندی است.",
+    "این پیام چهارم نباید وارد صف شود.",
+  ], "پاسخ کامل متنی");
+  if (supplied.length !== 3 || supplied.some((item) => item.length > 220)) {
+    throw new Error("speech queue must contain at most three short messages");
+  }
+  const fallback = sanitizeSpeechMessages(null, "پاسخ کوتاه. قدم بعدی را بررسی می‌کنیم.");
+  if (fallback.length === 0 || fallback.length > 2) {
+    throw new Error("a safe short speech fallback should be available without changing the text answer");
   }
 });
 
