@@ -11,7 +11,7 @@ import FarmerExternalCommunicationInbox from "./components/FarmerExternalCommuni
 import FarmerSpecialistRecommendationPanel from "./components/FarmerSpecialistRecommendationPanel";
 import "./components/sarina-communication-center.css";
 
-type ChatMessage={id:string|number;role:"farmer"|"sarina";text:string;internalText?:string;audioUrl?:string;imageUrl?:string;created_at?:string};
+type ChatMessage={id:string|number;role:"farmer"|"sarina";text:string;internalText?:string;audioUrl?:string;audioUrls?:string[];imageUrl?:string;created_at?:string};
 type SarinaAnswerPart={kind:"heading"|"paragraph";text:string};
 function renderSarinaAnswer(value:string){
  const lines=value.split(/\r?\n/),parts:SarinaAnswerPart[]=[],paragraph:string[]=[];
@@ -157,6 +157,7 @@ export default function SarinaCompanion({isAdmin=false,role="farmer",userId,unre
  const[historyLoaded,setHistoryLoaded]=useState(false);
  const[welcomeAudioUrl,setWelcomeAudioUrl]=useState<string|undefined>(undefined);
  const[guideSpeechRequest,setGuideSpeechRequest]=useState<{id:string;text:string}|null>(null);
+ const[speechQueueRequest,setSpeechQueueRequest]=useState<{id:string;messages:string[]}|null>(null);
  const[guideAudioUrls,setGuideAudioUrls]=useState<Record<string,string>>({});
  const[guideReadIds,setGuideReadIds]=useState<string[]>(()=>{try{return JSON.parse(localStorage.getItem("sarina-guide-read-v1:"+(userId||"anonymous"))||"[]");}catch{return [];}});
  const[readMessageIds,setReadMessageIds]=useState<string[]>(()=>{try{return JSON.parse(localStorage.getItem("sarina-chat-read-v1:"+(userId||"anonymous"))||"[]");}catch{return [];}});
@@ -354,8 +355,13 @@ export default function SarinaCompanion({isAdmin=false,role="farmer",userId,unre
    const normalizedMessages=latestUserMessage&&typeof data.user_message_id==="string"
     ?messagesRef.current.filter(message=>message.role!=="farmer"||message.id===latestUserMessage.id||message.text!==latestUserMessage.text||Math.abs(Date.parse(message.created_at||"")-Date.parse(latestUserMessage.created_at||""))>120000).map(message=>message.id===latestUserMessage.id?{...message,id:data.user_message_id}:message)
     :messagesRef.current;
-   commitMessages([...normalizedMessages,{id:typeof data.assistant_message_id==="string"?data.assistant_message_id:Date.now()+1,role:"sarina" as const,text:data.answer,created_at:new Date().toISOString()}].slice(-12));
-   setStatus("پاسخ سارینا · گفت‌وگوی امن و ثبت مصرف");
+   const assistantMessageId=typeof data.assistant_message_id==="string"?data.assistant_message_id:Date.now()+1;
+   commitMessages([...normalizedMessages,{id:assistantMessageId,role:"sarina" as const,text:data.answer,created_at:new Date().toISOString()}].slice(-12));
+   const spokenMessages=Array.isArray(data.speech_messages)
+    ?data.speech_messages.filter((item:any)=>typeof item==="string"&&item.trim()).slice(0,3).map((item:string)=>item.trim().slice(0,220))
+    :[String(data.answer).split(/(?<=[.!؟。])\s+|\n+/u).map((item:string)=>item.trim()).find(Boolean)||String(data.answer).slice(0,180)];
+   if(spokenMessages.length)setSpeechQueueRequest({id:String(assistantMessageId),messages:spokenMessages});
+   setStatus("پاسخ سارینا آماده شد؛ پیام صوتی کوتاه در حال آماده‌سازی است.");
   }catch(error){
    const code=error instanceof Error?error.message:"SARINA_CHAT_REQUEST_FAILED";
    setStatus(code.includes("AI_MONTHLY_BUDGET_EXHAUSTED")?"سقف بودجه ماهانه هوش مصنوعی تکمیل شده است؛ پاسخ‌گویی پس از دوره بعدی دوباره فعال می‌شود.":code.includes("RATE_LIMITED")?"برای حفظ کیفیت و کنترل هزینه، کمی بعد دوباره پیام بدهید.":code.includes("ACTIVE_ACCOUNT_REQUIRED")?"برای گفتگو با سارینا، حساب کاربری باید فعال باشد.":code.includes("VISION_PROVIDER_NOT_CONFIGURED")?"موتور بینایی سارینا هنوز روی سرور آماده نشده است؛ فعلاً می‌توانی پیام متنی یا صوتی بفرستی.":code.includes("VISION_PROVIDER_UNAVAILABLE")?"موتور بینایی موقتاً پاسخ نمی‌دهد؛ لطفاً کمی بعد دوباره تلاش کن.":code.includes("FARMER_IMAGE_UPLOAD_ONLY")?"ارسال تصویر در حال حاضر فقط برای پرونده مزرعه کشاورز فعال است.":"فعلاً ارتباط با پاسخ‌گوی سارینا برقرار نشد. لطفاً کمی بعد دوباره تلاش کنید.");
@@ -389,7 +395,7 @@ export default function SarinaCompanion({isAdmin=false,role="farmer",userId,unre
   pendingVoiceIdRef.current=id;
   setStatus("پیام صوتی ضبط شد؛ در حال تبدیل محلی گفتار به متن در سرویس SARINA...");
  }
- async function receiveVoiceReplyAudio(payload:VoicePayload){
+ async function receiveVoiceReplyAudio(payload:VoicePayload,segmentIndex=0){
   if(guideAudioTargetRef.current){
    const id=guideAudioTargetRef.current;guideAudioTargetRef.current=null;
    let sharedBlob=payload.audio;try{sharedBlob=await saveSharedGuideAudio(id, payload.audio);}catch{/* Text guide remains available if shared storage is unavailable. */}
@@ -405,9 +411,14 @@ export default function SarinaCompanion({isAdmin=false,role="farmer",userId,unre
   }
   const latest=[...messagesRef.current].reverse().find(message=>message.role==="sarina");
   if(!latest)return;
-  try{await saveChatAudio(latest.id,payload.audio);}catch{/* Text reply remains persisted if local audio storage is unavailable. */}
+  try{await saveChatAudio(segmentIndex===0?latest.id:String(latest.id)+":speech:"+segmentIndex,payload.audio);}catch{/* Text reply remains persisted if local audio storage is unavailable. */}
   const audioUrl=URL.createObjectURL(payload.audio);
-  const next=messagesRef.current.map(message=>message.id===latest.id?{...message,audioUrl}:message);
+  const next=messagesRef.current.map(message=>{
+   if(message.id!==latest.id)return message;
+   const audioUrls=[...(message.audioUrls||[])];
+   audioUrls[segmentIndex]=audioUrl;
+   return {...message,audioUrl:audioUrls[0]||message.audioUrl,audioUrls};
+  });
   commitMessages(next);
  }
  function receiveTranscription(text:string){
@@ -421,9 +432,8 @@ export default function SarinaCompanion({isAdmin=false,role="farmer",userId,unre
 
  const activeGuideItems=role==="expert"?[guideItems[0],guideItems.find(item=>item.mode==="expert")!,guideItems.find(item=>item.target==="expert-guide")!,guideItems[4],guideItems[5]]:role==="farmer"?guideItems.filter(item=>item.mode==="specialist"||item.mode==="inbox"):guideItems;
  const latestSarinaReplyMessage=[...messages].reverse().find(message=>message.role==="sarina");
- const welcomeAudioNeeded=welcomeVisible&&!welcomeAudioUrl&&!welcomeAudioAlreadyGenerated(userId);
- const latestSarinaReply=welcomeVisible?welcomeText:latestSarinaReplyMessage?.text;
- if(welcomeAudioNeeded)welcomeAudioTargetRef.current=true;
+ // Audio is queued only for a newly received reply or an explicitly requested guide.
+ // Opening the chat/history never starts synthesis.
  if(mapEditorOpen)return null;
  return <div className="sarina-companion" dir="rtl">
   {open&&<section className={"sarina-chat-panel"+(!isAdmin?" farmer-mode":"")} aria-label="مرکز ارتباط و راهنمایی سارینا">
@@ -449,7 +459,7 @@ export default function SarinaCompanion({isAdmin=false,role="farmer",userId,unre
      {messages.map(message=><div key={message.id} className={"sarina-message "+(message.role==="farmer"?"from-farmer":"from-sarina")+(message.role==="sarina"&&!readMessageIds.includes(String(message.id))?" is-unread":" is-read")}><div className="sarina-message-identity" style={{display:"flex",alignItems:"center",gap:8,marginBottom:6}}>
       {message.role==="farmer"?(currentAvatarUrl?<img src={currentAvatarUrl} alt="" style={{width:32,height:32,borderRadius:"50%",objectFit:"cover"}}/>:<span style={{width:32,height:32,borderRadius:"50%",display:"grid",placeItems:"center",background:"#edf4eb",color:"#47734e"}}><UserRound size={17}/></span>):<img src="/sarina-logo.svg" alt="سارینا" style={{width:32,height:32,borderRadius:"50%",objectFit:"contain",background:"#f0f7ed",padding:3}}/>}
       <span style={{display:"grid",gap:2}}><b className="sarina-message-sender">{message.role==="farmer"?(currentDisplayName||"شما"):"SARINA"}</b><small style={{fontSize:10,color:"#718174"}}>{message.role==="farmer"?(role==="expert"?"متخصص":role==="admin"?"مدیر سامانه":role==="organization"?"نماینده سازمان":"کشاورز"):"همراه هوشمند"}</small></span>
-     </div>{message.imageUrl&&<img src={message.imageUrl} alt="تصویر ارسال‌شده در گفتگو" style={{display:"block",maxWidth:"min(100%,320px)",maxHeight:280,objectFit:"contain",borderRadius:12,margin:"6px 0"}}/>}{message.audioUrl&&<audio controls preload="metadata" src={message.audioUrl} aria-label={"پیام صوتی از "+(message.role==="farmer"?"شما":"SARINA")} onPlay={event=>{const current=event.currentTarget;current.closest(".sarina-chat-panel")?.querySelectorAll("audio").forEach(other=>{if(other!==current)other.pause();});}}/>}{message.role==="sarina"?renderSarinaAnswer(message.text):message.text}{message.role==="sarina"&&<small className="sarina-read-receipt">{readMessageIds.includes(String(message.id))?"خوانده‌شده":"خوانده‌نشده"}</small>}</div>)}
+     </div>{message.imageUrl&&<img src={message.imageUrl} alt="تصویر ارسال‌شده در گفتگو" style={{display:"block",maxWidth:"min(100%,320px)",maxHeight:280,objectFit:"contain",borderRadius:12,margin:"6px 0"}}/>}{(message.audioUrls?.length?message.audioUrls:message.audioUrl?[message.audioUrl]:[]).map((audioUrl,index)=><audio key={String(message.id)+"-audio-"+index} controls preload="metadata" src={audioUrl} aria-label={"پیام صوتی "+(index+1)+" از "+(message.role==="farmer"?"شما":"SARINA")} onPlay={event=>{const current=event.currentTarget;current.closest(".sarina-chat-panel")?.querySelectorAll("audio").forEach(other=>{if(other!==current)other.pause();});}}/>)}{message.role==="sarina"?renderSarinaAnswer(message.text):message.text}{message.role==="sarina"&&<small className="sarina-read-receipt">{readMessageIds.includes(String(message.id))?"خوانده‌شده":"خوانده‌نشده"}</small>}</div>)}
      {role==="farmer"&&farmRegistration&&<section aria-label="پیشرفت ثبت مزرعه با سارینا" style={{margin:"12px 0",padding:"12px 14px",border:"1px solid #dce9d9",borderRadius:14,background:"#f7fbf5",color:"#294b31"}}>
       <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:8,marginBottom:8}}><strong style={{fontSize:13}}>پرونده مزرعه در حال تکمیل</strong><span style={{fontSize:11,color:"#53765a"}}>{farmRegistration.status==="confirmed"?"پرونده اولیه ثبت شده":farmRegistration.status==="ready_for_review"?"آماده بازبینی اولیه":"ثبت تدریجی اطلاعات"}</span></div>
       <div style={{fontSize:12,lineHeight:1.9}}>
@@ -478,7 +488,7 @@ export default function SarinaCompanion({isAdmin=false,role="farmer",userId,unre
      {CHAT_IMAGE_ATTACHMENTS_ENABLED&&pendingImage&&<div style={{display:"flex",alignItems:"center",gap:8,padding:"7px 10px",background:"#f0f7ed",borderRadius:12,margin:"0 8px 8px"}}><img src={pendingImage.previewUrl} alt="پیش‌نمایش تصویر انتخاب‌شده" style={{width:54,height:54,objectFit:"cover",borderRadius:8}}/><span style={{flex:1,fontSize:12}}>تصویر آماده ارسال است</span><button type="button" onClick={()=>setPendingImage(null)} aria-label="حذف تصویر انتخاب‌شده"><X size={16}/></button></div>}
      {CHAT_IMAGE_ATTACHMENTS_ENABLED&&imageInputError&&<div role="alert" style={{fontSize:12,color:"#a33",padding:"4px 10px"}}>{imageInputError}</div>}
      {CHAT_IMAGE_ATTACHMENTS_ENABLED&&<input ref={imageInputRef} type="file" accept="image/jpeg,image/png,image/webp" style={{display:"none"}} onChange={event=>void chooseChatImage(event.target.files?.[0])}/>}
-     <VoiceMessageControls region={farmRegion} onVoiceMessage={receiveVoiceMessage} onTranscription={receiveTranscription} textToSpeak={guideSpeechRequest?.text||(welcomeAudioNeeded?welcomeText:latestSarinaReplyMessage?.audioUrl?undefined:latestSarinaReply)} speechRequestId={guideSpeechRequest?.id||(welcomeAudioNeeded?welcomeAudioId:latestSarinaReplyMessage?.id)} speechLanguage="fa" autoGenerateAudio onVoiceReplyAudio={receiveVoiceReplyAudio} onAudioGenerationComplete={(success)=>{if(welcomeAudioTargetRef.current&&!success)welcomeAudioTargetRef.current=false;if(guideAudioTargetRef.current&&!success){guideAudioTargetRef.current=null;setGuideSpeechRequest(null);}}} disabled={busy||!historyLoaded}/>
+     <VoiceMessageControls region={farmRegion} onVoiceMessage={receiveVoiceMessage} onTranscription={receiveTranscription} textToSpeak={guideSpeechRequest?.text} speechMessages={speechQueueRequest?.messages} speechRequestId={speechQueueRequest?.id||guideSpeechRequest?.id} speechLanguage="fa" autoGenerateAudio={Boolean(speechQueueRequest||guideSpeechRequest)} onVoiceReplyAudio={receiveVoiceReplyAudio} onAudioGenerationComplete={()=>{setSpeechQueueRequest(null);if(welcomeAudioTargetRef.current)welcomeAudioTargetRef.current=false;if(guideAudioTargetRef.current){guideAudioTargetRef.current=null;setGuideSpeechRequest(null);}}} disabled={busy||!historyLoaded}/>
      {CHAT_IMAGE_ATTACHMENTS_ENABLED&&<button type="button" onClick={()=>imageInputRef.current?.click()} disabled={busy||!historyLoaded||imagePreparing} aria-label="افزودن عکس مزرعه" title="ارسال عکس"><ImagePlus size={19}/></button>}
      <input value={draft} onChange={e=>setDraft(e.target.value)} placeholder="اینجا برای سارینا بنویس..." aria-label="پیام شما به سارینا" maxLength={2000} disabled={busy||!historyLoaded}/>
      <button type="submit" disabled={(!draft.trim()&&!pendingImage)||busy||!historyLoaded||imagePreparing} aria-label="ارسال پیام">{imagePreparing?<span className="sarina-chat-spinner"/>:busy?<span className="sarina-chat-spinner"/>:<ArrowUp size={18}/>}</button>
