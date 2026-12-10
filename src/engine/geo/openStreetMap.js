@@ -142,7 +142,7 @@ function stableHash(value) {
 }
 
 function cacheKey(farmId, ring) {
-  return 'sarina:osm:v3:' + String(farmId) + ':' + stableHash(ring);
+  return 'sarina:osm:v4:' + String(farmId) + ':' + stableHash(ring);
 }
 
 function readCache(key) {
