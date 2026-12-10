@@ -1200,10 +1200,14 @@ Use observations for qualitative farmer-reported facts that do not fit a numeric
       await serviceClient.from("sarina_manus_market_research_requests")
         .update({ status: "presented", presented_at: new Date().toISOString(), updated_at: new Date().toISOString() })
         .eq("id", marketResearchRequestId).eq("status", "report_received");
-      await extractAndSaveFarmRegistration({ serviceClient, ownerUserId: profile.id, conversationId, extraction: {
-        commercial_plan: { market_research_status: "completed" },
-        conversation_flow: { current_section: "map_design", current_step: "land_shape", announced_next_step: "قدم بعدی شناخت مرز و شکل زمین برای ساخت نقشه ایزومتریک مزرعه است.", completed_steps: ["market_research"], pending_topic: "map_design", last_resolved_topic: "market_research", open_questions: [] },
-      } });
+      try {
+        await extractAndSaveFarmRegistration({ serviceClient, ownerUserId: profile.id, conversationId, extraction: {
+          commercial_plan: { market_research_status: "completed" },
+          conversation_flow: { current_section: "map_design", current_step: "land_shape", announced_next_step: "قدم بعدی شناخت مرز و شکل زمین برای ساخت نقشه ایزومتریک مزرعه است.", completed_steps: ["market_research"], pending_topic: "map_design", last_resolved_topic: "market_research", open_questions: [] },
+        } });
+      } catch (flowError) {
+        console.error("SARINA map-design handoff state save failed", flowError instanceof Error ? flowError.message : "UNKNOWN");
+      }
     }
     await serviceClient.from("ai_conversations").update({ updated_at: new Date().toISOString() }).eq("id", conversationId);
     return json(200, {
