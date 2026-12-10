@@ -49,6 +49,42 @@ function formatMarketResearchReport(draft: Record<string, any>, productName: str
 
 const HISTORY_WINDOW_MS = 24 * 60 * 60 * 1000;
 
+function normalizeConversationSignal(value: string): string {
+  return value.normalize("NFKC").toLocaleLowerCase()
+    .replace(/[\u200c\u200e\u200f]/g, " ")
+    .replace(/[يى]/g, "ی").replace(/ك/g, "ک")
+    .replace(/[^\p{L}\p{N}]+/gu, " ").replace(/\s+/g, " ").trim();
+}
+
+export function hasAffirmativeSalesIntent(messages: readonly ChatMessage[]): boolean {
+  for (let index = 1; index < messages.length; index++) {
+    const previous = messages[index - 1];
+    const current = messages[index];
+    if (previous.role !== "assistant" || current.role !== "user") continue;
+    const prompt = normalizeConversationSignal(previous.content);
+    const reply = normalizeConversationSignal(current.content);
+    const asksAboutSales = /(فروش|صادرات|بازار|بازاریابی)/.test(prompt) &&
+      /(می خواهی|می خوای|دوست داری|تمایل|علاقه|برنامه ریزی|میخواهی)/.test(prompt);
+    const affirmative = /^(بله|بلی|آره|اره|حتما|می خواهم|میخوام|دوست دارم|مایلم|yes|yeah|sure|i do|i want to)(?:\s|$)/.test(reply);
+    if (asksAboutSales && affirmative) return true;
+  }
+  return false;
+}
+
+export function isSocialAcknowledgementMessage(value: string): boolean {
+  const normalized = normalizeConversationSignal(value);
+  const match = normalized.match(/^(?:خیلی )?(متشکرم|ممنون(?:م)?|سپاسگزارم|سپاس|مرسی|دستت درد نکنه)(?:\s+(.*))?$/);
+  if (!match) return false;
+  const tail = (match[2] ?? "").trim();
+  if (!tail) return true;
+  const allowed = new Set([
+    "لطفا", "هر", "وقت", "زمان", "به", "محض", "وقتی", "آماده", "شد", "بشود",
+    "اطلاع", "خبر", "بده", "بدهی", "من", "منتظر", "هستم", "می", "مانم",
+    "مرحله", "بعد", "رسید", "رسیدن", "اعلام", "کن", "کنی",
+  ]);
+  return tail.split(/\s+/).every((word) => allowed.has(word));
+}
+
 export function validatePublicConversation(value: unknown): value is ChatMessage[] {
   if (!Array.isArray(value) || value.length === 0 || value.length > MAX_MESSAGES) return false;
   let total = 0;
@@ -1066,6 +1102,19 @@ Use observations for qualitative farmer-reported facts that do not fit a numeric
       } catch (registrationError) {
         console.error("SARINA farm registration extraction failed", registrationError instanceof Error ? registrationError.message : "UNKNOWN");
       }
+      // A clear affirmative reply to SARINA's immediately preceding sales/export question is
+      // explicit consent. Persist it deterministically instead of relying on model extraction.
+      if (farmRegistration && hasAffirmativeSalesIntent(modelMessages)) {
+        try {
+          const consentUpdate = await extractAndSaveFarmRegistration({
+            serviceClient, ownerUserId: profile.id, conversationId,
+            extraction: { commercial_plan: { product_sales_interest: true, market_research_status: "not_requested" } },
+          });
+          if (consentUpdate) farmRegistration = consentUpdate;
+        } catch (consentError) {
+          console.error("SARINA sales-intent persistence failed", consentError instanceof Error ? consentError.message : "UNKNOWN");
+        }
+      }
       if (farmRegistration) {
         const savedDraft = farmRegistration.draft as Record<string, any>;
         const farmFacts = savedDraft.farm && typeof savedDraft.farm === "object" ? savedDraft.farm as Record<string, any> : {};
@@ -1127,6 +1176,18 @@ Use observations for qualitative farmer-reported facts that do not fit a numeric
     if (marketResearchReport && !farmCommit) finalAnswer = formatMarketResearchReport(marketResearchReport, marketResearchProductName);
     if (marketResearchDispatch?.ok && marketResearchDispatch.status === "dispatched" && !marketResearchDispatch.duplicate && farmCommit) {
       finalAnswer += "\n\nمأموریت پژوهش بازار محصول شما نیز به Manus ارسال شد؛ نتیجه پس از دریافت گزارش مستند در گفت‌وگو ارائه می‌شود.";
+    }
+    // Social acknowledgements should not trigger another generated copy of the previous answer.
+    if (isSocialAcknowledgementMessage(latestUserMessage.content) && !marketResearchReport && !farmCommit) {
+      if (marketResearchDispatch?.ok && marketResearchDispatch.status === "dispatched") {
+        finalAnswer = "خواهش می‌کنم. مأموریت پژوهش بازار به Manus ارسال شد؛ به‌محض دریافت گزارش مستند، نتیجه را همین‌جا به تو نشان می‌دهم. 🌱";
+      } else if (marketResearchDispatch?.ok) {
+        finalAnswer = "خواهش می‌کنم. درخواست پژوهش بازار در سامانه ثبت شده و وضعیتش را پیگیری می‌کنم؛ وقتی گزارش مستند برسد، همین‌جا به تو نشان می‌دهم. 🌱";
+      } else if (marketResearchDispatch) {
+        finalAnswer = "خواهش می‌کنم. هنوز ارسال مأموریت به Manus از طرف سامانه تأیید نشده است؛ قیمت یا گزارشی را حدس نمی‌زنم و مشکل را پیگیری می‌کنیم. 🌱";
+      } else {
+        finalAnswer = "خواهش می‌کنم. وقتی گزارش واقعی به SARINA برسد، همین‌جا خبرت می‌کنم. 🌱";
+      }
     }
     const { error: settleError } = await serviceClient.rpc("sarina_settle_public_chat_budget", {
       p_request_id: requestId,
