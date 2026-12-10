@@ -130,7 +130,7 @@ Deno.test("short gratitude and notify-me messages are treated as social acknowle
   }
 });
 
-Deno.test("farmer market overview separates retail, wholesale and importing countries without exposing sources", () => {
+Deno.test("farmer market report returns a concise voice-safe summary and keeps sources private", () => {
   const output = formatMarketResearchReport({
     summary: "بازار این محصول در چند کشور بررسی شد.",
     findings: [
@@ -142,16 +142,16 @@ Deno.test("farmer market overview separates retail, wholesale and importing coun
     recommendations: ["این پیشنهاد نباید به گزارش کشاورز اختصاصی تبدیل شود."],
     sources: [{ title: "منبع داخلی", publisher: "ناشر", accessed_at: "2026-12-10", url: "https://example.com/source" }],
   }, "خرمای برحی");
-  if (!output.includes("قیمت در فروشگاه‌ها") || !output.includes("₹150")) {
-    throw new Error("retail store prices were not presented");
+  if (!output.includes("₹150") || !output.includes("قیمت فروشگاهی")) {
+    throw new Error("the concise retail example was not presented");
   }
-  if (!output.includes("قیمت خرید عمده") || !output.includes("قیمت عمده نیستند")) {
+  if (!output.includes("قیمت عمده‌فروشی قابل اتکا پیدا نشد")) {
     throw new Error("missing wholesale price was not clearly disclosed");
   }
   if (!output.includes("هند، امارات و آلمان")) {
     throw new Error("importing countries were not presented");
   }
-  if (output.includes("example.com") || output.includes("منبع داخلی") || output.includes("پیشنهاد نباید")) {
-    throw new Error("internal sources or irrelevant recommendations leaked into the farmer-facing overview");
+  if (output.length > 1050 || output.includes("example.com") || output.includes("منبع داخلی") || output.includes("پیشنهاد نباید")) {
+    throw new Error("the farmer-facing voice summary is too long or leaks internal sources/recommendations");
   }
 });
