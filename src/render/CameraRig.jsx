@@ -124,8 +124,13 @@ export default function CameraRig({ model }) {
   // A two-finger outward pinch backs out to the normal orbit camera.
   useEffect(() => {
     const point = (event) => ({ x: event.clientX, y: event.clientY });
+    const previousTouchAction = domElement.style.touchAction;
+    domElement.style.touchAction = 'none';
     const onDown = (event) => {
       if (!walking.current) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      try { domElement.setPointerCapture(event.pointerId); } catch {}
       pointers.current.set(event.pointerId, point(event));
       if (pointers.current.size === 2) {
         const pts = [...pointers.current.values()];
@@ -173,6 +178,7 @@ export default function CameraRig({ model }) {
     };
     const onUp = (event) => {
       pointers.current.delete(event.pointerId);
+      try { if (domElement.hasPointerCapture(event.pointerId)) domElement.releasePointerCapture(event.pointerId); } catch {}
       if (pointers.current.size < 2) pinchDistance.current = 0;
     };
     const onClick = (event) => {
@@ -192,6 +198,8 @@ export default function CameraRig({ model }) {
       domElement.removeEventListener('pointerup', onUp, true);
       domElement.removeEventListener('pointercancel', onUp, true);
       domElement.removeEventListener('click', onClick, true);
+      domElement.style.touchAction = previousTouchAction;
+      pointers.current.clear();
     };
   }, [domElement, camera, model]);
 
