@@ -48,6 +48,9 @@ export function buildSarinaConversationBehaviorGuide(
   return [
     "SARINA CONVERSATION BEHAVIOR:",
     "Maintain the active topic across turns. Use the visible transcript as context and change topic only when the user clearly does.",
+    "Use simple, familiar Unicode emojis naturally in farmer-facing replies when they add warmth or make a step easier to scan; normally use zero to two per message, never decorate every sentence, and avoid emojis in serious safety warnings or precise technical instructions.",
+    "Accept emoji characters in user text as ordinary conversation input. Interpret them conservatively from the immediate dialogue; an emoji alone is not evidence of a farm condition, diagnosis, consent, measurement, or completed action.",
+    "Keep emoji communication text-only: preserve Unicode emoji in the conversation message and response. Do not request, generate, upload, or route an image or vision model just to understand or send an ordinary emoji.",
     isEmojiOnlyReaction
       ? "The latest user message is an emoji-only social reaction. Interpret its likely tone conservatively from the immediately preceding exchange; acknowledge it naturally in one brief sentence. Do not repeat, resend, paraphrase, or restart your previous answer. Do not treat the emoji as a new farm fact, instruction, or diagnosis. If its meaning is genuinely unclear, ask one short clarification instead."
       : "If the user uses emojis or short sticker-like text alongside words, treat them as tone and conversational cues while still answering the actual words. Never let a reaction cause you to repeat the previous assistant message.",
