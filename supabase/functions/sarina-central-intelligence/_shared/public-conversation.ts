@@ -1125,6 +1125,9 @@ Use observations for qualitative farmer-reported facts that do not fit a numeric
       }
     }
     if (marketResearchReport && !farmCommit) finalAnswer = formatMarketResearchReport(marketResearchReport, marketResearchProductName);
+    if (marketResearchDispatch?.ok && marketResearchDispatch.status === "dispatched" && !marketResearchDispatch.duplicate && farmCommit) {
+      finalAnswer += "\\n\\nمأموریت پژوهش بازار محصول شما نیز به Manus ارسال شد؛ نتیجه پس از دریافت گزارش مستند در گفت‌وگو ارائه می‌شود.";
+    }
     const { error: settleError } = await serviceClient.rpc("sarina_settle_public_chat_budget", {
       p_request_id: requestId,
       p_input_tokens: totalInputTokens,
@@ -1193,7 +1196,7 @@ Use observations for qualitative farmer-reported facts that do not fit a numeric
       console.error("SARINA assistant message persistence failed", saveAssistantError?.code ?? "UNKNOWN");
       return json(503, { ok: false, code: "CHAT_MESSAGE_SAVE_FAILED" });
     }
-    if (marketResearchRequestId) {
+    if (marketResearchRequestId && marketResearchReport && !farmCommit) {
       await serviceClient.from("sarina_manus_market_research_requests")
         .update({ status: "presented", presented_at: new Date().toISOString(), updated_at: new Date().toISOString() })
         .eq("id", marketResearchRequestId).eq("status", "report_received");
