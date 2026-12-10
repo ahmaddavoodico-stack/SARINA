@@ -1075,7 +1075,7 @@ Use observations for qualitative farmer-reported facts that do not fit a numeric
     buildSarinaLanguageGuide(latestUserMessage.content, language),
     buildSarinaConversationPhraseGuide(language),
     buildSarinaConversationBehaviorGuide(modelMessages, language),
-    roleCodes.includes("farmer") && !workflowContext ? "FINAL RESPONSE FORMAT OVERRIDE: output valid JSON only with exactly the top-level keys answer and farm_registration. answer is the farmer-facing reply in natural Persian; farm_registration is a compact patch of only explicitly reported facts. Do not output markdown fences or any text outside JSON." : "",
+    roleCodes.includes("farmer") && !workflowContext ? "FINAL RESPONSE FORMAT OVERRIDE: output valid JSON only with exactly the top-level keys answer, farm_registration, and speech_messages. answer is the full farmer-facing reply in natural Persian; farm_registration is a compact patch of only explicitly reported facts; speech_messages is an array of 1–3 concise spoken Persian summaries, each no longer than 180 characters, with the most important result and next action. Never put the full answer into speech_messages. Do not output markdown fences or any text outside JSON." : "",
   ].join(" ");
 
   const startedAt = Date.now();
