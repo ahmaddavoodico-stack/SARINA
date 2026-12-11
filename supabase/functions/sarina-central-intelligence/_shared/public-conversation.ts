@@ -13,6 +13,32 @@ const MAX_MESSAGES = 8;
 const MAX_MESSAGE_CHARS = 2_000;
 const MAX_TOTAL_CHARS = 8_000;
 const MAX_OUTPUT_TOKENS = 750;
+const GROQ_RETRY_SYSTEM_PREFIX_CHARS = 20_000;
+const GROQ_RETRY_SYSTEM_SUFFIX_CHARS = 5_000;
+const GROQ_RETRY_HISTORY_CHARS = 2_600;
+
+export function buildCompactProviderRetry(system: string, messages: readonly ChatMessage[]) {
+  const compactSystem = system.length <= GROQ_RETRY_SYSTEM_PREFIX_CHARS + GROQ_RETRY_SYSTEM_SUFFIX_CHARS
+    ? system
+    : system.slice(0, GROQ_RETRY_SYSTEM_PREFIX_CHARS) +
+      "\\n[Optional middle context omitted after provider payload-size rejection.]\\n" +
+      system.slice(-GROQ_RETRY_SYSTEM_SUFFIX_CHARS);
+  const recent = messages.slice(-3);
+  const compactMessages: ChatMessage[] = [];
+  let remaining = GROQ_RETRY_HISTORY_CHARS;
+  for (let index = recent.length - 1; index >= 0; index--) {
+    const message = recent[index];
+    const perMessageLimit = index === recent.length - 1 ? 2_000 : 900;
+    const clipped = message.content.length > perMessageLimit
+      ? message.content.slice(-perMessageLimit)
+      : message.content;
+    if (remaining <= 0) break;
+    const content = clipped.length > remaining ? clipped.slice(-remaining) : clipped;
+    if (content) compactMessages.unshift({ role: message.role, content });
+    remaining -= content.length;
+  }
+  return { system: compactSystem, messages: compactMessages };
+}
 
 type ChatMessage = { role: "user" | "assistant"; content: string };
 type StoredMessage = { id: string; sender_type: "user" | "assistant"; message_text: string | null; created_at: string };
@@ -1105,26 +1131,32 @@ Use observations for qualitative farmer-reported facts that do not fit a numeric
           ] }
         : message
     );
-    const response = await fetch(
-      isVisionRequest ? visionEndpoint : "https://api.groq.com/openai/v1/chat/completions",
-      {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${isVisionRequest ? visionApiKey : groqApiKey}`,
-          "Content-Type": "application/json",
-        },
-        signal: AbortSignal.timeout(isVisionRequest ? 90_000 : 45_000),
-        body: JSON.stringify({
-          model: isVisionRequest ? visionModel : MODEL,
-          messages: [{ role: "system", content: system }, ...providerMessages],
-          temperature: 0.3,
-          max_tokens: isVisionRequest ? 700 : MAX_OUTPUT_TOKENS,
-          ...(!isVisionRequest && roleCodes.includes("farmer") ? { reasoning_effort: "low", reasoning_format: "hidden" } : {}),
-          stream: false,
-          ...(roleCodes.includes("farmer") ? { response_format: { type: "json_object" } } : {}),
-        }),
-      },
-    );
+    const endpoint = isVisionRequest ? visionEndpoint : "https://api.groq.com/openai/v1/chat/completions";
+    const requestHeaders = {
+      Authorization: `Bearer ${isVisionRequest ? visionApiKey : groqApiKey}`,
+      "Content-Type": "application/json",
+    };
+    const sendProviderRequest = (systemPrompt: string, messages: unknown[]) => fetch(endpoint, {
+      method: "POST",
+      headers: requestHeaders,
+      signal: AbortSignal.timeout(isVisionRequest ? 90_000 : 45_000),
+      body: JSON.stringify({
+        model: isVisionRequest ? visionModel : MODEL,
+        messages: [{ role: "system", content: systemPrompt }, ...messages],
+        temperature: 0.3,
+        max_tokens: isVisionRequest ? 700 : MAX_OUTPUT_TOKENS,
+        ...(!isVisionRequest && roleCodes.includes("farmer") ? { reasoning_effort: "low", reasoning_format: "hidden" } : {}),
+        stream: false,
+        ...(roleCodes.includes("farmer") ? { response_format: { type: "json_object" } } : {}),
+      }),
+    });
+    let response = await sendProviderRequest(system, providerMessages);
+    if (!isVisionRequest && response.status === 413) {
+      // Retry once with a smaller prompt/history. The full transcript remains stored;
+      // only this provider attempt is compacted, and the latest farmer message is retained.
+      const compact = buildCompactProviderRetry(system, modelMessages);
+      response = await sendProviderRequest(compact.system, compact.messages);
+    }
     if (!response.ok) throw new Error(`${isVisionRequest ? "QWEN_VISION" : "GROQ"}_HTTP_${response.status}`);
     const data = await response.json();
     const rawContent = data?.choices?.[0]?.message?.content;
@@ -1391,10 +1423,12 @@ Use observations for qualitative farmer-reported facts that do not fit a numeric
     const code = error instanceof Error ? error.message : "AI_PROVIDER_REQUEST_FAILED";
     console.error("SARINA public chat provider error", code);
     const visionProviderFailed = isVisionRequest && code.startsWith("QWEN_VISION");
-    return json(code === "GROQ_HTTP_429" ? 429 : 502, {
+    return json(code === "GROQ_HTTP_429" ? 429 : code === "GROQ_HTTP_413" ? 413 : 502, {
       ok: false,
       code: code === "GROQ_HTTP_429" ? "AI_PROVIDER_RATE_LIMITED"
+        : code === "GROQ_HTTP_413" ? "AI_PROVIDER_REQUEST_TOO_LARGE"
         : visionProviderFailed ? "VISION_PROVIDER_UNAVAILABLE" : "AI_PROVIDER_UNAVAILABLE",
+      retryable: code === "GROQ_HTTP_413" ? false : true,
     });
   }
 }
