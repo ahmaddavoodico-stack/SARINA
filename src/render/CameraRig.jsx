@@ -60,6 +60,47 @@ export default function CameraRig({ model }) {
   const pinchDistance = useRef(0);
   const dragged = useRef(false);
 
+  // Keep aerial wheel zoom anchored to the ground point beneath the cursor.
+  // Capture phase prevents OrbitControls from applying an additional target-centred zoom.
+  useEffect(() => {
+    const element = domElement;
+    const raycaster = new THREE.Raycaster();
+    const pointer = new THREE.Vector2();
+    const { baseMeters = 0, slopePercent = { x: 0, z: 0 } } = model.geometry.elevation ?? {};
+    const normal = new THREE.Vector3(-(slopePercent.x || 0) / 100, 1, -(slopePercent.z || 0) / 100);
+    const normalLength = normal.length();
+    const groundPlane = new THREE.Plane(normal.normalize(), -baseMeters / normalLength);
+    const onGroundAnchoredWheel = (event) => {
+      if (!controls.current || walking.current) return;
+      const rect = element.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
+      pointer.set(
+        ((event.clientX - rect.left) / rect.width) * 2 - 1,
+        -((event.clientY - rect.top) / rect.height) * 2 + 1,
+      );
+      raycaster.setFromCamera(pointer, camera);
+      const anchor = raycaster.ray.intersectPlane(groundPlane, new THREE.Vector3()) ?? controls.current.target.clone();
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      const target = controls.current.target;
+      const currentDistance = camera.position.distanceTo(target);
+      if (!currentDistance) return;
+      const nextDistance = THREE.MathUtils.clamp(
+        currentDistance * Math.exp(event.deltaY * 0.001),
+        2,
+        size * 2.2,
+      );
+      const scale = nextDistance / currentDistance;
+      const cameraOffset = camera.position.clone().sub(anchor);
+      const targetOffset = target.clone().sub(anchor);
+      camera.position.copy(anchor).addScaledVector(cameraOffset, scale);
+      target.copy(anchor).addScaledVector(targetOffset, scale);
+      controls.current.update();
+    };
+    element.addEventListener('wheel', onGroundAnchoredWheel, { capture: true, passive: false });
+    return () => element.removeEventListener('wheel', onGroundAnchoredWheel, true);
+  }, [domElement, camera, model.geometry.elevation, size]);
+
   const groundAt = (x, z) => plotHeight(model.geometry.elevation, x, z);
   const forward = () => new THREE.Vector3(Math.sin(yaw.current), 0, Math.cos(yaw.current));
   const aim = () => {
