@@ -267,6 +267,8 @@ export default function FarmSceneEngineView({ farm, fields, crops, height = "cla
         <button type="button" onClick={() => setCameraMode("isometric")} style={controlStyle}>ایزومتریک</button>
         <button type="button" onClick={() => setCameraMode("overview")} style={controlStyle}>نمای بالا</button>
         <button type="button" onClick={() => setCameraMode("firstPerson")} style={controlStyle}>قدم‌زدن</button>
+        <button type="button" onClick={() => setCameraMode("ground")} style={controlStyle}>نمای زمینی</button>
+        <button type="button" onClick={() => setCameraMode("grove")} style={controlStyle}>نمای باغ</button>
         <button type="button" onClick={() => setShowLayers((v) => !v)} style={controlStyle}>لایه‌ها</button>
       </div>
       {showLayers && <div style={{ position: "absolute", left: 10, top: 48, width: 190, maxHeight: "55%", overflow: "auto", background: "#ffffffed", border: "1px solid #cbd9c8", borderRadius: 12, padding: 9, color: "#294a34", fontSize: 11, pointerEvents: "auto" }}>
