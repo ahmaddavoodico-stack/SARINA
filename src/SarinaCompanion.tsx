@@ -66,6 +66,7 @@ async function saveSharedGuideAudio(id:string,blob:Blob):Promise<Blob>{
 }
 
 type SarinaCompanionProps={isAdmin?:boolean;role?:SarinaRole;userId?:string;unreadCount?:number;onNavigate?:(destination:NavTarget)=>void};
+type KnowledgeGapItem={id:string;question_text_redacted:string;context_excerpt_redacted:string|null;gap_category:string;reason:string;research_brief:string|null;interim_answer:string|null;user_role:string;language_code:string;status:string;created_at:string};
 type VoicePayload={audio:Blob;mimeType:string};
 
 const voiceRegionAliases:Record<string,string>={"خوزستان":"khuzestan","khuzestan":"khuzestan","فارس":"fars","fars":"fars","آذربایجان شرقی":"east-azerbaijan","east azerbaijan":"east-azerbaijan","آذربایجان غربی":"west-azerbaijan","west azerbaijan":"west-azerbaijan","کرمان":"kerman","kerman":"kerman","خراسان رضوی":"khorasan-razavi","razavi khorasan":"khorasan-razavi","khorasan razavi":"khorasan-razavi"};
@@ -172,6 +173,8 @@ export default function SarinaCompanion({isAdmin=false,role="farmer",userId,unre
  const gpsRequestedRef=useRef(false);
  const[status,setStatus]=useState("");
  const[unreadMarketCount,setUnreadMarketCount]=useState(0);
+ const[knowledgeGaps,setKnowledgeGaps]=useState<KnowledgeGapItem[]>([]);
+ const[knowledgeGapInboxStatus,setKnowledgeGapInboxStatus]=useState("");
  const[farmRegion,setFarmRegion]=useState<string|undefined>(undefined);
  const messagesRef=useRef<ChatMessage[]>([]);
  const chatBodyRef=useRef<HTMLDivElement|null>(null);
@@ -200,6 +203,23 @@ export default function SarinaCompanion({isAdmin=false,role="farmer",userId,unre
  },[open,role,conversationMode,workflowContext,userId]);
 
  function commitMessages(next:ChatMessage[]){messagesRef.current=next;setMessages(next);}
+ async function refreshKnowledgeGapInbox(){
+  if(!isAdmin||!supabase)return;
+  try{
+   const{data,error}=await supabase.functions.invoke("sarina-central-intelligence",{body:{mode:"owner_knowledge_gap_inbox"}});
+   if(error||!data?.ok||!Array.isArray(data.items))throw error||new Error("KNOWLEDGE_GAP_INBOX_UNAVAILABLE");
+   setKnowledgeGaps(data.items as KnowledgeGapItem[]);
+   setKnowledgeGapInboxStatus("");
+  }catch{
+   setKnowledgeGapInboxStatus("دریافت پرسش‌های نیازمند بررسی موقتاً ممکن نشد.");
+  }
+ }
+ useEffect(()=>{
+  if(!isAdmin||!open)return;
+  void refreshKnowledgeGapInbox();
+  const timer=window.setInterval(()=>void refreshKnowledgeGapInbox(),30000);
+  return()=>window.clearInterval(timer);
+ },[isAdmin,open]);
  async function refreshConversationMessages(){
   if(!supabase||!conversationId)return;
   try{
@@ -459,6 +479,25 @@ export default function SarinaCompanion({isAdmin=false,role="farmer",userId,unre
     {conversationMode==="inbox"&&(role==="farmer"||role==="expert")&&userId?<FarmerExternalCommunicationInbox userId={userId} channel={inboxChannel} onBack={()=>setConversationMode("sarina")}/>:conversationMode==="specialist"&&role==="farmer"&&userId?<div className="sarina-specialist-chat-view"><FarmerSpecialistChatInbox userId={userId} mode="farmer" compact/></div>:conversationMode==="expert"&&role==="expert"&&userId?<div className="sarina-specialist-chat-view"><FarmerSpecialistChatInbox userId={userId} mode="expert" profileId={expertChatProfile?.id} verified={expertChatProfile?.verification_status==="verified"}/></div>:<>
     <div className="sarina-chat-body" ref={chatBodyRef} onScroll={handleChatScroll}>
      <div className="sarina-chat-bottom-spacer" aria-hidden="true"/>
+     {isAdmin&&<section aria-label="پرسش‌های نیازمند بررسی مالک" style={{margin:"12px 0 16px",padding:14,border:"1px solid #d8e6d4",borderRadius:14,background:"#f7fbf5",color:"#294b31"}}>
+      <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:8,marginBottom:10}}>
+       <strong style={{fontSize:13}}>پرسش‌های نیازمند بررسی</strong>
+       <span style={{fontSize:11,color:"#58745b"}}>{knowledgeGaps.length.toLocaleString("fa-IR")} مورد باز</span>
+      </div>
+      {knowledgeGapInboxStatus&&<p role="status" style={{fontSize:11,color:"#8a6330",margin:"0 0 8px"}}>{knowledgeGapInboxStatus}</p>}
+      {knowledgeGaps.length===0
+       ?<p style={{fontSize:12,lineHeight:1.8,margin:0,color:"#607263"}}>در حال حاضر پرسش ثبت‌شده‌ای برای بررسی مالک وجود ندارد.</p>
+       :knowledgeGaps.map(item=><article key={item.id} style={{padding:"10px 0",borderTop:"1px solid #e1eadf"}}>
+         <div style={{display:"flex",justifyContent:"space-between",gap:8,alignItems:"center",marginBottom:5}}>
+          <span style={{fontSize:10,fontWeight:700,color:"#54765a"}}>{item.gap_category==="needs_current_research"?"نیازمند تحقیق به‌روز":item.gap_category==="needs_calculation"?"نیازمند محاسبه":item.gap_category==="needs_specialist"?"نیازمند نظر متخصص":item.gap_category==="insufficient_context"?"اطلاعات ناکافی":item.gap_category==="technical_capability"?"نیازمند قابلیت فنی":"شکاف دانشی"}</span>
+          <small style={{fontSize:10,color:"#718174"}}>{new Date(item.created_at).toLocaleDateString("fa-IR")}</small>
+         </div>
+         <strong style={{display:"block",fontSize:12,lineHeight:1.8,color:"#263d2a"}}>{item.question_text_redacted}</strong>
+         <p style={{fontSize:11,lineHeight:1.8,margin:"5px 0",color:"#526456"}}>علت ارجاع: {item.reason}</p>
+         {item.research_brief&&<p style={{fontSize:11,lineHeight:1.8,margin:"4px 0",color:"#526456"}}>موضوع بررسی: {item.research_brief}</p>}
+         {item.context_excerpt_redacted&&<details style={{fontSize:11,marginTop:5}}><summary style={{cursor:"pointer",color:"#58745b"}}>زمینه کوتاه گفت‌وگو</summary><p style={{whiteSpace:"pre-wrap",lineHeight:1.8}}>{item.context_excerpt_redacted}</p></details>}
+        </article>)}
+     </section>}
      {welcomeVisible&&<><div className="sarina-welcome-message"><span className="sarina-sparkle"><Sparkles size={15}/></span><strong>{isAdmin?"سلام! به مرکز مدیریت SARINA خوش آمدید 🌱":role==="expert"?"سلام! به فضای تخصصی SARINA خوش آمدید 🌱":"سلام! به SARINA خوش آمدید 🌱"}</strong>{welcomeAudioUrl&&<audio controls autoPlay={false} preload="metadata" src={welcomeAudioUrl} aria-label="پیام خوشامدگویی صوتی سارینا" onPlay={event=>{welcomeAudioPlayedRef.current=true;try{localStorage.setItem("sarina-welcome-played-v1:"+(userId||"anonymous"),"done");}catch{/* Playback remains one-time for this mounted session. */}const current=event.currentTarget;current.closest(".sarina-chat-panel")?.querySelectorAll("audio").forEach(other=>{if(other!==current)other.pause();});}}/>}<p>{isAdmin?"من در پایش سامانه، کاربران و هماهنگی خدمات همراه شما هستم.":role==="expert"?"من در بررسی پرونده‌ها، تصمیم‌های تخصصی و همراهی کشاورزان کنار شما هستم.":role==="organization"?"من برای پیگیری خدمات و همکاری‌های سازمانی در کنار شما هستم.":role==="livestock_keeper"?"من در مدیریت دامداری و فعالیت‌های مزرعه همراه شما هستم.":"من همراه شما در مسیر مراقبت از مزرعه هستم. هر زمان پرسشی داشتید، کافی است با من صحبت کنید."}</p></div>
      {welcomeVisible&&role==="farmer"&&farmerGuideMessages.map(item=><article key={item.id} className={"sarina-guide-message"+(guideReadIds.includes(item.id)?" is-read":" is-unread")}><div className="sarina-guide-message-top"><strong>{item.title}</strong><span>{guideReadIds.includes(item.id)?"خوانده‌شده":"خوانده‌نشده"}</span></div><p>{item.text}</p>{guideAudioUrls[item.id]?<audio controls preload="metadata" src={guideAudioUrls[item.id]} aria-label={"راهنمای صوتی "+item.title} onPlay={event=>{markGuideRead(item.id);const current=event.currentTarget;current.closest(".sarina-chat-panel")?.querySelectorAll("audio").forEach(other=>{if(other!==current)other.pause();});}}/>:<button type="button" className="sarina-guide-audio-button" onClick={()=>{guideAudioTargetRef.current=item.id;setGuideSpeechRequest({id:item.id+":"+(userId||"anonymous"),text:item.text});}}>آماده‌کردن پیام صوتی</button>}<button type="button" className="sarina-guide-read-button" onClick={()=>markGuideRead(item.id)}>{guideReadIds.includes(item.id)?"خوانده شد":"علامت‌گذاری به‌عنوان خوانده‌شده"}</button></article>)} </>}
      {messages.map(message=><div key={message.id} className={"sarina-message "+(message.role==="farmer"?"from-farmer":"from-sarina")+(message.role==="sarina"&&!readMessageIds.includes(String(message.id))?" is-unread":" is-read")}><div className="sarina-message-identity" style={{display:"flex",alignItems:"center",gap:8,marginBottom:6}}>
@@ -505,7 +544,7 @@ export default function SarinaCompanion({isAdmin=false,role="farmer",userId,unre
   <div className="sarina-launcher-wrap">
    <button type="button" className="sarina-launcher-copy" onClick={toggleOpen} aria-expanded={open}><span className="sarina-launcher-title">Add to Chat</span><span className="sarina-launcher-subtitle">{isAdmin?"دستیار مدیر":"ارتباط و راهنمایی"}</span></button>
    <button type="button" className={"sarina-launcher-avatar"+(open?" is-open":"")} onClick={toggleOpen} aria-label={open?"بستن مرکز ارتباط":"بازکردن مرکز ارتباط SARINA"} aria-expanded={open}><SarinaCharacter className="sarina-avatar" large/><span className="sarina-online-dot"/></button>
-   <span className="sarina-launcher-chevron">{open?<ChevronDown size={15}/>:<MessageCircle size={15}/>}</span>{(unreadCount+unreadMarketCount+(welcomePending?1:0))>0&&<span className="sarina-unread-badge" role="status" aria-label={`${unreadCount+unreadMarketCount+(welcomePending?1:0)} پیام خوانده‌نشده`}>{unreadCount+unreadMarketCount+(welcomePending?1:0)>99?"99+":(unreadCount+unreadMarketCount+(welcomePending?1:0)).toLocaleString("fa-IR")}</span>}
+   <span className="sarina-launcher-chevron">{open?<ChevronDown size={15}/>:<MessageCircle size={15}/>}</span>{(unreadCount+unreadMarketCount+(welcomePending?1:0)+(isAdmin?knowledgeGaps.length:0))>0&&<span className="sarina-unread-badge" role="status" aria-label={`${unreadCount+unreadMarketCount+(welcomePending?1:0)+(isAdmin?knowledgeGaps.length:0)} پیام خوانده‌نشده`}>{unreadCount+unreadMarketCount+(welcomePending?1:0)+(isAdmin?knowledgeGaps.length:0)>99?"99+":(unreadCount+unreadMarketCount+(welcomePending?1:0)+(isAdmin?knowledgeGaps.length:0)).toLocaleString("fa-IR")}</span>}
   </div>
  </div>;
 }
