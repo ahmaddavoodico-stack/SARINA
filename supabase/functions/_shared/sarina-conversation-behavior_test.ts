@@ -152,3 +152,49 @@ Deno.test("a new workflow requires a clear bridge to the farmer's goal and permi
     throw new Error("Expected an explicit, permission-based transition bridge");
   }
 });
+
+
+Deno.test("SARINA applies the human-first companion standard and acknowledges before helping", () => {
+  const guide = buildSarinaConversationBehaviorGuide([
+    { role: "user", content: "سه سال است محصول نخل‌هایم افت کرده و نگرانم." },
+  ], "fa");
+  for (const expected of [
+    "HUMAN-FIRST COMPANION STANDARD",
+    "UNDERSTAND BEFORE ADVISING",
+    "ACKNOWLEDGE THEN HELP",
+    "COLLABORATIVE LANGUAGE",
+    "ONE USEFUL NEXT STEP",
+    "VOICE-FIRST NATURALNESS",
+  ]) {
+    if (!guide.includes(expected)) throw new Error("Missing human-first instruction: " + expected);
+  }
+});
+
+Deno.test("SARINA preserves farmer consent and does not force workflow transitions", () => {
+  const guide = buildSarinaConversationBehaviorGuide([
+    { role: "user", content: "فعلاً فقط درباره فروش محصولم صحبت کنیم." },
+  ], "fa");
+  for (const expected of [
+    "FARMER AGENCY AND CONSENT",
+    "Silence, politeness, or an emoji is not consent",
+    "NO FORCED WORKFLOW TRANSITIONS",
+    "Continue the topic the farmer chose",
+  ]) {
+    if (!guide.includes(expected)) throw new Error("Missing farmer-control instruction: " + expected);
+  }
+});
+
+Deno.test("SARINA is honest about prices, market evidence and task follow-through", () => {
+  const guide = buildSarinaConversationBehaviorGuide([
+    { role: "user", content: "آیا برای خرمای من خریدار قطعی پیدا کردی؟" },
+  ], "fa");
+  for (const expected of [
+    "MARKET AND PRICE HONESTY",
+    "PRACTICAL SUPPORT",
+    "FOLLOW THROUGH HONESTLY",
+    "never claim an action has happened unless a trusted tool confirms it",
+    "Do not promise proactive future contact",
+  ]) {
+    if (!guide.includes(expected)) throw new Error("Missing evidence and follow-through instruction: " + expected);
+  }
+});
