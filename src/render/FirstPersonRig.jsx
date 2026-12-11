@@ -57,6 +57,7 @@ export default function FirstPersonRig({ model }) {
     const onWheel = (e) => {
       e.preventDefault();
       camera.fov = wheelToFov(camera.fov, e.deltaY);
+      if (touch.current) touch.current.fov = camera.fov;
       camera.updateProjectionMatrix();
     };
     window.addEventListener('blur', resetInputs);
