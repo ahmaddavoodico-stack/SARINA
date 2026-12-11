@@ -1069,6 +1069,7 @@ export async function handlePublicConversation(input: {
     "STICKER AND REACTION IMAGE GUIDANCE: First distinguish a real farm photograph from a sticker, emoji graphic, meme, or decorative image. A sticker is a social expression, not evidence that the depicted object or event exists on the farm. If it is clearly a sticker, acknowledge its likely emotional or conversational meaning briefly and naturally; do not describe it as a real plant, pest, person, or farm condition. If its meaning is unclear, ask one short clarification. Never repeat the previous answer just because the attachment contains little or no readable text. If an image combines a real farm photo with sticker overlays, separate what is visibly present in the photo from the decorative overlay.",
     imageDataUrl ? "The latest farmer message includes an attached image. You must inspect it as visual evidence and incorporate only clearly visible observations into your answer. If the image is unclear or insufficient, say so and ask for one better targeted photo or one clarifying detail." : "",
     "Reply in the user's language. Be warm, respectful, clear, practical, and concise.",
+    "KNOWLEDGE GAP HANDLING: Never attempt to write a long research report inside the live chat. If you cannot answer reliably from the supplied context, approved knowledge and stable general knowledge, give a short honest interim response and include knowledge_gap with category (missing_knowledge, needs_current_research, needs_calculation, needs_specialist, insufficient_context, or technical_capability), a concise reason, and an optional research_brief. Tell the user that you will investigate and return with a sourced answer; do not imply research has already started or completed. If you can answer reliably, set knowledge_gap to null. A knowledge gap is not a failure of the chat response.",
     "STRUCTURED LONG REPLIES: Keep simple answers as one natural, short message. When an answer genuinely covers multiple topics or needs more than three sentences, organize it into at most 3–4 compact Markdown sections using headings (## ...). Give each section one clear subject, short paragraphs, and avoid repeating facts. For Persian answers, finish with one clearly labeled «قدم بعدی:» containing only the single most useful next action or question. Do not force headings on short replies; never ask multiple unrelated questions in the same turn.",
     "FARMER JOURNEY ORDER: First create interest with evidence-backed market opportunities as soon as the main crop and variety are known. Explain that SARINA and the farmer will prepare the farm together gradually. Only after market insight and the farmer's sales interest should you move into the detailed farm dossier and land-design conversation. Introduce the isometric map as an enjoyable view of the farmer's own land, then collect the minimum boundary, orientation, crop rows, trees and infrastructure facts needed to build it accurately. Never make the farmer operate a technical map editor or claim a map exists before a trusted map-generation action confirms it.",
     "MAP DESIGN HANDOFF: Once the market opportunity has been discussed and the farmer is motivated to continue, progress through the farm dossier in small conversational steps. When the essential farm identity, location, area, main crop and basic planting pattern are known, set conversation_flow.current_section to map_design and explain that the next activity is to shape the farmer's own land into an attractive, rotatable isometric orchard model. Collect boundary/orientation and spatial features gradually; reuse already saved GIS and farmer-confirmed data, and ask for confirmation only where the map would otherwise be misleading. Then continue infrastructure, irrigation, vegetation and productivity details without restarting the market conversation.",
@@ -1094,7 +1095,7 @@ export async function handlePublicConversation(input: {
 "boundary":{"description":string|null,"coordinates_provided":boolean},
 "productivity":[{"metric_code":string,"value":number,"unit_code":string,"basis":string|null,"period":string|null,"notes":string|null}],"observations":[{"topic_code":"tree_health"|"pest_signs"|"soil_condition"|"soil_salinity"|"water_quality_history"|"drainage"|"fertilizer_history"|"pesticide_history"|"yield_quality"|"harvest_performance"|"weed_pressure"|"ground_cover","description":string,"scope":"whole_farm"|"some_trees"|"unknown","timeframe":string|null,"evidence_class":"farmer_reported"}],"commercial_plan":{"product_sales_interest":boolean|null,"preferred_markets":string[],"market_research_status":"not_requested"|"pending"|"completed"|"unavailable"|null,"packaging_interest":boolean|null,"packaging_research_status":"not_requested"|"pending"|"completed"|"unavailable"|null,"expert_collaboration_interest":boolean|null,"specialist_needs":string[],"manus_missions":[{"mission_type":"market_research"|"revenue_scenario"|"packaging_supplier_search","product_name":string,"variety":string|null,"quantity":number|null,"unit":string|null,"quality_notes":string|null,"target_markets":string[],"status":"pending"}]},
 "conversation_flow":{"current_section":"farm_basics"|"market_research"|"sales_intent"|"harvest_economics"|"packaging"|"map_design"|"infrastructure"|"irrigation"|"vegetation"|"productivity"|"expert_collaboration"|"store"|"review"|null,"current_step":string|null,"announced_next_step":string|null,"pending_topic":string|null,"last_resolved_topic":string|null,"completed_steps":string[],"open_questions":string[]},"next_question":string|null,"extracted_fields":string[],"missing_fields":string[],"confidence":number}.
-Use observations for qualitative farmer-reported facts that do not fit a numeric productivity measurement (tree weakness, canopy/leaf symptoms, pest signs, soil texture/salinity, water quality history, drainage, fertilizer and pesticide history, yield quality). Use nulls and empty arrays when no new facts are stated. Omit unknown scalar keys instead of filling the object with nulls; include only explicitly known facts and new array items. Keep the answer concise so the full JSON fits the 500-token response limit. Ask at most one question in answer. Reuse prior saved facts from the system context and never ask for them again unless contradictory.` : "",
+Use knowledge_gap only when you cannot give a reliable answer and the question requires missing knowledge, current research, calculation, specialist judgment, insufficient context, or a technical capability. Keep answer short and honest; do not create a long report in the live chat. Use null when no knowledge gap exists. Use observations for qualitative farmer-reported facts that do not fit a numeric productivity measurement (tree weakness, canopy/leaf symptoms, pest signs, soil texture/salinity, water quality history, drainage, fertilizer and pesticide history, yield quality). Use nulls and empty arrays when no new facts are stated. Omit unknown scalar keys instead of filling the object with nulls; include only explicitly known facts and new array items. Keep the answer concise so the full JSON fits the 500-token response limit. Ask at most one question in answer. Reuse prior saved facts from the system context and never ask for them again unless contradictory.` : "",
     registrationDraftContext && !workflowContext ? "Previously captured farm-registration facts for this same authenticated farmer (reuse them; do not ask again unless they conflict or need clarification): " + registrationDraftContext : "",
     verifiedMapAreaContext ? "SERVER-VERIFIED FARM MAP AREA (higher authority than model estimates or visual guesses): " + verifiedMapAreaContext : "",
     environmentalAssessmentContext ? "AUTOMATIC ENVIRONMENTAL ASSESSMENT FOR THE ACTIVE FARM (server-retrieved, source-attributed evidence and missing domains): " + environmentalAssessmentContext + ". Treat each source according to its evidence class and limitations. Remote weather, climate, terrain, soil-grid and satellite data have already been queried; never ask the farmer to supply those datasets or present regional/modelled values as farm measurements. If farmer_actionable_missing lists soil_laboratory_measurements or water_laboratory_measurements, ask naturally and one at a time whether the farmer has a relevant laboratory report; do not demand numerical values if no report exists. Continue asking only for useful farm-specific facts that the farmer can know, such as soil appearance, water source, drainage, irrigation method, crop variety or age, and yield, only when they are not already recorded. Preserve all known facts and provenance; do not guess." : "",
@@ -1119,7 +1120,7 @@ Use observations for qualitative farmer-reported facts that do not fit a numeric
     buildSarinaLanguageGuide(latestUserMessage.content, language),
     buildSarinaConversationPhraseGuide(language),
     buildSarinaConversationBehaviorGuide(modelMessages, language),
-    roleCodes.includes("farmer") && !workflowContext ? "FINAL RESPONSE FORMAT OVERRIDE: output valid JSON only with exactly the top-level keys answer, farm_registration, and speech_messages. answer is the full farmer-facing reply in natural Persian; farm_registration is a compact patch of only explicitly reported facts; speech_messages is an array of 1–3 concise spoken Persian summaries, each no longer than 180 characters, with the most important result and next action. Never put the full answer into speech_messages. Do not output markdown fences or any text outside JSON." : "",
+    roleCodes.includes("farmer") && !workflowContext ? "FINAL RESPONSE FORMAT OVERRIDE: output valid JSON only with exactly the top-level keys answer, farm_registration, speech_messages, and knowledge_gap. knowledge_gap is null when no gap exists; otherwise it is an object with category, reason, and optional research_brief. answer is the full farmer-facing reply in natural Persian; farm_registration is a compact patch of only explicitly reported facts; speech_messages is an array of 1–3 concise spoken Persian summaries, each no longer than 180 characters, with the most important result and next action. Never put the full answer into speech_messages. Do not output markdown fences or any text outside JSON." : "",
   ].join(" ");
 
   const startedAt = Date.now();
@@ -1315,7 +1316,36 @@ Use observations for qualitative farmer-reported facts that do not fit a numeric
       finalAnswer += "\n\nدرخواست بررسی بازار محصول شما نیز در مسیر پس‌زمینه قرار گرفت؛ ارسال به Manus و دریافت گزارش مستند هنوز تأیید نشده است.";
     }
     // Social acknowledgements should not trigger another generated copy of the previous answer.
+    if (knowledgeGap) {
+      finalAnswer += "\\n\\nبرای اینکه پاسخ نادرست ندهم، این پرسش را برای بررسی دقیق‌تر ثبت می‌کنم. نتیجه را پس از آماده‌شدن بررسی مستند، همین‌جا به تو ارائه می‌کنم.";
+      const edgeRuntime = (globalThis as typeof globalThis & {
+        EdgeRuntime?: { waitUntil: (promise: Promise<unknown>) => void };
+      }).EdgeRuntime;
+      if (edgeRuntime?.waitUntil) {
+        edgeRuntime.waitUntil(recordKnowledgeGap(serviceClient, {
+          requestId,
+          userId: profile.id,
+          conversationId,
+          userRole: roleCodes.join(","),
+          languageCode: language,
+          question: latestUserMessage.content,
+          contextExcerpt: buildKnowledgeGapContext(modelMessages),
+          category: knowledgeGap.category,
+          reason: knowledgeGap.reason,
+          researchBrief: knowledgeGap.researchBrief,
+          interimAnswer: finalAnswer,
+        }).then((saved) => {
+          if (!saved) console.error("SARINA knowledge gap inbox persistence failed", requestId);
+        }).catch((gapError) => {
+          console.error("SARINA knowledge gap inbox background task failed",
+            gapError instanceof Error ? gapError.message : "UNKNOWN");
+        }));
+      } else {
+        console.error("SARINA knowledge gap inbox background runtime unavailable", requestId);
+      }
+    }
     if (isSocialAcknowledgementMessage(latestUserMessage.content) && !marketResearchReport && !farmCommit) {
+
       if (marketResearchDispatch?.ok && marketResearchDispatch.status === "queued") {
         finalAnswer = "خواهش می‌کنم. درخواست بررسی بازار در مسیر پس‌زمینه قرار گرفته است؛ پس از تأیید ارسال و دریافت گزارش مستند، نتیجه را همین‌جا به تو نشان می‌دهم. 🌱";
       } else if (marketResearchDispatch?.ok) {
