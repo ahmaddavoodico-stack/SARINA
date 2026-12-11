@@ -46,6 +46,8 @@ Deno.serve(async (req: Request) => {
     (body as Record<string, unknown>).mode === "conversation";
   const conversationHistoryMode = typeof body === "object" && body !== null && !Array.isArray(body) &&
     (body as Record<string, unknown>).mode === "conversation_history";
+  const ownerKnowledgeGapInboxMode = typeof body === "object" && body !== null && !Array.isArray(body) &&
+    (body as Record<string, unknown>).mode === "owner_knowledge_gap_inbox";
   const environmentalDossierMode = typeof body === "object" && body !== null && !Array.isArray(body) &&
     (body as Record<string, unknown>).mode === "environmental_dossier";
   const requestRecord = typeof body === "object" && body !== null && !Array.isArray(body)
@@ -65,6 +67,8 @@ Deno.serve(async (req: Request) => {
     }
   } else if (conversationHistoryMode) {
     // History retrieval is authenticated and ownership-scoped in the handler.
+  } else if (ownerKnowledgeGapInboxMode) {
+    // The owner inbox is authenticated and admin-gated below.
   } else if (environmentalDossierMode) {
     const request = body as Record<string, unknown>;
     if (typeof request.farm_id !== "string" ||
@@ -108,7 +112,7 @@ Deno.serve(async (req: Request) => {
     return reply(200, { ok: true, dossier });
   }
 
-  if (conversationMode || conversationHistoryMode) {
+  if (conversationMode || conversationHistoryMode || ownerKnowledgeGapInboxMode) {
     const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
     if (!serviceRoleKey) return reply(503, { ok: false, code: "SERVER_CONFIGURATION_ERROR" });
     const serviceClient = createClient(supabaseUrl, serviceRoleKey, {
@@ -117,6 +121,16 @@ Deno.serve(async (req: Request) => {
     if (conversationHistoryMode) {
       const result = await handlePublicConversationHistory({ client, serviceClient, authUser: authData.user });
       return reply(result.status, result.body);
+    }
+    if (ownerKnowledgeGapInboxMode) {
+      const { data: isAdmin, error: adminError } = await client.rpc("is_sarina_admin");
+      if (adminError || isAdmin !== true) return reply(403, { ok: false, code: "ADMIN_ACCESS_REQUIRED" });
+      const { data: items, error: inboxError } = await serviceClient.rpc("sarina_list_knowledge_gap_inbox", { p_limit: 30 });
+      if (inboxError) {
+        console.error("SARINA owner knowledge gap inbox lookup failed", inboxError.code ?? "UNKNOWN");
+        return reply(503, { ok: false, code: "KNOWLEDGE_GAP_INBOX_UNAVAILABLE" });
+      }
+      return reply(200, { ok: true, items: Array.isArray(items) ? items : [] });
     }
     const request = body as Record<string, unknown>;
     const conversationId = typeof request.conversation_id === "string" ? request.conversation_id : undefined;
