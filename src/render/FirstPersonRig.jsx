@@ -1,0 +1,171 @@
+import { useEffect, useRef } from 'react';
+import { useFrame, useThree } from '@react-three/fiber';
+import * as THREE from 'three';
+import useFarmStore from '../state/farmStore.js';
+import { containsPoint } from '../engine/geo/polygon.js';
+import {
+  createFpState, stepFirstPerson, findStartPoint, fpPose, blendPose,
+  obstaclesFromStructures, DEFAULT_MARGIN_M, TURN_RATE_RAD_S,
+} from '../engine/nav/firstPerson.js';
+import { TouchNavigator, LOOK_RAD_PER_PX, PITCH_RAD_PER_PX, wheelToFov } from '../engine/nav/touch.js';
+import { plotHeight } from './geometry.js';
+
+const TRANSITION_S = 0.9;
+const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+const KEY_FORWARD = ['KeyW', 'ArrowUp'];
+const KEY_BACK = ['KeyS', 'ArrowDown'];
+const KEY_RIGHT = ['KeyD', 'ArrowRight'];
+const KEY_LEFT = ['KeyA', 'ArrowLeft'];
+
+/**
+ * First-person walking inside the farm.
+ * Pure logic lives in src/engine/nav (tested in Node). This component only connects it to
+ * the canvas events and the three.js camera. NOT verified in a browser in this environment.
+ */
+export default function FirstPersonRig({ model }) {
+  const { camera, gl } = useThree();
+  const setHeading = useFarmStore((s) => s.setHeading);
+  const nav = useRef(null);
+  const touch = useRef(null);
+  const keys = useRef({});
+  const mouse = useRef({ down: false, x: 0, y: 0, turn: 0, pitch: 0 });
+  const trans = useRef({ from: null, t: 0 });
+  const frame = useRef(0);
+  const geom = model.geometry;
+  const obstacles = useRef([]);
+
+  const groundY = (x, z) => (containsPoint(geom.ring, [x, z]) ? plotHeight(geom.elevation, x, z) : 0);
+
+  useEffect(() => {
+    obstacles.current = obstaclesFromStructures(model.structures ?? []);
+    const start = findStartPoint(geom.ring, geom.centroid, { obstacles: obstacles.current, marginM: DEFAULT_MARGIN_M });
+    if (!start) return undefined;
+    nav.current = createFpState({ x: start[0], z: start[1], yaw: 0 });
+    const el = gl.domElement;
+    // the aerial view's field of view is restored when leaving walk mode
+    const entryFov = camera.fov;
+    const previousTouchAction = el.style.touchAction;
+
+    // Focus loss: clear every pressed key, mouse, touch, gesture and movement state.
+    const resetInputs = () => {
+      keys.current = {};
+      mouse.current.down = false; mouse.current.turn = 0; mouse.current.pitch = 0;
+      touch.current?.reset();
+      if (nav.current) { nav.current.vx = 0; nav.current.vz = 0; }
+    };
+    const onVisibility = () => { if (document.visibilityState !== 'visible') resetInputs(); };
+    // Mouse wheel in walk mode changes the field of view only; the camera is not moved.
+    const onWheel = (e) => {
+      e.preventDefault();
+      camera.fov = wheelToFov(camera.fov, e.deltaY);
+      if (touch.current) touch.current.fov = camera.fov;
+      camera.updateProjectionMatrix();
+    };
+    window.addEventListener('blur', resetInputs);
+    document.addEventListener('visibilitychange', onVisibility);
+    el.addEventListener('wheel', onWheel, { passive: false });
+    touch.current = new TouchNavigator({ width: el.clientWidth || window.innerWidth });
+    el.style.touchAction = 'none';
+
+    // capture the camera's current pose so the switch to walking starts from the same view
+    const dir = camera.getWorldDirection(new THREE.Vector3());
+    trans.current = {
+      from: { position: [camera.position.x, camera.position.y, camera.position.z],
+              lookAt: [camera.position.x + dir.x, camera.position.y + dir.y, camera.position.z + dir.z] },
+      t: 0,
+    };
+
+    const onDown = (e) => {
+      if (e.pointerType === 'touch') touch.current.onStart(e.pointerId, e.clientX, e.clientY);
+      else { mouse.current.down = true; mouse.current.x = e.clientX; mouse.current.y = e.clientY; }
+    };
+    const onMove = (e) => {
+      if (e.pointerType === 'touch') touch.current.onMove(e.pointerId, e.clientX, e.clientY);
+      else if (mouse.current.down) {
+        const m = mouse.current;
+        m.turn += -(e.clientX - m.x) * LOOK_RAD_PER_PX;
+        m.pitch += -(e.clientY - m.y) * PITCH_RAD_PER_PX;
+        m.x = e.clientX; m.y = e.clientY;
+      }
+    };
+    const onUp = (e) => {
+      if (e.pointerType === 'touch') touch.current.onEnd(e.pointerId);
+      else mouse.current.down = false;
+    };
+    const onKey = (down) => (e) => {
+      if ([...KEY_FORWARD, ...KEY_BACK, ...KEY_RIGHT, ...KEY_LEFT, 'KeyQ', 'KeyE'].includes(e.code)) {
+        e.preventDefault();
+        keys.current[e.code] = down;
+      }
+    };
+    const onResize = () => touch.current?.setWidth(el.clientWidth);
+
+    el.addEventListener('pointerdown', onDown);
+    el.addEventListener('pointermove', onMove);
+    el.addEventListener('pointerup', onUp);
+    const onCancel = (e) => { onUp(e); resetInputs(); };
+    el.addEventListener('pointercancel', onCancel);
+    const kd = onKey(true), ku = onKey(false);
+    window.addEventListener('keydown', kd);
+    window.addEventListener('keyup', ku);
+    window.addEventListener('resize', onResize);
+    return () => {
+      el.removeEventListener('pointerdown', onDown);
+      el.removeEventListener('pointermove', onMove);
+      el.removeEventListener('pointerup', onUp);
+      el.removeEventListener('pointercancel', onCancel);
+      window.removeEventListener('blur', resetInputs);
+      document.removeEventListener('visibilitychange', onVisibility);
+      el.removeEventListener('wheel', onWheel);
+      camera.fov = entryFov;
+      camera.updateProjectionMatrix();
+      window.removeEventListener('keydown', kd);
+      window.removeEventListener('keyup', ku);
+      window.removeEventListener('resize', onResize);
+      el.style.touchAction = previousTouchAction;
+    };
+  }, [model, camera, gl, geom]);
+
+  useFrame((_, dt) => {
+    if (!nav.current || !touch.current) return;
+    const delta = Math.min(dt, 0.05);
+    const ti = touch.current.input();
+    const m = mouse.current;
+    const k = keys.current;
+    const any = (list) => list.some((c) => k[c]);
+    const kbForward = (any(KEY_FORWARD) ? 1 : 0) - (any(KEY_BACK) ? 1 : 0);
+    const kbRight = (any(KEY_RIGHT) ? 1 : 0) - (any(KEY_LEFT) ? 1 : 0);
+    const kbTurn = ((k.KeyQ ? 1 : 0) - (k.KeyE ? 1 : 0)) * TURN_RATE_RAD_S;
+
+    const input = {
+      forward: clamp(ti.forward + kbForward, -1, 1),
+      right: clamp(ti.right + kbRight, -1, 1),
+      // turn is a rate (rad/s); touch and mouse deltas are per frame, so divide by delta
+      turn: (ti.turn + m.turn) / delta + kbTurn,
+      lookPitch: ti.lookPitch + m.pitch,
+    };
+    m.turn = 0; m.pitch = 0;
+    if (ti.fovDelta) { camera.fov = ti.fov; camera.updateProjectionMatrix(); }
+
+    nav.current = stepFirstPerson(nav.current, input, delta, geom.ring, {
+      obstacles: obstacles.current, marginM: DEFAULT_MARGIN_M,
+    });
+
+    let pose = fpPose(nav.current, groundY);
+    if (trans.current.from) {
+      trans.current.t += delta / TRANSITION_S;
+      pose = blendPose(trans.current.from, pose, trans.current.t);
+      if (trans.current.t >= 1) trans.current.from = null;
+    }
+    camera.position.set(...pose.position);
+    camera.lookAt(...pose.lookAt);
+
+    if (++frame.current % 4 === 0) {
+      let h = (nav.current.yaw * 180) / Math.PI;
+      h = ((h % 360) + 360) % 360;
+      setHeading(Math.round(h));
+    }
+  });
+
+  return null;
+}
