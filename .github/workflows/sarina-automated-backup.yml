@@ -1,7 +1,10 @@
-name: SARINA One-Time Backup
+name: SARINA Backup (Latest Successful Version)
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - feature/farmer-portal-foundation
 
 permissions:
   contents: read
@@ -12,7 +15,7 @@ concurrency:
 
 jobs:
   backup:
-    name: Backup GitHub and Supabase to Dropbox
+    name: Back up GitHub and Supabase to Dropbox
     runs-on: ubuntu-latest
     timeout-minutes: 90
     env:
