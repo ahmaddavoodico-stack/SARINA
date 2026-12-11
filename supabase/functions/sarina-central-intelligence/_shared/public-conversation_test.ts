@@ -9,6 +9,7 @@ import {
   sanitizeProductivityProposal,
   sanitizeStoreOfferProposal,
   buildCompactProviderRetry,
+  MAX_OUTPUT_TOKENS,
 } from "./public-conversation.ts";
 
 Deno.test("public conversation accepts Unicode emoji-only and mixed text messages", () => {
@@ -188,5 +189,12 @@ Deno.test("provider retry compacts optional context while preserving the latest 
   if (compact.messages.at(-1)?.content !== "آخرین سؤال کشاورز") throw new Error("latest farmer message was lost");
   if (compact.messages.reduce((sum, item) => sum + item.content.length, 0) > 2_600) {
     throw new Error("retry history exceeded its character budget");
+  }
+});
+
+
+Deno.test("chat provider output cap stays within the database budget policy", () => {
+  if (MAX_OUTPUT_TOKENS !== 500) {
+    throw new Error("Groq max_tokens must not exceed the 500-token database budget cap");
   }
 });
