@@ -21,7 +21,7 @@ Add these under **GitHub → SARINA → Settings → Secrets and variables → A
 
 | Secret | Purpose |
 |---|---|
-| `SUPABASE_DB_URL` | PostgreSQL connection URI for the SARINA production database. Use the direct database connection URI from Supabase Project Settings → Database. URL-encode special characters in the password. |
+| `SUPABASE_DB_URL` | PostgreSQL connection URI for the SARINA production database. Use **Supavisor Session pooler** (port `5432`) from the Supabase Dashboard → **Connect** → **Session pooler**. GitHub-hosted runners are IPv4-only, while Supabase direct connections are IPv6 by default; do not use the Direct connection URI here unless IPv4 access is explicitly enabled. URL-encode special characters in the database password. |
 | `DROPBOX_APP_KEY` | Dropbox API app key. |
 | `DROPBOX_APP_SECRET` | Dropbox API app secret. |
 | `DROPBOX_REFRESH_TOKEN` | OAuth refresh token with offline access for the Dropbox app. |
