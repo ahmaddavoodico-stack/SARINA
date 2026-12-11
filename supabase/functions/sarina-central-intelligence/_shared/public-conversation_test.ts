@@ -8,6 +8,7 @@ import {
   isStoreOfferReady,
   sanitizeProductivityProposal,
   sanitizeStoreOfferProposal,
+  buildCompactProviderRetry,
 } from "./public-conversation.ts";
 
 Deno.test("public conversation accepts Unicode emoji-only and mixed text messages", () => {
@@ -170,5 +171,22 @@ Deno.test("farmer market report returns a concise voice-safe summary and keeps s
   }
   if (output.length > 1050 || output.includes("example.com") || output.includes("منبع داخلی") || output.includes("پیشنهاد نباید")) {
     throw new Error("the farmer-facing voice summary is too long or leaks internal sources/recommendations");
+  }
+});
+
+
+Deno.test("provider retry compacts optional context while preserving the latest farmer message", () => {
+  const system = "A".repeat(30_000) + "FINAL_JSON_SCHEMA";
+  const messages = [
+    { role: "user" as const, content: "سؤال قدیمی " + "x".repeat(1_000) },
+    { role: "assistant" as const, content: "پاسخ قدیمی " + "y".repeat(1_000) },
+    { role: "user" as const, content: "آخرین سؤال کشاورز" },
+  ];
+  const compact = buildCompactProviderRetry(system, messages);
+  if (compact.system.length >= system.length) throw new Error("system prompt was not compacted");
+  if (!compact.system.endsWith("FINAL_JSON_SCHEMA")) throw new Error("final response contract was not preserved");
+  if (compact.messages.at(-1)?.content !== "آخرین سؤال کشاورز") throw new Error("latest farmer message was lost");
+  if (compact.messages.reduce((sum, item) => sum + item.content.length, 0) > 2_600) {
+    throw new Error("retry history exceeded its character budget");
   }
 });
