@@ -1,4 +1,4 @@
-name: SARINA Automated Backup
+name: SARINA One-Time Backup
 
 on:
   workflow_dispatch:
