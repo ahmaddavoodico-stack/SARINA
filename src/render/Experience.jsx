@@ -67,7 +67,7 @@ export default function Experience({ shadowMapSize }) {
   return (
     <>
       <Environment geometry={geometry} farmLocation={farmLocation} shadowMapSize={shadowMapSize} />
-      {cameraMode === 'firstPerson' ? <FirstPersonRig model={model} /> : <CameraRig model={model} />
+      {cameraMode === 'firstPerson' ? <FirstPersonRig model={model} /> : <CameraRig model={model} />}
       {on('plot') && (
         <Terrain plot={model.plot} soil={on('soil') ? model.soil : []}
           baseColour={geometry.soilStyle.colour}
