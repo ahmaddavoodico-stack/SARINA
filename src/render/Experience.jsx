@@ -2,6 +2,7 @@ import { containsPoint } from '../engine/index.js';
 import useFarmStore from '../state/farmStore.js';
 import Environment from './Environment.jsx';
 import CameraRig from './CameraRig.jsx';
+import FirstPersonRig from './FirstPersonRig.jsx';
 import Terrain, { SoilBasins } from './Terrain.jsx';
 import PlantLayer from './PlantLayer.jsx';
 import { Roads, Waterways, Structures, Sensors } from './Infrastructure.jsx';
@@ -13,6 +14,7 @@ export default function Experience({ shadowMapSize }) {
   const farmLocation = useFarmStore((s) => s.farmLocation);
   const layers = useFarmStore((s) => s.layers);
   const inspector = useFarmStore((s) => s.inspector);
+  const cameraMode = useFarmStore((s) => s.cameraMode);
   if (!model) return null;
 
   const on = (k) => layers[k] !== false;
@@ -25,6 +27,7 @@ export default function Experience({ shadowMapSize }) {
     <>
       <Environment geometry={geometry} farmLocation={farmLocation} shadowMapSize={shadowMapSize} />
       <CameraRig model={model} />
+      {cameraMode === 'firstPerson' && <FirstPersonRig model={model} />}
 
       {on('plot') && (
         <Terrain
