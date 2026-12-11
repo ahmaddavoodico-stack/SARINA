@@ -12,7 +12,7 @@ const VISION_MODEL = "sarina-qwen3-vl-2b";
 const MAX_MESSAGES = 8;
 const MAX_MESSAGE_CHARS = 2_000;
 const MAX_TOTAL_CHARS = 8_000;
-const MAX_OUTPUT_TOKENS = 750;
+export const MAX_OUTPUT_TOKENS = 500;
 const GROQ_RETRY_SYSTEM_PREFIX_CHARS = 20_000;
 const GROQ_RETRY_SYSTEM_SUFFIX_CHARS = 5_000;
 const GROQ_RETRY_HISTORY_CHARS = 2_600;
@@ -1093,7 +1093,7 @@ export async function handlePublicConversation(input: {
 "boundary":{"description":string|null,"coordinates_provided":boolean},
 "productivity":[{"metric_code":string,"value":number,"unit_code":string,"basis":string|null,"period":string|null,"notes":string|null}],"observations":[{"topic_code":"tree_health"|"pest_signs"|"soil_condition"|"soil_salinity"|"water_quality_history"|"drainage"|"fertilizer_history"|"pesticide_history"|"yield_quality"|"harvest_performance"|"weed_pressure"|"ground_cover","description":string,"scope":"whole_farm"|"some_trees"|"unknown","timeframe":string|null,"evidence_class":"farmer_reported"}],"commercial_plan":{"product_sales_interest":boolean|null,"preferred_markets":string[],"market_research_status":"not_requested"|"pending"|"completed"|"unavailable"|null,"packaging_interest":boolean|null,"packaging_research_status":"not_requested"|"pending"|"completed"|"unavailable"|null,"expert_collaboration_interest":boolean|null,"specialist_needs":string[],"manus_missions":[{"mission_type":"market_research"|"revenue_scenario"|"packaging_supplier_search","product_name":string,"variety":string|null,"quantity":number|null,"unit":string|null,"quality_notes":string|null,"target_markets":string[],"status":"pending"}]},
 "conversation_flow":{"current_section":"farm_basics"|"market_research"|"sales_intent"|"harvest_economics"|"packaging"|"map_design"|"infrastructure"|"irrigation"|"vegetation"|"productivity"|"expert_collaboration"|"store"|"review"|null,"current_step":string|null,"announced_next_step":string|null,"pending_topic":string|null,"last_resolved_topic":string|null,"completed_steps":string[],"open_questions":string[]},"next_question":string|null,"extracted_fields":string[],"missing_fields":string[],"confidence":number}.
-Use observations for qualitative farmer-reported facts that do not fit a numeric productivity measurement (tree weakness, canopy/leaf symptoms, pest signs, soil texture/salinity, water quality history, drainage, fertilizer and pesticide history, yield quality). Use nulls and empty arrays when no new facts are stated. Omit unknown scalar keys instead of filling the object with nulls; include only explicitly known facts and new array items. Keep the answer concise so the full JSON fits the 750-token response limit. Ask at most one question in answer. Reuse prior saved facts from the system context and never ask for them again unless contradictory.` : "",
+Use observations for qualitative farmer-reported facts that do not fit a numeric productivity measurement (tree weakness, canopy/leaf symptoms, pest signs, soil texture/salinity, water quality history, drainage, fertilizer and pesticide history, yield quality). Use nulls and empty arrays when no new facts are stated. Omit unknown scalar keys instead of filling the object with nulls; include only explicitly known facts and new array items. Keep the answer concise so the full JSON fits the 500-token response limit. Ask at most one question in answer. Reuse prior saved facts from the system context and never ask for them again unless contradictory.` : "",
     registrationDraftContext && !workflowContext ? "Previously captured farm-registration facts for this same authenticated farmer (reuse them; do not ask again unless they conflict or need clarification): " + registrationDraftContext : "",
     verifiedMapAreaContext ? "SERVER-VERIFIED FARM MAP AREA (higher authority than model estimates or visual guesses): " + verifiedMapAreaContext : "",
     environmentalAssessmentContext ? "AUTOMATIC ENVIRONMENTAL ASSESSMENT FOR THE ACTIVE FARM (server-retrieved, source-attributed evidence and missing domains): " + environmentalAssessmentContext + ". Treat each source according to its evidence class and limitations. Remote weather, climate, terrain, soil-grid and satellite data have already been queried; never ask the farmer to supply those datasets or present regional/modelled values as farm measurements. If farmer_actionable_missing lists soil_laboratory_measurements or water_laboratory_measurements, ask naturally and one at a time whether the farmer has a relevant laboratory report; do not demand numerical values if no report exists. Continue asking only for useful farm-specific facts that the farmer can know, such as soil appearance, water source, drainage, irrigation method, crop variety or age, and yield, only when they are not already recorded. Preserve all known facts and provenance; do not guess." : "",
@@ -1224,7 +1224,7 @@ Use observations for qualitative farmer-reported facts that do not fit a numeric
         const crop = crops.find((item) => item.crop_role === "main_crop") ?? crops[0];
         const salesIntent = commercial.product_sales_interest === true || farmFacts.export_interest === true;
         if (salesIntent && crop && typeof crop.crop_name === "string") {
-          const dispatch = await dispatchSarinaMarketResearch({
+          const missionInput = {
             serviceClient,
             ownerUserId: profile.id,
             authUserId: authUser.id,
@@ -1235,20 +1235,36 @@ Use observations for qualitative farmer-reported facts that do not fit a numeric
             quantity: typeof crop.yield_quantity === "number" ? crop.yield_quantity : null,
             unit: typeof crop.yield_unit === "string" ? crop.yield_unit : null,
             qualityNotes: typeof crop.quality_notes === "string" ? crop.quality_notes : null,
-          });
-          marketResearchDispatch = dispatch;
-          if (!dispatch.duplicate) {
+          };
+          try {
+            // Market research is deliberately detached from the live chat response.
+            EdgeRuntime.waitUntil(dispatchSarinaMarketResearch(missionInput).then((dispatch) => {
+              console.log("SARINA market research background dispatch finished", {
+                status: dispatch.status,
+                code: dispatch.code ?? null,
+              });
+            }).catch((dispatchError) => {
+              console.error("SARINA market research background dispatch failed",
+                dispatchError instanceof Error ? dispatchError.message : "UNKNOWN");
+            }));
+            marketResearchDispatch = { ok: true, status: "queued" };
             await extractAndSaveFarmRegistration({ serviceClient, ownerUserId: profile.id, conversationId, extraction: {
-              commercial_plan: { market_research_status: dispatch.ok ? "pending" : "unavailable" },
-              conversation_flow: { current_section: "market_research", current_step: dispatch.ok ? "waiting_for_manus_report" : "market_research_connection", announced_next_step: dispatch.ok ? "مأموریت پژوهش بازار به Manus ارسال شده و پس از دریافت گزارش، نتیجه در گفت‌وگو ارائه می‌شود." : "اتصال پژوهش بازار هنوز تأیید نشده است؛ پس از رفع مشکل، مأموریت ارسال می‌شود.", pending_topic: "market_research", last_resolved_topic: "sales_intent", open_questions: [] },
+              commercial_plan: { market_research_status: "pending" },
+              conversation_flow: {
+                current_section: "market_research",
+                current_step: "background_dispatch_queued",
+                announced_next_step: "درخواست بررسی بازار در مسیر پس‌زمینه قرار گرفت؛ ارسال به Manus و دریافت گزارش هنوز باید تأیید شود.",
+                pending_topic: "market_research",
+                last_resolved_topic: "sales_intent",
+                open_questions: [],
+              },
             } });
-          }
-          if (dispatch.ok && dispatch.status === "dispatched" && !dispatch.duplicate) {
-            finalAnswer += "\n\n## مأموریت پژوهش بازار ارسال شد\nاطلاعات لازم درباره «" + crop.crop_name +
-              (typeof crop.variety === "string" ? "، رقم " + crop.variety : "") +
-              "» را بدون نام و مشخصات شخصی یا پرونده خصوصی مزرعه، برای Manus فرستادم. به‌محض اینکه گزارش همراه با قیمت‌های تاریخ‌دار و منابع قابل‌بررسی به SARINA برسد، آن را در پاسخ بعدی به تو نشان می‌دهم.\n\n## قدم بعدی\nدر همین فاصله می‌توانیم آرام‌آرام برای شناخت و طراحی زمین آماده شویم.";
-          } else if (!dispatch.ok && !dispatch.duplicate) {
-            finalAnswer += "\n\n## وضعیت پژوهش بازار\nدرخواست پژوهش آماده است، اما ارسال آن به Manus هنوز تأیید نشده است. قیمت یا نتیجه‌ای را حدس نمی‌زنم؛ پس از آماده‌شدن اتصال، مأموریت را پیگیری می‌کنیم.";
+            finalAnswer += "\n\n## پیگیری پژوهش بازار\nدرخواست بررسی محصولت را در مسیر پس‌زمینه قرار دادم تا گفت‌وگوی ما معطل تحقیق نشود. هنوز ارسال به Manus یا آماده‌شدن گزارش تأیید نشده است؛ نتیجه را فقط پس از دریافت گزارش مستند به تو ارائه می‌کنم.";
+          } catch (scheduleError) {
+            marketResearchDispatch = { ok: false, status: "unavailable", code: "BACKGROUND_TASK_SCHEDULING_FAILED" };
+            console.error("SARINA market research background scheduling failed",
+              scheduleError instanceof Error ? scheduleError.message : "UNKNOWN");
+            finalAnswer += "\n\nدرخواست بررسی بازار آماده است، اما شروع پردازش پس‌زمینه تأیید نشد. قیمت یا نتیجه‌ای را حدس نمی‌زنم و موضوع را برای پیگیری نگه می‌دارم.";
           }
         }
       }
@@ -1275,15 +1291,15 @@ Use observations for qualitative farmer-reported facts that do not fit a numeric
       }
     }
     if (marketResearchReport && !farmCommit) finalAnswer = formatMarketResearchReport(marketResearchReport, marketResearchProductName);
-    if (marketResearchDispatch?.ok && marketResearchDispatch.status === "dispatched" && !marketResearchDispatch.duplicate && farmCommit) {
-      finalAnswer += "\n\nمأموریت پژوهش بازار محصول شما نیز به Manus ارسال شد؛ نتیجه پس از دریافت گزارش مستند در گفت‌وگو ارائه می‌شود.";
+    if (marketResearchDispatch?.ok && marketResearchDispatch.status === "queued" && farmCommit) {
+      finalAnswer += "\n\nدرخواست بررسی بازار محصول شما نیز در مسیر پس‌زمینه قرار گرفت؛ ارسال به Manus و دریافت گزارش مستند هنوز تأیید نشده است.";
     }
     // Social acknowledgements should not trigger another generated copy of the previous answer.
     if (isSocialAcknowledgementMessage(latestUserMessage.content) && !marketResearchReport && !farmCommit) {
-      if (marketResearchDispatch?.ok && marketResearchDispatch.status === "dispatched") {
-        finalAnswer = "خواهش می‌کنم. مأموریت پژوهش بازار به Manus ارسال شد؛ به‌محض دریافت گزارش مستند، نتیجه را همین‌جا به تو نشان می‌دهم. 🌱";
+      if (marketResearchDispatch?.ok && marketResearchDispatch.status === "queued") {
+        finalAnswer = "خواهش می‌کنم. درخواست بررسی بازار در مسیر پس‌زمینه قرار گرفته است؛ پس از تأیید ارسال و دریافت گزارش مستند، نتیجه را همین‌جا به تو نشان می‌دهم. 🌱";
       } else if (marketResearchDispatch?.ok) {
-        finalAnswer = "خواهش می‌کنم. درخواست پژوهش بازار در سامانه ثبت شده و وضعیتش را پیگیری می‌کنم؛ وقتی گزارش مستند برسد، همین‌جا به تو نشان می‌دهم. 🌱";
+        finalAnswer = "خواهش می‌کنم. وضعیت درخواست پژوهش بازار را پیگیری می‌کنم؛ وقتی گزارش مستند برسد، همین‌جا به تو نشان می‌دهم. 🌱";
       } else if (marketResearchDispatch) {
         finalAnswer = "خواهش می‌کنم. هنوز ارسال مأموریت به Manus از طرف سامانه تأیید نشده است؛ قیمت یا گزارشی را حدس نمی‌زنم و مشکل را پیگیری می‌کنیم. 🌱";
       } else {
@@ -1297,9 +1313,11 @@ Use observations for qualitative farmer-reported facts that do not fit a numeric
       p_latency_ms: Date.now() - startedAt,
     });
     if (settleError) {
-      console.error("SARINA chat usage settlement failed", settleError.code ?? "UNKNOWN");
-      await serviceClient.rpc("sarina_finalize_public_chat_unknown_cost", { p_request_id: requestId });
-      return json(503, { ok: false, code: "AI_USAGE_SETTLEMENT_FAILED" });
+      console.error("SARINA chat usage settlement failed; preserving generated answer", settleError.code ?? "UNKNOWN");
+      const { error: finalizeError } = await serviceClient.rpc("sarina_finalize_public_chat_unknown_cost", { p_request_id: requestId });
+      if (finalizeError) {
+        console.error("SARINA unknown-cost finalization failed", finalizeError.code ?? "UNKNOWN");
+      }
     }
     let assistantContentParts: Array<Record<string, unknown>> = [];
     if (workflowContext === "productivity" && verifiedWorkflowFarmId) {
