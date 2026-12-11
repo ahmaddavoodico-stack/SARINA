@@ -81,6 +81,8 @@ export default function CameraRig({ model }) {
 
   const coarse = typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').matches;
 
+  if (mode === 'firstPerson') return null;
+
   return (
     <OrbitControls
       ref={controls}
