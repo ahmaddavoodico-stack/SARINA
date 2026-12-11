@@ -142,6 +142,58 @@ def sha256(path: Path) -> str:
     return digest.hexdigest()
 
 
+def cleanup_previous_backups(token: str, dropbox_root: str, backup_id: str) -> list[str]:
+    """Delete older SARINA backup artifacts only after every new artifact uploaded."""
+    prefixes = (
+        "SARINA-main-",
+        "SARINA-feature-farmer-portal-foundation-",
+        "SARINA-repository-history-",
+        "SARINA-postgres-",
+        "SARINA-backup-manifest-",
+        "SARINA-backup-report-",
+        "SARINA-SHA256SUMS-",
+    )
+    deleted: list[str] = []
+    headers = {
+        "Authorization": f"Bearer {token}",
+        "Content-Type": "application/json",
+    }
+
+    for folder_name in FOLDER_MAP.values():
+        folder_path = f"{dropbox_root}/{folder_name}"
+        payload = request_json(
+            f"{DROPBOX_API}/files/list_folder",
+            json.dumps({"path": folder_path, "recursive": False}).encode("utf-8"),
+            headers,
+        )
+        while True:
+            for entry in payload.get("entries", []):
+                if entry.get(".tag") != "file":
+                    continue
+                name = entry.get("name", "")
+                if not name.startswith(prefixes) or backup_id in name:
+                    continue
+                old_path = entry.get("path_lower") or entry.get("path_display")
+                if not old_path:
+                    continue
+                request_json(
+                    f"{DROPBOX_API}/files/delete_v2",
+                    json.dumps({"path": old_path}).encode("utf-8"),
+                    headers,
+                )
+                deleted.append(old_path)
+
+            if not payload.get("has_more"):
+                break
+            payload = request_json(
+                f"{DROPBOX_API}/files/list_folder/continue",
+                json.dumps({"cursor": payload["cursor"]}).encode("utf-8"),
+                headers,
+            )
+
+    return deleted
+
+
 def main() -> int:
     required = [
         "DROPBOX_APP_KEY",
@@ -244,7 +296,17 @@ def main() -> int:
         })
         print(f"Uploaded {path.name} -> {remote_path} ({path.stat().st_size} bytes)")
 
-    print(json.dumps({"backup_id": backup_id, "uploaded": uploaded}, ensure_ascii=False, indent=2))
+    # Keep the previous backup intact until every file in this run has uploaded.
+    # Only then remove older SARINA backup artifacts from the managed backup folders.
+    try:
+        deleted = cleanup_previous_backups(token, dropbox_root, backup_id)
+        print(f"Previous backup cleanup complete: removed {len(deleted)} older artifact(s).")
+    except Exception as cleanup_error:
+        # The new backup is already uploaded; retain old files if cleanup encounters an error.
+        print(f"WARNING: New backup uploaded, but old backup cleanup was incomplete: {cleanup_error}", file=sys.stderr)
+        deleted = []
+
+    print(json.dumps({"backup_id": backup_id, "uploaded": uploaded, "previous_backup_files_deleted": len(deleted)}, ensure_ascii=False, indent=2))
     return 0
 
 
