@@ -88,6 +88,7 @@ export default function CameraRig({ model }) {
       ref={controls}
       makeDefault
       enableDamping
+      zoomToCursor
       dampingFactor={0.07}
       minDistance={2}
       maxDistance={size * 2.2}
