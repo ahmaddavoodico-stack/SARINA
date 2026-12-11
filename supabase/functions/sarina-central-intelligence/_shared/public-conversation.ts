@@ -6,6 +6,7 @@ import { confirmFarmRegistration, extractAndSaveFarmRegistration } from "./farm-
 import { dispatchSarinaMarketResearch } from "./manus-market-research.ts";
 import { retrieveFaqCandidates, buildFaqPromptContext } from "./faq-retrieval.ts";
 import { recordFaqQuestionSignal } from "./faq-question-signal.ts";
+import { buildKnowledgeGapContext, recordKnowledgeGap, type KnowledgeGapCategory } from "./knowledge-gap-inbox.ts";
 
 const MODEL = "openai/gpt-oss-20b";
 const VISION_MODEL = "sarina-qwen3-vl-2b";
@@ -1167,6 +1168,7 @@ Use observations for qualitative farmer-reported facts that do not fit a numeric
     }
     let answer = rawContent.trim();
     let speechMessages: string[] = [];
+    let knowledgeGap: { category: KnowledgeGapCategory; reason: string; researchBrief: string | null } | null = null;
     let farmExtraction: unknown = null;
     let productivityExtraction: ProductivityProposal = { measurements: [], observations: [] };
     let storeExtraction: StoreOfferProposal = emptyStoreOfferProposal();
@@ -1176,6 +1178,20 @@ Use observations for qualitative farmer-reported facts that do not fit a numeric
         if (typeof structured?.answer !== "string" || !structured.answer.trim()) throw new Error("INVALID_FARMER_CHAT_JSON");
         answer = structured.answer.trim();
         speechMessages = sanitizeSpeechMessages(structured.speech_messages, answer);
+        const gap = structured.knowledge_gap;
+        const allowedGapCategories = new Set<KnowledgeGapCategory>([
+          "missing_knowledge", "needs_current_research", "needs_calculation",
+          "needs_specialist", "insufficient_context", "technical_capability",
+        ]);
+        if (gap && typeof gap === "object" && !Array.isArray(gap) &&
+            allowedGapCategories.has(gap.category) &&
+            typeof gap.reason === "string" && gap.reason.trim().length >= 3) {
+          knowledgeGap = {
+            category: gap.category,
+            reason: gap.reason.trim().slice(0, 500),
+            researchBrief: typeof gap.research_brief === "string" ? gap.research_brief.trim().slice(0, 800) : null,
+          };
+        }
         farmExtraction = workflowContext ? null : structured.farm_registration ?? null;
         if (workflowContext === "productivity") {
           productivityExtraction = sanitizeProductivityProposal(structured.productivity_updates, workflowMetricCodes, workflowMetricUnits);
