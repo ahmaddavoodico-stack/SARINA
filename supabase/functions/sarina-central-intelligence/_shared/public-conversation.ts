@@ -1317,7 +1317,7 @@ Use knowledge_gap only when you cannot give a reliable answer and the question r
     }
     // Social acknowledgements should not trigger another generated copy of the previous answer.
     if (knowledgeGap) {
-      finalAnswer += "\\n\\nبرای اینکه پاسخ نادرست ندهم، این پرسش را برای بررسی دقیق‌تر ثبت می‌کنم. نتیجه را پس از آماده‌شدن بررسی مستند، همین‌جا به تو ارائه می‌کنم.";
+      finalAnswer += "\n\nبرای اینکه پاسخ نادرست ندهم، این پرسش را برای بررسی دقیق‌تر ثبت می‌کنم. نتیجه را پس از آماده‌شدن بررسی مستند، همین‌جا به تو ارائه می‌کنم.";
       const edgeRuntime = (globalThis as typeof globalThis & {
         EdgeRuntime?: { waitUntil: (promise: Promise<unknown>) => void };
       }).EdgeRuntime;
