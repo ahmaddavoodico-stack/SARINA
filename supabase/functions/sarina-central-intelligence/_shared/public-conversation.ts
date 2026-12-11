@@ -1238,7 +1238,11 @@ Use observations for qualitative farmer-reported facts that do not fit a numeric
           };
           try {
             // Market research is deliberately detached from the live chat response.
-            EdgeRuntime.waitUntil(dispatchSarinaMarketResearch(missionInput).then((dispatch) => {
+            const edgeRuntime = (globalThis as typeof globalThis & {
+              EdgeRuntime?: { waitUntil: (promise: Promise<unknown>) => void };
+            }).EdgeRuntime;
+            if (!edgeRuntime?.waitUntil) throw new Error("BACKGROUND_TASK_RUNTIME_UNAVAILABLE");
+            edgeRuntime.waitUntil(dispatchSarinaMarketResearch(missionInput).then((dispatch) => {
               console.log("SARINA market research background dispatch finished", {
                 status: dispatch.status,
                 code: dispatch.code ?? null,
