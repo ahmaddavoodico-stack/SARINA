@@ -16,21 +16,23 @@ Deno.test("knowledge gap text redacts direct identifiers and bounds length", () 
 
 Deno.test("knowledge gap context keeps only recent turns and redacts identifiers", () => {
   const result = buildKnowledgeGapContext([
-    { role: "user", content: "قدیمی" },
-    { role: "assistant", content: "پاسخ قدیمی" },
+    { role: "user", content: "مورد قدیمی که باید حذف شود" },
+    { role: "assistant", content: "پاسخ اول" },
+    { role: "user", content: "سؤال دوم" },
+    { role: "assistant", content: "پاسخ دوم" },
     { role: "user", content: "این سؤال درباره خرماست؛ ایمیل me@example.com" },
   ]);
-  if (result.includes("قدیمی") || result.includes("me@example.com") || !result.includes("خرما")) {
+  if (result.includes("مورد قدیمی") || result.includes("me@example.com") || !result.includes("خرما")) {
     throw new Error("context excerpt was not correctly bounded and redacted");
   }
 });
 
 Deno.test("knowledge gap recorder calls only the private service RPC with redacted content", async () => {
-  let captured: Record<string, unknown> | null = null;
+  const captured: { value?: Record<string, unknown> } = {};
   const client = {
     rpc: async (name: string, args: Record<string, unknown>) => {
       if (name !== "sarina_record_knowledge_gap") throw new Error("unexpected RPC");
-      captured = args;
+      captured.value = args;
       return { data: "00000000-0000-4000-8000-000000000001", error: null };
     },
   };
@@ -47,8 +49,8 @@ Deno.test("knowledge gap recorder calls only the private service RPC with redact
     researchBrief: "قیمت امروز خرما",
     interimAnswer: "بعداً پاسخ می‌دهم",
   });
-  if (!ok || !captured) throw new Error("knowledge gap was not recorded");
-  if (String(captured.p_question_text_redacted).includes("+989121234567")) {
+  if (!ok || !captured.value) throw new Error("knowledge gap was not recorded");
+  if (String(captured.value.p_question_text_redacted).includes("+989121234567")) {
     throw new Error("question PII reached the private inbox");
   }
 });
