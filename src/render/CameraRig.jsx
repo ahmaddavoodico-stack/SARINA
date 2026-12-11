@@ -34,6 +34,7 @@ export function presetsFor(model) {
 export default function CameraRig({ model }) {
   const controls = useRef();
   const camera = useThree((s) => s.camera);
+  const gl = useThree((s) => s.gl);
   const mode = useFarmStore((s) => s.cameraMode);
   const seq = useFarmStore((s) => s.cameraSeq);
   const setHeading = useFarmStore((s) => s.setHeading);
@@ -41,6 +42,48 @@ export default function CameraRig({ model }) {
   const target = useRef({ pos: new THREE.Vector3(), look: new THREE.Vector3(), active: false });
   const size = Math.max(model.geometry.bbox.width, model.geometry.bbox.depth, 20);
   const frame = useRef(0);
+
+  // Aerial wheel zoom is anchored to the actual ground plane beneath the cursor.
+  // Capture phase prevents OrbitControls from applying a second target-centred dolly.
+  useEffect(() => {
+    const element = gl.domElement;
+    const raycaster = new THREE.Raycaster();
+    const pointer = new THREE.Vector2();
+    const { baseMeters = 0, slopePercent = { x: 0, z: 0 } } = model.geometry.elevation ?? {};
+    const rawNormal = new THREE.Vector3(-(slopePercent.x || 0) / 100, 1, -(slopePercent.z || 0) / 100);
+    const normalLength = rawNormal.length();
+    const plane = new THREE.Plane(rawNormal.normalize(), -baseMeters / normalLength);
+    const onGroundAnchoredWheel = (event) => {
+      if (mode === 'firstPerson' || !controls.current) return;
+      const rect = element.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
+      pointer.set(
+        ((event.clientX - rect.left) / rect.width) * 2 - 1,
+        -((event.clientY - rect.top) / rect.height) * 2 + 1,
+      );
+      raycaster.setFromCamera(pointer, camera);
+      const anchor = raycaster.ray.intersectPlane(plane, new THREE.Vector3()) ?? controls.current.target.clone();
+      event.preventDefault();
+      event.stopImmediatePropagation();
+
+      const target = controls.current.target;
+      const currentDistance = camera.position.distanceTo(target);
+      if (!currentDistance) return;
+      const nextDistance = THREE.MathUtils.clamp(
+        currentDistance * Math.exp(event.deltaY * 0.001),
+        2,
+        size * 2.2,
+      );
+      const scale = nextDistance / currentDistance;
+      const cameraOffset = camera.position.clone().sub(anchor);
+      const targetOffset = target.clone().sub(anchor);
+      camera.position.copy(anchor).addScaledVector(cameraOffset, scale);
+      target.copy(anchor).addScaledVector(targetOffset, scale);
+      controls.current.update();
+    };
+    element.addEventListener('wheel', onGroundAnchoredWheel, { capture: true, passive: false });
+    return () => element.removeEventListener('wheel', onGroundAnchoredWheel, true);
+  }, [gl, camera, mode, model.geometry.elevation, size]);
 
   useEffect(() => {
     camera.far = Math.max(500, size * 8);
@@ -88,7 +131,6 @@ export default function CameraRig({ model }) {
       ref={controls}
       makeDefault
       enableDamping
-      zoomToCursor
       dampingFactor={0.07}
       minDistance={2}
       maxDistance={size * 2.2}
