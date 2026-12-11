@@ -29,7 +29,7 @@ jobs:
 
           app_key = os.environ["DROPBOX_APP_KEY"]
           app_secret = os.environ["DROPBOX_APP_SECRET"]
-          auth_code = os.environ["DROPBOX_AUTH_CODE"]
+          auth_code = os.environ["DROPBOX_AUTH_CODE"].strip()
           gh_token = os.environ["GH_SECRETS_ADMIN_TOKEN"]
           if not all([app_key, app_secret, auth_code, gh_token]):
               raise SystemExit("Required repository secrets are missing; no credentials were printed.")
@@ -45,7 +45,18 @@ jobs:
               timeout=30,
           )
           if token_response.status_code != 200:
-              raise SystemExit(f"Dropbox authorization exchange failed (HTTP {token_response.status_code}); re-authorize if the code expired.")
+              # Print only Dropbox's non-secret diagnostic fields. Never print the
+              # request body, authorization code, app secret, access token or refresh token.
+              try:
+                  error_data = token_response.json()
+              except ValueError:
+                  error_data = {}
+              safe_fields = ("error", "error_description", "error_summary", "request_id")
+              for field in safe_fields:
+                  value = error_data.get(field)
+                  if isinstance(value, str) and value:
+                      print(f"Dropbox diagnostic {field}: {value[:300]}")
+              raise SystemExit(f"Dropbox authorization exchange failed (HTTP {token_response.status_code}); inspect the safe diagnostic fields above.")
           token_data = token_response.json()
           refresh_token = token_data.get("refresh_token")
           if not refresh_token:
