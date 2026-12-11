@@ -14,7 +14,7 @@ jobs:
     env:
       SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
     steps:
-      - name: Validate connection secret without printing it
+      - name: Validate and safely normalize connection secret
         shell: bash
         run: |
           set -euo pipefail
@@ -24,18 +24,52 @@ jobs:
           fi
           python3 - <<'PY'
           import os
-          from urllib.parse import urlparse
+          import re
+          from urllib.parse import quote, unquote, urlsplit
+
           value = os.environ["SUPABASE_DB_URL"]
-          parsed = urlparse(value)
-          if parsed.scheme not in ("postgres", "postgresql"):
-              raise SystemExit("FAIL: Connection URI scheme must be postgres or postgresql.")
-          if not parsed.hostname or not parsed.hostname.endswith(".pooler.supabase.com"):
+          # Separate user-info before parsing the host. Parsing the raw URI first
+          # can fail when a password contains reserved characters such as [ or ].
+          match = re.fullmatch(
+              r"(postgres(?:ql)?)://(.*)@([^/?#]+)(/[^?#]*)(\?[^#]*)?(#.*)?",
+              value,
+              flags=re.IGNORECASE,
+          )
+          if not match:
+              raise SystemExit("FAIL: Connection URI could not be safely separated into credentials and host.")
+          scheme, userinfo, hostport, path, query, fragment = match.groups()
+          if ":" not in userinfo:
+              raise SystemExit("FAIL: Connection URI has no password separator.")
+          username, password = userinfo.split(":", 1)
+          if not username or not password:
+              raise SystemExit("FAIL: Connection URI username or password is empty.")
+
+          # Parse only the credential-free host portion.
+          host_uri = urlsplit(f"{scheme}://{hostport}{path}")
+          if not host_uri.hostname or not host_uri.hostname.endswith(".pooler.supabase.com"):
               raise SystemExit("FAIL: Host is not a Supavisor pooler endpoint.")
-          if parsed.port != 5432:
+          try:
+              port = host_uri.port
+          except ValueError:
+              raise SystemExit("FAIL: Connection URI contains an invalid port.")
+          if port != 5432:
               raise SystemExit("FAIL: Session pooler port must be 5432.")
-          if parsed.path != "/postgres":
+          if path != "/postgres":
               raise SystemExit("FAIL: Database path must be /postgres.")
-          print("PASS: Secret is present and URI format matches the Supavisor session pooler.")
+
+          # Percent-encode credentials so libpq/psql receives a valid URI.
+          normalized = (
+              f"{scheme}://{quote(unquote(username), safe='')}:"
+              f"{quote(unquote(password), safe='')}@{host_uri.hostname}:{port}"
+              f"{path}{query or ''}"
+          )
+          # Mask the normalized credential-bearing URI and pass it to later steps
+          # without printing it in logs.
+          print(f"::add-mask::{normalized}")
+          with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as env_file:
+              env_file.write(f"SUPABASE_DB_URL_NORMALIZED={normalized}\n")
+          print("PASS: Secret is present; pooler host, port, and database path are valid.")
+          print("PASS: Reserved credential characters have been safely URI-encoded.")
           PY
 
       - name: Run read-only PostgreSQL connection test
@@ -43,7 +77,7 @@ jobs:
         run: |
           set -euo pipefail
           docker run --rm \
-            -e SUPABASE_DB_URL \
+            -e SUPABASE_DB_URL="$SUPABASE_DB_URL_NORMALIZED" \
             postgres:17-alpine \
             sh -ceu 'psql "$SUPABASE_DB_URL" -X -v ON_ERROR_STOP=1 -A -t -c "SELECT current_database(), version();"'
           echo "PASS: PostgreSQL accepted the connection and completed a read-only query."
