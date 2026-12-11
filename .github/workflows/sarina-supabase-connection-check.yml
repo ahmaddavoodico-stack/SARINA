@@ -1,0 +1,49 @@
+name: SARINA Supabase Connection Check
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify-connection:
+    name: Verify PostgreSQL connection (read-only)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+    steps:
+      - name: Validate connection secret without printing it
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -z "${SUPABASE_DB_URL:-}" ]]; then
+            echo "FAIL: GitHub Secret SUPABASE_DB_URL is missing or empty."
+            exit 1
+          fi
+          python3 - <<'PY'
+          import os
+          from urllib.parse import urlparse
+          value = os.environ["SUPABASE_DB_URL"]
+          parsed = urlparse(value)
+          if parsed.scheme not in ("postgres", "postgresql"):
+              raise SystemExit("FAIL: Connection URI scheme must be postgres or postgresql.")
+          if not parsed.hostname or not parsed.hostname.endswith(".pooler.supabase.com"):
+              raise SystemExit("FAIL: Host is not a Supavisor pooler endpoint.")
+          if parsed.port != 5432:
+              raise SystemExit("FAIL: Session pooler port must be 5432.")
+          if parsed.path != "/postgres":
+              raise SystemExit("FAIL: Database path must be /postgres.")
+          print("PASS: Secret is present and URI format matches the Supavisor session pooler.")
+          PY
+
+      - name: Run read-only PostgreSQL connection test
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker run --rm \
+            -e SUPABASE_DB_URL \
+            postgres:17-alpine \
+            sh -ceu 'psql "$SUPABASE_DB_URL" -X -v ON_ERROR_STOP=1 -A -t -c "SELECT current_database(), version();"'
+          echo "PASS: PostgreSQL accepted the connection and completed a read-only query."
