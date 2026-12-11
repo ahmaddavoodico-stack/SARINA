@@ -21,7 +21,7 @@ export function buildCompactProviderRetry(system: string, messages: readonly Cha
   const compactSystem = system.length <= GROQ_RETRY_SYSTEM_PREFIX_CHARS + GROQ_RETRY_SYSTEM_SUFFIX_CHARS
     ? system
     : system.slice(0, GROQ_RETRY_SYSTEM_PREFIX_CHARS) +
-      "\\n[Optional middle context omitted after provider payload-size rejection.]\\n" +
+      "\n[Optional middle context omitted after provider payload-size rejection.]\n" +
       system.slice(-GROQ_RETRY_SYSTEM_SUFFIX_CHARS);
   const recent = messages.slice(-3);
   const compactMessages: ChatMessage[] = [];
