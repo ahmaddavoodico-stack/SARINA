@@ -223,7 +223,12 @@ def main() -> int:
     token = get_access_token()
     dropbox_root = os.environ.get("DROPBOX_ROOT", "/SARINA_BACKUPS").rstrip("/")
     uploaded = []
-    for path in sorted(p for p in ROOT.rglob("*") if p.is_file()):
+    category_order = {"github": 0, "supabase": 1, "metadata": 2}
+    upload_files = sorted(
+        (p for p in ROOT.rglob("*") if p.is_file()),
+        key=lambda p: (category_order.get(p.relative_to(ROOT).parts[0], 99), p.name),
+    )
+    for path in upload_files:
         category = path.relative_to(ROOT).parts[0]
         if category not in FOLDER_MAP:
             raise RuntimeError(f"Unexpected artifact category: {category}")
