@@ -1,6 +1,6 @@
-# SARINA automated backup
+# SARINA one-time backup
 
-This workflow runs every Saturday at 02:00 UTC and can also be started manually from GitHub Actions. It runs on the repository default branch and does not deploy SARINA or modify Supabase.
+This workflow is intentionally manual-only. It does not run hourly, daily, weekly, or on every push. It is started once by an authorized person from GitHub Actions to create the requested backup. It runs on the repository default branch and does not deploy SARINA or modify Supabase.
 
 ## What it backs up
 
@@ -32,13 +32,14 @@ Do not put secret values in source files, issues, Paper documents, or ChatGPT me
 
 Create a Dropbox API app with **Full Dropbox** access (the existing backup folders are at the Dropbox root). Enable the `files.content.write` scope and generate an OAuth refresh token using offline access. The workflow refreshes short-lived access tokens at runtime. Grant only the required scope.
 
-## First-run verification
+## One-time backup procedure
 
-1. Add all four repository secrets.
-2. Open **Actions → SARINA Automated Backup → Run workflow**.
+1. Add the required repository secrets only after the backup route and Dropbox authorization are ready.
+2. Open **Actions → SARINA Automated Backup → Run workflow** and start exactly one run.
 3. Confirm the job completes and the timestamped files appear in the three Dropbox destinations.
-4. Check the manifest, sizes, and SHA-256 values.
-5. Perform a restore rehearsal into a separate, non-production database before relying on the backup for disaster recovery.
+4. Check the manifest, sizes, and SHA-256 values; verify that the database dump catalog can be read by `pg_restore --list`.
+5. Do not configure a recurring schedule. After the one-time backup is verified, keep the workflow dormant or remove it if no longer needed.
+6. A restore rehearsal into a separate, non-production database is the final integrity check before treating the backup as recoverable.
 
 ## Important scope limitation
 
