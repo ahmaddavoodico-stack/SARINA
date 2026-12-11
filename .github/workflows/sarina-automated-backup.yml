@@ -1,0 +1,114 @@
+name: SARINA Automated Backup
+
+on:
+  schedule:
+    - cron: "0 2 * * 6"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sarina-automated-backup
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    name: Backup GitHub and Supabase to Dropbox
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+      DROPBOX_APP_KEY: ${{ secrets.DROPBOX_APP_KEY }}
+      DROPBOX_APP_SECRET: ${{ secrets.DROPBOX_APP_SECRET }}
+      DROPBOX_REFRESH_TOKEN: ${{ secrets.DROPBOX_REFRESH_TOKEN }}
+      DROPBOX_ROOT: /SARINA_BACKUPS
+      SUPABASE_PROJECT_REF: wwgkiclcpgpdktneovrx
+      FEATURE_BRANCH: feature/farmer-portal-foundation
+      MAIN_BRANCH: main
+
+    steps:
+      - name: Checkout repository with history
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Validate required secrets
+        shell: bash
+        run: |
+          set -euo pipefail
+          missing=()
+          [[ -n "$SUPABASE_DB_URL" ]] || missing+=("SUPABASE_DB_URL")
+          [[ -n "$DROPBOX_APP_KEY" ]] || missing+=("DROPBOX_APP_KEY")
+          [[ -n "$DROPBOX_APP_SECRET" ]] || missing+=("DROPBOX_APP_SECRET")
+          [[ -n "$DROPBOX_REFRESH_TOKEN" ]] || missing+=("DROPBOX_REFRESH_TOKEN")
+          if (( ${#missing[@]} )); then
+            printf 'Missing GitHub Actions secrets: %s\n' "${missing[*]}" >&2
+            exit 1
+          fi
+
+      - name: Prepare backup workspace
+        id: prepare
+        shell: bash
+        run: |
+          set -euo pipefail
+          BACKUP_ID="$(date -u +'%Y%m%dT%H%M%SZ')-run${GITHUB_RUN_ID}-attempt${GITHUB_RUN_ATTEMPT}"
+          echo "backup_id=$BACKUP_ID" >> "$GITHUB_OUTPUT"
+          mkdir -p backup_artifacts/github backup_artifacts/supabase backup_artifacts/metadata
+
+      - name: Archive both approved branches and Git history
+        shell: bash
+        env:
+          BACKUP_ID: ${{ steps.prepare.outputs.backup_id }}
+        run: |
+          set -euo pipefail
+          git fetch --prune origin \
+            "+refs/heads/${MAIN_BRANCH}:refs/remotes/origin/${MAIN_BRANCH}" \
+            "+refs/heads/${FEATURE_BRANCH}:refs/remotes/origin/${FEATURE_BRANCH}"
+
+          git archive --format=zip --prefix="SARINA-main/" "refs/remotes/origin/${MAIN_BRANCH}" \
+            > "backup_artifacts/github/SARINA-main-${BACKUP_ID}.zip"
+          git archive --format=zip --prefix="SARINA-feature-farmer-portal-foundation/" "refs/remotes/origin/${FEATURE_BRANCH}" \
+            > "backup_artifacts/github/SARINA-feature-farmer-portal-foundation-${BACKUP_ID}.zip"
+
+          git bundle create "backup_artifacts/github/SARINA-repository-history-${BACKUP_ID}.bundle" \
+            "refs/remotes/origin/${MAIN_BRANCH}" "refs/remotes/origin/${FEATURE_BRANCH}"
+          git bundle verify "backup_artifacts/github/SARINA-repository-history-${BACKUP_ID}.bundle"
+
+          echo "MAIN_SHA=$(git rev-parse "refs/remotes/origin/${MAIN_BRANCH}")" >> "$GITHUB_ENV"
+          echo "FEATURE_SHA=$(git rev-parse "refs/remotes/origin/${FEATURE_BRANCH}")" >> "$GITHUB_ENV"
+
+      - name: Dump Supabase PostgreSQL database
+        shell: bash
+        env:
+          BACKUP_ID: ${{ steps.prepare.outputs.backup_id }}
+        run: |
+          set -euo pipefail
+          docker run --rm --network host \
+            -e SUPABASE_DB_URL \
+            -v "$PWD/backup_artifacts/supabase:/backup" \
+            postgres:17-alpine sh -ceu '
+              pg_dump "$SUPABASE_DB_URL" --format=custom --no-owner \
+                --file="/backup/SARINA-postgres-${BACKUP_ID}.dump"
+              pg_restore --list "/backup/SARINA-postgres-${BACKUP_ID}.dump" \
+                > "/backup/SARINA-postgres-${BACKUP_ID}-restore-catalog.txt"
+              psql "$SUPABASE_DB_URL" -X -A -t -c "select version()" \
+                > "/backup/SARINA-postgres-${BACKUP_ID}-server-version.txt"
+            '
+        env:
+          BACKUP_ID: ${{ steps.prepare.outputs.backup_id }}
+
+      - name: Upload verified backup files to Dropbox
+        shell: bash
+        env:
+          BACKUP_ID: ${{ steps.prepare.outputs.backup_id }}
+        run: |
+          set -euo pipefail
+          python .github/scripts/sarina_backup_to_dropbox.py
+
+      - name: Report backup completion
+        if: always()
+        shell: bash
+        run: |
+          echo "Backup run: ${{ steps.prepare.outputs.backup_id }}"
+          echo "GitHub Actions result: ${{ job.status }}"
