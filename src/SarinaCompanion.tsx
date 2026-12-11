@@ -215,11 +215,11 @@ export default function SarinaCompanion({isAdmin=false,role="farmer",userId,unre
   }
  }
  useEffect(()=>{
-  if(!isAdmin||!open)return;
+  if(!isAdmin)return;
   void refreshKnowledgeGapInbox();
   const timer=window.setInterval(()=>void refreshKnowledgeGapInbox(),30000);
   return()=>window.clearInterval(timer);
- },[isAdmin,open]);
+ },[isAdmin]);
  async function refreshConversationMessages(){
   if(!supabase||!conversationId)return;
   try{
@@ -494,6 +494,7 @@ export default function SarinaCompanion({isAdmin=false,role="farmer",userId,unre
          </div>
          <strong style={{display:"block",fontSize:12,lineHeight:1.8,color:"#263d2a"}}>{item.question_text_redacted}</strong>
          <p style={{fontSize:11,lineHeight:1.8,margin:"5px 0",color:"#526456"}}>علت ارجاع: {item.reason}</p>
+         {item.interim_answer&&<p style={{fontSize:11,lineHeight:1.8,margin:"4px 0",color:"#526456"}}>پاسخ موقت سارینا: {item.interim_answer}</p>}
          {item.research_brief&&<p style={{fontSize:11,lineHeight:1.8,margin:"4px 0",color:"#526456"}}>موضوع بررسی: {item.research_brief}</p>}
          {item.context_excerpt_redacted&&<details style={{fontSize:11,marginTop:5}}><summary style={{cursor:"pointer",color:"#58745b"}}>زمینه کوتاه گفت‌وگو</summary><p style={{whiteSpace:"pre-wrap",lineHeight:1.8}}>{item.context_excerpt_redacted}</p></details>}
         </article>)}
