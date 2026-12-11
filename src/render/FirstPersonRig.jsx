@@ -76,6 +76,7 @@ export default function FirstPersonRig({ model }) {
     };
 
     const onDown = (e) => {
+      try { el.setPointerCapture(e.pointerId); } catch {}
       if (e.pointerType === 'touch') touch.current.onStart(e.pointerId, e.clientX, e.clientY);
       else { mouse.current.down = true; mouse.current.x = e.clientX; mouse.current.y = e.clientY; }
     };
@@ -91,6 +92,7 @@ export default function FirstPersonRig({ model }) {
     const onUp = (e) => {
       if (e.pointerType === 'touch') touch.current.onEnd(e.pointerId);
       else mouse.current.down = false;
+      try { if (el.hasPointerCapture(e.pointerId)) el.releasePointerCapture(e.pointerId); } catch {}
     };
     const onKey = (down) => (e) => {
       if ([...KEY_FORWARD, ...KEY_BACK, ...KEY_RIGHT, ...KEY_LEFT, 'KeyQ', 'KeyE'].includes(e.code)) {
