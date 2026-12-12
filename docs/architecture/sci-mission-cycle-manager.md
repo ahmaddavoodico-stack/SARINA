@@ -1,6 +1,6 @@
 # SARINA Mission Cycle Manager v1
 
-**Status:** Control-plane foundation deployed to Supabase; Edge Function source committed; execution remains disabled/not connected to a worker.
+**Status:** Control-plane foundation deployed to Supabase; authenticated Edge Function ACTIVE v2; structural and rollback transition tests passed; execution remains disabled/not connected to a worker.
 **Authority:** Master Architecture v0.2; SCI remains the sole command center.
 
 ## Responsibility boundary
@@ -45,7 +45,7 @@ POST actions:
 - `transition`: owner-scoped step transition.
 - `pause`, `resume`, `cancel`: owner-scoped mission control.
 
-## Release limitations
+## Deployment evidence\n\n- Database migrations: `20261212233146_sci_mission_cycle_manager_v1` and `20261212233756_sci_mission_farmer_transition_guard`.\n- Edge Function: `sarina-mission-cycle`, ACTIVE v2, JWT verification enabled.\n- Transaction rollback test covered create/read, pause/resume, dependency release, farmer approval, farmer-reported execution completion, and rejection of a farmer attempting to assert specialist progress. Test rows were rolled back; production mission counts remain zero.\n- Structural/security smoke test: `supabase/tests/sci_mission_cycle_manager.test.sql`.\n- Template tests: `mission-cycle-contract_test.ts`.\n\n## Release limitations
 
 - No queue consumer/worker is activated by v1.
 - Step-to-domain adapters and live synchronization are not yet wired.
