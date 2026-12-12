@@ -156,6 +156,7 @@ Deno.serve(async (req: Request) => {
       workflowFarmId,
       deviceGps: request.device_gps,
       deviceGpsStatus: request.device_gps_status === "available" || request.device_gps_status === "unavailable" || request.device_gps_status === "pending" ? request.device_gps_status : "idle",
+      clientTimeZone: typeof request.client_timezone === "string" ? request.client_timezone.slice(0, 80) : undefined,
     });
     return reply(result.status, result.body);
   }
