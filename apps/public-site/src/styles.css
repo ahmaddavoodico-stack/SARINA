@@ -35,3 +35,17 @@ html,body,#root{width:100%;min-width:0}body{margin:0;overflow-x:hidden}main{widt
 .inquiry-success small{display:block;color:#63825d;margin:18px 0}
 .inquiry-success .primary{border:0;cursor:pointer;font:inherit}
 @media(max-width:600px){.inquiry-modal{padding:27px 18px 22px}.inquiry-grid{grid-template-columns:1fr}.inquiry-modal h2{font-size:23px}.inquiry-backdrop{padding:8px}}
+
+
+/* Buyer-first public commerce experience */
+.hero{min-height:570px}
+.hero-copy h1{max-width:620px}
+.hero-actions .secondary{border:1px solid #d5e1d1;border-radius:5px;padding:14px 18px;color:#2d684b;font-weight:700}
+.market{scroll-margin-top:22px}
+.wholesale-callout{margin:0 9% 85px;padding:38px 42px;border-radius:10px;background:linear-gradient(120deg,#173f32,#28694b);color:#fff;display:flex;align-items:center;justify-content:space-between;gap:30px}
+.wholesale-callout .eyebrow{color:#c4dcb3}
+.wholesale-callout h2{font-size:clamp(21px,2.7vw,32px);margin:12px 0;color:#fff}
+.wholesale-callout p{max-width:690px;color:#d4e2d7;font-size:12px;line-height:2.1;margin:0}
+.wholesale-callout .primary{background:#e5efdc;color:#20553d;box-shadow:none;white-space:nowrap}
+.closing p{max-width:660px;margin:15px auto 28px;color:#718174;line-height:2.1;font-size:14px}
+@media(max-width:760px){.hero{min-height:0;padding-top:55px}.hero-actions{align-items:stretch;flex-direction:column;gap:12px}.hero-actions .primary,.hero-actions .secondary{justify-content:center;text-align:center}.wholesale-callout{margin:0 5% 55px;padding:26px 22px;align-items:stretch;flex-direction:column}.wholesale-callout .primary{justify-content:center}.topbar nav{gap:12px;font-size:10px}.topbar{padding:0 5%}.login{font-size:10px;padding:9px 11px}}
