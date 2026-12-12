@@ -116,13 +116,13 @@ Deno.serve(async(req:Request)=>{
  }
 
  const{data:claimed,error:claimError}=await admin.from("marketplace_orders")
-  .update({status:"confirmed"}).eq("id",order.id).eq("status","pending_seller_confirmation")
+  .update({status:"awaiting_payment",reservation_expires_at:new Date(Date.now()+24*60*60*1000).toISOString()}).eq("id",order.id).eq("status","pending_seller_confirmation")
   .select("id").maybeSingle();
  if(claimError||!claimed)return reply(409,{ok:false,code:"ORDER_ALREADY_PROCESSED"},origin);
 
  const reserved=await reserveOrderStock(admin,order.id,seller.id);
  if(!reserved.ok){
-  await admin.from("marketplace_orders").update({status:"pending_seller_confirmation"}).eq("id",order.id).eq("status","confirmed");
+  await admin.from("marketplace_orders").update({status:"pending_seller_confirmation"}).eq("id",order.id).eq("status","awaiting_payment");
   return reply(reserved.code==="INSUFFICIENT_STOCK"?409:503,{ok:false,code:reserved.code},origin);
  }
 
@@ -154,7 +154,7 @@ Deno.serve(async(req:Request)=>{
  }
  const{error:updateError}=await admin.from("marketplace_orders").update({
   fulfillment_status:"preparing",
-  seller_note:"فروشنده سفارش را پذیرفت؛ موجودی رزرو شد. پرداخت و هماهنگی نهایی ارسال هنوز انجام نشده است."
+  seller_note:"فروشنده سفارش را پذیرفت؛ موجودی تا ۲۴ ساعت رزرو شد. پرداخت و هماهنگی نهایی ارسال هنوز انجام نشده است."
  }).eq("id",order.id).eq("status","confirmed");
  if(updateError){
   if(taskCreated)await admin.from("marketplace_sales_tasks").delete().eq("order_id",order.id).eq("task_type","delivery");
@@ -164,8 +164,8 @@ Deno.serve(async(req:Request)=>{
  }
  await admin.from("sarina_companion_notifications").update({
   title:"سفارش پذیرفته شد",
-  message_text:"سفارش "+order.order_number+" را پذیرفتید. "+(seller.seller_type==="farmer"?"مأموریت آماده‌سازی و ارسال در برنامه روزانه ثبت شد. ":"")+"موجودی رزرو شد؛ پرداخت و هماهنگی نهایی حمل هنوز باید انجام شود.",
-  payload:{order_id:order.id,order_number:order.order_number,status:"confirmed",task_created:seller.seller_type==="farmer"}
+  message_text:"سفارش "+order.order_number+" را پذیرفتید. "+(seller.seller_type==="farmer"?"مأموریت آماده‌سازی و ارسال در برنامه روزانه ثبت شد. ":"")+"موجودی تا ۲۴ ساعت رزرو شد؛ پرداخت و هماهنگی نهایی حمل هنوز باید انجام شود.",
+  payload:{order_id:order.id,order_number:order.order_number,status:"awaiting_payment",task_created:seller.seller_type==="farmer"}
  }).eq("source_order_id",order.id).eq("recipient_user_id",profile.id);
- return reply(200,{ok:true,status:"confirmed",task_created:seller.seller_type==="farmer"},origin);
+ return reply(200,{ok:true,status:"awaiting_payment",task_created:seller.seller_type==="farmer"},origin);
 });
