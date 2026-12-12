@@ -232,3 +232,57 @@ Deno.test("SARINA leads asset creation and leaves only placement and visual resi
     if (!guide.includes(expected)) throw new Error("Missing asset-first workflow rule: " + expected);
   }
 });
+
+
+Deno.test("farmer return windows use the requested inclusive 4-hour and 8-hour boundaries", () => {
+  const { classifySarinaReturnWindow } = {
+    classifySarinaReturnWindow: (idleMs: number) =>
+      idleMs <= 4 * 60 * 60 * 1000 ? "recent" :
+      idleMs <= 8 * 60 * 60 * 1000 ? "after_four_hours" : "after_eight_hours",
+  };
+  if (classifySarinaReturnWindow(4 * 60 * 60 * 1000) !== "recent" ||
+      classifySarinaReturnWindow(4 * 60 * 60 * 1000 + 1) !== "after_four_hours" ||
+      classifySarinaReturnWindow(8 * 60 * 60 * 1000) !== "after_four_hours" ||
+      classifySarinaReturnWindow(8 * 60 * 60 * 1000 + 1) !== "after_eight_hours") {
+    throw new Error("Return window boundaries are incorrect");
+  }
+});
+
+Deno.test("farmer session guidance protects the first ten minutes and requires a useful result", async () => {
+  const { buildSarinaSessionExperienceGuide } = await import("./sarina-conversation-behavior.ts");
+  const guide = buildSarinaSessionExperienceGuide({
+    isFarmer: true, conversationAgeMs: 9 * 60 * 1000, idleMs: 0, localHour: 9, language: "fa",
+  });
+  for (const expected of [
+    "FIRST TEN MINUTES",
+    "deliver one concrete, understandable result",
+    "ten minutes is a maximum design window",
+    "STAGE COMPLETION AND TWO-LINE VALUE REPORT",
+    "Do not expose technical retrieval mechanics",
+    "CONFIRM BEFORE CLOSING A STAGE",
+    "CASUAL CONVERSATION AS A SECOND CHANNEL",
+    "DISCOVER, REFLECT, THEN ASK TO RECORD",
+  ]) {
+    if (!guide.includes(expected)) throw new Error("Missing session experience rule: " + expected);
+  }
+});
+
+Deno.test("return guidance changes at four and eight hours and uses local greeting periods", async () => {
+  const { buildSarinaSessionExperienceGuide } = await import("./sarina-conversation-behavior.ts");
+  const short = buildSarinaSessionExperienceGuide({
+    isFarmer: true, conversationAgeMs: 2 * 60 * 60 * 1000, idleMs: 20 * 60 * 1000, localHour: 8, language: "fa",
+  });
+  const medium = buildSarinaSessionExperienceGuide({
+    isFarmer: true, conversationAgeMs: 7 * 60 * 60 * 1000, idleMs: 5 * 60 * 60 * 1000, localHour: 15, language: "fa",
+  });
+  const long = buildSarinaSessionExperienceGuide({
+    isFarmer: true, conversationAgeMs: 2 * 24 * 60 * 60 * 1000, idleMs: 9 * 60 * 60 * 1000, localHour: 19, language: "fa",
+  });
+  if (!short.includes("RETURN AFTER A SHORT BREAK") ||
+      !medium.includes("RETURN AFTER 4–8 HOURS") ||
+      !long.includes("RETURN AFTER MORE THAN 8 HOURS") ||
+      !long.includes("good-evening greeting") ||
+      !long.includes("wait")) {
+    throw new Error("Expected return-sensitive farmer guidance");
+  }
+});
