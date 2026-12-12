@@ -215,3 +215,20 @@ Deno.test("first farm registration builds trust through useful land insight befo
     if (!guide.includes(expected)) throw new Error("Missing first-registration trust policy: " + expected);
   }
 });
+
+
+Deno.test("SARINA leads asset creation and leaves only placement and visual resizing to the farmer", () => {
+  const guide = buildSarinaConversationBehaviorGuide([
+    { role: "user", content: "یک استخر خاکی و یک آغل در مزرعه دارم." },
+  ], "fa");
+  for (const expected of [
+    "SARINA LEADS, THE FARMER CHOOSES",
+    "CREATE THE ASSET BEFORE ASKING FOR DETAILS",
+    "Do not ask for exact coordinates, dimensions, width, length, area, capacity, orientation, or operational/use status",
+    "invite them to place it on the map and adjust its size",
+    "SEPARATE VISUAL PLACEMENT FROM PHYSICAL MEASUREMENT",
+    "BACKGROUND TASKS ARE NOT THE CONVERSATION",
+  ]) {
+    if (!guide.includes(expected)) throw new Error("Missing asset-first workflow rule: " + expected);
+  }
+});
