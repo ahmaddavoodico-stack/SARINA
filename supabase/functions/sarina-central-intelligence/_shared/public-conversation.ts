@@ -784,6 +784,7 @@ export async function handlePublicConversation(input: {
     .select("id").single();
   if (saveUserError || !savedUserMessage) return json(503, { ok: false, code: "CHAT_MESSAGE_SAVE_FAILED" });
   await serviceClient.from("ai_conversations").update({ updated_at: new Date().toISOString() }).eq("id", conversationId);
+  const language = detectSarinaMessageLanguage(latestUserMessage.content, preferredLanguage);
   const returnPromptMessage = input.returnPromptShown
     ? buildSarinaReturnPrompt(idleMs, localHour, language)
     : null;
@@ -908,7 +909,6 @@ export async function handlePublicConversation(input: {
       });
     }
   }
-  const language = detectSarinaMessageLanguage(latestUserMessage.content, preferredLanguage);
   const faqLanguage = language === "en" || language === "ar" ? language : "fa";
   const faqRetrieval = await retrieveFaqCandidates(client, {
     question: latestUserMessage.content,
