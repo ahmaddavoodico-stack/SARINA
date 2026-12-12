@@ -119,7 +119,11 @@ Deno.serve(async (req: Request) => {
       auth: { persistSession: false, autoRefreshToken: false },
     });
     if (conversationHistoryMode) {
-      const result = await handlePublicConversationHistory({ client, serviceClient, authUser: authData.user });
+      const requestRecord = body as Record<string, unknown>;
+      const result = await handlePublicConversationHistory({
+        client, serviceClient, authUser: authData.user,
+        includeFarmerAssetTranscript: requestRecord.include_farmer_asset_transcript === true,
+      });
       return reply(result.status, result.body);
     }
     if (ownerKnowledgeGapInboxMode) {
