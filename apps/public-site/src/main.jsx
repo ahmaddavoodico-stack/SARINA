@@ -1,20 +1,107 @@
-import React from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { createRoot } from "react-dom/client";
+import { createClient } from "@supabase/supabase-js";
 import "./styles.css";
 
+const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
+const supabaseKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
+const supabase = supabaseUrl && supabaseKey ? createClient(supabaseUrl, supabaseKey) : null;
+
+const formatPrice = (price, currency, unit) => {
+  if (price === null || price === undefined) return "استعلام قیمت";
+  try {
+    const formatted = new Intl.NumberFormat("fa-IR", { maximumFractionDigits: 2 }).format(Number(price));
+    return `${formatted} ${currency === "IRR" ? "ریال" : currency} / ${unit || "واحد"}`;
+  } catch {
+    return `${price} ${currency || ""} / ${unit || "واحد"}`;
+  }
+};
+
+const imageFrom = (images) => {
+  const first = Array.isArray(images) ? images[0] : null;
+  const candidate = typeof first === "string" ? first : first?.url || first?.public_url || first?.src;
+  return typeof candidate === "string" && /^https?:\/\//i.test(candidate) ? candidate : null;
+};
+
+function ProductCard({ product, categoryName }) {
+  const image = imageFrom(product.image_urls);
+  return (
+    <article className="product-card">
+      <div className="product-image">
+        {image ? <img src={image} alt={product.name} loading="lazy" /> : <div className="product-placeholder"><span>🌱</span><small>SARINA MARKET</small></div>}
+        {product.quality_grade && <span className="quality-tag">درجه {product.quality_grade}</span>}
+      </div>
+      <div className="product-info">
+        <span className="product-category">{categoryName || (product.market_section === "farmer_products" ? "محصول کشاورزی" : "نهاده و تجهیزات")}</span>
+        <h3>{product.name}</h3>
+        <p>{product.description || "برای دریافت مشخصات بیشتر با فروشنده هماهنگ کنید."}</p>
+        <div className="product-meta">
+          <span>{product.origin_region || product.origin_country || "مبدأ ثبت‌شده در پرونده محصول"}</span>
+          <b>{formatPrice(product.price, product.currency, product.unit_label)}</b>
+        </div>
+        <a className="product-action" href="https://sarina-two.vercel.app">پیگیری خرید در سارینا <span>↗</span></a>
+      </div>
+    </article>
+  );
+}
+
 function App() {
+  const [products, setProducts] = useState([]);
+  const [categories, setCategories] = useState([]);
+  const [activeSection, setActiveSection] = useState("all");
+  const [activeCategory, setActiveCategory] = useState("all");
+  const [search, setSearch] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
+
+  useEffect(() => {
+    let alive = true;
+    async function loadStore() {
+      if (!supabase) {
+        if (alive) { setLoadError("اتصال بازار هنوز پیکربندی نشده است."); setLoading(false); }
+        return;
+      }
+      setLoading(true);
+      setLoadError("");
+      const [productsResult, categoriesResult] = await Promise.all([
+        supabase
+          .from("marketplace_products")
+          .select("id,name,description,market_section,price,currency,unit_label,minimum_order_qty,stock_qty,origin_country,origin_region,harvest_at,available_until,quality_grade,image_urls,category_id,created_at")
+          .eq("status", "published")
+          .order("published_at", { ascending: false, nullsFirst: false }),
+        supabase
+          .from("marketplace_categories")
+          .select("id,market_section,code,name_fa,sort_order")
+          .eq("is_active", true)
+          .order("sort_order", { ascending: true })
+      ]);
+      if (!alive) return;
+      if (productsResult.error) setLoadError("دریافت محصولات با خطا روبه‌رو شد. لطفاً کمی بعد دوباره تلاش کنید.");
+      else setProducts(productsResult.data || []);
+      if (!categoriesResult.error) setCategories(categoriesResult.data || []);
+      setLoading(false);
+    }
+    loadStore();
+    return () => { alive = false; };
+  }, []);
+
+  const visibleCategories = useMemo(() => categories.filter(c => activeSection === "all" || c.market_section === activeSection), [categories, activeSection]);
+  const visibleProducts = useMemo(() => products.filter(product => {
+    const sectionMatch = activeSection === "all" || product.market_section === activeSection;
+    const categoryMatch = activeCategory === "all" || product.category_id === activeCategory;
+    const query = search.trim().toLocaleLowerCase("fa");
+    const searchMatch = !query || [product.name, product.description, product.origin_region, product.origin_country].filter(Boolean).join(" ").toLocaleLowerCase("fa").includes(query);
+    return sectionMatch && categoryMatch && searchMatch;
+  }), [products, activeSection, activeCategory, search]);
+  const categoryNameById = useMemo(() => Object.fromEntries(categories.map(c => [c.id, c.name_fa])), [categories]);
+
+  const changeSection = (section) => { setActiveSection(section); setActiveCategory("all"); };
+
   return (
     <main>
       <header className="topbar">
-        <a className="brand" href="#" aria-label="SARINA">
-          <span className="brand-mark">S</span>
-          <span>SARINA</span>
-        </a>
-        <nav>
-          <a href="#about">درباره سارینا</a>
-          <a href="#how">چگونه همراهی می‌کنیم</a>
-          <a href="#market">بازار</a>
-        </nav>
+        <a className="brand" href="#" aria-label="SARINA"><span className="brand-mark">S</span><span>SARINA</span></a>
+        <nav><a href="#about">درباره سارینا</a><a href="#how">چگونه همراهی می‌کنیم</a><a href="#market">بازار</a></nav>
         <a className="login" href="https://sarina-two.vercel.app">ورود به سارینا <span>↗</span></a>
       </header>
 
@@ -23,19 +110,12 @@ function App() {
           <span className="eyebrow"><i /> همراهی هوشمند در مسیر کشاورزی</span>
           <h1>هیچ کشاورزی<br /><em>تنها نیست.</em></h1>
           <p className="lead">سارینا، همراه و هماهنگ‌کننده‌ای برای تصمیم‌های بهتر؛ پیوندی میان دانش انسانی، فناوری و فرصت‌های واقعی کشاورزی.</p>
-          <div className="hero-actions">
-            <a className="primary" href="#market">ورود به بازار سارینا <span>←</span></a>
-            <a className="secondary" href="#about">با سارینا آشنا شوید</a>
-          </div>
+          <div className="hero-actions"><a className="primary" href="#market">ورود به بازار سارینا <span>←</span></a><a className="secondary" href="#about">با سارینا آشنا شوید</a></div>
           <div className="trust-line"><span>انسان، پیش از فناوری</span><b>THE HUMAN FIRST</b></div>
         </div>
         <div className="hero-art" aria-label="تصویر انتزاعی مزرعه و رشد">
-          <div className="sun" />
-          <div className="field field-one" />
-          <div className="field field-two" />
-          <div className="field field-three" />
-          <div className="orbit orbit-one" /><div className="orbit orbit-two" />
-          <div className="leaf leaf-one" /><div className="leaf leaf-two" /><div className="leaf leaf-three" />
+          <div className="sun" /><div className="field field-one" /><div className="field field-two" /><div className="field field-three" />
+          <div className="orbit orbit-one" /><div className="orbit orbit-two" /><div className="leaf leaf-one" /><div className="leaf leaf-two" /><div className="leaf leaf-three" />
           <div className="art-note"><span>01</span><div><b>انسان + فناوری</b><small>برای آینده‌ای پایدارتر</small></div></div>
         </div>
       </section>
@@ -47,27 +127,38 @@ function App() {
       </section>
 
       <section className="market" id="market">
-        <div className="market-copy">
-          <span className="eyebrow">فرصت‌های تازه برای محصولات کشاورزی</span>
-          <h2>بازار سارینا؛<br /><em>از مزرعه تا فرصت</em></h2>
-          <p>بازاری برای معرفی محصولات، ارتباط مستقیم خریداران و تولیدکنندگان و دیده‌شدن ظرفیت‌های واقعی مزارع.</p>
-          <span className="coming">بخش بازار در حال آماده‌سازی است</span>
+        <div className="market-heading">
+          <div className="market-copy">
+            <span className="eyebrow">فرصت‌های تازه برای محصولات کشاورزی</span>
+            <h2>بازار سارینا؛<br /><em>از مزرعه تا فرصت</em></h2>
+            <p>محصولات ثبت‌شده در فروشگاه اصلی SARINA، پس از تأییدهای لازم در این ویترین عمومی نمایش داده می‌شوند.</p>
+          </div>
+          <div className="market-panel"><div className="market-icon">↗</div><span className="panel-kicker">SARINA MARKET</span><h3>محصول خوب،<br />فرصت بهتر.</h3><p>ارتباط میان تولیدکنندگان و خریداران، بر پایه اطلاعات شفاف و تأییدشده.</p><div className="panel-foot"><span>بازار کشاورزی</span><span>LIVE CATALOG</span></div></div>
         </div>
-        <div className="market-panel">
-          <div className="market-icon">↗</div>
-          <span className="panel-kicker">SARINA MARKET</span>
-          <h3>محصول خوب،<br />فرصت بهتر.</h3>
-          <p>زیرساخت بازار را با اطلاعات معتبر محصول و تأیید فروشنده توسعه می‌دهیم.</p>
-          <div className="panel-foot"><span>بازار کشاورزی</span><span>۰۱ / ۰۱</span></div>
+
+        <div className="storefront">
+          <div className="store-title"><div><span className="eyebrow">فروشگاه عمومی</span><h2>محصولات بازار</h2><p>فهرست زنده محصولات تأییدشده از فروشگاه SARINA</p></div><span className="live-indicator"><i /> اتصال به فروشگاه اصلی</span></div>
+          <div className="store-controls">
+            <div className="section-tabs">
+              <button className={activeSection === "all" ? "selected" : ""} onClick={() => changeSection("all")}>همه محصولات</button>
+              <button className={activeSection === "farmer_products" ? "selected" : ""} onClick={() => changeSection("farmer_products")}>محصولات کشاورزان</button>
+              <button className={activeSection === "company_supplies" ? "selected" : ""} onClick={() => changeSection("company_supplies")}>نهاده و تجهیزات</button>
+            </div>
+            <input className="store-search" type="search" value={search} onChange={e => setSearch(e.target.value)} placeholder="جست‌وجوی محصول..." aria-label="جست‌وجوی محصول" />
+          </div>
+          <div className="category-filters">
+            <button className={activeCategory === "all" ? "selected" : ""} onClick={() => setActiveCategory("all")}>همه دسته‌ها</button>
+            {visibleCategories.map(category => <button key={category.id} className={activeCategory === category.id ? "selected" : ""} onClick={() => setActiveCategory(category.id)}>{category.name_fa}</button>)}
+          </div>
+          {loading ? <div className="store-state"><span className="loader" /><b>در حال دریافت محصولات فروشگاه...</b></div> :
+            loadError ? <div className="store-state error-state"><b>اتصال فروشگاه برقرار نشد</b><p>{loadError}</p><button onClick={() => window.location.reload()}>تلاش دوباره</button></div> :
+            visibleProducts.length ? <div className="product-grid">{visibleProducts.map(product => <ProductCard key={product.id} product={product} categoryName={categoryNameById[product.category_id]} />)}</div> :
+            <div className="store-state empty-state"><span className="empty-icon">🌱</span><b>{products.length === 0 ? "هنوز محصول تأییدشده‌ای برای عرضه عمومی وجود ندارد." : "محصولی با این فیلتر پیدا نشد."}</b><p>{products.length === 0 ? "محصولات پس از انتشار توسط فروشنده و تأیید صلاحیت فروشگاه، به‌صورت خودکار در این بخش نمایش داده می‌شوند." : "دسته یا عبارت جست‌وجو را تغییر دهید."}</p></div>}
+          <div className="store-footnote">نمایش عمومی فقط برای محصولات منتشرشده و فروشندگان تأییدشده فعال است.</div>
         </div>
       </section>
 
-      <section className="closing" id="how">
-        <span className="eyebrow">THE HUMAN FIRST</span>
-        <h2>کشاورزی بهتر،<br /><em>با همراهی هم.</em></h2>
-        <a className="primary" href="https://sarina-two.vercel.app">آشنایی با سامانه سارینا <span>↗</span></a>
-      </section>
-
+      <section className="closing" id="how"><span className="eyebrow">THE HUMAN FIRST</span><h2>کشاورزی بهتر،<br /><em>با همراهی هم.</em></h2><a className="primary" href="https://sarina-two.vercel.app">آشنایی با سامانه سارینا <span>↗</span></a></section>
       <footer><a className="brand" href="#"><span className="brand-mark">S</span><span>SARINA</span></a><span>هیچ کشاورزی تنها نیست</span><small>© SARINA</small></footer>
     </main>
   );
