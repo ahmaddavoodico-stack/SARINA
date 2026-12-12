@@ -99,6 +99,7 @@ function InquiryModal({ product, onClose }) {
   };
   const orderStatusLabels = {
     pending_seller_confirmation: "در انتظار تأیید فروشنده",
+    awaiting_payment: "پذیرفته‌شده؛ در انتظار پرداخت و هماهنگی نهایی",
     confirmed: "تأییدشده توسط فروشنده",
     processing: "در حال آماده‌سازی",
     shipped: "ارسال‌شده",
