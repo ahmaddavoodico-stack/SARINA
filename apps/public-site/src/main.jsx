@@ -200,10 +200,11 @@ function App() {
           <div className="hero-actions"><a className="primary" href="#market">مشاهده و خرید محصولات <span>←</span></a><a className="secondary" href="#wholesale">درخواست خرید عمده</a></div>
           <div className="trust-line"><span>انسان، پیش از فناوری</span><b>THE HUMAN FIRST</b></div>
         </div>
-        <div className="hero-art" aria-label="تصویر انتزاعی مزرعه و رشد">
-          <div className="sun" /><div className="field field-one" /><div className="field field-two" /><div className="field field-three" />
-          <div className="orbit orbit-one" /><div className="orbit orbit-two" /><div className="leaf leaf-one" /><div className="leaf leaf-two" /><div className="leaf leaf-three" />
-          <div className="art-note"><span>01</span><div><b>انسان + فناوری</b><small>برای آینده‌ای پایدارتر</small></div></div>
+        <div className="hero-art" aria-label="چشم‌انداز واقعی مزارع و زمین‌های کشاورزی">
+          <img className="hero-photo" src="https://images.unsplash.com/photo-1500382017468-9049fed747ef?auto=format&fit=crop&w=1500&q=88" alt="چشم‌انداز وسیع زمین‌های کشاورزی در نور طبیعی" fetchPriority="high" />
+          <div className="hero-photo-shade" />
+          <div className="hero-image-caption"><span className="caption-mark">S</span><div><b>از دل مزرعه، تا انتخاب شما</b><small>بازار شفاف محصولات کشاورزی</small></div></div>
+          <div className="hero-image-stamp"><span>THE HUMAN FIRST</span><b>هیچ کشاورزی تنها نیست</b></div>
         </div>
       </section>
 
