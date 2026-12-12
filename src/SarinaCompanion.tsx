@@ -352,7 +352,7 @@ export default function SarinaCompanion({isAdmin=false,role="farmer",userId,unre
    const{data,error}=await supabase.functions.invoke("farmer-marketplace-order-response",{body:{order_id:orderId,action}});
    if(error||!data?.ok){
     const code=String(data?.code||"");
-    throw new Error(code==="FARM_LINK_REQUIRED"?"برای این محصول مزرعه مرتبط ثبت نشده است؛ سفارش را از طریق پشتیبانی SARINA پیگیری کنید.":code==="ORDER_ALREADY_PROCESSED"?"این سفارش قبلاً تعیین تکلیف شده است.":"ثبت پاسخ به سفارش انجام نشد؛ دوباره تلاش کنید.");
+    throw new Error(code==="FARM_LINK_REQUIRED"?"برای این محصول مزرعه مرتبط ثبت نشده است؛ سفارش را از طریق پشتیبانی SARINA پیگیری کنید.":code==="ORDER_EXPIRED"?"مهلت پذیرش این سفارش گذشته است؛ خریدار باید سفارش تازه ثبت کند.":code==="INSUFFICIENT_STOCK"?"موجودی آزاد برای تأمین این سفارش کافی نیست.":code==="ORDER_ALREADY_PROCESSED"?"این سفارش قبلاً تعیین تکلیف شده است.":"ثبت پاسخ به سفارش انجام نشد؛ دوباره تلاش کنید.");
    }
    window.dispatchEvent(new CustomEvent("sarina:refresh-daily-agenda"));
    setStatus(data.status==="confirmed"?"سفارش پذیرفته شد و مأموریت آماده‌سازی و ارسال به برنامه روزانه اضافه شد.":"عدم پذیرش سفارش ثبت شد.");
