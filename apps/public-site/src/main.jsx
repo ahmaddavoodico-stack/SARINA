@@ -23,7 +23,7 @@ const imageFrom = (images) => {
   return typeof candidate === "string" && /^https?:\/\//i.test(candidate) ? candidate : null;
 };
 
-function ProductCard({ product, categoryName }) {
+function ProductCard({ product, categoryName, onRequest }) {
   const image = imageFrom(product.image_urls);
   return (
     <article className="product-card">
@@ -39,9 +39,80 @@ function ProductCard({ product, categoryName }) {
           <span>{product.isProduceOffer ? (product.producer_label || "تولیدکننده تأییدشده") : (product.origin_region || product.origin_country || "مبدأ ثبت‌شده در پرونده محصول")}</span>
           <b>{product.isProduceOffer && product.expected_quantity ? `${new Intl.NumberFormat("fa-IR").format(Number(product.expected_quantity))} ${product.unit_label} · ${product.quantity_source === "farmer_estimate" ? "برآورد تولیدکننده" : "مقدار اعلام‌شده"}` : formatPrice(product.price, product.currency, product.unit_label)}</b>
         </div>
-        <a className="product-action" href="https://sarina-two.vercel.app">پیگیری خرید در سارینا <span>↗</span></a>
+        <button type="button" className="product-action" onClick={() => onRequest(product)}>درخواست خرید و دریافت قیمت <span>←</span></button>
       </div>
     </article>
+  );
+}
+
+function InquiryModal({ product, onClose }) {
+  const [form, setForm] = useState({
+    buyer_name: "", buyer_type: "wholesaler", contact_method: "whatsapp",
+    contact_phone: "", contact_email: "", country: "", region: "", city: "",
+    target_quantity: "", unit_label: product.unit_label || "kg", message: "",
+    consent: false, company_website: ""
+  });
+  const [sending, setSending] = useState(false);
+  const [error, setError] = useState("");
+  const [requestId, setRequestId] = useState("");
+
+  const update = (key, value) => setForm(current => ({ ...current, [key]: value }));
+  const submit = async (event) => {
+    event.preventDefault();
+    setError("");
+    if (!supabase) { setError("ارتباط با سامانه برقرار نیست. لطفاً بعداً تلاش کنید."); return; }
+    setSending(true);
+    const { data, error: invokeError } = await supabase.functions.invoke("public-marketplace-inquiry", {
+      body: { ...form, product_id: product.product_id || product.id }
+    });
+    setSending(false);
+    if (invokeError || !data?.ok) {
+      setError(data?.error || "ثبت درخواست انجام نشد. لطفاً دوباره تلاش کنید.");
+      return;
+    }
+    setRequestId(data.request_id || "");
+  };
+
+  return (
+    <div className="inquiry-backdrop" onMouseDown={event => { if (event.target === event.currentTarget) onClose(); }}>
+      <section className="inquiry-modal" role="dialog" aria-modal="true" aria-labelledby="inquiry-title">
+        <button className="inquiry-close" type="button" onClick={onClose} aria-label="بستن">×</button>
+        {requestId ? (
+          <div className="inquiry-success">
+            <span>✓</span><h2>درخواست شما ثبت شد</h2>
+            <p>درخواست مربوط به «{product.name}» به پرونده پیگیری فروشنده اضافه شد. برای هماهنگی، از راه ارتباطی ثبت‌شده با شما تماس گرفته می‌شود.</p>
+            {requestId && <small>کد پیگیری: {requestId.slice(0, 8).toUpperCase()}</small>}
+            <button type="button" className="primary" onClick={onClose}>بستن</button>
+          </div>
+        ) : (
+          <>
+            <span className="eyebrow">SARINA MARKET · درخواست خریدار</span>
+            <h2 id="inquiry-title">درخواست خرید</h2>
+            <p className="inquiry-product">محصول انتخاب‌شده: <b>{product.name}</b></p>
+            <form onSubmit={submit} className="inquiry-form">
+              <div className="inquiry-grid">
+                <label>نام شما<input required maxLength="120" value={form.buyer_name} onChange={e => update("buyer_name", e.target.value)} placeholder="نام و نام خانوادگی" /></label>
+                <label>نوع خریدار<select value={form.buyer_type} onChange={e => update("buyer_type", e.target.value)}><option value="wholesaler">عمده‌فروش</option><option value="processor">فرآوری‌کننده</option><option value="exporter">صادرکننده</option><option value="importer">واردکننده</option><option value="retailer">خرده‌فروش</option><option value="other">سایر</option></select></label>
+                <label>روش تماس<select value={form.contact_method} onChange={e => update("contact_method", e.target.value)}><option value="whatsapp">واتساپ</option><option value="phone">تماس تلفنی</option><option value="email">ایمیل</option></select></label>
+                <label>شماره تماس / واتساپ<input type="tel" maxLength="40" required={form.contact_method !== "email"} value={form.contact_phone} onChange={e => update("contact_phone", e.target.value)} placeholder="+98..." /></label>
+                <label>ایمیل (در صورت تمایل)<input type="email" maxLength="180" required={form.contact_method === "email"} value={form.contact_email} onChange={e => update("contact_email", e.target.value)} placeholder="name@example.com" /></label>
+                <label>کشور<input maxLength="80" value={form.country} onChange={e => update("country", e.target.value)} placeholder="کشور" /></label>
+                <label>استان / منطقه<input maxLength="100" value={form.region} onChange={e => update("region", e.target.value)} placeholder="استان یا منطقه" /></label>
+                <label>شهر<input maxLength="100" value={form.city} onChange={e => update("city", e.target.value)} placeholder="شهر" /></label>
+                <label>مقدار موردنیاز<input type="number" min="0.001" step="0.001" value={form.target_quantity} onChange={e => update("target_quantity", e.target.value)} placeholder="مثلاً ۱۰۰۰" /></label>
+                <label>واحد<input maxLength="32" value={form.unit_label} onChange={e => update("unit_label", e.target.value)} placeholder="کیلوگرم، تن، عدد..." /></label>
+              </div>
+              <label>توضیحات یا شرایط خرید<textarea rows="3" maxLength="2000" value={form.message} onChange={e => update("message", e.target.value)} placeholder="زمان تحویل، بسته‌بندی، کیفیت یا شرایط موردنظر..." /></label>
+              <label className="inquiry-consent"><input type="checkbox" required checked={form.consent} onChange={e => update("consent", e.target.checked)} /> موافقم اطلاعات تماس من فقط برای پیگیری همین درخواست خرید در اختیار فروشنده مربوط قرار گیرد.</label>
+              <label className="inquiry-honeypot" aria-hidden="true">وب‌سایت<input tabIndex="-1" autoComplete="off" value={form.company_website} onChange={e => update("company_website", e.target.value)} /></label>
+              {error && <p className="inquiry-error" role="alert">{error}</p>}
+              <button className="primary inquiry-submit" type="submit" disabled={sending}>{sending ? "در حال ثبت درخواست..." : "ثبت درخواست خرید"}</button>
+              <p className="inquiry-privacy">شماره و ایمیل شما در ویترین عمومی نمایش داده نمی‌شود.</p>
+            </form>
+          </>
+        )}
+      </section>
+    </div>
   );
 }
 
@@ -52,7 +123,7 @@ function App() {
   const [activeCategory, setActiveCategory] = useState("all");
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState("");
+  const [loadError, setLoadError] = useState("");\n  const [selectedProduct, setSelectedProduct] = useState(null);
 
   useEffect(() => {
     let alive = true;
@@ -72,7 +143,7 @@ function App() {
           .order("published_at", { ascending: false, nullsFirst: false }),
         supabase
           .from("marketplace_produce_offers_public")
-          .select("id,name,description,origin_country,origin_region,image_urls,availability_state,expected_quantity,unit_label,quantity_source,quantity_confidence,expected_ready_date,packaging_capabilities,quality_claims,quality_evidence_status,buyer_disclosure_level,producer_label,created_at,updated_at,category_id")
+          .select("id,product_id,name,description,origin_country,origin_region,image_urls,availability_state,expected_quantity,unit_label,quantity_source,quantity_confidence,expected_ready_date,packaging_capabilities,quality_claims,quality_evidence_status,buyer_disclosure_level,producer_label,created_at,updated_at,category_id")
           .order("created_at", { ascending: false }),
         supabase
           .from("marketplace_categories")
@@ -167,14 +238,14 @@ function App() {
           </div>
           {loading ? <div className="store-state"><span className="loader" /><b>در حال دریافت محصولات فروشگاه...</b></div> :
             loadError ? <div className="store-state error-state"><b>اتصال فروشگاه برقرار نشد</b><p>{loadError}</p><button onClick={() => window.location.reload()}>تلاش دوباره</button></div> :
-            visibleProducts.length ? <div className="product-grid">{visibleProducts.map(product => <ProductCard key={product.id} product={product} categoryName={categoryNameById[product.category_id]} />)}</div> :
+            visibleProducts.length ? <div className="product-grid">{visibleProducts.map(product => <ProductCard key={product.id} product={product} categoryName={categoryNameById[product.category_id]} onRequest={setSelectedProduct} />)}</div> :
             <div className="store-state empty-state"><span className="empty-icon">🌱</span><b>{products.length === 0 ? "هنوز محصول تأییدشده‌ای برای عرضه عمومی وجود ندارد." : "محصولی با این فیلتر پیدا نشد."}</b><p>{products.length === 0 ? "محصولات پس از انتشار توسط فروشنده و تأیید صلاحیت فروشگاه، به‌صورت خودکار در این بخش نمایش داده می‌شوند." : "دسته یا عبارت جست‌وجو را تغییر دهید."}</p></div>}
           <div className="store-footnote">نمایش عمومی فقط برای محصولات منتشرشده و فروشندگان تأییدشده فعال است.</div>
         </div>
       </section>
 
       <section className="closing" id="how"><span className="eyebrow">THE HUMAN FIRST</span><h2>کشاورزی بهتر،<br /><em>با همراهی هم.</em></h2><a className="primary" href="https://sarina-two.vercel.app">آشنایی با سامانه سارینا <span>↗</span></a></section>
-      <footer><a className="brand" href="#"><span className="brand-mark">S</span><span>SARINA</span></a><span>هیچ کشاورزی تنها نیست</span><small>© SARINA</small></footer>
+      <footer><a className="brand" href="#"><span className="brand-mark">S</span><span>SARINA</span></a><span>هیچ کشاورزی تنها نیست</span><small>© SARINA</small></footer>\n      {selectedProduct && <InquiryModal product={selectedProduct} onClose={() => setSelectedProduct(null)} />}
     </main>
   );
 }
