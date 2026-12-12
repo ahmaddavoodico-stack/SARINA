@@ -262,8 +262,7 @@ Deno.test("farmer session guidance protects the first ten minutes and requires a
   }
 });
 
-Deno.test("return guidance changes at four and eight hours and uses local greeting periods", async () => {
-  const { buildSarinaSessionExperienceGuide } = await import("./sarina-conversation-behavior.ts");
+Deno.test("return guidance changes at four and eight hours and uses local greeting periods", () => {
   const short = buildSarinaSessionExperienceGuide({
     isFarmer: true, conversationAgeMs: 2 * 60 * 60 * 1000, idleMs: 20 * 60 * 1000, localHour: 8, language: "fa",
   });
