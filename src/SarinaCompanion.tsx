@@ -47,6 +47,22 @@ async function prepareChatImage(file:File):Promise<string>{
  return await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>typeof reader.result==="string"?resolve(reader.result):reject(new Error("خواندن تصویر ناموفق بود."));reader.onerror=()=>reject(new Error("خواندن تصویر ناموفق بود."));reader.readAsDataURL(blob);});
 }
 type FarmRegistrationState={status:string;farm_id?:string|null;draft:Record<string,any>;extracted_fields?:string[];missing_fields?:string[];confidence?:number|null;updated_at?:string}|null;
+
+function buildFarmAssetPlacementIntents(registration:any){
+ const draft=registration?.draft&&typeof registration.draft==="object"?registration.draft:{};
+ const infrastructure=Array.isArray(draft.infrastructure)?draft.infrastructure:[];
+ const waterStructures=Array.isArray(draft.water_structures)?draft.water_structures:[];
+ const normalizedWater=waterStructures.filter((item:any)=>item&&typeof item==="object").map((item:any)=>{
+  const descriptor=[item.name,item.type,item.use].filter(Boolean).join(" ").toLowerCase();
+  const assetType=/بتنی|concrete|cement/.test(descriptor)?"concrete_pool":/خاکی|mud|earth/.test(descriptor)?"mud_pond":/fish|ماهی/.test(descriptor)?"fish_pond":"water_reservoir";
+  return {...item,name:String(item.name||item.type||"استخر").trim(),asset_type:item.asset_type||assetType};
+ });
+ return [...infrastructure,...normalizedWater].filter((item:any)=>item&&typeof item.name==="string"&&item.name.trim()).flatMap((item:any)=>{
+  const count=Math.max(1,Math.min(20,Math.floor(Number(item.quantity)||1)));
+  const baseName=String(item.name).trim().slice(0,100);
+  return Array.from({length:count},(_,index)=>({...item,name:count>1?baseName+" "+(index+1):baseName,quantity:1}));
+ }).slice(0,40);
+}
 type NavTarget="learning"|"experts"|"expert-chat"|"companies"|"marketplace"|"institutions"|"farms"|"expert-guide";
 type InboxChannel="all"|"sellers"|"buyers"|"institutions";
 type SarinaRole="admin"|"expert"|"farmer"|"organization"|"livestock_keeper";
@@ -242,13 +258,8 @@ export default function SarinaCompanion({isAdmin=false,role="farmer",userId,unre
    commitMessages(merged);
    if(typeof data.conversation_id==="string"&&data.conversation_id!==conversationId)setConversationId(data.conversation_id);
    if(role==="farmer"&&data.farm_registration&&typeof data.farm_registration==="object"){
-    const nextInfrastructure=Array.isArray(data.farm_registration.draft?.infrastructure)?data.farm_registration.draft.infrastructure:[];
-    const previousInfrastructure=Array.isArray(farmRegistration?.draft?.infrastructure)?farmRegistration.draft.infrastructure:[];
-    const previousKeys=new Set(previousInfrastructure.map((item:any)=>String(item?.name||"").trim().toLowerCase()+"|"+String(item?.asset_type||"").trim().toLowerCase()));
-    const newlyReported=nextInfrastructure.filter((item:any)=>item&&typeof item.name==="string"&&!previousKeys.has(String(item.name).trim().toLowerCase()+"|"+String(item.asset_type||"").trim().toLowerCase()));
-    if(newlyReported.length){
-     window.dispatchEvent(new CustomEvent("sarina:place-farm-asset",{detail:{assets:newlyReported}}));
-    }
+    const placementIntents=buildFarmAssetPlacementIntents(data.farm_registration);
+    if(placementIntents.length)window.dispatchEvent(new CustomEvent("sarina:place-farm-asset",{detail:{assets:placementIntents}}));
     setFarmRegistration(data.farm_registration);
    }
   }catch{/* Live synchronization retries automatically; the current conversation remains usable. */}
@@ -362,7 +373,11 @@ export default function SarinaCompanion({isAdmin=false,role="farmer",userId,unre
    }});
    if(error||!data?.ok||typeof data.answer!=="string")throw new Error(typeof data?.code==="string"?data.code:"SARINA_CHAT_REQUEST_FAILED");
    if(typeof data.conversation_id==="string")setConversationId(data.conversation_id);
-   if(role==="farmer"&&data.farm_registration&&typeof data.farm_registration==="object")setFarmRegistration(data.farm_registration);
+   if(role==="farmer"&&data.farm_registration&&typeof data.farm_registration==="object"){
+    const placementIntents=buildFarmAssetPlacementIntents(data.farm_registration);
+    if(placementIntents.length)window.dispatchEvent(new CustomEvent("sarina:place-farm-asset",{detail:{assets:placementIntents}}));
+    setFarmRegistration(data.farm_registration);
+   }
    if(data.workflow_commit?.ok&&data.workflow_context==="productivity")window.dispatchEvent(new CustomEvent("sarina:productivity-updated",{detail:{farmId:workflowFarmId}}));
    if(data.workflow_commit?.ok&&data.workflow_context==="productivity"){
     setWorkflowContext("store");
