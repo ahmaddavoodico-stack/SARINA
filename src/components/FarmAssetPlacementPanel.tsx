@@ -33,7 +33,7 @@ function resolveKind(asset: AssetIntent): Kind {
   if (/livestock|livestock_shed|دامداری|آغل|طویله/.test(label)) return "livestock_shed";
   if (/water_tank|مخزن|تانکر/.test(label)) return "water_tank";
   if (/fish_pond|fish.?pond|پرورش ماهی|استخر ماهی/.test(label)) return "fish_pond";
-  if (/water_reservoir|reservoir|استخر ذخیره|حوضچه ذخیره/.test(label)) return "water_reservoir";
+  if (/water_reservoir|reservoir|\bpond\b|\bpool\b|concrete_pool|mud_pond|استخر|حوضچه|حوض|آبگیر|آب انبار/.test(label)) return "water_reservoir";
   if (/pump|پمپ|ایستگاه پمپاژ/.test(label)) return "pump_house";
   return "house";
 }
