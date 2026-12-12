@@ -33,6 +33,14 @@ function mergeArray(oldValue:unknown,newValue:unknown,key:string):Obj[]{
  for(const item of fresh){const n=txt(item[key] ?? item.type ?? item.location_hint,160);if(!n)continue;const i=out.findIndex(x=>txt(x[key],160)?.toLowerCase()===n.toLowerCase());if(i>=0)out[i]=merge(out[i],item);else out.push(item);}
  return out.slice(0,100);
 }
+function mergeWaterStructures(oldValue:unknown,newValue:unknown):Obj[]{
+ const old=Array.isArray(oldValue)?oldValue.filter(obj) as Obj[]:[];
+ const fresh=Array.isArray(newValue)?newValue.filter(obj) as Obj[]:[];
+ const out=[...old];
+ const identity=(item:Obj)=>[txt(item.name,160)||"",txt(item.type,160)||""].map(value=>value.toLowerCase()).join("|");
+ for(const item of fresh){const key=identity(item);if(key==="|")continue;const i=out.findIndex(existing=>identity(existing)===key);if(i>=0)out[i]=merge(out[i],item);else out.push(item);}
+ return out.slice(0,100);
+}
 function sanitizeConversationFlow(value:unknown):Obj{
  if(!obj(value))return {};
  const allowedSections=["farm_basics","market_research","sales_intent","harvest_economics","packaging","map_design","infrastructure","irrigation","vegetation","productivity","expert_collaboration","store","review"];
@@ -197,7 +205,7 @@ export async function extractAndSaveFarmRegistration(input:{
   conversation_flow:mergeConversationFlow(old.conversation_flow,patch.conversation_flow),
   commercial_plan:mergeCommercialPlan(old.commercial_plan,patch.commercial_plan),
   crops:mergeArray(old.crops,patch.crops,"crop_name"),
-  water_structures:mergeArray(old.water_structures,patch.water_structures,"name"),
+  water_structures:mergeWaterStructures(old.water_structures,patch.water_structures),
   infrastructure:mergeArray(old.infrastructure,patch.infrastructure,"name"),
   map_features:mergeArray(old.map_features,patch.map_features,"feature_type"),
   productivity:Array.isArray(old.productivity)?[...(old.productivity as unknown[]),...(patch.productivity as unknown[])].filter((item,index,all)=>all.findIndex(other=>obj(other)&&obj(item)&&other.metric_code===item.metric_code&&other.value===item.value&&other.unit_code===item.unit_code&&other.period===item.period)===index).slice(-50):patch.productivity,
