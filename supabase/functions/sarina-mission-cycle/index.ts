@@ -23,10 +23,8 @@ function isUuid(value: unknown): value is string {
     /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
 }
 
-const STEP_STATUSES = new Set([
-  "ready", "in_progress", "waiting_for_farmer", "waiting_for_specialist",
-  "waiting_for_external", "completed", "skipped", "failed",
-]);
+// This public API represents farmer actions only. SCI/worker transitions stay on private RPCs.
+const STEP_STATUSES = new Set(["ready", "in_progress", "completed"]);
 
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
