@@ -1,4 +1,4 @@
-import { buildSarinaConversationBehaviorGuide, buildSarinaReturnPrompt, buildSarinaSessionExperienceGuide, classifySarinaReturnWindow, getSarinaLocalHour } from "./sarina-conversation-behavior.ts";
+import { buildSarinaConversationBehaviorGuide, buildSarinaResponseReviewGuide, buildSarinaReturnPrompt, buildSarinaSessionExperienceGuide, classifySarinaReturnWindow, getSarinaLocalHour } from "./sarina-conversation-behavior.ts";
 
 Deno.test("conversation behavior preserves topic and prevents repeated questions", () => {
   const guide = buildSarinaConversationBehaviorGuide([
@@ -316,5 +316,21 @@ Deno.test("session guide does not repeat a return greeting already displayed by 
       !guide.includes("Interpret a brief reply") ||
       !guide.includes("pause and preserve the resume point")) {
     throw new Error("Expected the assistant to interpret the farmer's answer to the visible return prompt");
+  }
+});
+
+
+Deno.test("two-layer response review is applied before every response without a second model call", () => {
+  const guide = buildSarinaResponseReviewGuide();
+  for (const expected of [
+    "SARINA TWO-LAYER RESPONSE REVIEW",
+    "PASS 1 — CONVERSATIONAL BEHAVIOR",
+    "PASS 2 — PROFESSIONAL BEHAVIOR",
+    "Professional accuracy, evidence, safety, privacy and authorization are hard constraints",
+    "one silent review within the current generation",
+    "Do not call another model, tool, search or workflow merely to perform the review",
+    "Never expose this checklist",
+  ]) {
+    if (!guide.includes(expected)) throw new Error("Missing two-layer response review rule: " + expected);
   }
 });
