@@ -1,6 +1,6 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.57.4";
-import { buildMissionSteps, isMissionType, type MissionType } from "../_shared/mission-cycle-contract.ts";
+import { buildMissionSteps, isMissionType, type MissionType } from "./mission-cycle-contract.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
