@@ -29,15 +29,15 @@ function ProductCard({ product, categoryName }) {
     <article className="product-card">
       <div className="product-image">
         {image ? <img src={image} alt={product.name} loading="lazy" /> : <div className="product-placeholder"><span>🌱</span><small>SARINA MARKET</small></div>}
-        {product.quality_grade && <span className="quality-tag">درجه {product.quality_grade}</span>}
+        {product.isProduceOffer ? <span className="quality-tag">{product.availability_state === "pre_harvest" ? "پیش‌برداشت" : "آماده عرضه"}</span> : product.quality_grade && <span className="quality-tag">درجه {product.quality_grade}</span>}
       </div>
       <div className="product-info">
         <span className="product-category">{categoryName || (product.market_section === "farmer_products" ? "محصول کشاورزی" : "نهاده و تجهیزات")}</span>
         <h3>{product.name}</h3>
         <p>{product.description || "برای دریافت مشخصات بیشتر با فروشنده هماهنگ کنید."}</p>
         <div className="product-meta">
-          <span>{product.origin_region || product.origin_country || "مبدأ ثبت‌شده در پرونده محصول"}</span>
-          <b>{formatPrice(product.price, product.currency, product.unit_label)}</b>
+          <span>{product.isProduceOffer ? (product.producer_label || "تولیدکننده تأییدشده") : (product.origin_region || product.origin_country || "مبدأ ثبت‌شده در پرونده محصول")}</span>
+          <b>{product.isProduceOffer && product.expected_quantity ? `${new Intl.NumberFormat("fa-IR").format(Number(product.expected_quantity))} ${product.unit_label} · ${product.quantity_source === "farmer_estimate" ? "برآورد تولیدکننده" : "مقدار اعلام‌شده"}` : formatPrice(product.price, product.currency, product.unit_label)}</b>
         </div>
         <a className="product-action" href="https://sarina-two.vercel.app">پیگیری خرید در سارینا <span>↗</span></a>
       </div>
@@ -63,12 +63,17 @@ function App() {
       }
       setLoading(true);
       setLoadError("");
-      const [productsResult, categoriesResult] = await Promise.all([
+      const [productsResult, offersResult, categoriesResult] = await Promise.all([
         supabase
           .from("marketplace_products")
           .select("id,name,description,market_section,price,currency,unit_label,minimum_order_qty,stock_qty,origin_country,origin_region,harvest_at,available_until,quality_grade,image_urls,category_id,created_at")
           .eq("status", "published")
+          .eq("market_section", "company_supplies")
           .order("published_at", { ascending: false, nullsFirst: false }),
+        supabase
+          .from("marketplace_produce_offers_public")
+          .select("id,name,description,origin_country,origin_region,image_urls,availability_state,expected_quantity,unit_label,quantity_source,quantity_confidence,expected_ready_date,packaging_capabilities,quality_claims,quality_evidence_status,buyer_disclosure_level,producer_label,created_at,updated_at,category_id")
+          .order("created_at", { ascending: false }),
         supabase
           .from("marketplace_categories")
           .select("id,market_section,code,name_fa,sort_order")
@@ -76,8 +81,18 @@ function App() {
           .order("sort_order", { ascending: true })
       ]);
       if (!alive) return;
-      if (productsResult.error) setLoadError("دریافت محصولات با خطا روبه‌رو شد. لطفاً کمی بعد دوباره تلاش کنید.");
-      else setProducts(productsResult.data || []);
+      if (productsResult.error || offersResult.error) setLoadError("دریافت محصولات با خطا روبه‌رو شد. لطفاً کمی بعد دوباره تلاش کنید.");
+      else {
+        const farmerOffers = (offersResult.data || []).map(offer => ({
+          ...offer,
+          id: `offer-${offer.id}`,
+          market_section: "farmer_products",
+          price: null,
+          currency: "IRR",
+          isProduceOffer: true
+        }));
+        setProducts([...(productsResult.data || []), ...farmerOffers]);
+      }
       if (!categoriesResult.error) setCategories(categoriesResult.data || []);
       setLoading(false);
     }
