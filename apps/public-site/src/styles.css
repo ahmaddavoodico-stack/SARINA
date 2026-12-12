@@ -136,3 +136,62 @@ footer{background:#fbfaf5;border-top:1px solid #e7e8df}
  .closing{padding:66px 16px}
 }
 @media(min-width:761px) and (max-width:1050px){.product-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+
+/* Mobile-first storefront: products appear before brand storytelling */
+@media(max-width:760px){
+  .hero{
+    min-height:0;
+    display:block;
+    padding:17px 5% 13px;
+    background:#fbfaf5;
+  }
+  .hero-copy{max-width:none}
+  .hero-copy>.eyebrow,
+  .hero-copy>.lead,
+  .hero-actions,
+  .trust-line,
+  .hero-art{display:none!important}
+  .hero h1{
+    font-size:25px;
+    line-height:1.45;
+    letter-spacing:0;
+    margin:0;
+    color:#173f30;
+  }
+  .hero h1 br{display:none}
+  .hero h1 em{font-style:normal;color:#73985d}
+  .market{
+    display:flex;
+    flex-direction:column;
+    padding:8px 4% 42px;
+  }
+  .storefront{
+    order:1;
+    margin-top:0;
+    padding-top:14px;
+    border-top:0;
+  }
+  .market-heading{
+    order:2;
+    margin-top:34px;
+    padding-top:24px;
+    border-top:1px solid #e0e6da;
+  }
+  .store-title{gap:7px}
+  .store-title .eyebrow{display:none}
+  .store-title h2{font-size:23px;margin:0 0 3px}
+  .store-title p{font-size:11px}
+  .live-indicator{font-size:10px}
+  .store-controls{margin-top:15px;gap:10px}
+  .section-tabs{flex-wrap:nowrap;overflow-x:auto;padding-bottom:3px}
+  .section-tabs button{white-space:nowrap;flex:0 0 auto}
+  .category-filters{margin-top:10px;padding-bottom:12px}
+  .product-grid{margin-top:15px;gap:12px}
+  .product-image{height:185px}
+  .product-info{padding:14px}
+  .product-info>p{min-height:0}
+  .market-copy h2{font-size:29px}
+  .market-panel{min-height:230px;padding:25px}
+  .market-panel .panel-kicker{margin-top:16px}
+}
