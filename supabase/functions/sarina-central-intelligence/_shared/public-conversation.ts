@@ -1169,6 +1169,18 @@ export async function handlePublicConversation(input: {
                 limitation: "برآورد شبکه‌ای ۲۵۰ متری است؛ آزمایش خاک مزرعه نیست. pH به‌تنهایی کربنات کلسیم یا آهکی‌بودن را ثابت نمی‌کند؛ از آن شوری، زهکشی یا بیماری ریشه استنباط نکن.",
               }
             : null;
+          const weatherEvidence = evidencePayload.weather && typeof evidencePayload.weather === "object"
+            ? evidencePayload.weather as Record<string, any> : {};
+          const climateEvidence = evidencePayload.climate && typeof evidencePayload.climate === "object"
+            ? evidencePayload.climate as Record<string, any> : {};
+          const spatialEvidence = evidencePayload.spatial && typeof evidencePayload.spatial === "object"
+            ? evidencePayload.spatial as Record<string, any> : {};
+          const terrainEvidence = spatialEvidence.terrain && typeof spatialEvidence.terrain === "object"
+            ? spatialEvidence.terrain as Record<string, any> : {};
+          const satelliteEvidence = spatialEvidence.satellite && typeof spatialEvidence.satellite === "object"
+            ? spatialEvidence.satellite as Record<string, any> : {};
+          const weatherCurrent = weatherEvidence.current && typeof weatherEvidence.current === "object"
+            ? weatherEvidence.current as Record<string, any> : {};
           environmentalAssessmentContext = JSON.stringify({
             farm_name: activeFarm.farm_name, version: assessmentRow.version, status: assessmentRow.assessment_status,
             assessed_at: assessmentRow.assessed_at, missing_domains: missingDomains,
@@ -1176,8 +1188,29 @@ export async function handlePublicConversation(input: {
               domain === "soil_laboratory_measurements" || domain === "water_laboratory_measurements"
             ),
             soil_profile: soilEvidence,
+            weather_context: {
+              source: weatherEvidence.source ?? null, retrieved_at: weatherEvidence.retrieved_at ?? null,
+              current: { observed_at: weatherCurrent.observed_at ?? null, temperature_c: weatherCurrent.temperature_c ?? null,
+                relative_humidity_pct: weatherCurrent.relative_humidity_pct ?? null, precipitation_mm: weatherCurrent.precipitation_mm ?? null,
+                wind_speed_m_s: weatherCurrent.wind_speed_m_s ?? null, provenance: weatherCurrent.provenance ?? null },
+              forecast: (Array.isArray(weatherEvidence.forecast) ? weatherEvidence.forecast : []).slice(0, 4).map((day: any) => ({
+                date: day.date ?? null, min_c: day.min_c ?? null, max_c: day.max_c ?? null,
+                precipitation_mm: day.precipitation_mm ?? null, mean_humidity_pct: day.mean_humidity_pct ?? null,
+              })),
+              freshness_rule: "Use only if retrieved_at is recent; snapshots older than 3 hours are stale and must not be presented as current weather.",
+            },
+            long_term_climate: { source: climateEvidence.source ?? null, status: climateEvidence.status ?? "unknown",
+              data_kind: climateEvidence.data_kind ?? null, temporal_coverage: climateEvidence.temporal_coverage_requested ?? null,
+              limitation: climateEvidence.limitation ?? null },
+            terrain: { provider: terrainEvidence.provider ?? null, status: terrainEvidence.status ?? "unknown",
+              resolution_m: terrainEvidence.native_resolution_m ?? null, limitation: terrainEvidence.limitation ?? null },
+            satellite: { status: satelliteEvidence.status ?? "unknown", data_kind: satelliteEvidence.data_kind ?? null,
+              analysis_status: satelliteEvidence.analysis_status ?? null, limitation: satelliteEvidence.limitation ?? null,
+              scenes: (Array.isArray(satelliteEvidence.scenes) ? satelliteEvidence.scenes : []).slice(0, 3).map((scene: any) => ({
+                acquired_at: scene.acquired_at ?? null, cloud_cover_pct: scene.cloud_cover_pct ?? null, platform: scene.platform ?? null,
+              })) },
             source_manifest: sourceManifest, quality_summary: assessmentRow.quality_summary ?? null,
-          }).slice(0, 4200);
+          });
         }
         const { data: mappedFields, error: mappedFieldsError } = await serviceClient
           .from("farm_fields")
