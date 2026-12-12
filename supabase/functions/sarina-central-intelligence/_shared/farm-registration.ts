@@ -16,6 +16,13 @@ Schema:
 Use null for anything not explicitly stated. Include only array items supported by explicit statements. A crop can be named without count or age. extracted_fields lists JSON paths actually extracted. missing_fields may identify unknowns but must not trigger a long questionnaire. conversation_flow is navigation state, not a farm fact; preserve the announced next step and completed steps even when no new farm fact was supplied. Do not mark a step complete unless the farmer has explicitly supplied the needed information. Ask at most one compact question pack in next_question, combining 2–4 tightly related details where natural; never create a long checklist. Extract qualitative observations into observations with evidence_class farmer_reported. Prioritize farm identity/area, crop identity and quantity/spacing, water/irrigation, and yield. Numeric values must be numeric; keep units explicit. Confidence is 0..1.`;
 
 function obj(v: unknown): v is Obj { return Boolean(v && typeof v === "object" && !Array.isArray(v)); }
+function sanitizeDeviceGps(value:unknown):Obj|null{
+ if(!obj(value))return null;
+ const latitude=Number(value.latitude),longitude=Number(value.longitude),accuracy=Number(value.accuracy_m);
+ if(!Number.isFinite(latitude)||Math.abs(latitude)>90||!Number.isFinite(longitude)||Math.abs(longitude)>180)return null;
+ const capturedAt=typeof value.captured_at==="string"&&Number.isFinite(Date.parse(value.captured_at))?new Date(value.captured_at).toISOString():new Date().toISOString();
+ return {latitude,longitude,accuracy_m:Number.isFinite(accuracy)&&accuracy>=0&&accuracy<=100000?accuracy:null,captured_at:capturedAt,source:"device_gps"};
+}
 function txt(v: unknown, max=500): string | null { if(typeof v!=="string") return null; const s=v.trim().slice(0,max); return s||null; }
 function num(v: unknown, min=0, max=1_000_000_000): number | null { return typeof v==="number" && Number.isFinite(v) && v>=min && v<=max ? v : null; }
 function merge(a: Obj,b: Obj): Obj { const out:Obj={...a}; for(const [k,v] of Object.entries(b)){if(v===null||v===undefined)continue;out[k]=obj(v)?merge(obj(a[k])?a[k] as Obj:{},v):v;}return out; }
@@ -148,10 +155,11 @@ function sanitize(v:unknown):Obj{
 }
 
 export async function extractAndSaveFarmRegistration(input:{
- serviceClient:SupabaseClient; ownerUserId:string; conversationId:string; extraction:unknown;
+ serviceClient:SupabaseClient; ownerUserId:string; conversationId:string; extraction:unknown; deviceGps?:unknown;
 }):Promise<Result|null>{
  const {serviceClient,ownerUserId,conversationId,extraction}=input;
  const patch=sanitize(extraction);
+ const deviceGps=sanitizeDeviceGps(input.deviceGps);
  const farmPatch=obj(patch.farm)?patch.farm:{};
  const hasFacts=Object.keys(farmPatch).length>0||
   (Array.isArray(patch.crops)&&(patch.crops as unknown[]).length>0)||
@@ -162,7 +170,7 @@ export async function extractAndSaveFarmRegistration(input:{
   (Array.isArray(patch.observations)&&(patch.observations as unknown[]).length>0)||  (obj(patch.commercial_plan)&&Object.keys(patch.commercial_plan).length>0)||
   (obj(patch.boundary)&&Object.keys(patch.boundary).some(k=>k!=="coordinates_provided"||(patch.boundary as Obj)[k]===true))||
   (obj(patch.conversation_flow)&&Object.keys(patch.conversation_flow).length>0);
- if(!hasFacts)return null;
+ if(!hasFacts&&!deviceGps)return null;
  const {data:conversation,error:conversationError}=await serviceClient.from("ai_conversations")
   .select("id,farm_id").eq("id",conversationId).eq("user_id",ownerUserId).maybeSingle();
  if(conversationError)throw new Error("FARM_REGISTRATION_CONVERSATION_LOOKUP_FAILED");
@@ -193,7 +201,27 @@ export async function extractAndSaveFarmRegistration(input:{
   observations:mergeArray(old.observations,patch.observations,"topic_code"),
   schema_version:1,updated_from_conversation:true
  };
- const farmDraft=obj(draft.farm)?draft.farm:{};
+ let farmDraft=obj(draft.farm)?draft.farm:{};
+ if(deviceGps){
+  const previous=obj(farmDraft.device_location)?farmDraft.device_location:{};
+  if(previous.source!=="device_gps"||previous.captured_at!==deviceGps.captured_at){
+   let gpsRegion:Obj={status:"unresolved",provider:"OpenStreetMap Nominatim",retrieved_at:new Date().toISOString()};
+   try{
+    const reverseUrl=new URL("https://nominatim.openstreetmap.org/reverse");
+    reverseUrl.searchParams.set("format","jsonv2");reverseUrl.searchParams.set("lat",String(deviceGps.latitude));reverseUrl.searchParams.set("lon",String(deviceGps.longitude));reverseUrl.searchParams.set("zoom","10");reverseUrl.searchParams.set("addressdetails","1");
+    const reverseResponse=await fetch(reverseUrl,{headers:{Accept:"application/json","User-Agent":"SARINA Farm Registration/1.0 (https://sarina-two.vercel.app/)"},signal:AbortSignal.timeout(6000)});
+    if(!reverseResponse.ok)throw new Error("GPS_REVERSE_GEOCODE_FAILED");
+    const reverseData=await reverseResponse.json();const address=obj(reverseData?.address)?reverseData.address:{};
+    const province=txt(address.state??address.province??address.region,120);
+    const district=txt(address.county??address.city_district??address.district??address.city??address.town??address.village,120);
+    gpsRegion={status:"resolved",provider:"OpenStreetMap Nominatim",province,district,label:txt(reverseData?.display_name,400),retrieved_at:new Date().toISOString()};
+    if(province&&!txt(farmDraft.province,120))farmDraft.province=province;
+    if(district&&!txt(farmDraft.district,120))farmDraft.district=district;
+   }catch{gpsRegion={...gpsRegion,status:"unresolved"};}
+   farmDraft={...farmDraft,device_location:deviceGps,gps_region:gpsRegion};
+   draft.farm=farmDraft;
+  }
+ }
  const locationDescription=txt(farmDraft.location_description,500);
  if(locationDescription){
   const geocodeQuery=[locationDescription,txt(farmDraft.district,120),txt(farmDraft.province,120)].filter(Boolean).join(", ");
@@ -266,7 +294,7 @@ export async function confirmFarmRegistration(input:{serviceClient:SupabaseClien
   ?[{method:farm.irrigation_method||farm.irrigation_notes||null,water_source:farm.water_source_description||null,equipment:Array.isArray(farm.irrigation_equipment)?farm.irrigation_equipment:[]}]:[];
  const payload={
   owner_user_id:ownerUserId,farm_name:farmName,total_area:areaHa,area_unit:"hectare",status:"active",
-  farm_province:txt(farm.province,120),farm_district:txt(farm.district,120),
+  farm_province:txt(farm.province,120)||txt(obj(farm.gps_region)?farm.gps_region.province:null,120),farm_district:txt(farm.district,120)||txt(obj(farm.gps_region)?farm.gps_region.district:null,120),
   water_structures:water,irrigation_systems:irrigation,
   soil_description:txt(farm.soil_description,2000),
   water_source_description:txt(farm.water_source_description,1000),
@@ -317,6 +345,27 @@ export async function confirmFarmRegistration(input:{serviceClient:SupabaseClien
   fieldId=field.id;
  }
  try{
+  const deviceLocation=obj(farm.device_location)?farm.device_location:null;
+  const gpsLatitude=deviceLocation?Number(deviceLocation.latitude):NaN;
+  const gpsLongitude=deviceLocation?Number(deviceLocation.longitude):NaN;
+  if(deviceLocation&&Number.isFinite(gpsLatitude)&&gpsLatitude>=-90&&gpsLatitude<=90&&Number.isFinite(gpsLongitude)&&gpsLongitude>=-180&&gpsLongitude<=180){
+   const {data:primaryLocation,error:primaryLocationError}=await serviceClient.from("farm_locations")
+    .select("id,latitude,longitude").eq("farm_id",farmId).eq("is_primary",true).limit(1).maybeSingle();
+   if(primaryLocationError)throw new Error("FARM_LOCATION_LOOKUP_FAILED");
+   if(!primaryLocation){
+    const {error:locationInsertError}=await serviceClient.from("farm_locations").insert({
+     farm_id:farmId,latitude:gpsLatitude,longitude:gpsLongitude,location_source:"device_gps",
+     precision_m:num(deviceLocation.accuracy_m,0,100000),captured_at:txt(deviceLocation.captured_at,80),is_primary:true,confirmed_by_user:false
+    });
+    if(locationInsertError)throw new Error("FARM_LOCATION_SAVE_FAILED");
+   }else if(primaryLocation.latitude===null||primaryLocation.longitude===null){
+    const {error:locationUpdateError}=await serviceClient.from("farm_locations").update({
+     latitude:gpsLatitude,longitude:gpsLongitude,location_source:"device_gps",
+     precision_m:num(deviceLocation.accuracy_m,0,100000),captured_at:txt(deviceLocation.captured_at,80),confirmed_by_user:false
+    }).eq("id",primaryLocation.id).eq("farm_id",farmId);
+    if(locationUpdateError)throw new Error("FARM_LOCATION_SAVE_FAILED");
+   }
+  }
   const cropRows=matched.map(({crop,found})=>({
    farm_id:farmId,field_id:fieldId,crop_id:(found as any).id,
    crop_label:txt(crop.crop_name,160),variety_label:txt(crop.variety,160),

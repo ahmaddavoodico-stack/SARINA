@@ -163,17 +163,13 @@ function buildDocument(farm: Farm, fields: Field[], crops: Crop[], trees: any[],
     } else if (["house", "warehouse", "livestock_shed", "greenhouse", "water_reservoir", "fish_pond"].includes(modelKind) || ["building", "warehouse", "house", "greenhouse"].includes(kind)) {
       const resolvedKind = modelKind || (kind === "greenhouse" ? "greenhouse" : kind === "warehouse" ? "warehouse" : "house");
       const width = Number(meta.width_m) || 5, depth = Number(meta.depth_m) || 4, height = Number(meta.height_m) || 3;
-      structures.push({ id: "asset-" + safeId(asset.id, "farm-asset"), name: asset.asset_name || "امکان مزرعه", type: resolvedKind, shape: "box", position, rotationDeg: Number(meta.rotation_deg) || 0, footprint: { width, depth, height, diameter: Number(meta.diameter_m) || width }, details: { measurementStatus: meta.measurement_status || "farmer_estimate", areaSqM: Number(meta.area_m2) || width * depth, volumeM3: meta.volume_m3 ?? null } });
+      structures.push({ id: "asset-" + safeId(asset.id, "farm-asset"), name: asset.asset_name || "امکان مزرعه", type: resolvedKind, shape: "box", position, rotationDeg: Number(meta.rotation_deg) || 0, footprint: { width, depth, height, diameter: Number(meta.diameter_m) || width }, details: meta.dimensions_are_display_only ? { measurementStatus: "display_scale_only", dimensionsAreDisplayOnly: true, visualScale: Number(meta.visual_scale) || 1 } : { measurementStatus: meta.measurement_status || "farmer_estimate", areaSqM: Number(meta.area_m2) || width * depth, volumeM3: meta.volume_m3 ?? null } });
     }
   }
 
-  for (const structure of osmFeatures?.structures || []) {
-    const duplicate = structures.some((existing) => Math.hypot(existing.position[0] - structure.position[0], existing.position[1] - structure.position[1]) < 5);
-    if (!duplicate) structures.push(structure);
-  }
   if (osmFeatures && !osmFeatures.error) {
-    const total = osmFeatures.counts.roads + osmFeatures.counts.waterways + osmFeatures.counts.structures;
-    if (total) notes.push(String(total) + " عارضهٔ نقشه‌ای از OpenStreetMap دریافت شد؛ این داده‌ها راهنمای نقشه‌اند و هنوز برداشت میدانی/تأییدشده نیستند.");
+    const total = osmFeatures.counts.roads + osmFeatures.counts.waterways;
+    if (total) notes.push(String(total) + " مسیر جاده و آبراه از OpenStreetMap دریافت شد؛ این داده‌ها راهنمای نقشه‌اند و هنوز برداشت میدانی/تأییدشده نیستند.");
     if (osmFeatures.stale) notes.push("به‌دلیل در دسترس نبودن سرویس نقشه، از نسخهٔ ذخیره‌شدهٔ قبلی OpenStreetMap استفاده شد.");
   }
 
@@ -194,7 +190,6 @@ function buildDocument(farm: Farm, fields: Field[], crops: Crop[], trees: any[],
 export default function FarmSceneEngineView({ farm, fields, crops, height = "clamp(300px, 58vw, 560px)" }: Props) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [notes, setNotes] = useState<string[]>([]);
   const [gisStatus, setGisStatus] = useState("در حال بررسی");
   const [showLayers, setShowLayers] = useState(false);
   const [assetRefresh, setAssetRefresh] = useState(0);
@@ -229,18 +224,10 @@ export default function FarmSceneEngineView({ farm, fields, crops, height = "cla
         ]);
         if (!active) return;
         const built = buildDocument(farm, fields, crops, treeResult.data || [], assetResult.data || [], featureResult.data || [], osmFeatures);
-        const gisTotal = osmFeatures.counts.roads + osmFeatures.counts.waterways + osmFeatures.counts.structures;
+        const gisTotal = osmFeatures.counts.roads + osmFeatures.counts.waterways;
         setGisStatus(gisTotal > 0 ? `دریافت شد: ${osmFeatures.counts.roads} راه، ${osmFeatures.counts.waterways} آبراه` : osmFeatures.error ? `خطای GIS: ${(osmFeatures.error instanceof Error ? osmFeatures.error.message : String(osmFeatures.error)).slice(0, 260)}` : "پاسخ معتبر، بدون عارضه در محدوده جست‌وجو");
         const result = loadFarm(built.document);
         if (!result?.ok) throw new Error(result?.errors?.map((e: any) => e.message).join("؛ ") || "موتور نقشه نتوانست پرونده مزرعه را آماده کند.");
-        const extra: string[] = [...built.notes];
-        if (treeResult.error) extra.push("دریافت درختان تأییدشده ممکن نشد؛ فقط داده‌های ساختاریافته کشت نمایش داده می‌شوند.");
-        if (assetResult.error) extra.push("دارایی‌های مکانی تأییدشده در دسترس نبودند.");
-        if (featureResult.error) extra.push("مسیرهای مکانی تأییدشده در دسترس نبودند.");
-        if (osmFeatures.error) extra.push("خطای دریافت GIS: " + (osmFeatures.error instanceof Error ? osmFeatures.error.message : String(osmFeatures.error)));
-        else if (osmFeatures.empty) extra.push("سرویس‌های نقشه پاسخ معتبر دادند، اما در محدوده اطراف زمین هیچ راه یا آبراهی پیدا نکردند. نتیجه خالی ذخیره نشده و در بارگذاری بعدی دوباره بررسی می‌شود.");
-        if (result.warnings?.length) extra.push(...result.warnings.map((w: any) => w.message));
-        setNotes(extra);
       } catch (e) {
         if (active) setError(e instanceof Error ? e.message : "ساخت نقشه مزرعه انجام نشد.");
       } finally { if (active) setLoading(false); }
@@ -259,10 +246,6 @@ export default function FarmSceneEngineView({ farm, fields, crops, height = "cla
         <Experience shadowMapSize={1024} />
       </Canvas>
       <FarmAssetPlacementPanel farmId={farm.id} fields={fields} onSaved={() => setAssetRefresh((v) => v + 1)} />\n      <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer" style={{ position: "absolute", right: 10, bottom: 8, padding: "3px 6px", borderRadius: 6, background: "#ffffffc9", color: "#52675a", fontSize: 9, textDecoration: "none" }}>© OpenStreetMap contributors</a>
-      <div style={{ position: "absolute", top: 10, right: 10, display: "flex", gap: 6, alignItems: "center", flexWrap: "wrap", pointerEvents: "none" }}>
-        <span style={{ borderRadius: 999, background: "#ffffffdc", color: "#294a34", padding: "5px 9px", fontSize: 11, fontWeight: 800, boxShadow: "0 2px 9px #294a3420" }}>{summary.name} · {summary.areaHa.toLocaleString("fa-IR", { maximumFractionDigits: 2 })} هکتار</span>
-        <span style={{ borderRadius: 999, background: "#ffffffdc", color: "#294a34", padding: "5px 9px", fontSize: 11 }}>{summary.totalPlants.toLocaleString("fa-IR")} گیاه</span>
-      </div>
       <div style={{ position: "absolute", left: 10, top: 10, display: "flex", gap: 5, pointerEvents: "auto" }}>
         <button type="button" onClick={() => setCameraMode("isometric")} style={controlStyle}>ایزومتریک</button>
         <button type="button" onClick={() => setCameraMode("overview")} style={controlStyle}>نمای بالا</button>
@@ -280,7 +263,6 @@ export default function FarmSceneEngineView({ farm, fields, crops, height = "cla
         <div style={{ fontSize: 10, color: "#607a63", margin: "4px 0 7px" }}>{inspector.subtitle || inspector.kind} · {inspector.id}</div>
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 6 }}>{inspector.fields.map((f: any, i: number) => <div key={i} style={{ background: "#f0f5ed", borderRadius: 7, padding: 6 }}><div style={{ fontSize: 9, color: "#718472" }}>{f.label}</div><b style={{ fontSize: 10 }}>{f.value == null ? "ثبت نشده" : String(f.value)}</b></div>)}</div>
       </div>}
-      {!!notes.length && <div style={{ position: "absolute", right: 10, top: 48, maxWidth: "min(320px, calc(100% - 20px))", pointerEvents: "none", background: "#fff8e9e8", color: "#74521e", borderRadius: 9, padding: "6px 9px", fontSize: 9, lineHeight: 1.5 }}>{notes.slice(0, 2).join(" · ")}</div>}
     </div>
   );
 }

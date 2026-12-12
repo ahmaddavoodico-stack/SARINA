@@ -184,6 +184,26 @@ export function FarmProductivityMapIndicator({farmId,position}:{farmId:string;po
   {open&&<ProductivityReport summary={summary} onClose={()=>setOpen(false)}/>}
  </div>;
 }
+
+export function FarmProductivityCompactLine({farmId,onOpen}:{farmId:string;onOpen?:()=>void}){
+ const summary=useFarmProductivitySummary(farmId);
+ const score=summary.score;
+ const color=score===null?"#9aa69c":score>=55?"#27834b":score<=45?"#b65348":"#718b72";
+ const label=summary.status==="loading"?"در حال محاسبه":score===null?"هنوز داده کافی نیست":summary.status==="error"?"دریافت شاخص ممکن نشد":"شاخص بهره‌وری نسبت به خط پایه";
+ return <button type="button" onClick={onOpen} aria-label="مشاهده گزارش بهره‌وری مزرعه" title={summary.message}
+  style={{display:"block",width:"100%",textAlign:"right",direction:"rtl",padding:"9px 12px 7px",margin:"9px 0 12px",border:"1px solid #dce8dd",borderRadius:12,background:"#fff",color:"#294531",boxShadow:"0 1px 5px rgba(37,76,48,.05)",cursor:onOpen?"pointer":"default",font:"inherit"}}>
+  <span style={{display:"block",fontSize:12,fontWeight:800,marginBottom:7}}>بهره‌وری مزرعه</span>
+  <span role="progressbar" aria-label="شاخص بهره‌وری مزرعه" aria-valuemin={0} aria-valuemax={100} aria-valuenow={score??undefined}
+   style={{display:"block",height:6,width:"100%",overflow:"hidden",borderRadius:999,background:"#edf2ed",border:"1px solid #e2e9e2",boxSizing:"border-box"}}>
+   <span style={{display:"block",height:"100%",width:score===null?"0%":score+"%",borderRadius:999,background:color,transition:"width .35s ease"}}/>
+  </span>
+  <span style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:8,marginTop:4}}>
+   <strong style={{fontSize:16,lineHeight:1.2,fontVariantNumeric:"tabular-nums",color}}>{score===null?"—":fa(score)}</strong><span style={{fontSize:9,color:"#7b887e"}}>از ۱۰۰</span>
+   <span style={{fontSize:9,color:"#7b887e"}}>{label}</span>
+  </span>
+ </button>;
+}
+
 export function FarmProductivityScoreCard({farmId,refreshKey}:{farmId:string;refreshKey?:string|number}){
  const summary=useFarmProductivitySummary(farmId,refreshKey);
  return <div dir="rtl" style={{display:"flex",alignItems:"center",gap:12,flexWrap:"wrap",padding:"13px 15px",margin:"12px 0 18px",border:"1px solid #dce8dd",borderRadius:15,background:"linear-gradient(135deg,#f3f8f2,#fff)"}}>

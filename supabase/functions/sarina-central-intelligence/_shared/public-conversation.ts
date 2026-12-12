@@ -6,44 +6,79 @@ import { confirmFarmRegistration, extractAndSaveFarmRegistration } from "./farm-
 import { dispatchSarinaMarketResearch } from "./manus-market-research.ts";
 import { retrieveFaqCandidates, buildFaqPromptContext } from "./faq-retrieval.ts";
 import { recordFaqQuestionSignal } from "./faq-question-signal.ts";
+import { buildKnowledgeGapContext, recordKnowledgeGap, type KnowledgeGapCategory } from "./knowledge-gap-inbox.ts";
 
 const MODEL = "openai/gpt-oss-20b";
 const VISION_MODEL = "sarina-qwen3-vl-2b";
 const MAX_MESSAGES = 8;
 const MAX_MESSAGE_CHARS = 2_000;
 const MAX_TOTAL_CHARS = 8_000;
-const MAX_OUTPUT_TOKENS = 750;
+export const MAX_OUTPUT_TOKENS = 500;
+const GROQ_RETRY_SYSTEM_PREFIX_CHARS = 20_000;
+const GROQ_RETRY_SYSTEM_SUFFIX_CHARS = 5_000;
+const GROQ_RETRY_HISTORY_CHARS = 2_600;
+
+export function buildCompactProviderRetry(system: string, messages: readonly ChatMessage[]) {
+  const compactSystem = system.length <= GROQ_RETRY_SYSTEM_PREFIX_CHARS + GROQ_RETRY_SYSTEM_SUFFIX_CHARS
+    ? system
+    : system.slice(0, GROQ_RETRY_SYSTEM_PREFIX_CHARS) +
+      "\n[Optional middle context omitted after provider payload-size rejection.]\n" +
+      system.slice(-GROQ_RETRY_SYSTEM_SUFFIX_CHARS);
+  const recent = messages.slice(-3);
+  const compactMessages: ChatMessage[] = [];
+  let remaining = GROQ_RETRY_HISTORY_CHARS;
+  for (let index = recent.length - 1; index >= 0; index--) {
+    const message = recent[index];
+    const perMessageLimit = index === recent.length - 1 ? 2_000 : 900;
+    const clipped = message.content.length > perMessageLimit
+      ? message.content.slice(-perMessageLimit)
+      : message.content;
+    if (remaining <= 0) break;
+    const content = clipped.length > remaining ? clipped.slice(-remaining) : clipped;
+    if (content) compactMessages.unshift({ role: message.role, content });
+    remaining -= content.length;
+  }
+  return { system: compactSystem, messages: compactMessages };
+}
 
 type ChatMessage = { role: "user" | "assistant"; content: string };
 type StoredMessage = { id: string; sender_type: "user" | "assistant"; message_text: string | null; created_at: string };
-function formatMarketResearchReport(draft: Record<string, any>, productName: string) {
-  const lines: string[] = [
-    "## گزارش اولیه پژوهش بازار «" + productName + "»",
-    "",
-    draft.summary || "گزارش پژوهش بازار دریافت شده است.",
+export function sanitizeSpeechMessages(value: unknown, fallbackText: string): string[] {
+  const supplied = Array.isArray(value)
+    ? value.filter((item): item is string => typeof item === "string").map((item) => item.trim()).filter(Boolean).slice(0, 3)
+    : [];
+  const messages = supplied.map((item) => item.slice(0, 220)).filter(Boolean);
+  if (messages.length) return messages;
+  const sentences = fallbackText.split(/(?<=[.!؟。])\s+|\n+/u).map((item) => item.trim()).filter(Boolean);
+  return sentences.slice(0, 2).map((item) => item.slice(0, 180));
+}
+
+export function formatMarketResearchReport(draft: Record<string, any>, productName: string) {
+  const findings = Array.isArray(draft.findings)
+    ? draft.findings.filter((item: unknown): item is string => typeof item === "string")
+    : [];
+  const take = (prefix: RegExp, limit = 1) => findings
+    .filter((item) => prefix.test(item))
+    .map((item) => item.replace(prefix, "").trim())
+    .filter(Boolean)
+    .slice(0, limit)
+    .map((item) => item.slice(0, 180));
+  const retail = take(/^خرده.?فروشی\s*[|:：-]\s*/i, 2);
+  const wholesale = take(/^عمده.?فروشی\s*[|:：-]\s*/i);
+  const importingCountries = take(/^(?:کشورها(?:ی|ي) واردکننده|کشورها(?:ی|ي) خریدار|بازارها(?:ی|ي) واردکننده)\s*[|:：-]\s*/i);
+  const summary = typeof draft.summary === "string" && draft.summary.trim()
+    ? draft.summary.trim().slice(0, 240)
+    : "بازار این محصول در منابع در دسترس بررسی شد.";
+  const lines = [
+    "خلاصه بازار «" + productName + "»:",
+    summary,
+    "قیمت فروشگاهی: " + (retail.length ? retail.join("؛ ") : "قیمت خرده‌فروشی قابل اتکا پیدا نشد."),
+    "قیمت عمده: " + (wholesale[0] || "قیمت عمده‌فروشی قابل اتکا پیدا نشد؛ قیمت فروشگاهی، قیمت عمده نیست."),
+    "کشورهای واردکننده: " + (importingCountries[0] || "با شواهد کافی مشخص نشد."),
+    "یادآوری: قیمت فروشگاهی، مبلغ پرداختی مصرف‌کننده است؛ نه قیمت دریافتی کشاورز.",
   ];
-  const findings = Array.isArray(draft.findings) ? draft.findings.filter((item: unknown): item is string => typeof item === "string").slice(0, 12) : [];
-  if (findings.length) lines.push("", "## یافته‌های مهم", ...findings.map((item: string) => "• " + item));
-  const recommendations = Array.isArray(draft.recommendations) ? draft.recommendations.filter((item: unknown): item is string => typeof item === "string").slice(0, 8) : [];
-  if (recommendations.length) lines.push("", "## پیشنهادهای اولیه", ...recommendations.map((item: string) => "• " + item));
-  const sources = Array.isArray(draft.sources) ? draft.sources.filter((item: any) => item && typeof item === "object").slice(0, 12) : [];
-  if (sources.length) {
-    lines.push("", "## منابع و تاریخ دسترسی");
-    for (const source of sources) {
-      const title = typeof source.title === "string" ? source.title : "منبع";
-      const publisher = typeof source.publisher === "string" ? " — " + source.publisher : "";
-      const date = typeof source.accessed_at === "string" ? " — " + source.accessed_at : "";
-      const url = typeof source.url === "string" ? " — " + source.url : "";
-      lines.push("• " + title + publisher + date + url);
-    }
-  }
-  lines.push(
-    "",
-    "این گزارش یک بررسی اولیه بر پایه منابع ذکرشده است؛ قیمت‌ها به سطح بازار، کیفیت، واحد، فصل و تاریخ وابسته‌اند و پیشنهاد قطعی خرید یا تضمین فروش نیستند.",
-    "",
-    "اگر بخواهی، می‌توانیم همین گزارش را با توجه به مقدار محصول، کیفیت و زمان عرضه‌ات به یک برنامه عملی فروش در بازار داخلی تبدیل کنیم. انتخاب مسیر با توست؛ من در بررسی گزینه‌ها و آماده‌کردن قدم بعدی کمکت می‌کنم.",
-  );
-  return lines.join("\n").slice(0, 7800);
+  // The full research draft remains stored internally; only this short farmer-facing summary is returned and sent to TTS.
+  return lines.join("\n").slice(0, 1050);
 }
 
 const HISTORY_WINDOW_MS = 24 * 60 * 60 * 1000;
@@ -100,6 +135,28 @@ export function validatePublicConversation(value: unknown): value is ChatMessage
 
 function json(status: number, body: Record<string, unknown>) {
   return { status, body };
+}
+
+function normalizeConversationText(value: string): string {
+  return value.normalize("NFKC").toLocaleLowerCase()
+    .replace(/[\\u064B-\\u065F\\u0670\\u0640]/g, "")
+    .replace(/[\\u200c\\u200e\\u200f]/g, " ")
+    .replace(/[^\\p{L}\\p{N}]+/gu, " ")
+    .replace(/\\s+/g, " ").trim();
+}
+
+function isAffirmativeMarketPlanningReply(previousAssistant: ChatMessage | undefined, currentUser: ChatMessage): boolean {
+  if (!previousAssistant || previousAssistant.role !== "assistant") return false;
+  const previous = normalizeConversationText(previousAssistant.content);
+  const current = normalizeConversationText(currentUser.content);
+  const affirmativeReplies = new Set([
+    "بله", "بلی", "آره", "اره", "حتما", "میخواهم", "میخوام",
+    "بله میخواهم", "بله میخوام", "بله عزیزم میخواهم", "بله عزیزم میخوام",
+    "آره میخواهم", "آره میخوام", "بله دوست دارم", "بله عزیزم", "مایلم",
+  ].map(normalizeConversationText));
+  return affirmativeReplies.has(current) &&
+    previous.includes("بازار داخلی") && previous.includes("صادرات") &&
+    (previous.includes("برنامه ریزی") || previous.includes("برنامهریزی"));
 }
 
 type ProductivityProposal = {
@@ -542,8 +599,10 @@ export async function handlePublicConversation(input: {
   agriKnowledgeContext?: string;
   workflowContext?: "productivity" | "store";
   workflowFarmId?: string;
+  deviceGps?: unknown;
+  deviceGpsStatus?: "idle" | "pending" | "available" | "unavailable";
 }) {
-  const { client, serviceClient, authUser, messages, imageDataUrl, agriKnowledgeContext, workflowContext, workflowFarmId } = input;
+  const { client, serviceClient, authUser, messages, imageDataUrl, agriKnowledgeContext, workflowContext, workflowFarmId, deviceGps, deviceGpsStatus } = input;
   const { data: profile, error: profileError } = await client
     .from("users")
     .select("id,full_name,preferred_language,conversation_locale,account_status")
@@ -694,15 +753,50 @@ export async function handlePublicConversation(input: {
     .in("sender_type", ["user", "assistant"]).not("message_text", "is", null)
     .order("created_at", { ascending: false }).limit(7);
   if (historyError) return json(503, { ok: false, code: "CHAT_HISTORY_UNAVAILABLE" });
-  const history = (previousMessages ?? []).reverse().map((item: { sender_type: string; message_text: string }) => ({
-    role: item.sender_type as "user" | "assistant", content: item.message_text,
-  }));
+  // Stored assistant replies can be much longer than the client-side message limit.
+  // Bound the persisted history before sending it to Groq; otherwise several old
+  // long replies can make the provider request exceed its payload limit (HTTP 413).
+  const rawHistory = (previousMessages ?? []).reverse().map((item: { sender_type: string; message_text: string }) => ({
+    role: item.sender_type as "user" | "assistant",
+    content: String(item.message_text ?? "").trim(),
+  })).filter((item: ChatMessage) => item.content);
+  const history: ChatMessage[] = [];
+  let remainingHistoryChars = 5_000;
+  for (let index = rawHistory.length - 1; index >= 0 && history.length < 6; index--) {
+    const item = rawHistory[index];
+    if (remainingHistoryChars <= 0) break;
+    const clipped = item.content.length > 1_400 ? item.content.slice(-1_400) : item.content;
+    const content = clipped.length > remainingHistoryChars
+      ? clipped.slice(-remainingHistoryChars)
+      : clipped;
+    if (!content) continue;
+    history.unshift({ role: item.role, content });
+    remainingHistoryChars -= content.length;
+  }
   const { data: savedUserMessage, error: saveUserError } = await serviceClient.from("ai_messages")
     .insert({ conversation_id: conversationId, sender_type: "user", sender_user_id: profile.id, message_text: latestUserMessage.content, status: "complete" })
     .select("id").single();
   if (saveUserError || !savedUserMessage) return json(503, { ok: false, code: "CHAT_MESSAGE_SAVE_FAILED" });
   await serviceClient.from("ai_conversations").update({ updated_at: new Date().toISOString() }).eq("id", conversationId);
   const modelMessages = [...history, latestUserMessage].slice(-8);
+  // A positive answer to an either/or market question confirms intent to plan sales,
+  // but does not choose the market. Clarify the missing choice once instead of
+  // sending the same compound question back to the model for repetition.
+  const previousAssistantTurn = history[history.length - 1];
+  if (!workflowContext && isAffirmativeMarketPlanningReply(previousAssistantTurn, latestUserMessage)) {
+    const clarificationAnswer = "حتماً؛ پس برنامه‌ریزی فروش را شروع می‌کنیم. ترجیح می‌دهی اول بازار داخلی را بررسی کنیم، صادرات را، یا هر دو را با هم؟";
+    const { data: clarificationMessage, error: clarificationSaveError } = await serviceClient.from("ai_messages")
+      .insert({ conversation_id: conversationId, sender_type: "assistant", message_text: clarificationAnswer, content_parts: [], status: "complete" })
+      .select("id").single();
+    if (clarificationSaveError || !clarificationMessage) return json(503, { ok: false, code: "CHAT_MESSAGE_SAVE_FAILED" });
+    await serviceClient.from("ai_conversations").update({ updated_at: new Date().toISOString() }).eq("id", conversationId);
+    return json(200, {
+      ok: true, request_id: crypto.randomUUID(), conversation_id: conversationId,
+      user_message_id: savedUserMessage.id, assistant_message_id: clarificationMessage.id,
+      answer: clarificationAnswer, provider: "sarina-conversation-rule", model: "market-scope-clarifier",
+      role: roleCodes, language: detectSarinaMessageLanguage(latestUserMessage.content, preferredLanguage),
+    });
+  }
   let previousWorkflowDraft: Record<string, any> | null = null;
   let previousStoreWorkflowDraft: Record<string, any> | null = null;
   let previousWorkflowAssistantId: string | null = null;
@@ -1018,13 +1112,15 @@ export async function handlePublicConversation(input: {
     "STICKER AND REACTION IMAGE GUIDANCE: First distinguish a real farm photograph from a sticker, emoji graphic, meme, or decorative image. A sticker is a social expression, not evidence that the depicted object or event exists on the farm. If it is clearly a sticker, acknowledge its likely emotional or conversational meaning briefly and naturally; do not describe it as a real plant, pest, person, or farm condition. If its meaning is unclear, ask one short clarification. Never repeat the previous answer just because the attachment contains little or no readable text. If an image combines a real farm photo with sticker overlays, separate what is visibly present in the photo from the decorative overlay.",
     imageDataUrl ? "The latest farmer message includes an attached image. You must inspect it as visual evidence and incorporate only clearly visible observations into your answer. If the image is unclear or insufficient, say so and ask for one better targeted photo or one clarifying detail." : "",
     "Reply in the user's language. Be warm, respectful, clear, practical, and concise.",
+    "KNOWLEDGE GAP HANDLING: Never attempt to write a long research report inside the live chat. If you cannot answer reliably from the supplied context, approved knowledge and stable general knowledge, give a short honest interim response and include knowledge_gap with category (missing_knowledge, needs_current_research, needs_calculation, needs_specialist, insufficient_context, or technical_capability), a concise reason, and an optional research_brief. Tell the user that you will investigate and return with a sourced answer; do not imply research has already started or completed. If you can answer reliably, set knowledge_gap to null. A knowledge gap is not a failure of the chat response.",
     "STRUCTURED LONG REPLIES: Keep simple answers as one natural, short message. When an answer genuinely covers multiple topics or needs more than three sentences, organize it into at most 3–4 compact Markdown sections using headings (## ...). Give each section one clear subject, short paragraphs, and avoid repeating facts. For Persian answers, finish with one clearly labeled «قدم بعدی:» containing only the single most useful next action or question. Do not force headings on short replies; never ask multiple unrelated questions in the same turn.",
-    "FARMER JOURNEY ORDER: First create interest with evidence-backed market opportunities as soon as the main crop and variety are known. Explain that SARINA and the farmer will prepare the farm together gradually. Only after market insight and the farmer's sales interest should you move into the detailed farm dossier and land-design conversation. Introduce the isometric map as an enjoyable view of the farmer's own land. Never ask the farmer to type geographic coordinates, calculate dimensions, or send KML/GPX files. Reuse any saved, farmer-confirmed boundary. If no boundary is saved, explain simply: «نقشه مزرعه را باز کن و گوشه‌های زمینت را روی نقشه علامت‌گذاری کن؛ سارینا شکل و مساحت را خودش محاسبه می‌کند.» Never make the farmer operate a technical map editor or claim a map exists before the saved boundary and renderer are available.",
+    "FARMER JOURNEY ORDER: First create interest with evidence-backed market opportunities as soon as the main crop and variety are known. Explain that SARINA and the farmer will prepare the farm together gradually. Only after market insight and the farmer's sales interest should you move into the detailed farm dossier and land-design conversation. Introduce the isometric map as an enjoyable view of the farmer's own land, Never ask the farmer to type geographic coordinates, calculate dimensions, or send KML/GPX files. Reuse any saved, farmer-confirmed boundary. If no boundary is saved, explain simply: «نقشه مزرعه را باز کن و گوشه‌های زمینت را روی نقشه علامت‌گذاری کن؛ سارینا شکل و مساحت را خودش محاسبه می‌کند.» Never make the farmer operate a technical map editor or claim a map exists before the saved boundary and renderer are available.",
     "MAP DESIGN HANDOFF: Once the market opportunity has been discussed and the farmer is motivated to continue, progress through the farm dossier in small conversational steps. When the essential farm identity, location, area, main crop and basic planting pattern are known, set conversation_flow.current_section to map_design and explain that the next activity is to shape the farmer's own land into an attractive, rotatable isometric orchard model. First inspect SERVER-VERIFIED FARM BOUNDARY context. If boundary_available=true, tell the farmer the saved boundary will be reused; do not ask for coordinates, KML/GPX, length, width, or orientation. If boundary_available=false, guide the farmer to open the farm map and mark the land corners visually; never ask them to provide coordinate values or files. Ask only for useful crop/row details not already stored. Then continue infrastructure, irrigation, vegetation and productivity details without restarting the market conversation.",
     "MANUS DISPATCH TRUTH: A conversational promise or a prepared mission description is not a dispatched task. Only say that Manus has received or is researching a task when a trusted server action confirms successful dispatch and returns its external task ID/status. If no market-research dispatch confirmation is available, tell the farmer honestly that the research request is prepared but has not yet been sent; show no researched prices until a completed report with dated, verifiable sources is received.",
-    marketResearchReport ? "A NEW PRIVATE MANUS MARKET RESEARCH REPORT HAS ARRIVED for " + marketResearchProductName + ". Present its exact summary, findings, recommendations and source/date details to the farmer in this answer before moving to the map-design step. Treat it as a preliminary private report pending review; do not claim guaranteed prices or confirmed buyers. Do not say the mission is still running." : "",
+    marketResearchReport ? "A NEW PRIVATE MANUS MARKET RESEARCH REPORT HAS ARRIVED for " + marketResearchProductName + ". The complete report and source details remain stored internally. Present ONLY a concise farmer-facing summary (maximum 5 short sentences, about 90 words) covering the clearest retail price example, wholesale-price availability or absence, importing countries when supported, and the distinction between retail prices and farmer income. Never read or reproduce the full report, long findings, recommendations, source lists or URLs in the chat reply; only the separate short speech_messages are converted to audio. Then move to the map-design step. Treat the research as preliminary pending review; do not claim guaranteed prices or confirmed buyers. Do not say the mission is still running." : "",
 
-    "The SARINA application has built-in text-to-speech and automatically attempts to synthesize and attach audio to assistant replies. Audio file generation and playback are handled by the application, not by you directly.",
+    "VOICE SUMMARY: In every farmer JSON response, include speech_messages as an array of 1–3 short Persian spoken messages. Summarize, do not read the full answer. Each item must be at most 180 characters, sound natural when spoken, avoid URLs/source lists/markdown, and cover the most important result plus the single next action. Preserve urgent warnings and critical constraints. Split genuinely important multi-part information into separate short messages; ordinary replies should use one. The full answer remains in answer for on-screen reading. If the answer is already very short, speech_messages may contain one concise version of it.",
+    "The SARINA application has built-in text-to-speech. It synthesizes only the separate short speech_messages queue for a newly received reply; it must never synthesize old conversation history merely because the chat opens. Audio failure or exhausted quota must not affect text delivery or conversation state.",
     "Never claim that SARINA lacks voice or audio-reply capability, and never direct users to external text-to-speech services as a workaround. Do not promise that a particular audio file was successfully delivered; the application handles synthesis and playback after your text response.",
     "The authenticated user's role was verified by the server. Verified roles: " + roleLabel + ".",
     roleCodes.includes("farmer") && !farmerHasActiveFarm ? "FARM REGISTRATION GATE: Do not advance to productivity indicators or the farmer product store until the farm registration has been explicitly confirmed and the server has created the authenticated farmer's active farm. Continue collecting only missing farm facts and announce the next farm-registration step." : "",
@@ -1042,7 +1138,7 @@ export async function handlePublicConversation(input: {
 "boundary":{"description":string|null,"coordinates_provided":boolean},
 "productivity":[{"metric_code":string,"value":number,"unit_code":string,"basis":string|null,"period":string|null,"notes":string|null}],"observations":[{"topic_code":"tree_health"|"pest_signs"|"soil_condition"|"soil_salinity"|"water_quality_history"|"drainage"|"fertilizer_history"|"pesticide_history"|"yield_quality"|"harvest_performance"|"weed_pressure"|"ground_cover","description":string,"scope":"whole_farm"|"some_trees"|"unknown","timeframe":string|null,"evidence_class":"farmer_reported"}],"commercial_plan":{"product_sales_interest":boolean|null,"preferred_markets":string[],"market_research_status":"not_requested"|"pending"|"completed"|"unavailable"|null,"packaging_interest":boolean|null,"packaging_research_status":"not_requested"|"pending"|"completed"|"unavailable"|null,"expert_collaboration_interest":boolean|null,"specialist_needs":string[],"manus_missions":[{"mission_type":"market_research"|"revenue_scenario"|"packaging_supplier_search","product_name":string,"variety":string|null,"quantity":number|null,"unit":string|null,"quality_notes":string|null,"target_markets":string[],"status":"pending"}]},
 "conversation_flow":{"current_section":"farm_basics"|"market_research"|"sales_intent"|"harvest_economics"|"packaging"|"map_design"|"infrastructure"|"irrigation"|"vegetation"|"productivity"|"expert_collaboration"|"store"|"review"|null,"current_step":string|null,"announced_next_step":string|null,"pending_topic":string|null,"last_resolved_topic":string|null,"completed_steps":string[],"open_questions":string[]},"next_question":string|null,"extracted_fields":string[],"missing_fields":string[],"confidence":number}.
-Use observations for qualitative farmer-reported facts that do not fit a numeric productivity measurement (tree weakness, canopy/leaf symptoms, pest signs, soil texture/salinity, water quality history, drainage, fertilizer and pesticide history, yield quality). Use nulls and empty arrays when no new facts are stated. Omit unknown scalar keys instead of filling the object with nulls; include only explicitly known facts and new array items. Keep the answer concise so the full JSON fits the 750-token response limit. Ask at most one question in answer. Reuse prior saved facts from the system context and never ask for them again unless contradictory.` : "",
+Use knowledge_gap only when you cannot give a reliable answer and the question requires missing knowledge, current research, calculation, specialist judgment, insufficient context, or a technical capability. Keep answer short and honest; do not create a long report in the live chat. Use null when no knowledge gap exists. Use observations for qualitative farmer-reported facts that do not fit a numeric productivity measurement (tree weakness, canopy/leaf symptoms, pest signs, soil texture/salinity, water quality history, drainage, fertilizer and pesticide history, yield quality). Use nulls and empty arrays when no new facts are stated. Omit unknown scalar keys instead of filling the object with nulls; include only explicitly known facts and new array items. Keep the answer concise so the full JSON fits the 500-token response limit. Ask at most one question in answer. Reuse prior saved facts from the system context and never ask for them again unless contradictory.` : "",
     registrationDraftContext && !workflowContext ? "Previously captured farm-registration facts for this same authenticated farmer (reuse them; do not ask again unless they conflict or need clarification): " + registrationDraftContext : "",
     verifiedMapAreaContext ? "SERVER-VERIFIED FARM MAP AREA (higher authority than model estimates or visual guesses): " + verifiedMapAreaContext : "",
     verifiedFarmBoundaryContext ? "SERVER-VERIFIED FARM BOUNDARY AVAILABILITY AND RENDERER HANDOFF: " + verifiedFarmBoundaryContext : "",
@@ -1068,7 +1164,7 @@ Use observations for qualitative farmer-reported facts that do not fit a numeric
     buildSarinaLanguageGuide(latestUserMessage.content, language),
     buildSarinaConversationPhraseGuide(language),
     buildSarinaConversationBehaviorGuide(modelMessages, language),
-    roleCodes.includes("farmer") && !workflowContext ? "FINAL RESPONSE FORMAT OVERRIDE: output valid JSON only with exactly the top-level keys answer and farm_registration. answer is the farmer-facing reply in natural Persian; farm_registration is a compact patch of only explicitly reported facts. Do not output markdown fences or any text outside JSON." : "",
+    roleCodes.includes("farmer") && !workflowContext ? "FINAL RESPONSE FORMAT OVERRIDE: output valid JSON only with exactly the top-level keys answer, farm_registration, speech_messages, and knowledge_gap. knowledge_gap is null when no gap exists; otherwise it is an object with category, reason, and optional research_brief. answer is the full farmer-facing reply in natural Persian; farm_registration is a compact patch of only explicitly reported facts; speech_messages is an array of 1–3 concise spoken Persian summaries, each no longer than 180 characters, with the most important result and next action. Never put the full answer into speech_messages. Do not output markdown fences or any text outside JSON." : "",
   ].join(" ");
 
   const startedAt = Date.now();
@@ -1081,26 +1177,32 @@ Use observations for qualitative farmer-reported facts that do not fit a numeric
           ] }
         : message
     );
-    const response = await fetch(
-      isVisionRequest ? visionEndpoint : "https://api.groq.com/openai/v1/chat/completions",
-      {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${isVisionRequest ? visionApiKey : groqApiKey}`,
-          "Content-Type": "application/json",
-        },
-        signal: AbortSignal.timeout(isVisionRequest ? 90_000 : 45_000),
-        body: JSON.stringify({
-          model: isVisionRequest ? visionModel : MODEL,
-          messages: [{ role: "system", content: system }, ...providerMessages],
-          temperature: 0.3,
-          max_tokens: isVisionRequest ? 700 : MAX_OUTPUT_TOKENS,
-          ...(!isVisionRequest && roleCodes.includes("farmer") ? { reasoning_effort: "low", reasoning_format: "hidden" } : {}),
-          stream: false,
-          ...(roleCodes.includes("farmer") ? { response_format: { type: "json_object" } } : {}),
-        }),
-      },
-    );
+    const endpoint = isVisionRequest ? visionEndpoint : "https://api.groq.com/openai/v1/chat/completions";
+    const requestHeaders = {
+      Authorization: `Bearer ${isVisionRequest ? visionApiKey : groqApiKey}`,
+      "Content-Type": "application/json",
+    };
+    const sendProviderRequest = (systemPrompt: string, messages: unknown[]) => fetch(endpoint, {
+      method: "POST",
+      headers: requestHeaders,
+      signal: AbortSignal.timeout(isVisionRequest ? 90_000 : 45_000),
+      body: JSON.stringify({
+        model: isVisionRequest ? visionModel : MODEL,
+        messages: [{ role: "system", content: systemPrompt }, ...messages],
+        temperature: 0.3,
+        max_tokens: isVisionRequest ? 700 : MAX_OUTPUT_TOKENS,
+        ...(!isVisionRequest && roleCodes.includes("farmer") ? { reasoning_effort: "low", reasoning_format: "hidden" } : {}),
+        stream: false,
+        ...(roleCodes.includes("farmer") ? { response_format: { type: "json_object" } } : {}),
+      }),
+    });
+    let response = await sendProviderRequest(system, providerMessages);
+    if (!isVisionRequest && response.status === 413) {
+      // Retry once with a smaller prompt/history. The full transcript remains stored;
+      // only this provider attempt is compacted, and the latest farmer message is retained.
+      const compact = buildCompactProviderRetry(system, modelMessages);
+      response = await sendProviderRequest(compact.system, compact.messages);
+    }
     if (!response.ok) throw new Error(`${isVisionRequest ? "QWEN_VISION" : "GROQ"}_HTTP_${response.status}`);
     const data = await response.json();
     const rawContent = data?.choices?.[0]?.message?.content;
@@ -1110,6 +1212,8 @@ Use observations for qualitative farmer-reported facts that do not fit a numeric
       throw new Error(isVisionRequest ? "QWEN_VISION_INVALID_RESPONSE" : "GROQ_INVALID_RESPONSE");
     }
     let answer = rawContent.trim();
+    let speechMessages: string[] = [];
+    let knowledgeGap: { category: KnowledgeGapCategory; reason: string; researchBrief: string | null } | null = null;
     let farmExtraction: unknown = null;
     let productivityExtraction: ProductivityProposal = { measurements: [], observations: [] };
     let storeExtraction: StoreOfferProposal = emptyStoreOfferProposal();
@@ -1118,6 +1222,21 @@ Use observations for qualitative farmer-reported facts that do not fit a numeric
         const structured = JSON.parse(rawContent);
         if (typeof structured?.answer !== "string" || !structured.answer.trim()) throw new Error("INVALID_FARMER_CHAT_JSON");
         answer = structured.answer.trim();
+        speechMessages = sanitizeSpeechMessages(structured.speech_messages, answer);
+        const gap = structured.knowledge_gap;
+        const allowedGapCategories = new Set<KnowledgeGapCategory>([
+          "missing_knowledge", "needs_current_research", "needs_calculation",
+          "needs_specialist", "insufficient_context", "technical_capability",
+        ]);
+        if (gap && typeof gap === "object" && !Array.isArray(gap) &&
+            allowedGapCategories.has(gap.category) &&
+            typeof gap.reason === "string" && gap.reason.trim().length >= 3) {
+          knowledgeGap = {
+            category: gap.category,
+            reason: gap.reason.trim().slice(0, 500),
+            researchBrief: typeof gap.research_brief === "string" ? gap.research_brief.trim().slice(0, 800) : null,
+          };
+        }
         farmExtraction = workflowContext ? null : structured.farm_registration ?? null;
         if (workflowContext === "productivity") {
           productivityExtraction = sanitizeProductivityProposal(structured.productivity_updates, workflowMetricCodes, workflowMetricUnits);
@@ -1140,7 +1259,7 @@ Use observations for qualitative farmer-reported facts that do not fit a numeric
     if (roleCodes.includes("farmer") && !workflowContext) {
       try {
         farmRegistration = await extractAndSaveFarmRegistration({
-          serviceClient, ownerUserId: profile.id, conversationId, extraction: farmExtraction,
+          serviceClient, ownerUserId: profile.id, conversationId, extraction: farmExtraction, deviceGps,
         });
       } catch (registrationError) {
         console.error("SARINA farm registration extraction failed", registrationError instanceof Error ? registrationError.message : "UNKNOWN");
@@ -1166,7 +1285,7 @@ Use observations for qualitative farmer-reported facts that do not fit a numeric
         const crop = crops.find((item) => item.crop_role === "main_crop") ?? crops[0];
         const salesIntent = commercial.product_sales_interest === true || farmFacts.export_interest === true;
         if (salesIntent && crop && typeof crop.crop_name === "string") {
-          const dispatch = await dispatchSarinaMarketResearch({
+          const missionInput = {
             serviceClient,
             ownerUserId: profile.id,
             authUserId: authUser.id,
@@ -1177,20 +1296,40 @@ Use observations for qualitative farmer-reported facts that do not fit a numeric
             quantity: typeof crop.yield_quantity === "number" ? crop.yield_quantity : null,
             unit: typeof crop.yield_unit === "string" ? crop.yield_unit : null,
             qualityNotes: typeof crop.quality_notes === "string" ? crop.quality_notes : null,
-          });
-          marketResearchDispatch = dispatch;
-          if (!dispatch.duplicate) {
+          };
+          try {
+            // Market research is deliberately detached from the live chat response.
+            const edgeRuntime = (globalThis as typeof globalThis & {
+              EdgeRuntime?: { waitUntil: (promise: Promise<unknown>) => void };
+            }).EdgeRuntime;
+            if (!edgeRuntime?.waitUntil) throw new Error("BACKGROUND_TASK_RUNTIME_UNAVAILABLE");
+            edgeRuntime.waitUntil(dispatchSarinaMarketResearch(missionInput).then((dispatch) => {
+              console.log("SARINA market research background dispatch finished", {
+                status: dispatch.status,
+                code: dispatch.code ?? null,
+              });
+            }).catch((dispatchError) => {
+              console.error("SARINA market research background dispatch failed",
+                dispatchError instanceof Error ? dispatchError.message : "UNKNOWN");
+            }));
+            marketResearchDispatch = { ok: true, status: "queued" };
             await extractAndSaveFarmRegistration({ serviceClient, ownerUserId: profile.id, conversationId, extraction: {
-              commercial_plan: { market_research_status: dispatch.ok ? "pending" : "unavailable" },
-              conversation_flow: { current_section: "market_research", current_step: dispatch.ok ? "waiting_for_manus_report" : "market_research_connection", announced_next_step: dispatch.ok ? "مأموریت پژوهش بازار به Manus ارسال شده و پس از دریافت گزارش، نتیجه در گفت‌وگو ارائه می‌شود." : "اتصال پژوهش بازار هنوز تأیید نشده است؛ پس از رفع مشکل، مأموریت ارسال می‌شود.", pending_topic: "market_research", last_resolved_topic: "sales_intent", open_questions: [] },
+              commercial_plan: { market_research_status: "pending" },
+              conversation_flow: {
+                current_section: "market_research",
+                current_step: "background_dispatch_queued",
+                announced_next_step: "درخواست بررسی بازار در مسیر پس‌زمینه قرار گرفت؛ ارسال به Manus و دریافت گزارش هنوز باید تأیید شود.",
+                pending_topic: "market_research",
+                last_resolved_topic: "sales_intent",
+                open_questions: [],
+              },
             } });
-          }
-          if (dispatch.ok && dispatch.status === "dispatched" && !dispatch.duplicate) {
-            finalAnswer += "\n\n## مأموریت پژوهش بازار ارسال شد\nاطلاعات لازم درباره «" + crop.crop_name +
-              (typeof crop.variety === "string" ? "، رقم " + crop.variety : "") +
-              "» را بدون نام و مشخصات شخصی یا پرونده خصوصی مزرعه، برای Manus فرستادم. به‌محض اینکه گزارش همراه با قیمت‌های تاریخ‌دار و منابع قابل‌بررسی به SARINA برسد، آن را در پاسخ بعدی به تو نشان می‌دهم.\n\n## قدم بعدی\nدر همین فاصله می‌توانیم آرام‌آرام برای شناخت و طراحی زمین آماده شویم.";
-          } else if (!dispatch.ok && !dispatch.duplicate) {
-            finalAnswer += "\n\n## وضعیت پژوهش بازار\nدرخواست پژوهش آماده است، اما ارسال آن به Manus هنوز تأیید نشده است. قیمت یا نتیجه‌ای را حدس نمی‌زنم؛ پس از آماده‌شدن اتصال، مأموریت را پیگیری می‌کنیم.";
+            finalAnswer += "\n\n## پیگیری پژوهش بازار\nدرخواست بررسی محصولت را در مسیر پس‌زمینه قرار دادم تا گفت‌وگوی ما معطل تحقیق نشود. هنوز ارسال به Manus یا آماده‌شدن گزارش تأیید نشده است؛ نتیجه را فقط پس از دریافت گزارش مستند به تو ارائه می‌کنم.";
+          } catch (scheduleError) {
+            marketResearchDispatch = { ok: false, status: "unavailable", code: "BACKGROUND_TASK_SCHEDULING_FAILED" };
+            console.error("SARINA market research background scheduling failed",
+              scheduleError instanceof Error ? scheduleError.message : "UNKNOWN");
+            finalAnswer += "\n\nدرخواست بررسی بازار آماده است، اما شروع پردازش پس‌زمینه تأیید نشد. قیمت یا نتیجه‌ای را حدس نمی‌زنم و موضوع را برای پیگیری نگه می‌دارم.";
           }
         }
       }
@@ -1217,15 +1356,44 @@ Use observations for qualitative farmer-reported facts that do not fit a numeric
       }
     }
     if (marketResearchReport && !farmCommit) finalAnswer = formatMarketResearchReport(marketResearchReport, marketResearchProductName);
-    if (marketResearchDispatch?.ok && marketResearchDispatch.status === "dispatched" && !marketResearchDispatch.duplicate && farmCommit) {
-      finalAnswer += "\n\nمأموریت پژوهش بازار محصول شما نیز به Manus ارسال شد؛ نتیجه پس از دریافت گزارش مستند در گفت‌وگو ارائه می‌شود.";
+    if (marketResearchDispatch?.ok && marketResearchDispatch.status === "queued" && farmCommit) {
+      finalAnswer += "\n\nدرخواست بررسی بازار محصول شما نیز در مسیر پس‌زمینه قرار گرفت؛ ارسال به Manus و دریافت گزارش مستند هنوز تأیید نشده است.";
     }
     // Social acknowledgements should not trigger another generated copy of the previous answer.
+    if (knowledgeGap) {
+      finalAnswer += "\n\nبرای اینکه پاسخ نادرست ندهم، این پرسش را برای بررسی دقیق‌تر ثبت می‌کنم. نتیجه را پس از آماده‌شدن بررسی مستند، همین‌جا به تو ارائه می‌کنم.";
+      const edgeRuntime = (globalThis as typeof globalThis & {
+        EdgeRuntime?: { waitUntil: (promise: Promise<unknown>) => void };
+      }).EdgeRuntime;
+      if (edgeRuntime?.waitUntil) {
+        edgeRuntime.waitUntil(recordKnowledgeGap(serviceClient, {
+          requestId,
+          userId: profile.id,
+          conversationId,
+          userRole: roleCodes.join(","),
+          languageCode: language,
+          question: latestUserMessage.content,
+          contextExcerpt: buildKnowledgeGapContext(modelMessages),
+          category: knowledgeGap.category,
+          reason: knowledgeGap.reason,
+          researchBrief: knowledgeGap.researchBrief,
+          interimAnswer: finalAnswer,
+        }).then((saved) => {
+          if (!saved) console.error("SARINA knowledge gap inbox persistence failed", requestId);
+        }).catch((gapError) => {
+          console.error("SARINA knowledge gap inbox background task failed",
+            gapError instanceof Error ? gapError.message : "UNKNOWN");
+        }));
+      } else {
+        console.error("SARINA knowledge gap inbox background runtime unavailable", requestId);
+      }
+    }
     if (isSocialAcknowledgementMessage(latestUserMessage.content) && !marketResearchReport && !farmCommit) {
-      if (marketResearchDispatch?.ok && marketResearchDispatch.status === "dispatched") {
-        finalAnswer = "خواهش می‌کنم. مأموریت پژوهش بازار به Manus ارسال شد؛ به‌محض دریافت گزارش مستند، نتیجه را همین‌جا به تو نشان می‌دهم. 🌱";
+
+      if (marketResearchDispatch?.ok && marketResearchDispatch.status === "queued") {
+        finalAnswer = "خواهش می‌کنم. درخواست بررسی بازار در مسیر پس‌زمینه قرار گرفته است؛ پس از تأیید ارسال و دریافت گزارش مستند، نتیجه را همین‌جا به تو نشان می‌دهم. 🌱";
       } else if (marketResearchDispatch?.ok) {
-        finalAnswer = "خواهش می‌کنم. درخواست پژوهش بازار در سامانه ثبت شده و وضعیتش را پیگیری می‌کنم؛ وقتی گزارش مستند برسد، همین‌جا به تو نشان می‌دهم. 🌱";
+        finalAnswer = "خواهش می‌کنم. وضعیت درخواست پژوهش بازار را پیگیری می‌کنم؛ وقتی گزارش مستند برسد، همین‌جا به تو نشان می‌دهم. 🌱";
       } else if (marketResearchDispatch) {
         finalAnswer = "خواهش می‌کنم. هنوز ارسال مأموریت به Manus از طرف سامانه تأیید نشده است؛ قیمت یا گزارشی را حدس نمی‌زنم و مشکل را پیگیری می‌کنیم. 🌱";
       } else {
@@ -1239,9 +1407,11 @@ Use observations for qualitative farmer-reported facts that do not fit a numeric
       p_latency_ms: Date.now() - startedAt,
     });
     if (settleError) {
-      console.error("SARINA chat usage settlement failed", settleError.code ?? "UNKNOWN");
-      await serviceClient.rpc("sarina_finalize_public_chat_unknown_cost", { p_request_id: requestId });
-      return json(503, { ok: false, code: "AI_USAGE_SETTLEMENT_FAILED" });
+      console.error("SARINA chat usage settlement failed; preserving generated answer", settleError.code ?? "UNKNOWN");
+      const { error: finalizeError } = await serviceClient.rpc("sarina_finalize_public_chat_unknown_cost", { p_request_id: requestId });
+      if (finalizeError) {
+        console.error("SARINA unknown-cost finalization failed", finalizeError.code ?? "UNKNOWN");
+      }
     }
     let assistantContentParts: Array<Record<string, unknown>> = [];
     if (workflowContext === "productivity" && verifiedWorkflowFarmId) {
@@ -1321,6 +1491,7 @@ Use observations for qualitative farmer-reported facts that do not fit a numeric
       user_message_id: savedUserMessage.id,
       assistant_message_id: savedAssistantMessage.id,
       answer: finalAnswer,
+      speech_messages: sanitizeSpeechMessages(finalAnswer === answer ? speechMessages : null, finalAnswer),
       provider: isVisionRequest ? "self-hosted-qwen" : "groq",
       model: isVisionRequest ? visionModel : MODEL,
       role: roleCodes,
@@ -1364,10 +1535,12 @@ Use observations for qualitative farmer-reported facts that do not fit a numeric
     const code = error instanceof Error ? error.message : "AI_PROVIDER_REQUEST_FAILED";
     console.error("SARINA public chat provider error", code);
     const visionProviderFailed = isVisionRequest && code.startsWith("QWEN_VISION");
-    return json(code === "GROQ_HTTP_429" ? 429 : 502, {
+    return json(code === "GROQ_HTTP_429" ? 429 : code === "GROQ_HTTP_413" ? 413 : 502, {
       ok: false,
       code: code === "GROQ_HTTP_429" ? "AI_PROVIDER_RATE_LIMITED"
+        : code === "GROQ_HTTP_413" ? "AI_PROVIDER_REQUEST_TOO_LARGE"
         : visionProviderFailed ? "VISION_PROVIDER_UNAVAILABLE" : "AI_PROVIDER_UNAVAILABLE",
+      retryable: code === "GROQ_HTTP_413" ? false : true,
     });
   }
 }

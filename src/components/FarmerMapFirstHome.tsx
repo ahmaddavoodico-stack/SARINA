@@ -3,6 +3,7 @@ import FarmerDailyAgenda from "./FarmerDailyAgenda";
 import type {Session} from "@supabase/supabase-js";
 import {MapPin,Plus} from "lucide-react";
 import {supabase} from "../lib/supabase";
+import {FarmProductivityCompactLine} from "./FarmProductivitySummary";
 const FarmSceneEngineView=lazy(()=>import("./FarmSceneEngineView"));
 
 type Farm={id:string;farm_name:string;total_area:number|null;area_unit:string;water_structures?:unknown[]|null;irrigation_systems?:unknown[]|null;registration_profile?:any;};
@@ -97,6 +98,7 @@ export default function FarmerMapFirstHome({session,onOpenFarms,onNavigate}:{ses
    <div style={{position:"relative",width:"100%",height:"clamp(280px,58vw,520px)",minHeight:280,maxHeight:520,overflow:"hidden",borderRadius:18,background:"#e8ece3"}}>
    <Suspense fallback={<div className="empty-state">در حال آماده‌سازی موتور نقشه سه‌بعدی…</div>}><FarmSceneEngineView farm={farm} crops={crops} fields={fields}/></Suspense>
   </div>
+  <FarmProductivityCompactLine farmId={farm.id} onOpen={()=>onNavigate("productivity")}/>
   </div>}
   {farm&&<FarmerDailyAgenda farmId={farm.id}/>}
  </section>;

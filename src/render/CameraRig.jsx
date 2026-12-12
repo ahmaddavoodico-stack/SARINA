@@ -3,10 +3,21 @@ import { useFrame, useThree } from '@react-three/fiber';
 import { OrbitControls } from '@react-three/drei';
 import * as THREE from 'three';
 import useFarmStore from '../state/farmStore.js';
+import { plotHeight } from './geometry.js';
+
+function insideRing(ring, x, z) {
+  let inside = false;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const [xi, zi] = ring[i], [xj, zj] = ring[j];
+    const crosses = ((zi > z) !== (zj > z)) && (x < ((xj - xi) * (z - zi)) / ((zj - zi) || 1e-9) + xi);
+    if (crosses) inside = !inside;
+  }
+  return inside;
+}
 
 /**
  * Camera presets derived from the farm's bounds and species layout.
- * Nothing here assumes a particular farm size or coordinate range.
+ * Close zoom transitions into a touch-first, first-person walking mode.
  */
 export function presetsFor(model) {
   const { bbox, centroid, elevation } = model.geometry;
@@ -34,27 +45,33 @@ export function presetsFor(model) {
 export default function CameraRig({ model }) {
   const controls = useRef();
   const camera = useThree((s) => s.camera);
-  const gl = useThree((s) => s.gl);
+  const domElement = useThree((s) => s.gl.domElement);
   const mode = useFarmStore((s) => s.cameraMode);
   const seq = useFarmStore((s) => s.cameraSeq);
   const setHeading = useFarmStore((s) => s.setHeading);
   const presets = useMemo(() => presetsFor(model), [model]);
   const target = useRef({ pos: new THREE.Vector3(), look: new THREE.Vector3(), active: false });
   const size = Math.max(model.geometry.bbox.width, model.geometry.bbox.depth, 20);
+  const walkThreshold = Math.max(10, Math.min(24, size * 0.035));
   const frame = useRef(0);
+  const walking = useRef(false);
+  const yaw = useRef(0);
+  const pointers = useRef(new Map());
+  const pinchDistance = useRef(0);
+  const dragged = useRef(false);
 
-  // Aerial wheel zoom is anchored to the actual ground plane beneath the cursor.
-  // Capture phase prevents OrbitControls from applying a second target-centred dolly.
+  // Keep aerial wheel zoom anchored to the ground point beneath the cursor.
+  // Capture phase prevents OrbitControls from applying an additional target-centred zoom.
   useEffect(() => {
-    const element = gl.domElement;
+    const element = domElement;
     const raycaster = new THREE.Raycaster();
     const pointer = new THREE.Vector2();
     const { baseMeters = 0, slopePercent = { x: 0, z: 0 } } = model.geometry.elevation ?? {};
-    const rawNormal = new THREE.Vector3(-(slopePercent.x || 0) / 100, 1, -(slopePercent.z || 0) / 100);
-    const normalLength = rawNormal.length();
-    const plane = new THREE.Plane(rawNormal.normalize(), -baseMeters / normalLength);
+    const normal = new THREE.Vector3(-(slopePercent.x || 0) / 100, 1, -(slopePercent.z || 0) / 100);
+    const normalLength = normal.length();
+    const groundPlane = new THREE.Plane(normal.normalize(), -baseMeters / normalLength);
     const onGroundAnchoredWheel = (event) => {
-      if (mode === 'firstPerson' || !controls.current) return;
+      if (!controls.current || walking.current) return;
       const rect = element.getBoundingClientRect();
       if (!rect.width || !rect.height) return;
       pointer.set(
@@ -62,10 +79,9 @@ export default function CameraRig({ model }) {
         -((event.clientY - rect.top) / rect.height) * 2 + 1,
       );
       raycaster.setFromCamera(pointer, camera);
-      const anchor = raycaster.ray.intersectPlane(plane, new THREE.Vector3()) ?? controls.current.target.clone();
+      const anchor = raycaster.ray.intersectPlane(groundPlane, new THREE.Vector3()) ?? controls.current.target.clone();
       event.preventDefault();
       event.stopImmediatePropagation();
-
       const target = controls.current.target;
       const currentDistance = camera.position.distanceTo(target);
       if (!currentDistance) return;
@@ -83,7 +99,45 @@ export default function CameraRig({ model }) {
     };
     element.addEventListener('wheel', onGroundAnchoredWheel, { capture: true, passive: false });
     return () => element.removeEventListener('wheel', onGroundAnchoredWheel, true);
-  }, [gl, camera, mode, model.geometry.elevation, size]);
+  }, [domElement, camera, model.geometry.elevation, size]);
+
+  const groundAt = (x, z) => plotHeight(model.geometry.elevation, x, z);
+  const forward = () => new THREE.Vector3(Math.sin(yaw.current), 0, Math.cos(yaw.current));
+  const aim = () => {
+    const direction = forward();
+    camera.lookAt(camera.position.x + direction.x, camera.position.y, camera.position.z + direction.z);
+  };
+  const enterWalk = () => {
+    if (walking.current) return;
+    const ring = model.geometry.ring;
+    let x = camera.position.x, z = camera.position.z;
+    if (!insideRing(ring, x, z)) {
+      x = model.geometry.centroid[0];
+      z = model.geometry.centroid[1];
+    }
+    const direction = new THREE.Vector3();
+    camera.getWorldDirection(direction);
+    direction.y = 0;
+    if (direction.lengthSq() < 1e-6) direction.set(0, 0, -1);
+    direction.normalize();
+    yaw.current = Math.atan2(direction.x, direction.z);
+    camera.position.set(x, groundAt(x, z) + 1.65, z);
+    aim();
+    walking.current = true;
+    if (controls.current) controls.current.enabled = false;
+  };
+  const exitWalk = () => {
+    if (!walking.current) return;
+    const direction = forward();
+    const distance = Math.max(18, size * 0.045);
+    const look = camera.position.clone().add(direction.multiplyScalar(distance));
+    controls.current?.target.copy(look);
+    walking.current = false;
+    if (controls.current) {
+      controls.current.enabled = true;
+      controls.current.update();
+    }
+  };
 
   useEffect(() => {
     camera.far = Math.max(500, size * 8);
@@ -93,19 +147,116 @@ export default function CameraRig({ model }) {
     camera.position.set(...p.position);
     if (controls.current) { controls.current.target.set(...p.target); controls.current.update(); }
     target.current.active = false;
+    walking.current = false;
+    if (controls.current) controls.current.enabled = true;
   }, [model, camera, presets, size]);
 
   useEffect(() => {
     const p = presets[mode];
     if (!p) return;
+    walking.current = false;
+    if (controls.current) controls.current.enabled = true;
     target.current.pos.set(...p.position);
     target.current.look.set(...p.target);
     target.current.active = true;
   }, [mode, seq, presets]);
 
+  // In walk mode: one finger moves forward/back and turns the view.
+  // A two-finger outward pinch backs out to the normal orbit camera.
+  useEffect(() => {
+    const point = (event) => ({ x: event.clientX, y: event.clientY });
+    const previousTouchAction = domElement.style.touchAction;
+    domElement.style.touchAction = 'none';
+    const onDown = (event) => {
+      if (!walking.current) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      try { domElement.setPointerCapture(event.pointerId); } catch {}
+      pointers.current.set(event.pointerId, point(event));
+      if (pointers.current.size === 2) {
+        const pts = [...pointers.current.values()];
+        pinchDistance.current = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+      }
+    };
+    const onMove = (event) => {
+      if (!walking.current || !pointers.current.has(event.pointerId)) return;
+      const previous = pointers.current.get(event.pointerId);
+      pointers.current.set(event.pointerId, point(event));
+      if (pointers.current.size >= 2) {
+        const pts = [...pointers.current.values()];
+        const distance = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+        const delta = distance - pinchDistance.current;
+        pinchDistance.current = distance;
+        if (delta > 0) {
+          const step = Math.min(4, delta * 0.22);
+          const direction = forward().negate();
+          const nx = camera.position.x + direction.x * step;
+          const nz = camera.position.z + direction.z * step;
+          if (insideRing(model.geometry.ring, nx, nz)) {
+            camera.position.set(nx, groundAt(nx, nz) + 1.65, nz);
+            aim();
+          }
+          if (distance > 190) exitWalk();
+        }
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        return;
+      }
+      const dx = event.clientX - previous.x;
+      const dy = event.clientY - previous.y;
+      if (Math.abs(dx) + Math.abs(dy) > 2) dragged.current = true;
+      yaw.current -= dx * 0.0045;
+      const direction = forward();
+      const distance = THREE.MathUtils.clamp(-dy * 0.16, -4, 4);
+      const nx = camera.position.x + direction.x * distance;
+      const nz = camera.position.z + direction.z * distance;
+      if (insideRing(model.geometry.ring, nx, nz)) {
+        camera.position.set(nx, groundAt(nx, nz) + 1.65, nz);
+      }
+      aim();
+      event.preventDefault();
+      event.stopImmediatePropagation();
+    };
+    const onUp = (event) => {
+      pointers.current.delete(event.pointerId);
+      try { if (domElement.hasPointerCapture(event.pointerId)) domElement.releasePointerCapture(event.pointerId); } catch {}
+      if (pointers.current.size < 2) pinchDistance.current = 0;
+    };
+    const onClick = (event) => {
+      if (!dragged.current) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      dragged.current = false;
+    };
+    domElement.addEventListener('pointerdown', onDown, { capture: true, passive: false });
+    domElement.addEventListener('pointermove', onMove, { capture: true, passive: false });
+    domElement.addEventListener('pointerup', onUp, true);
+    domElement.addEventListener('pointercancel', onUp, true);
+    domElement.addEventListener('click', onClick, true);
+    return () => {
+      domElement.removeEventListener('pointerdown', onDown, true);
+      domElement.removeEventListener('pointermove', onMove, true);
+      domElement.removeEventListener('pointerup', onUp, true);
+      domElement.removeEventListener('pointercancel', onUp, true);
+      domElement.removeEventListener('click', onClick, true);
+      domElement.style.touchAction = previousTouchAction;
+      pointers.current.clear();
+    };
+  }, [domElement, camera, model]);
+
   useFrame((_, delta) => {
     const c = controls.current;
     if (!c) return;
+    if (!walking.current && camera.position.distanceTo(c.target) <= walkThreshold) enterWalk();
+    if (walking.current) {
+      c.enabled = false;
+      if (++frame.current % 4 === 0) {
+        let h = (yaw.current * 180) / Math.PI;
+        if (h < 0) h += 360;
+        setHeading(Math.round(h));
+      }
+      return;
+    }
     const t = target.current;
     if (t.active) {
       const step = Math.min(1, delta * 3.2);
@@ -124,8 +275,6 @@ export default function CameraRig({ model }) {
 
   const coarse = typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').matches;
 
-  if (mode === 'firstPerson') return null;
-
   return (
     <OrbitControls
       ref={controls}
@@ -134,8 +283,9 @@ export default function CameraRig({ model }) {
       dampingFactor={0.07}
       minDistance={2}
       maxDistance={size * 2.2}
-      maxPolarAngle={Math.PI / 2 - 0.03}
-      screenSpacePanning
+      minPolarAngle={0.12}
+      maxPolarAngle={Math.PI / 2 - 0.28}
+      screenSpacePanning={false}
       rotateSpeed={coarse ? 0.7 : 1}
       zoomSpeed={coarse ? 0.9 : 1}
     />

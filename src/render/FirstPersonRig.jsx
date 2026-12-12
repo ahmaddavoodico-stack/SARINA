@@ -44,6 +44,7 @@ export default function FirstPersonRig({ model }) {
     const el = gl.domElement;
     // the aerial view's field of view is restored when leaving walk mode
     const entryFov = camera.fov;
+    const previousTouchAction = el.style.touchAction;
 
     // Focus loss: clear every pressed key, mouse, touch, gesture and movement state.
     const resetInputs = () => {
@@ -75,6 +76,7 @@ export default function FirstPersonRig({ model }) {
     };
 
     const onDown = (e) => {
+      try { el.setPointerCapture(e.pointerId); } catch {}
       if (e.pointerType === 'touch') touch.current.onStart(e.pointerId, e.clientX, e.clientY);
       else { mouse.current.down = true; mouse.current.x = e.clientX; mouse.current.y = e.clientY; }
     };
@@ -90,8 +92,14 @@ export default function FirstPersonRig({ model }) {
     const onUp = (e) => {
       if (e.pointerType === 'touch') touch.current.onEnd(e.pointerId);
       else mouse.current.down = false;
+      try { if (el.hasPointerCapture(e.pointerId)) el.releasePointerCapture(e.pointerId); } catch {}
     };
-    const onKey = (down) => (e) => { keys.current[e.code] = down; };
+    const onKey = (down) => (e) => {
+      if ([...KEY_FORWARD, ...KEY_BACK, ...KEY_RIGHT, ...KEY_LEFT, 'KeyQ', 'KeyE'].includes(e.code)) {
+        e.preventDefault();
+        keys.current[e.code] = down;
+      }
+    };
     const onResize = () => touch.current?.setWidth(el.clientWidth);
 
     el.addEventListener('pointerdown', onDown);
@@ -116,7 +124,7 @@ export default function FirstPersonRig({ model }) {
       window.removeEventListener('keydown', kd);
       window.removeEventListener('keyup', ku);
       window.removeEventListener('resize', onResize);
-      el.style.touchAction = '';
+      el.style.touchAction = previousTouchAction;
     };
   }, [model, camera, gl, geom]);
 

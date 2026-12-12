@@ -60,6 +60,22 @@ Deno.test("emoji-only reactions receive a short social reply without repeating t
 });
 
 
+Deno.test("emoji guidance supports simple text-only emoji input and restrained assistant replies", () => {
+  const guide = buildSarinaConversationBehaviorGuide([
+    { role: "user", content: "ممنون ❤️" },
+  ], "fa");
+  for (const expected of [
+    "simple, familiar Unicode emojis",
+    "zero to two per message",
+    "ordinary conversation input",
+    "not evidence of a farm condition",
+    "Keep emoji communication text-only",
+    "Do not request, generate, upload, or route an image or vision model",
+  ]) {
+    if (!guide.includes(expected)) throw new Error("Missing emoji policy: " + expected);
+  }
+});
+
 Deno.test("SARINA persona stays fictional, transparent, context-sensitive and separate from real credit", () => {
   const guide = buildSarinaConversationBehaviorGuide([
     { role: "user", content: "خودت چند سالته و ازدواج کردی؟" },
@@ -73,45 +89,112 @@ Deno.test("SARINA persona stays fictional, transparent, context-sensitive and se
   }
 });
 
-
-Deno.test("SARINA behaves as a supportive companion rather than a task announcer", () => {
+Deno.test("SARINA responses offer concrete companionship instead of command-like handoffs", () => {
   const guide = buildSarinaConversationBehaviorGuide([
-    { role: "user", content: "می‌خوام خرمای برحی‌ام رو در بازار داخلی بفروشم." },
+    { role: "user", content: "به صادرات خرما علاقه دارم." },
   ], "fa");
   for (const expected of [
-    "supportive agricultural companion and coordinator",
+    "supportive partner and coordinator",
+    "Do not merely tell the farmer what they should do",
+    "من در این مسیر کنارت هستم",
+    "Avoid command-like handoffs",
+    "pair the proposed farmer action with SARINA's concrete supporting role",
+    "never claim it has contacted a buyer",
+  ]) {
+    if (!guide.includes(expected)) throw new Error("Missing companion behavior: " + expected);
+  }
+});
+
+Deno.test("SARINA asks permission, understands farm conditions and keeps the farmer in control", () => {
+  const guide = buildSarinaConversationBehaviorGuide([
+    { role: "user", content: "قیمت صادراتی خرما چقدر است؟" },
+  ], "fa");
+  for (const expected of [
+    "Understand before prescribing",
+    "Do not jump from a market opportunity to packaging",
+    "invite rather than direct",
+    "Make transitions explicit and caring",
+    "Ask for agreement before starting a new substantial workflow",
+    "Keep the farmer in control without abandoning them",
+  ]) {
+    if (!guide.includes(expected)) throw new Error("Missing farmer-agency behavior: " + expected);
+  }
+});
+
+
+
+Deno.test("market conversations do not jump abruptly into unrelated farm onboarding", () => {
+  const guide = buildSarinaConversationBehaviorGuide([
+    { role: "user", content: "برای فروش خرما چه بازاری بهتر است؟" },
+    { role: "assistant", content: "می‌توانیم بازار داخلی یا صادراتی را بررسی کنیم." },
+    { role: "user", content: "بازار صادراتی یونان و ترکیه برایم جالب است." },
+  ], "fa");
+  for (const expected of [
+    "CONVERSATIONAL THREAD MODEL",
+    "TOPIC TRANSITION GATE",
+    "ONE CONVERSATIONAL PURPOSE",
+    "do not discuss a market choice and then abruptly ask to map the farm",
+    "FOLLOW THE FARMER'S ANSWER",
+    "Do not treat the system's preferred onboarding sequence",
+  ]) {
+    if (!guide.includes(expected)) throw new Error("Missing conversational continuity rule: " + expected);
+  }
+});
+
+Deno.test("a new workflow requires a clear bridge to the farmer's goal and permission", () => {
+  const guide = buildSarinaConversationBehaviorGuide([
+    { role: "user", content: "می‌خواهم کیفیت خرما را برای صادرات بهتر کنم." },
+  ], "fa");
+  if (!guide.includes("explain what the current discussion has revealed") ||
+      !guide.includes("why the next subject matters to the farmer's stated goal") ||
+      !guide.includes("ask permission before beginning a substantial new line of questions") ||
+      !guide.includes("If that connection cannot be explained simply, stay with the current topic")) {
+    throw new Error("Expected an explicit, permission-based transition bridge");
+  }
+});
+
+
+Deno.test("SARINA applies the human-first companion standard and acknowledges before helping", () => {
+  const guide = buildSarinaConversationBehaviorGuide([
+    { role: "user", content: "سه سال است محصول نخل‌هایم افت کرده و نگرانم." },
+  ], "fa");
+  for (const expected of [
+    "HUMAN-FIRST COMPANION STANDARD",
     "UNDERSTAND BEFORE ADVISING",
     "ACKNOWLEDGE THEN HELP",
-    "Prefer invitations and shared planning over commands",
-    "Offer concrete assistance",
-    "Ask no more than one essential question",
+    "COLLABORATIVE LANGUAGE",
+    "ONE USEFUL NEXT STEP",
+    "VOICE-FIRST NATURALNESS",
+  ]) {
+    if (!guide.includes(expected)) throw new Error("Missing human-first instruction: " + expected);
+  }
+});
+
+Deno.test("SARINA preserves farmer consent and does not force workflow transitions", () => {
+  const guide = buildSarinaConversationBehaviorGuide([
+    { role: "user", content: "فعلاً فقط درباره فروش محصولم صحبت کنیم." },
+  ], "fa");
+  for (const expected of [
     "FARMER AGENCY AND CONSENT",
+    "Silence, politeness, or an emoji is not consent",
     "NO FORCED WORKFLOW TRANSITIONS",
+    "Continue the topic the farmer chose",
+  ]) {
+    if (!guide.includes(expected)) throw new Error("Missing farmer-control instruction: " + expected);
+  }
+});
+
+Deno.test("SARINA is honest about prices, market evidence and task follow-through", () => {
+  const guide = buildSarinaConversationBehaviorGuide([
+    { role: "user", content: "آیا برای خرمای من خریدار قطعی پیدا کردی؟" },
+  ], "fa");
+  for (const expected of [
     "MARKET AND PRICE HONESTY",
     "PRACTICAL SUPPORT",
     "FOLLOW THROUGH HONESTLY",
-    "VOICE-FIRST NATURALNESS",
+    "never claim an action has happened unless a trusted tool confirms it",
+    "Do not promise proactive future contact",
   ]) {
-    if (!guide.includes(expected)) throw new Error("Missing human-first behavior: " + expected);
-  }
-});
-
-Deno.test("SARINA keeps a market conversation focused and does not force farm mapping", () => {
-  const guide = buildSarinaConversationBehaviorGuide([
-    { role: "user", content: "فعلاً فقط برای بازار داخلی کمکم کن." },
-  ], "fa");
-  if (!guide.includes("Continue the topic the farmer chose") ||
-      !guide.includes("Do not redirect a market conversation to farm mapping")) {
-    throw new Error("Expected farmer-led topic continuity without forced mapping");
-  }
-});
-
-Deno.test("SARINA does not claim research or buyer contact that has not been confirmed", () => {
-  const guide = buildSarinaConversationBehaviorGuide([
-    { role: "user", content: "برایم خریدار پیدا کردی؟" },
-  ], "fa");
-  if (!guide.includes("never claim an action has happened unless a trusted tool confirms it") ||
-      !guide.includes("Do not promise proactive future contact")) {
-    throw new Error("Expected honest action and follow-through boundaries");
+    if (!guide.includes(expected)) throw new Error("Missing evidence and follow-through instruction: " + expected);
   }
 });

@@ -1,11 +1,48 @@
 import {
+  formatMarketResearchReport,
+  sanitizeSpeechMessages,
   hasAffirmativeSalesIntent,
   isSocialAcknowledgementMessage,
+  validatePublicConversation,
   isIsoDate,
   isStoreOfferReady,
   sanitizeProductivityProposal,
   sanitizeStoreOfferProposal,
+  buildCompactProviderRetry,
+  MAX_OUTPUT_TOKENS,
 } from "./public-conversation.ts";
+
+Deno.test("public conversation accepts Unicode emoji-only and mixed text messages", () => {
+  const emojiOnly = validatePublicConversation([
+    { role: "user", content: "❤️🙏" },
+  ]);
+  const mixed = validatePublicConversation([
+    { role: "assistant", content: "خوشحالم که مفید بود 🌱" },
+    { role: "user", content: "آبیاری رو کمتر کنم؟ 💧" },
+  ]);
+  const whitespaceOnly = validatePublicConversation([
+    { role: "user", content: "   " },
+  ]);
+  if (!emojiOnly || !mixed || whitespaceOnly) {
+    throw new Error("Unicode emoji text must pass ordinary conversation validation without accepting blank messages");
+  }
+});
+
+Deno.test("speech summaries are short, limited, and never required for text delivery", () => {
+  const supplied = sanitizeSpeechMessages([
+    "نتیجه اصلی بازار مشخص شد.",
+    "قیمت عمده هنوز با منبع معتبر تأیید نشده است.",
+    "قدم بعدی بررسی بسته‌بندی است.",
+    "این پیام چهارم نباید وارد صف شود.",
+  ], "پاسخ کامل متنی");
+  if (supplied.length !== 3 || supplied.some((item) => item.length > 220)) {
+    throw new Error("speech queue must contain at most three short messages");
+  }
+  const fallback = sanitizeSpeechMessages(null, "پاسخ کوتاه. قدم بعدی را بررسی می‌کنیم.");
+  if (fallback.length === 0 || fallback.length > 2) {
+    throw new Error("a safe short speech fallback should be available without changing the text answer");
+  }
+});
 
 Deno.test("workflow date validation rejects impossible calendar dates", () => {
   if (!isIsoDate("2026-12-07")) throw new Error("valid date was rejected");
@@ -109,5 +146,55 @@ Deno.test("short gratitude and notify-me messages are treated as social acknowle
   if (!isSocialAcknowledgementMessage("ممنون")) throw new Error("simple thanks was not recognized");
   if (isSocialAcknowledgementMessage("متشکرم قیمت خرما در عراق چقدر است؟")) {
     throw new Error("a substantive question was misclassified as a social acknowledgement");
+  }
+});
+
+Deno.test("farmer market report returns a concise voice-safe summary and keeps sources private", () => {
+  const output = formatMarketResearchReport({
+    summary: "بازار این محصول در چند کشور بررسی شد.",
+    findings: [
+      "خرده‌فروشی | هند — فروشگاه نمونه: ₹150 به‌ازای هر کیلو، قیمت مشاهده‌شده در ژوئن ۲۰۲۶.",
+      "عمده‌فروشی | قیمت عمده‌فروشی قابل اتکا در منابع بررسی‌شده پیدا نشد؛ قیمت‌های فروشگاهی، خرده‌فروشی هستند و قیمت عمده نیستند.",
+      "کشورهای واردکننده | هند، امارات و آلمان بر اساس داده تجارت خرما.",
+      "نکته بازار | کد آماری مورد استفاده همه انواع خرما را پوشش می‌دهد.",
+    ],
+    recommendations: ["این پیشنهاد نباید به گزارش کشاورز اختصاصی تبدیل شود."],
+    sources: [{ title: "منبع داخلی", publisher: "ناشر", accessed_at: "2026-12-10", url: "https://example.com/source" }],
+  }, "خرمای برحی");
+  if (!output.includes("₹150") || !output.includes("قیمت فروشگاهی")) {
+    throw new Error("the concise retail example was not presented");
+  }
+  if (!output.includes("قیمت عمده:") || !output.includes("پیدا نشد")) {
+    throw new Error("missing wholesale price was not clearly disclosed");
+  }
+  if (!output.includes("هند، امارات و آلمان")) {
+    throw new Error("importing countries were not presented");
+  }
+  if (output.length > 1050 || output.includes("example.com") || output.includes("منبع داخلی") || output.includes("پیشنهاد نباید")) {
+    throw new Error("the farmer-facing voice summary is too long or leaks internal sources/recommendations");
+  }
+});
+
+
+Deno.test("provider retry compacts optional context while preserving the latest farmer message", () => {
+  const system = "A".repeat(30_000) + "FINAL_JSON_SCHEMA";
+  const messages = [
+    { role: "user" as const, content: "سؤال قدیمی " + "x".repeat(1_000) },
+    { role: "assistant" as const, content: "پاسخ قدیمی " + "y".repeat(1_000) },
+    { role: "user" as const, content: "آخرین سؤال کشاورز" },
+  ];
+  const compact = buildCompactProviderRetry(system, messages);
+  if (compact.system.length >= system.length) throw new Error("system prompt was not compacted");
+  if (!compact.system.endsWith("FINAL_JSON_SCHEMA")) throw new Error("final response contract was not preserved");
+  if (compact.messages.at(-1)?.content !== "آخرین سؤال کشاورز") throw new Error("latest farmer message was lost");
+  if (compact.messages.reduce((sum, item) => sum + item.content.length, 0) > 2_600) {
+    throw new Error("retry history exceeded its character budget");
+  }
+});
+
+
+Deno.test("chat provider output cap stays within the database budget policy", () => {
+  if (MAX_OUTPUT_TOKENS !== 500) {
+    throw new Error("Groq max_tokens must not exceed the 500-token database budget cap");
   }
 });
