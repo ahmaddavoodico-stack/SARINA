@@ -36,10 +36,11 @@ function ProductCard({ product, categoryName, onRequest }) {
         <h3>{product.name}</h3>
         <p>{product.description || "برای دریافت مشخصات بیشتر با فروشنده هماهنگ کنید."}</p>
         <div className="product-meta">
-          <span>{product.isProduceOffer ? (product.producer_label || "تولیدکننده تأییدشده") : (product.origin_region || product.origin_country || "مبدأ ثبت‌شده در پرونده محصول")}</span>
-          <b>{product.isProduceOffer && product.expected_quantity ? `${new Intl.NumberFormat("fa-IR").format(Number(product.expected_quantity))} ${product.unit_label} · ${product.quantity_source === "farmer_estimate" ? "برآورد تولیدکننده" : "مقدار اعلام‌شده"}` : formatPrice(product.price, product.currency, product.unit_label)}</b>
+          <span>{product.seller_display_name || product.producer_label || product.origin_region || product.origin_country || "فروشنده تأییدشده SARINA"}</span>
+          <b>{formatPrice(product.price, product.currency, product.unit_label)}</b>
         </div>
-        <button type="button" className="product-action" onClick={() => onRequest(product)}>درخواست خرید و دریافت قیمت <span>←</span></button>
+        {product.isProduceOffer && product.expected_quantity && <small className="product-quantity">مقدار عرضه: {new Intl.NumberFormat("fa-IR").format(Number(product.expected_quantity))} {product.unit_label} · {product.quantity_source === "farmer_estimate" ? "برآورد تولیدکننده" : "مقدار اعلام‌شده"}</small>}
+        <button type="button" className="product-action" onClick={() => onRequest(product)}>{product.price != null && product.pricing_model === "fixed" ? "ثبت سفارش" : "درخواست پیش‌فاکتور"} <span>←</span></button>
       </div>
     </article>
   );
@@ -50,11 +51,14 @@ function InquiryModal({ product, onClose }) {
     buyer_name: "", buyer_type: "wholesaler", contact_method: "whatsapp",
     contact_phone: "", contact_email: "", country: "", region: "", city: "",
     target_quantity: "", unit_label: product.unit_label || "kg", message: "",
+    address_line: "", postal_code: "", delivery_preference: "coordinate_after_confirmation",
     consent: false, company_website: ""
   });
   const [sending, setSending] = useState(false);
   const [error, setError] = useState("");
   const [requestId, setRequestId] = useState("");
+  const [orderNumber, setOrderNumber] = useState("");
+  const isPricedOrder = product.pricing_model === "fixed" && product.price !== null && product.price !== undefined;
 
   const update = (key, value) => setForm(current => ({ ...current, [key]: value }));
   const submit = async (event) => {
@@ -62,22 +66,32 @@ function InquiryModal({ product, onClose }) {
     setError("");
     if (!supabase) { setError("ارتباط با سامانه برقرار نیست. لطفاً بعداً تلاش کنید."); return; }
     setSending(true);
-    const { data, error: invokeError } = await supabase.functions.invoke("public-marketplace-inquiry", {
-      body: { ...form, product_id: product.product_id || product.id }
-    });
+    const endpoint = isPricedOrder ? "public-marketplace-order" : "public-marketplace-inquiry";
+    const body = isPricedOrder
+      ? { ...form, product_id: product.product_id || product.id, request_key: crypto.randomUUID() }
+      : { ...form, product_id: product.product_id || product.id };
+    const { data, error: invokeError } = await supabase.functions.invoke(endpoint, { body });
     setSending(false);
     if (invokeError || !data?.ok) {
       setError(data?.error || "ثبت درخواست انجام نشد. لطفاً دوباره تلاش کنید.");
       return;
     }
-    setRequestId(data.request_id || "");
+    if (isPricedOrder) setOrderNumber(data.order_number || "");
+    else setRequestId(data.request_id || "");
   };
 
   return (
     <div className="inquiry-backdrop" onMouseDown={event => { if (event.target === event.currentTarget) onClose(); }}>
       <section className="inquiry-modal" role="dialog" aria-modal="true" aria-labelledby="inquiry-title">
         <button className="inquiry-close" type="button" onClick={onClose} aria-label="بستن">×</button>
-        {requestId ? (
+        {orderNumber ? (
+          <div className="inquiry-success">
+            <span>✓</span><h2>سفارش شما ثبت شد</h2>
+            <p>سفارش «{product.name}» با موفقیت در SARINA ثبت شد و اکنون در انتظار تأیید فروشنده است. پرداخت آنلاین انجام نشده؛ پس از تأیید موجودی و شرایط ارسال، فروشنده برای هماهنگی نهایی با شما تماس می‌گیرد.</p>
+            <small>شماره سفارش: {orderNumber}</small>
+            <button type="button" className="primary" onClick={onClose}>بستن</button>
+          </div>
+        ) : requestId ? (
           <div className="inquiry-success">
             <span>✓</span><h2>درخواست شما ثبت شد</h2>
             <p>درخواست مربوط به «{product.name}» به پرونده پیگیری فروشنده اضافه شد. برای هماهنگی، از راه ارتباطی ثبت‌شده با شما تماس گرفته می‌شود.</p>
@@ -86,9 +100,9 @@ function InquiryModal({ product, onClose }) {
           </div>
         ) : (
           <>
-            <span className="eyebrow">SARINA MARKET · درخواست خریدار</span>
-            <h2 id="inquiry-title">درخواست خرید</h2>
-            <p className="inquiry-product">محصول انتخاب‌شده: <b>{product.name}</b></p>
+            <span className="eyebrow">SARINA MARKET · {isPricedOrder ? "ثبت سفارش" : "درخواست خریدار"}</span>
+            <h2 id="inquiry-title">{isPricedOrder ? "ثبت سفارش محصول" : "درخواست خرید و پیش‌فاکتور"}</h2>
+            <p className="inquiry-product">محصول انتخاب‌شده: <b>{product.name}</b>{isPricedOrder && <span> · قیمت واحد: <b>{formatPrice(product.price, product.currency, product.unit_label)}</b></span>}</p>
             <form onSubmit={submit} className="inquiry-form">
               <div className="inquiry-grid">
                 <label>نام شما<input required maxLength="120" value={form.buyer_name} onChange={e => update("buyer_name", e.target.value)} placeholder="نام و نام خانوادگی" /></label>
@@ -96,17 +110,21 @@ function InquiryModal({ product, onClose }) {
                 <label>روش تماس<select value={form.contact_method} onChange={e => update("contact_method", e.target.value)}><option value="whatsapp">واتساپ</option><option value="phone">تماس تلفنی</option><option value="email">ایمیل</option></select></label>
                 <label>شماره تماس / واتساپ<input type="tel" maxLength="40" required={form.contact_method !== "email"} value={form.contact_phone} onChange={e => update("contact_phone", e.target.value)} placeholder="+98..." /></label>
                 <label>ایمیل (در صورت تمایل)<input type="email" maxLength="180" required={form.contact_method === "email"} value={form.contact_email} onChange={e => update("contact_email", e.target.value)} placeholder="name@example.com" /></label>
-                <label>کشور<input maxLength="80" value={form.country} onChange={e => update("country", e.target.value)} placeholder="کشور" /></label>
+                <label>کشور<input required={isPricedOrder} maxLength="80" value={form.country} onChange={e => update("country", e.target.value)} placeholder="کشور" /></label>
                 <label>استان / منطقه<input maxLength="100" value={form.region} onChange={e => update("region", e.target.value)} placeholder="استان یا منطقه" /></label>
-                <label>شهر<input maxLength="100" value={form.city} onChange={e => update("city", e.target.value)} placeholder="شهر" /></label>
-                <label>مقدار موردنیاز<input type="number" min="0.001" step="0.001" value={form.target_quantity} onChange={e => update("target_quantity", e.target.value)} placeholder="مثلاً ۱۰۰۰" /></label>
+                <label>شهر<input required={isPricedOrder} maxLength="100" value={form.city} onChange={e => update("city", e.target.value)} placeholder="شهر" /></label>
+                <label>مقدار موردنیاز<input type="number" required={isPricedOrder} min={Math.max(Number(product.minimum_order_qty || 0.001), 0.001)} step="0.001" value={form.target_quantity} onChange={e => update("target_quantity", e.target.value)} placeholder="مثلاً ۱۰۰۰" /></label>
                 <label>واحد<input maxLength="32" value={form.unit_label} onChange={e => update("unit_label", e.target.value)} placeholder="کیلوگرم، تن، عدد..." /></label>
+                <label className="inquiry-full">نشانی تحویل<input required={isPricedOrder} maxLength="300" value={form.address_line} onChange={e => update("address_line", e.target.value)} placeholder="خیابان، پلاک، منطقه یا نشانی کامل" /></label>
+                <label>کد پستی<input maxLength="32" value={form.postal_code} onChange={e => update("postal_code", e.target.value)} placeholder="کد پستی (اختیاری)" /></label>
+                <label>روش ترجیحی دریافت<select value={form.delivery_preference} onChange={e => update("delivery_preference", e.target.value)}><option value="coordinate_after_confirmation">هماهنگی پس از تأیید فروشنده</option><option value="postal">پست (در صورت امکان)</option><option value="local_delivery">ارسال محلی (در صورت امکان)</option><option value="freight">باربری (برای سفارش عمده)</option></select></label>
               </div>
               <label>توضیحات یا شرایط خرید<textarea rows="3" maxLength="2000" value={form.message} onChange={e => update("message", e.target.value)} placeholder="زمان تحویل، بسته‌بندی، کیفیت یا شرایط موردنظر..." /></label>
               <label className="inquiry-consent"><input type="checkbox" required checked={form.consent} onChange={e => update("consent", e.target.checked)} /> موافقم اطلاعات تماس من فقط برای پیگیری همین درخواست خرید در اختیار فروشنده مربوط قرار گیرد.</label>
               <label className="inquiry-honeypot" aria-hidden="true">وب‌سایت<input tabIndex="-1" autoComplete="off" value={form.company_website} onChange={e => update("company_website", e.target.value)} /></label>
               {error && <p className="inquiry-error" role="alert">{error}</p>}
-              <button className="primary inquiry-submit" type="submit" disabled={sending}>{sending ? "در حال ثبت درخواست..." : "ثبت درخواست خرید"}</button>
+              <button className="primary inquiry-submit" type="submit" disabled={sending}>{sending ? "در حال ثبت..." : isPricedOrder ? "ثبت سفارش و ارسال برای تأیید فروشنده" : "ارسال درخواست خرید"}</button>
+              {isPricedOrder && <p className="inquiry-privacy">ثبت سفارش به معنی پرداخت نیست. قیمت حمل و امکان ارسال پس از بررسی فروشنده نهایی می‌شود.</p>}
               <p className="inquiry-privacy">شماره و ایمیل شما در ویترین عمومی نمایش داده نمی‌شود.</p>
             </form>
           </>
@@ -138,7 +156,7 @@ function App() {
       const [productsResult, offersResult, categoriesResult] = await Promise.all([
         supabase
           .from("marketplace_products")
-          .select("id,name,description,market_section,price,currency,unit_label,minimum_order_qty,stock_qty,origin_country,origin_region,harvest_at,available_until,quality_grade,image_urls,category_id,created_at")
+          .select("id,seller_id,name,description,market_section,pricing_model,price,currency,unit_label,minimum_order_qty,stock_qty,origin_country,origin_region,harvest_at,available_until,quality_grade,image_urls,category_id,created_at")
           .eq("status", "published")
           .eq("market_section", "company_supplies")
           .order("published_at", { ascending: false, nullsFirst: false }),
@@ -155,15 +173,42 @@ function App() {
       if (!alive) return;
       if (productsResult.error || offersResult.error) setLoadError("دریافت محصولات با خطا روبه‌رو شد. لطفاً کمی بعد دوباره تلاش کنید.");
       else {
-        const farmerOffers = (offersResult.data || []).map(offer => ({
-          ...offer,
-          id: `offer-${offer.id}`,
-          market_section: "farmer_products",
-          price: null,
-          currency: "IRR",
-          isProduceOffer: true
+        const offerProductIds = [...new Set((offersResult.data || []).map(offer => offer.product_id).filter(Boolean))];
+        const offerMetaResult = offerProductIds.length
+          ? await supabase.from("marketplace_products").select("id,seller_id,pricing_model,price,currency,unit_label,minimum_order_qty,stock_qty").in("id", offerProductIds)
+          : { data: [], error: null };
+        if (offerMetaResult.error) setLoadError("دریافت قیمت و شرایط عرضه محصولات کامل نشد.");
+        const productMetaById = Object.fromEntries((offerMetaResult.data || []).map(item => [item.id, item]));
+        const sellerIds = [...new Set([
+          ...(productsResult.data || []).map(item => item.seller_id),
+          ...(offerMetaResult.data || []).map(item => item.seller_id)
+        ].filter(Boolean))];
+        const sellerResult = sellerIds.length
+          ? await supabase.from("marketplace_sellers").select("id,display_name,region,city").in("id", sellerIds)
+          : { data: [], error: null };
+        const sellerById = Object.fromEntries((sellerResult.data || []).map(item => [item.id, item]));
+        const companyProducts = (productsResult.data || []).map(product => ({
+          ...product,
+          seller_display_name: sellerById[product.seller_id]?.display_name || null,
+          seller_region: sellerById[product.seller_id]?.region || null
         }));
-        setProducts([...(productsResult.data || []), ...farmerOffers]);
+        const farmerOffers = (offersResult.data || []).map(offer => {
+          const meta = productMetaById[offer.product_id] || {};
+          return {
+            ...offer,
+            ...meta,
+            id: `offer-${offer.id}`,
+            product_id: offer.product_id,
+            market_section: "farmer_products",
+            price: meta.price ?? null,
+            currency: meta.currency || "IRR",
+            unit_label: offer.unit_label || meta.unit_label || "kg",
+            seller_display_name: offer.producer_label || "تولیدکننده تأییدشده",
+            seller_region: offer.origin_region || null,
+            isProduceOffer: true
+          };
+        });
+        setProducts([...companyProducts, ...farmerOffers]);
       }
       if (!categoriesResult.error) setCategories(categoriesResult.data || []);
       setLoading(false);
