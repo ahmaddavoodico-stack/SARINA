@@ -448,7 +448,7 @@ export default function SarinaCompanion({isAdmin=false,role="farmer",userId,unre
   const greetingId="sarina-return-greeting:"+lastInteractionAt;
   if(messagesRef.current.some(message=>String(message.id)===greetingId))return;
   returnPromptShownRef.current=true;
-  commitMessages([...messagesRef.current,{id:greetingId,role:"sarina",text:greeting,created_at:new Date().toISOString()}].slice(-12));
+  commitMessages([...messagesRef.current,{id:greetingId,role:"sarina" as const,text:greeting,created_at:new Date().toISOString()}].slice(-12));
  },[open,historyLoaded,role,conversationMode,conversationId,lastInteractionAt]);
 
  useEffect(()=>()=>{for(const message of messagesRef.current){if(message.audioUrl)URL.revokeObjectURL(message.audioUrl);if(message.imageUrl)URL.revokeObjectURL(message.imageUrl);}},[]);
