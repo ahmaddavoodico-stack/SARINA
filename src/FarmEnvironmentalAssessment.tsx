@@ -292,7 +292,7 @@ export default function FarmEnvironmentalAssessment({ farmId, farmName, autoRun 
         <div className="admin-table-wrap"><table className="admin-table"><thead><tr><th>عمق</th><th>pH</th><th>شن</th><th>سیلت</th><th>رس</th><th>بافت</th></tr></thead><tbody>
           {soilProfile.depths.map((depth) => <tr key={depth.depth}><td>{depth.depth}</td><td>{fa(depth.ph)}</td><td>{fa(depth.sand_pct)}٪</td><td>{fa(depth.silt_pct)}٪</td><td>{fa(depth.clay_pct)}٪</td><td>{depth.texture_class ?? "—"}</td></tr>)}
         </tbody></table></div>
-        <small className="muted">منبع: ISRIC SoilGrids 2.0 · {soilProfile.checked_at ? new Date(land.regional_context.soilgrids.profile.checked_at).toLocaleDateString("fa-IR") : "تاریخ دریافت ثبت نشده"} · منبع بازه عدم‌قطعیت ارائه نکرده؛ این مقادیر قطعی آزمایشگاهی نیستند.</small>
+        <small className="muted">منبع: ISRIC SoilGrids 2.0 · {soilProfile.checked_at ? new Date(soilProfile.checked_at).toLocaleDateString("fa-IR") : "تاریخ دریافت ثبت نشده"} · منبع بازه عدم‌قطعیت ارائه نکرده؛ این مقادیر قطعی آزمایشگاهی نیستند.</small>
       </div>}
       <div style={{ marginTop: 16 }}>
         <strong>پیش‌بینی هفت‌روزه</strong>
