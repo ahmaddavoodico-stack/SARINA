@@ -1,7 +1,7 @@
 import type { SupabaseClient, User } from "https://esm.sh/@supabase/supabase-js@2.57.4";
 import { buildSarinaLanguageGuide, detectSarinaMessageLanguage, type SarinaDictionaryLanguage } from "../../_shared/sarina-dictionary.ts";
 import { buildSarinaConversationPhraseGuide } from "../../_shared/sarina-conversation-phrases.ts";
-import { buildSarinaConversationBehaviorGuide, buildSarinaSessionExperienceGuide, getSarinaLocalHour } from "../../_shared/sarina-conversation-behavior.ts";
+import { buildSarinaConversationBehaviorGuide, buildSarinaReturnPrompt, buildSarinaSessionExperienceGuide, getSarinaLocalHour } from "../../_shared/sarina-conversation-behavior.ts";
 import { confirmFarmRegistration, extractAndSaveFarmRegistration } from "./farm-registration.ts";
 import { dispatchSarinaMarketResearch } from "./manus-market-research.ts";
 import { retrieveFaqCandidates, buildFaqPromptContext } from "./faq-retrieval.ts";
@@ -601,6 +601,7 @@ export async function handlePublicConversation(input: {
   deviceGps?: unknown;
   deviceGpsStatus?: "idle" | "pending" | "available" | "unavailable";
   clientTimeZone?: string;
+  returnPromptShown?: boolean;
 }) {
   const { client, serviceClient, authUser, messages, imageDataUrl, agriKnowledgeContext, workflowContext, workflowFarmId, deviceGps, deviceGpsStatus } = input;
   const { data: profile, error: profileError } = await client
@@ -783,7 +784,14 @@ export async function handlePublicConversation(input: {
     .select("id").single();
   if (saveUserError || !savedUserMessage) return json(503, { ok: false, code: "CHAT_MESSAGE_SAVE_FAILED" });
   await serviceClient.from("ai_conversations").update({ updated_at: new Date().toISOString() }).eq("id", conversationId);
-  const modelMessages = [...history, latestUserMessage].slice(-8);
+  const returnPromptMessage = input.returnPromptShown
+    ? buildSarinaReturnPrompt(idleMs, localHour, language)
+    : null;
+  const modelMessages = [
+    ...history,
+    ...(returnPromptMessage ? [{ role: "assistant" as const, content: returnPromptMessage }] : []),
+    latestUserMessage,
+  ].slice(-8);
   // A positive answer to an either/or market question confirms intent to plan sales,
   // but does not choose the market. Clarify the missing choice once instead of
   // sending the same compound question back to the model for repetition.
@@ -1383,7 +1391,7 @@ Use knowledge_gap only when you cannot give a reliable answer and the question r
     buildSarinaLanguageGuide(latestUserMessage.content, language),
     buildSarinaConversationPhraseGuide(language),
     buildSarinaConversationBehaviorGuide(modelMessages, language),
-    buildSarinaSessionExperienceGuide({ isFarmer: roleCodes.includes("farmer"), conversationAgeMs, idleMs, localHour, language }),
+    buildSarinaSessionExperienceGuide({ isFarmer: roleCodes.includes("farmer"), conversationAgeMs, idleMs, localHour, language, returnPromptShown: input.returnPromptShown === true }),
     roleCodes.includes("farmer") && !workflowContext ? "FINAL RESPONSE FORMAT OVERRIDE: output valid JSON only with exactly the top-level keys answer, farm_registration, speech_messages, and knowledge_gap. knowledge_gap is null when no gap exists; otherwise it is an object with category, reason, and optional research_brief. answer is the full farmer-facing reply in natural Persian; farm_registration is a compact patch of only explicitly reported facts; speech_messages is an array of 1–3 concise spoken Persian summaries, each no longer than 180 characters, with the most important result and next action. Never put the full answer into speech_messages. Do not output markdown fences or any text outside JSON." : "",
   ].join(" ");
 
