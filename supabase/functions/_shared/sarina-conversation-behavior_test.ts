@@ -1,4 +1,4 @@
-import { buildSarinaConversationBehaviorGuide } from "./sarina-conversation-behavior.ts";
+import { buildSarinaConversationBehaviorGuide, buildSarinaSessionExperienceGuide, classifySarinaReturnWindow, getSarinaLocalHour } from "./sarina-conversation-behavior.ts";
 
 Deno.test("conversation behavior preserves topic and prevents repeated questions", () => {
   const guide = buildSarinaConversationBehaviorGuide([
@@ -235,11 +235,7 @@ Deno.test("SARINA leads asset creation and leaves only placement and visual resi
 
 
 Deno.test("farmer return windows use the requested inclusive 4-hour and 8-hour boundaries", () => {
-  const { classifySarinaReturnWindow } = {
-    classifySarinaReturnWindow: (idleMs: number) =>
-      idleMs <= 4 * 60 * 60 * 1000 ? "recent" :
-      idleMs <= 8 * 60 * 60 * 1000 ? "after_four_hours" : "after_eight_hours",
-  };
+
   if (classifySarinaReturnWindow(4 * 60 * 60 * 1000) !== "recent" ||
       classifySarinaReturnWindow(4 * 60 * 60 * 1000 + 1) !== "after_four_hours" ||
       classifySarinaReturnWindow(8 * 60 * 60 * 1000) !== "after_four_hours" ||
@@ -249,7 +245,6 @@ Deno.test("farmer return windows use the requested inclusive 4-hour and 8-hour b
 });
 
 Deno.test("farmer session guidance protects the first ten minutes and requires a useful result", async () => {
-  const { buildSarinaSessionExperienceGuide } = await import("./sarina-conversation-behavior.ts");
   const guide = buildSarinaSessionExperienceGuide({
     isFarmer: true, conversationAgeMs: 9 * 60 * 1000, idleMs: 0, localHour: 9, language: "fa",
   });
