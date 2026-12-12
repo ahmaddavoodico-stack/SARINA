@@ -1,7 +1,7 @@
 import type { SupabaseClient, User } from "https://esm.sh/@supabase/supabase-js@2.57.4";
 import { buildSarinaLanguageGuide, detectSarinaMessageLanguage, type SarinaDictionaryLanguage } from "../../_shared/sarina-dictionary.ts";
 import { buildSarinaConversationPhraseGuide } from "../../_shared/sarina-conversation-phrases.ts";
-import { buildSarinaConversationBehaviorGuide } from "../../_shared/sarina-conversation-behavior.ts";
+import { buildSarinaConversationBehaviorGuide, buildSarinaSessionExperienceGuide, getSarinaLocalHour } from "../../_shared/sarina-conversation-behavior.ts";
 import { confirmFarmRegistration, extractAndSaveFarmRegistration } from "./farm-registration.ts";
 import { dispatchSarinaMarketResearch } from "./manus-market-research.ts";
 import { retrieveFaqCandidates, buildFaqPromptContext } from "./faq-retrieval.ts";
@@ -81,8 +81,6 @@ export function formatMarketResearchReport(draft: Record<string, any>, productNa
   // The full research draft remains stored internally; only this short farmer-facing summary is returned and sent to TTS.
   return lines.join("\n").slice(0, 1050);
 }
-
-const HISTORY_WINDOW_MS = 24 * 60 * 60 * 1000;
 
 function normalizeConversationSignal(value: string): string {
   return value.normalize("NFKC").toLocaleLowerCase()
@@ -602,6 +600,7 @@ export async function handlePublicConversation(input: {
   workflowFarmId?: string;
   deviceGps?: unknown;
   deviceGpsStatus?: "idle" | "pending" | "available" | "unavailable";
+  clientTimeZone?: string;
 }) {
   const { client, serviceClient, authUser, messages, imageDataUrl, agriKnowledgeContext, workflowContext, workflowFarmId, deviceGps, deviceGpsStatus } = input;
   const { data: profile, error: profileError } = await client
@@ -719,19 +718,18 @@ export async function handlePublicConversation(input: {
   }
 
 
-  const cutoff = new Date(Date.now() - HISTORY_WINDOW_MS).toISOString();
   let conversationId = input.conversationId;
-  let conversation: { id: string } | null = null;
+  let conversation: { id: string; created_at: string; updated_at: string } | null = null;
   if (conversationId) {
-    const { data } = await serviceClient.from("ai_conversations").select("id")
+    const { data } = await serviceClient.from("ai_conversations").select("id,created_at,updated_at")
       .eq("id", conversationId).eq("user_id", profile.id).eq("conversation_type", "general")
-      .eq("status", "active").gte("updated_at", cutoff).maybeSingle();
+      .eq("status", "active").maybeSingle();
     conversation = data;
   }
   if (!conversation) {
-    const { data } = await serviceClient.from("ai_conversations").select("id")
+    const { data } = await serviceClient.from("ai_conversations").select("id,created_at,updated_at")
       .eq("user_id", profile.id).eq("conversation_type", "general").eq("status", "active")
-      .gte("updated_at", cutoff).order("updated_at", { ascending: false }).limit(1).maybeSingle();
+      .order("updated_at", { ascending: false }).limit(1).maybeSingle();
     conversation = data;
   }
   if (!conversation) {
@@ -739,18 +737,24 @@ export async function handlePublicConversation(input: {
       user_id: profile.id, conversation_type: "general",
       language_code: preferredLanguage,
       status: "active", title: "گفت‌وگو با سارینا",
-    }).select("id").single();
+    }).select("id,created_at,updated_at").single();
     if (error || !data) return json(503, { ok: false, code: "CHAT_PERSISTENCE_UNAVAILABLE" });
     conversation = data;
   }
   conversationId = conversation.id;
+  const sessionNow = new Date();
+  const lastInteractionMs = Date.parse(conversation.updated_at);
+  const conversationCreatedMs = Date.parse(conversation.created_at);
+  const idleMs = Number.isFinite(lastInteractionMs) ? Math.max(0, sessionNow.getTime() - lastInteractionMs) : 0;
+  const conversationAgeMs = Number.isFinite(conversationCreatedMs) ? Math.max(0, sessionNow.getTime() - conversationCreatedMs) : 0;
+  const localHour = getSarinaLocalHour(sessionNow, input.clientTimeZone);
   const latestUserMessage = messages[messages.length - 1];
   if (!latestUserMessage || latestUserMessage.role !== "user") return json(422, { ok: false, code: "INVALID_CONVERSATION_MESSAGES" });
   if (imageDataUrl && !roleCodes.includes("farmer")) {
     return json(403, { ok: false, code: "FARMER_IMAGE_UPLOAD_ONLY" });
   }
   const { data: previousMessages, error: historyError } = await serviceClient.from("ai_messages")
-    .select("sender_type,message_text").eq("conversation_id", conversationId).gte("created_at", cutoff)
+    .select("sender_type,message_text").eq("conversation_id", conversationId)
     .in("sender_type", ["user", "assistant"]).not("message_text", "is", null)
     .order("created_at", { ascending: false }).limit(7);
   if (historyError) return json(503, { ok: false, code: "CHAT_HISTORY_UNAVAILABLE" });
@@ -1379,6 +1383,7 @@ Use knowledge_gap only when you cannot give a reliable answer and the question r
     buildSarinaLanguageGuide(latestUserMessage.content, language),
     buildSarinaConversationPhraseGuide(language),
     buildSarinaConversationBehaviorGuide(modelMessages, language),
+    buildSarinaSessionExperienceGuide({ isFarmer: roleCodes.includes("farmer"), conversationAgeMs, idleMs, localHour, language }),
     roleCodes.includes("farmer") && !workflowContext ? "FINAL RESPONSE FORMAT OVERRIDE: output valid JSON only with exactly the top-level keys answer, farm_registration, speech_messages, and knowledge_gap. knowledge_gap is null when no gap exists; otherwise it is an object with category, reason, and optional research_brief. answer is the full farmer-facing reply in natural Persian; farm_registration is a compact patch of only explicitly reported facts; speech_messages is an array of 1–3 concise spoken Persian summaries, each no longer than 180 characters, with the most important result and next action. Never put the full answer into speech_messages. Do not output markdown fences or any text outside JSON." : "",
   ].join(" ");
 
@@ -1784,10 +1789,9 @@ export async function handlePublicConversationHistory(input: {
   const { data: verifiedAdmin, error: adminCheckError } = await client.rpc("is_sarina_admin");
   if (adminCheckError) return json(503, { ok: false, code: "ROLE_LOOKUP_FAILED" });
   if (verifiedAdmin !== true && roleCodes.length === 0) return json(403, { ok: false, code: "SARINA_ROLE_REQUIRED" });
-  const cutoff = new Date(Date.now() - HISTORY_WINDOW_MS).toISOString();
   const { data: conversation, error: conversationError } = await serviceClient.from("ai_conversations")
-    .select("id").eq("user_id", profile.id).eq("conversation_type", "general").eq("status", "active")
-    .gte("updated_at", cutoff).order("updated_at", { ascending: false }).limit(1).maybeSingle();
+    .select("id,created_at,updated_at").eq("user_id", profile.id).eq("conversation_type", "general").eq("status", "active")
+    .order("updated_at", { ascending: false }).limit(1).maybeSingle();
   if (conversationError) return json(503, { ok: false, code: "CHAT_HISTORY_UNAVAILABLE" });
   if (!conversation) {
     const { data: registrationDraft } = await serviceClient.from("sarina_farm_registration_drafts")
@@ -1798,7 +1802,7 @@ export async function handlePublicConversationHistory(input: {
   }
   const { data: rows, error: messagesError } = await serviceClient.from("ai_messages")
     .select("id,sender_type,message_text,created_at").eq("conversation_id", conversation.id)
-    .gte("created_at", cutoff).in("sender_type", ["user", "assistant"])
+    .in("sender_type", ["user", "assistant"])
     .not("message_text", "is", null).order("created_at", { ascending: false }).limit(12);
   if (messagesError) return json(503, { ok: false, code: "CHAT_HISTORY_UNAVAILABLE" });
   const messages = (rows ?? []).reverse().map((row: StoredMessage) => ({
@@ -1812,7 +1816,7 @@ export async function handlePublicConversationHistory(input: {
   if (includeFarmerAssetTranscript) {
     const { data: farmerRows, error: farmerRowsError } = await serviceClient.from("ai_messages")
       .select("message_text").eq("conversation_id", conversation.id).eq("sender_type", "user")
-      .gte("created_at", cutoff).not("message_text", "is", null)
+      .not("message_text", "is", null)
       .order("created_at", { ascending: true }).limit(200);
     if (farmerRowsError) {
       console.error("SARINA farmer asset transcript lookup failed", farmerRowsError.code ?? "UNKNOWN");
@@ -1822,6 +1826,6 @@ export async function handlePublicConversationHistory(input: {
         .filter(Boolean).join("\n").slice(-24000);
     }
   }
-  return json(200, { ok: true, conversation_id: conversation.id, messages, farm_registration: registrationDraft ?? null,
+  return json(200, { ok: true, conversation_id: conversation.id, last_interaction_at: conversation.updated_at, conversation_created_at: conversation.created_at, messages, farm_registration: registrationDraft ?? null,
     ...(typeof farmerAssetTranscript === "string" ? { farmer_asset_transcript: farmerAssetTranscript } : {}) });
 }
