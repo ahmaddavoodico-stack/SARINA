@@ -20,7 +20,7 @@ Mission states: active, waiting_for_farmer, waiting_for_specialist, waiting_for_
 
 Step states: blocked, ready, in_progress, waiting_for_farmer, waiting_for_specialist, waiting_for_external, completed, skipped, failed, cancelled.
 
-Transitions are validated in PostgreSQL. Dependencies must point to earlier stages; a step is released only after all dependencies are completed or skipped. The event table is append-only from the application privilege boundary.
+Transitions are validated in PostgreSQL. Dependencies must point to earlier stages; a step is released only after all dependencies are completed or skipped. Farmer-facing API transitions are limited to starting a ready stage, responding to a farmer-wait stage, approving an approval stage, or reporting completion of an execution stage as a farmer report. SCI/worker-only transitions control specialist/external waits and verified outcomes. Required farmer approval is recorded before a gated step can start. The event table is append-only from the application privilege boundary.
 
 ## Initial templates
 
