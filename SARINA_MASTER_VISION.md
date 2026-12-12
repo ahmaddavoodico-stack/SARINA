@@ -53,6 +53,7 @@ Its connected capabilities include:
 The network must not become an engagement-driven copy of a general social network. Prioritize useful knowledge, credible activity, professional identity, and real agricultural relationships over vanity metrics and endless scrolling.
 
 ## 5. Farmer experience
+- **Value before data collection and trust through familiar evidence:** after the farmer consents to register a farm and its boundary is saved, SARINA should immediately return a useful, evidence-grounded first insight about the land (soil, terrain, water or climate), invite one simple farmer-observation check, and explain what the answer changes. Only then should it naturally bridge to less familiar market and commercial opportunities. Never create unnecessary forms, repeated questions, or daily reporting burdens. Clearly distinguish measured facts, sourced estimates, farmer observations and unknowns; never infer exact soil measurements from coordinates alone.
 
 - Keep onboarding conversational and low-friction; ask only for missing or materially uncertain information.
 - Apply the principle **one answer, multiple useful data points**: extract all relevant facts from a farmer's answer, confirm what was saved, and ask only the most important remaining question.
