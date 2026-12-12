@@ -123,7 +123,8 @@ function App() {
   const [activeCategory, setActiveCategory] = useState("all");
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState("");\n  const [selectedProduct, setSelectedProduct] = useState(null);
+  const [loadError, setLoadError] = useState("");
+  const [selectedProduct, setSelectedProduct] = useState(null);
 
   useEffect(() => {
     let alive = true;
