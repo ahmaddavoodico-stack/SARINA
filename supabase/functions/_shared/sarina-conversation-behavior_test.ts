@@ -1,4 +1,4 @@
-import { buildSarinaConversationBehaviorGuide, buildSarinaSessionExperienceGuide, classifySarinaReturnWindow, getSarinaLocalHour } from "./sarina-conversation-behavior.ts";
+import { buildSarinaConversationBehaviorGuide, buildSarinaReturnPrompt, buildSarinaSessionExperienceGuide, classifySarinaReturnWindow, getSarinaLocalHour } from "./sarina-conversation-behavior.ts";
 
 Deno.test("conversation behavior preserves topic and prevents repeated questions", () => {
   const guide = buildSarinaConversationBehaviorGuide([
@@ -288,5 +288,32 @@ Deno.test("local greeting hour follows the farmer's timezone and rejects invalid
   const invalidZone = getSarinaLocalHour(new Date("2026-12-13T12:00:00.000Z"), "Not/A_Real_Zone");
   if (winterTehran !== 15 || summerBerlin !== 14 || invalidZone !== null) {
     throw new Error("Local greeting hour must honor IANA timezone and fail safely");
+  }
+});
+
+
+Deno.test("return prompts are localized and reflect the correct elapsed-time window", () => {
+  const recent = buildSarinaReturnPrompt(30 * 60 * 1000, 9, "fa");
+  const afterWork = buildSarinaReturnPrompt(6 * 60 * 60 * 1000, 15, "fa");
+  const nextDay = buildSarinaReturnPrompt(10 * 60 * 60 * 1000, 8, "fa");
+  const arabic = buildSarinaReturnPrompt(10 * 60 * 60 * 1000, 8, "ar");
+  if (!recent.includes("خوش برگشتی") ||
+      !afterWork.includes("خسته نباشی") ||
+      !nextDay.includes("صبح بخیر") ||
+      !nextDay.includes("هر وقت آماده بودی") ||
+      !arabic.includes("صباح الخير")) {
+    throw new Error("Return greeting text does not match the farmer's time away or language");
+  }
+});
+
+Deno.test("session guide does not repeat a return greeting already displayed by the chat UI", () => {
+  const guide = buildSarinaSessionExperienceGuide({
+    isFarmer: true, conversationAgeMs: 12 * 60 * 60 * 1000, idleMs: 6 * 60 * 60 * 1000,
+    localHour: 18, language: "fa", returnPromptShown: true,
+  });
+  if (!guide.includes("RETURN PROMPT ALREADY DISPLAYED") ||
+      !guide.includes("Do not greet again") ||
+      !guide.includes("interpret a brief reply")) {
+    throw new Error("Expected the assistant to interpret the farmer's answer to the visible return prompt");
   }
 });
