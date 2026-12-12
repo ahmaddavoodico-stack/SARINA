@@ -44,7 +44,7 @@ Deno.serve(async(req:Request)=>{
    status:"cancelled",fulfillment_status:"not_arranged",
    seller_note:"فروشنده امکان پذیرش این سفارش را تأیید نکرد."
   }).eq("id",order.id).eq("status","pending_seller_confirmation");
-  if(updateError)return reply(503,{ok:false,code:"ORDER_UPDATE_FAILED"},origin);
+  if(updateError){if(taskCreated)await admin.from("marketplace_sales_tasks").delete().eq("order_id",order.id).eq("task_type","delivery");return reply(503,{ok:false,code:"ORDER_UPDATE_FAILED"},origin);}
   await admin.from("sarina_companion_notifications").update({
    title:"وضعیت سفارش به‌روزرسانی شد",
    message_text:"سفارش "+order.order_number+" پذیرفته نشد. اگر امکان تأمین یا ارسال فراهم شد، می‌توانید با خریدار دوباره هماهنگ کنید.",
@@ -65,6 +65,7 @@ Deno.serve(async(req:Request)=>{
    .eq("offer_status","published").not("farmer_approved_at","is",null)
    .order("updated_at",{ascending:false}).limit(1).maybeSingle();
   farmId=offer?.farm_id||null;
+  if(!farmId)return reply(409,{ok:false,code:"FARM_LINK_REQUIRED"},origin);
  }
  const taskTitle="آماده‌سازی و ارسال سفارش "+order.order_number;
  let taskCreated=false;
@@ -75,7 +76,7 @@ Deno.serve(async(req:Request)=>{
   if(!existingTask){
    const {error:taskError}=await admin.from("marketplace_sales_tasks").insert({
     seller_id:seller.id,product_id:first.product_id,order_id:order.id,farm_id:farmId,
-    title:taskTitle,task_type:"delivery",priority:"high",status:"planned",
+    title:taskTitle,task_type:"delivery",due_at:new Date().toISOString(),priority:"high",status:"planned",
     notes:"محصول: "+first.product_name_snapshot+"؛ مقدار: "+first.quantity+" "+first.unit_label+
       "؛ مقصد: "+[order.shipping_address?.country,order.shipping_address?.region,order.shipping_address?.city].filter(Boolean).join("، ")+
       ". پیش از ارسال، بسته‌بندی، هزینه و روش حمل را با خریدار هماهنگ کنید."
