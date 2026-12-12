@@ -76,13 +76,14 @@ Deno.serve(async(req:Request)=>{
  const{data:profile,error:profileError}=await admin.from("users").select("id").eq("auth_user_id",auth.user.id).maybeSingle();
  if(profileError||!profile)return reply(403,{ok:false,code:"SARINA_PROFILE_NOT_FOUND"},origin);
  const{data:order,error:orderError}=await admin.from("marketplace_orders")
-  .select("id,order_number,seller_id,status,fulfillment_status,stock_reserved_at,buyer_contact_name,buyer_type,shipping_address,buyer_note")
+  .select("id,order_number,seller_id,status,fulfillment_status,stock_reserved_at,reservation_expires_at,buyer_contact_name,buyer_type,shipping_address,buyer_note")
   .eq("id",body.order_id).maybeSingle();
  if(orderError||!order)return reply(404,{ok:false,code:"ORDER_NOT_FOUND"},origin);
  const{data:seller,error:sellerError}=await admin.from("marketplace_sellers")
   .select("id,owner_user_id,seller_type").eq("id",order.seller_id).maybeSingle();
  if(sellerError||!seller||seller.owner_user_id!==profile.id)return reply(403,{ok:false,code:"ORDER_ACCESS_DENIED"},origin);
  if(order.status!=="pending_seller_confirmation")return reply(409,{ok:false,code:"ORDER_ALREADY_PROCESSED",status:order.status},origin);
+ if(order.reservation_expires_at&&new Date(order.reservation_expires_at).getTime()<Date.now())return reply(409,{ok:false,code:"ORDER_EXPIRED"},origin);
 
  if(body.action==="decline"){
   const released=await releaseOrderStock(admin,order.id,seller.id);
