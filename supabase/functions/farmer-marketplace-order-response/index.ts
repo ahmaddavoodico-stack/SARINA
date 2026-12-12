@@ -7,7 +7,7 @@ const reply=(status:number,body:Record<string,unknown>,origin="")=>new Response(
  "Access-Control-Allow-Methods":"POST, OPTIONS","Vary":"Origin"
 }});
 const isUuid=(v:unknown):v is string=>typeof v==="string"&&/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(v);
-function allowedOrigin(value:string|null){if(!value)return "";try{const u=new URL(value),h=u.hostname.toLowerCase();if(u.protocol!=="https:")return "";if(h==="sarina-two.vercel.app"||h==="sarina-two-sarina6.vercel.app"||(h.startsWith("sarina-two-")&&h.endsWith("-sarina6.vercel.app")))return value;}catch{}return "";}
+function allowedOrigin(value:string|null){if(!value)return "";try{const u=new URL(value),h=u.hostname.toLowerCase();if(u.protocol!=="https:")return "";if(h==="sarina-two.vercel.app"||h==="sarina-two-sarina6.vercel.app"||(h.startsWith("sarina-")&&!h.startsWith("sarina-public-site-")&&h.endsWith("-sarina6.vercel.app")))return value;}catch{}return "";}
 
 async function adjustReservedQty(admin:any,productId:string,sellerId:string,quantity:number,delta:1|-1){
  for(let attempt=0;attempt<5;attempt++){
