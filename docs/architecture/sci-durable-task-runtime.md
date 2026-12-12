@@ -75,7 +75,11 @@ The service-role key is never returned to the client. When durable mode is activ
 
 Provides owner-scoped `get_tree` and `cancel` operations. The caller is authenticated first; the database RPC additionally checks the task owner.
 
-## 7. Mission-level orchestration layer\n\nThe SCI Mission Cycle Manager v1 now sits above this durable task runtime. It records mission identity, ordered/dependency-aware stages, pause/resume/cancel, farmer approval evidence, and append-only mission events. It reuses the existing root SCI task and PGMQ runtime; it does not create another queue. No worker consumer is deployed and mission stages are not yet connected to domain adapters or the farmer UI. See [SCI Mission Cycle Manager](sci-mission-cycle-manager.md).\n\n## 8. Current limitations and rollout gates
+## 7. Mission-level orchestration layer
+
+The SCI Mission Cycle Manager v1 now sits above this durable task runtime. It records mission identity, ordered/dependency-aware stages, pause/resume/cancel, farmer approval evidence, and append-only mission events. It reuses the existing root SCI task and PGMQ runtime; it does not create another queue. No worker consumer is deployed and mission stages are not yet connected to domain adapters or the farmer UI. See [SCI Mission Cycle Manager](sci-mission-cycle-manager.md).
+
+## 8. Current limitations and rollout gates
 
 - No specialist or model/provider is invoked by this runtime.
 - The queue worker consumer is not deployed.
@@ -85,7 +89,7 @@ Provides owner-scoped `get_tree` and `cancel` operations. The caller is authenti
 - The ten new specialist roles remain registered-only and disabled.
 - The collaboration planner and aggregator still require human review; exception-based automatic quality review is a target policy, not active runtime behavior.
 
-## 8. Activation, privacy, and release gates
+## 9. Activation, privacy, and release gates
 
 - Durable task intake and task-control endpoints remain guarded by the trusted Edge Function environment flag; do not assume or disclose its current value.
 - If the flag is unset or not exactly enabled, SCI remains in simulation-only mode and does not persist tasks or invoke providers.
