@@ -1,0 +1,187 @@
+import "jsr:@supabase/functions-js/edge-runtime.d.ts";
+import { createClient } from "npm:@supabase/supabase-js@2.119.2";
+
+const json = (body: Record<string, unknown>, status = 200, origin = "") =>
+  new Response(JSON.stringify(body), {
+    status,
+    headers: {
+      "Content-Type": "application/json",
+      "Access-Control-Allow-Origin": origin,
+      "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, idempotency-key",
+      "Access-Control-Allow-Methods": "POST, OPTIONS",
+      "Vary": "Origin",
+    },
+  });
+
+function allowedOrigin(value: string | null): string {
+  if (!value) return "";
+  try {
+    const url = new URL(value);
+    const host = url.hostname.toLowerCase();
+    if (url.protocol !== "https:") return "";
+    if (host === "sarina-public-site.vercel.app" || host === "sarina-public-site-sarina6.vercel.app") return value;
+    if (host.startsWith("sarina-public-site-") && host.endsWith("-sarina6.vercel.app")) return value;
+  } catch { /* Invalid origin. */ }
+  return "";
+}
+
+const clean = (value: unknown, max = 500) =>
+  typeof value === "string" ? value.trim().slice(0, max) : "";
+const isUuid = (value: string) =>
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
+const sha256 = async (value: string) => {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
+  return Array.from(new Uint8Array(digest)).map(x => x.toString(16).padStart(2, "0")).join("");
+};
+
+Deno.serve(async (req: Request) => {
+  const origin = allowedOrigin(req.headers.get("origin"));
+  if (req.method === "OPTIONS") return new Response("ok", { headers: {
+    "Access-Control-Allow-Origin": origin,
+    "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, idempotency-key",
+    "Access-Control-Allow-Methods": "POST, OPTIONS", "Vary": "Origin",
+  }});
+  if (req.method !== "POST") return json({ error: "Method not allowed" }, 405, origin);
+  if (!origin) return json({ error: "Origin not allowed" }, 403, "");
+
+  let body: Record<string, unknown>;
+  try { body = await req.json(); } catch { return json({ error: "Invalid JSON" }, 400, origin); }
+  if (clean(body.company_website, 200)) return json({ ok: true }, 200, origin);
+
+  const productId = clean(body.product_id, 80);
+  const buyerName = clean(body.buyer_name, 120);
+  const buyerType = clean(body.buyer_type, 40);
+  const contactMethod = clean(body.contact_method, 20);
+  const phone = clean(body.contact_phone, 40);
+  const email = clean(body.contact_email, 180).toLowerCase();
+  const country = clean(body.country, 80);
+  const region = clean(body.region, 100);
+  const city = clean(body.city, 100);
+  const addressLine = clean(body.address_line, 300);
+  const postalCode = clean(body.postal_code, 32);
+  const deliveryPreference = clean(body.delivery_preference, 40) || "coordinate_after_confirmation";
+  const note = clean(body.message, 2000);
+  const quantity = Number(body.target_quantity);
+  const requestKey = clean(body.request_key, 80);
+
+  if (!isUuid(productId)) return json({ error: "شناسه محصول معتبر نیست." }, 400, origin);
+  if (buyerName.length < 2) return json({ error: "نام خریدار را وارد کنید." }, 400, origin);
+  if (!["retailer", "wholesaler", "processor", "exporter", "importer", "other"].includes(buyerType)) return json({ error: "نوع خریدار معتبر نیست." }, 400, origin);
+  if (!["whatsapp", "phone", "email"].includes(contactMethod)) return json({ error: "روش تماس معتبر نیست." }, 400, origin);
+  if ((contactMethod === "whatsapp" || contactMethod === "phone") && phone.length < 7) return json({ error: "شماره تماس معتبر وارد کنید." }, 400, origin);
+  if (contactMethod === "email" && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return json({ error: "ایمیل معتبر وارد کنید." }, 400, origin);
+  if (!Number.isFinite(quantity) || quantity <= 0 || quantity > 1000000000) return json({ error: "مقدار سفارش معتبر نیست." }, 400, origin);
+  if (!country || !city || !addressLine) return json({ error: "کشور، شهر و نشانی تحویل را کامل کنید." }, 400, origin);
+  if (body.consent !== true) return json({ error: "برای ثبت سفارش، موافقت با پردازش اطلاعات لازم است." }, 400, origin);
+  if (!isUuid(requestKey)) return json({ error: "شناسه یکتای درخواست معتبر نیست." }, 400, origin);
+
+  const supabaseUrl = Deno.env.get("SUPABASE_URL");
+  const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  if (!supabaseUrl || !serviceRoleKey) return json({ error: "سرویس سفارش موقتاً در دسترس نیست." }, 503, origin);
+  const admin = createClient(supabaseUrl, serviceRoleKey, { auth: { persistSession: false, autoRefreshToken: false } });
+
+  const { data: duplicate } = await admin.from("marketplace_orders")
+    .select("id,order_number,status").eq("public_request_key", requestKey).maybeSingle();
+  if (duplicate) return json({ ok: true, order_id: duplicate.id, order_number: duplicate.order_number, status: duplicate.status, duplicate: true }, 200, origin);
+
+  const { data: product, error: productError } = await admin.from("marketplace_products")
+    .select("id,seller_id,name,description,status,market_section,pricing_model,price,currency,unit_label,minimum_order_qty,stock_qty,image_urls,origin_country,origin_region,quality_grade")
+    .eq("id", productId).eq("status", "published").maybeSingle();
+  if (productError || !product) return json({ error: "این محصول دیگر برای سفارش فعال نیست." }, 404, origin);
+
+  const { data: seller, error: sellerError } = await admin.from("marketplace_sellers")
+    .select("id,owner_user_id,display_name,seller_type,verification_status")
+    .eq("id", product.seller_id).eq("verification_status", "verified").maybeSingle();
+  if (sellerError || !seller) return json({ error: "فروشنده این محصول هنوز تأیید نشده است." }, 404, origin);
+
+  let offer: Record<string, unknown> | null = null;
+  if (product.market_section === "farmer_products") {
+    const { data, error } = await admin.from("marketplace_produce_offers")
+      .select("id,farm_id,expected_quantity,unit_label,availability_state")
+      .eq("product_id", product.id).eq("seller_id", seller.id)
+      .eq("offer_status", "published").not("farmer_approved_at", "is", null)
+      .order("updated_at", { ascending: false }).limit(1).maybeSingle();
+    if (error || !data) return json({ error: "عرضه این محصول دیگر فعال نیست." }, 404, origin);
+    offer = data as Record<string, unknown>;
+  } else if (product.market_section !== "company_supplies" || !["company", "specialist"].includes(seller.seller_type)) {
+    return json({ error: "این محصول در فروشگاه عمومی قابل سفارش نیست." }, 400, origin);
+  }
+
+  if (product.pricing_model !== "fixed" || product.price === null || product.price === undefined) {
+    return json({ error: "برای این محصول ابتدا باید پیش‌فاکتور و قیمت نهایی از فروشنده دریافت شود.", code: "QUOTE_REQUIRED" }, 409, origin);
+  }
+  const unitPrice = Number(product.price);
+  const minimum = Number(product.minimum_order_qty || 1);
+  const stock = product.stock_qty === null ? null : Number(product.stock_qty);
+  const offerQuantity = offer?.expected_quantity === null || offer?.expected_quantity === undefined ? null : Number(offer.expected_quantity);
+  if (!Number.isFinite(unitPrice) || unitPrice < 0 || quantity < minimum) return json({ error: "مقدار سفارش کمتر از حداقل سفارش یا قیمت نامعتبر است." }, 400, origin);
+  if (stock !== null && quantity > stock) return json({ error: "موجودی ثبت‌شده برای این مقدار کافی نیست." }, 409, origin);
+  if (offerQuantity !== null && quantity > offerQuantity) return json({ error: "مقدار سفارش از برآورد عرضه ثبت‌شده بیشتر است." }, 409, origin);
+
+  const contactColumn = contactMethod === "email" ? "buyer_contact_email" : "buyer_contact_phone";
+  const contactValue = contactMethod === "email" ? email : phone;
+  const since = new Date(Date.now() - 30 * 60 * 1000).toISOString();
+  const { count, error: countError } = await admin.from("marketplace_orders")
+    .select("id", { count: "exact", head: true })
+    .eq("order_source", "public_site").eq(contactColumn, contactValue).gte("placed_at", since);
+  if (countError) return json({ error: "ثبت سفارش در حال حاضر ممکن نیست. کمی بعد تلاش کنید." }, 503, origin);
+  if ((count || 0) >= 3) return json({ error: "تعداد سفارش‌های ثبت‌شده زیاد است؛ لطفاً کمی بعد تلاش کنید." }, 429, origin);
+
+  const total = Number((quantity * unitPrice).toFixed(4));
+  const orderNumber = "SAR-" + Date.now().toString(36).toUpperCase() + "-" + crypto.randomUUID().slice(0, 6).toUpperCase();
+  const trackingToken = crypto.randomUUID() + crypto.randomUUID().replaceAll("-", "");
+  const trackingHash = await sha256(trackingToken);
+
+  const { data: order, error: orderError } = await admin.from("marketplace_orders").insert({
+    order_number: orderNumber, buyer_user_id: null, seller_id: seller.id,
+    status: "pending_seller_confirmation", payment_status: "unpaid", fulfillment_status: "not_arranged",
+    currency: String(product.currency || "USD").slice(0, 3), subtotal: total, shipping_amount: 0,
+    discount_amount: 0, total_amount: total,
+    shipping_address: { country, region, city, address_line: addressLine, postal_code: postalCode || null, delivery_preference: deliveryPreference },
+    buyer_note: note || null, buyer_contact_name: buyerName, buyer_contact_phone: phone || null,
+    buyer_contact_email: email || null, buyer_contact_method: contactMethod, buyer_type: buyerType,
+    public_request_key: requestKey, public_tracking_token_hash: trackingHash, order_source: "public_site",
+  }).select("id,order_number,status").single();
+  if (orderError || !order) return json({ error: "ثبت سفارش انجام نشد. لطفاً دوباره تلاش کنید." }, 500, origin);
+
+  const productSnapshot = {
+    name: product.name, description: product.description, image_urls: product.image_urls,
+    origin_country: product.origin_country, origin_region: product.origin_region,
+    quality_grade: product.quality_grade, seller_name: seller.display_name,
+    availability_state: offer?.availability_state || null,
+    expected_quantity: offer?.expected_quantity || null,
+  };
+  const { error: itemError } = await admin.from("marketplace_order_items").insert({
+    order_id: order.id, product_id: product.id, product_name_snapshot: product.name,
+    quantity, unit_label: String(offer?.unit_label || product.unit_label || "unit"),
+    unit_price: unitPrice, line_total: total, product_snapshot: productSnapshot,
+  });
+  if (itemError) {
+    await admin.from("marketplace_orders").delete().eq("id", order.id);
+    return json({ error: "ثبت اقلام سفارش انجام نشد؛ سفارش ذخیره نشد." }, 500, origin);
+  }
+
+  const qtyText = new Intl.NumberFormat("fa-IR", { maximumFractionDigits: 3 }).format(quantity);
+  const amountText = new Intl.NumberFormat("fa-IR", { maximumFractionDigits: 2 }).format(total);
+  const { error: notificationError } = await admin.from("sarina_companion_notifications").insert({
+    recipient_user_id: seller.owner_user_id,
+    notification_type: "order_received",
+    title: "سفارش جدید از فروشگاه عمومی SARINA",
+    message_text: "یک سفارش جدید برای " + product.name + " ثبت شده است. مقدار: " + qtyText + " " + String(offer?.unit_label || product.unit_label || "واحد") + "؛ مبلغ کالا: " + amountText + " " + String(product.currency || "USD") + ". برای بررسی و تأیید، همین پیام را در گفت‌وگوی SARINA باز کنید.",
+    payload: {
+      order_id: order.id, order_number: order.order_number, product_id: product.id,
+      product_name: product.name, quantity, unit_label: offer?.unit_label || product.unit_label || "unit",
+      unit_price: unitPrice, total_amount: total, currency: product.currency || "USD",
+      buyer_name: buyerName, buyer_type: buyerType, buyer_country: country, buyer_city: city,
+      status: order.status,
+    },
+    source_order_id: order.id,
+  });
+  if (notificationError) {
+    await admin.from("marketplace_order_items").delete().eq("order_id", order.id);
+    await admin.from("marketplace_orders").delete().eq("id", order.id);
+    return json({ error: "سفارش ثبت شد اما تحویل پیام به کشاورز ناموفق بود؛ لطفاً دوباره تلاش کنید." }, 503, origin);
+  }
+
+  return json({ ok: true, order_id: order.id, order_number: order.order_number, status: order.status, payment_status: "unpaid", tracking_token: trackingToken }, 200, origin);
+});
