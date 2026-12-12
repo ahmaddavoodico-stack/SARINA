@@ -1768,8 +1768,9 @@ export async function handlePublicConversationHistory(input: {
   client: SupabaseClient;
   serviceClient: SupabaseClient;
   authUser: User;
+  includeFarmerAssetTranscript?: boolean;
 }) {
-  const { client, serviceClient, authUser } = input;
+  const { client, serviceClient, authUser, includeFarmerAssetTranscript = false } = input;
   const { data: profile, error: profileError } = await client.from("users")
     .select("id,account_status").eq("auth_user_id", authUser.id).maybeSingle();
   if (profileError) return json(503, { ok: false, code: "PROFILE_LOOKUP_FAILED" });
@@ -1792,7 +1793,8 @@ export async function handlePublicConversationHistory(input: {
     const { data: registrationDraft } = await serviceClient.from("sarina_farm_registration_drafts")
       .select("status,farm_id,draft,extracted_fields,missing_fields,confidence,updated_at")
       .eq("owner_user_id", profile.id).order("updated_at", { ascending: false }).limit(1).maybeSingle();
-    return json(200, { ok: true, conversation_id: null, messages: [], farm_registration: registrationDraft ?? null });
+    return json(200, { ok: true, conversation_id: null, messages: [], farm_registration: registrationDraft ?? null,
+      ...(includeFarmerAssetTranscript ? { farmer_asset_transcript: "" } : {}) });
   }
   const { data: rows, error: messagesError } = await serviceClient.from("ai_messages")
     .select("id,sender_type,message_text,created_at").eq("conversation_id", conversation.id)
@@ -1806,5 +1808,20 @@ export async function handlePublicConversationHistory(input: {
   const { data: registrationDraft } = await serviceClient.from("sarina_farm_registration_drafts")
     .select("status,farm_id,draft,extracted_fields,missing_fields,confidence,updated_at")
     .eq("owner_user_id", profile.id).maybeSingle();
-  return json(200, { ok: true, conversation_id: conversation.id, messages, farm_registration: registrationDraft ?? null });
+  let farmerAssetTranscript: string | undefined;
+  if (includeFarmerAssetTranscript) {
+    const { data: farmerRows, error: farmerRowsError } = await serviceClient.from("ai_messages")
+      .select("message_text").eq("conversation_id", conversation.id).eq("sender_type", "user")
+      .gte("created_at", cutoff).not("message_text", "is", null)
+      .order("created_at", { ascending: true }).limit(200);
+    if (farmerRowsError) {
+      console.error("SARINA farmer asset transcript lookup failed", farmerRowsError.code ?? "UNKNOWN");
+      farmerAssetTranscript = "";
+    } else {
+      farmerAssetTranscript = (farmerRows ?? []).map((row: any) => typeof row.message_text === "string" ? row.message_text : "")
+        .filter(Boolean).join("\n").slice(-24000);
+    }
+  }
+  return json(200, { ok: true, conversation_id: conversation.id, messages, farm_registration: registrationDraft ?? null,
+    ...(typeof farmerAssetTranscript === "string" ? { farmer_asset_transcript: farmerAssetTranscript } : {}) });
 }
