@@ -142,7 +142,7 @@ Deno.serve(async(req:Request)=>{
     title:taskTitle,task_type:"delivery",due_at:new Date().toISOString(),priority:"high",status:"planned",
     notes:"محصول: "+first.product_name_snapshot+"؛ مقدار: "+first.quantity+" "+first.unit_label+
       "؛ مقصد: "+[order.shipping_address?.country,order.shipping_address?.region,order.shipping_address?.city].filter(Boolean).join("، ")+
-      ". پیش از ارسال، بسته‌بندی، هزینه و روش حمل را با خریدار هماهنگ کنید."
+      ". پس از پرداخت/تسویه، بسته‌بندی، هزینه و روش حمل را با خریدار هماهنگ و ارسال را انجام دهید."
    });
    if(taskError){
     await releaseOrderStock(admin,order.id,seller.id);
@@ -155,7 +155,7 @@ Deno.serve(async(req:Request)=>{
  const{error:updateError}=await admin.from("marketplace_orders").update({
   fulfillment_status:"preparing",
   seller_note:"فروشنده سفارش را پذیرفت؛ موجودی تا ۲۴ ساعت رزرو شد. پرداخت و هماهنگی نهایی ارسال هنوز انجام نشده است."
- }).eq("id",order.id).eq("status","confirmed");
+ }).eq("id",order.id).eq("status","awaiting_payment");
  if(updateError){
   if(taskCreated)await admin.from("marketplace_sales_tasks").delete().eq("order_id",order.id).eq("task_type","delivery");
   await releaseOrderStock(admin,order.id,seller.id);
