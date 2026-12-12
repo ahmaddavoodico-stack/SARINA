@@ -281,3 +281,13 @@ Deno.test("return guidance changes at four and eight hours and uses local greeti
     throw new Error("Expected return-sensitive farmer guidance");
   }
 });
+
+
+Deno.test("local greeting hour follows the farmer's timezone and rejects invalid zones", () => {
+  const winterTehran = getSarinaLocalHour(new Date("2026-12-13T12:00:00.000Z"), "Asia/Tehran");
+  const summerBerlin = getSarinaLocalHour(new Date("2026-07-01T12:00:00.000Z"), "Europe/Berlin");
+  const invalidZone = getSarinaLocalHour(new Date("2026-12-13T12:00:00.000Z"), "Not/A_Real_Zone");
+  if (winterTehran !== 15 || summerBerlin !== 14 || invalidZone !== null) {
+    throw new Error("Local greeting hour must honor IANA timezone and fail safely");
+  }
+});
