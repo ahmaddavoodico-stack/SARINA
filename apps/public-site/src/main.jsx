@@ -58,6 +58,9 @@ function InquiryModal({ product, onClose }) {
   const [error, setError] = useState("");
   const [requestId, setRequestId] = useState("");
   const [orderNumber, setOrderNumber] = useState("");
+  const [trackingToken, setTrackingToken] = useState("");
+  const [orderStatus, setOrderStatus] = useState(null);
+  const [statusLoading, setStatusLoading] = useState(false);
   const isPricedOrder = product.pricing_model === "fixed" && product.price !== null && product.price !== undefined;
 
   const update = (key, value) => setForm(current => ({ ...current, [key]: value }));
@@ -76,8 +79,32 @@ function InquiryModal({ product, onClose }) {
       setError(data?.error || "ثبت درخواست انجام نشد. لطفاً دوباره تلاش کنید.");
       return;
     }
-    if (isPricedOrder) setOrderNumber(data.order_number || "");
-    else setRequestId(data.request_id || "");
+    if (isPricedOrder) {
+      setOrderNumber(data.order_number || "");
+      setTrackingToken(data.tracking_token || "");
+    } else setRequestId(data.request_id || "");
+  };
+  const refreshOrderStatus = async () => {
+    if (!trackingToken || !supabase || statusLoading) return;
+    setStatusLoading(true);
+    const { data, error: statusError } = await supabase.functions.invoke("public-marketplace-order-status", {
+      body: { tracking_token: trackingToken }
+    });
+    setStatusLoading(false);
+    if (statusError || !data?.ok) {
+      setError("دریافت وضعیت سفارش ممکن نشد؛ کمی بعد دوباره تلاش کنید.");
+      return;
+    }
+    setOrderStatus(data);
+  };
+  const orderStatusLabels = {
+    pending_seller_confirmation: "در انتظار تأیید فروشنده",
+    confirmed: "تأییدشده توسط فروشنده",
+    processing: "در حال آماده‌سازی",
+    shipped: "ارسال‌شده",
+    delivered: "تحویل‌شده",
+    cancelled: "لغوشده",
+    disputed: "در حال بررسی"
   };
 
   return (
@@ -89,6 +116,8 @@ function InquiryModal({ product, onClose }) {
             <span>✓</span><h2>سفارش شما ثبت شد</h2>
             <p>سفارش «{product.name}» با موفقیت در SARINA ثبت شد و اکنون در انتظار تأیید فروشنده است. پرداخت آنلاین انجام نشده؛ پس از تأیید موجودی و شرایط ارسال، فروشنده برای هماهنگی نهایی با شما تماس می‌گیرد.</p>
             <small>شماره سفارش: {orderNumber}</small>
+            {orderStatus && <p>آخرین وضعیت: <b>{orderStatusLabels[orderStatus.status] || orderStatus.status}</b></p>}
+            {trackingToken && <button type="button" className="secondary inquiry-submit" onClick={refreshOrderStatus} disabled={statusLoading}>{statusLoading ? "در حال بررسی..." : "به‌روزرسانی وضعیت سفارش"}</button>}
             <button type="button" className="primary" onClick={onClose}>بستن</button>
           </div>
         ) : requestId ? (
