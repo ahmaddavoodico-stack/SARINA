@@ -838,10 +838,46 @@ export async function handlePublicConversation(input: {
       /^(تایید و ثبت کن|تأیید و ثبت کن|ثبت نهایی کن|اطلاعات را ثبت کن|ثبتش کن|confirm and save|save these)([.!؟،\\s]|$)/i.test(confirmationText);
     if (workflowContext === "productivity" && previousWorkflowDraft && previousWorkflowAssistantId && explicitWorkflowConfirmation) {
       const proposal = previousWorkflowDraft.proposal as ProductivityProposal;
+      const draftId = String(previousWorkflowDraft.draft_id);
       const commit = await commitProductivityProposal({
         serviceClient, profileId: profile.id, farmId: verifiedWorkflowFarmId,
-        conversationId, draftId: String(previousWorkflowDraft.draft_id), proposal,
+        conversationId, draftId, proposal,
       });
+      // Create the mission only after the farmer explicitly confirms and the
+      // productivity records have been committed successfully. The idempotency
+      // key protects retries without creating duplicate mission records.
+      let productivityMissionCycle: { mission_id: string; status: string; template_version: number } | null = null;
+      if (commit.ok) {
+        try {
+          const missionResponse = await fetch(`${input.supabaseUrl}/functions/v1/sarina-mission-cycle`, {
+            method: "POST",
+            headers: {
+              Authorization: input.authorization,
+              apikey: input.publishableKey,
+              "Content-Type": "application/json",
+              "Idempotency-Key": `conversation-productivity-confirmed:${conversationId}:${draftId}`,
+            },
+            body: JSON.stringify({
+              action: "create", farm_id: verifiedWorkflowFarmId,
+              mission_type: "productivity_improvement", title: "بهبود بهره‌وری مزرعه",
+              request_summary: "مأموریت گفت‌وگومحور برای ثبت شواهد و بهبود بهره‌وری مزرعه.", channel: "chat",
+            }),
+            signal: AbortSignal.timeout(8_000),
+          });
+          const missionPayload = await missionResponse.json().catch(() => null);
+          if (missionResponse.ok && missionPayload?.ok === true && typeof missionPayload.mission_id === "string") {
+            productivityMissionCycle = {
+              mission_id: missionPayload.mission_id,
+              status: typeof missionPayload.status === "string" ? missionPayload.status : "active",
+              template_version: 1,
+            };
+          } else {
+            console.error("SARINA confirmed productivity mission creation unavailable", missionPayload?.code ?? missionResponse.status);
+          }
+        } catch (missionBridgeError) {
+          console.error("SARINA confirmed productivity mission creation failed", missionBridgeError instanceof Error ? missionBridgeError.name : "UNKNOWN");
+        }
+      }
       const nextRegistration = commit.ok ? await extractAndSaveFarmRegistration({
         serviceClient, ownerUserId: profile.id, conversationId,
         extraction: { conversation_flow: {
@@ -857,12 +893,20 @@ export async function handlePublicConversation(input: {
       const { data: confirmationMessage, error: confirmationSaveError } = await serviceClient.from("ai_messages")
         .insert({
           conversation_id: conversationId, sender_type: "assistant", message_text: confirmationAnswer,
-          content_parts: commit.ok ? [] : [{ ...previousWorkflowDraft, state: "pending_confirmation", commit_result: commit }],
+          content_parts: commit.ok
+            ? (productivityMissionCycle ? [{ type: "sarina_workflow_commit", workflow_context: "productivity", farm_id: verifiedWorkflowFarmId, draft_id: draftId, state: "committed", mission_cycle: productivityMissionCycle }] : [])
+            : [{ ...previousWorkflowDraft, state: "pending_confirmation", commit_result: commit }],
           status: "complete",
         }).select("id").single();
       if (confirmationSaveError || !confirmationMessage) return json(503, { ok: false, code: "CHAT_MESSAGE_SAVE_FAILED" });
       await serviceClient.from("ai_messages").update({
-        content_parts: [{ ...previousWorkflowDraft, state: commit.ok ? "committed" : "pending_confirmation", commit_result: commit, committed_at: commit.ok ? new Date().toISOString() : null }],
+        content_parts: [{
+          ...previousWorkflowDraft,
+          state: commit.ok ? "committed" : "pending_confirmation",
+          commit_result: commit,
+          committed_at: commit.ok ? new Date().toISOString() : null,
+          ...(productivityMissionCycle ? { mission_cycle: productivityMissionCycle } : {}),
+        }],
       }).eq("id", previousWorkflowAssistantId);
       await serviceClient.from("ai_conversations").update({ updated_at: new Date().toISOString() }).eq("id", conversationId);
       return json(commit.ok ? 200 : 503, {
@@ -1705,48 +1749,6 @@ Use knowledge_gap only when you cannot give a reliable answer and the question r
     if (saveAssistantError || !savedAssistantMessage) {
       console.error("SARINA assistant message persistence failed", saveAssistantError?.code ?? "UNKNOWN");
       return json(503, { ok: false, code: "CHAT_MESSAGE_SAVE_FAILED" });
-    }
-    // Link a farm-scoped productivity draft to the mission control plane.
-    // A stable draft key makes retries idempotent; this never dispatches work.
-    const productivityMissionDraft = workflowContext === "productivity"
-      ? assistantContentParts.find((part) => part.type === "sarina_workflow" &&
-          part.workflow_context === "productivity" && part.farm_id === verifiedWorkflowFarmId &&
-          typeof part.draft_id === "string")
-      : undefined;
-    if (productivityMissionDraft && verifiedWorkflowFarmId) {
-      const draftId = String(productivityMissionDraft.draft_id);
-      const idempotencyKey = `conversation-productivity:${conversationId}:${draftId}`;
-      try {
-        const missionResponse = await fetch(`${input.supabaseUrl}/functions/v1/sarina-mission-cycle`, {
-          method: "POST",
-          headers: {
-            Authorization: input.authorization,
-            apikey: input.publishableKey,
-            "Content-Type": "application/json",
-            "Idempotency-Key": idempotencyKey,
-          },
-          body: JSON.stringify({
-            action: "create", farm_id: verifiedWorkflowFarmId,
-            mission_type: "productivity_improvement", title: "بهبود بهره‌وری مزرعه",
-            request_summary: "مأموریت گفت‌وگومحور برای ثبت شواهد و بهبود بهره‌وری مزرعه.", channel: "chat",
-          }),
-          signal: AbortSignal.timeout(8_000),
-        });
-        const missionPayload = await missionResponse.json().catch(() => null);
-        if (missionResponse.ok && missionPayload?.ok === true && typeof missionPayload.mission_id === "string") {
-          const linkedParts = assistantContentParts.map((part) => part === productivityMissionDraft
-            ? { ...part, mission_cycle: { mission_id: missionPayload.mission_id, status: missionPayload.status ?? "active", template_version: 1 } }
-            : part);
-          const { error: missionLinkError } = await serviceClient.from("ai_messages")
-            .update({ content_parts: linkedParts })
-            .eq("id", savedAssistantMessage.id).eq("conversation_id", conversationId);
-          if (missionLinkError) console.error("SARINA mission link persistence failed", missionLinkError.code ?? "UNKNOWN");
-        } else {
-          console.error("SARINA productivity mission bridge unavailable", missionPayload?.code ?? missionResponse.status);
-        }
-      } catch (missionBridgeError) {
-        console.error("SARINA productivity mission bridge failed", missionBridgeError instanceof Error ? missionBridgeError.name : "UNKNOWN");
-      }
     }
     if (marketResearchRequestId && marketResearchReport && !farmCommit) {
       await serviceClient.from("sarina_manus_market_research_requests")
