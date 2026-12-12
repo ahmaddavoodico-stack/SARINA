@@ -49,7 +49,7 @@ async function prepareChatImage(file:File):Promise<string>{
 type FarmRegistrationState={status:string;farm_id?:string|null;draft:Record<string,any>;extracted_fields?:string[];missing_fields?:string[];confidence?:number|null;updated_at?:string}|null;
 
 function buildFarmerReturnGreeting(idleMs:number,timeZone?:string|null):string|null{
- if(!Number.isFinite(idleMs)||idleMs<60_000)return null;
+ if(!Number.isFinite(idleMs)||idleMs<=0)return null;
  if(idleMs<=4*60*60*1000)return "خوش برگشتی! اگر فرصت داری، ادامه بررسی مزرعه‌ات رو پیش ببریم؟";
  if(idleMs<=8*60*60*1000)return "خسته نباشی! امروز چطور بود؟ انرژی داری ادامه بدیم یا بذاریم برای فرصت مناسب‌تر؟";
  let hour:number|null=null;
