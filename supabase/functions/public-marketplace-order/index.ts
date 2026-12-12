@@ -85,7 +85,7 @@ Deno.serve(async (req: Request) => {
   if (duplicate) return json({ ok: true, order_id: duplicate.id, order_number: duplicate.order_number, status: duplicate.status, duplicate: true }, 200, origin);
 
   const { data: product, error: productError } = await admin.from("marketplace_products")
-    .select("id,seller_id,name,description,status,market_section,pricing_model,price,currency,unit_label,minimum_order_qty,stock_qty,image_urls,origin_country,origin_region,quality_grade")
+    .select("id,seller_id,name,description,status,market_section,pricing_model,price,currency,unit_label,minimum_order_qty,stock_qty,reserved_qty,image_urls,origin_country,origin_region,quality_grade")
     .eq("id", productId).eq("status", "published").maybeSingle();
   if (productError || !product) return json({ error: "این محصول دیگر برای سفارش فعال نیست." }, 404, origin);
 
@@ -115,7 +115,8 @@ Deno.serve(async (req: Request) => {
   const stock = product.stock_qty === null ? null : Number(product.stock_qty);
   const offerQuantity = offer?.expected_quantity === null || offer?.expected_quantity === undefined ? null : Number(offer.expected_quantity);
   if (!Number.isFinite(unitPrice) || unitPrice < 0 || quantity < minimum) return json({ error: "مقدار سفارش کمتر از حداقل سفارش یا قیمت نامعتبر است." }, 400, origin);
-  if (stock !== null && quantity > stock) return json({ error: "موجودی ثبت‌شده برای این مقدار کافی نیست." }, 409, origin);
+  const reserved = Number(product.reserved_qty || 0);
+  if (stock !== null && quantity > Math.max(0, stock - reserved)) return json({ error: "موجودی آزاد ثبت‌شده برای این مقدار کافی نیست." }, 409, origin);
   if (offerQuantity !== null && quantity > offerQuantity) return json({ error: "مقدار سفارش از برآورد عرضه ثبت‌شده بیشتر است." }, 409, origin);
 
   const contactColumn = contactMethod === "email" ? "buyer_contact_email" : "buyer_contact_phone";
