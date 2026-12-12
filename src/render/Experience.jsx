@@ -37,7 +37,7 @@ function PlacementPreview() {
   const dimensions = {
     house: [10, 3.5, 8], warehouse: [16, 5, 12], livestock_shed: [18, 4, 10],
     greenhouse: [20, 4, 8], water_tank: [3, 3, 3], water_reservoir: [12, 2.5, 10],
-    fish_pond: [12, 2, 8], pump_house: [3, 2.5, 3],
+    fish_pond: [16, 2, 12], pump_house: [3, 2.5, 3],
   }[draft.kind] || [8, 3, 6];
   const scale = Number(draft.scale) || 1;
   const [width, height, depth] = dimensions.map((value) => value * scale);
@@ -45,7 +45,12 @@ function PlacementPreview() {
     <group position={[point[0], 0.92, point[1]]}>
       {draft.kind === 'water_tank'
         ? <mesh position={[0, height / 2, 0]}><cylinderGeometry args={[width / 2, width / 2, height, 24]} /><meshStandardMaterial color="#e6a23c" transparent opacity={0.58} /></mesh>
-        : <mesh position={[0, height / 2, 0]}><boxGeometry args={[width, height, depth]} /><meshStandardMaterial color="#e6a23c" transparent opacity={0.58} /></mesh>}
+        : draft.kind === 'fish_pond' || draft.kind === 'water_reservoir'
+          ? <group>
+              <mesh position={[0, 0.2, 0]}><boxGeometry args={[width, 0.4, depth]} /><meshStandardMaterial color={draft.kind === 'fish_pond' ? "#8b6b45" : "#b9c1c2"} transparent opacity={0.72} /></mesh>
+              <mesh position={[0, 0.43, 0]}><boxGeometry args={[width * (draft.kind === 'fish_pond' ? 0.82 : 0.86), 0.05, depth * (draft.kind === 'fish_pond' ? 0.8 : 0.84)]} /><meshStandardMaterial color="#3197b1" transparent opacity={0.82} /></mesh>
+            </group>
+          : <mesh position={[0, height / 2, 0]}><boxGeometry args={[width, height, depth]} /><meshStandardMaterial color="#e6a23c" transparent opacity={0.58} /></mesh>}
     </group>
   );
 }
