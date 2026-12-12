@@ -36,10 +36,11 @@ function ProductCard({ product, categoryName, onRequest }) {
         <h3>{product.name}</h3>
         <p>{product.description || "برای دریافت مشخصات بیشتر با فروشنده هماهنگ کنید."}</p>
         <div className="product-meta">
-          <span>{product.isProduceOffer ? (product.producer_label || "تولیدکننده تأییدشده") : (product.origin_region || product.origin_country || "مبدأ ثبت‌شده در پرونده محصول")}</span>
-          <b>{product.isProduceOffer && product.expected_quantity ? `${new Intl.NumberFormat("fa-IR").format(Number(product.expected_quantity))} ${product.unit_label} · ${product.quantity_source === "farmer_estimate" ? "برآورد تولیدکننده" : "مقدار اعلام‌شده"}` : formatPrice(product.price, product.currency, product.unit_label)}</b>
+          <span>{product.seller_display_name || product.producer_label || product.origin_region || product.origin_country || "فروشنده تأییدشده SARINA"}</span>
+          <b>{formatPrice(product.price, product.currency, product.unit_label)}</b>
         </div>
-        <button type="button" className="product-action" onClick={() => onRequest(product)}>درخواست خرید و دریافت قیمت <span>←</span></button>
+        {product.isProduceOffer && product.expected_quantity && <small className="product-quantity">مقدار عرضه: {new Intl.NumberFormat("fa-IR").format(Number(product.expected_quantity))} {product.unit_label} · {product.quantity_source === "farmer_estimate" ? "برآورد تولیدکننده" : "مقدار اعلام‌شده"}</small>}
+        <button type="button" className="product-action" onClick={() => onRequest(product)}>{product.price != null && product.pricing_model === "fixed" ? "ثبت سفارش" : "درخواست پیش‌فاکتور"} <span>←</span></button>
       </div>
     </article>
   );
@@ -50,11 +51,17 @@ function InquiryModal({ product, onClose }) {
     buyer_name: "", buyer_type: "wholesaler", contact_method: "whatsapp",
     contact_phone: "", contact_email: "", country: "", region: "", city: "",
     target_quantity: "", unit_label: product.unit_label || "kg", message: "",
+    address_line: "", postal_code: "", delivery_preference: "coordinate_after_confirmation",
     consent: false, company_website: ""
   });
   const [sending, setSending] = useState(false);
   const [error, setError] = useState("");
   const [requestId, setRequestId] = useState("");
+  const [orderNumber, setOrderNumber] = useState("");
+  const [trackingToken, setTrackingToken] = useState("");
+  const [orderStatus, setOrderStatus] = useState(null);
+  const [statusLoading, setStatusLoading] = useState(false);
+  const isPricedOrder = product.pricing_model === "fixed" && product.price !== null && product.price !== undefined;
 
   const update = (key, value) => setForm(current => ({ ...current, [key]: value }));
   const submit = async (event) => {
@@ -62,22 +69,59 @@ function InquiryModal({ product, onClose }) {
     setError("");
     if (!supabase) { setError("ارتباط با سامانه برقرار نیست. لطفاً بعداً تلاش کنید."); return; }
     setSending(true);
-    const { data, error: invokeError } = await supabase.functions.invoke("public-marketplace-inquiry", {
-      body: { ...form, product_id: product.product_id || product.id }
-    });
+    const endpoint = isPricedOrder ? "public-marketplace-order" : "public-marketplace-inquiry";
+    const body = isPricedOrder
+      ? { ...form, product_id: product.product_id || product.id, request_key: crypto.randomUUID() }
+      : { ...form, product_id: product.product_id || product.id };
+    const { data, error: invokeError } = await supabase.functions.invoke(endpoint, { body });
     setSending(false);
     if (invokeError || !data?.ok) {
       setError(data?.error || "ثبت درخواست انجام نشد. لطفاً دوباره تلاش کنید.");
       return;
     }
-    setRequestId(data.request_id || "");
+    if (isPricedOrder) {
+      setOrderNumber(data.order_number || "");
+      setTrackingToken(data.tracking_token || "");
+    } else setRequestId(data.request_id || "");
+  };
+  const refreshOrderStatus = async () => {
+    if (!trackingToken || !supabase || statusLoading) return;
+    setStatusLoading(true);
+    const { data, error: statusError } = await supabase.functions.invoke("public-marketplace-order-status", {
+      body: { tracking_token: trackingToken }
+    });
+    setStatusLoading(false);
+    if (statusError || !data?.ok) {
+      setError("دریافت وضعیت سفارش ممکن نشد؛ کمی بعد دوباره تلاش کنید.");
+      return;
+    }
+    setOrderStatus(data);
+  };
+  const orderStatusLabels = {
+    pending_seller_confirmation: "در انتظار تأیید فروشنده",
+    awaiting_payment: "پذیرفته‌شده؛ در انتظار پرداخت و هماهنگی نهایی",
+    confirmed: "تأییدشده توسط فروشنده",
+    processing: "در حال آماده‌سازی",
+    shipped: "ارسال‌شده",
+    delivered: "تحویل‌شده",
+    cancelled: "لغوشده",
+    disputed: "در حال بررسی"
   };
 
   return (
     <div className="inquiry-backdrop" onMouseDown={event => { if (event.target === event.currentTarget) onClose(); }}>
       <section className="inquiry-modal" role="dialog" aria-modal="true" aria-labelledby="inquiry-title">
         <button className="inquiry-close" type="button" onClick={onClose} aria-label="بستن">×</button>
-        {requestId ? (
+        {orderNumber ? (
+          <div className="inquiry-success">
+            <span>✓</span><h2>سفارش شما ثبت شد</h2>
+            <p>سفارش «{product.name}» با موفقیت در SARINA ثبت شد و اکنون در انتظار تأیید فروشنده است. پرداخت آنلاین انجام نشده؛ پس از تأیید موجودی و شرایط ارسال، فروشنده برای هماهنگی نهایی با شما تماس می‌گیرد.</p>
+            <small>شماره سفارش: {orderNumber}</small>
+            {orderStatus && <p>آخرین وضعیت: <b>{orderStatusLabels[orderStatus.status] || orderStatus.status}</b></p>}
+            {trackingToken && <button type="button" className="secondary inquiry-submit" onClick={refreshOrderStatus} disabled={statusLoading}>{statusLoading ? "در حال بررسی..." : "به‌روزرسانی وضعیت سفارش"}</button>}
+            <button type="button" className="primary" onClick={onClose}>بستن</button>
+          </div>
+        ) : requestId ? (
           <div className="inquiry-success">
             <span>✓</span><h2>درخواست شما ثبت شد</h2>
             <p>درخواست مربوط به «{product.name}» به پرونده پیگیری فروشنده اضافه شد. برای هماهنگی، از راه ارتباطی ثبت‌شده با شما تماس گرفته می‌شود.</p>
@@ -86,9 +130,9 @@ function InquiryModal({ product, onClose }) {
           </div>
         ) : (
           <>
-            <span className="eyebrow">SARINA MARKET · درخواست خریدار</span>
-            <h2 id="inquiry-title">درخواست خرید</h2>
-            <p className="inquiry-product">محصول انتخاب‌شده: <b>{product.name}</b></p>
+            <span className="eyebrow">SARINA MARKET · {isPricedOrder ? "ثبت سفارش" : "درخواست خریدار"}</span>
+            <h2 id="inquiry-title">{isPricedOrder ? "ثبت سفارش محصول" : "درخواست خرید و پیش‌فاکتور"}</h2>
+            <p className="inquiry-product">محصول انتخاب‌شده: <b>{product.name}</b>{isPricedOrder && <span> · قیمت واحد: <b>{formatPrice(product.price, product.currency, product.unit_label)}</b></span>}</p>
             <form onSubmit={submit} className="inquiry-form">
               <div className="inquiry-grid">
                 <label>نام شما<input required maxLength="120" value={form.buyer_name} onChange={e => update("buyer_name", e.target.value)} placeholder="نام و نام خانوادگی" /></label>
@@ -96,17 +140,21 @@ function InquiryModal({ product, onClose }) {
                 <label>روش تماس<select value={form.contact_method} onChange={e => update("contact_method", e.target.value)}><option value="whatsapp">واتساپ</option><option value="phone">تماس تلفنی</option><option value="email">ایمیل</option></select></label>
                 <label>شماره تماس / واتساپ<input type="tel" maxLength="40" required={form.contact_method !== "email"} value={form.contact_phone} onChange={e => update("contact_phone", e.target.value)} placeholder="+98..." /></label>
                 <label>ایمیل (در صورت تمایل)<input type="email" maxLength="180" required={form.contact_method === "email"} value={form.contact_email} onChange={e => update("contact_email", e.target.value)} placeholder="name@example.com" /></label>
-                <label>کشور<input maxLength="80" value={form.country} onChange={e => update("country", e.target.value)} placeholder="کشور" /></label>
+                <label>کشور<input required={isPricedOrder} maxLength="80" value={form.country} onChange={e => update("country", e.target.value)} placeholder="کشور" /></label>
                 <label>استان / منطقه<input maxLength="100" value={form.region} onChange={e => update("region", e.target.value)} placeholder="استان یا منطقه" /></label>
-                <label>شهر<input maxLength="100" value={form.city} onChange={e => update("city", e.target.value)} placeholder="شهر" /></label>
-                <label>مقدار موردنیاز<input type="number" min="0.001" step="0.001" value={form.target_quantity} onChange={e => update("target_quantity", e.target.value)} placeholder="مثلاً ۱۰۰۰" /></label>
+                <label>شهر<input required={isPricedOrder} maxLength="100" value={form.city} onChange={e => update("city", e.target.value)} placeholder="شهر" /></label>
+                <label>مقدار موردنیاز<input type="number" required={isPricedOrder} min={Math.max(Number(product.minimum_order_qty || 0.001), 0.001)} step="0.001" value={form.target_quantity} onChange={e => update("target_quantity", e.target.value)} placeholder="مثلاً ۱۰۰۰" /></label>
                 <label>واحد<input maxLength="32" value={form.unit_label} onChange={e => update("unit_label", e.target.value)} placeholder="کیلوگرم، تن، عدد..." /></label>
+                <label className="inquiry-full">نشانی تحویل<input required={isPricedOrder} maxLength="300" value={form.address_line} onChange={e => update("address_line", e.target.value)} placeholder="خیابان، پلاک، منطقه یا نشانی کامل" /></label>
+                <label>کد پستی<input maxLength="32" value={form.postal_code} onChange={e => update("postal_code", e.target.value)} placeholder="کد پستی (اختیاری)" /></label>
+                <label>روش ترجیحی دریافت<select value={form.delivery_preference} onChange={e => update("delivery_preference", e.target.value)}><option value="coordinate_after_confirmation">هماهنگی پس از تأیید فروشنده</option><option value="postal">پست (در صورت امکان)</option><option value="local_delivery">ارسال محلی (در صورت امکان)</option><option value="freight">باربری (برای سفارش عمده)</option></select></label>
               </div>
               <label>توضیحات یا شرایط خرید<textarea rows="3" maxLength="2000" value={form.message} onChange={e => update("message", e.target.value)} placeholder="زمان تحویل، بسته‌بندی، کیفیت یا شرایط موردنظر..." /></label>
               <label className="inquiry-consent"><input type="checkbox" required checked={form.consent} onChange={e => update("consent", e.target.checked)} /> موافقم اطلاعات تماس من فقط برای پیگیری همین درخواست خرید در اختیار فروشنده مربوط قرار گیرد.</label>
               <label className="inquiry-honeypot" aria-hidden="true">وب‌سایت<input tabIndex="-1" autoComplete="off" value={form.company_website} onChange={e => update("company_website", e.target.value)} /></label>
               {error && <p className="inquiry-error" role="alert">{error}</p>}
-              <button className="primary inquiry-submit" type="submit" disabled={sending}>{sending ? "در حال ثبت درخواست..." : "ثبت درخواست خرید"}</button>
+              <button className="primary inquiry-submit" type="submit" disabled={sending}>{sending ? "در حال ثبت..." : isPricedOrder ? "ثبت سفارش و ارسال برای تأیید فروشنده" : "ارسال درخواست خرید"}</button>
+              {isPricedOrder && <p className="inquiry-privacy">ثبت سفارش به معنی پرداخت نیست. قیمت حمل و امکان ارسال پس از بررسی فروشنده نهایی می‌شود.</p>}
               <p className="inquiry-privacy">شماره و ایمیل شما در ویترین عمومی نمایش داده نمی‌شود.</p>
             </form>
           </>
@@ -138,7 +186,7 @@ function App() {
       const [productsResult, offersResult, categoriesResult] = await Promise.all([
         supabase
           .from("marketplace_products")
-          .select("id,name,description,market_section,price,currency,unit_label,minimum_order_qty,stock_qty,origin_country,origin_region,harvest_at,available_until,quality_grade,image_urls,category_id,created_at")
+          .select("id,seller_id,name,description,market_section,pricing_model,price,currency,unit_label,minimum_order_qty,stock_qty,origin_country,origin_region,harvest_at,available_until,quality_grade,image_urls,category_id,created_at")
           .eq("status", "published")
           .eq("market_section", "company_supplies")
           .order("published_at", { ascending: false, nullsFirst: false }),
@@ -155,15 +203,42 @@ function App() {
       if (!alive) return;
       if (productsResult.error || offersResult.error) setLoadError("دریافت محصولات با خطا روبه‌رو شد. لطفاً کمی بعد دوباره تلاش کنید.");
       else {
-        const farmerOffers = (offersResult.data || []).map(offer => ({
-          ...offer,
-          id: `offer-${offer.id}`,
-          market_section: "farmer_products",
-          price: null,
-          currency: "IRR",
-          isProduceOffer: true
+        const offerProductIds = [...new Set((offersResult.data || []).map(offer => offer.product_id).filter(Boolean))];
+        const offerMetaResult = offerProductIds.length
+          ? await supabase.from("marketplace_products").select("id,seller_id,pricing_model,price,currency,unit_label,minimum_order_qty,stock_qty").in("id", offerProductIds)
+          : { data: [], error: null };
+        if (offerMetaResult.error) setLoadError("دریافت قیمت و شرایط عرضه محصولات کامل نشد.");
+        const productMetaById = Object.fromEntries((offerMetaResult.data || []).map(item => [item.id, item]));
+        const sellerIds = [...new Set([
+          ...(productsResult.data || []).map(item => item.seller_id),
+          ...(offerMetaResult.data || []).map(item => item.seller_id)
+        ].filter(Boolean))];
+        const sellerResult = sellerIds.length
+          ? await supabase.from("marketplace_sellers").select("id,display_name,region,city").in("id", sellerIds)
+          : { data: [], error: null };
+        const sellerById = Object.fromEntries((sellerResult.data || []).map(item => [item.id, item]));
+        const companyProducts = (productsResult.data || []).map(product => ({
+          ...product,
+          seller_display_name: sellerById[product.seller_id]?.display_name || null,
+          seller_region: sellerById[product.seller_id]?.region || null
         }));
-        setProducts([...(productsResult.data || []), ...farmerOffers]);
+        const farmerOffers = (offersResult.data || []).map(offer => {
+          const meta = productMetaById[offer.product_id] || {};
+          return {
+            ...offer,
+            ...meta,
+            id: `offer-${offer.id}`,
+            product_id: offer.product_id,
+            market_section: "farmer_products",
+            price: meta.price ?? null,
+            currency: meta.currency || "IRR",
+            unit_label: offer.unit_label || meta.unit_label || "kg",
+            seller_display_name: offer.producer_label || "تولیدکننده تأییدشده",
+            seller_region: offer.origin_region || null,
+            isProduceOffer: true
+          };
+        });
+        setProducts([...companyProducts, ...farmerOffers]);
       }
       if (!categoriesResult.error) setCategories(categoriesResult.data || []);
       setLoading(false);
@@ -188,43 +263,38 @@ function App() {
     <main>
       <header className="topbar">
         <a className="brand" href="#" aria-label="SARINA"><span className="brand-mark">S</span><span>SARINA</span></a>
-        <nav><a href="#about">درباره سارینا</a><a href="#how">چگونه همراهی می‌کنیم</a><a href="#market">بازار</a></nav>
-        <a className="login" href="https://sarina-two.vercel.app">ورود به سارینا <span>↗</span></a>
+        <nav><a href="#market">فروشگاه محصولات</a><a href="#wholesale">خرید عمده</a><a href="#about">درباره SARINA</a></nav>
+        <a className="login" href="https://sarina-two.vercel.app">ورود کشاورزان <span>↗</span></a>
       </header>
 
       <section className="hero">
         <div className="hero-copy">
-          <span className="eyebrow"><i /> همراهی هوشمند در مسیر کشاورزی</span>
-          <h1>هیچ کشاورزی<br /><em>تنها نیست.</em></h1>
-          <p className="lead">سارینا، همراه و هماهنگ‌کننده‌ای برای تصمیم‌های بهتر؛ پیوندی میان دانش انسانی، فناوری و فرصت‌های واقعی کشاورزی.</p>
-          <div className="hero-actions"><a className="primary" href="#market">ورود به بازار سارینا <span>←</span></a><a className="secondary" href="#about">با سارینا آشنا شوید</a></div>
+          <span className="eyebrow"><i /> فروشگاه عمومی محصولات تأییدشده SARINA</span>
+          <h1>محصولات واقعی،<br /><em>فرصت‌های تازه.</em></h1>
+          <p className="lead">محصولات کشاورزی از مزارع واقعی را ببینید، مشخصات و زمان عرضه را بررسی کنید و برای خرید تکی یا عمده مستقیماً درخواست بفرستید؛ بدون نیاز به نصب اپلیکیشن.</p>
+          <div className="hero-actions"><a className="primary" href="#market">مشاهده و خرید محصولات <span>←</span></a><a className="secondary" href="#wholesale">درخواست خرید عمده</a></div>
           <div className="trust-line"><span>انسان، پیش از فناوری</span><b>THE HUMAN FIRST</b></div>
         </div>
-        <div className="hero-art" aria-label="تصویر انتزاعی مزرعه و رشد">
-          <div className="sun" /><div className="field field-one" /><div className="field field-two" /><div className="field field-three" />
-          <div className="orbit orbit-one" /><div className="orbit orbit-two" /><div className="leaf leaf-one" /><div className="leaf leaf-two" /><div className="leaf leaf-three" />
-          <div className="art-note"><span>01</span><div><b>انسان + فناوری</b><small>برای آینده‌ای پایدارتر</small></div></div>
+        <div className="hero-art" aria-label="چشم‌انداز واقعی مزارع و زمین‌های کشاورزی">
+          <img className="hero-photo" src="https://images.unsplash.com/photo-1500382017468-9049fed747ef?auto=format&fit=crop&w=1500&q=88" alt="چشم‌انداز وسیع زمین‌های کشاورزی در نور طبیعی" fetchPriority="high" />
+          <div className="hero-photo-shade" />
+          <div className="hero-image-caption"><span className="caption-mark">S</span><div><b>از دل مزرعه، تا انتخاب شما</b><small>بازار شفاف محصولات کشاورزی</small></div></div>
+          <div className="hero-image-stamp"><span>THE HUMAN FIRST</span><b>هیچ کشاورزی تنها نیست</b></div>
         </div>
-      </section>
-
-      <section className="principles" id="about">
-        <div><span className="number">01</span><h3>انسان‌محور</h3><p>فناوری باید در خدمت انسان باشد؛ نه برعکس.</p></div>
-        <div><span className="number">02</span><h3>تصمیم آگاهانه</h3><p>دانش، داده و تجربه در کنار هم معنا پیدا می‌کنند.</p></div>
-        <div><span className="number">03</span><h3>همراهی تا اجرا</h3><p>از شناخت مسئله تا پیگیری راه‌حل، کنار کشاورز.</p></div>
       </section>
 
       <section className="market" id="market">
         <div className="market-heading">
           <div className="market-copy">
-            <span className="eyebrow">فرصت‌های تازه برای محصولات کشاورزی</span>
-            <h2>بازار سارینا؛<br /><em>از مزرعه تا فرصت</em></h2>
-            <p>محصولات ثبت‌شده در فروشگاه اصلی SARINA، پس از تأییدهای لازم در این ویترین عمومی نمایش داده می‌شوند.</p>
+            <span className="eyebrow">کاتالوگ زنده بازارگاه مرکزی</span>
+            <h2>فروشگاه SARINA؛<br /><em>انتخاب، استعلام، خرید</em></h2>
+            <p>این فروشگاه مستقیماً به بازارگاه مرکزی متصل است. عرضه‌ها پس از بررسی و انتشار در SARINA نمایش داده می‌شوند و تغییر وضعیت آن‌ها از همان منبع مرکزی پیروی می‌کند.</p>
           </div>
           <div className="market-panel"><div className="market-icon">↗</div><span className="panel-kicker">SARINA MARKET</span><h3>محصول خوب،<br />فرصت بهتر.</h3><p>ارتباط میان تولیدکنندگان و خریداران، بر پایه اطلاعات شفاف و تأییدشده.</p><div className="panel-foot"><span>بازار کشاورزی</span><span>LIVE CATALOG</span></div></div>
         </div>
 
         <div className="storefront">
-          <div className="store-title"><div><span className="eyebrow">فروشگاه عمومی</span><h2>محصولات بازار</h2><p>فهرست زنده محصولات تأییدشده از فروشگاه SARINA</p></div><span className="live-indicator"><i /> اتصال به فروشگاه اصلی</span></div>
+          <div className="store-title"><div><span className="eyebrow">ویترین محصولات</span><h2>محصولات قابل عرضه</h2><p>برای مشاهده جزئیات و ثبت درخواست خرید، محصول موردنظر را انتخاب کنید.</p></div><span className="live-indicator"><i /> اتصال به فروشگاه اصلی</span></div>
           <div className="store-controls">
             <div className="section-tabs">
               <button className={activeSection === "all" ? "selected" : ""} onClick={() => changeSection("all")}>همه محصولات</button>
@@ -240,12 +310,25 @@ function App() {
           {loading ? <div className="store-state"><span className="loader" /><b>در حال دریافت محصولات فروشگاه...</b></div> :
             loadError ? <div className="store-state error-state"><b>اتصال فروشگاه برقرار نشد</b><p>{loadError}</p><button onClick={() => window.location.reload()}>تلاش دوباره</button></div> :
             visibleProducts.length ? <div className="product-grid">{visibleProducts.map(product => <ProductCard key={product.id} product={product} categoryName={categoryNameById[product.category_id]} onRequest={setSelectedProduct} />)}</div> :
-            <div className="store-state empty-state"><span className="empty-icon">🌱</span><b>{products.length === 0 ? "هنوز محصول تأییدشده‌ای برای عرضه عمومی وجود ندارد." : "محصولی با این فیلتر پیدا نشد."}</b><p>{products.length === 0 ? "محصولات پس از انتشار توسط فروشنده و تأیید صلاحیت فروشگاه، به‌صورت خودکار در این بخش نمایش داده می‌شوند." : "دسته یا عبارت جست‌وجو را تغییر دهید."}</p></div>}
+            <div className="store-state empty-state"><span className="empty-icon">🌱</span><b>{products.length === 0 ? "در حال آماده‌سازی نخستین عرضه‌های فروشگاه هستیم." : "محصولی با این فیلتر پیدا نشد."}</b><p>{products.length === 0 ? "به‌محض تأیید و انتشار عرضه‌های واقعی در بازارگاه مرکزی، محصولات در همین ویترین نمایش داده می‌شوند. هیچ محصول یا موجودی ساختگی نمایش داده نمی‌شود." : "دسته یا عبارت جست‌وجو را تغییر دهید."}</p></div>}
           <div className="store-footnote">نمایش عمومی فقط برای محصولات منتشرشده و فروشندگان تأییدشده فعال است.</div>
         </div>
       </section>
 
-      <section className="closing" id="how"><span className="eyebrow">THE HUMAN FIRST</span><h2>کشاورزی بهتر،<br /><em>با همراهی هم.</em></h2><a className="primary" href="https://sarina-two.vercel.app">آشنایی با سامانه سارینا <span>↗</span></a></section>
+
+      <section className="principles" id="about">
+        <div><span className="number">01</span><h3>انسان‌محور</h3><p>فناوری باید در خدمت انسان باشد؛ نه برعکس.</p></div>
+        <div><span className="number">02</span><h3>تصمیم آگاهانه</h3><p>دانش، داده و تجربه در کنار هم معنا پیدا می‌کنند.</p></div>
+        <div><span className="number">03</span><h3>همراهی تا اجرا</h3><p>از شناخت مسئله تا پیگیری راه‌حل، کنار کشاورز.</p></div>
+      </section>
+
+
+      
+      <section className="wholesale-callout" id="wholesale">
+        <div><span className="eyebrow">برای کسب‌وکارها و خریداران حرفه‌ای</span><h2>به دنبال خرید عمده یا تأمین مستمر هستید؟</h2><p>محصول را از ویترین انتخاب کنید و در فرم درخواست خرید، نوع خریدار را «عمده‌فروش»، «صادرکننده» یا «فرآوری‌کننده» مشخص کنید تا شرایط مقدار، بسته‌بندی و زمان تحویل بررسی شود.</p></div>
+        <a className="primary" href="#market">انتخاب محصول و ثبت درخواست <span>←</span></a>
+      </section>
+      <section className="closing" id="how"><span className="eyebrow">THE HUMAN FIRST</span><h2>از مزرعه تا بازار،<br /><em>با همراهی SARINA.</em></h2><p>کشاورز با SARINA کار می‌کند؛ خریدار با فروشگاه SARINA خرید می‌کند؛ و SARINA این دو را به هم متصل می‌کند.</p><a className="primary" href="https://sarina-two.vercel.app">ورود کشاورزان به اپلیکیشن <span>↗</span></a></section>
       <footer><a className="brand" href="#"><span className="brand-mark">S</span><span>SARINA</span></a><span>هیچ کشاورزی تنها نیست</span><small>© SARINA</small></footer>\n      {selectedProduct && <InquiryModal product={selectedProduct} onClose={() => setSelectedProduct(null)} />}
     </main>
   );
