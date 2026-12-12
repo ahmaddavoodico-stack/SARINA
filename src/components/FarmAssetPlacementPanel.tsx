@@ -48,6 +48,7 @@ export default function FarmAssetPlacementPanel({ farmId, fields, onSaved }: { f
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const seenAssetKeysRef = useRef(new Set<string>());
+  const savedAssetNamesRef = useRef(new Set<string>());
   const placementPoint = useFarmStore((s: any) => s.placementPoint);
   const beginPlacement = useFarmStore((s: any) => s.beginPlacement);
   const updatePlacementDraft = useFarmStore((s: any) => s.updatePlacementDraft);
@@ -68,24 +69,41 @@ export default function FarmAssetPlacementPanel({ farmId, fields, onSaved }: { f
 
   useEffect(() => {
     let active = true;
-    const receiveIntent = async (event: Event) => {
-      const detail = (event as CustomEvent<{ farmId?: string; asset?: AssetIntent; assets?: AssetIntent[] }>).detail;
-      if (!detail || (detail.farmId && detail.farmId !== farmId)) return;
-      const incoming = Array.isArray(detail.assets) ? detail.assets : detail.asset ? [detail.asset] : [];
-      if (!incoming.length) return;
-      const { data: savedAssets } = await db.from("farm_assets").select("asset_name").eq("farm_id", farmId).limit(1000);
-      if (!active) return;
-      const savedNames = new Set((savedAssets || []).map((item: any) => String(item.asset_name || "").trim().toLowerCase()));
+    let savedAssetsLoaded = false;
+    let pendingIntents: AssetIntent[] = [];
+    const enqueue = (incoming: AssetIntent[]) => {
       const fresh = incoming.filter((asset) => {
         const name = String(asset.name || "").trim();
         const key = name.toLowerCase() + "|" + String(asset.asset_type || "").toLowerCase();
-        if (!name || savedNames.has(name.toLowerCase()) || seenAssetKeysRef.current.has(key)) return false;
+        if (!name || savedAssetNamesRef.current.has(name.toLowerCase()) || seenAssetKeysRef.current.has(key)) return false;
         seenAssetKeysRef.current.add(key);
         return true;
       });
       if (fresh.length) setAssetQueue((current) => [...current, ...fresh].slice(0, 40));
     };
+    const receiveIntent = (event: Event) => {
+      const detail = (event as CustomEvent<{ farmId?: string; asset?: AssetIntent; assets?: AssetIntent[] }>).detail;
+      if (!detail || (detail.farmId && detail.farmId !== farmId)) return;
+      const incoming = Array.isArray(detail.assets) ? detail.assets : detail.asset ? [detail.asset] : [];
+      if (!incoming.length) return;
+      if (!savedAssetsLoaded) pendingIntents.push(...incoming);
+      else enqueue(incoming);
+    };
     window.addEventListener("sarina:place-farm-asset", receiveIntent);
+    const loadSavedAssets = async () => {
+      try {
+        const { data } = await db.from("farm_assets").select("asset_name").eq("farm_id", farmId).limit(1000);
+        if (!active) return;
+        savedAssetNamesRef.current = new Set((data || []).map((item: any) => String(item.asset_name || "").trim().toLowerCase()));
+      } catch { /* Placement can still proceed when the saved-asset lookup is unavailable. */ }
+      savedAssetsLoaded = true;
+      if (pendingIntents.length) {
+        const queued = pendingIntents;
+        pendingIntents = [];
+        enqueue(queued);
+      }
+    };
+    void loadSavedAssets();
     return () => { active = false; window.removeEventListener("sarina:place-farm-asset", receiveIntent); };
   }, [farmId]);
 
@@ -144,6 +162,7 @@ export default function FarmAssetPlacementPanel({ farmId, fields, onSaved }: { f
     try {
       const { error: insertError } = await db.from("farm_assets").insert(payload);
       if (insertError) throw insertError;
+      savedAssetNamesRef.current.add(intent.name.toLowerCase());
       setNotice("موقعیت این بنا با تأیید تو در پرونده مزرعه ثبت شد. 🌱");
       setIntent(null); setScale(1); cancelPlacement();
       onSaved?.();
