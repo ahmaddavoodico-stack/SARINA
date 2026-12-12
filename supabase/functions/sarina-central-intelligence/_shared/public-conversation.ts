@@ -969,7 +969,7 @@ export async function handlePublicConversation(input: {
   if (roleCodes.includes("farmer") && !workflowContext) {
     const { data: activeFarmRows, error: activeFarmError } = await serviceClient
       .from("farms")
-      .select("id,farm_name,total_area,area_unit")
+      .select("id,farm_name,total_area,area_unit,admin_region_id,home_region_id,farm_province,farm_district")
       .eq("owner_user_id", profile.id)
       .eq("status", "active")
       .order("created_at", { ascending: false })
