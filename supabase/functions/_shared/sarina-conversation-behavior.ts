@@ -140,12 +140,55 @@ export function getSarinaLocalHour(now: Date, timeZone?: string | null): number 
   }
 }
 
+export function buildSarinaReturnPrompt(idleMs: number, localHour: number | null, language: SarinaBehaviorLanguage): string {
+  const window = classifySarinaReturnWindow(idleMs);
+  if (language === "fa") {
+    if (window === "recent") return "خوش برگشتی! اگر فرصت داری، ادامه بررسی مزرعه‌ات رو پیش ببریم؟";
+    if (window === "after_four_hours") return "خسته نباشی! امروز چطور بود؟ انرژی داری ادامه بدیم یا بذاریم برای فرصت مناسب‌تر؟";
+    const greeting = localHour === null ? "سلام، خوش برگشتی!"
+      : localHour >= 5 && localHour < 12 ? "صبح بخیر! امیدوارم روز خوبی در پیش داشته باشی."
+      : localHour >= 12 && localHour < 17 ? "ظهر بخیر! امیدوارم روز خوبی داشته باشی."
+      : localHour >= 17 && localHour < 21 ? "عصر بخیر! امیدوارم روز خوبی رو پشت سر گذاشته باشی."
+      : "شب بخیر! امیدوارم روز خوبی رو پشت سر گذاشته باشی.";
+    return greeting + " هر وقت آماده بودی، از همون‌جایی که با هم متوقف شدیم ادامه می‌دیم.";
+  }
+  if (language === "ar") {
+    if (window === "recent") return "أهلاً بعودتك! إذا كان لديك وقت، هل نكمل من حيث توقفنا؟";
+    if (window === "after_four_hours") return "يعطيك العافية! كيف كان يومك؟ هل لديك طاقة لنكمل أم نؤجل إلى وقت أنسب؟";
+    const greeting = localHour === null ? "أهلاً بعودتك!"
+      : localHour >= 5 && localHour < 12 ? "صباح الخير، أتمنى لك يوماً طيباً."
+      : localHour >= 12 && localHour < 17 ? "طاب يومك، أتمنى أن يكون يومك جيداً."
+      : localHour >= 17 && localHour < 21 ? "مساء الخير، أتمنى أن يكون يومك قد سار جيداً."
+      : "ليلة هادئة، أتمنى أن يكون يومك قد سار جيداً.";
+    return greeting + " عندما تكون مستعداً، نكمل من حيث توقفنا.";
+  }
+  if (language === "az") {
+    if (window === "recent") return "Yenidən xoş gəldin! Vaxtın varsa, qaldığımız yerdən davam edək?";
+    if (window === "after_four_hours") return "Əlinə sağlıq! Bu günün necə keçdi? Davam etməyə enerjin var, yoxsa sonraya saxlayaq?";
+    const greeting = localHour === null ? "Yenidən xoş gəldin!"
+      : localHour >= 5 && localHour < 12 ? "Sabahın xeyir! Gözəl gün arzulayıram."
+      : localHour >= 12 && localHour < 17 ? "Günortan xeyir! Ümid edirəm günün yaxşı keçir."
+      : localHour >= 17 && localHour < 21 ? "Axşamın xeyir! Ümid edirəm günün yaxşı keçib."
+      : "Gecən xeyrə! Ümid edirəm günün yaxşı keçib.";
+    return greeting + " Hazır olanda qaldığımız yerdən davam edərik.";
+  }
+  if (window === "recent") return "Welcome back! If you have time, shall we continue where we left off?";
+  if (window === "after_four_hours") return "Good work today! How has your day been? Do you have the energy to continue, or would another time suit you better?";
+  const greeting = localHour === null ? "Welcome back!"
+    : localHour >= 5 && localHour < 12 ? "Good morning. I hope you have a good day ahead."
+    : localHour >= 12 && localHour < 17 ? "Good afternoon. I hope your day is going well."
+    : localHour >= 17 && localHour < 21 ? "Good evening. I hope your day has gone well."
+    : "Good night. I hope you had a good day.";
+  return greeting + " Whenever you're ready, we can continue from where we paused.";
+}
+
 export function buildSarinaSessionExperienceGuide(input: {
   isFarmer: boolean;
   conversationAgeMs: number;
   idleMs: number;
   localHour: number | null;
   language: SarinaBehaviorLanguage;
+  returnPromptShown?: boolean;
 }): string {
   if (!input.isFarmer) return "";
   const firstTenMinutes = Number.isFinite(input.conversationAgeMs) &&
@@ -160,7 +203,9 @@ export function buildSarinaSessionExperienceGuide(input: {
     : input.localHour >= 17 && input.localHour < 21
     ? "Use a natural good-evening greeting."
     : "Use a natural good-night greeting.";
-  const returnGuidance = returnWindow === "recent"
+  const returnGuidance = input.returnPromptShown
+    ? "RETURN PROMPT ALREADY DISPLAYED: The farmer has just seen SARINA's return greeting and invitation immediately before this new message. Do not greet again or repeat the invitation. Interpret a brief reply such as «بله» or «بعداً» as an answer to that invitation. If they agree, continue from the exact saved point; if they decline or lack energy, pause and preserve the resume point. If they ask a direct new question, answer it naturally."
+    : returnWindow === "recent"
     ? "RETURN AFTER A SHORT BREAK (0–4 HOURS): Welcome the farmer briefly and ask permission to continue from the exact saved point, for example «خوش برگشتی! اگر فرصت داری، ادامه بررسی مزرعه‌ات رو پیش ببریم؟». Do not continue the unfinished questionnaire until the farmer agrees. If the farmer asks a new direct question, answer that request instead of forcing the previous workflow."
     : returnWindow === "after_four_hours"
     ? "RETURN AFTER 4–8 HOURS: First acknowledge the farmer's workday and check their energy, for example «خسته نباشی! امروز چطور بود؟ انرژی داری ادامه بدیم یا بذاریم برای فرصت مناسب‌تر؟». Do not ask the next farm-registration question until the farmer explicitly chooses to continue. If they prefer later, pause warmly and preserve the exact resume point."
