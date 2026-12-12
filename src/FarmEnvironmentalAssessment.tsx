@@ -1,13 +1,14 @@
 import { useEffect, useRef, useState } from "react";
 import { supabase } from "./lib/supabase";
 import type { Json } from "./lib/database.types";
+import { normalizeSoilGrids, type SoilGridsProfile } from "../supabase/functions/_shared/soilgrids";
 
 type LandContext = {
   farm?: { id?: string; farm_name?: string };
   location?: { latitude?: number | null; longitude?: number | null; elevation_m?: number | null; confirmed_by_user?: boolean };
   soil_tests?: unknown[];
   water_tests?: unknown[];
-  regional_context?: { soilgrids?: { status?: string; provider?: string; resolution_m?: number; message?: string; checked_at?: string }; status?: string };
+  regional_context?: { soilgrids?: { status?: string; provider?: string; resolution_m?: number; message?: string; checked_at?: string; raw?: unknown; profile?: SoilGridsProfile | null }; status?: string };
   data_quality?: { soil_test_count?: number; water_test_count?: number; regional_dataset_available?: boolean; soilgrids_status?: string };
   safety?: { do_not_use_as_lab_test?: boolean; missing_values_must_remain_missing?: boolean };
 };
@@ -92,7 +93,12 @@ export default function FarmEnvironmentalAssessment({ farmId, farmName, autoRun 
     setSnapshots(rows);
     const latest = rows[0];
     if (latest?.evidence_payload?.land && latest.evidence_payload.weather) {
-      setLand(latest.evidence_payload.land);
+      const savedLand = latest.evidence_payload.land;
+      const savedSoilGrids = savedLand.regional_context?.soilgrids;
+      const normalizedProfile = savedSoilGrids?.profile ?? normalizeSoilGrids(savedSoilGrids?.raw, savedSoilGrids?.checked_at ?? null);
+      setLand(normalizedProfile && savedSoilGrids
+        ? { ...savedLand, regional_context: { ...savedLand.regional_context, soilgrids: { ...savedSoilGrids, profile: normalizedProfile } } }
+        : savedLand);
       setWeather(latest.evidence_payload.weather);
       setClimate(latest.evidence_payload.climate ?? null);
       setSpatial(latest.evidence_payload.spatial ?? null);
@@ -266,6 +272,28 @@ export default function FarmEnvironmentalAssessment({ farmId, farmName, autoRun 
         <div className="panel"><strong>داده خاک منطقه‌ای</strong><p>{soilStatusLabel}</p><small className="muted">{land.regional_context?.soilgrids?.provider ?? "ISRIC SoilGrids"} · تفکیک مکانی اسمی {fa(land.regional_context?.soilgrids?.resolution_m)} متر</small></div>
         <div className="panel"><strong>وضعیت جوی فعلی مدل</strong><p>{fa(weather.current?.temperature_c)}°C · رطوبت {fa(weather.current?.relative_humidity_pct)}٪</p><small className="muted">باد {fa(weather.current?.wind_speed_m_s)} متر بر ثانیه · بارش {fa(weather.current?.precipitation_mm)} میلی‌متر</small></div>
       </div>
+      {land.regional_context?.soilgrids?.profile?.status === "available" && <div className="panel" style={{ marginTop: 16 }}>
+        <strong>شناخت اولیه خاک منطقه</strong>
+        <p className="muted">این اعداد برآورد مدل SoilGrids در پیکسل تقریبی ۲۵۰ متر هستند؛ نتیجه آزمایش خاک همین مزرعه نیست.</p>
+        <div className="farm-form-grid">
+          {(() => {
+            const profile = land.regional_context?.soilgrids?.profile;
+            const top = profile?.depths.find((item) => item.depth === "0-5cm") ?? profile?.depths[0];
+            if (!top) return null;
+            return <>
+              <div><small className="muted">pH · عمق {top.depth}</small><p>{fa(top.ph)}</p></div>
+              <div><small className="muted">شن</small><p>{fa(top.sand_pct)}٪</p></div>
+              <div><small className="muted">سیلت</small><p>{fa(top.silt_pct)}٪</p></div>
+              <div><small className="muted">رس</small><p>{fa(top.clay_pct)}٪</p></div>
+              <div><small className="muted">بافت تخمینی</small><p>{top.texture_class ?? "—"}</p></div>
+            </>;
+          })()}
+        </div>
+        <div className="admin-table-wrap"><table className="admin-table"><thead><tr><th>عمق</th><th>pH</th><th>شن</th><th>سیلت</th><th>رس</th><th>بافت</th></tr></thead><tbody>
+          {land.regional_context.soilgrids.profile.depths.map((depth) => <tr key={depth.depth}><td>{depth.depth}</td><td>{fa(depth.ph)}</td><td>{fa(depth.sand_pct)}٪</td><td>{fa(depth.silt_pct)}٪</td><td>{fa(depth.clay_pct)}٪</td><td>{depth.texture_class ?? "—"}</td></tr>)}
+        </tbody></table></div>
+        <small className="muted">منبع: ISRIC SoilGrids 2.0 · {land.regional_context.soilgrids.profile.checked_at ? new Date(land.regional_context.soilgrids.profile.checked_at).toLocaleDateString("fa-IR") : "تاریخ دریافت ثبت نشده"} · منبع بازه عدم‌قطعیت ارائه نکرده؛ این مقادیر قطعی آزمایشگاهی نیستند.</small>
+      </div>}
       <div style={{ marginTop: 16 }}>
         <strong>پیش‌بینی هفت‌روزه</strong>
         <div className="admin-table-wrap"><table className="admin-table"><thead><tr><th>روز</th><th>کمینه</th><th>بیشینه</th><th>بارش</th><th>تبخیر و تعرق مرجع</th></tr></thead><tbody>

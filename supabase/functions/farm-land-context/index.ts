@@ -1,5 +1,6 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.57.4";
+import { normalizeSoilGrids } from "../_shared/soilgrids.ts";
 const corsHeaders = {"Access-Control-Allow-Origin":"*","Access-Control-Allow-Headers":"authorization, x-client-info, apikey, content-type","Access-Control-Allow-Methods":"POST, OPTIONS","Content-Type":"application/json"};
 function reply(status:number,payload:Record<string,unknown>){return new Response(JSON.stringify(payload),{status,headers:corsHeaders});}
 function isRecord(value:unknown):value is Record<string,unknown>{return typeof value==="object"&&value!==null&&!Array.isArray(value);}
@@ -69,7 +70,18 @@ Deno.serve(async(req:Request)=>{
         soilGrids = { ...soilGrids, status: "provider_unavailable", http_status: response.status, checked_at: new Date().toISOString(), message: "ISRIC SoilGrids REST endpoint did not return a successful response. Retry later or use WCS/WebDAV ingestion." };
       } else {
         const raw = await response.json();
-        soilGrids = { ...soilGrids, status: "available", checked_at: new Date().toISOString(), source_type: "regional_model_prediction", provenance: "ISRIC SoilGrids 2.0; modelled 250 m pixel, not a farm soil test", raw };
+        const checkedAt = new Date().toISOString();
+        const profile = normalizeSoilGrids(raw, checkedAt);
+        soilGrids = {
+          ...soilGrids,
+          status: profile ? "available" : "no_usable_values",
+          checked_at: checkedAt,
+          source_type: "regional_model_prediction",
+          provenance: "ISRIC SoilGrids 2.0; modelled 250 m pixel, not a farm soil test",
+          profile,
+          raw,
+          uncertainty: "The endpoint response did not include uncertainty bounds; none are inferred.",
+        };
       }
     } catch (error) {
       soilGrids = { ...soilGrids, status: "provider_unavailable", checked_at: new Date().toISOString(), message: error instanceof Error ? error.message : "SoilGrids request failed" };
@@ -83,7 +95,7 @@ Deno.serve(async(req:Request)=>{
    soil_tests:(soilResult.data??[]).map((row:Record<string,unknown>)=>({...row,provenance:row.data_source==="laboratory"?"laboratory_record":"recorded_source"})),
    water_tests:(waterResult.data??[]).map((row:Record<string,unknown>)=>({...row,provenance:row.data_source==="laboratory"?"laboratory_record":"recorded_source"})),
    weather_records:(weatherResult.data??[]).map((row:Record<string,unknown>)=>({...row,provenance:row.data_kind==="forecast"?"weather_provider_model_estimate":"stored_weather_record"})),
-   regional_context:{status:soilGrids.status,provider:"ISRIC SoilGrids 2.0",soilgrids:soilGrids,values:soilGrids.status==="available"?soilGrids.raw:null,do_not_infer_farm_level_soil_measurements:true,do_not_use_as_lab_test:true},
+   regional_context:{status:soilGrids.status,provider:"ISRIC SoilGrids 2.0",soilgrids:soilGrids,profile:soilGrids.status==="available"?soilGrids.profile:null,values:soilGrids.status==="available"?soilGrids.raw:null,do_not_infer_farm_level_soil_measurements:true,do_not_use_as_lab_test:true},
    data_quality:{farmer_report_count:farmerReports.length,crop_group_count:cropGroups.length,pond_asset_count:pondAssets.length,soil_test_count:(soilResult.data??[]).length,water_test_count:(waterResult.data??[]).length,regional_dataset_available:soilGrids.status==="available",soilgrids_status:soilGrids.status,location_confirmed_by_farmer:location?.confirmed_by_user===true},
    retrieved_at:new Date().toISOString(),safety:{distinguish_farmer_report_from_lab_and_model_data:true,never_present_regional_estimates_as_farm_measurements:true,missing_values_must_remain_missing:true}
   };
