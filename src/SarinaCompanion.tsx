@@ -218,8 +218,8 @@ export default function SarinaCompanion({isAdmin=false,role="farmer",userId,unre
  },[role,open,conversationMode,workflowContext,farmRegistration,userId]);
  const[conversationId,setConversationId]=useState<string|null>(null);
  const[lastInteractionAt,setLastInteractionAt]=useState<string|null>(null);
- const[returnPromptShownRef]=useState(()=>({current:false}));
- const[openSessionGreetingDoneRef]=useState(()=>({current:false}));
+ const returnPromptShownRef=useRef(false);
+ const openSessionGreetingDoneRef=useRef(false);
  const[historyLoaded,setHistoryLoaded]=useState(false);
  const[welcomeAudioUrl,setWelcomeAudioUrl]=useState<string|undefined>(undefined);
  const[guideSpeechRequest,setGuideSpeechRequest]=useState<{id:string;text:string}|null>(null);
