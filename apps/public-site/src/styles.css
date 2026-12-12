@@ -195,3 +195,9 @@ footer{background:#fbfaf5;border-top:1px solid #e7e8df}
   .market-panel{min-height:230px;padding:25px}
   .market-panel .panel-kicker{margin-top:16px}
 }
+
+
+/* Public order details */
+.product-quantity{display:block;margin-top:8px;color:#7a887d;font-size:10px;line-height:1.8}
+.inquiry-full{grid-column:1/-1}
+@media(max-width:620px){.inquiry-grid{grid-template-columns:1fr}.inquiry-full{grid-column:auto}}
