@@ -198,3 +198,20 @@ Deno.test("SARINA is honest about prices, market evidence and task follow-throug
     if (!guide.includes(expected)) throw new Error("Missing evidence and follow-through instruction: " + expected);
   }
 });
+
+
+Deno.test("first farm registration builds trust through useful land insight before market exploration", () => {
+  const guide = buildSarinaConversationBehaviorGuide([
+    { role: "user", content: "مرز مزرعه‌ام ثبت شد." },
+  ], "fa");
+  for (const expected of [
+    "VALUE BEFORE DATA REQUESTS",
+    "TRUST THROUGH FAMILIAR EVIDENCE",
+    "first value-giving exchange is an evidence-grounded explanation of the land",
+    "before inviting market exploration",
+    "Never infer exact pH, sand percentage, texture, salinity or drainage from coordinates alone",
+    "do not create daily reporting chores",
+  ]) {
+    if (!guide.includes(expected)) throw new Error("Missing first-registration trust policy: " + expected);
+  }
+});
