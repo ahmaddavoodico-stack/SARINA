@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type CSSProperties } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { supabase } from "../lib/supabase";
 // @ts-ignore - plain JavaScript projection module.
 import { createProjection } from "../engine/geo/projection.js";
@@ -7,15 +7,15 @@ import useFarmStore from "../state/farmStore.js";
 
 type Field = { id: string; field_name: string; boundary: any; area?: number | null };
 type Kind = "house" | "warehouse" | "livestock_shed" | "greenhouse" | "water_tank" | "water_reservoir" | "fish_pond" | "pump_house";
-type AssetIntent = { name?: string; asset_type?: string; use?: string; status?: string; location_hint?: string };
+type AssetIntent = { name?: string; asset_type?: string; use?: string; status?: string; location_hint?: string; quantity?: number };
 const catalog: Record<Kind, { label: string; asset_type: string; width: number; depth: number; height: number }> = {
   house: { label: "خانه و ساختمان", asset_type: "other", width: 10, depth: 8, height: 3.5 },
   warehouse: { label: "انبار کشاورزی", asset_type: "other", width: 16, depth: 12, height: 5 },
   livestock_shed: { label: "دامداری و آغل", asset_type: "other", width: 18, depth: 10, height: 4 },
   greenhouse: { label: "گلخانه", asset_type: "other", width: 20, depth: 8, height: 4 },
   water_tank: { label: "مخزن آب", asset_type: "water_tank", width: 3, depth: 3, height: 3 },
-  water_reservoir: { label: "استخر ذخیره آب", asset_type: "other", width: 12, depth: 10, height: 2.5 },
-  fish_pond: { label: "استخر پرورش ماهی", asset_type: "other", width: 12, depth: 8, height: 2 },
+  water_reservoir: { label: "استخر بتنی / ذخیره آب", asset_type: "other", width: 12, depth: 10, height: 2.5 },
+  fish_pond: { label: "استخر خاکی پرورش ماهی", asset_type: "other", width: 16, depth: 12, height: 2 },
   pump_house: { label: "ایستگاه پمپاژ", asset_type: "irrigation_pump", width: 3, depth: 3, height: 2.5 },
 };
 const db = supabase as any;
@@ -32,19 +32,22 @@ function resolveKind(asset: AssetIntent): Kind {
   if (/warehouse|انبار|سوله/.test(label)) return "warehouse";
   if (/livestock|livestock_shed|دامداری|آغل|طویله/.test(label)) return "livestock_shed";
   if (/water_tank|مخزن|تانکر/.test(label)) return "water_tank";
+  if (/concrete_pool|concrete|cement|بتنی/.test(label)) return "water_reservoir";
+  if (/mud_pond|mud|earth|خاکی/.test(label)) return "fish_pond";
   if (/fish_pond|fish.?pond|پرورش ماهی|استخر ماهی/.test(label)) return "fish_pond";
-  if (/water_reservoir|reservoir|\bpond\b|\bpool\b|concrete_pool|mud_pond|استخر|حوضچه|حوض|آبگیر|آب انبار/.test(label)) return "water_reservoir";
+  if (/water_reservoir|reservoir|\bpond\b|\bpool\b|استخر|حوضچه|حوض|آبگیر|آب انبار/.test(label)) return "water_reservoir";
   if (/pump|پمپ|ایستگاه پمپاژ/.test(label)) return "pump_house";
   return "house";
 }
 
 export default function FarmAssetPlacementPanel({ farmId, fields, onSaved }: { farmId: string; fields: Field[]; onSaved?: () => void }) {
-  const [intent, setIntent] = useState<{ kind: Kind; name: string; locationHint: string } | null>(null);
+  const [intent, setIntent] = useState<{ kind: Kind; name: string; locationHint: string; use?: string; status?: string } | null>(null);
   const [assetQueue, setAssetQueue] = useState<AssetIntent[]>([]);
   const [scale, setScale] = useState(1);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const seenAssetKeysRef = useRef(new Set<string>());
   const placementPoint = useFarmStore((s: any) => s.placementPoint);
   const beginPlacement = useFarmStore((s: any) => s.beginPlacement);
   const updatePlacementDraft = useFarmStore((s: any) => s.updatePlacementDraft);
@@ -64,14 +67,26 @@ export default function FarmAssetPlacementPanel({ farmId, fields, onSaved }: { f
   }, [primary]);
 
   useEffect(() => {
-    const receiveIntent = (event: Event) => {
+    let active = true;
+    const receiveIntent = async (event: Event) => {
       const detail = (event as CustomEvent<{ farmId?: string; asset?: AssetIntent; assets?: AssetIntent[] }>).detail;
       if (!detail || (detail.farmId && detail.farmId !== farmId)) return;
       const incoming = Array.isArray(detail.assets) ? detail.assets : detail.asset ? [detail.asset] : [];
-      if (incoming.length) setAssetQueue((current) => [...current, ...incoming].slice(0, 20));
+      if (!incoming.length) return;
+      const { data: savedAssets } = await db.from("farm_assets").select("asset_name").eq("farm_id", farmId).limit(1000);
+      if (!active) return;
+      const savedNames = new Set((savedAssets || []).map((item: any) => String(item.asset_name || "").trim().toLowerCase()));
+      const fresh = incoming.filter((asset) => {
+        const name = String(asset.name || "").trim();
+        const key = name.toLowerCase() + "|" + String(asset.asset_type || "").toLowerCase();
+        if (!name || savedNames.has(name.toLowerCase()) || seenAssetKeysRef.current.has(key)) return false;
+        seenAssetKeysRef.current.add(key);
+        return true;
+      });
+      if (fresh.length) setAssetQueue((current) => [...current, ...fresh].slice(0, 40));
     };
     window.addEventListener("sarina:place-farm-asset", receiveIntent);
-    return () => window.removeEventListener("sarina:place-farm-asset", receiveIntent);
+    return () => { active = false; window.removeEventListener("sarina:place-farm-asset", receiveIntent); };
   }, [farmId]);
 
   useEffect(() => {
@@ -79,8 +94,8 @@ export default function FarmAssetPlacementPanel({ farmId, fields, onSaved }: { f
     const [asset] = assetQueue;
     setAssetQueue((current) => current.slice(1));
     const kind = resolveKind(asset);
-    const name = String(asset.name || catalog[kind].label).trim().slice(0, 160);
-    setIntent({ kind, name, locationHint: String(asset.location_hint || "").slice(0, 240) });
+    const name = String(asset.name || catalog[kind].label).trim().slice(0, 120);
+    setIntent({ kind, name, locationHint: String(asset.location_hint || "").slice(0, 240), use: String(asset.use || "").slice(0, 240), status: String(asset.status || "").slice(0, 120) });
     setScale(1);
     setError("");
     setNotice("سارینا این امکان را از گفت‌وگو تشخیص داد. محل آن را روی نقشه مشخص کن؛ اندازه ماکت فقط نمایشی است.");
@@ -120,6 +135,9 @@ export default function FarmAssetPlacementPanel({ farmId, fields, onSaved }: { f
         placement_status: "farmer_confirmed",
         placement_source: "farmer_selected_on_3d_scene",
         reported_via: "sarina_conversation",
+        farmer_reported_use: intent.use || null,
+        farmer_reported_status: intent.status || null,
+        operational_status_provenance: intent.status ? "farmer_reported" : "not_reported",
       },
     };
     setBusy(true); setError("");
@@ -139,7 +157,7 @@ export default function FarmAssetPlacementPanel({ farmId, fields, onSaved }: { f
     <div dir="rtl" style={panelStyle}>
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
         <b style={{ fontSize: 12 }}>{intent.name}</b>
-        <button type="button" onClick={() => { cancelPlacement(); setIntent(null); setAssetQueue([]); setError(""); }} style={smallButton}>انصراف</button>
+        <button type="button" onClick={() => { cancelPlacement(); setIntent(null); setError(""); }} style={smallButton}>انصراف</button>
       </div>
       <div style={noticeStyle}>{placementPoint ? "ماکت را روی نقشه می‌بینی. اگر محل درست است، تأیید کن." : "برای جانمایی، روی محل موردنظر درون مرز مزرعه لمس کن."}</div>
       {intent.locationHint && <div style={{ fontSize: 10, color: "#607a63", marginTop: 6 }}>توضیح مکانی اعلام‌شده: {intent.locationHint} — این توضیح به‌تنهایی مختصات دقیق نیست.</div>}
