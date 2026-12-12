@@ -1027,11 +1027,11 @@ export async function handlePublicConversation(input: {
           weather: weatherRowsResult.error ? "unavailable" : "available",
           regional_datasets: regionalDatasetsResult.error ? "unavailable" : "available",
         };
-        const storedFarmProfile = farmProfileResult.data ?? {};
+        const storedFarmProfile = (farmProfileResult.data ?? {}) as Record<string, any>;
         const savedRegistration = storedFarmProfile.registration_profile && typeof storedFarmProfile.registration_profile === "object"
           ? storedFarmProfile.registration_profile as Record<string, any> : {};
         const registrationFarmFacts = savedRegistration.farm && typeof savedRegistration.farm === "object"
-          ? savedRegistration.farm : {};
+          ? savedRegistration.farm as Record<string, any> : {};
         farmKnowledgeContext = JSON.stringify({
           schema: "SARINA_FARM_KNOWLEDGE_CONTEXT_V1",
           evidence_rules: [
