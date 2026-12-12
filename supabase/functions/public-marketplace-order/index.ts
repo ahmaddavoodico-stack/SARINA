@@ -1,5 +1,5 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
-import { createClient } from "npm:@supabase/supabase-js@2.119.2";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2.57.4";
 
 const json = (body: Record<string, unknown>, status = 200, origin = "") =>
   new Response(JSON.stringify(body), {
@@ -173,6 +173,8 @@ Deno.serve(async (req: Request) => {
       product_name: product.name, quantity, unit_label: offer?.unit_label || product.unit_label || "unit",
       unit_price: unitPrice, total_amount: total, currency: product.currency || "USD",
       buyer_name: buyerName, buyer_type: buyerType, buyer_country: country, buyer_city: city,
+      buyer_contact_method: contactMethod, buyer_contact_phone: phone || null, buyer_contact_email: email || null,
+      delivery_address: { country, region, city, address_line: addressLine, postal_code: postalCode || null, delivery_preference: deliveryPreference },
       status: order.status,
     },
     source_order_id: order.id,
