@@ -1,5 +1,6 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.57.4";
+import { decideDuplicateRequest, DUPLICATE_REPAIR_GRACE_MS } from "./duplicate-decision.mjs";
 
 const json = (body: Record<string, unknown>, status = 200, origin = "") =>
   new Response(JSON.stringify(body), {
@@ -80,9 +81,29 @@ Deno.serve(async (req: Request) => {
   if (!supabaseUrl || !serviceRoleKey) return json({ error: "سرویس سفارش موقتاً در دسترس نیست." }, 503, origin);
   const admin = createClient(supabaseUrl, serviceRoleKey, { auth: { persistSession: false, autoRefreshToken: false } });
 
-  const { data: duplicate } = await admin.from("marketplace_orders")
-    .select("id,order_number,status").eq("public_request_key", requestKey).maybeSingle();
-  if (duplicate) return json({ ok: true, order_id: duplicate.id, order_number: duplicate.order_number, status: duplicate.status, duplicate: true }, 200, origin);
+  const { data: duplicate, error: duplicateError } = await admin.from("marketplace_orders")
+    .select("id,order_number,status,placed_at").eq("public_request_key", requestKey).maybeSingle();
+  if (duplicateError) return json({ error: "بررسی درخواست قبلی ممکن نشد؛ کمی بعد دوباره تلاش کنید." }, 503, origin);
+  if (duplicate) {
+    const [itemCheck, notificationCheck] = await Promise.all([
+      admin.from("marketplace_order_items").select("id").eq("order_id", duplicate.id).limit(1).maybeSingle(),
+      admin.from("sarina_companion_notifications").select("id").eq("source_order_id", duplicate.id).eq("notification_type", "order_received").limit(1).maybeSingle(),
+    ]);
+    if (itemCheck.error || notificationCheck.error) return json({ error: "بررسی وضعیت سفارش قبلی ممکن نشد؛ کمی بعد دوباره تلاش کنید." }, 503, origin);
+    const decision = decideDuplicateRequest({ status: duplicate.status, placedAt: duplicate.placed_at, hasItems: Boolean(itemCheck.data), hasNotification: Boolean(notificationCheck.data) });
+    if (decision === "return_existing") return json({ ok: true, order_id: duplicate.id, order_number: duplicate.order_number, status: duplicate.status, duplicate: true }, 200, origin);
+    if (decision === "closed") return json({ error: "این درخواست قبلاً ثبت شده اما سفارش آن لغو شده است. برای سفارش جدید دوباره اقدام کنید.", code: "ORDER_ALREADY_CLOSED" }, 409, origin);
+    if (decision === "in_progress") return json({ error: "درخواست قبلی هنوز در حال ثبت است. لطفاً چند لحظه دیگر دوباره تلاش کنید.", code: "ORDER_IN_PROGRESS" }, 409, origin);
+    if (decision === "manual_review") return json({ error: "وضعیت درخواست قبلی نیاز به بررسی دارد. لطفاً از ثبت مجدد خودداری کنید و با پشتیبانی SARINA تماس بگیرید.", code: "ORDER_REVIEW_REQUIRED" }, 409, origin);
+    // The 10-minute grace period exceeds the documented maximum hosted worker lifetime (400s).
+    const cutoff = new Date(Date.now() - DUPLICATE_REPAIR_GRACE_MS).toISOString();
+    const { data: repaired, error: repairError } = await admin.from("marketplace_orders")
+      .update({ status: "cancelled", public_request_key: null, seller_note: "درخواست عمومی ناقص ماند و چون پیام آن به کشاورز تحویل نشده بود، برای تلاش مجدد آزاد شد." })
+      .eq("id", duplicate.id).eq("public_request_key", requestKey).eq("status", "pending_seller_confirmation")
+      .lt("placed_at", cutoff).select("id").maybeSingle();
+    if (repairError) return json({ error: "آزادسازی درخواست ناقص ممکن نشد؛ کمی بعد دوباره تلاش کنید." }, 503, origin);
+    if (!repaired) return json({ error: "درخواست قبلی هم‌زمان در حال بررسی است. لطفاً چند لحظه دیگر دوباره تلاش کنید.", code: "ORDER_IN_PROGRESS" }, 409, origin);
+  }
 
   const { data: product, error: productError } = await admin.from("marketplace_products")
     .select("id,seller_id,name,description,status,market_section,pricing_model,price,currency,unit_label,minimum_order_qty,stock_qty,reserved_qty,image_urls,origin_country,origin_region,quality_grade")
@@ -145,7 +166,10 @@ Deno.serve(async (req: Request) => {
     public_request_key: requestKey, public_tracking_token_hash: trackingHash, order_source: "public_site",
     reservation_expires_at: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
   }).select("id,order_number,status").single();
-  if (orderError || !order) return json({ error: "ثبت سفارش انجام نشد. لطفاً دوباره تلاش کنید." }, 500, origin);
+  if (orderError || !order) {
+    if (orderError?.code === "23505") return json({ error: "این درخواست هم‌زمان ثبت شده است. وضعیت سفارش را دوباره بررسی کنید.", code: "ORDER_IN_PROGRESS" }, 409, origin);
+    return json({ error: "ثبت سفارش انجام نشد. لطفاً دوباره تلاش کنید." }, 500, origin);
+  }
 
   const productSnapshot = {
     name: product.name, description: product.description, image_urls: product.image_urls,

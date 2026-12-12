@@ -1,26 +1,31 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.119.2";
 
-const allowedOrigin = "https://sarina-public-site.vercel.app";
-const corsHeaders = {
-  "Access-Control-Allow-Origin": allowedOrigin,
+const ALLOWED_ORIGINS = new Set([
+  "https://sarina-public-site.vercel.app",
+  "https://sarina-public-site-sarina6.vercel.app",
+]);
+const allowedOrigin = (value: string | null) => value && ALLOWED_ORIGINS.has(value) ? value : "";
+const corsHeaders = (origin = "") => ({
+  "Access-Control-Allow-Origin": origin,
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
   "Vary": "Origin",
-};
+});
+const json = (body: Record<string, unknown>, status = 200, origin = "") =>
+  new Response(JSON.stringify(body), { status, headers: { ...corsHeaders(origin), "Content-Type": "application/json" } });
 
-const json = (body: Record<string, unknown>, status = 200) =>
-  new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, "Content-Type": "application/json" } });
 const clean = (value: unknown, max = 500) => typeof value === "string" ? value.trim().slice(0, max) : "";
 
 Deno.serve(async (req: Request) => {
-  if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
-  if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
-  if (req.headers.get("origin") !== allowedOrigin) return json({ error: "Origin not allowed" }, 403);
-
+  const origin = allowedOrigin(req.headers.get("origin"));
+  const respond = (body: Record<string, unknown>, status = 200) => json(body, status, origin);
+  if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders(origin) });
+  if (req.method !== "POST") return respond({ error: "Method not allowed" }, 405);
+  if (!origin) return respond({ error: "Origin not allowed" }, 403, "");
   let body: Record<string, unknown>;
-  try { body = await req.json(); } catch { return json({ error: "Invalid JSON" }, 400); }
-  if (clean(body.company_website, 200)) return json({ ok: true });
+  try { body = await req.json(); } catch { return respond({ error: "Invalid JSON" }, 400); }
+  if (clean(body.company_website, 200)) return respond({ ok: true });
 
   const productId = clean(body.product_id, 80);
   const buyerName = clean(body.buyer_name, 120);
@@ -36,35 +41,35 @@ Deno.serve(async (req: Request) => {
   const quantity = quantityRaw === "" || quantityRaw === null || quantityRaw === undefined ? null : Number(quantityRaw);
   const unit = clean(body.unit_label, 32);
 
-  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(productId)) return json({ error: "شناسه محصول معتبر نیست." }, 400);
-  if (buyerName.length < 2) return json({ error: "نام خریدار را وارد کنید." }, 400);
-  if (!["wholesaler", "processor", "exporter", "importer", "retailer", "other"].includes(buyerType)) return json({ error: "نوع خریدار معتبر نیست." }, 400);
-  if (!["whatsapp", "phone", "email"].includes(contactMethod)) return json({ error: "روش تماس معتبر نیست." }, 400);
-  if ((contactMethod === "whatsapp" || contactMethod === "phone") && phone.length < 7) return json({ error: "شماره تماس یا واتساپ را وارد کنید." }, 400);
-  if (contactMethod === "email" && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return json({ error: "نشانی ایمیل معتبر وارد کنید." }, 400);
-  if (quantity !== null && (!Number.isFinite(quantity) || quantity <= 0 || quantity > 1000000000)) return json({ error: "مقدار درخواستی معتبر نیست." }, 400);
-  if (body.consent !== true) return json({ error: "برای ثبت درخواست، موافقت با پردازش اطلاعات تماس لازم است." }, 400);
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(productId)) return respond({ error: "شناسه محصول معتبر نیست." }, 400);
+  if (buyerName.length < 2) return respond({ error: "نام خریدار را وارد کنید." }, 400);
+  if (!["wholesaler", "processor", "exporter", "importer", "retailer", "other"].includes(buyerType)) return respond({ error: "نوع خریدار معتبر نیست." }, 400);
+  if (!["whatsapp", "phone", "email"].includes(contactMethod)) return respond({ error: "روش تماس معتبر نیست." }, 400);
+  if ((contactMethod === "whatsapp" || contactMethod === "phone") && phone.length < 7) return respond({ error: "شماره تماس یا واتساپ را وارد کنید." }, 400);
+  if (contactMethod === "email" && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return respond({ error: "نشانی ایمیل معتبر وارد کنید." }, 400);
+  if (quantity !== null && (!Number.isFinite(quantity) || quantity <= 0 || quantity > 1000000000)) return respond({ error: "مقدار درخواستی معتبر نیست." }, 400);
+  if (body.consent !== true) return respond({ error: "برای ثبت درخواست، موافقت با پردازش اطلاعات تماس لازم است." }, 400);
 
   const supabaseUrl = Deno.env.get("SUPABASE_URL");
   const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-  if (!supabaseUrl || !serviceRoleKey) return json({ error: "سرویس موقتاً در دسترس نیست." }, 500);
+  if (!supabaseUrl || !serviceRoleKey) return respond({ error: "سرویس موقتاً در دسترس نیست." }, 500);
   const admin = createClient(supabaseUrl, serviceRoleKey, { auth: { persistSession: false, autoRefreshToken: false } });
 
   const { data: product, error: productError } = await admin.from("marketplace_products")
     .select("id, seller_id, name, status, market_section").eq("id", productId).eq("status", "published").maybeSingle();
-  if (productError || !product) return json({ error: "این محصول دیگر برای درخواست خرید فعال نیست." }, 404);
+  if (productError || !product) return respond({ error: "این محصول دیگر برای درخواست خرید فعال نیست." }, 404);
 
   const { data: seller, error: sellerError } = await admin.from("marketplace_sellers")
     .select("id, verification_status").eq("id", product.seller_id).eq("verification_status", "verified").maybeSingle();
-  if (sellerError || !seller) return json({ error: "فروشنده این محصول هنوز برای عرضه عمومی تأیید نشده است." }, 404);
+  if (sellerError || !seller) return respond({ error: "فروشنده این محصول هنوز برای عرضه عمومی تأیید نشده است." }, 404);
 
   if (product.market_section === "farmer_products") {
     const { data: offer, error: offerError } = await admin.from("marketplace_produce_offers")
       .select("id, seller_id").eq("product_id", product.id).eq("seller_id", seller.id)
       .eq("offer_status", "published").not("farmer_approved_at", "is", null).maybeSingle();
-    if (offerError || !offer) return json({ error: "پیشنهاد این محصول برای درخواست خرید فعال نیست." }, 404);
+    if (offerError || !offer) return respond({ error: "پیشنهاد این محصول برای درخواست خرید فعال نیست." }, 404);
   } else if (product.market_section !== "company_supplies") {
-    return json({ error: "این نوع محصول در بازار عمومی قابل درخواست نیست." }, 400);
+    return respond({ error: "این نوع محصول در بازار عمومی قابل درخواست نیست." }, 400);
   }
 
   const contactColumn = phone ? "contact_phone" : "contact_email";
@@ -72,8 +77,8 @@ Deno.serve(async (req: Request) => {
   const since = new Date(Date.now() - 30 * 60 * 1000).toISOString();
   const { count, error: countError } = await admin.from("marketplace_sales_leads").select("id", { count: "exact", head: true })
     .eq("source_name", "SARINA Public Market").eq(contactColumn, contactValue).gte("created_at", since);
-  if (countError) return json({ error: "ثبت درخواست در حال حاضر ممکن نیست. کمی بعد تلاش کنید." }, 503);
-  if ((count || 0) >= 3) return json({ error: "تعداد درخواست‌ها زیاد است. لطفاً نیم ساعت دیگر تلاش کنید." }, 429);
+  if (countError) return respond({ error: "ثبت درخواست در حال حاضر ممکن نیست. کمی بعد تلاش کنید." }, 503);
+  if ((count || 0) >= 3) return respond({ error: "تعداد درخواست‌ها زیاد است. لطفاً نیم ساعت دیگر تلاش کنید." }, 429);
 
   const { data: lead, error: insertError } = await admin.from("marketplace_sales_leads").insert({
     seller_id: seller.id, product_id: product.id, buyer_name: buyerName, buyer_type: buyerType,
@@ -86,6 +91,6 @@ Deno.serve(async (req: Request) => {
     provenance: { channel: "public_site", product_name: product.name },
   }).select("id").single();
 
-  if (insertError || !lead) return json({ error: "ثبت درخواست انجام نشد. لطفاً دوباره تلاش کنید." }, 500);
-  return json({ ok: true, request_id: lead.id });
+  if (insertError || !lead) return respond({ error: "ثبت درخواست انجام نشد. لطفاً دوباره تلاش کنید." }, 500);
+  return respond({ ok: true, request_id: lead.id });
 });

@@ -1,0 +1,13 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { decideDuplicateRequest, DUPLICATE_REPAIR_GRACE_MS } from "./duplicate-decision.mjs";
+const now = Date.parse("2026-12-12T20:00:00.000Z");
+const base = { status: "pending_seller_confirmation", placedAt: new Date(now - 60_000).toISOString(), hasItems: false, hasNotification: false, nowMs: now };
+test("complete notified order is returned", () => assert.equal(decideDuplicateRequest({ ...base, hasItems: true, hasNotification: true }), "return_existing"));
+test("cancelled complete order is not reported as a new success", () => assert.equal(decideDuplicateRequest({ ...base, status: "cancelled", hasItems: true, hasNotification: true }), "closed"));
+test("recent incomplete order is in progress", () => assert.equal(decideDuplicateRequest(base), "in_progress"));
+test("aged orphan is eligible for conditional repair", () => assert.equal(decideDuplicateRequest({ ...base, placedAt: new Date(now - DUPLICATE_REPAIR_GRACE_MS - 1).toISOString() }), "repair"));
+test("items without notification are repairable after grace", () => assert.equal(decideDuplicateRequest({ ...base, hasItems: true, placedAt: new Date(now - DUPLICATE_REPAIR_GRACE_MS - 1).toISOString() }), "repair"));
+test("notification without item is manual review", () => assert.equal(decideDuplicateRequest({ ...base, hasNotification: true, placedAt: new Date(now - DUPLICATE_REPAIR_GRACE_MS * 2).toISOString() }), "manual_review"));
+test("non-pending incomplete order is manual review", () => assert.equal(decideDuplicateRequest({ ...base, status: "awaiting_payment", placedAt: new Date(now - DUPLICATE_REPAIR_GRACE_MS * 2).toISOString() }), "manual_review"));
+test("invalid timestamp fails safe", () => assert.equal(decideDuplicateRequest({ ...base, placedAt: "invalid" }), "manual_review"));

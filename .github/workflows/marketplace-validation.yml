@@ -1,0 +1,28 @@
+name: Marketplace and public-site validation
+on:
+  push:
+    branches: [main]
+    paths: ["apps/public-site/**", "supabase/functions/public-marketplace-order/**", "supabase/functions/public-marketplace-inquiry/**", ".github/workflows/marketplace-validation.yml"]
+  pull_request:
+    branches: [main]
+    paths: ["apps/public-site/**", "supabase/functions/public-marketplace-order/**", "supabase/functions/public-marketplace-inquiry/**", ".github/workflows/marketplace-validation.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  public-site:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/public-site
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install public-site dependencies
+        run: npm install --no-audit --no-fund
+      - name: Build public site with Vite
+        run: npm run build
+      - name: Test order duplicate decision rules
+        run: node --test ../../supabase/functions/public-marketplace-order/duplicate-decision.test.mjs
