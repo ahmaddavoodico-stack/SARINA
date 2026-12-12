@@ -592,6 +592,9 @@ export async function handlePublicConversation(input: {
   client: SupabaseClient;
   serviceClient: SupabaseClient;
   authUser: User;
+  supabaseUrl: string;
+  publishableKey: string;
+  authorization: string;
   messages: ChatMessage[];
   imageDataUrl?: string;
   conversationId?: string;
@@ -1702,6 +1705,48 @@ Use knowledge_gap only when you cannot give a reliable answer and the question r
     if (saveAssistantError || !savedAssistantMessage) {
       console.error("SARINA assistant message persistence failed", saveAssistantError?.code ?? "UNKNOWN");
       return json(503, { ok: false, code: "CHAT_MESSAGE_SAVE_FAILED" });
+    }
+    // Link a farm-scoped productivity draft to the mission control plane.
+    // A stable draft key makes retries idempotent; this never dispatches work.
+    const productivityMissionDraft = workflowContext === "productivity"
+      ? assistantContentParts.find((part) => part.type === "sarina_workflow" &&
+          part.workflow_context === "productivity" && part.farm_id === verifiedWorkflowFarmId &&
+          typeof part.draft_id === "string")
+      : undefined;
+    if (productivityMissionDraft && verifiedWorkflowFarmId) {
+      const draftId = String(productivityMissionDraft.draft_id);
+      const idempotencyKey = `conversation-productivity:${conversationId}:${draftId}`;
+      try {
+        const missionResponse = await fetch(`${input.supabaseUrl}/functions/v1/sarina-mission-cycle`, {
+          method: "POST",
+          headers: {
+            Authorization: input.authorization,
+            apikey: input.publishableKey,
+            "Content-Type": "application/json",
+            "Idempotency-Key": idempotencyKey,
+          },
+          body: JSON.stringify({
+            action: "create", farm_id: verifiedWorkflowFarmId,
+            mission_type: "productivity_improvement", title: "بهبود بهره‌وری مزرعه",
+            request_summary: latestUserMessage.content.slice(0, 1800), channel: "chat",
+          }),
+          signal: AbortSignal.timeout(8_000),
+        });
+        const missionPayload = await missionResponse.json().catch(() => null);
+        if (missionResponse.ok && missionPayload?.ok === true && typeof missionPayload.mission_id === "string") {
+          const linkedParts = assistantContentParts.map((part) => part === productivityMissionDraft
+            ? { ...part, mission_cycle: { mission_id: missionPayload.mission_id, status: missionPayload.status ?? "active", template_version: 1 } }
+            : part);
+          const { error: missionLinkError } = await serviceClient.from("ai_messages")
+            .update({ content_parts: linkedParts })
+            .eq("id", savedAssistantMessage.id).eq("conversation_id", conversationId);
+          if (missionLinkError) console.error("SARINA mission link persistence failed", missionLinkError.code ?? "UNKNOWN");
+        } else {
+          console.error("SARINA productivity mission bridge unavailable", missionPayload?.code ?? missionResponse.status);
+        }
+      } catch (missionBridgeError) {
+        console.error("SARINA productivity mission bridge failed", missionBridgeError instanceof Error ? missionBridgeError.name : "UNKNOWN");
+      }
     }
     if (marketResearchRequestId && marketResearchReport && !farmCommit) {
       await serviceClient.from("sarina_manus_market_research_requests")
