@@ -48,6 +48,22 @@ async function prepareChatImage(file:File):Promise<string>{
 }
 type FarmRegistrationState={status:string;farm_id?:string|null;draft:Record<string,any>;extracted_fields?:string[];missing_fields?:string[];confidence?:number|null;updated_at?:string}|null;
 
+function buildFarmerReturnGreeting(idleMs:number,timeZone?:string|null):string|null{
+ if(!Number.isFinite(idleMs)||idleMs<60_000)return null;
+ if(idleMs<=4*60*60*1000)return "خوش برگشتی! اگر فرصت داری، ادامه بررسی مزرعه‌ات رو پیش ببریم؟";
+ if(idleMs<=8*60*60*1000)return "خسته نباشی! امروز چطور بود؟ انرژی داری ادامه بدیم یا بذاریم برای فرصت مناسب‌تر؟";
+ let hour:number|null=null;
+ try{
+  if(timeZone)hour=Number(new Intl.DateTimeFormat("en-US",{timeZone,hour:"2-digit",hourCycle:"h23"}).formatToParts(new Date()).find(part=>part.type==="hour")?.value);
+ }catch{/* Fall back to a neutral greeting when the device timezone is unavailable. */}
+ const greeting=hour===null||!Number.isInteger(hour)?"سلام، خوش برگشتی!":
+  hour>=5&&hour<12?"صبح بخیر! امیدوارم روز خوبی در پیش داشته باشی.":
+  hour>=12&&hour<17?"ظهر بخیر! امیدوارم روز خوبی داشته باشی.":
+  hour>=17&&hour<21?"عصر بخیر! امیدوارم روز خوبی رو پشت سر گذاشته باشی.":
+  "شب بخیر! امیدوارم روز خوبی رو پشت سر گذاشته باشی.";
+ return greeting+" هر وقت آماده بودی، از همون‌جایی که با هم متوقف شدیم ادامه می‌دیم.";
+}
+
 function buildFarmAssetPlacementIntents(registration:any, farmerTranscript:string){
  const transcript=String(farmerTranscript||"").toLowerCase();
  if(!transcript.trim())return [];
@@ -201,6 +217,9 @@ export default function SarinaCompanion({isAdmin=false,role="farmer",userId,unre
   return()=>{active=false;};
  },[role,open,conversationMode,workflowContext,farmRegistration,userId]);
  const[conversationId,setConversationId]=useState<string|null>(null);
+ const[lastInteractionAt,setLastInteractionAt]=useState<string|null>(null);
+ const[returnPromptShownRef]=useState(()=>({current:false}));
+ const[openSessionGreetingDoneRef]=useState(()=>({current:false}));
  const[historyLoaded,setHistoryLoaded]=useState(false);
  const[welcomeAudioUrl,setWelcomeAudioUrl]=useState<string|undefined>(undefined);
  const[guideSpeechRequest,setGuideSpeechRequest]=useState<{id:string;text:string}|null>(null);
@@ -371,6 +390,7 @@ export default function SarinaCompanion({isAdmin=false,role="farmer",userId,unre
     if(error||!data?.ok)throw error||new Error("CHAT_HISTORY_UNAVAILABLE");
     if(!active)return;
     setConversationId(typeof data.conversation_id==="string"?data.conversation_id:null);
+    setLastInteractionAt(typeof data.last_interaction_at==="string"?data.last_interaction_at:null);
     if(role==="farmer")setFarmRegistration(data.farm_registration&&typeof data.farm_registration==="object"?data.farm_registration:null);
     try{const welcomeBlob=await loadChatAudio(welcomeAudioId);if(welcomeBlob){setWelcomeAudioUrl(URL.createObjectURL(welcomeBlob));localStorage.setItem("sarina-welcome-audio-v1:"+(userId||"anonymous"),"done");}}catch{/* Welcome audio is optional when local storage is unavailable. */}
     if(role==="farmer"){const cached:Record<string,string>={};for(const item of [{id:"farm-guide-1"},{id:"farm-guide-2"},{id:"farm-guide-3"}]){try{const blob=await loadSharedGuideAudio(item.id);if(blob)cached[item.id]=URL.createObjectURL(blob);}catch{/* Shared guide audio can be generated once on first use. */}}if(active)setGuideAudioUrls(cached);}
@@ -394,6 +414,24 @@ export default function SarinaCompanion({isAdmin=false,role="farmer",userId,unre
   void restoreHistory();
   return()=>{active=false;};
  },[]);
+
+
+ useEffect(()=>{
+  if(!open){openSessionGreetingDoneRef.current=false;return;}
+  if(!historyLoaded||role!=="farmer"||conversationMode!=="sarina"||openSessionGreetingDoneRef.current)return;
+  openSessionGreetingDoneRef.current=true;
+  if(!conversationId||!lastInteractionAt||!messagesRef.current.length)return;
+  const lastTime=Date.parse(lastInteractionAt);
+  if(!Number.isFinite(lastTime))return;
+  const idleMs=Math.max(0,Date.now()-lastTime);
+  const timeZone=(()=>{try{return Intl.DateTimeFormat().resolvedOptions().timeZone;}catch{return null;}})();
+  const greeting=buildFarmerReturnGreeting(idleMs,timeZone);
+  if(!greeting)return;
+  const greetingId="sarina-return-greeting:"+lastInteractionAt;
+  if(messagesRef.current.some(message=>String(message.id)===greetingId))return;
+  returnPromptShownRef.current=true;
+  commitMessages([...messagesRef.current,{id:greetingId,role:"sarina",text:greeting,created_at:new Date().toISOString()}].slice(-12));
+ },[open,historyLoaded,role,conversationMode,conversationId,lastInteractionAt]);
 
  useEffect(()=>()=>{for(const message of messagesRef.current){if(message.audioUrl)URL.revokeObjectURL(message.audioUrl);if(message.imageUrl)URL.revokeObjectURL(message.imageUrl);}},[]);
  useEffect(()=>{
@@ -441,6 +479,7 @@ export default function SarinaCompanion({isAdmin=false,role="farmer",userId,unre
     mode:"conversation",
     conversation_id:conversationId,
     client_timezone:(()=>{try{return Intl.DateTimeFormat().resolvedOptions().timeZone;}catch{return undefined;}})(),
+    return_prompt_shown:returnPromptShownRef.current,
     ...(workflowContext?{workflow_context:workflowContext}:{}),
     ...(workflowFarmId?{workflow_farm_id:workflowFarmId}:{}),
     messages:(()=>{const bounded:Array<{role:"user"|"assistant";content:string}>=[];let remaining=8000;for(const message of [...nextMessages].reverse()){const raw=(message.internalText||message.text||"").trim();if(!raw)continue;const content=raw.slice(0,2000);if(content.length>remaining)continue;bounded.unshift({role:message.role==="farmer"?"user":"assistant",content});remaining-=content.length;if(bounded.length>=8)break;}return bounded;})(),
@@ -450,6 +489,8 @@ export default function SarinaCompanion({isAdmin=false,role="farmer",userId,unre
    }});
    if(error||!data?.ok||typeof data.answer!=="string")throw new Error(typeof data?.code==="string"?data.code:"SARINA_CHAT_REQUEST_FAILED");
    if(typeof data.conversation_id==="string")setConversationId(data.conversation_id);
+   setLastInteractionAt(new Date().toISOString());
+   returnPromptShownRef.current=false;
    if(role==="farmer"&&data.farm_registration&&typeof data.farm_registration==="object"){
     const placementIntents=buildFarmAssetPlacementIntents(data.farm_registration,farmerAssetTranscriptRef.current);
     if(placementIntents.length)window.dispatchEvent(new CustomEvent("sarina:place-farm-asset",{detail:{assets:placementIntents}}));
