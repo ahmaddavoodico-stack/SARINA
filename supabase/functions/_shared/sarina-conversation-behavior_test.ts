@@ -313,7 +313,7 @@ Deno.test("session guide does not repeat a return greeting already displayed by 
   });
   if (!guide.includes("RETURN PROMPT ALREADY DISPLAYED") ||
       !guide.includes("Do not greet again") ||
-      !guide.includes("interpret a brief reply") ||
+      !guide.includes("Interpret a brief reply") ||
       !guide.includes("pause and preserve the resume point")) {
     throw new Error("Expected the assistant to interpret the farmer's answer to the visible return prompt");
   }
