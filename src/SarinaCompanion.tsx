@@ -48,16 +48,47 @@ async function prepareChatImage(file:File):Promise<string>{
 }
 type FarmRegistrationState={status:string;farm_id?:string|null;draft:Record<string,any>;extracted_fields?:string[];missing_fields?:string[];confidence?:number|null;updated_at?:string}|null;
 
-function buildFarmAssetPlacementIntents(registration:any){
+function buildFarmAssetPlacementIntents(registration:any, farmerTranscript:string){
+ const transcript=String(farmerTranscript||"").toLowerCase();
+ if(!transcript.trim())return [];
  const draft=registration?.draft&&typeof registration.draft==="object"?registration.draft:{};
  const infrastructure=Array.isArray(draft.infrastructure)?draft.infrastructure:[];
  const waterStructures=Array.isArray(draft.water_structures)?draft.water_structures:[];
- const normalizedWater=waterStructures.filter((item:any)=>item&&typeof item==="object").map((item:any)=>{
+ const allActive=/همگی\s+فعال|همه\s+فعال|همگی\s+در\s+حال\s+استفاده/.test(transcript);
+ const hasMud=/استخر\s*خاکی|خاکی/.test(transcript);
+ const hasConcrete=/استخر\s*بتنی|بتنی/.test(transcript);
+ const hasFish=/پرورش\s*ماهی|تولید\s*ماهی|ماهی/.test(transcript);
+ const normalizedWater=waterStructures.filter((item:any)=>{
+  if(!item||typeof item!=="object")return false;
+  const descriptor=[item.name,item.type,item.use].filter(Boolean).join(" ").toLowerCase();
+  if(/خاکی|mud|earth/.test(descriptor)&&!hasMud)return false;
+  if(/بتنی|concrete|cement/.test(descriptor)&&!hasConcrete)return false;
+  return hasMud||hasConcrete||hasFish;
+ }).map((item:any)=>{
   const descriptor=[item.name,item.type,item.use].filter(Boolean).join(" ").toLowerCase();
   const assetType=/بتنی|concrete|cement/.test(descriptor)?"concrete_pool":/خاکی|mud|earth/.test(descriptor)?"mud_pond":/fish|ماهی/.test(descriptor)?"fish_pond":"water_reservoir";
-  return {...item,name:String(item.name||item.type||"استخر").trim(),asset_type:item.asset_type||assetType};
+  return {...item,name:String(item.name||item.type||"استخر").trim(),asset_type:item.asset_type||assetType,
+   use:item.use||(hasFish?"پرورش ماهی":null),status:item.status||(allActive?"فعال":null)};
  });
- return [...infrastructure,...normalizedWater].filter((item:any)=>item&&typeof item.name==="string"&&item.name.trim()).flatMap((item:any)=>{
+ const verifiedInfrastructure=infrastructure.filter((item:any)=>{
+  if(!item||typeof item!=="object"||typeof item.name!=="string")return false;
+  const name=String(item.name).trim(),descriptor=[name,item.asset_type,item.use].filter(Boolean).join(" ").toLowerCase();
+  if(!name||/استخر|pond|pool|آبگیر|حوضچه/.test(descriptor))return false;
+  if(/خانه|house/.test(descriptor))return /خانه|منزل|house/.test(transcript);
+  if(/انبار|warehouse/.test(descriptor))return /انبار|warehouse/.test(transcript);
+  if(/گاراژ|garage|پارکینگ/.test(descriptor))return /گاراژ|garage|پارکینگ/.test(transcript);
+  if(/دامداری|livestock|مرغداری|آغل|طویله/.test(descriptor))return /دامداری|مرغ|گوسفند|آغل|طویله/.test(transcript);
+  if(/گلخانه|greenhouse/.test(descriptor))return /گلخانه|greenhouse/.test(transcript);
+  return transcript.includes(name.toLowerCase());
+ });
+ const livestockItems=verifiedInfrastructure.filter((item:any)=>/دامداری|livestock|مرغداری|آغل|طویله/.test([item.name,item.asset_type].filter(Boolean).join(" ").toLowerCase()));
+ let finalInfrastructure=verifiedInfrastructure;
+ if(livestockItems.length>0&&/یک\s+دامداری/.test(transcript)&&/مرغ/.test(transcript)&&/گوسفند/.test(transcript)){
+  const representative=livestockItems.find((item:any)=>/^دامداری$/.test(String(item.name).trim()))||livestockItems[0];
+  finalInfrastructure=verifiedInfrastructure.filter((item:any)=>!livestockItems.includes(item));
+  finalInfrastructure.push({...representative,name:"دامداری",use:"پرورش مرغ و گوسفند",status:representative.status||(allActive?"فعال":null),quantity:1});
+ }
+ return [...finalInfrastructure,...normalizedWater].filter((item:any)=>item&&typeof item.name==="string"&&item.name.trim()).flatMap((item:any)=>{
   const count=Math.max(1,Math.min(20,Math.floor(Number(item.quantity)||1)));
   const baseName=String(item.name).trim().slice(0,100);
   return Array.from({length:count},(_,index)=>({...item,name:count>1?baseName+" "+(index+1):baseName,quantity:1}));
@@ -193,6 +224,8 @@ export default function SarinaCompanion({isAdmin=false,role="farmer",userId,unre
  const[knowledgeGapInboxStatus,setKnowledgeGapInboxStatus]=useState("");
  const[farmRegion,setFarmRegion]=useState<string|undefined>(undefined);
  const messagesRef=useRef<ChatMessage[]>([]);
+ const farmerAssetTranscriptRef=useRef("");
+ const farmerAssetTranscriptLoadedRef=useRef(false);
  const chatBodyRef=useRef<HTMLDivElement|null>(null);
  const pendingVoiceIdRef=useRef<number|null>(null);
  const stickToBottomRef=useRef(true);
@@ -239,8 +272,15 @@ export default function SarinaCompanion({isAdmin=false,role="farmer",userId,unre
  async function refreshConversationMessages(){
   if(!supabase||!conversationId)return;
   try{
-   const{data,error}=await supabase.functions.invoke("sarina-central-intelligence",{body:{mode:"conversation_history"}});
+   const{data,error}=await supabase.functions.invoke("sarina-central-intelligence",{body:{
+    mode:"conversation_history",
+    ...(!farmerAssetTranscriptLoadedRef.current?{include_farmer_asset_transcript:true}:{})
+   }});
    if(error||!data?.ok||!Array.isArray(data.messages))return;
+   if(typeof data.farmer_asset_transcript==="string"){
+    farmerAssetTranscriptRef.current=data.farmer_asset_transcript;
+    farmerAssetTranscriptLoadedRef.current=true;
+   }
    const existing=messagesRef.current;
    const existingById=new Map(existing.map(message=>[String(message.id),message]));
    const remoteMessages:ChatMessage[]=data.messages.map((item:any)=>{
@@ -258,7 +298,7 @@ export default function SarinaCompanion({isAdmin=false,role="farmer",userId,unre
    commitMessages(merged);
    if(typeof data.conversation_id==="string"&&data.conversation_id!==conversationId)setConversationId(data.conversation_id);
    if(role==="farmer"&&data.farm_registration&&typeof data.farm_registration==="object"){
-    const placementIntents=buildFarmAssetPlacementIntents(data.farm_registration);
+    const placementIntents=buildFarmAssetPlacementIntents(data.farm_registration,farmerAssetTranscriptRef.current);
     if(placementIntents.length)window.dispatchEvent(new CustomEvent("sarina:place-farm-asset",{detail:{assets:placementIntents}}));
     setFarmRegistration(data.farm_registration);
    }
@@ -374,7 +414,7 @@ export default function SarinaCompanion({isAdmin=false,role="farmer",userId,unre
    if(error||!data?.ok||typeof data.answer!=="string")throw new Error(typeof data?.code==="string"?data.code:"SARINA_CHAT_REQUEST_FAILED");
    if(typeof data.conversation_id==="string")setConversationId(data.conversation_id);
    if(role==="farmer"&&data.farm_registration&&typeof data.farm_registration==="object"){
-    const placementIntents=buildFarmAssetPlacementIntents(data.farm_registration);
+    const placementIntents=buildFarmAssetPlacementIntents(data.farm_registration,farmerAssetTranscriptRef.current);
     if(placementIntents.length)window.dispatchEvent(new CustomEvent("sarina:place-farm-asset",{detail:{assets:placementIntents}}));
     setFarmRegistration(data.farm_registration);
    }
