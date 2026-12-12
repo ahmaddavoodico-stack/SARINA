@@ -140,6 +140,7 @@ Deno.serve(async (req: Request) => {
     shipping_address: { country, region, city, address_line: addressLine, postal_code: postalCode || null, delivery_preference: deliveryPreference },
     buyer_note: note || null, buyer_contact_name: buyerName, buyer_contact_phone: phone || null,
     buyer_contact_email: email || null, buyer_contact_method: contactMethod, buyer_type: buyerType,
+    buyer_consent_at: new Date().toISOString(), buyer_consent_version: "public-order-v1",
     public_request_key: requestKey, public_tracking_token_hash: trackingHash, order_source: "public_site",
   }).select("id,order_number,status").single();
   if (orderError || !order) return json({ error: "ثبت سفارش انجام نشد. لطفاً دوباره تلاش کنید." }, 500, origin);
