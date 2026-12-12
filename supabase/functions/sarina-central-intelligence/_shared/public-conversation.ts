@@ -1019,10 +1019,15 @@ export async function handlePublicConversation(input: {
           crops: cropCyclesResult.error ? "unavailable" : "available",
           weather: weatherRowsResult.error ? "unavailable" : "available",
         };
+        const storedFarmProfile = farmProfileResult.data ?? {};
+        const savedRegistration = storedFarmProfile.registration_profile && typeof storedFarmProfile.registration_profile === "object"
+          ? storedFarmProfile.registration_profile as Record<string, any> : {};
+        const registrationFarmFacts = savedRegistration.farm && typeof savedRegistration.farm === "object"
+          ? savedRegistration.farm : {};
         farmKnowledgeContext = JSON.stringify({
           schema: "SARINA_FARM_KNOWLEDGE_CONTEXT_V1",
           evidence_rules: [
-            "This context belongs only to the authenticated farmer's active farm.",
+            "This context belongs only to the authenticated farmer active farm.",
             "farmer_reported values are observations, not laboratory-confirmed measurements.",
             "soil_test values describe soil samples only; water_test values describe water samples only. Never transfer pH, EC, salinity, or any other value from one medium to the other.",
             "Regional/model estimates are not farm measurements. Keep provider, resolution, date, uncertainty and limitations attached.",
@@ -1031,25 +1036,50 @@ export async function handlePublicConversation(input: {
             "Reuse known facts and do not ask the farmer to repeat them. Ask only for a missing fact that changes the next decision.",
           ],
           read_status: contextReadStatus,
-          farm: farmProfileResult.data ?? null,
+          farm: {
+            farm_name: storedFarmProfile.farm_name ?? activeFarm.farm_name,
+            total_area: storedFarmProfile.total_area ?? activeFarm.total_area,
+            area_unit: storedFarmProfile.area_unit ?? activeFarm.area_unit,
+            farm_province: storedFarmProfile.farm_province ?? null,
+            farm_district: storedFarmProfile.farm_district ?? null,
+            soil_description: storedFarmProfile.soil_description ?? registrationFarmFacts.soil_description ?? null,
+            water_source_description: storedFarmProfile.water_source_description ?? registrationFarmFacts.water_source_description ?? null,
+            irrigation_method: storedFarmProfile.irrigation_method ?? registrationFarmFacts.irrigation_method ?? null,
+            irrigation_notes: storedFarmProfile.irrigation_notes ?? registrationFarmFacts.irrigation_notes ?? null,
+            drainage_description: storedFarmProfile.drainage_description ?? registrationFarmFacts.drainage_description ?? null,
+            production_notes: storedFarmProfile.production_notes ?? null,
+            water_structures: storedFarmProfile.water_structures ?? [],
+            admin_region_id: storedFarmProfile.admin_region_id ?? null,
+            home_region_id: storedFarmProfile.home_region_id ?? null,
+          },
+          registration_observations: (Array.isArray(savedRegistration.observations) ? savedRegistration.observations : []).slice(0, 25),
           confirmed_location: locationResult.data ?? null,
-          fields: fieldsResult.data ?? [],
+          fields: (fieldsResult.data ?? []).slice(0, 20),
           farmer_observations: (observationsResult.data ?? []).map((row: any) => ({
-            ...row, evidence_class: "farmer_reported_not_independently_verified",
+            observation_type: row.observation_type, observed_at: row.observed_at,
+            description: String(row.description ?? "").slice(0, 900), severity: row.severity,
+            field_id: row.field_id, tree_id: row.tree_id,
+            evidence_class: "farmer_reported_not_independently_verified",
           })),
           soil_laboratory_tests: (soilTestsResult.data ?? []).map((row: any) => ({
-            ...row, evidence_class: row.data_source === "laboratory" ? "laboratory_measurement" : "recorded_source",
+            ...row, notes: String(row.notes ?? "").slice(0, 500),
+            evidence_class: row.data_source === "laboratory" ? "laboratory_measurement" : "recorded_source",
             medium: "soil",
           })),
           water_laboratory_tests: (waterTestsResult.data ?? []).map((row: any) => ({
-            ...row, evidence_class: row.data_source === "laboratory" ? "laboratory_measurement" : "recorded_source",
+            ...row, notes: String(row.notes ?? "").slice(0, 500),
+            evidence_class: row.data_source === "laboratory" ? "laboratory_measurement" : "recorded_source",
             medium: "water",
           })),
-          crop_cycles: cropCyclesResult.data ?? [],
+          crop_cycles: (cropCyclesResult.data ?? []).slice(0, 20),
           stored_weather: (weatherRowsResult.data ?? []).map((row: any) => ({
-            ...row, evidence_class: row.data_kind === "forecast" ? "weather_model_forecast" : "stored_weather_record",
+            observed_at: row.observed_at, temperature_c: row.temperature_c,
+            relative_humidity_pct: row.relative_humidity_pct, precipitation_mm: row.precipitation_mm,
+            wind_speed_m_s: row.wind_speed_m_s, data_kind: row.data_kind,
+            provider: row.raw_payload?.provider ?? null,
+            evidence_class: row.data_kind === "forecast" ? "weather_model_forecast" : "stored_weather_record",
           })),
-        }).slice(0, 9000);
+        });
 
         const { data: assessmentRow, error: assessmentError } = await serviceClient
           .from("farm_environmental_assessments")
