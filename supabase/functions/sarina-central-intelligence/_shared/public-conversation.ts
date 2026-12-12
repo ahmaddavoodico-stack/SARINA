@@ -646,7 +646,7 @@ export async function handlePublicConversation(input: {
   if (workflowContext) {
     if (!roleCodes.includes("farmer")) return json(403, { ok: false, code: "FARMER_WORKFLOW_ONLY" });
     let farmQuery = serviceClient.from("farms")
-      .select("id,farm_name,total_area,area_unit")
+      .select("id,farm_name,total_area,area_unit,admin_region_id,home_region_id,farm_province,farm_district")
       .eq("owner_user_id", profile.id).eq("status", "active");
     if (workflowFarmId) farmQuery = farmQuery.eq("id", workflowFarmId);
     const { data: workflowFarmRows, error: workflowFarmError } = await farmQuery
@@ -983,7 +983,13 @@ export async function handlePublicConversation(input: {
         // Load the farmer's persistent dossier into every ordinary farmer conversation.
         // These are server-side, owner-scoped reads; the model receives evidence labels
         // so farmer reports, laboratory results, and regional model estimates stay distinct.
-        const [farmProfileResult, locationResult, fieldsResult, observationsResult, soilTestsResult, waterTestsResult, cropCyclesResult, weatherRowsResult] = await Promise.all([
+        const regionalDatasetQuery = serviceClient.from("regional_datasets")
+          .select("dataset_type,observed_at,retrieved_at,valid_until,quality_score,confidence_level,payload,region_id")
+          .order("retrieved_at", { ascending: false }).limit(10);
+        const regionIds = [activeFarm.admin_region_id, activeFarm.home_region_id].filter((value: unknown): value is string => typeof value === "string");
+        if (regionIds.length) regionalDatasetQuery.or(`farm_id.eq.${activeFarm.id},region_id.in.(${regionIds.join(",")})`);
+        else regionalDatasetQuery.eq("farm_id", activeFarm.id);
+        const [farmProfileResult, locationResult, fieldsResult, observationsResult, soilTestsResult, waterTestsResult, cropCyclesResult, weatherRowsResult, regionalDatasetsResult] = await Promise.all([
           serviceClient.from("farms")
             .select("farm_name,total_area,area_unit,farm_province,farm_district,soil_description,water_source_description,irrigation_method,irrigation_notes,drainage_description,production_notes,water_structures,irrigation_systems,registration_profile,admin_region_id,home_region_id")
             .eq("id", activeFarm.id).eq("owner_user_id", profile.id).maybeSingle(),
@@ -1008,6 +1014,7 @@ export async function handlePublicConversation(input: {
           serviceClient.from("weather_records")
             .select("observed_at,temperature_c,relative_humidity_pct,precipitation_mm,wind_speed_m_s,data_kind,raw_payload")
             .eq("farm_id", activeFarm.id).order("observed_at", { ascending: false }).limit(8),
+          regionalDatasetQuery,
         ]);
         const contextReadStatus = {
           farm_profile: farmProfileResult.error ? "unavailable" : "available",
@@ -1018,6 +1025,7 @@ export async function handlePublicConversation(input: {
           water_laboratory: waterTestsResult.error ? "unavailable" : "available",
           crops: cropCyclesResult.error ? "unavailable" : "available",
           weather: weatherRowsResult.error ? "unavailable" : "available",
+          regional_datasets: regionalDatasetsResult.error ? "unavailable" : "available",
         };
         const storedFarmProfile = farmProfileResult.data ?? {};
         const savedRegistration = storedFarmProfile.registration_profile && typeof storedFarmProfile.registration_profile === "object"
@@ -1072,6 +1080,13 @@ export async function handlePublicConversation(input: {
             medium: "water",
           })),
           crop_cycles: (cropCyclesResult.data ?? []).slice(0, 20),
+          regional_datasets: (regionalDatasetsResult.data ?? []).map((row: any) => ({
+            dataset_type: row.dataset_type, observed_at: row.observed_at,
+            retrieved_at: row.retrieved_at, valid_until: row.valid_until,
+            quality_score: row.quality_score, confidence_level: row.confidence_level,
+            region_id: row.region_id, payload: row.payload,
+            evidence_class: "regional_dataset_not_farm_measurement",
+          })),
           stored_weather: (weatherRowsResult.data ?? []).map((row: any) => ({
             observed_at: row.observed_at, temperature_c: row.temperature_c,
             relative_humidity_pct: row.relative_humidity_pct, precipitation_mm: row.precipitation_mm,
