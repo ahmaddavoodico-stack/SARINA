@@ -1,5 +1,5 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
-import { createClient } from "npm:@supabase/supabase-js@2.119.2";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2.57.4";
 
 const reply = (status: number, body: Record<string, unknown>, origin = "") =>
   new Response(JSON.stringify(body), { status, headers: {
