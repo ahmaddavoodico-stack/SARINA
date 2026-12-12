@@ -75,7 +75,7 @@ The service-role key is never returned to the client. When durable mode is activ
 
 Provides owner-scoped `get_tree` and `cancel` operations. The caller is authenticated first; the database RPC additionally checks the task owner.
 
-## 7. Current limitations and rollout gates
+## 7. Mission-level orchestration layer\n\nThe SCI Mission Cycle Manager v1 now sits above this durable task runtime. It records mission identity, ordered/dependency-aware stages, pause/resume/cancel, farmer approval evidence, and append-only mission events. It reuses the existing root SCI task and PGMQ runtime; it does not create another queue. No worker consumer is deployed and mission stages are not yet connected to domain adapters or the farmer UI. See [SCI Mission Cycle Manager](sci-mission-cycle-manager.md).\n\n## 8. Current limitations and rollout gates
 
 - No specialist or model/provider is invoked by this runtime.
 - The queue worker consumer is not deployed.
