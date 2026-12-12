@@ -252,6 +252,7 @@ export default function FarmEnvironmentalAssessment({ farmId, farmName, autoRun 
     soilStatus === "provider_unavailable" ? "منبع خاک فعلاً در دسترس نیست" :
     soilStatus === "waiting_for_confirmed_coordinates" ? "نیازمند مختصات معتبر" : "هنوز بررسی نشده";
   const latest = snapshots[0];
+  const soilProfile = land?.regional_context?.soilgrids?.profile;
 
   return <article className="panel" style={{ marginTop: 18 }}>
     <div className="section-title">
@@ -272,13 +273,12 @@ export default function FarmEnvironmentalAssessment({ farmId, farmName, autoRun 
         <div className="panel"><strong>داده خاک منطقه‌ای</strong><p>{soilStatusLabel}</p><small className="muted">{land.regional_context?.soilgrids?.provider ?? "ISRIC SoilGrids"} · تفکیک مکانی اسمی {fa(land.regional_context?.soilgrids?.resolution_m)} متر</small></div>
         <div className="panel"><strong>وضعیت جوی فعلی مدل</strong><p>{fa(weather.current?.temperature_c)}°C · رطوبت {fa(weather.current?.relative_humidity_pct)}٪</p><small className="muted">باد {fa(weather.current?.wind_speed_m_s)} متر بر ثانیه · بارش {fa(weather.current?.precipitation_mm)} میلی‌متر</small></div>
       </div>
-      {land.regional_context?.soilgrids?.profile?.status === "available" && <div className="panel" style={{ marginTop: 16 }}>
+      {soilProfile?.status === "available" && <div className="panel" style={{ marginTop: 16 }}>
         <strong>شناخت اولیه خاک منطقه</strong>
         <p className="muted">این اعداد برآورد مدل SoilGrids در پیکسل تقریبی ۲۵۰ متر هستند؛ نتیجه آزمایش خاک همین مزرعه نیست.</p>
         <div className="farm-form-grid">
           {(() => {
-            const profile = land.regional_context?.soilgrids?.profile;
-            const top = profile?.depths.find((item) => item.depth === "0-5cm") ?? profile?.depths[0];
+            const top = soilProfile.depths.find((item) => item.depth === "0-5cm") ?? soilProfile.depths[0];
             if (!top) return null;
             return <>
               <div><small className="muted">pH · عمق {top.depth}</small><p>{fa(top.ph)}</p></div>
@@ -290,9 +290,9 @@ export default function FarmEnvironmentalAssessment({ farmId, farmName, autoRun 
           })()}
         </div>
         <div className="admin-table-wrap"><table className="admin-table"><thead><tr><th>عمق</th><th>pH</th><th>شن</th><th>سیلت</th><th>رس</th><th>بافت</th></tr></thead><tbody>
-          {land.regional_context.soilgrids.profile.depths.map((depth) => <tr key={depth.depth}><td>{depth.depth}</td><td>{fa(depth.ph)}</td><td>{fa(depth.sand_pct)}٪</td><td>{fa(depth.silt_pct)}٪</td><td>{fa(depth.clay_pct)}٪</td><td>{depth.texture_class ?? "—"}</td></tr>)}
+          {soilProfile.depths.map((depth) => <tr key={depth.depth}><td>{depth.depth}</td><td>{fa(depth.ph)}</td><td>{fa(depth.sand_pct)}٪</td><td>{fa(depth.silt_pct)}٪</td><td>{fa(depth.clay_pct)}٪</td><td>{depth.texture_class ?? "—"}</td></tr>)}
         </tbody></table></div>
-        <small className="muted">منبع: ISRIC SoilGrids 2.0 · {land.regional_context.soilgrids.profile.checked_at ? new Date(land.regional_context.soilgrids.profile.checked_at).toLocaleDateString("fa-IR") : "تاریخ دریافت ثبت نشده"} · منبع بازه عدم‌قطعیت ارائه نکرده؛ این مقادیر قطعی آزمایشگاهی نیستند.</small>
+        <small className="muted">منبع: ISRIC SoilGrids 2.0 · {soilProfile.checked_at ? new Date(land.regional_context.soilgrids.profile.checked_at).toLocaleDateString("fa-IR") : "تاریخ دریافت ثبت نشده"} · منبع بازه عدم‌قطعیت ارائه نکرده؛ این مقادیر قطعی آزمایشگاهی نیستند.</small>
       </div>}
       <div style={{ marginTop: 16 }}>
         <strong>پیش‌بینی هفت‌روزه</strong>
