@@ -48,22 +48,37 @@ async function prepareChatImage(file:File):Promise<string>{
 }
 type FarmRegistrationState={status:string;farm_id?:string|null;draft:Record<string,any>;extracted_fields?:string[];missing_fields?:string[];confidence?:number|null;updated_at?:string}|null;
 
-function buildFarmerReturnGreeting(idleMs:number,timeZone?:string|null):string|null{
+function buildFarmerReturnGreeting(idleMs:number,timeZone:string|null|undefined,language:"fa"|"ar"|"az"|"en"):string|null{
  if(!Number.isFinite(idleMs)||idleMs<=0)return null;
- if(idleMs<=4*60*60*1000)return "خوش برگشتی! اگر فرصت داری، ادامه بررسی مزرعه‌ات رو پیش ببریم؟";
- if(idleMs<=8*60*60*1000)return "خسته نباشی! امروز چطور بود؟ انرژی داری ادامه بدیم یا بذاریم برای فرصت مناسب‌تر؟";
  let hour:number|null=null;
  try{
   if(timeZone)hour=Number(new Intl.DateTimeFormat("en-US",{timeZone,hour:"2-digit",hourCycle:"h23"}).formatToParts(new Date()).find(part=>part.type==="hour")?.value);
  }catch{/* Fall back to a neutral greeting when the device timezone is unavailable. */}
- const greeting=hour===null||!Number.isInteger(hour)?"سلام، خوش برگشتی!":
-  hour>=5&&hour<12?"صبح بخیر! امیدوارم روز خوبی در پیش داشته باشی.":
-  hour>=12&&hour<17?"ظهر بخیر! امیدوارم روز خوبی داشته باشی.":
-  hour>=17&&hour<21?"عصر بخیر! امیدوارم روز خوبی رو پشت سر گذاشته باشی.":
-  "شب بخیر! امیدوارم روز خوبی رو پشت سر گذاشته باشی.";
+ const recent=idleMs<=4*60*60*1000;
+ const afterWork=idleMs>4*60*60*1000&&idleMs<=8*60*60*1000;
+ if(language==="ar"){
+  if(recent)return "أهلاً بعودتك! إذا كان لديك وقت، هل نكمل من حيث توقفنا؟";
+  if(afterWork)return "يعطيك العافية! كيف كان يومك؟ هل لديك طاقة لنكمل أم نؤجل إلى وقت أنسب؟";
+  const greeting=hour===null||!Number.isInteger(hour)?"أهلاً بعودتك!":hour>=5&&hour<12?"صباح الخير، أتمنى لك يوماً طيباً.":hour>=12&&hour<17?"طاب يومك، أتمنى أن يكون يومك جيداً.":hour>=17&&hour<21?"مساء الخير، أتمنى أن يكون يومك قد سار جيداً.":"ليلة هادئة، أتمنى أن يكون يومك قد سار جيداً.";
+  return greeting+" عندما تكون مستعداً، نكمل من حيث توقفنا.";
+ }
+ if(language==="az"){
+  if(recent)return "Yenidən xoş gəldin! Vaxtın varsa, qaldığımız yerdən davam edək?";
+  if(afterWork)return "Əlinə sağlıq! Bu günün necə keçdi? Davam etməyə enerjin var, yoxsa sonraya saxlayaq?";
+  const greeting=hour===null||!Number.isInteger(hour)?"Yenidən xoş gəldin!":hour>=5&&hour<12?"Sabahın xeyir! Gözəl gün arzulayıram.":hour>=12&&hour<17?"Günortan xeyir! Ümid edirəm günün yaxşı keçir.":hour>=17&&hour<21?"Axşamın xeyir! Ümid edirəm günün yaxşı keçib.":"Gecən xeyrə! Ümid edirəm günün yaxşı keçib.";
+  return greeting+" Hazır olanda qaldığımız yerdən davam edərik.";
+ }
+ if(language==="en"){
+  if(recent)return "Welcome back! If you have time, shall we continue where we left off?";
+  if(afterWork)return "Good work today! How has your day been? Do you have the energy to continue, or would another time suit you better?";
+  const greeting=hour===null||!Number.isInteger(hour)?"Welcome back!":hour>=5&&hour<12?"Good morning. I hope you have a good day ahead.":hour>=12&&hour<17?"Good afternoon. I hope your day is going well.":hour>=17&&hour<21?"Good evening. I hope your day has gone well.":"Good night. I hope you had a good day.";
+  return greeting+" Whenever you're ready, we can continue from where we paused.";
+ }
+ if(recent)return "خوش برگشتی! اگر فرصت داری، ادامه بررسی مزرعه‌ات رو پیش ببریم؟";
+ if(afterWork)return "خسته نباشی! امروز چطور بود؟ انرژی داری ادامه بدیم یا بذاریم برای فرصت مناسب‌تر؟";
+ const greeting=hour===null||!Number.isInteger(hour)?"سلام، خوش برگشتی!":hour>=5&&hour<12?"صبح بخیر! امیدوارم روز خوبی در پیش داشته باشی.":hour>=12&&hour<17?"ظهر بخیر! امیدوارم روز خوبی داشته باشی.":hour>=17&&hour<21?"عصر بخیر! امیدوارم روز خوبی رو پشت سر گذاشته باشی.":"شب بخیر! امیدوارم روز خوبی رو پشت سر گذاشته باشی.";
  return greeting+" هر وقت آماده بودی، از همون‌جایی که با هم متوقف شدیم ادامه می‌دیم.";
 }
-
 function buildFarmAssetPlacementIntents(registration:any, farmerTranscript:string){
  const transcript=String(farmerTranscript||"").toLowerCase();
  if(!transcript.trim())return [];
@@ -425,7 +440,10 @@ export default function SarinaCompanion({isAdmin=false,role="farmer",userId,unre
   if(!Number.isFinite(lastTime))return;
   const idleMs=Math.max(0,Date.now()-lastTime);
   const timeZone=(()=>{try{return Intl.DateTimeFormat().resolvedOptions().timeZone;}catch{return null;}})();
-  const greeting=buildFarmerReturnGreeting(idleMs,timeZone);
+  const storedLocale=(()=>{try{return localStorage.getItem("sarina-conversation-locale")||localStorage.getItem("sarina-language")||navigator.language||"fa";}catch{return "fa";}})();
+  const localeBase=storedLocale.toLowerCase().split("-")[0];
+  const language=localeBase==="ar"||localeBase==="az"||localeBase==="en"?localeBase:"fa";
+  const greeting=buildFarmerReturnGreeting(idleMs,timeZone,language);
   if(!greeting)return;
   const greetingId="sarina-return-greeting:"+lastInteractionAt;
   if(messagesRef.current.some(message=>String(message.id)===greetingId))return;
