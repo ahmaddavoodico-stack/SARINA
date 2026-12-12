@@ -440,6 +440,7 @@ export default function SarinaCompanion({isAdmin=false,role="farmer",userId,unre
    const{data,error}=await supabase.functions.invoke("sarina-central-intelligence",{body:{
     mode:"conversation",
     conversation_id:conversationId,
+    client_timezone:(()=>{try{return Intl.DateTimeFormat().resolvedOptions().timeZone;}catch{return undefined;}})(),
     ...(workflowContext?{workflow_context:workflowContext}:{}),
     ...(workflowFarmId?{workflow_farm_id:workflowFarmId}:{}),
     messages:(()=>{const bounded:Array<{role:"user"|"assistant";content:string}>=[];let remaining=8000;for(const message of [...nextMessages].reverse()){const raw=(message.internalText||message.text||"").trim();if(!raw)continue;const content=raw.slice(0,2000);if(content.length>remaining)continue;bounded.unshift({role:message.role==="farmer"?"user":"assistant",content});remaining-=content.length;if(bounded.length>=8)break;}return bounded;})(),
