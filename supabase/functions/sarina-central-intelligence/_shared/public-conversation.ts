@@ -826,7 +826,7 @@ export async function handlePublicConversation(input: {
     if (workflowContext === "productivity") {
       previousWorkflowDraft = parts.find((part: any) => part?.type === "sarina_workflow" &&
         part?.workflow_context === "productivity" && part?.farm_id === verifiedWorkflowFarmId &&
-        part?.state === "pending_confirmation") ?? null;
+        ["pending_confirmation", "committed_pending_mission"].includes(part?.state)) ?? null;
     }
     if (workflowContext === "store") {
       previousStoreWorkflowDraft = parts.find((part: any) => part?.type === "sarina_workflow" &&
@@ -888,13 +888,15 @@ export async function handlePublicConversation(input: {
         } },
       }) : null;
       const confirmationAnswer = commit.ok
-        ? `اطلاعات بهره‌وری با موفقیت در پرونده همین مزرعه ثبت شد. ${commit.saved_measurements} شاخص عملکرد و ${commit.saved_observations} مشاهده زمینه‌ای ذخیره شد. ${(commit.baseline_created || commit.baseline_updated) ? "خط پایه اولیه گزارش‌شده " + (commit.baseline_created ? "ایجاد" : "به‌روزرسانی") + " شد و تکمیل شاخص‌های اصلی آن " + (commit.baseline_completeness ?? 0) + "٪ است؛ تا تکمیل شاخص‌ها در پیش‌نویس می‌ماند و داده‌های گزارش‌شده به‌تنهایی مبنای مقایسه علمی نیستند. " : ""}منبع همه موارد «گزارش کشاورز» ثبت شده و هنوز به‌عنوان اندازه‌گیری آزمایشگاهی یا تأییدشده مستقل علامت نخورده‌اند. حالا می‌خواهم بدانم آیا دوست داری یک متخصص انسانی هم در کنار سارینا همراهت باشد تا در زمینه‌های موردنیازت کمک کند؟ تلاش می‌کنیم همکاری با حداقل هزینه و بدون فشار مالی باشد. 🌱`
+        ? `اطلاعات بهره‌وری با موفقیت در پرونده همین مزرعه ثبت شد. ${commit.saved_measurements} شاخص عملکرد و ${commit.saved_observations} مشاهده زمینه‌ای ذخیره شد. ${(commit.baseline_created || commit.baseline_updated) ? "خط پایه اولیه گزارش‌شده " + (commit.baseline_created ? "ایجاد" : "به‌روزرسانی") + " شد و تکمیل شاخص‌های اصلی آن " + (commit.baseline_completeness ?? 0) + "٪ است؛ تا تکمیل شاخص‌ها در پیش‌نویس می‌ماند و داده‌های گزارش‌شده به‌تنهایی مبنای مقایسه علمی نیستند. " : ""}منبع همه موارد «گزارش کشاورز» ثبت شده و هنوز به‌عنوان اندازه‌گیری آزمایشگاهی یا تأییدشده مستقل علامت نخورده‌اند. ${productivityMissionCycle ? "مأموریت پیگیری بهبود بهره‌وری نیز ایجاد شد. " : "ثبت داده‌ها انجام شد، اما ایجاد مأموریت پیگیری هنوز تأیید نشده است؛ برای تلاش دوباره کافی است همین عبارت «تأیید و ثبت کن» را بفرستی. "} ${productivityMissionCycle ? "حالا می‌خواهم بدانم آیا دوست داری یک متخصص انسانی هم در کنار سارینا همراهت باشد تا در زمینه‌های موردنیازت کمک کند؟ تلاش می‌کنیم همکاری با حداقل هزینه و بدون فشار مالی باشد." : "پس از ایجاد مأموریت، مرحله بعد را با هم ادامه می‌دهیم."} 🌱`
         : `ثبت اطلاعات کامل نشد (کد ${commit.code}). مواردی که پیش‌تر با موفقیت ثبت شده‌اند با شناسه همین پیش‌نویس از ثبت تکراری محافظت می‌شوند؛ لطفاً کمی بعد دوباره تلاش کنیم.`;
       const { data: confirmationMessage, error: confirmationSaveError } = await serviceClient.from("ai_messages")
         .insert({
           conversation_id: conversationId, sender_type: "assistant", message_text: confirmationAnswer,
           content_parts: commit.ok
-            ? (productivityMissionCycle ? [{ type: "sarina_workflow_commit", workflow_context: "productivity", farm_id: verifiedWorkflowFarmId, draft_id: draftId, state: "committed", mission_cycle: productivityMissionCycle }] : [])
+            ? (productivityMissionCycle
+              ? [{ type: "sarina_workflow_commit", workflow_context: "productivity", farm_id: verifiedWorkflowFarmId, draft_id: draftId, state: "committed", mission_cycle: productivityMissionCycle }]
+              : [{ type: "sarina_workflow_commit", workflow_context: "productivity", farm_id: verifiedWorkflowFarmId, draft_id: draftId, state: "committed_pending_mission" }])
             : [{ ...previousWorkflowDraft, state: "pending_confirmation", commit_result: commit }],
           status: "complete",
         }).select("id").single();
@@ -902,7 +904,7 @@ export async function handlePublicConversation(input: {
       await serviceClient.from("ai_messages").update({
         content_parts: [{
           ...previousWorkflowDraft,
-          state: commit.ok ? "committed" : "pending_confirmation",
+          state: commit.ok ? (productivityMissionCycle ? "committed" : "committed_pending_mission") : "pending_confirmation",
           commit_result: commit,
           committed_at: commit.ok ? new Date().toISOString() : null,
           ...(productivityMissionCycle ? { mission_cycle: productivityMissionCycle } : {}),
