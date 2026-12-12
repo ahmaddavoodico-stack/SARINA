@@ -73,7 +73,35 @@ function Structure({ s }) {
   const wallColour = hl ? '#fde047' : (s.colors.wall ?? '#e7e0cf');
   const roofColour = s.colors.roof ?? '#475569';
 
-  if (s.type === 'water_reservoir' || s.type === 'fish_pond') { return ( <group position={[s.x, s.y, s.z]} rotation={[0, s.yawRad, 0]} {...pick}><mesh position={[0, 0.18, 0]} receiveShadow><boxGeometry args={[f.width, 0.36, f.depth]} /><meshStandardMaterial color="#a89b83" roughness={0.92} /></mesh><mesh position={[0, 0.38, 0]}><boxGeometry args={[f.width * 0.88, 0.05, f.depth * 0.86]} /><meshStandardMaterial color="#3197b1" roughness={0.18} transparent opacity={0.9} /></mesh></group> ); }
+  if (s.type === 'water_reservoir') {
+    return (
+      <group position={[s.x, s.y, s.z]} rotation={[0, s.yawRad, 0]} {...pick}>
+        <mesh position={[0, 0.22, 0]} receiveShadow>
+          <boxGeometry args={[f.width, 0.44, f.depth]} />
+          <meshStandardMaterial color={hl ? "#fde047" : "#b9c1c2"} roughness={0.72} />
+        </mesh>
+        <mesh position={[0, 0.47, 0]}>
+          <boxGeometry args={[f.width * 0.86, 0.05, f.depth * 0.84]} />
+          <meshStandardMaterial color="#3197b1" roughness={0.18} transparent opacity={0.92} />
+        </mesh>
+      </group>
+    );
+  }
+
+  if (s.type === 'fish_pond') {
+    return (
+      <group position={[s.x, s.y, s.z]} rotation={[0, s.yawRad, 0]} {...pick}>
+        <mesh position={[0, 0.2, 0]} receiveShadow>
+          <boxGeometry args={[f.width, 0.4, f.depth]} />
+          <meshStandardMaterial color={hl ? "#fde047" : "#8b6b45"} roughness={0.98} />
+        </mesh>
+        <mesh position={[0, 0.43, 0]}>
+          <boxGeometry args={[f.width * 0.82, 0.05, f.depth * 0.8]} />
+          <meshStandardMaterial color="#3197b1" roughness={0.22} transparent opacity={0.9} />
+        </mesh>
+      </group>
+    );
+  }
 
   if (s.type === 'greenhouse') { return ( <group position={[s.x, s.y, s.z]} rotation={[0, s.yawRad, 0]} {...pick}><mesh position={[0, f.height / 2, 0]} castShadow><boxGeometry args={[f.width, f.height, f.depth]} /><meshPhysicalMaterial color="#b9d9c0" transparent opacity={0.3} roughness={0.22} /></mesh>{Array.from({ length: Math.max(3, Math.min(9, Math.round(f.width / 3))) }, (_, i) => <mesh key={i} position={[-f.width / 2 + (i + 0.5) * f.width / Math.max(3, Math.min(9, Math.round(f.width / 3))), f.height / 2, 0]}><boxGeometry args={[0.07, f.height, f.depth]} /><meshStandardMaterial color="#668b73" metalness={0.45} /></mesh>)}</group> ); }
 
