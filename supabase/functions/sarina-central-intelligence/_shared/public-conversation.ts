@@ -1728,7 +1728,7 @@ Use knowledge_gap only when you cannot give a reliable answer and the question r
           body: JSON.stringify({
             action: "create", farm_id: verifiedWorkflowFarmId,
             mission_type: "productivity_improvement", title: "بهبود بهره‌وری مزرعه",
-            request_summary: latestUserMessage.content.slice(0, 1800), channel: "chat",
+            request_summary: "مأموریت گفت‌وگومحور برای ثبت شواهد و بهبود بهره‌وری مزرعه.", channel: "chat",
           }),
           signal: AbortSignal.timeout(8_000),
         });
