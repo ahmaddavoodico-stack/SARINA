@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { containsPoint } from '../engine/index.js';
 import useFarmStore from '../state/farmStore.js';
 import Environment from './Environment.jsx';
@@ -12,17 +13,50 @@ import { plotHeight } from './geometry.js';
 
 function PlacementSurface({ geometry }) {
   const active = useFarmStore((s) => s.placementMode);
-  const setPoint = useFarmStore((s) => s.setPlacementPoint);
+  const dragging = useFarmStore((s) => s.placementDragging);
+  const point = useFarmStore((s) => s.placementPoint);
+  const setPreviewPoint = useFarmStore((s) => s.setPlacementPreviewPoint);
+  const startDrag = useFarmStore((s) => s.startPlacementDrag);
+  const moveDrag = useFarmStore((s) => s.movePlacementDrag);
+  const endDrag = useFarmStore((s) => s.endPlacementDrag);
+  const cancelDrag = useFarmStore((s) => s.cancelPlacementDrag);
+
+  // Spawn the first ghost at the parcel centre so the current construction step is visible immediately.
+  useEffect(() => {
+    if (!active || point || !geometry.ring?.length) return;
+    const centre = geometry.ring.reduce((acc, p) => [acc[0] + p[0] / geometry.ring.length, acc[1] + p[1] / geometry.ring.length], [0, 0]);
+    setPreviewPoint(centre);
+  }, [active, point, geometry, setPreviewPoint]);
+
+  const update = (event, lock = false) => {
+    if (!active) return;
+    event.stopPropagation();
+    const candidate = [event.point.x, event.point.z];
+    if (!containsPoint(geometry.ring, candidate)) return;
+    if (lock) endDrag(candidate);
+    else if (dragging) moveDrag(candidate);
+    else setPreviewPoint(candidate);
+  };
+
   return (
     <mesh
       rotation={[-Math.PI / 2, 0, 0]}
       position={[0, geometry.elevation?.baseMeters ?? 0.9, 0]}
-      onClick={(event) => {
+      onPointerMove={(event) => update(event)}
+      onPointerDown={(event) => {
         if (!active) return;
         event.stopPropagation();
-        const point = [event.point.x, event.point.z];
-        if (containsPoint(geometry.ring, point)) setPoint(point);
+        const candidate = [event.point.x, event.point.z];
+        if (!containsPoint(geometry.ring, candidate)) return;
+        startDrag(candidate);
+        event.target.setPointerCapture?.(event.pointerId);
       }}
+      onPointerUp={(event) => {
+        if (!active || !dragging) return;
+        update(event, true);
+        event.target.releasePointerCapture?.(event.pointerId);
+      }}
+      onPointerCancel={() => cancelDrag()}
     >
       <planeGeometry args={[4000, 4000]} />
       <meshBasicMaterial transparent opacity={0} depthWrite={false} side={2} />
@@ -33,6 +67,7 @@ function PlacementSurface({ geometry }) {
 function PlacementPreview() {
   const point = useFarmStore((s) => s.placementPoint);
   const draft = useFarmStore((s) => s.placementDraft);
+  const locked = useFarmStore((s) => s.placementLocked);
   if (!point || !draft) return null;
   const dimensions = {
     house: [10, 3.5, 8], warehouse: [16, 5, 12], livestock_shed: [18, 4, 10],
@@ -41,16 +76,26 @@ function PlacementPreview() {
   }[draft.kind] || [8, 3, 6];
   const scale = Number(draft.scale) || 1;
   const [width, height, depth] = dimensions.map((value) => value * scale);
+  const tint = locked ? "#45a56a" : "#f0a52b";
   return (
     <group position={[point[0], 0.92, point[1]]}>
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.035, 0]}>
+        <ringGeometry args={[Math.max(width, depth) * 0.48, Math.max(width, depth) * 0.52, 40]} />
+        <meshBasicMaterial color={tint} transparent opacity={0.9} side={2} />
+      </mesh>
       {draft.kind === 'water_tank'
-        ? <mesh position={[0, height / 2, 0]}><cylinderGeometry args={[width / 2, width / 2, height, 24]} /><meshStandardMaterial color="#e6a23c" transparent opacity={0.58} /></mesh>
+        ? <mesh position={[0, height / 2, 0]}><cylinderGeometry args={[width / 2, width / 2, height, 24]} /><meshStandardMaterial color="#e6a23c" transparent opacity={0.68} /></mesh>
         : draft.kind === 'fish_pond' || draft.kind === 'water_reservoir'
           ? <group>
-              <mesh position={[0, 0.2, 0]}><boxGeometry args={[width, 0.4, depth]} /><meshStandardMaterial color={draft.kind === 'fish_pond' ? "#8b6b45" : "#b9c1c2"} transparent opacity={0.72} /></mesh>
-              <mesh position={[0, 0.43, 0]}><boxGeometry args={[width * (draft.kind === 'fish_pond' ? 0.82 : 0.86), 0.05, depth * (draft.kind === 'fish_pond' ? 0.8 : 0.84)]} /><meshStandardMaterial color="#3197b1" transparent opacity={0.82} /></mesh>
+              <mesh position={[0, 0.2, 0]}><boxGeometry args={[width, 0.4, depth]} /><meshStandardMaterial color={draft.kind === 'fish_pond' ? "#8b6b45" : "#b9c1c2"} transparent opacity={0.78} /></mesh>
+              <mesh position={[0, 0.43, 0]}><boxGeometry args={[width * (draft.kind === 'fish_pond' ? 0.82 : 0.86), 0.05, depth * (draft.kind === 'fish_pond' ? 0.8 : 0.84)]} /><meshStandardMaterial color="#3197b1" transparent opacity={0.86} /></mesh>
             </group>
-          : <mesh position={[0, height / 2, 0]}><boxGeometry args={[width, height, depth]} /><meshStandardMaterial color="#e6a23c" transparent opacity={0.58} /></mesh>}
+          : draft.kind === 'house'
+            ? <group>
+                <mesh position={[0, height / 2, 0]}><boxGeometry args={[width, height, depth]} /><meshStandardMaterial color="#e6a23c" transparent opacity={0.58} /></mesh>
+                <mesh position={[0, height + 0.48, 0]} rotation={[0, Math.PI / 4, 0]}><coneGeometry args={[Math.hypot(width, depth) / 1.45, 0.96, 4]} /><meshStandardMaterial color="#b76a35" transparent opacity={0.7} /></mesh>
+              </group>
+            : <mesh position={[0, height / 2, 0]}><boxGeometry args={[width, height, depth]} /><meshStandardMaterial color="#e6a23c" transparent opacity={0.58} /></mesh>}
     </group>
   );
 }
