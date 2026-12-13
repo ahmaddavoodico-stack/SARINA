@@ -26,7 +26,7 @@ Every material numeric claim belongs to one of these classes:
 - Source name and HTTPS URL where applicable.
 - Conservative confidence, assumptions, and limitations.
 
-The sanitizer rejects malformed numeric values and inverted ranges. It downgrades external/research claims without a source name, HTTPS URL, and valid date. Unsourced model estimates are always `indicative` and cannot retain high confidence. Iranian rial and toman share ISO currency code `IRR` but retain distinct display denominations; the numeric amount is never silently rescaled.
+The sanitizer rejects malformed numeric values and inverted ranges. It downgrades external/research claims unless the source name and exact HTTPS URL both occur in server-retrieved approved evidence and the date is valid. Unsourced model estimates are always `indicative` and cannot retain high confidence. Iranian rial and toman share ISO currency code `IRR` but retain distinct display denominations; the numeric amount is never silently rescaled.
 
 ## Runtime placement
 
