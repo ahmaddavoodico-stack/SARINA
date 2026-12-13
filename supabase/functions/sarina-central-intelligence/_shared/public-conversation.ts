@@ -1677,7 +1677,8 @@ Use knowledge_gap only when you cannot give a reliable answer and the question r
           ] }
         : message
     );
-    const useAstraForActiveFarm = !isVisionRequest && roleCodes.includes("farmer") && activeFarmId === ASTRA_FARM_ID;
+    const conversationFarmId = activeFarmId ?? verifiedWorkflowFarmId;
+    const useAstraForActiveFarm = !isVisionRequest && roleCodes.includes("farmer") && conversationFarmId === ASTRA_FARM_ID;
     const providerApiKey = isVisionRequest ? visionApiKey : useAstraForActiveFarm ? ashnaApiKey : groqApiKey;
     if (!providerApiKey) {
       await serviceClient.rpc("sarina_release_public_chat_budget", { p_request_id: requestId });
