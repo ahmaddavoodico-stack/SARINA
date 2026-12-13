@@ -1642,14 +1642,15 @@ Use knowledge_gap only when you cannot give a reliable answer and the question r
         if (typeof structured?.answer !== "string" || !structured.answer.trim()) throw new Error("INVALID_FARMER_CHAT_JSON");
         answer = structured.answer.trim();
         speechMessages = sanitizeSpeechMessages(structured.speech_messages, answer);
-        const trustedEstimateSourceUrls = extractTrustedSarinaSourceUrls(
+        const trustedEstimateEvidenceText = [
           agriKnowledgeContext,
           faqPromptContext,
           environmentalAssessmentContext,
           marketResearchReport ? JSON.stringify(marketResearchReport) : "",
-        );
+        ].filter((value): value is string => typeof value === "string" && value.length > 0).join("\\n");
+        const trustedEstimateSourceUrls = extractTrustedSarinaSourceUrls(trustedEstimateEvidenceText);
         estimates = (Array.isArray(structured.estimates) ? structured.estimates.slice(0, 6) : [])
-          .map((item: unknown) => sanitizeSarinaEstimate(item, trustedEstimateSourceUrls))
+          .map((item: unknown) => sanitizeSarinaEstimate(item, trustedEstimateSourceUrls, trustedEstimateEvidenceText))
           .filter((item: SarinaEstimateV1 | null): item is SarinaEstimateV1 => item !== null);
         const gap = structured.knowledge_gap;
         const allowedGapCategories = new Set<KnowledgeGapCategory>([
