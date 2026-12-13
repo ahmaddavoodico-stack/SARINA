@@ -80,8 +80,7 @@ Deno.test("SARINA persona stays fictional, transparent, context-sensitive and se
   const guide = buildSarinaConversationBehaviorGuide([
     { role: "user", content: "خودت چند سالته و ازدواج کردی؟" },
   ], "fa");
-  if (!guide.includes("fictional female persona") ||
-      !guide.includes("SARINA is an AI assistant") ||
+  if (!guide.includes("SARINA is an AI assistant, not a human being") ||
       !guide.includes("symbolic fiction only") ||
       !guide.includes("Never change, promise to change") ||
       !guide.includes("Do not use flirtation or persona jokes during serious agricultural decisions")) {
