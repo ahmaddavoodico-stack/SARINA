@@ -12,9 +12,6 @@ import { buildMissionContextPrompt } from "./mission-context-prompt.ts";
 import { buildSarinaEstimationGuide, extractTrustedSarinaSourceUrls, sanitizeSarinaEstimate, toSarinaEstimateRow, type SarinaEstimateV1 } from "./estimation-engine.ts";
 
 const MODEL = "openai/gpt-oss-20b";
-const ASTRA_MODEL = "gpt-6-astra";
-const ASTRA_FARM_ID = "08872307-d7c5-448b-861e-ccbf85c17faf";
-const ASTRA_BASE_URL = "https://api.ashna.ai/v1/api";
 const VISION_MODEL = "sarina-qwen3-vl-2b";
 
 export function shouldUseAstraForConversation(roleCodes: readonly string[], farmId: string | null): boolean {
@@ -1130,7 +1127,6 @@ export async function handlePublicConversation(input: {
 
   const isVisionRequest = Boolean(imageDataUrl);
   const groqApiKey = Deno.env.get("GROQ_API_KEY");
-  const ashnaApiKey = Deno.env.get("ASHNA_API_KEY");
   const rawVisionBaseUrl = Deno.env.get("SARINA_QWEN_VISION_BASE_URL")?.trim() || "";
   const visionBaseUrl = rawVisionBaseUrl.endsWith("/") ? rawVisionBaseUrl.slice(0, -1) : rawVisionBaseUrl;
   const visionApiKey = Deno.env.get("SARINA_QWEN_VISION_API_KEY")?.trim();
@@ -1687,19 +1683,17 @@ Use knowledge_gap only when you cannot give a reliable answer and the question r
           ] }
         : message
     );
-    const providerApiKey = useAstraForActiveFarm ? ashnaApiKey : isVisionRequest ? visionApiKey : groqApiKey;
+    const providerApiKey = isVisionRequest ? visionApiKey : groqApiKey;
     if (!providerApiKey) {
       await serviceClient.rpc("sarina_release_public_chat_budget", { p_request_id: requestId });
       return json(503, {
         ok: false,
-        code: useAstraForActiveFarm ? "ASTRA_PROVIDER_CREDENTIAL_MISSING" : isVisionRequest ? "VISION_PROVIDER_NOT_CONFIGURED" : "AI_PROVIDER_CREDENTIAL_MISSING",
+        code: isVisionRequest ? "VISION_PROVIDER_NOT_CONFIGURED" : "AI_PROVIDER_CREDENTIAL_MISSING",
       });
     }
-    const endpoint = useAstraForActiveFarm
-      ? `${ASTRA_BASE_URL}/chat/completions`
-      : isVisionRequest ? visionEndpoint : "https://api.groq.com/openai/v1/chat/completions";
-    const providerModel = useAstraForActiveFarm ? ASTRA_MODEL : isVisionRequest ? visionModel : MODEL;
-    const providerName = useAstraForActiveFarm ? "ASHNA_ASTRA" : isVisionRequest ? "QWEN_VISION" : "GROQ";
+    const endpoint = isVisionRequest ? visionEndpoint : "https://api.groq.com/openai/v1/chat/completions";
+    const providerModel = isVisionRequest ? visionModel : MODEL;
+    const providerName = isVisionRequest ? "QWEN_VISION" : "GROQ";
     const requestHeaders = {
       Authorization: `Bearer ${providerApiKey}`,
       "Content-Type": "application/json",
@@ -2153,10 +2147,8 @@ Use knowledge_gap only when you cannot give a reliable answer and the question r
       speech_messages: journeyReportToAppend
         ? sanitizeSpeechMessages([...speechMessages.slice(0, 2), journeyReportToAppend.slice(0, 180)], finalAnswer)
         : sanitizeSpeechMessages(finalAnswer === answer ? speechMessages : null, finalAnswer),
-      provider: useAstraForActiveFarm
-        ? (isVisionRequest ? "ashna-astra-vision" : "ashna-astra")
-        : isVisionRequest ? "self-hosted-qwen" : "groq",
-      model: useAstraForActiveFarm ? ASTRA_MODEL : isVisionRequest ? visionModel : MODEL,
+      provider: isVisionRequest ? "self-hosted-qwen" : "groq",
+      model: isVisionRequest ? visionModel : MODEL,
       role: roleCodes,
       language,
       faq_retrieval: {
