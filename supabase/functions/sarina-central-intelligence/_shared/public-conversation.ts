@@ -9,6 +9,7 @@ import { recordFaqQuestionSignal } from "./faq-question-signal.ts";
 import { buildKnowledgeGapContext, recordKnowledgeGap, type KnowledgeGapCategory } from "./knowledge-gap-inbox.ts";
 import { normalizeSoilGrids } from "../../_shared/soilgrids.ts";
 import { buildMissionContextPrompt } from "./mission-context-prompt.ts";
+import { buildSarinaEstimationGuide } from "./estimation-engine.ts";
 
 const MODEL = "openai/gpt-oss-20b";
 const VISION_MODEL = "sarina-qwen3-vl-2b";
@@ -1579,6 +1580,7 @@ Use knowledge_gap only when you cannot give a reliable answer and the question r
     buildSarinaConversationPhraseGuide(language),
     buildSarinaConversationBehaviorGuide(modelMessages, language),
     buildSarinaSessionExperienceGuide({ isFarmer: roleCodes.includes("farmer"), conversationAgeMs, idleMs, localHour, language, returnPromptShown: input.returnPromptShown === true }),
+    buildSarinaEstimationGuide(),
     buildSarinaResponseReviewGuide(),
     roleCodes.includes("farmer") && !workflowContext ? "FINAL RESPONSE FORMAT OVERRIDE: output valid JSON only with exactly the top-level keys answer, farm_registration, speech_messages, and knowledge_gap. knowledge_gap is null when no gap exists; otherwise it is an object with category, reason, and optional research_brief. answer is the full farmer-facing reply in natural Persian; farm_registration is a compact patch of only explicitly reported facts; speech_messages is an array of 1–3 concise spoken Persian summaries, each no longer than 180 characters, with the most important result and next action. Never put the full answer into speech_messages. Do not output markdown fences or any text outside JSON." : "",
   ].join(" ");
