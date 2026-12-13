@@ -1906,7 +1906,12 @@ Use knowledge_gap only when you cannot give a reliable answer and the question r
     }
     let estimatePersistence: "none" | "saved" | "message_fallback" = "none";
     if (estimates.length) {
-      let estimateFarmId = verifiedWorkflowFarmId ?? conversation?.farm_id ?? null;
+      let estimateFarmId = verifiedWorkflowFarmId;
+      if (!estimateFarmId && conversation?.farm_id) {
+        const { data: conversationFarm } = await serviceClient.from("farms").select("id")
+          .eq("id", conversation.farm_id).eq("owner_user_id", profile.id).eq("status", "active").maybeSingle();
+        if (conversationFarm?.id) estimateFarmId = conversationFarm.id;
+      }
       if (!estimateFarmId) {
         const { data: ownedFarmRows, error: ownedFarmLookupError } = await serviceClient.from("farms")
           .select("id").eq("owner_user_id", profile.id).eq("status", "active")
