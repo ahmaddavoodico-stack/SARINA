@@ -277,7 +277,8 @@ export default function FarmSceneEngineView({ farm, fields, crops, height = "cla
   if (error || !summary) return <div style={{ ...shell, display: "grid", placeItems: "center", padding: 18, color: "#8a3d2c", fontSize: 13, textAlign: "center" }}>{error || "اطلاعات کافی برای نمایش نقشه وجود ندارد."}</div>;
 
   return (
-    <div style={shell} dir="rtl">
+    <div style={{ width: "100%", display: "flex", flexDirection: "column", gap: 10 }} dir="rtl">
+    <div style={shell}>
       {renderError ? (
         <FarmSceneSafeFallback farm={farm} fields={fields} onRetry={() => { setRenderError(false); setRenderAttempt((value) => value + 1); }} />
       ) : (
@@ -306,7 +307,7 @@ export default function FarmSceneEngineView({ farm, fields, crops, height = "cla
           </Canvas>
         </FarmSceneRenderBoundary>
       )}
-      <FarmAssetPlacementPanel farmId={farm.id} fields={fields} onSaved={() => setAssetRefresh((v) => v + 1)} />\n      <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer" style={{ position: "absolute", right: 10, bottom: 8, padding: "3px 6px", borderRadius: 6, background: "#ffffffc9", color: "#52675a", fontSize: 9, textDecoration: "none" }}>© OpenStreetMap contributors</a>
+      <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer" style={{ position: "absolute", right: 10, bottom: 8, padding: "3px 6px", borderRadius: 6, background: "#ffffffc9", color: "#52675a", fontSize: 9, textDecoration: "none" }}>© OpenStreetMap contributors</a>
       <div style={{ position: "absolute", left: 10, top: 10, display: "flex", gap: 5, pointerEvents: "auto" }}>
         <button type="button" onClick={() => setCameraMode("isometric")} style={controlStyle}>ایزومتریک</button>
         <button type="button" onClick={() => setCameraMode("overview")} style={controlStyle}>نمای بالا</button>
@@ -324,6 +325,8 @@ export default function FarmSceneEngineView({ farm, fields, crops, height = "cla
         <div style={{ fontSize: 10, color: "#607a63", margin: "4px 0 7px" }}>{inspector.subtitle || inspector.kind} · {inspector.id}</div>
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 6 }}>{inspector.fields.map((f: any, i: number) => <div key={i} style={{ background: "#f0f5ed", borderRadius: 7, padding: 6 }}><div style={{ fontSize: 9, color: "#718472" }}>{f.label}</div><b style={{ fontSize: 10 }}>{f.value == null ? "ثبت نشده" : String(f.value)}</b></div>)}</div>
       </div>}
+    </div>
+    <FarmAssetPlacementPanel farmId={farm.id} fields={fields} onSaved={() => setAssetRefresh((v) => v + 1)} />
     </div>
   );
 }
