@@ -1906,9 +1906,17 @@ Use knowledge_gap only when you cannot give a reliable answer and the question r
     }
     let estimatePersistence: "none" | "saved" | "message_fallback" = "none";
     if (estimates.length) {
+      let estimateFarmId = verifiedWorkflowFarmId ?? conversation?.farm_id ?? null;
+      if (!estimateFarmId) {
+        const { data: ownedFarmRows, error: ownedFarmLookupError } = await serviceClient.from("farms")
+          .select("id").eq("owner_user_id", profile.id).eq("status", "active")
+          .order("created_at", { ascending: false }).limit(2);
+        // Link a general estimate to a farm only when the owner has exactly one active farm.
+        if (!ownedFarmLookupError && ownedFarmRows?.length === 1) estimateFarmId = ownedFarmRows[0].id;
+      }
       const estimateRows = estimates.map((estimate, index) => toSarinaEstimateRow(estimate, {
         ownerUserId: profile.id,
-        farmId: verifiedWorkflowFarmId ?? conversation?.farm_id ?? null,
+        farmId: estimateFarmId,
         conversationId,
         assistantMessageId: savedAssistantMessage.id,
       }, index));
