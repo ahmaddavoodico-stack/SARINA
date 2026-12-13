@@ -16,6 +16,10 @@ const ASTRA_MODEL = "gpt-6-astra";
 const ASTRA_FARM_ID = "08872307-d7c5-448b-861e-ccbf85c17faf";
 const ASTRA_BASE_URL = "https://api.ashna.ai/v1/api";
 const VISION_MODEL = "sarina-qwen3-vl-2b";
+
+export function shouldUseAstraForConversation(roleCodes: readonly string[], farmId: string | null): boolean {
+  return roleCodes.includes("farmer") && farmId === ASTRA_FARM_ID;
+}
 const MAX_MESSAGES = 8;
 const MAX_MESSAGE_CHARS = 2_000;
 const MAX_TOTAL_CHARS = 8_000;
@@ -1129,25 +1133,6 @@ export async function handlePublicConversation(input: {
   const visionApiKey = Deno.env.get("SARINA_QWEN_VISION_API_KEY")?.trim();
   const visionModel = Deno.env.get("SARINA_QWEN_VISION_MODEL")?.trim() || VISION_MODEL;
   let visionEndpoint = "";
-  if (isVisionRequest) {
-    if (!visionBaseUrl || !visionApiKey) {
-      await serviceClient.rpc("sarina_release_public_chat_budget", { p_request_id: requestId });
-      return json(503, { ok: false, code: "VISION_PROVIDER_NOT_CONFIGURED" });
-    }
-    try {
-      const parsed = new URL(visionBaseUrl);
-      const localDevelopmentHost = parsed.hostname === "localhost" || parsed.hostname === "127.0.0.1";
-      if ((parsed.protocol !== "https:" && !localDevelopmentHost) ||
-          !(parsed.pathname.endsWith("/") ? parsed.pathname.slice(0, -1) : parsed.pathname).endsWith("/v1") ||
-          parsed.username || parsed.password || parsed.search || parsed.hash) {
-        throw new Error("INVALID_VISION_ENDPOINT");
-      }
-      visionEndpoint = visionBaseUrl + "/chat/completions";
-    } catch {
-      await serviceClient.rpc("sarina_release_public_chat_budget", { p_request_id: requestId });
-      return json(503, { ok: false, code: "VISION_PROVIDER_CONFIGURATION_INVALID" });
-    }
-  }
 
   const roleLabel = roleCodes.join(", ");
   let registrationDraftContext = "";
@@ -1667,6 +1652,28 @@ Use knowledge_gap only when you cannot give a reliable answer and the question r
     roleCodes.includes("farmer") && !workflowContext ? "FINAL RESPONSE FORMAT OVERRIDE: output valid JSON only with exactly the top-level keys answer, farm_registration, speech_messages, knowledge_gap, estimates, and journey_update. knowledge_gap is null when no gap exists; otherwise use category, reason and optional research_brief. estimates is an array of zero to six SARINA_ESTIMATE_V1 objects for material numeric claims; use [] when none. Each estimate must include schema, domain, subject, metric, estimate_kind, status, value or range, unit, currency, confidence, assumptions and limitations; include source_name, source_url, as_of_date and region only when genuinely known. answer is the full farmer-facing reply in the user's language; farm_registration is a compact patch of only explicitly reported facts; speech_messages is 1–3 concise spoken summaries, each no longer than 180 characters. journey_update is a compact internal state object with meaningful_turn (boolean), summary, active_goal, current_priority, preferred_focus, interest_signals, open_loops, next_action and progress_report. Set meaningful_turn false for a purely social acknowledgement or a side question that adds no lasting farm/goal context. interest_signals items must contain topic, strength and evidence_quotes; use only exact short quotations from farmer messages, and record a preference only when one quote explicitly expresses preference or at least two separate quotes show repeated voluntary engagement. Never infer a preference from a single unrelated question or from assistant messages. progress_report must be null unless at least four meaningful farmer turns have passed since the previous report and there is concrete new understanding or progress; when present, write only two short sentences in the user's language describing verified progress and the next useful step. Never invent completion, measurements, actions or outcomes. Keep journey_update concise; do not put it in answer. Do not output markdown fences or any text outside JSON." : "",
   ].join(" ");
 
+  const conversationFarmId = activeFarmId ?? verifiedWorkflowFarmId;
+  const useAstraForActiveFarm = shouldUseAstraForConversation(roleCodes, conversationFarmId);
+  if (isVisionRequest && !useAstraForActiveFarm) {
+    if (!visionBaseUrl || !visionApiKey) {
+      await serviceClient.rpc("sarina_release_public_chat_budget", { p_request_id: requestId });
+      return json(503, { ok: false, code: "VISION_PROVIDER_NOT_CONFIGURED" });
+    }
+    try {
+      const parsed = new URL(visionBaseUrl);
+      const localDevelopmentHost = parsed.hostname === "localhost" || parsed.hostname === "127.0.0.1";
+      if ((parsed.protocol !== "https:" && !localDevelopmentHost) ||
+          !(parsed.pathname.endsWith("/") ? parsed.pathname.slice(0, -1) : parsed.pathname).endsWith("/v1") ||
+          parsed.username || parsed.password || parsed.search || parsed.hash) {
+        throw new Error("INVALID_VISION_ENDPOINT");
+      }
+      visionEndpoint = visionBaseUrl + "/chat/completions";
+    } catch {
+      await serviceClient.rpc("sarina_release_public_chat_budget", { p_request_id: requestId });
+      return json(503, { ok: false, code: "VISION_PROVIDER_CONFIGURATION_INVALID" });
+    }
+  }
+
   const startedAt = Date.now();
   try {
     const providerMessages = modelMessages.map((message, index) =>
@@ -1677,9 +1684,7 @@ Use knowledge_gap only when you cannot give a reliable answer and the question r
           ] }
         : message
     );
-    const conversationFarmId = activeFarmId ?? verifiedWorkflowFarmId;
-    const useAstraForActiveFarm = !isVisionRequest && roleCodes.includes("farmer") && conversationFarmId === ASTRA_FARM_ID;
-    const providerApiKey = isVisionRequest ? visionApiKey : useAstraForActiveFarm ? ashnaApiKey : groqApiKey;
+    const providerApiKey = useAstraForActiveFarm ? ashnaApiKey : isVisionRequest ? visionApiKey : groqApiKey;
     if (!providerApiKey) {
       await serviceClient.rpc("sarina_release_public_chat_budget", { p_request_id: requestId });
       return json(503, {
@@ -1687,11 +1692,11 @@ Use knowledge_gap only when you cannot give a reliable answer and the question r
         code: useAstraForActiveFarm ? "ASTRA_PROVIDER_CREDENTIAL_MISSING" : isVisionRequest ? "VISION_PROVIDER_NOT_CONFIGURED" : "AI_PROVIDER_CREDENTIAL_MISSING",
       });
     }
-    const endpoint = isVisionRequest ? visionEndpoint : useAstraForActiveFarm
+    const endpoint = useAstraForActiveFarm
       ? `${ASTRA_BASE_URL}/chat/completions`
-      : "https://api.groq.com/openai/v1/chat/completions";
-    const providerModel = isVisionRequest ? visionModel : useAstraForActiveFarm ? ASTRA_MODEL : MODEL;
-    const providerName = isVisionRequest ? "QWEN_VISION" : useAstraForActiveFarm ? "ASHNA_ASTRA" : "GROQ";
+      : isVisionRequest ? visionEndpoint : "https://api.groq.com/openai/v1/chat/completions";
+    const providerModel = useAstraForActiveFarm ? ASTRA_MODEL : isVisionRequest ? visionModel : MODEL;
+    const providerName = useAstraForActiveFarm ? "ASHNA_ASTRA" : isVisionRequest ? "QWEN_VISION" : "GROQ";
     const requestHeaders = {
       Authorization: `Bearer ${providerApiKey}`,
       "Content-Type": "application/json",
@@ -1722,7 +1727,7 @@ Use knowledge_gap only when you cannot give a reliable answer and the question r
     const rawContent = data?.choices?.[0]?.message?.content;
     const usage = data?.usage;
     if (typeof rawContent !== "string" || !rawContent.trim() ||
-        (!isVisionRequest && (!Number.isInteger(usage?.prompt_tokens) || !Number.isInteger(usage?.completion_tokens)))) {
+        ((!isVisionRequest || useAstraForActiveFarm) && (!Number.isInteger(usage?.prompt_tokens) || !Number.isInteger(usage?.completion_tokens)))) {
       throw new Error(`${providerName}_INVALID_RESPONSE`);
     }
     let answer = rawContent.trim();
@@ -1842,10 +1847,11 @@ Use knowledge_gap only when you cannot give a reliable answer and the question r
     let farmCommit: Awaited<ReturnType<typeof confirmFarmRegistration>> | null = null;
     let finalAnswer = answer;
     let marketResearchDispatch: { ok: boolean; status: string; code?: string; task_id?: string; task_url?: string; duplicate?: boolean } | null = null;
-    // Self-hosted Qwen has no per-token API charge. Keep it inside the shared request/rate guard,
-    // but settle zero billable API tokens so it does not consume the $10 external-API budget.
-    const totalInputTokens = isVisionRequest ? 0 : usage.prompt_tokens as number;
-    const totalOutputTokens = isVisionRequest ? 0 : usage.completion_tokens as number;
+    // Only the self-hosted Qwen fallback is non-billable. Astra image and text requests
+    // are external API calls and must be counted against the shared external-API budget.
+    const selfHostedVision = isVisionRequest && !useAstraForActiveFarm;
+    const totalInputTokens = selfHostedVision ? 0 : usage.prompt_tokens as number;
+    const totalOutputTokens = selfHostedVision ? 0 : usage.completion_tokens as number;
     if (roleCodes.includes("farmer") && !workflowContext) {
       if (activeFarmId && journeyStateToPersist) {
         try {
@@ -2144,8 +2150,10 @@ Use knowledge_gap only when you cannot give a reliable answer and the question r
       speech_messages: journeyReportToAppend
         ? sanitizeSpeechMessages([...speechMessages.slice(0, 2), journeyReportToAppend.slice(0, 180)], finalAnswer)
         : sanitizeSpeechMessages(finalAnswer === answer ? speechMessages : null, finalAnswer),
-      provider: isVisionRequest ? "self-hosted-qwen" : "groq",
-      model: isVisionRequest ? visionModel : MODEL,
+      provider: useAstraForActiveFarm
+        ? (isVisionRequest ? "ashna-astra-vision" : "ashna-astra")
+        : isVisionRequest ? "self-hosted-qwen" : "groq",
+      model: useAstraForActiveFarm ? ASTRA_MODEL : isVisionRequest ? visionModel : MODEL,
       role: roleCodes,
       language,
       faq_retrieval: {
@@ -2175,9 +2183,9 @@ Use knowledge_gap only when you cannot give a reliable answer and the question r
       } : null,
     });
   } catch (error) {
-    // A self-hosted inference request has no per-token provider bill; release its API-budget
-    // reservation at zero. For Groq, conservatively retain the unknown-cost settlement.
-    if (isVisionRequest) {
+    // Only the self-hosted Qwen fallback has no per-token provider bill. Astra vision
+    // and all text providers retain an unknown-cost reservation when the call fails.
+    if (isVisionRequest && !useAstraForActiveFarm) {
       await serviceClient.rpc("sarina_settle_public_chat_budget", {
         p_request_id: requestId, p_input_tokens: 0, p_output_tokens: 0, p_latency_ms: Date.now() - startedAt,
       });
@@ -2186,13 +2194,15 @@ Use knowledge_gap only when you cannot give a reliable answer and the question r
     }
     const code = error instanceof Error ? error.message : "AI_PROVIDER_REQUEST_FAILED";
     console.error("SARINA public chat provider error", code);
-    const visionProviderFailed = isVisionRequest && code.startsWith("QWEN_VISION");
-    return json(code === "GROQ_HTTP_429" ? 429 : code === "GROQ_HTTP_413" ? 413 : 502, {
+    const visionProviderFailed = isVisionRequest && !useAstraForActiveFarm && code.startsWith("QWEN_VISION");
+    const providerRateLimited = code.endsWith("_HTTP_429");
+    const providerRequestTooLarge = code.endsWith("_HTTP_413");
+    return json(providerRateLimited ? 429 : providerRequestTooLarge ? 413 : 502, {
       ok: false,
-      code: code === "GROQ_HTTP_429" ? "AI_PROVIDER_RATE_LIMITED"
-        : code === "GROQ_HTTP_413" ? "AI_PROVIDER_REQUEST_TOO_LARGE"
+      code: providerRateLimited ? "AI_PROVIDER_RATE_LIMITED"
+        : providerRequestTooLarge ? "AI_PROVIDER_REQUEST_TOO_LARGE"
         : visionProviderFailed ? "VISION_PROVIDER_UNAVAILABLE" : "AI_PROVIDER_UNAVAILABLE",
-      retryable: code === "GROQ_HTTP_413" ? false : true,
+      retryable: providerRequestTooLarge ? false : true,
     });
   }
 }
