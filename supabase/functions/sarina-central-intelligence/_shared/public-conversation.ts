@@ -18,7 +18,10 @@ const ASTRA_BASE_URL = "https://api.ashna.ai/v1/api";
 const VISION_MODEL = "sarina-qwen3-vl-2b";
 
 export function shouldUseAstraForConversation(roleCodes: readonly string[], farmId: string | null): boolean {
-  return roleCodes.includes("farmer") && farmId === ASTRA_FARM_ID;
+  // Ashna Astra has been disconnected by the owner; all text conversations use Groq.
+  void roleCodes;
+  void farmId;
+  return false;
 }
 const MAX_MESSAGES = 8;
 const MAX_MESSAGE_CHARS = 2_000;
