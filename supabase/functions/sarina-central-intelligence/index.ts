@@ -97,11 +97,25 @@ Deno.serve(async (req: Request) => {
   const { data: authData, error: authError } = await client.auth.getUser();
   if (authError || !authData.user) return reply(401, { ok: false, code: "INVALID_SESSION" });
 
+  if (astraModelAccessCheckMode || astraResponsesTestMode) {
+    const { data: isAdmin, error: adminError } = await client.rpc("is_sarina_admin");
+    if (adminError || isAdmin !== true) return reply(403, { ok: false, code: "ADMIN_ACCESS_REQUIRED" });
+    return reply(200, {
+      ok: true,
+      success: false,
+      disabled: true,
+      code: "ASTRA_PROVIDER_DISABLED",
+      message: "Astra has been disconnected by the SARINA owner. No request was sent to Ashna.",
+      generation_request_sent: false,
+      billable_generation_request: false,
+    });
+  }
+
   if (astraModelAccessCheckMode) {
     const { data: isAdmin, error: adminError } = await client.rpc("is_sarina_admin");
     if (adminError || isAdmin !== true) return reply(403, { ok: false, code: "ADMIN_ACCESS_REQUIRED" });
 
-    const ashnaApiKey = Deno.env.get("ASHNA_API_KEY");
+    const ashnaApiKey = null;
     if (!ashnaApiKey) return reply(503, { ok: false, code: "ASTRA_API_KEY_NOT_CONFIGURED" });
 
     try {
