@@ -38,7 +38,7 @@ Deno.test("invalid numeric payloads and inverted ranges are rejected", () => {
 });
 Deno.test("guide covers estimates, calculations, source evidence and currency", () => {
   const guide=buildSarinaEstimationGuide();
-  for(const phrase of ["برآورد هوشمند","داده مشاهده‌شده با منبع","تومان","wholesale","exchange rate","estimates array","SARINA_ESTIMATE_V1","exact HTTPS URL"]) {
+  for(const phrase of ["برآورد هوشمند","داده مشاهده‌شده با منبع","تومان","wholesale","exchange rate","estimates array","SARINA_ESTIMATE_V1","exact HTTPS URL","source name"]) {
     if(!guide.includes(phrase)) throw new Error("missing estimation rule: "+phrase);
   }
 });
@@ -49,7 +49,7 @@ Deno.test("estimate persistence preserves provenance, currency, and ownership re
     estimate_kind:"research_report",status:"observed",value:null,range:{min:300000,max:500000},
     unit:"کیلوگرم",currency:"تومان",confidence:"medium",region:"خوزستان",as_of_date:"2026-12-12",
     source_name:"Market report",source_url:"https://example.org/report",assumptions:["درجه ممتاز"],
-  }, ["https://example.org/report"]);
+  }, ["https://example.org/report"], "Market report");
   if(!estimate || estimate.estimate_kind!=="research_report") throw new Error("trusted research estimate was downgraded");
   const row=toSarinaEstimateRow(estimate,{
     ownerUserId:"owner-1",farmId:"farm-1",conversationId:"conversation-1",assistantMessageId:"message-1",
@@ -70,7 +70,7 @@ Deno.test("only URLs present in server evidence can preserve external provenance
     estimate_kind:"external_observation",status:"observed",value:12,unit:"kg",
     source_name:"Approved source",source_url:"https://example.org/prices?season=2026",
     as_of_date:"2026-12-12",confidence:"medium",
-  }, trusted);
+  }, trusted, "Approved source");
   if(!estimate || estimate.estimate_kind!=="external_observation" || estimate.source_url!=="https://example.org/prices?season=2026") {
     throw new Error("server-backed external observation was not retained");
   }
