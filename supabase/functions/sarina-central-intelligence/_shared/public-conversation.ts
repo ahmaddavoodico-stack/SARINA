@@ -146,6 +146,58 @@ function normalizeConversationText(value: string): string {
     .replace(/\\s+/g, " ").trim();
 }
 
+function sanitizeJourneyUpdate(value: unknown, messages: readonly ChatMessage[]): Record<string, unknown> | null {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  const raw = value as Record<string, unknown>;
+  const update: Record<string, unknown> = {};
+  const readText = (key: string, max: number) =>
+    typeof raw[key] === "string" ? (raw[key] as string).trim().slice(0, max) : "";
+  for (const [key, max] of [
+    ["summary", 900], ["active_goal", 220], ["current_priority", 220],
+    ["preferred_focus", 100], ["next_action", 220], ["progress_report", 420],
+  ] as const) {
+    const text = readText(key, max);
+    if (text) update[key] = text;
+  }
+  if (Array.isArray(raw.open_loops)) {
+    update.open_loops = [...new Set(raw.open_loops
+      .filter((item): item is string => typeof item === "string")
+      .map((item) => item.trim().slice(0, 180)).filter(Boolean))].slice(0, 8);
+  }
+  if (Array.isArray(raw.interest_signals)) {
+    const userTexts = messages.filter((message) => message.role === "user")
+      .map((message) => normalizeConversationText(message.content));
+    const explicitPreferencePattern = /دوست\s*دارم|علاقه\s*(?:دارم|مندم)|ترجیح\s*می.?دهم|می.?خواهم|می.?خوام|مایلم|برام\s*مهم|برایم\s*مهم|i\s+(?:want|prefer|like|enjoy)|interested\s+in/i;
+    update.interest_signals = raw.interest_signals.filter((item): item is Record<string, unknown> =>
+      Boolean(item && typeof item === "object" && !Array.isArray(item))).slice(0, 6).map((signal) => {
+        const topic = typeof signal.topic === "string" ? signal.topic.trim().slice(0, 80) : "";
+        const quotes = Array.isArray(signal.evidence_quotes)
+          ? signal.evidence_quotes.filter((quote): quote is string => typeof quote === "string")
+            .map((quote) => quote.trim().slice(0, 180)).filter(Boolean).slice(0, 3)
+          : [];
+        if (!topic || !quotes.length) return null;
+        const matchedMessageIndexes = new Set<number>();
+        let explicitPreference = false;
+        const acceptedQuotes: string[] = [];
+        for (const quote of quotes) {
+          const normalizedQuote = normalizeConversationText(quote);
+          if (normalizedQuote.length < 5) continue;
+          const messageIndex = userTexts.findIndex((message) => message.includes(normalizedQuote));
+          if (messageIndex < 0) continue;
+          matchedMessageIndexes.add(messageIndex);
+          acceptedQuotes.push(quote);
+          if (explicitPreferencePattern.test(normalizedQuote)) explicitPreference = true;
+        }
+        // A preference needs either a direct statement or repeated voluntary engagement.
+        if (!explicitPreference && matchedMessageIndexes.size < 2) return null;
+        const requestedStrength = String(signal.strength ?? "");
+        const strength = explicitPreference && requestedStrength === "strong" ? "strong" : "moderate";
+        return { topic, strength, evidence: acceptedQuotes.join(" | "), observation_count: 1 };
+      }).filter(Boolean);
+  }
+  return update;
+}
+
 function isAffirmativeMarketPlanningReply(previousAssistant: ChatMessage | undefined, currentUser: ChatMessage): boolean {
   if (!previousAssistant || previousAssistant.role !== "assistant") return false;
   const previous = normalizeConversationText(previousAssistant.content);
@@ -1096,6 +1148,7 @@ export async function handlePublicConversation(input: {
 
   const roleLabel = roleCodes.join(", ");
   let registrationDraftContext = "";
+  let persistedJourneyState: Record<string, any> = {};
   let marketResearchReport: Record<string, any> | null = null;
   let marketResearchRequestId: string | null = null;
   let marketResearchProductName = "";
@@ -1447,10 +1500,24 @@ export async function handlePublicConversation(input: {
         ? draftData.commercial_plan as Record<string, any> : {};
       const draftConversationFlow = draftData.conversation_flow && typeof draftData.conversation_flow === "object"
         ? draftData.conversation_flow as Record<string, any> : {};
+      const draftJourneyState = draftConversationFlow.journey_state && typeof draftConversationFlow.journey_state === "object"
+        ? draftConversationFlow.journey_state as Record<string, any> : {};
+      persistedJourneyState = draftJourneyState;
       registrationDraftContext = JSON.stringify({
         status: registrationDraft.status,
         farm_id: registrationDraft.farm_id,
         missing_fields: registrationDraft.missing_fields ?? [],
+        journey_state: {
+          summary: draftJourneyState.summary ?? null,
+          active_goal: draftJourneyState.active_goal ?? null,
+          current_priority: draftJourneyState.current_priority ?? null,
+          preferred_focus: draftJourneyState.preferred_focus ?? null,
+          interest_signals: Array.isArray(draftJourneyState.interest_signals) ? draftJourneyState.interest_signals.slice(0, 5) : [],
+          open_loops: Array.isArray(draftJourneyState.open_loops) ? draftJourneyState.open_loops.slice(0, 6) : [],
+          next_action: draftJourneyState.next_action ?? null,
+          turns_since_report: Number(draftJourneyState.turns_since_report) || 0,
+          last_progress_report: draftJourneyState.last_progress_report ?? null,
+        },
         draft: {
           farm: draftData.farm ?? {},
           crops: draftCrops,
@@ -1464,6 +1531,8 @@ export async function handlePublicConversation(input: {
             current_step: draftConversationFlow.current_step ?? null,
             current_section: draftConversationFlow.current_section ?? null,
             last_resolved_topic: draftConversationFlow.last_resolved_topic ?? null,
+            completed_steps: Array.isArray(draftConversationFlow.completed_steps) ? draftConversationFlow.completed_steps.slice(-12) : [],
+            open_questions: Array.isArray(draftConversationFlow.open_questions) ? draftConversationFlow.open_questions.slice(0, 8) : [],
           },
         },
       }).slice(0, 3500);
