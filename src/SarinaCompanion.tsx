@@ -220,7 +220,7 @@ export default function SarinaCompanion({isAdmin=false,role="farmer",userId,unre
    });
   return()=>{active=false;};
  },[role,open,conversationMode,userId]);
- const canAttachFarmImage=canAttachFarmImage&&role==="farmer"&&chatFarmId===ASTRA_VISION_TEST_FARM_ID;
+ const canAttachFarmImage=CHAT_IMAGE_ATTACHMENTS_ENABLED&&role==="farmer"&&chatFarmId===ASTRA_VISION_TEST_FARM_ID;
  useEffect(()=>{
   if(role!=="farmer"||!open||conversationMode!=="sarina"||workflowContext||!supabase)return;
   const section=farmRegistration?.draft?.conversation_flow?.current_section;
