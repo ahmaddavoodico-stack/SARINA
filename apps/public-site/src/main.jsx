@@ -164,6 +164,31 @@ function InquiryModal({ product, onClose }) {
   );
 }
 
+function ConnectionDiagram() {
+  return (
+    <figure className="connection" aria-label="پیوند کشاورز، مزرعه، محصول و بازار در SARINA">
+      <svg viewBox="0 0 520 440" role="img" aria-labelledby="conn-title conn-desc">
+        <title id="conn-title">کشاورز، مزرعه، محصول و بازار در SARINA</title>
+        <desc id="conn-desc">هر محصول به یک تولیدکننده و یک مزرعه مشخص وصل است و از طریق SARINA به بازار می‌رسد.</desc>
+        <defs>
+          <radialGradient id="hubGlow" cx="50%" cy="50%" r="50%"><stop offset="0%" stopColor="#8fc26b" stopOpacity="0.55" /><stop offset="100%" stopColor="#8fc26b" stopOpacity="0" /></radialGradient>
+        </defs>
+        <circle cx="260" cy="220" r="170" fill="url(#hubGlow)" />
+        <circle cx="260" cy="220" r="118" fill="none" stroke="#123f32" strokeOpacity="0.14" strokeDasharray="2 8" />
+        <path d="M260 220 L120 90" className="link" /><path d="M260 220 L400 90" className="link" />
+        <path d="M260 220 L400 350" className="link" /><path d="M260 220 L120 350" className="link" />
+        <path d="M120 90 L400 90 L400 350 L120 350 Z" className="loop" />
+        <g className="node" transform="translate(120 90)"><circle r="46" /><text y="-4">کشاورز</text><text y="16" className="sub">تولیدکننده</text></g>
+        <g className="node" transform="translate(400 90)"><circle r="46" /><text y="-4">مزرعه</text><text y="16" className="sub">مکان و زمین</text></g>
+        <g className="node" transform="translate(400 350)"><circle r="46" /><text y="-4">محصول</text><text y="16" className="sub">عرضه شده</text></g>
+        <g className="node" transform="translate(120 350)"><circle r="46" /><text y="-4">خریدار</text><text y="16" className="sub">بازار</text></g>
+        <g className="hub" transform="translate(260 220)"><circle r="62" /><text y="-6" className="hub-mark">S</text><text y="18" className="hub-sub">SARINA</text></g>
+      </svg>
+      <figcaption>هر محصول به یک تولیدکننده و یک مزرعه مشخص وصل است؛ SARINA این پیوند را از مزرعه تا بازار نگه می‌دارد.</figcaption>
+    </figure>
+  );
+}
+
 function App() {
   const [products, setProducts] = useState([]);
   const [categories, setCategories] = useState([]);
@@ -273,24 +298,16 @@ function App() {
           <h1>محصولات واقعی،<br /><em>فرصت‌های تازه.</em></h1>
           <p className="lead">محصولات کشاورزی از مزارع واقعی را ببینید، مشخصات و زمان عرضه را بررسی کنید و برای خرید تکی یا عمده مستقیماً درخواست بفرستید؛ بدون نیاز به نصب اپلیکیشن.</p>
           <div className="hero-actions"><a className="primary" href="#market">مشاهده و خرید محصولات <span>←</span></a><a className="secondary" href="#wholesale">درخواست خرید عمده</a></div>
-          <div className="trust-line"><span>انسان، پیش از فناوری</span><b>THE HUMAN FIRST</b></div>
+          <a className="farmer-link" href="https://sarina-two.vercel.app">کشاورز هستید؟ مزرعه‌تان را به SARINA معرفی کنید <span>↗</span></a>
         </div>
-        <div className="hero-art" aria-label="چشم‌انداز واقعی مزارع و زمین‌های کشاورزی">
-          <img className="hero-photo" src="https://images.unsplash.com/photo-1500382017468-9049fed747ef?auto=format&fit=crop&w=1500&q=88" alt="چشم‌انداز وسیع زمین‌های کشاورزی در نور طبیعی" fetchPriority="high" />
-          <div className="hero-photo-shade" />
-          <div className="hero-image-caption"><span className="caption-mark">S</span><div><b>از دل مزرعه، تا انتخاب شما</b><small>بازار شفاف محصولات کشاورزی</small></div></div>
-          <div className="hero-image-stamp"><span>THE HUMAN FIRST</span><b>هیچ کشاورزی تنها نیست</b></div>
-        </div>
+        <ConnectionDiagram />
       </section>
 
       <section className="market" id="market">
-        <div className="market-heading">
-          <div className="market-copy">
-            <span className="eyebrow">کاتالوگ زنده بازارگاه مرکزی</span>
-            <h2>فروشگاه SARINA؛<br /><em>انتخاب، استعلام، خرید</em></h2>
-            <p>این فروشگاه مستقیماً به بازارگاه مرکزی متصل است. عرضه‌ها پس از بررسی و انتشار در SARINA نمایش داده می‌شوند و تغییر وضعیت آن‌ها از همان منبع مرکزی پیروی می‌کند.</p>
-          </div>
-          <div className="market-panel"><div className="market-icon">↗</div><span className="panel-kicker">SARINA MARKET</span><h3>محصول خوب،<br />فرصت بهتر.</h3><p>ارتباط میان تولیدکنندگان و خریداران، بر پایه اطلاعات شفاف و تأییدشده.</p><div className="panel-foot"><span>بازار کشاورزی</span><span>LIVE CATALOG</span></div></div>
+        <div className="market-intro">
+          <span className="eyebrow">کاتالوگ زنده بازارگاه مرکزی</span>
+          <h2>فروشگاه SARINA؛<br /><em>انتخاب، استعلام، خرید</em></h2>
+          <p>این فروشگاه مستقیماً به بازارگاه مرکزی متصل است. عرضه‌ها پس از بررسی و انتشار در SARINA نمایش داده می‌شوند و تغییر وضعیت آن‌ها از همان منبع مرکزی پیروی می‌کند.</p>
         </div>
 
         <div className="storefront">
@@ -317,9 +334,12 @@ function App() {
 
 
       <section className="principles" id="about">
-        <div><span className="number">01</span><h3>انسان‌محور</h3><p>فناوری باید در خدمت انسان باشد؛ نه برعکس.</p></div>
-        <div><span className="number">02</span><h3>تصمیم آگاهانه</h3><p>دانش، داده و تجربه در کنار هم معنا پیدا می‌کنند.</p></div>
-        <div><span className="number">03</span><h3>همراهی تا اجرا</h3><p>از شناخت مسئله تا پیگیری راه‌حل، کنار کشاورز.</p></div>
+        <div className="principles-head"><span className="eyebrow">چرا SARINA</span><h2>انسان، پیش از فناوری</h2></div>
+        <ol className="principle-rail">
+          <li><span className="number">01</span><h3>انسان‌محور</h3><p>فناوری باید در خدمت انسان باشد؛ نه برعکس.</p></li>
+          <li><span className="number">02</span><h3>تصمیم آگاهانه</h3><p>دانش، داده و تجربه در کنار هم معنا پیدا می‌کنند.</p></li>
+          <li><span className="number">03</span><h3>همراهی تا اجرا</h3><p>از شناخت مسئله تا پیگیری راه‌حل، کنار کشاورز.</p></li>
+        </ol>
       </section>
 
 
@@ -328,8 +348,18 @@ function App() {
         <div><span className="eyebrow">برای کسب‌وکارها و خریداران حرفه‌ای</span><h2>به دنبال خرید عمده یا تأمین مستمر هستید؟</h2><p>محصول را از ویترین انتخاب کنید و در فرم درخواست خرید، نوع خریدار را «عمده‌فروش»، «صادرکننده» یا «فرآوری‌کننده» مشخص کنید تا شرایط مقدار، بسته‌بندی و زمان تحویل بررسی شود.</p></div>
         <a className="primary" href="#market">انتخاب محصول و ثبت درخواست <span>←</span></a>
       </section>
-      <section className="closing" id="how"><span className="eyebrow">THE HUMAN FIRST</span><h2>از مزرعه تا بازار،<br /><em>با همراهی SARINA.</em></h2><p>کشاورز با SARINA کار می‌کند؛ خریدار با فروشگاه SARINA خرید می‌کند؛ و SARINA این دو را به هم متصل می‌کند.</p><a className="primary" href="https://sarina-two.vercel.app">ورود کشاورزان به اپلیکیشن <span>↗</span></a></section>
-      <footer><a className="brand" href="#"><span className="brand-mark">S</span><span>SARINA</span></a><span>هیچ کشاورزی تنها نیست</span><small>© SARINA</small></footer>\n      {selectedProduct && <InquiryModal product={selectedProduct} onClose={() => setSelectedProduct(null)} />}
+      <section className="closing" id="how">
+        <span className="eyebrow">THE HUMAN FIRST</span>
+        <h2>از مزرعه تا بازار،<br /><em>با همراهی SARINA.</em></h2>
+        <p>کشاورز با SARINA کار می‌کند؛ خریدار با فروشگاه SARINA خرید می‌کند؛ و SARINA این دو را به هم متصل می‌کند.</p>
+        <a className="primary light" href="https://sarina-two.vercel.app">ورود کشاورزان به SARINA <span>↗</span></a>
+      </section>
+      <footer className="site-footer">
+        <a className="brand" href="#"><span className="brand-mark">S</span><span>SARINA</span></a>
+        <span>هیچ کشاورزی تنها نیست</span>
+        <small>© SARINA</small>
+      </footer>
+      {selectedProduct && <InquiryModal product={selectedProduct} onClose={() => setSelectedProduct(null)} />}
     </main>
   );
 }
