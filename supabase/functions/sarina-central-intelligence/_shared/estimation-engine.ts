@@ -97,16 +97,16 @@ export function sanitizeSarinaEstimate(input:unknown, trustedSourceUrls: readonl
   }
   if(value===null && range===null) return null;
   const currency=normalizeSarinaCurrency(input.currency);
-  const sourceName=cleanText(input.source_name,140), sourceUrl=validHttpsUrl(input.source_url), asOfDate=validIsoDate(input.as_of_date);
+  let sourceName=cleanText(input.source_name,140), sourceUrl=validHttpsUrl(input.source_url), asOfDate=validIsoDate(input.as_of_date);
   let estimateKind=requestedKind;
   let status=STATUSES.has(input.status as SarinaEstimateStatus) ? input.status as SarinaEstimateStatus : "needs_confirmation";
   let confidence=CONFIDENCE.has(input.confidence as SarinaEstimateConfidence) ? input.confidence as SarinaEstimateConfidence : "low";
   const trustedSourceSet = new Set(trustedSourceUrls.map(validHttpsUrl).filter((url): url is string => Boolean(url)));
   const sourceBacked=Boolean(sourceName && sourceUrl && asOfDate && trustedSourceSet.has(sourceUrl));
   if((estimateKind==="external_observation" || estimateKind==="research_report") && !sourceBacked) {
-    estimateKind="model_estimate"; status="indicative"; confidence="low";
+    estimateKind="model_estimate"; status="indicative"; confidence="low"; sourceName=null; sourceUrl=null; asOfDate=null;
   }
-  if(estimateKind==="model_estimate") { status="indicative"; if(confidence==="high") confidence="medium"; }
+  if(estimateKind==="model_estimate") { status="indicative"; if(confidence==="high") confidence="medium"; sourceName=null; sourceUrl=null; asOfDate=null; }
   if(estimateKind==="calculation" && status==="verified") status="calculated";
   if(estimateKind==="farm_record" && status==="verified" && !sourceBacked) { status="needs_confirmation"; confidence="low"; }
   if(estimateKind==="expert_assessment" && status==="verified" && !sourceName) { status="needs_confirmation"; confidence="low"; }
