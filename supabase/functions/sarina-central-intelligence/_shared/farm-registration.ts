@@ -132,10 +132,10 @@ export async function persistFarmerJourneyState(input:{
   ...flowPatch,journey_state:input.journeyState,
  });
  const nextProfile:Obj={...profile,conversation_flow:conversationFlow};
- const {error:updateError}=await serviceClient.from("farms").update({registration_profile:nextProfile})
-  .eq("id",farmId).eq("owner_user_id",ownerUserId).eq("status","active");
+ const {data:updatedFarm,error:updateError}=await serviceClient.from("farms").update({registration_profile:nextProfile})
+  .eq("id",farmId).eq("owner_user_id",ownerUserId).eq("status","active").select("id").maybeSingle();
  if(updateError)throw new Error("FARMER_JOURNEY_STATE_SAVE_FAILED");
- return true;
+ return Boolean(updatedFarm?.id);
 }
 function sanitizeCommercialPlan(value:unknown):Obj{
  if(!obj(value))return {};
