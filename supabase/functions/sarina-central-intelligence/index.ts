@@ -71,6 +71,8 @@ Deno.serve(async (req: Request) => {
     // History retrieval is authenticated and ownership-scoped in the handler.
   } else if (ownerKnowledgeGapInboxMode) {
     // The owner inbox is authenticated and admin-gated below.
+  } else if (astraModelAccessCheckMode) {
+    // The Astra catalog check is authenticated and admin-gated below.
   } else if (environmentalDossierMode) {
     const request = body as Record<string, unknown>;
     if (typeof request.farm_id !== "string" ||
