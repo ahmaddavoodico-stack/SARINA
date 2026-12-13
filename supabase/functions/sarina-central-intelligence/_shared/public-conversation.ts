@@ -150,6 +150,7 @@ function sanitizeJourneyUpdate(value: unknown, messages: readonly ChatMessage[])
   if (!value || typeof value !== "object" || Array.isArray(value)) return null;
   const raw = value as Record<string, unknown>;
   const update: Record<string, unknown> = {};
+  if (typeof raw.meaningful_turn === "boolean") update.meaningful_turn = raw.meaningful_turn;
   const readText = (key: string, max: number) =>
     typeof raw[key] === "string" ? (raw[key] as string).trim().slice(0, max) : "";
   for (const [key, max] of [
@@ -1661,7 +1662,7 @@ Use knowledge_gap only when you cannot give a reliable answer and the question r
     buildSarinaSessionExperienceGuide({ isFarmer: roleCodes.includes("farmer"), conversationAgeMs, idleMs, localHour, language, returnPromptShown: input.returnPromptShown === true }),
     buildSarinaEstimationGuide(),
     buildSarinaResponseReviewGuide(),
-    roleCodes.includes("farmer") && !workflowContext ? "FINAL RESPONSE FORMAT OVERRIDE: output valid JSON only with exactly the top-level keys answer, farm_registration, speech_messages, knowledge_gap, estimates, and journey_update. knowledge_gap is null when no gap exists; otherwise use category, reason and optional research_brief. estimates is an array of zero to six SARINA_ESTIMATE_V1 objects for material numeric claims; use [] when none. Each estimate must include schema, domain, subject, metric, estimate_kind, status, value or range, unit, currency, confidence, assumptions and limitations; include source_name, source_url, as_of_date and region only when genuinely known. answer is the full farmer-facing reply in the user's language; farm_registration is a compact patch of only explicitly reported facts; speech_messages is 1–3 concise spoken summaries, each no longer than 180 characters. journey_update is a compact internal state object with summary, active_goal, current_priority, preferred_focus, interest_signals, open_loops, next_action and progress_report. interest_signals items must contain topic, strength and evidence_quotes; use only exact short quotations from farmer messages, and record a preference only when one quote explicitly expresses preference or at least two separate quotes show repeated voluntary engagement. Never infer a preference from a single unrelated question or from assistant messages. progress_report must be null unless at least four meaningful farmer turns have passed since the previous report and there is concrete new understanding or progress; when present, write only two short sentences in the user's language describing verified progress and the next useful step. Never invent completion, measurements, actions or outcomes. Keep journey_update concise; do not put it in answer. Do not output markdown fences or any text outside JSON." : "",
+    roleCodes.includes("farmer") && !workflowContext ? "FINAL RESPONSE FORMAT OVERRIDE: output valid JSON only with exactly the top-level keys answer, farm_registration, speech_messages, knowledge_gap, estimates, and journey_update. knowledge_gap is null when no gap exists; otherwise use category, reason and optional research_brief. estimates is an array of zero to six SARINA_ESTIMATE_V1 objects for material numeric claims; use [] when none. Each estimate must include schema, domain, subject, metric, estimate_kind, status, value or range, unit, currency, confidence, assumptions and limitations; include source_name, source_url, as_of_date and region only when genuinely known. answer is the full farmer-facing reply in the user's language; farm_registration is a compact patch of only explicitly reported facts; speech_messages is 1–3 concise spoken summaries, each no longer than 180 characters. journey_update is a compact internal state object with meaningful_turn (boolean), summary, active_goal, current_priority, preferred_focus, interest_signals, open_loops, next_action and progress_report. Set meaningful_turn false for a purely social acknowledgement or a side question that adds no lasting farm/goal context. interest_signals items must contain topic, strength and evidence_quotes; use only exact short quotations from farmer messages, and record a preference only when one quote explicitly expresses preference or at least two separate quotes show repeated voluntary engagement. Never infer a preference from a single unrelated question or from assistant messages. progress_report must be null unless at least four meaningful farmer turns have passed since the previous report and there is concrete new understanding or progress; when present, write only two short sentences in the user's language describing verified progress and the next useful step. Never invent completion, measurements, actions or outcomes. Keep journey_update concise; do not put it in answer. Do not output markdown fences or any text outside JSON." : "",
   ].join(" ");
 
   const startedAt = Date.now();
@@ -1750,7 +1751,12 @@ Use knowledge_gap only when you cannot give a reliable answer and the question r
           farmExtraction = null;
         } else {
           const journeyUpdate = sanitizeJourneyUpdate(structured.journey_update, modelMessages) ?? {};
-          const meaningfulTurn = !isSocialAcknowledgementMessage(latestUserMessage.content);
+          if ((!Array.isArray(journeyUpdate.interest_signals) || journeyUpdate.interest_signals.length === 0) &&
+              (!Array.isArray(persistedJourneyState.interest_signals) || persistedJourneyState.interest_signals.length === 0)) {
+            delete journeyUpdate.preferred_focus;
+          }
+          const meaningfulTurn = !isSocialAcknowledgementMessage(latestUserMessage.content) &&
+            journeyUpdate.meaningful_turn !== false;
           const priorTurnsSinceReport = Number(persistedJourneyState.turns_since_report) || 0;
           const turnsSinceReport = Math.min(1000, priorTurnsSinceReport + (meaningfulTurn ? 1 : 0));
           const candidateReport = typeof journeyUpdate.progress_report === "string"
