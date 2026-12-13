@@ -16,6 +16,7 @@ on:
     branches: [main, development, feature/farmer-portal-foundation, feature/local-ai-runtime-evaluation, feature/sci-task-orchestrator-v1, feature/sci-task-lifecycle-v1]
     paths:
       - "supabase/functions/sarina-central-intelligence/**"
+      - "supabase/functions/sarina-mission-cycle/**"
       - "supabase/functions/sai-evidence-assembler/**"
       - "src/lib/sai/**"
       - "deno.json"
