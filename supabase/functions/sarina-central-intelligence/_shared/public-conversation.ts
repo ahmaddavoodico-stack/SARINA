@@ -140,10 +140,10 @@ function json(status: number, body: Record<string, unknown>) {
 
 function normalizeConversationText(value: string): string {
   return value.normalize("NFKC").toLocaleLowerCase()
-    .replace(/[\\u064B-\\u065F\\u0670\\u0640]/g, "")
-    .replace(/[\\u200c\\u200e\\u200f]/g, " ")
-    .replace(/[^\\p{L}\\p{N}]+/gu, " ")
-    .replace(/\\s+/g, " ").trim();
+    .replace(/[\u064B-\u065F\u0670\u0640]/g, "")
+    .replace(/[\u200c\u200e\u200f]/g, " ")
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .replace(/\s+/g, " ").trim();
 }
 
 function sanitizeJourneyUpdate(value: unknown, messages: readonly ChatMessage[]): Record<string, unknown> | null {
