@@ -1712,6 +1712,7 @@ Use knowledge_gap only when you cannot give a reliable answer and the question r
     let speechMessages: string[] = [];
     let knowledgeGap: { category: KnowledgeGapCategory; reason: string; researchBrief: string | null } | null = null;
     let farmExtraction: unknown = null;
+    let journeyReportToAppend: string | null = null;
     let productivityExtraction: ProductivityProposal = { measurements: [], observations: [] };
     let storeExtraction: StoreOfferProposal = emptyStoreOfferProposal();
     let estimates: SarinaEstimateV1[] = [];
@@ -1745,7 +1746,41 @@ Use knowledge_gap only when you cannot give a reliable answer and the question r
             researchBrief: typeof gap.research_brief === "string" ? gap.research_brief.trim().slice(0, 800) : null,
           };
         }
-        farmExtraction = workflowContext ? null : structured.farm_registration ?? null;
+        if (workflowContext) {
+          farmExtraction = null;
+        } else {
+          const journeyUpdate = sanitizeJourneyUpdate(structured.journey_update, modelMessages) ?? {};
+          const meaningfulTurn = !isSocialAcknowledgementMessage(latestUserMessage.content);
+          const priorTurnsSinceReport = Number(persistedJourneyState.turns_since_report) || 0;
+          const turnsSinceReport = Math.min(1000, priorTurnsSinceReport + (meaningfulTurn ? 1 : 0));
+          const candidateReport = typeof journeyUpdate.progress_report === "string"
+            ? journeyUpdate.progress_report.trim().slice(0, 420) : "";
+          const previousReport = typeof persistedJourneyState.last_progress_report === "string"
+            ? persistedJourneyState.last_progress_report : "";
+          const reportReady = meaningfulTurn && turnsSinceReport >= 4 && Boolean(candidateReport) &&
+            normalizeConversationText(candidateReport) !== normalizeConversationText(previousReport);
+          const nextJourneyState: Record<string, unknown> = {
+            ...persistedJourneyState,
+            ...journeyUpdate,
+            turns_since_report: reportReady ? 0 : turnsSinceReport,
+          };
+          delete nextJourneyState.progress_report;
+          if (reportReady) {
+            nextJourneyState.last_progress_report = candidateReport;
+            nextJourneyState.last_progress_report_at = new Date().toISOString();
+            journeyReportToAppend = candidateReport;
+          }
+          const registrationPatch = structured.farm_registration &&
+            typeof structured.farm_registration === "object" && !Array.isArray(structured.farm_registration)
+            ? structured.farm_registration as Record<string, unknown> : {};
+          const existingFlow = registrationPatch.conversation_flow &&
+            typeof registrationPatch.conversation_flow === "object" && !Array.isArray(registrationPatch.conversation_flow)
+            ? registrationPatch.conversation_flow as Record<string, unknown> : {};
+          farmExtraction = {
+            ...registrationPatch,
+            conversation_flow: { ...existingFlow, journey_state: nextJourneyState },
+          };
+        }
         if (workflowContext === "productivity") {
           productivityExtraction = sanitizeProductivityProposal(structured.productivity_updates, workflowMetricCodes, workflowMetricUnits);
         }
@@ -1912,6 +1947,11 @@ Use knowledge_gap only when you cannot give a reliable answer and the question r
         finalAnswer = "خواهش می‌کنم. وقتی گزارش واقعی به SARINA برسد، همین‌جا خبرت می‌کنم. 🌱";
       }
     }
+    if (journeyReportToAppend && farmRegistration) {
+      finalAnswer += "\n\nخلاصه پیشرفت تا اینجا:\n" + journeyReportToAppend;
+    } else if (journeyReportToAppend && !farmRegistration) {
+      journeyReportToAppend = null;
+    }
     const { error: settleError } = await serviceClient.rpc("sarina_settle_public_chat_budget", {
       p_request_id: requestId,
       p_input_tokens: totalInputTokens,
@@ -2042,7 +2082,9 @@ Use knowledge_gap only when you cannot give a reliable answer and the question r
       answer: finalAnswer,
       estimates,
       estimate_persistence: estimatePersistence,
-      speech_messages: sanitizeSpeechMessages(finalAnswer === answer ? speechMessages : null, finalAnswer),
+      speech_messages: journeyReportToAppend
+        ? sanitizeSpeechMessages([...speechMessages.slice(0, 2), journeyReportToAppend.slice(0, 180)], finalAnswer)
+        : sanitizeSpeechMessages(finalAnswer === answer ? speechMessages : null, finalAnswer),
       provider: isVisionRequest ? "self-hosted-qwen" : "groq",
       model: isVisionRequest ? visionModel : MODEL,
       role: roleCodes,
