@@ -183,9 +183,10 @@ function sanitizeJourneyUpdate(value: unknown, messages: readonly ChatMessage[])
         for (const quote of quotes) {
           const normalizedQuote = normalizeConversationText(quote);
           if (normalizedQuote.length < 5) continue;
-          const messageIndex = userTexts.findIndex((message) => message.includes(normalizedQuote));
-          if (messageIndex < 0) continue;
-          matchedMessageIndexes.add(messageIndex);
+          const matchingIndexes = userTexts.map((message, index) =>
+            message.includes(normalizedQuote) ? index : -1).filter((index) => index >= 0);
+          if (!matchingIndexes.length) continue;
+          for (const index of matchingIndexes) matchedMessageIndexes.add(index);
           acceptedQuotes.push(quote);
           if (explicitPreferencePattern.test(normalizedQuote)) explicitPreference = true;
         }
@@ -193,7 +194,7 @@ function sanitizeJourneyUpdate(value: unknown, messages: readonly ChatMessage[])
         if (!explicitPreference && matchedMessageIndexes.size < 2) return null;
         const requestedStrength = String(signal.strength ?? "");
         const strength = explicitPreference && requestedStrength === "strong" ? "strong" : "moderate";
-        return { topic, strength, evidence: acceptedQuotes.join(" | "), observation_count: 1 };
+        return { topic, strength, evidence: acceptedQuotes.join(" | "), observation_count: matchedMessageIndexes.size };
       }).filter(Boolean);
   }
   return update;
