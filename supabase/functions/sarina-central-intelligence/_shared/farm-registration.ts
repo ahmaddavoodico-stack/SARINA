@@ -41,6 +41,54 @@ function mergeWaterStructures(oldValue:unknown,newValue:unknown):Obj[]{
  for(const item of fresh){const key=identity(item);if(key==="|")continue;const i=out.findIndex(existing=>identity(existing)===key);if(i>=0)out[i]=merge(out[i],item);else out.push(item);}
  return out.slice(0,100);
 }
+export function sanitizeJourneyState(value:unknown):Obj{
+ if(!obj(value))return {};
+ const state:Obj={version:1};
+ for(const key of ["summary","active_goal","current_priority","preferred_focus","next_action","last_progress_report"]){
+  const valueText=txt(value[key],key==="summary"?900: key==="last_progress_report"?420:240);
+  if(valueText)state[key]=valueText;
+ }
+ const turns=num(value.turns_since_report,0,1000);
+ if(turns!==null&&Number.isInteger(turns))state.turns_since_report=turns;
+ const reportAt=txt(value.last_progress_report_at,60);
+ if(reportAt&&Number.isFinite(Date.parse(reportAt)))state.last_progress_report_at=new Date(reportAt).toISOString();
+ if(Array.isArray(value.open_loops)){
+  state.open_loops=[...new Set(value.open_loops.filter((item):item is string=>typeof item==="string")
+   .map(item=>item.trim().slice(0,180)).filter(Boolean))].slice(0,8);
+ }
+ if(Array.isArray(value.interest_signals)){
+  state.interest_signals=value.interest_signals.filter(obj).slice(0,8).map((signal)=>{
+   const topic=txt(signal.topic,80),evidence=txt(signal.evidence,220);
+   if(!topic||!evidence)return null;
+   const strength=["strong","moderate","weak"].includes(String(signal.strength))?signal.strength:"moderate";
+   const observations=num(signal.observation_count,1,100);
+   return {topic,evidence,strength,observation_count:observations!==null&&Number.isInteger(observations)?observations:1};
+  }).filter(Boolean);
+ }
+ return state;
+}
+function mergeJourneyState(oldValue:unknown,newValue:unknown):Obj{
+ const previous=sanitizeJourneyState(oldValue),incoming=sanitizeJourneyState(newValue);
+ const merged:Obj={...previous,...incoming};
+ const signals=Array.isArray(previous.interest_signals)?[...(previous.interest_signals as Obj[])]:[];
+ const incomingSignals=Array.isArray(incoming.interest_signals)?incoming.interest_signals as Obj[]:[];
+ const keyOf=(signal:Obj)=>String(signal.topic??"").normalize("NFKC").toLocaleLowerCase().replace(/[^\\p{L}\\p{N}]+/gu,"");
+ for(const signal of incomingSignals){
+  const key=keyOf(signal);if(!key)continue;
+  const index=signals.findIndex(existing=>keyOf(existing)===key);
+  if(index<0){signals.push(signal);continue;}
+  const old=signals[index];
+  const sameEvidence=String(old.evidence??"")===String(signal.evidence??"");
+  const oldCount=Number(old.observation_count)||1;
+  signals[index]={
+   ...old,...signal,
+   observation_count:sameEvidence?Math.max(oldCount,Number(signal.observation_count)||1):Math.min(100,oldCount+1),
+  };
+ }
+ if(signals.length)merged.interest_signals=signals.slice(-8);
+ else if(Array.isArray(incoming.interest_signals))merged.interest_signals=[];
+ return merged;
+}
 function sanitizeConversationFlow(value:unknown):Obj{
  if(!obj(value))return {};
  const allowedSections=["farm_basics","market_research","sales_intent","harvest_economics","packaging","map_design","infrastructure","irrigation","vegetation","productivity","expert_collaboration","store","review"];
@@ -53,9 +101,11 @@ function sanitizeConversationFlow(value:unknown):Obj{
  for(const key of ["completed_steps","open_questions"]){
   if(Array.isArray(value[key]))flow[key]=[...new Set(value[key].filter((item):item is string=>typeof item==="string").map(item=>item.trim().slice(0,240)).filter(Boolean))].slice(-30);
  }
+ const journeyState=sanitizeJourneyState(value.journey_state);
+ if(Object.keys(journeyState).length)flow.journey_state=journeyState;
  return flow;
 }
-function mergeConversationFlow(oldValue:unknown,newValue:unknown):Obj{
+export function mergeConversationFlow(oldValue:unknown,newValue:unknown):Obj{
  const previous=sanitizeConversationFlow(oldValue),incoming=sanitizeConversationFlow(newValue);
  const completed=[...new Set([
   ...(Array.isArray(previous.completed_steps)?previous.completed_steps as string[]:[]),
@@ -64,6 +114,8 @@ function mergeConversationFlow(oldValue:unknown,newValue:unknown):Obj{
  const merged={...previous,...incoming};
  if(completed.length)merged.completed_steps=completed;
  if(Array.isArray(incoming.open_questions))merged.open_questions=incoming.open_questions;
+ const journeyState=mergeJourneyState(previous.journey_state,incoming.journey_state);
+ if(Object.keys(journeyState).length)merged.journey_state=journeyState;
  return merged;
 }
 function sanitizeCommercialPlan(value:unknown):Obj{
