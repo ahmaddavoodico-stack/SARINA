@@ -1800,11 +1800,17 @@ Use knowledge_gap only when you cannot give a reliable answer and the question r
               delete draftPatch.conversation_flow;
             }
             farmExtraction = draftPatch;
-          } else {
+          } else if (registrationDraftContext || hasDraftFacts) {
             farmExtraction = {
               ...registrationPatch,
               conversation_flow: { ...existingFlow, journey_state: nextJourneyState },
             };
+          } else {
+            const unstartedPatch = { ...registrationPatch };
+            delete unstartedPatch.conversation_flow;
+            farmExtraction = unstartedPatch;
+            journeyStateToPersist = null;
+            journeyReportToAppend = null;
           }
         }
         if (workflowContext === "productivity") {
