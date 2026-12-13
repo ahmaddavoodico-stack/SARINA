@@ -118,6 +118,25 @@ export function mergeConversationFlow(oldValue:unknown,newValue:unknown):Obj{
  if(Object.keys(journeyState).length)merged.journey_state=journeyState;
  return merged;
 }
+export async function persistFarmerJourneyState(input:{
+ serviceClient:SupabaseClient; ownerUserId:string; farmId:string; journeyState:unknown; conversationFlow?:unknown;
+}):Promise<boolean>{
+ const {serviceClient,ownerUserId,farmId}=input;
+ const {data:farm,error}=await serviceClient.from("farms").select("registration_profile")
+  .eq("id",farmId).eq("owner_user_id",ownerUserId).eq("status","active").maybeSingle();
+ if(error)throw new Error("FARMER_JOURNEY_FARM_LOOKUP_FAILED");
+ if(!farm)return false;
+ const profile=obj(farm.registration_profile)?farm.registration_profile:{};
+ const flowPatch=obj(input.conversationFlow)?input.conversationFlow:{};
+ const conversationFlow=mergeConversationFlow(profile.conversation_flow,{
+  ...flowPatch,journey_state:input.journeyState,
+ });
+ const nextProfile:Obj={...profile,conversation_flow:conversationFlow};
+ const {error:updateError}=await serviceClient.from("farms").update({registration_profile:nextProfile})
+  .eq("id",farmId).eq("owner_user_id",ownerUserId).eq("status","active");
+ if(updateError)throw new Error("FARMER_JOURNEY_STATE_SAVE_FAILED");
+ return true;
+}
 function sanitizeCommercialPlan(value:unknown):Obj{
  if(!obj(value))return {};
  const out:Obj={};
