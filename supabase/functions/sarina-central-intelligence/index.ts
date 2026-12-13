@@ -149,6 +149,9 @@ Deno.serve(async (req: Request) => {
       client,
       serviceClient,
       authUser: authData.user,
+      supabaseUrl,
+      publishableKey,
+      authorization,
       messages: request.messages as { role: "user" | "assistant"; content: string }[],
       imageDataUrl,
       conversationId,
@@ -156,6 +159,8 @@ Deno.serve(async (req: Request) => {
       workflowFarmId,
       deviceGps: request.device_gps,
       deviceGpsStatus: request.device_gps_status === "available" || request.device_gps_status === "unavailable" || request.device_gps_status === "pending" ? request.device_gps_status : "idle",
+      clientTimeZone: typeof request.client_timezone === "string" ? request.client_timezone.slice(0, 80) : undefined,
+      returnPromptShown: request.return_prompt_shown === true,
     });
     return reply(result.status, result.body);
   }
@@ -400,6 +405,9 @@ Deno.serve(async (req: Request) => {
       client,
       serviceClient: adminClient,
       authUser: authData.user,
+      supabaseUrl,
+      publishableKey,
+      authorization,
       messages: [{ role: "user", content: question }],
       agriKnowledgeContext: [
         buildAgriKnowledgePromptContext(agriKnowledgeRetrieval.candidates),

@@ -75,6 +75,7 @@ function StarField({ size, center }) {
 export default function Environment({ geometry, farmLocation, shadowMapSize }) {
   const { bbox, centroid, elevation } = geometry;
   const size = Math.max(bbox.width, bbox.depth, 40);
+  const skyDistance = Math.max(500, size * 8);
   const cx = centroid[0], cz = centroid[1];
   const y0 = elevation.baseMeters;
   const sh = size * 0.9;
@@ -167,7 +168,7 @@ export default function Environment({ geometry, farmLocation, shadowMapSize }) {
         night ? 0.88 : twilight ? 0.62 : 0.55,
       ]} />
       <Sky
-        distance={450000}
+        distance={skyDistance}
         sunPosition={sunPosition}
         inclination={0.4}
         azimuth={0.25}

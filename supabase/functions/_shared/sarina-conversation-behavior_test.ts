@@ -1,4 +1,4 @@
-import { buildSarinaConversationBehaviorGuide } from "./sarina-conversation-behavior.ts";
+import { buildSarinaConversationBehaviorGuide, buildSarinaResponseReviewGuide, buildSarinaReturnPrompt, buildSarinaSessionExperienceGuide, classifySarinaReturnWindow, getSarinaLocalHour } from "./sarina-conversation-behavior.ts";
 
 Deno.test("conversation behavior preserves topic and prevents repeated questions", () => {
   const guide = buildSarinaConversationBehaviorGuide([
@@ -80,8 +80,7 @@ Deno.test("SARINA persona stays fictional, transparent, context-sensitive and se
   const guide = buildSarinaConversationBehaviorGuide([
     { role: "user", content: "خودت چند سالته و ازدواج کردی؟" },
   ], "fa");
-  if (!guide.includes("fictional female persona") ||
-      !guide.includes("SARINA is an AI assistant") ||
+  if (!guide.includes("SARINA is an AI assistant, not a human being") ||
       !guide.includes("symbolic fiction only") ||
       !guide.includes("Never change, promise to change") ||
       !guide.includes("Do not use flirtation or persona jokes during serious agricultural decisions")) {
@@ -230,5 +229,109 @@ Deno.test("SARINA leads asset creation and leaves only placement and visual resi
     "BACKGROUND TASKS ARE NOT THE CONVERSATION",
   ]) {
     if (!guide.includes(expected)) throw new Error("Missing asset-first workflow rule: " + expected);
+  }
+});
+
+
+Deno.test("farmer return windows use the requested inclusive 4-hour and 8-hour boundaries", () => {
+
+  if (classifySarinaReturnWindow(4 * 60 * 60 * 1000) !== "recent" ||
+      classifySarinaReturnWindow(4 * 60 * 60 * 1000 + 1) !== "after_four_hours" ||
+      classifySarinaReturnWindow(8 * 60 * 60 * 1000) !== "after_four_hours" ||
+      classifySarinaReturnWindow(8 * 60 * 60 * 1000 + 1) !== "after_eight_hours") {
+    throw new Error("Return window boundaries are incorrect");
+  }
+});
+
+Deno.test("farmer session guidance protects the first ten minutes and requires a useful result", async () => {
+  const guide = buildSarinaSessionExperienceGuide({
+    isFarmer: true, conversationAgeMs: 9 * 60 * 1000, idleMs: 0, localHour: 9, language: "fa",
+  });
+  for (const expected of [
+    "FIRST TEN MINUTES",
+    "deliver one concrete, understandable result",
+    "ten minutes is a maximum design window",
+    "STAGE COMPLETION AND TWO-LINE VALUE REPORT",
+    "Do not expose technical retrieval mechanics",
+    "CONFIRM BEFORE CLOSING A STAGE",
+    "CASUAL CONVERSATION AS A SECOND CHANNEL",
+    "DISCOVER, REFLECT, THEN ASK TO RECORD",
+  ]) {
+    if (!guide.includes(expected)) throw new Error("Missing session experience rule: " + expected);
+  }
+});
+
+Deno.test("return guidance changes at four and eight hours and uses local greeting periods", () => {
+  const short = buildSarinaSessionExperienceGuide({
+    isFarmer: true, conversationAgeMs: 2 * 60 * 60 * 1000, idleMs: 20 * 60 * 1000, localHour: 8, language: "fa",
+  });
+  const medium = buildSarinaSessionExperienceGuide({
+    isFarmer: true, conversationAgeMs: 7 * 60 * 60 * 1000, idleMs: 5 * 60 * 60 * 1000, localHour: 15, language: "fa",
+  });
+  const long = buildSarinaSessionExperienceGuide({
+    isFarmer: true, conversationAgeMs: 2 * 24 * 60 * 60 * 1000, idleMs: 9 * 60 * 60 * 1000, localHour: 19, language: "fa",
+  });
+  if (!short.includes("RETURN AFTER A SHORT BREAK") ||
+      !medium.includes("RETURN AFTER 4–8 HOURS") ||
+      !medium.includes("good-afternoon greeting") ||
+      !long.includes("RETURN AFTER MORE THAN 8 HOURS") ||
+      !long.includes("good-evening greeting") ||
+      !long.includes("wait")) {
+    throw new Error("Expected return-sensitive farmer guidance");
+  }
+});
+
+
+Deno.test("local greeting hour follows the farmer's timezone and rejects invalid zones", () => {
+  const winterTehran = getSarinaLocalHour(new Date("2026-12-13T12:00:00.000Z"), "Asia/Tehran");
+  const summerBerlin = getSarinaLocalHour(new Date("2026-07-01T12:00:00.000Z"), "Europe/Berlin");
+  const invalidZone = getSarinaLocalHour(new Date("2026-12-13T12:00:00.000Z"), "Not/A_Real_Zone");
+  if (winterTehran !== 15 || summerBerlin !== 14 || invalidZone !== null) {
+    throw new Error("Local greeting hour must honor IANA timezone and fail safely");
+  }
+});
+
+
+Deno.test("return prompts are localized and reflect the correct elapsed-time window", () => {
+  const recent = buildSarinaReturnPrompt(30 * 60 * 1000, 9, "fa");
+  const afterWork = buildSarinaReturnPrompt(6 * 60 * 60 * 1000, 15, "fa");
+  const nextDay = buildSarinaReturnPrompt(10 * 60 * 60 * 1000, 8, "fa");
+  const arabic = buildSarinaReturnPrompt(10 * 60 * 60 * 1000, 8, "ar");
+  if (!recent.includes("خوش برگشتی") ||
+      !afterWork.includes("ظهر بخیر") ||
+      afterWork.includes("خسته نباشی") ||
+      !nextDay.includes("صبح بخیر") ||
+      !nextDay.includes("هر وقت آماده بودی") ||
+      !arabic.includes("صباح الخير")) {
+    throw new Error("Return greeting text does not match the farmer's time away or language");
+  }
+});
+
+Deno.test("session guide does not repeat a return greeting already displayed by the chat UI", () => {
+  const guide = buildSarinaSessionExperienceGuide({
+    isFarmer: true, conversationAgeMs: 12 * 60 * 60 * 1000, idleMs: 6 * 60 * 60 * 1000,
+    localHour: 18, language: "fa", returnPromptShown: true,
+  });
+  if (!guide.includes("RETURN PROMPT ALREADY DISPLAYED") ||
+      !guide.includes("Do not greet again") ||
+      !guide.includes("Interpret a brief reply") ||
+      !guide.includes("pause and preserve the resume point")) {
+    throw new Error("Expected the assistant to interpret the farmer's answer to the visible return prompt");
+  }
+});
+
+
+Deno.test("two-layer response review is applied before every response without a second model call", () => {
+  const guide = buildSarinaResponseReviewGuide();
+  for (const expected of [
+    "SARINA TWO-LAYER RESPONSE REVIEW",
+    "PASS 1 — CONVERSATIONAL BEHAVIOR",
+    "PASS 2 — PROFESSIONAL BEHAVIOR",
+    "Professional accuracy, evidence, safety, privacy and authorization are hard constraints",
+    "one silent review within the current generation",
+    "Do not call another model, tool, search or workflow merely to perform the review",
+    "Never expose this checklist",
+  ]) {
+    if (!guide.includes(expected)) throw new Error("Missing two-layer response review rule: " + expected);
   }
 });

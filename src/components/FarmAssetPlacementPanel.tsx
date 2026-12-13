@@ -25,11 +25,39 @@ function ringOf(value: any): [number, number][] {
   const ring = g?.type === "Polygon" ? g.coordinates?.[0] : g?.type === "MultiPolygon" ? g.coordinates?.[0]?.[0] : null;
   return Array.isArray(ring) ? ring.map((p: any) => [Number(p[0]), Number(p[1])] as [number, number]).filter((p: number[]) => p.every(Number.isFinite)) : [];
 }
+
+function recoverPlacementIntents(draft: any): AssetIntent[] {
+  const infrastructure = Array.isArray(draft?.infrastructure) ? draft.infrastructure : [];
+  const waterStructures = Array.isArray(draft?.water_structures) ? draft.water_structures : [];
+  const isWater = (item: any) => /استخر|pond|pool|آبگیر|حوضچه|مخزن/.test(
+    [item?.name, item?.type, item?.asset_type, item?.use].filter(Boolean).join(" ").toLowerCase()
+  );
+  const facilities = infrastructure.filter((item: any) =>
+    item && typeof item.name === "string" && item.name.trim() && !isWater(item)
+  );
+  const water = waterStructures.filter((item: any) => item && typeof item === "object").map((item: any) => {
+    const descriptor = [item.name, item.type, item.asset_type].filter(Boolean).join(" ").toLowerCase();
+    const asset_type = /خاکی|mud|earth/.test(descriptor) ? "mud_pond"
+      : /بتنی|concrete|cement/.test(descriptor) ? "concrete_pool"
+      : /ماهی|fish/.test(descriptor) ? "fish_pond" : "water_reservoir";
+    return { ...item, asset_type, name: String(item.name || item.type || "استخر").trim() };
+  });
+  const seen = new Set<string>();
+  return [...facilities, ...water].flatMap((item: any) => {
+    const name = String(item.name || "").trim().slice(0, 120);
+    const asset_type = String(item.asset_type || "").trim();
+    const key = name.toLowerCase() + "|" + asset_type.toLowerCase();
+    if (!name || seen.has(key)) return [];
+    seen.add(key);
+    return [{ ...item, name, asset_type, quantity: 1 }];
+  });
+}
+
 function resolveKind(asset: AssetIntent): Kind {
   const raw = String(asset.asset_type || "").toLowerCase();
   const label = [asset.name, asset.use, raw].filter(Boolean).join(" ").toLowerCase();
   if (/greenhouse|گلخانه/.test(label)) return "greenhouse";
-  if (/warehouse|انبار|سوله/.test(label)) return "warehouse";
+  if (/warehouse|انبار|سوله|garage|گاراژ|پارکینگ/.test(label)) return "warehouse";
   if (/livestock|livestock_shed|دامداری|آغل|طویله/.test(label)) return "livestock_shed";
   if (/water_tank|مخزن|تانکر/.test(label)) return "water_tank";
   if (/concrete_pool|concrete|cement|بتنی/.test(label)) return "water_reservoir";
@@ -43,6 +71,7 @@ function resolveKind(asset: AssetIntent): Kind {
 export default function FarmAssetPlacementPanel({ farmId, fields, onSaved }: { farmId: string; fields: Field[]; onSaved?: () => void }) {
   const [intent, setIntent] = useState<{ kind: Kind; name: string; locationHint: string; use?: string; status?: string } | null>(null);
   const [assetQueue, setAssetQueue] = useState<AssetIntent[]>([]);
+  const [deferredAssets, setDeferredAssets] = useState<AssetIntent[]>([]);
   const [scale, setScale] = useState(1);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -92,10 +121,15 @@ export default function FarmAssetPlacementPanel({ farmId, fields, onSaved }: { f
     window.addEventListener("sarina:place-farm-asset", receiveIntent);
     const loadSavedAssets = async () => {
       try {
-        const { data } = await db.from("farm_assets").select("asset_name").eq("farm_id", farmId).limit(1000);
+        const [assetsResult, draftResult] = await Promise.all([
+          db.from("farm_assets").select("asset_name").eq("farm_id", farmId).limit(1000),
+          db.from("sarina_farm_registration_drafts").select("draft").eq("farm_id", farmId).order("updated_at", { ascending: false }).limit(1).maybeSingle(),
+        ]);
         if (!active) return;
-        savedAssetNamesRef.current = new Set((data || []).map((item: any) => String(item.asset_name || "").trim().toLowerCase()));
-      } catch { /* Placement can still proceed when the saved-asset lookup is unavailable. */ }
+        savedAssetNamesRef.current = new Set((assetsResult.data || []).map((item: any) => String(item.asset_name || "").trim().toLowerCase()));
+        const recovered = recoverPlacementIntents(draftResult.data?.draft || {});
+        if (recovered.length) enqueue(recovered);
+      } catch { /* Existing conversation intents remain usable if draft recovery is unavailable. */ }
       savedAssetsLoaded = true;
       if (pendingIntents.length) {
         const queued = pendingIntents;
@@ -171,12 +205,21 @@ export default function FarmAssetPlacementPanel({ farmId, fields, onSaved }: { f
     } finally { setBusy(false); }
   }
 
-  if (!intent) return null;
+  if (!intent) {
+    if (!deferredAssets.length) return null;
+    return (
+      <div dir="rtl" style={panelStyle}>
+        <b style={{ fontSize: 12 }}>بناهای باقی‌مانده برای جانمایی</b>
+        <div style={noticeStyle}>{deferredAssets.length} مورد هنوز ثبت نشده و حذف هم نشده است: {deferredAssets.slice(0, 4).map((item) => item.name).join("، ")}{deferredAssets.length > 4 ? " و موارد دیگر" : ""}</div>
+        <button type="button" onClick={() => { setAssetQueue((current) => [...deferredAssets, ...current]); setDeferredAssets([]); }} style={primaryButton}>ادامه جانمایی</button>
+      </div>
+    );
+  }
   return (
     <div dir="rtl" style={panelStyle}>
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
         <b style={{ fontSize: 12 }}>{intent.name}</b>
-        <button type="button" onClick={() => { cancelPlacement(); setIntent(null); setError(""); }} style={smallButton}>انصراف</button>
+        <button type="button" onClick={() => { setDeferredAssets((current) => [...current.filter((item) => item.name !== intent.name), { name: intent.name, asset_type: intent.kind, use: intent.use, status: intent.status, location_hint: intent.locationHint }]); cancelPlacement(); setIntent(null); setError(""); setNotice("این بنا حذف نشد؛ برای جانمایی بعدی نگه داشته شد."); }} style={smallButton}>بعداً</button>
       </div>
       <div style={noticeStyle}>{placementPoint ? "ماکت را روی نقشه می‌بینی. اگر محل درست است، تأیید کن." : "برای جانمایی، روی محل موردنظر درون مرز مزرعه لمس کن."}</div>
       {intent.locationHint && <div style={{ fontSize: 10, color: "#607a63", marginTop: 6 }}>توضیح مکانی اعلام‌شده: {intent.locationHint} — این توضیح به‌تنهایی مختصات دقیق نیست.</div>}
@@ -193,7 +236,7 @@ export default function FarmAssetPlacementPanel({ farmId, fields, onSaved }: { f
   );
 }
 
-const panelStyle: CSSProperties = { position: "absolute", zIndex: 5, right: 10, bottom: 42, width: "min(300px,calc(100% - 20px))", background: "#fffffffa", border: "1px solid #cbd9c8", borderRadius: 13, padding: 11, boxShadow: "0 8px 30px #203b2830", color: "#294a34" };
+const panelStyle: CSSProperties = { position: "relative", zIndex: 5, width: "100%", boxSizing: "border-box", background: "#fffffffa", border: "1px solid #cbd9c8", borderRadius: 13, padding: 11, boxShadow: "0 4px 16px #203b2818", color: "#294a34" };
 const labelStyle: CSSProperties = { display: "block", fontSize: 10, fontWeight: 700, color: "#49634b", margin: "8px 0 4px" };
 const smallButton: CSSProperties = { border: "1px solid #cbd9c8", borderRadius: 7, background: "#fff", color: "#294a34", padding: "3px 8px", cursor: "pointer", fontSize: 10 };
 const primaryButton: CSSProperties = { width: "100%", border: "1px solid #2f7548", borderRadius: 9, background: "#2f7548", color: "#fff", padding: 9, fontSize: 11, fontWeight: 800, marginTop: 9, cursor: "pointer" };
