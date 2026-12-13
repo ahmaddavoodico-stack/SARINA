@@ -1784,12 +1784,27 @@ Use knowledge_gap only when you cannot give a reliable answer and the question r
             ? registrationPatch.conversation_flow as Record<string, unknown> : {};
           journeyStateToPersist = nextJourneyState;
           journeyFlowToPersist = existingFlow;
-          farmExtraction = activeFarmId
-            ? registrationPatch
-            : {
-                ...registrationPatch,
-                conversation_flow: { ...existingFlow, journey_state: nextJourneyState },
-              };
+          const draftFactKeys = ["farm", "crops", "water_structures", "infrastructure", "map_features", "productivity", "observations", "commercial_plan", "boundary"];
+          const hasDraftFacts = draftFactKeys.some((key) => {
+            const value = registrationPatch[key];
+            if (Array.isArray(value)) return value.length > 0;
+            if (value && typeof value === "object") return Object.keys(value as Record<string, unknown>).length > 0;
+            return value !== null && value !== undefined;
+          });
+          if (activeFarmId) {
+            const draftPatch = { ...registrationPatch };
+            if (hasDraftFacts) {
+              draftPatch.conversation_flow = { ...existingFlow, journey_state: nextJourneyState };
+            } else {
+              delete draftPatch.conversation_flow;
+            }
+            farmExtraction = draftPatch;
+          } else {
+            farmExtraction = {
+              ...registrationPatch,
+              conversation_flow: { ...existingFlow, journey_state: nextJourneyState },
+            };
+          }
         }
         if (workflowContext === "productivity") {
           productivityExtraction = sanitizeProductivityProposal(structured.productivity_updates, workflowMetricCodes, workflowMetricUnits);
