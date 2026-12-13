@@ -435,7 +435,7 @@ export default function SarinaCompanion({isAdmin=false,role="farmer",userId,unre
   if(!Number.isFinite(lastTime))return;
   const idleMs=Math.max(0,Date.now()-lastTime);
   const timeZone=(()=>{try{return Intl.DateTimeFormat().resolvedOptions().timeZone;}catch{return null;}})();
-  const storedLocale=(()=>{try{return localStorage.getItem("sarina-conversation-locale")||localStorage.getItem("sarina-language")||navigator.language||"fa";}catch{return "fa";}})();
+  const storedLocale=(()=>{try{return localStorage.getItem("sarina-ui-locale")||localStorage.getItem("sarina-language")||localStorage.getItem("sarina-conversation-locale")||navigator.language||"fa";}catch{return "fa";}})();
   const localeBase=storedLocale.toLowerCase().split("-")[0];
   const language=localeBase==="ar"||localeBase==="az"||localeBase==="en"?localeBase:"fa";
   const greeting=buildFarmerReturnGreeting(idleMs,timeZone,language);
