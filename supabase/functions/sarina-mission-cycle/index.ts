@@ -1,6 +1,8 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.57.4";
 import { buildMissionSteps, isMissionType, type MissionType } from "./mission-cycle-contract.ts";
+import { canResolveProductivityFarmContext } from "./mission-context-contract.ts";
+import { buildEnvironmentalDossier } from "../sarina-central-intelligence/_shared/environmental-dossier.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -134,6 +136,80 @@ Deno.serve(async (req: Request) => {
       return reply(503, { ok: false, code: "MISSION_CREATE_FAILED", retryable: true });
     }
     return reply(data?.duplicate ? 200 : 201, { ok: true, ...data, template_version: 1 });
+  }
+
+
+  if (body.action === "resolve_context") {
+    if (!isUuid(body.mission_id) || body.step_key !== "review_farm_context") {
+      return reply(422, { ok: false, code: "INVALID_CONTEXT_REQUEST" });
+    }
+    const { data: tree, error: treeError } = await admin.rpc("sci_get_mission_tree", {
+      p_mission_id: body.mission_id,
+      p_owner_auth_user_id: authData.user.id,
+    });
+    if (treeError) {
+      if (treeError.code === "P0002") return reply(404, { ok: false, code: "MISSION_NOT_FOUND" });
+      console.error("SCI mission context lookup failed", treeError.code ?? "UNKNOWN");
+      return reply(503, { ok: false, code: "MISSION_CONTEXT_LOOKUP_FAILED", retryable: true });
+    }
+    const mission = isRecord(tree?.mission) ? tree.mission : null;
+    const steps = Array.isArray(tree?.steps) ? tree.steps : [];
+    const step = steps.find((item: unknown) => isRecord(item) && item.step_key === "review_farm_context") ?? null;
+    if (!canResolveProductivityFarmContext({ mission, step, requestedStepKey: body.step_key })) {
+      return reply(409, { ok: false, code: "MISSION_CONTEXT_STEP_NOT_READY" });
+    }
+    const farmId = String(mission!.farm_id);
+    // Verify the exact farm scope again under the farmer JWT before any context reads.
+    const { data: farm, error: farmError } = await caller.from("farms")
+      .select("id,farm_name,total_area,area_unit,soil_description,water_source_description,irrigation_method,irrigation_notes,drainage_description,production_notes,farm_province,farm_district")
+      .eq("id", farmId).maybeSingle();
+    if (farmError || !farm) return reply(404, { ok: false, code: "FARM_ACCESS_DENIED" });
+
+    const [fields, crops, baselines, measurements, observations, environment] = await Promise.all([
+      caller.from("farm_fields").select("id,field_name,area,area_unit,soil_description,boundary_capture_method,gps_accuracy_m,boundary_confirmed_at").eq("farm_id", farmId).limit(100),
+      caller.from("crop_cycles").select("id,field_id,crop_label,variety_label,status,planting_date,expected_harvest_date,planted_area,area_unit,tree_age_years,yield_quantity,yield_unit,yield_period,crop_role,tree_count,intercrop_notes,notes").eq("farm_id", farmId).order("created_at", { ascending: false }).limit(100),
+      caller.from("farm_productivity_baselines").select("id,field_id,crop_cycle_id,baseline_date,period_start,period_end,status,completeness_percent,missing_metric_codes,metrics_snapshot").eq("farm_id", farmId).order("baseline_date", { ascending: false }).limit(20),
+      caller.from("farm_productivity_measurements").select("id,field_id,crop_cycle_id,metric_code,observed_at,period_start,period_end,metric_value,unit_code,source_type,confidence_score,quality_label,measurement_basis,sample_size,sampling_method,evidence_refs").eq("farm_id", farmId).order("observed_at", { ascending: false }).limit(100),
+      caller.from("farm_productivity_context_observations").select("id,field_id,crop_cycle_id,factor_code,numeric_value,text_value,unit_code,observed_at,period_start,period_end,source_type,quality_label,confidence_score,evidence_refs").eq("farm_id", farmId).order("observed_at", { ascending: false }).limit(100),
+      buildEnvironmentalDossier({
+        supabaseUrl, publishableKey, authorization,
+        farmId, correlationId: body.mission_id,
+      }),
+    ]);
+    const readStatus = (result: { error: unknown; data: unknown }) => ({
+      status: result.error ? "unavailable" : "available",
+      count: Array.isArray(result.data) ? result.data.length : 0,
+    });
+    return reply(200, {
+      ok: true,
+      mission_id: body.mission_id,
+      step_key: "review_farm_context",
+      context: {
+        schema: "SARINA_PRODUCTIVITY_MISSION_CONTEXT_V1",
+        persistence: "read_only_not_persisted",
+        farm,
+        fields: fields.data ?? [],
+        crop_cycles: crops.data ?? [],
+        productivity_baselines: baselines.data ?? [],
+        productivity_measurements: measurements.data ?? [],
+        productivity_observations: observations.data ?? [],
+        environmental_dossier: environment,
+        source_status: {
+          fields: readStatus(fields), crop_cycles: readStatus(crops),
+          productivity_baselines: readStatus(baselines),
+          productivity_measurements: readStatus(measurements),
+          productivity_observations: readStatus(observations),
+        },
+        safety: {
+          canonical_records_referenced_not_duplicated: true,
+          farmer_reports_are_not_lab_verified: true,
+          model_estimates_are_not_on_farm_measurements: true,
+          missing_values_remain_missing: true,
+          no_domain_writes_or_external_dispatch: true,
+          no_step_transition_performed: true,
+        },
+      },
+    });
   }
 
   if (body.action === "get") {
