@@ -915,27 +915,44 @@ export async function handlePublicConversation(input: {
       }
       if (productivityMissionCycle) {
         try {
-          const evidenceTransition = await fetch(input.supabaseUrl + "/functions/v1/sarina-mission-cycle", {
-            method: "POST",
-            headers: {
-              Authorization: input.authorization, apikey: input.publishableKey, "Content-Type": "application/json",
-              "Idempotency-Key": "productivity-evidence:" + productivityMissionCycle.mission_id + ":" + draftId,
-            },
-            body: JSON.stringify({
-              action: "transition", mission_id: productivityMissionCycle.mission_id,
-              step_key: "collect_evidence", to_status: "completed", reason_code: "PRODUCTIVITY_EVIDENCE_SAVED",
-              result: { source: "farmer_confirmed_productivity_commit", draft_id: draftId,
-                saved_measurements: commit.saved_measurements, saved_observations: commit.saved_observations,
-                baseline_created: commit.baseline_created, baseline_updated: commit.baseline_updated },
-            }),
-            signal: AbortSignal.timeout(7000),
+          const missionTreeResult = await serviceClient.rpc("sci_get_mission_tree", {
+            p_mission_id: productivityMissionCycle.mission_id,
+            p_owner_auth_user_id: authUser.id,
           });
-          if (!evidenceTransition.ok && evidenceTransition.status !== 409) {
-            const transitionPayload = await evidenceTransition.json().catch(() => null);
-            console.error("SARINA productivity evidence step transition unavailable", transitionPayload?.code ?? evidenceTransition.status);
+          if (missionTreeResult.error) {
+            console.error("SARINA productivity mission evidence state unavailable", missionTreeResult.error.code ?? "UNKNOWN");
+          } else {
+            const missionSteps = Array.isArray(missionTreeResult.data?.steps) ? missionTreeResult.data.steps : [];
+            const evidenceStep = missionSteps.find((item: any) => item?.step_key === "collect_evidence");
+            const evidenceResult = { source: "farmer_confirmed_productivity_commit", draft_id: draftId,
+              saved_measurements: commit.saved_measurements, saved_observations: commit.saved_observations,
+              baseline_created: commit.baseline_created, baseline_updated: commit.baseline_updated };
+            if (evidenceStep?.status === "ready") {
+              const startStep = await serviceClient.rpc("sci_transition_mission_step", {
+                p_mission_id: productivityMissionCycle.mission_id, p_step_key: "collect_evidence",
+                p_to_status: "in_progress", p_owner_auth_user_id: authUser.id, p_actor_kind: "sci",
+                p_actor_id: "sci:productivity_commit", p_reason_code: "PRODUCTIVITY_EVIDENCE_SAVED", p_result: evidenceResult,
+              });
+              if (startStep.error) throw new Error("MISSION_EVIDENCE_START_" + (startStep.error.code ?? "UNKNOWN"));
+              const completeStep = await serviceClient.rpc("sci_transition_mission_step", {
+                p_mission_id: productivityMissionCycle.mission_id, p_step_key: "collect_evidence",
+                p_to_status: "completed", p_owner_auth_user_id: authUser.id, p_actor_kind: "sci",
+                p_actor_id: "sci:productivity_commit", p_reason_code: "PRODUCTIVITY_EVIDENCE_SAVED", p_result: evidenceResult,
+              });
+              if (completeStep.error) throw new Error("MISSION_EVIDENCE_COMPLETE_" + (completeStep.error.code ?? "UNKNOWN"));
+            } else if (evidenceStep?.status === "in_progress") {
+              const completeStep = await serviceClient.rpc("sci_transition_mission_step", {
+                p_mission_id: productivityMissionCycle.mission_id, p_step_key: "collect_evidence",
+                p_to_status: "completed", p_owner_auth_user_id: authUser.id, p_actor_kind: "sci",
+                p_actor_id: "sci:productivity_commit", p_reason_code: "PRODUCTIVITY_EVIDENCE_SAVED", p_result: evidenceResult,
+              });
+              if (completeStep.error) throw new Error("MISSION_EVIDENCE_COMPLETE_" + (completeStep.error.code ?? "UNKNOWN"));
+            } else if (evidenceStep?.status !== "completed") {
+              console.error("SARINA productivity evidence step not released", evidenceStep?.status ?? "MISSING");
+            }
           }
         } catch (transitionError) {
-          console.error("SARINA productivity evidence step transition failed", transitionError instanceof Error ? transitionError.name : "UNKNOWN");
+          console.error("SARINA productivity evidence step transition failed", transitionError instanceof Error ? transitionError.message : "UNKNOWN");
         }
       }
       const nextRegistration = commit.ok ? await extractAndSaveFarmRegistration({
