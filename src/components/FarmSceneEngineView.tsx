@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState, type CSSProperties } from "react";
+import { Component, useEffect, useMemo, useState, type CSSProperties } from "react";
+import type { ErrorInfo, ReactNode } from "react";
 import { Canvas } from "@react-three/fiber";
 import { supabase } from "../lib/supabase";
 import { parsePostgisGeometry } from "../engine/geo/postgis.js";
@@ -27,6 +28,39 @@ function outerRing(value: any): [number, number][] {
   const ring = g?.type === "Polygon" ? g.coordinates?.[0] : g?.type === "MultiPolygon" ? g.coordinates?.[0]?.[0] : null;
   if (!Array.isArray(ring)) return [];
   return ring.map((p: any) => [Number(p?.[0]), Number(p?.[1])] as [number, number]).filter((p: [number, number]) => Number.isFinite(p[0]) && Number.isFinite(p[1]));
+}
+type FarmSceneBoundaryProps = { children: ReactNode; fallback: ReactNode; onError: () => void };
+class FarmSceneRenderBoundary extends Component<FarmSceneBoundaryProps, { failed: boolean }> {
+  state = { failed: false };
+  static getDerivedStateFromError() { return { failed: true }; }
+  componentDidCatch(error: Error, info: ErrorInfo) {
+    console.error("SARINA farm scene renderer failed", error.message, info.componentStack);
+    this.props.onError();
+  }
+  render() { return this.state.failed ? this.props.fallback : this.props.children; }
+}
+
+function FarmSceneSafeFallback({ farm, fields, onRetry }: { farm: Farm; fields: Field[]; onRetry: () => void }) {
+  const ring = fields.map((field) => outerRing(field.boundary)).find((candidate) => candidate.length >= 4) || [];
+  const xs = ring.map((point) => point[0]), ys = ring.map((point) => point[1]);
+  const minX = Math.min(...xs), maxX = Math.max(...xs), minY = Math.min(...ys), maxY = Math.max(...ys);
+  const spanX = Math.max(maxX - minX, 0.000001), spanY = Math.max(maxY - minY, 0.000001);
+  const points = ring.map(([x, y]) => `${24 + ((x - minX) / spanX) * 352},${18 + ((y - minY) / spanY) * 184}`).join(" ");
+  return (
+    <div role="status" aria-live="polite" style={{ width: "100%", height: "100%", minHeight: 300, display: "grid", gridTemplateRows: "auto 1fr auto", gap: 8, padding: 14, boxSizing: "border-box", background: "#e7f0e2", color: "#294a34" }}>
+      <div style={{ fontSize: 13, fontWeight: 700 }}>{farm.farm_name || "مزرعه"} · نمای جایگزین نقشه</div>
+      <svg viewBox="0 0 400 220" role="img" aria-label="نمای دوبعدی موقت از محدوده مزرعه" style={{ width: "100%", height: "100%", minHeight: 190, borderRadius: 12, background: "#dce8d8" }}>
+        <defs><pattern id="sarina-safe-rows" width="18" height="18" patternUnits="userSpaceOnUse" patternTransform="rotate(-24)"><path d="M0 0H18" stroke="#8ab98b" strokeWidth="3" opacity=".65" /></pattern></defs>
+        <rect x="0" y="0" width="400" height="220" fill="url(#sarina-safe-rows)" />
+        {ring.length >= 4 ? <polygon points={points} fill="#8fbd83" stroke="#356d4b" strokeWidth="4" strokeLinejoin="round" /> : <rect x="24" y="18" width="352" height="184" rx="18" fill="#8fbd83" stroke="#356d4b" strokeWidth="4" />}
+        <text x="200" y="116" textAnchor="middle" fill="#244b34" fontSize="13" fontWeight="700">محدوده مزرعه</text>
+      </svg>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, fontSize: 11 }}>
+        <span>نمای سه‌بعدی موقتاً در دسترس نیست؛ اطلاعات مزرعه محفوظ است.</span>
+        <button type="button" onClick={onRetry} style={{ border: "1px solid #9dbb9c", background: "#fff", color: "#294a34", borderRadius: 8, padding: "7px 10px", fontWeight: 700, whiteSpace: "nowrap" }}>تلاش دوباره</button>
+      </div>
+    </div>
+  );
 }
 function geoPoint(value: any): [number, number] | null {
   const g = parseGeometry(value);
@@ -193,6 +227,8 @@ export default function FarmSceneEngineView({ farm, fields, crops, height = "cla
   const [gisStatus, setGisStatus] = useState("در حال بررسی");
   const [showLayers, setShowLayers] = useState(false);
   const [assetRefresh, setAssetRefresh] = useState(0);
+  const [renderError, setRenderError] = useState(false);
+  const [renderAttempt, setRenderAttempt] = useState(0);
   const loadFarm = useFarmStore((s: any) => s.loadFarm);
   const inspector = useFarmStore((s: any) => s.inspector);
   const summary = useFarmStore((s: any) => s.summary);
@@ -242,10 +278,34 @@ export default function FarmSceneEngineView({ farm, fields, crops, height = "cla
 
   return (
     <div style={shell} dir="rtl">
-      <Canvas shadows dpr={[1, 1.5]} camera={{ position: [60, 50, 60], fov: 42, near: 0.2, far: 2000 }} gl={{ antialias: true, alpha: false, powerPreference: "high-performance" }} onPointerMissed={() => clearSelection()}>
-        <color attach="background" args={["#dce8d8"]} />
-        <Experience shadowMapSize={1024} />
-      </Canvas>
+      {renderError ? (
+        <FarmSceneSafeFallback farm={farm} fields={fields} onRetry={() => { setRenderError(false); setRenderAttempt((value) => value + 1); }} />
+      ) : (
+        <FarmSceneRenderBoundary
+          key={farm.id + ":" + renderAttempt}
+          fallback={<FarmSceneSafeFallback farm={farm} fields={fields} onRetry={() => { setRenderError(false); setRenderAttempt((value) => value + 1); }} />}
+          onError={() => setRenderError(true)}
+        >
+          <Canvas
+            key={farm.id + ":" + renderAttempt}
+            shadows
+            dpr={[1, 1.25]}
+            camera={{ position: [60, 50, 60], fov: 42, near: 0.2, far: 2000 }}
+            gl={{ antialias: true, alpha: false, powerPreference: "default" }}
+            fallback={<FarmSceneSafeFallback farm={farm} fields={fields} onRetry={() => { setRenderError(false); setRenderAttempt((value) => value + 1); }} />}
+            onCreated={({ gl }) => {
+              gl.domElement.addEventListener("webglcontextlost", (event) => {
+                event.preventDefault();
+                setRenderError(true);
+              }, { once: true });
+            }}
+            onPointerMissed={() => clearSelection()}
+          >
+            <color attach="background" args={["#dce8d8"]} />
+            <Experience shadowMapSize={512} />
+          </Canvas>
+        </FarmSceneRenderBoundary>
+      )}
       <FarmAssetPlacementPanel farmId={farm.id} fields={fields} onSaved={() => setAssetRefresh((v) => v + 1)} />\n      <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer" style={{ position: "absolute", right: 10, bottom: 8, padding: "3px 6px", borderRadius: 6, background: "#ffffffc9", color: "#52675a", fontSize: 9, textDecoration: "none" }}>© OpenStreetMap contributors</a>
       <div style={{ position: "absolute", left: 10, top: 10, display: "flex", gap: 5, pointerEvents: "auto" }}>
         <button type="button" onClick={() => setCameraMode("isometric")} style={controlStyle}>ایزومتریک</button>
