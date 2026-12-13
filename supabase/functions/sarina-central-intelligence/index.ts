@@ -50,6 +50,8 @@ Deno.serve(async (req: Request) => {
     (body as Record<string, unknown>).mode === "owner_knowledge_gap_inbox";
   const environmentalDossierMode = typeof body === "object" && body !== null && !Array.isArray(body) &&
     (body as Record<string, unknown>).mode === "environmental_dossier";
+  const astraModelAccessCheckMode = typeof body === "object" && body !== null && !Array.isArray(body) &&
+    (body as Record<string, unknown>).mode === "astra_model_access_check";
   const requestRecord = typeof body === "object" && body !== null && !Array.isArray(body)
     ? body as Record<string, unknown> : {};
   const workflowContext = requestRecord.workflow_context === "productivity" || requestRecord.workflow_context === "store"
@@ -69,7 +71,7 @@ Deno.serve(async (req: Request) => {
     // History retrieval is authenticated and ownership-scoped in the handler.
   } else if (ownerKnowledgeGapInboxMode) {
     // The owner inbox is authenticated and admin-gated below.
-  } else if (environmentalDossierMode) {
+  } else if (environmentalDossierMode || astraModelAccessCheckMode) {
     const request = body as Record<string, unknown>;
     if (typeof request.farm_id !== "string" ||
         !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(request.farm_id)) {
@@ -92,6 +94,72 @@ Deno.serve(async (req: Request) => {
   });
   const { data: authData, error: authError } = await client.auth.getUser();
   if (authError || !authData.user) return reply(401, { ok: false, code: "INVALID_SESSION" });
+
+  if (astraModelAccessCheckMode) {
+    const { data: isAdmin, error: adminError } = await client.rpc("is_sarina_admin");
+    if (adminError || isAdmin !== true) return reply(403, { ok: false, code: "ADMIN_ACCESS_REQUIRED" });
+
+    const ashnaApiKey = Deno.env.get("ASHNA_API_KEY");
+    if (!ashnaApiKey) return reply(503, { ok: false, code: "ASTRA_API_KEY_NOT_CONFIGURED" });
+
+    try {
+      const response = await fetch("https://api.ashna.ai/v1/api/models", {
+        method: "GET",
+        headers: { Authorization: `Bearer ${ashnaApiKey}`, Accept: "application/json" },
+        signal: AbortSignal.timeout(10_000),
+      });
+      if (!response.ok) {
+        const code = response.status === 401 ? "ASHNA_KEY_REJECTED"
+          : response.status === 403 ? "ASTRA_MODEL_ACCESS_DENIED"
+          : response.status === 429 ? "ASHNA_RATE_LIMITED"
+          : "ASHNA_MODELS_HTTP_ERROR";
+        console.warn("SARINA Astra model access check returned HTTP status", response.status);
+        return reply(200, {
+          ok: true,
+          provider_reachable: true,
+          credential_accepted: response.status !== 401,
+          model_access: response.status === 403 ? "denied_or_not_entitled" : "not_confirmed",
+          model_available: false,
+          diagnostic_code: code,
+          http_status: response.status,
+          billable_generation_request: false,
+        });
+      }
+      const payload: unknown = await response.json();
+      const modelRows = typeof payload === "object" && payload !== null
+        ? (Array.isArray((payload as Record<string, unknown>).data)
+          ? (payload as Record<string, unknown>).data as unknown[]
+          : Array.isArray((payload as Record<string, unknown>).models)
+            ? (payload as Record<string, unknown>).models as unknown[] : [])
+        : [];
+      const modelAvailable = modelRows.some((item) =>
+        typeof item === "object" && item !== null &&
+        ((item as Record<string, unknown>).id === "gpt-6-astra" ||
+          (item as Record<string, unknown>).model === "gpt-6-astra")
+      );
+      return reply(200, {
+        ok: true,
+        provider_reachable: true,
+        credential_accepted: true,
+        model_catalog_readable: modelRows.length > 0,
+        model_available: modelAvailable,
+        model_access: modelAvailable ? "listed_for_this_key" : "not_listed_or_unrecognized_catalog",
+        model_id: "gpt-6-astra",
+        catalog_model_count: modelRows.length,
+        billable_generation_request: false,
+      });
+    } catch (error) {
+      const timeout = error instanceof DOMException && error.name === "TimeoutError";
+      return reply(200, {
+        ok: true,
+        provider_reachable: false,
+        credential_accepted: false,
+        model_available: false,
+        diagnostic_code: timeout ? "ASHNA_MODELS_TIMEOUT" : "ASHNA_MODELS_NETWORK_ERROR",
+        billable_generation_request: false,
+      });
+    }
+  }
 
   if (environmentalDossierMode) {
     const farmId = ((body as Record<string, unknown>).farm_id as string).trim();
