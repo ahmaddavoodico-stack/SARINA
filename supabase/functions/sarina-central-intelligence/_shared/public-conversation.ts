@@ -9,7 +9,7 @@ import { recordFaqQuestionSignal } from "./faq-question-signal.ts";
 import { buildKnowledgeGapContext, recordKnowledgeGap, type KnowledgeGapCategory } from "./knowledge-gap-inbox.ts";
 import { normalizeSoilGrids } from "../../_shared/soilgrids.ts";
 import { buildMissionContextPrompt } from "./mission-context-prompt.ts";
-import { buildSarinaEstimationGuide, sanitizeSarinaEstimate, toSarinaEstimateRow, type SarinaEstimateV1 } from "./estimation-engine.ts";
+import { buildSarinaEstimationGuide, extractTrustedSarinaSourceUrls, sanitizeSarinaEstimate, toSarinaEstimateRow, type SarinaEstimateV1 } from "./estimation-engine.ts";
 
 const MODEL = "openai/gpt-oss-20b";
 const VISION_MODEL = "sarina-qwen3-vl-2b";
@@ -1642,8 +1642,14 @@ Use knowledge_gap only when you cannot give a reliable answer and the question r
         if (typeof structured?.answer !== "string" || !structured.answer.trim()) throw new Error("INVALID_FARMER_CHAT_JSON");
         answer = structured.answer.trim();
         speechMessages = sanitizeSpeechMessages(structured.speech_messages, answer);
+        const trustedEstimateSourceUrls = extractTrustedSarinaSourceUrls(
+          agriKnowledgeContext,
+          faqPromptContext,
+          environmentalAssessmentContext,
+          marketResearchReport ? JSON.stringify(marketResearchReport) : "",
+        );
         estimates = (Array.isArray(structured.estimates) ? structured.estimates.slice(0, 6) : [])
-          .map((item: unknown) => sanitizeSarinaEstimate(item))
+          .map((item: unknown) => sanitizeSarinaEstimate(item, trustedEstimateSourceUrls))
           .filter((item: SarinaEstimateV1 | null): item is SarinaEstimateV1 => item !== null);
         const gap = structured.knowledge_gap;
         const allowedGapCategories = new Set<KnowledgeGapCategory>([
