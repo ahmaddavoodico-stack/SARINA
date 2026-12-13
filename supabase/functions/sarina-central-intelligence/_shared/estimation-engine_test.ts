@@ -38,7 +38,7 @@ Deno.test("invalid numeric payloads and inverted ranges are rejected", () => {
 });
 Deno.test("guide covers estimates, calculations, source evidence and currency", () => {
   const guide=buildSarinaEstimationGuide();
-  for(const phrase of ["برآورد هوشمند","داده مشاهده‌شده با منبع","تومان","wholesale","exchange rate"]) {
+  for(const phrase of ["برآورد هوشمند","داده مشاهده‌شده با منبع","تومان","wholesale","exchange rate","estimates array","SARINA_ESTIMATE_V1"]) {
     if(!guide.includes(phrase)) throw new Error("missing estimation rule: "+phrase);
   }
 });
