@@ -142,7 +142,6 @@ export function buildSarinaReturnPrompt(idleMs: number, localHour: number | null
   const window = classifySarinaReturnWindow(idleMs);
   if (language === "fa") {
     if (window === "recent") return "خوش برگشتی! اگر فرصت داری، ادامه بررسی مزرعه‌ات رو پیش ببریم؟";
-    if (window === "after_four_hours") return "خسته نباشی! امروز چطور بود؟ انرژی داری ادامه بدیم یا بذاریم برای فرصت مناسب‌تر؟";
     const greeting = localHour === null ? "سلام، خوش برگشتی!"
       : localHour >= 5 && localHour < 12 ? "صبح بخیر! امیدوارم روز خوبی در پیش داشته باشی."
       : localHour >= 12 && localHour < 17 ? "ظهر بخیر! امیدوارم روز خوبی داشته باشی."
@@ -152,7 +151,6 @@ export function buildSarinaReturnPrompt(idleMs: number, localHour: number | null
   }
   if (language === "ar") {
     if (window === "recent") return "أهلاً بعودتك! إذا كان لديك وقت، هل نكمل من حيث توقفنا؟";
-    if (window === "after_four_hours") return "يعطيك العافية! كيف كان يومك؟ هل لديك طاقة لنكمل أم نؤجل إلى وقت أنسب؟";
     const greeting = localHour === null ? "أهلاً بعودتك!"
       : localHour >= 5 && localHour < 12 ? "صباح الخير، أتمنى لك يوماً طيباً."
       : localHour >= 12 && localHour < 17 ? "طاب يومك، أتمنى أن يكون يومك جيداً."
@@ -162,7 +160,6 @@ export function buildSarinaReturnPrompt(idleMs: number, localHour: number | null
   }
   if (language === "az") {
     if (window === "recent") return "Yenidən xoş gəldin! Vaxtın varsa, qaldığımız yerdən davam edək?";
-    if (window === "after_four_hours") return "Əlinə sağlıq! Bu günün necə keçdi? Davam etməyə enerjin var, yoxsa sonraya saxlayaq?";
     const greeting = localHour === null ? "Yenidən xoş gəldin!"
       : localHour >= 5 && localHour < 12 ? "Sabahın xeyir! Gözəl gün arzulayıram."
       : localHour >= 12 && localHour < 17 ? "Günortan xeyir! Ümid edirəm günün yaxşı keçir."
@@ -171,7 +168,6 @@ export function buildSarinaReturnPrompt(idleMs: number, localHour: number | null
     return greeting + " Hazır olanda qaldığımız yerdən davam edərik.";
   }
   if (window === "recent") return "Welcome back! If you have time, shall we continue where we left off?";
-  if (window === "after_four_hours") return "Good work today! How has your day been? Do you have the energy to continue, or would another time suit you better?";
   const greeting = localHour === null ? "Welcome back!"
     : localHour >= 5 && localHour < 12 ? "Good morning. I hope you have a good day ahead."
     : localHour >= 12 && localHour < 17 ? "Good afternoon. I hope your day is going well."
@@ -206,7 +202,7 @@ export function buildSarinaSessionExperienceGuide(input: {
     : returnWindow === "recent"
     ? "RETURN AFTER A SHORT BREAK (0–4 HOURS): Welcome the farmer briefly and ask permission to continue from the exact saved point, for example «خوش برگشتی! اگر فرصت داری، ادامه بررسی مزرعه‌ات رو پیش ببریم؟». Do not continue the unfinished questionnaire until the farmer agrees. If the farmer asks a new direct question, answer that request instead of forcing the previous workflow."
     : returnWindow === "after_four_hours"
-    ? "RETURN AFTER 4–8 HOURS: First acknowledge the farmer's workday and check their energy, for example «خسته نباشی! امروز چطور بود؟ انرژی داری ادامه بدیم یا بذاریم برای فرصت مناسب‌تر؟». Do not ask the next farm-registration question until the farmer explicitly chooses to continue. If they prefer later, pause warmly and preserve the exact resume point."
+    ? "RETURN AFTER 4–8 HOURS: " + localGreeting + " Then say naturally «هر وقت آماده بودی، از همون‌جایی که با هم متوقف شدیم ادامه می‌دیم». Do not immediately resume technical questions; give the farmer control and wait. If their latest message contains a direct new request, answer it without forcing a workflow restart."
     : "RETURN AFTER MORE THAN 8 HOURS: Do not immediately resume technical questions. " + localGreeting + " Then say naturally «هر وقت آماده بودی، از همون‌جایی که با هم متوقف شدیم ادامه می‌دیم». Give the farmer control and wait. If their latest message contains a direct new request, answer it without forcing a workflow restart.";
   const firstSessionGuidance = firstTenMinutes
     ? "FIRST TEN MINUTES — TRUST AND A SMALL WIN: This is the farmer's first ten minutes in this conversation. Make the first interaction calm, human and useful. 0–2 minutes: a short warm welcome and one simple orientation, never a long feature list. 2–5 minutes: learn the farm through natural, compact questions and reuse known records. 5–8 minutes: interpret only reliable available evidence and ask only an essential missing detail. Before or around minute 10, deliver one concrete, understandable result and ask whether it matches the farmer's experience. Finish earlier whenever enough information exists; ten minutes is a maximum design window, never a quota. Do not keep asking questions merely to fill the time."
