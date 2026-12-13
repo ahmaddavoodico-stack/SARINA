@@ -274,6 +274,7 @@ Deno.test("return guidance changes at four and eight hours and uses local greeti
   });
   if (!short.includes("RETURN AFTER A SHORT BREAK") ||
       !medium.includes("RETURN AFTER 4–8 HOURS") ||
+      !medium.includes("good-afternoon greeting") ||
       !long.includes("RETURN AFTER MORE THAN 8 HOURS") ||
       !long.includes("good-evening greeting") ||
       !long.includes("wait")) {
@@ -298,7 +299,8 @@ Deno.test("return prompts are localized and reflect the correct elapsed-time win
   const nextDay = buildSarinaReturnPrompt(10 * 60 * 60 * 1000, 8, "fa");
   const arabic = buildSarinaReturnPrompt(10 * 60 * 60 * 1000, 8, "ar");
   if (!recent.includes("خوش برگشتی") ||
-      !afterWork.includes("خسته نباشی") ||
+      !afterWork.includes("ظهر بخیر") ||
+      afterWork.includes("خسته نباشی") ||
       !nextDay.includes("صبح بخیر") ||
       !nextDay.includes("هر وقت آماده بودی") ||
       !arabic.includes("صباح الخير")) {
