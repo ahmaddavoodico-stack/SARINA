@@ -1,3 +1,17 @@
+
+Deno.test("Astra routing is restricted to the active Sabz Nasehi farmer context", () => {
+  const targetFarm = "08872307-d7c5-448b-861e-ccbf85c17faf";
+  if (!shouldUseAstraForConversation(["farmer"], targetFarm)) {
+    throw new Error("the designated farmer farm should use Astra for text and image requests");
+  }
+  if (shouldUseAstraForConversation(["expert"], targetFarm)) {
+    throw new Error("specialist conversations must not be routed to the farmer's Astra provider");
+  }
+  if (shouldUseAstraForConversation(["farmer"], "11111111-1111-4111-8111-111111111111")) {
+    throw new Error("other farmer farms must retain their existing provider route");
+  }
+});
+
 import {
   formatMarketResearchReport,
   sanitizeSpeechMessages,
@@ -9,6 +23,7 @@ import {
   sanitizeProductivityProposal,
   sanitizeStoreOfferProposal,
   buildCompactProviderRetry,
+  shouldUseAstraForConversation,
   MAX_OUTPUT_TOKENS,
 } from "./public-conversation.ts";
 
