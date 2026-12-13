@@ -57,3 +57,7 @@ The contract tests cover:
 - Rejecting missing or malformed farm scope.
 
 Before deployment, run the Deno tests and a real authenticated HTTP test with an owner-scoped farm. Verify that a non-owner cannot resolve the context, that the step state and mission history remain unchanged, and that no rows are written to mission/task/domain tables. Deployment requires a separate explicit release decision.
+
+## SCI conversation integration
+
+After the farmer explicitly confirms and the productivity proposal is saved, SCI records the completed `collect_evidence` step through the trusted service-role mission RPC. It checks the current step state first and advances only from `ready` or `in_progress`, making retries safe. The next productivity conversation retrieves the mission reference from the same owner's conversation, calls `resolve_context` only when `review_farm_context` is released, and adds a bounded, data-only context envelope to the SCI prompt. A blocked step or unavailable context is a non-blocking no-op; the chat remains available. The context-review step itself is not automatically completed, and no specialist or external agent is dispatched.
