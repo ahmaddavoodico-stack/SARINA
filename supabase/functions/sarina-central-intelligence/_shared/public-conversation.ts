@@ -12,6 +12,9 @@ import { buildMissionContextPrompt } from "./mission-context-prompt.ts";
 import { buildSarinaEstimationGuide, extractTrustedSarinaSourceUrls, sanitizeSarinaEstimate, toSarinaEstimateRow, type SarinaEstimateV1 } from "./estimation-engine.ts";
 
 const MODEL = "openai/gpt-oss-20b";
+const ASTRA_MODEL = "gpt-6-astra";
+const ASTRA_FARM_ID = "08872307-d7c5-448b-861e-ccbf85c17faf";
+const ASTRA_BASE_URL = "https://api.ashna.ai/v1/api";
 const VISION_MODEL = "sarina-qwen3-vl-2b";
 const MAX_MESSAGES = 8;
 const MAX_MESSAGE_CHARS = 2_000;
@@ -1120,6 +1123,7 @@ export async function handlePublicConversation(input: {
 
   const isVisionRequest = Boolean(imageDataUrl);
   const groqApiKey = Deno.env.get("GROQ_API_KEY");
+  const ashnaApiKey = Deno.env.get("ASHNA_API_KEY");
   const rawVisionBaseUrl = Deno.env.get("SARINA_QWEN_VISION_BASE_URL")?.trim() || "";
   const visionBaseUrl = rawVisionBaseUrl.endsWith("/") ? rawVisionBaseUrl.slice(0, -1) : rawVisionBaseUrl;
   const visionApiKey = Deno.env.get("SARINA_QWEN_VISION_API_KEY")?.trim();
@@ -1143,9 +1147,6 @@ export async function handlePublicConversation(input: {
       await serviceClient.rpc("sarina_release_public_chat_budget", { p_request_id: requestId });
       return json(503, { ok: false, code: "VISION_PROVIDER_CONFIGURATION_INVALID" });
     }
-  } else if (!groqApiKey) {
-    await serviceClient.rpc("sarina_release_public_chat_budget", { p_request_id: requestId });
-    return json(503, { ok: false, code: "AI_PROVIDER_CREDENTIAL_MISSING" });
   }
 
   const roleLabel = roleCodes.join(", ");
@@ -1676,9 +1677,22 @@ Use knowledge_gap only when you cannot give a reliable answer and the question r
           ] }
         : message
     );
-    const endpoint = isVisionRequest ? visionEndpoint : "https://api.groq.com/openai/v1/chat/completions";
+    const useAstraForActiveFarm = !isVisionRequest && roleCodes.includes("farmer") && activeFarmId === ASTRA_FARM_ID;
+    const providerApiKey = isVisionRequest ? visionApiKey : useAstraForActiveFarm ? ashnaApiKey : groqApiKey;
+    if (!providerApiKey) {
+      await serviceClient.rpc("sarina_release_public_chat_budget", { p_request_id: requestId });
+      return json(503, {
+        ok: false,
+        code: useAstraForActiveFarm ? "ASTRA_PROVIDER_CREDENTIAL_MISSING" : isVisionRequest ? "VISION_PROVIDER_NOT_CONFIGURED" : "AI_PROVIDER_CREDENTIAL_MISSING",
+      });
+    }
+    const endpoint = isVisionRequest ? visionEndpoint : useAstraForActiveFarm
+      ? `${ASTRA_BASE_URL}/chat/completions`
+      : "https://api.groq.com/openai/v1/chat/completions";
+    const providerModel = isVisionRequest ? visionModel : useAstraForActiveFarm ? ASTRA_MODEL : MODEL;
+    const providerName = isVisionRequest ? "QWEN_VISION" : useAstraForActiveFarm ? "ASHNA_ASTRA" : "GROQ";
     const requestHeaders = {
-      Authorization: `Bearer ${isVisionRequest ? visionApiKey : groqApiKey}`,
+      Authorization: `Bearer ${providerApiKey}`,
       "Content-Type": "application/json",
     };
     const sendProviderRequest = (systemPrompt: string, messages: unknown[]) => fetch(endpoint, {
@@ -1686,11 +1700,11 @@ Use knowledge_gap only when you cannot give a reliable answer and the question r
       headers: requestHeaders,
       signal: AbortSignal.timeout(isVisionRequest ? 90_000 : 45_000),
       body: JSON.stringify({
-        model: isVisionRequest ? visionModel : MODEL,
+        model: providerModel,
         messages: [{ role: "system", content: systemPrompt }, ...messages],
         temperature: 0.3,
         max_tokens: isVisionRequest ? 700 : MAX_OUTPUT_TOKENS,
-        ...(!isVisionRequest && roleCodes.includes("farmer") ? { reasoning_effort: "low", reasoning_format: "hidden" } : {}),
+        ...(!isVisionRequest && !useAstraForActiveFarm && roleCodes.includes("farmer") ? { reasoning_effort: "low", reasoning_format: "hidden" } : {}),
         stream: false,
         ...(roleCodes.includes("farmer") ? { response_format: { type: "json_object" } } : {}),
       }),
@@ -1702,13 +1716,13 @@ Use knowledge_gap only when you cannot give a reliable answer and the question r
       const compact = buildCompactProviderRetry(system, modelMessages);
       response = await sendProviderRequest(compact.system, compact.messages);
     }
-    if (!response.ok) throw new Error(`${isVisionRequest ? "QWEN_VISION" : "GROQ"}_HTTP_${response.status}`);
+    if (!response.ok) throw new Error(`${providerName}_HTTP_${response.status}`);
     const data = await response.json();
     const rawContent = data?.choices?.[0]?.message?.content;
     const usage = data?.usage;
     if (typeof rawContent !== "string" || !rawContent.trim() ||
         (!isVisionRequest && (!Number.isInteger(usage?.prompt_tokens) || !Number.isInteger(usage?.completion_tokens)))) {
-      throw new Error(isVisionRequest ? "QWEN_VISION_INVALID_RESPONSE" : "GROQ_INVALID_RESPONSE");
+      throw new Error(`${providerName}_INVALID_RESPONSE`);
     }
     let answer = rawContent.trim();
     let speechMessages: string[] = [];
