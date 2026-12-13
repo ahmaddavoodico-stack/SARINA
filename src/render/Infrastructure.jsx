@@ -35,9 +35,20 @@ export function Roads({ roads }) {
 function Canal({ w }) {
   const chan = useMemo(() => toBufferGeometry(w.channel), [w]);
   const water = useMemo(() => toBufferGeometry(w.water), [w]);
-  useEffect(() => () => { chan.dispose(); water.dispose(); }, [chan, water]);
+  const pipe = useMemo(() => {
+    if (w.type !== 'irrigation_pipe' || !Array.isArray(w.pipePath) || w.pipePath.length < 2) return new THREE.BufferGeometry();
+    const points = w.pipePath.map(([x, y, z]) => new THREE.Vector3(x, y, z));
+    const curve = new THREE.CatmullRomCurve3(points);
+    return new THREE.TubeGeometry(curve, Math.max(12, points.length * 8), Math.max(0.05, Number(w.width || 0.25) / 2), 8, false);
+  }, [w]);
+  useEffect(() => () => { chan.dispose(); water.dispose(); pipe.dispose(); }, [chan, water, pipe]);
   const pick = usePick(w.id);
   const concrete = w.type === 'concrete_flume';
+  if (w.type === 'irrigation_pipe') {
+    return <mesh geometry={pipe} castShadow receiveShadow {...pick}>
+      <meshStandardMaterial color="#647d89" metalness={0.35} roughness={0.38} />
+    </mesh>;
+  }
   return (
     <group>
       <mesh geometry={chan} receiveShadow castShadow {...pick}>

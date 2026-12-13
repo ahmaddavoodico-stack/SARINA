@@ -6,7 +6,7 @@ import { createProjection } from "../engine/geo/projection.js";
 import useFarmStore from "../state/farmStore.js";
 
 type Field = { id: string; field_name: string; boundary: any; area?: number | null };
-type Kind = "house" | "warehouse" | "livestock_shed" | "greenhouse" | "water_tank" | "water_reservoir" | "fish_pond" | "pump_house";
+type Kind = "house" | "warehouse" | "livestock_shed" | "greenhouse" | "water_tank" | "water_reservoir" | "fish_pond" | "pump_house" | "pipe";
 type AssetIntent = { name?: string; asset_type?: string; use?: string; status?: string; location_hint?: string; quantity?: number };
 const catalog: Record<Kind, { label: string; asset_type: string; width: number; depth: number; height: number }> = {
   house: { label: "خانه و ساختمان", asset_type: "other", width: 10, depth: 8, height: 3.5 },
@@ -17,6 +17,7 @@ const catalog: Record<Kind, { label: string; asset_type: string; width: number; 
   water_reservoir: { label: "استخر بتنی / ذخیره آب", asset_type: "other", width: 12, depth: 10, height: 2.5 },
   fish_pond: { label: "استخر خاکی پرورش ماهی", asset_type: "other", width: 16, depth: 12, height: 2 },
   pump_house: { label: "ایستگاه پمپاژ", asset_type: "irrigation_pump", width: 3, depth: 3, height: 2.5 },
+  pipe: { label: "لوله انتقال آب", asset_type: "irrigation_pipe", width: 0.28, depth: 0.28, height: 0.28 },
 };
 const db = supabase as any;
 function geometry(value: any) { try { const g = typeof value === "string" ? JSON.parse(value) : value; return g?.type === "Feature" ? g.geometry : g; } catch { return null; } }
@@ -56,10 +57,12 @@ function recoverPlacementIntents(draft: any): AssetIntent[] {
 function resolveKind(asset: AssetIntent): Kind {
   const raw = String(asset.asset_type || "").toLowerCase();
   const label = [asset.name, asset.use, raw].filter(Boolean).join(" ").toLowerCase();
+  if (/irrigation_pipe|\bpipe\b|لوله/.test(label)) return "pipe";
   if (/greenhouse|گلخانه/.test(label)) return "greenhouse";
-  if (/warehouse|انبار|سوله|garage|گاراژ|پارکینگ/.test(label)) return "warehouse";
+  if (/warehouse|انبار|سوله|garage|گاراژ|پارکینگ|تجهیزات|محصولات|گنبد/.test(label)) return "warehouse";
   if (/livestock|livestock_shed|دامداری|آغل|طویله/.test(label)) return "livestock_shed";
   if (/water_tank|مخزن|تانکر/.test(label)) return "water_tank";
+  if (/گودال|mud|earth|خاک|مِد|مد/.test(label)) return "water_reservoir";
   if (/concrete_pool|concrete|cement|بتنی/.test(label)) return "water_reservoir";
   if (/mud_pond|mud|earth|خاکی/.test(label)) return "fish_pond";
   if (/fish_pond|fish.?pond|پرورش ماهی|استخر ماهی/.test(label)) return "fish_pond";
@@ -81,6 +84,7 @@ export default function FarmAssetPlacementPanel({ farmId, fields, onSaved }: { f
   const seenAssetKeysRef = useRef(new Set<string>());
   const savedAssetNamesRef = useRef(new Set<string>());
   const placementPoint = useFarmStore((s: any) => s.placementPoint);
+  const placementStartPoint = useFarmStore((s: any) => s.placementStartPoint);
   const placementLocked = useFarmStore((s: any) => s.placementLocked);
   const beginPlacement = useFarmStore((s: any) => s.beginPlacement);
   const updatePlacementDraft = useFarmStore((s: any) => s.updatePlacementDraft);
@@ -127,12 +131,16 @@ export default function FarmAssetPlacementPanel({ farmId, fields, onSaved }: { f
     window.addEventListener("sarina:place-farm-asset", receiveIntent);
     const loadSavedAssets = async () => {
       try {
-        const [assetsResult, draftResult] = await Promise.all([
+        const [assetsResult, featureResult, draftResult] = await Promise.all([
           db.from("farm_assets").select("asset_name").eq("farm_id", farmId).limit(1000),
+          db.from("farm_map_features").select("attributes").eq("farm_id", farmId).eq("feature_type", "irrigation_pipe").eq("status", "active").limit(1000),
           db.from("sarina_farm_registration_drafts").select("draft").eq("farm_id", farmId).order("updated_at", { ascending: false }).limit(1).maybeSingle(),
         ]);
         if (!active) return;
-        savedAssetNamesRef.current = new Set((assetsResult.data || []).map((item: any) => String(item.asset_name || "").trim().toLowerCase()));
+        savedAssetNamesRef.current = new Set([
+          ...(assetsResult.data || []).map((item: any) => String(item.asset_name || "").trim().toLowerCase()),
+          ...(featureResult.data || []).map((item: any) => String(item.attributes?.name || "").trim().toLowerCase()),
+        ].filter(Boolean));
         const recovered = recoverPlacementIntents(draftResult.data?.draft || {});
         if (recovered.length) enqueue(recovered);
       } catch { /* Existing conversation intents remain usable if draft recovery is unavailable. */ }
@@ -156,7 +164,9 @@ export default function FarmAssetPlacementPanel({ farmId, fields, onSaved }: { f
     setIntent({ kind, name, locationHint: String(asset.location_hint || "").slice(0, 240), use: String(asset.use || "").slice(0, 240), status: String(asset.status || "").slice(0, 120) });
     setScale(1);
     setError("");
-    setNotice("ماکت این سازه روی نقشه ظاهر شد. آن را با انگشت به محل دلخواه بکش، رها کن و اندازه‌اش را تنظیم کن.");
+    setNotice(kind === "pipe"
+      ? "برای لوله، از ابتدای مسیر روی نقشه لمس کن، تا انتهای مسیر بکش و رها کن؛ سپس قطر لوله را تنظیم کن."
+      : "ماکت این سازه روی نقشه ظاهر شد. آن را با انگشت به محل دلخواه بکش، رها کن و اندازه‌اش را تنظیم کن.");
     beginPlacement({ kind, scale: 1, name });
   }, [assetQueue, intent, beginPlacement]);
 
@@ -166,42 +176,62 @@ export default function FarmAssetPlacementPanel({ farmId, fields, onSaved }: { f
   }
 
   async function save() {
-    if (!intent || !primary || !projection || !placementPoint || !placementLocked) { setError("ابتدا ماکت را روی محل دلخواه بکش و رها کن."); return; }
+    if (!intent || !primary || !projection || !placementPoint || !placementLocked || (intent.kind === "pipe" && !placementStartPoint)) { setError("ابتدا ماکت را روی نقشه بکش و در محل مناسب رها کن."); return; }
     const p = projection.toWgs84(placementPoint[0], placementPoint[1]);
     const def = catalog[intent.kind];
     const visualScale = Math.max(0.5, Math.min(2.5, scale));
-    const payload = {
-      farm_id: farmId,
-      field_id: primary.field.id,
-      asset_type: def.asset_type,
-      asset_name: intent.name,
-      location: { type: "Point", coordinates: [p.longitude, p.latitude] },
-      location_source: "farmer_pin",
-      is_location_confirmed: true,
-      location_confirmed_at: new Date().toISOString(),
-      status: "active",
-      notes: intent.locationHint || null,
-      metadata: {
-        kind: intent.kind,
-        width_m: def.width * visualScale,
-        depth_m: def.depth * visualScale,
-        height_m: def.height * visualScale,
-        diameter_m: def.width * visualScale,
-        visual_scale: visualScale,
-        dimensions_are_display_only: true,
-        measurement_status: "display_scale_only",
-        placement_status: "farmer_confirmed",
-        placement_source: "farmer_selected_on_3d_scene",
-        reported_via: "sarina_conversation",
-        farmer_reported_use: intent.use || null,
-        farmer_reported_status: intent.status || null,
-        operational_status_provenance: intent.status ? "farmer_reported" : "not_reported",
-      },
-    };
     setBusy(true); setError("");
     try {
-      const { error: insertError } = await db.from("farm_assets").insert(payload);
-      if (insertError) throw insertError;
+      if (intent.kind === "pipe" && placementStartPoint) {
+        const start = projection.toWgs84(placementStartPoint[0], placementStartPoint[1]);
+        const lengthM = Math.hypot(placementPoint[0] - placementStartPoint[0], placementPoint[1] - placementStartPoint[1]);
+        if (lengthM < 1) throw new Error("برای ثبت لوله، مسیر باید دست‌کم یک متر طول داشته باشد.");
+        const { error: insertError } = await db.from("farm_map_features").insert({
+          farm_id: farmId,
+          field_id: primary.field.id,
+          feature_type: "irrigation_pipe",
+          geometry: { type: "LineString", coordinates: [[start.longitude, start.latitude], [p.longitude, p.latitude]] },
+          geometry_source: "farmer_drawn",
+          is_geometry_confirmed: true,
+          geometry_confirmed_at: new Date().toISOString(),
+          status: "active",
+          width_m: def.width * visualScale,
+          length_m: lengthM,
+          attributes: { name: intent.name, material: intent.asset_type || "plastic", purpose: intent.use || "انتقال آب", source: "farmer_reported", visual_scale: visualScale },
+        });
+        if (insertError) throw insertError;
+      } else {
+        const payload = {
+          farm_id: farmId,
+          field_id: primary.field.id,
+          asset_type: def.asset_type,
+          asset_name: intent.name,
+          location: { type: "Point", coordinates: [p.longitude, p.latitude] },
+          location_source: "farmer_pin",
+          is_location_confirmed: true,
+          location_confirmed_at: new Date().toISOString(),
+          status: "active",
+          notes: intent.locationHint || null,
+          metadata: {
+            kind: intent.kind,
+            width_m: def.width * visualScale,
+            depth_m: def.depth * visualScale,
+            height_m: def.height * visualScale,
+            diameter_m: def.width * visualScale,
+            visual_scale: visualScale,
+            dimensions_are_display_only: true,
+            measurement_status: "display_scale_only",
+            placement_status: "farmer_confirmed",
+            placement_source: "farmer_selected_on_3d_scene",
+            reported_via: "sarina_conversation",
+            farmer_reported_use: intent.use || null,
+            farmer_reported_status: intent.status || null,
+            operational_status_provenance: intent.status ? "farmer_reported" : "not_reported",
+          },
+        };
+        const { error: insertError } = await db.from("farm_assets").insert(payload);
+        if (insertError) throw insertError;
+      }
       savedAssetNamesRef.current.add(intent.name.toLowerCase());
       setCompletedAssets((current) => current + 1);
       setNotice("این سازه تثبیت و در پرونده مزرعه ثبت شد. سازه بعدی آماده می‌شود. 🌱");
@@ -230,7 +260,9 @@ export default function FarmAssetPlacementPanel({ farmId, fields, onSaved }: { f
       </div>
       <div style={noticeStyle}>
         <b>مرحله {Math.min(completedAssets + 1, totalAssets || 1)} از {Math.max(totalAssets, completedAssets + 1)}</b>
-        <div>{placementLocked ? "ماکت در این نقطه رها شده است؛ اندازه را تنظیم کن و تثبیتش کن." : "ماکت زرد روی نقشه را با انگشت بکش و در محل مناسب رها کن."}</div>
+        <div>{intent.kind === "pipe"
+          ? (placementLocked ? "مسیر لوله رها شده است؛ قطر را تنظیم و مسیر را تثبیت کن." : "از ابتدای مسیر شروع کن و تا انتهای لوله بکش.")
+          : (placementLocked ? "ماکت در این نقطه رها شده است؛ اندازه را تنظیم کن و تثبیتش کن." : "ماکت زرد روی نقشه را با انگشت بکش و در محل مناسب رها کن.")}</div>
       </div>
       {intent.locationHint && <div style={{ fontSize: 10, color: "#607a63", marginTop: 6 }}>توضیح مکانی اعلام‌شده: {intent.locationHint} — این توضیح به‌تنهایی مختصات دقیق نیست.</div>}
       <label style={labelStyle}>اندازه نمایشی ماکت

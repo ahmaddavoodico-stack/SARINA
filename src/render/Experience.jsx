@@ -66,6 +66,7 @@ function PlacementSurface({ geometry }) {
 
 function PlacementPreview() {
   const point = useFarmStore((s) => s.placementPoint);
+  const startPoint = useFarmStore((s) => s.placementStartPoint);
   const draft = useFarmStore((s) => s.placementDraft);
   const locked = useFarmStore((s) => s.placementLocked);
   if (!point || !draft) return null;
@@ -77,6 +78,19 @@ function PlacementPreview() {
   const scale = Number(draft.scale) || 1;
   const [width, height, depth] = dimensions.map((value) => value * scale);
   const tint = locked ? "#45a56a" : "#f0a52b";
+  if (draft.kind === 'pipe') {
+    if (!startPoint) return <group position={[point[0], 0.92, point[1]]}><mesh rotation={[-Math.PI / 2, 0, 0]}><ringGeometry args={[0.35, 0.48, 24]} /><meshBasicMaterial color={tint} side={2} /></mesh></group>;
+    const dx = point[0] - startPoint[0], dz = point[1] - startPoint[1];
+    const length = Math.max(0.5, Math.hypot(dx, dz));
+    return (
+      <group position={[(point[0] + startPoint[0]) / 2, 1.1, (point[1] + startPoint[1]) / 2]} rotation={[0, Math.atan2(dx, dz), 0]}>
+        <mesh rotation={[Math.PI / 2, 0, 0]}>
+          <cylinderGeometry args={[0.14 * scale, 0.14 * scale, length, 12]} />
+          <meshStandardMaterial color={tint} transparent opacity={0.82} metalness={0.25} roughness={0.35} />
+        </mesh>
+      </group>
+    );
+  }
   return (
     <group position={[point[0], 0.92, point[1]]}>
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.035, 0]}>

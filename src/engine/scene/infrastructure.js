@@ -86,6 +86,7 @@ export function buildWaterways(farm, surface) {
     return {
       id: w.id, name: w.name, type: w.type, width: w.width, depth: w.depth,
       waterLevel: w.waterLevel, flowRateM3Hr: w.flowRateM3Hr, path: w.path,
+      ...(w.type === 'irrigation_pipe' ? { pipePath: w.path.map(([x, z]) => [x, surface.featureY(x, z, 0.18), z]) } : {}),
       channel: finish(concrete),
       water: finish(water),
       gates,
