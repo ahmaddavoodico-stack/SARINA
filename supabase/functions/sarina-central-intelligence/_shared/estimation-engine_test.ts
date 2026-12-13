@@ -1,4 +1,4 @@
-import { buildSarinaEstimationGuide, normalizeSarinaCurrency, normalizeSarinaUnit, sanitizeSarinaEstimate, toSarinaEstimateRow } from "./estimation-engine.ts";
+import { buildSarinaEstimationGuide, extractTrustedSarinaSourceUrls, normalizeSarinaCurrency, normalizeSarinaUnit, sanitizeSarinaEstimate, toSarinaEstimateRow } from "./estimation-engine.ts";
 
 Deno.test("Iranian toman and rial retain distinct display denominations", () => {
   const toman=normalizeSarinaCurrency("تومان"), rial=normalizeSarinaCurrency("ریال");
@@ -27,7 +27,7 @@ Deno.test("external research without dated HTTPS provenance is downgraded", () =
     source_name:"Claimed source",source_url:"http://example.com",as_of_date:"2026-02-31",
   });
   if(!result || result.estimate_kind!=="model_estimate" || result.status!=="indicative" || result.confidence!=="low") throw new Error("unsupported provenance was trusted");
-  if(result.source_url!==null || result.as_of_date!==null) throw new Error("invalid provenance was retained");
+  if(result.source_url!==null || result.as_of_date!==null || result.source_name!==null) throw new Error("untrusted provenance was retained");
 });
 Deno.test("invalid numeric payloads and inverted ranges are rejected", () => {
   const result=sanitizeSarinaEstimate({
@@ -38,7 +38,7 @@ Deno.test("invalid numeric payloads and inverted ranges are rejected", () => {
 });
 Deno.test("guide covers estimates, calculations, source evidence and currency", () => {
   const guide=buildSarinaEstimationGuide();
-  for(const phrase of ["برآورد هوشمند","داده مشاهده‌شده با منبع","تومان","wholesale","exchange rate","estimates array","SARINA_ESTIMATE_V1"]) {
+  for(const phrase of ["برآورد هوشمند","داده مشاهده‌شده با منبع","تومان","wholesale","exchange rate","estimates array","SARINA_ESTIMATE_V1","exact HTTPS URL"]) {
     if(!guide.includes(phrase)) throw new Error("missing estimation rule: "+phrase);
   }
 });
@@ -49,12 +49,29 @@ Deno.test("estimate persistence preserves provenance, currency, and ownership re
     estimate_kind:"research_report",status:"observed",value:null,range:{min:300000,max:500000},
     unit:"کیلوگرم",currency:"تومان",confidence:"medium",region:"خوزستان",as_of_date:"2026-12-12",
     source_name:"Market report",source_url:"https://example.org/report",assumptions:["درجه ممتاز"],
-  });
-  if(!estimate) throw new Error("estimate was rejected");
+  }, ["https://example.org/report"]);
+  if(!estimate || estimate.estimate_kind!=="research_report") throw new Error("trusted research estimate was downgraded");
   const row=toSarinaEstimateRow(estimate,{
     ownerUserId:"owner-1",farmId:"farm-1",conversationId:"conversation-1",assistantMessageId:"message-1",
   },0);
   if(row.owner_user_id!=="owner-1" || row.farm_id!=="farm-1" || row.assistant_message_id!=="message-1") throw new Error("owner or conversation scope was lost");
   if(row.range_min!==300000 || row.range_max!==500000 || row.currency_code!=="IRR" || row.currency_display_unit!=="toman") throw new Error("normalized values were not persisted");
   if(row.source_url!=="https://example.org/report" || row.as_of_date!=="2026-12-12") throw new Error("source provenance was lost");
+});
+
+Deno.test("only URLs present in server evidence can preserve external provenance", () => {
+  const trusted=extractTrustedSarinaSourceUrls(
+    "Approved source: https://example.org/prices?season=2026.",
+    "Unrelated note: https://other.example/report",
+  );
+  if(!trusted.includes("https://example.org/prices?season=2026")) throw new Error("trusted URL was not extracted");
+  const estimate=sanitizeSarinaEstimate({
+    schema:"SARINA_ESTIMATE_V1",domain:"market",subject:"dates",metric:"price",
+    estimate_kind:"external_observation",status:"observed",value:12,unit:"kg",
+    source_name:"Approved source",source_url:"https://example.org/prices?season=2026",
+    as_of_date:"2026-12-12",confidence:"medium",
+  }, trusted);
+  if(!estimate || estimate.estimate_kind!=="external_observation" || estimate.source_url!=="https://example.org/prices?season=2026") {
+    throw new Error("server-backed external observation was not retained");
+  }
 });
