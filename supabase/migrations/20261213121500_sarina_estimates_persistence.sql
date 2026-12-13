@@ -42,7 +42,16 @@ create table if not exists public.sarina_estimates (
       (range_min is null and range_max is null)
       or (range_min is not null and range_max is not null and range_min <= range_max)
     ),
-  constraint sarina_estimates_assistant_ordinal_unique unique (assistant_message_id, ordinal)
+  constraint sarina_estimates_assistant_ordinal_unique unique (assistant_message_id, ordinal),
+  constraint sarina_estimates_model_estimate_guard
+    check (estimate_kind <> 'model_estimate' or (status = 'indicative' and confidence <> 'high')),
+  constraint sarina_estimates_calculation_guard
+    check (estimate_kind <> 'calculation' or status <> 'verified'),
+  constraint sarina_estimates_research_provenance_guard
+    check (
+      estimate_kind not in ('external_observation','research_report')
+      or (source_name is not null and source_url is not null and as_of_date is not null)
+    )
 );
 
 create index if not exists sarina_estimates_owner_created_idx
