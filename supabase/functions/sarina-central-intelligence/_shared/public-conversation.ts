@@ -9,7 +9,7 @@ import { recordFaqQuestionSignal } from "./faq-question-signal.ts";
 import { buildKnowledgeGapContext, recordKnowledgeGap, type KnowledgeGapCategory } from "./knowledge-gap-inbox.ts";
 import { normalizeSoilGrids } from "../../_shared/soilgrids.ts";
 import { buildMissionContextPrompt } from "./mission-context-prompt.ts";
-import { buildSarinaEstimationGuide } from "./estimation-engine.ts";
+import { buildSarinaEstimationGuide, sanitizeSarinaEstimate, toSarinaEstimateRow, type SarinaEstimateV1 } from "./estimation-engine.ts";
 
 const MODEL = "openai/gpt-oss-20b";
 const VISION_MODEL = "sarina-qwen3-vl-2b";
@@ -725,15 +725,15 @@ export async function handlePublicConversation(input: {
 
 
   let conversationId = input.conversationId;
-  let conversation: { id: string; created_at: string; updated_at: string } | null = null;
+  let conversation: { id: string; created_at: string; updated_at: string; farm_id: string | null } | null = null;
   if (conversationId) {
-    const { data } = await serviceClient.from("ai_conversations").select("id,created_at,updated_at")
+    const { data } = await serviceClient.from("ai_conversations").select("id,created_at,updated_at,farm_id")
       .eq("id", conversationId).eq("user_id", profile.id).eq("conversation_type", "general")
       .eq("status", "active").maybeSingle();
     conversation = data;
   }
   if (!conversation) {
-    const { data } = await serviceClient.from("ai_conversations").select("id,created_at,updated_at")
+    const { data } = await serviceClient.from("ai_conversations").select("id,created_at,updated_at,farm_id")
       .eq("user_id", profile.id).eq("conversation_type", "general").eq("status", "active")
       .order("updated_at", { ascending: false }).limit(1).maybeSingle();
     conversation = data;
@@ -743,7 +743,7 @@ export async function handlePublicConversation(input: {
       user_id: profile.id, conversation_type: "general",
       language_code: preferredLanguage,
       status: "active", title: "گفت‌وگو با سارینا",
-    }).select("id,created_at,updated_at").single();
+    }).select("id,created_at,updated_at,farm_id").single();
     if (error || !data) return json(503, { ok: false, code: "CHAT_PERSISTENCE_UNAVAILABLE" });
     conversation = data;
   }
@@ -1582,7 +1582,7 @@ Use knowledge_gap only when you cannot give a reliable answer and the question r
     buildSarinaSessionExperienceGuide({ isFarmer: roleCodes.includes("farmer"), conversationAgeMs, idleMs, localHour, language, returnPromptShown: input.returnPromptShown === true }),
     buildSarinaEstimationGuide(),
     buildSarinaResponseReviewGuide(),
-    roleCodes.includes("farmer") && !workflowContext ? "FINAL RESPONSE FORMAT OVERRIDE: output valid JSON only with exactly the top-level keys answer, farm_registration, speech_messages, and knowledge_gap. knowledge_gap is null when no gap exists; otherwise it is an object with category, reason, and optional research_brief. answer is the full farmer-facing reply in natural Persian; farm_registration is a compact patch of only explicitly reported facts; speech_messages is an array of 1–3 concise spoken Persian summaries, each no longer than 180 characters, with the most important result and next action. Never put the full answer into speech_messages. Do not output markdown fences or any text outside JSON." : "",
+    roleCodes.includes("farmer") && !workflowContext ? "FINAL RESPONSE FORMAT OVERRIDE: output valid JSON only with exactly the top-level keys answer, farm_registration, speech_messages, knowledge_gap, and estimates. knowledge_gap is null when no gap exists; otherwise it is an object with category, reason, and optional research_brief. estimates is an array of zero to six SARINA_ESTIMATE_V1 objects for material numeric claims in the answer; use [] when none. Each estimate object must include schema, domain, subject, metric, estimate_kind, status, value or range, unit, currency, confidence, assumptions, and limitations; include source_name, source_url, as_of_date and region only when genuinely known. answer is the full farmer-facing reply in natural Persian; farm_registration is a compact patch of only explicitly reported facts; speech_messages is an array of 1–3 concise spoken Persian summaries, each no longer than 180 characters, with the most important result and next action. Never put the full answer into speech_messages. Do not output markdown fences or any text outside JSON." : "",
   ].join(" ");
 
   const startedAt = Date.now();
@@ -1635,12 +1635,16 @@ Use knowledge_gap only when you cannot give a reliable answer and the question r
     let farmExtraction: unknown = null;
     let productivityExtraction: ProductivityProposal = { measurements: [], observations: [] };
     let storeExtraction: StoreOfferProposal = emptyStoreOfferProposal();
+    let estimates: SarinaEstimateV1[] = [];
     if (roleCodes.includes("farmer")) {
       try {
         const structured = JSON.parse(rawContent);
         if (typeof structured?.answer !== "string" || !structured.answer.trim()) throw new Error("INVALID_FARMER_CHAT_JSON");
         answer = structured.answer.trim();
         speechMessages = sanitizeSpeechMessages(structured.speech_messages, answer);
+        estimates = (Array.isArray(structured.estimates) ? structured.estimates.slice(0, 6) : [])
+          .map((item: unknown) => sanitizeSarinaEstimate(item))
+          .filter((item: SarinaEstimateV1 | null): item is SarinaEstimateV1 => item !== null);
         const gap = structured.knowledge_gap;
         const allowedGapCategories = new Set<KnowledgeGapCategory>([
           "missing_knowledge", "needs_current_research", "needs_calculation",
@@ -1885,12 +1889,36 @@ Use knowledge_gap only when you cannot give a reliable answer and the question r
             : "\n\nاطلاعاتی که تا اینجا گفته‌اید در پیش‌نویس گفت‌وگو نگهداری شد؛ بعد از تکمیل موارد ضروری، خلاصه را برای تأیید نهایی نشان می‌دهم.");
       }
     }
+    if (estimates.length) {
+      assistantContentParts.push({
+        type: "sarina_estimates",
+        schema: "SARINA_ESTIMATE_V1",
+        estimates,
+        provenance: "validated_by_sarina_estimation_engine",
+      });
+    }
     const { data: savedAssistantMessage, error: saveAssistantError } = await serviceClient.from("ai_messages")
       .insert({ conversation_id: conversationId, sender_type: "assistant", message_text: finalAnswer, content_parts: assistantContentParts, status: "complete" })
       .select("id").single();
     if (saveAssistantError || !savedAssistantMessage) {
       console.error("SARINA assistant message persistence failed", saveAssistantError?.code ?? "UNKNOWN");
       return json(503, { ok: false, code: "CHAT_MESSAGE_SAVE_FAILED" });
+    }
+    let estimatePersistence: "none" | "saved" | "message_fallback" = "none";
+    if (estimates.length) {
+      const estimateRows = estimates.map((estimate, index) => toSarinaEstimateRow(estimate, {
+        ownerUserId: profile.id,
+        farmId: verifiedWorkflowFarmId ?? conversation?.farm_id ?? null,
+        conversationId,
+        assistantMessageId: savedAssistantMessage.id,
+      }, index));
+      const { error: estimateSaveError } = await serviceClient.from("sarina_estimates").insert(estimateRows);
+      if (estimateSaveError) {
+        estimatePersistence = "message_fallback";
+        console.error("SARINA estimate record persistence failed", estimateSaveError.code ?? "UNKNOWN");
+      } else {
+        estimatePersistence = "saved";
+      }
     }
     if (marketResearchRequestId && marketResearchReport && !farmCommit) {
       await serviceClient.from("sarina_manus_market_research_requests")
@@ -1913,6 +1941,8 @@ Use knowledge_gap only when you cannot give a reliable answer and the question r
       user_message_id: savedUserMessage.id,
       assistant_message_id: savedAssistantMessage.id,
       answer: finalAnswer,
+      estimates,
+      estimate_persistence: estimatePersistence,
       speech_messages: sanitizeSpeechMessages(finalAnswer === answer ? speechMessages : null, finalAnswer),
       provider: isVisionRequest ? "self-hosted-qwen" : "groq",
       model: isVisionRequest ? visionModel : MODEL,
@@ -1988,7 +2018,7 @@ export async function handlePublicConversationHistory(input: {
   if (adminCheckError) return json(503, { ok: false, code: "ROLE_LOOKUP_FAILED" });
   if (verifiedAdmin !== true && roleCodes.length === 0) return json(403, { ok: false, code: "SARINA_ROLE_REQUIRED" });
   const { data: conversation, error: conversationError } = await serviceClient.from("ai_conversations")
-    .select("id,created_at,updated_at").eq("user_id", profile.id).eq("conversation_type", "general").eq("status", "active")
+    .select("id,created_at,updated_at,farm_id").eq("user_id", profile.id).eq("conversation_type", "general").eq("status", "active")
     .order("updated_at", { ascending: false }).limit(1).maybeSingle();
   if (conversationError) return json(503, { ok: false, code: "CHAT_HISTORY_UNAVAILABLE" });
   if (!conversation) {
