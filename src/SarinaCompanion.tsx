@@ -265,6 +265,9 @@ export default function SarinaCompanion({isAdmin=false,role="farmer",userId,unre
  const[orderActionBusyId,setOrderActionBusyId]=useState<string|null>(null);
  const[knowledgeGaps,setKnowledgeGaps]=useState<KnowledgeGapItem[]>([]);
  const[knowledgeGapInboxStatus,setKnowledgeGapInboxStatus]=useState("");
+ const[astraDiagnostic,setAstraDiagnostic]=useState<any>(null);
+ const[astraDiagnosticBusy,setAstraDiagnosticBusy]=useState(false);
+ const[astraDiagnosticError,setAstraDiagnosticError]=useState("");
  const[farmRegion,setFarmRegion]=useState<string|undefined>(undefined);
  const messagesRef=useRef<ChatMessage[]>([]);
  const farmerAssetTranscriptRef=useRef("");
@@ -305,6 +308,17 @@ export default function SarinaCompanion({isAdmin=false,role="farmer",userId,unre
   }catch{
    setKnowledgeGapInboxStatus("دریافت پرسش‌های نیازمند بررسی موقتاً ممکن نشد.");
   }
+ }
+ async function runAstraAccessDiagnostic(){
+  if(!isAdmin||!supabase||astraDiagnosticBusy)return;
+  setAstraDiagnosticBusy(true);setAstraDiagnosticError("");setAstraDiagnostic(null);
+  try{
+   const{data,error}=await supabase.functions.invoke("sarina-central-intelligence",{body:{mode:"astra_model_access_check"}});
+   if(error||!data?.ok)throw new Error(typeof data?.code==="string"?data.code:"ASTRA_DIAGNOSTIC_FAILED");
+   setAstraDiagnostic(data);
+  }catch(error){
+   setAstraDiagnosticError(error instanceof Error?error.message:"اجرای آزمون دسترسی Astra ناموفق بود.");
+  }finally{setAstraDiagnosticBusy(false);}
  }
  useEffect(()=>{
   if(!isAdmin)return;
@@ -638,6 +652,26 @@ export default function SarinaCompanion({isAdmin=false,role="farmer",userId,unre
     {conversationMode==="inbox"&&(role==="farmer"||role==="expert")&&userId?<FarmerExternalCommunicationInbox userId={userId} channel={inboxChannel} onBack={()=>setConversationMode("sarina")}/>:conversationMode==="specialist"&&role==="farmer"&&userId?<div className="sarina-specialist-chat-view"><FarmerSpecialistChatInbox userId={userId} mode="farmer" compact/></div>:conversationMode==="expert"&&role==="expert"&&userId?<div className="sarina-specialist-chat-view"><FarmerSpecialistChatInbox userId={userId} mode="expert" profileId={expertChatProfile?.id} verified={expertChatProfile?.verification_status==="verified"}/></div>:<>
     <div className="sarina-chat-body" ref={chatBodyRef} onScroll={handleChatScroll}>
      <div className="sarina-chat-bottom-spacer" aria-hidden="true"/>
+     {isAdmin&&<section aria-label="آزمون دسترسی Astra" style={{margin:"12px 0 16px",padding:14,border:"1px solid #d8e6d4",borderRadius:14,background:"#f7fbf5",color:"#294b31"}}>
+      <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:8,marginBottom:8}}>
+       <strong style={{fontSize:13}}>آزمون دسترسی Astra</strong>
+       <span style={{fontSize:10,color:"#58745b"}}>فقط مدیر مرکزی</span>
+      </div>
+      <p style={{fontSize:11,lineHeight:1.8,margin:"0 0 10px",color:"#607263"}}>فقط فهرست مدل‌ها با کلید ذخیره‌شده در سرور بررسی می‌شود؛ هیچ درخواست تولید پاسخ یا مصرف توکن مدل انجام نمی‌شود.</p>
+      <button type="button" disabled={astraDiagnosticBusy} onClick={()=>void runAstraAccessDiagnostic()} style={{border:0,borderRadius:9,padding:"9px 13px",background:"#2f7548",color:"#fff",font:"inherit",fontSize:12,cursor:astraDiagnosticBusy?"wait":"pointer",opacity:astraDiagnosticBusy?0.7:1}}>
+       {astraDiagnosticBusy?"در حال بررسی…":"اجرای آزمون دسترسی Astra"}
+      </button>
+      {astraDiagnosticError&&<p role="alert" style={{fontSize:11,lineHeight:1.8,margin:"9px 0 0",color:"#a33"}}>آزمون اجرا نشد: {astraDiagnosticError}</p>}
+      {astraDiagnostic&&<div role="status" style={{display:"grid",gap:5,marginTop:10,paddingTop:9,borderTop:"1px solid #e1eadf",fontSize:11,lineHeight:1.8}}>
+       <div>ارتباط با سرویس: <b>{astraDiagnostic.provider_reachable?"برقرار":"ناموفق"}</b></div>
+       <div>وضعیت کلید: <b>{astraDiagnostic.credential_accepted?"درخواست با ۴۰۱ رد نشد":"تأیید نشد"}</b></div>
+       <div>فهرست مدل‌ها: <b>{astraDiagnostic.model_catalog_readable?"قابل دریافت":"قابل تأیید نیست"}</b></div>
+       <div>دسترسی gpt-6-astra: <b>{astraDiagnostic.model_available?"در فهرست این کلید وجود دارد":astraDiagnostic.model_access==="denied_or_not_entitled"?"دسترسی رد شده یا مجوز مدل فعال نیست":"در فهرست این کلید تأیید نشد"}</b></div>
+       {astraDiagnostic.http_status&&<div>کد HTTP: <b>{astraDiagnostic.http_status}</b></div>}
+       {astraDiagnostic.diagnostic_code&&<div>کد تشخیص: <b>{astraDiagnostic.diagnostic_code}</b></div>}
+       <div>درخواست تولیدی/هزینه توکن: <b>{astraDiagnostic.billable_generation_request===false?"انجام نشد":"نامشخص"}</b></div>
+      </div>}
+     </section>}
      {isAdmin&&<section aria-label="پرسش‌های نیازمند بررسی مالک" style={{margin:"12px 0 16px",padding:14,border:"1px solid #d8e6d4",borderRadius:14,background:"#f7fbf5",color:"#294b31"}}>
       <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:8,marginBottom:10}}>
        <strong style={{fontSize:13}}>پرسش‌های نیازمند بررسی</strong>
