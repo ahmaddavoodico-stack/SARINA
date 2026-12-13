@@ -65,11 +65,11 @@ const useFarmStore = create((set, get) => ({
   setHeading(h) { if (get().heading !== h) set({ heading: h }); },
   beginPlacement(draft) { set((s) => ({ placementMode: true, placementPoint: null, placementStartPoint: null, placementDraft: draft, placementDragging: false, placementLocked: false, cameraMode: 'isometric', cameraSeq: s.cameraSeq + 1, selectedId: null, inspector: null })); },
   updatePlacementDraft(draft) { set((s) => ({ placementDraft: s.placementDraft ? { ...s.placementDraft, ...draft } : s.placementDraft })); },
-  setPlacementPreviewPoint(point) { if (get().placementMode && !get().placementDragging) set({ placementPoint: point, placementLocked: false }); },
+  setPlacementPreviewPoint(point) { if (get().placementMode && !get().placementDragging && !get().placementLocked) set({ placementPoint: point }); },
   startPlacementDrag(point) { if (get().placementMode) set({ placementPoint: point, placementStartPoint: point, placementDragging: true, placementLocked: false }); },
   movePlacementDrag(point) { if (get().placementMode && get().placementDragging) set({ placementPoint: point, placementLocked: false }); },
   endPlacementDrag(point) { if (get().placementMode) set({ placementPoint: point, placementDragging: false, placementLocked: true }); },
-  cancelPlacementDrag() { if (get().placementMode) set({ placementDragging: false, placementLocked: false }); },
+  cancelPlacementDrag() { if (get().placementMode) set({ placementStartPoint: null, placementDragging: false, placementLocked: false }); },
   cancelPlacement() { set({ placementMode: false, placementPoint: null, placementStartPoint: null, placementDraft: null, placementDragging: false, placementLocked: false }); },
 }));
 
