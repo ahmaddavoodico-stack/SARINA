@@ -30,7 +30,7 @@ The sanitizer rejects malformed numeric values and inverted ranges. It downgrade
 
 ## Runtime placement
 
-`public-conversation.ts` adds the estimation guide to the SCI system prompt. `estimation-engine.ts` owns the pure contract, unit/currency normalization, provenance validation, and prompt guidance. Tests live beside the module and run in the existing SCI contract-test workflow.
+`public-conversation.ts` adds the estimation guide to the SCI system prompt, parses the optional structured `estimates` array, sanitizes every entry, and persists valid records after the assistant message is saved. The validated payload is also retained in `ai_messages.content_parts` as a recovery fallback. `estimation-engine.ts` owns the pure contract, unit/currency normalization, provenance validation, prompt guidance, and database-row mapping. Tests live beside the module and run in the existing SCI contract-test workflow.
 
 The current provider path does not invoke live web search from the chat model. Therefore model estimates must remain explicitly indicative. Manus market research remains a separate asynchronous research path; a dispatched task is not a received report.
 
