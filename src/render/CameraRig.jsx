@@ -140,7 +140,7 @@ export default function CameraRig({ model }) {
   };
 
   useEffect(() => {
-    camera.far = Math.max(500, size * 8);
+    camera.far = Math.max(1000, size * 12);
     camera.near = 0.2;
     camera.updateProjectionMatrix();
     const p = presets.isometric;

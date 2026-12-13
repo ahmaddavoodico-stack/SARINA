@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import { Canvas } from "@react-three/fiber";
 import { supabase } from "../lib/supabase";
+import { parsePostgisGeometry } from "../engine/geo/postgis.js";
 // @ts-ignore - plain JavaScript engine modules are independently tested.
 import { createProjection } from "../engine/geo/projection.js";
 // @ts-ignore - plain JavaScript GIS importer is independently tested.
@@ -19,8 +20,7 @@ const db = supabase as any;
 const fallbackSpacing: Record<string, number> = { date_palm: 8, banana: 3.5, citrus: 5, olive: 6, grape: 3, annual: 1.2 };
 
 function parseGeometry(value: any): any {
-  try { const g = typeof value === "string" ? JSON.parse(value) : value; return g?.type === "Feature" ? g.geometry : g; }
-  catch { return null; }
+  return parsePostgisGeometry(value);
 }
 function outerRing(value: any): [number, number][] {
   const g = parseGeometry(value);
@@ -202,7 +202,7 @@ export default function FarmSceneEngineView({ farm, fields, crops, height = "cla
   const clearSelection = useFarmStore((s: any) => s.clearSelection);
   const setCameraMode = useFarmStore((s: any) => s.setCameraMode);
   const fieldKey = useMemo(() => JSON.stringify(fields.map((f) => [f.id, f.boundary, f.area])), [fields]);
-  const cropKey = useMemo(() => JSON.stringify(crops.map((c) => [c.id, c.status, c.tree_count, c.plant_spacing_m, c.planted_area, c.area_unit, c.crop_label])), [crops]);
+  const cropKey = useMemo(() => JSON.stringify(crops.map((c) => [c.id, c.status, c.crop_id, c.crop_label, c.variety_label, c.crop_role, c.tree_age_years, c.tree_count, c.plant_spacing_m, c.row_spacing_m, c.planting_pattern, c.planted_area, c.area_unit])), [crops]);
 
   useEffect(() => {
     let active = true;
@@ -243,6 +243,7 @@ export default function FarmSceneEngineView({ farm, fields, crops, height = "cla
   return (
     <div style={shell} dir="rtl">
       <Canvas shadows dpr={[1, 1.5]} camera={{ position: [60, 50, 60], fov: 42, near: 0.2, far: 2000 }} gl={{ antialias: true, alpha: false, powerPreference: "high-performance" }} onPointerMissed={() => clearSelection()}>
+        <color attach="background" args={["#dce8d8"]} />
         <Experience shadowMapSize={1024} />
       </Canvas>
       <FarmAssetPlacementPanel farmId={farm.id} fields={fields} onSaved={() => setAssetRefresh((v) => v + 1)} />\n      <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer" style={{ position: "absolute", right: 10, bottom: 8, padding: "3px 6px", borderRadius: 6, background: "#ffffffc9", color: "#52675a", fontSize: 9, textDecoration: "none" }}>© OpenStreetMap contributors</a>
