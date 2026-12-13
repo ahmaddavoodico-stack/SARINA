@@ -1,4 +1,4 @@
-import { buildSarinaEstimationGuide, normalizeSarinaCurrency, normalizeSarinaUnit, sanitizeSarinaEstimate } from "./estimation-engine.ts";
+import { buildSarinaEstimationGuide, normalizeSarinaCurrency, normalizeSarinaUnit, sanitizeSarinaEstimate, toSarinaEstimateRow } from "./estimation-engine.ts";
 
 Deno.test("Iranian toman and rial retain distinct display denominations", () => {
   const toman=normalizeSarinaCurrency("تومان"), rial=normalizeSarinaCurrency("ریال");
@@ -41,4 +41,20 @@ Deno.test("guide covers estimates, calculations, source evidence and currency", 
   for(const phrase of ["برآورد هوشمند","داده مشاهده‌شده با منبع","تومان","wholesale","exchange rate"]) {
     if(!guide.includes(phrase)) throw new Error("missing estimation rule: "+phrase);
   }
+});
+
+Deno.test("estimate persistence preserves provenance, currency, and ownership references", () => {
+  const estimate=sanitizeSarinaEstimate({
+    schema:"SARINA_ESTIMATE_V1",domain:"market",subject:"خرمای برحی",metric:"قیمت هر کیلو",
+    estimate_kind:"research_report",status:"observed",value:null,range:{min:300000,max:500000},
+    unit:"کیلوگرم",currency:"تومان",confidence:"medium",region:"خوزستان",as_of_date:"2026-12-12",
+    source_name:"Market report",source_url:"https://example.org/report",assumptions:["درجه ممتاز"],
+  });
+  if(!estimate) throw new Error("estimate was rejected");
+  const row=toSarinaEstimateRow(estimate,{
+    ownerUserId:"owner-1",farmId:"farm-1",conversationId:"conversation-1",assistantMessageId:"message-1",
+  },0);
+  if(row.owner_user_id!=="owner-1" || row.farm_id!=="farm-1" || row.assistant_message_id!=="message-1") throw new Error("owner or conversation scope was lost");
+  if(row.range_min!==300000 || row.range_max!==500000 || row.currency_code!=="IRR" || row.currency_display_unit!=="toman") throw new Error("normalized values were not persisted");
+  if(row.source_url!=="https://example.org/report" || row.as_of_date!=="2026-12-12") throw new Error("source provenance was lost");
 });
