@@ -268,6 +268,9 @@ export default function SarinaCompanion({isAdmin=false,role="farmer",userId,unre
  const[astraDiagnostic,setAstraDiagnostic]=useState<any>(null);
  const[astraDiagnosticBusy,setAstraDiagnosticBusy]=useState(false);
  const[astraDiagnosticError,setAstraDiagnosticError]=useState("");
+ const[astraResponsesTest,setAstraResponsesTest]=useState<any>(null);
+ const[astraResponsesTestBusy,setAstraResponsesTestBusy]=useState(false);
+ const[astraResponsesTestError,setAstraResponsesTestError]=useState("");
  const[farmRegion,setFarmRegion]=useState<string|undefined>(undefined);
  const messagesRef=useRef<ChatMessage[]>([]);
  const farmerAssetTranscriptRef=useRef("");
@@ -319,6 +322,17 @@ export default function SarinaCompanion({isAdmin=false,role="farmer",userId,unre
   }catch(error){
    setAstraDiagnosticError(error instanceof Error?error.message:"اجرای آزمون دسترسی Astra ناموفق بود.");
   }finally{setAstraDiagnosticBusy(false);}
+ }
+ async function runAstraResponsesTest(){
+  if(!isAdmin||!supabase||astraResponsesTestBusy)return;
+  setAstraResponsesTestBusy(true);setAstraResponsesTestError("");setAstraResponsesTest(null);
+  try{
+   const{data,error}=await supabase.functions.invoke("sarina-central-intelligence",{body:{mode:"astra_responses_test"}});
+   if(error||!data?.ok)throw new Error(typeof data?.code==="string"?data.code:"ASTRA_RESPONSES_TEST_FAILED");
+   setAstraResponsesTest(data);
+  }catch(error){
+   setAstraResponsesTestError(error instanceof Error?error.message:"اجرای آزمون Responses API ناموفق بود.");
+  }finally{setAstraResponsesTestBusy(false);}
  }
  useEffect(()=>{
   if(!isAdmin)return;
@@ -662,6 +676,24 @@ export default function SarinaCompanion({isAdmin=false,role="farmer",userId,unre
        {astraDiagnosticBusy?"در حال بررسی…":"اجرای آزمون دسترسی Astra"}
       </button>
       {astraDiagnosticError&&<p role="alert" style={{fontSize:11,lineHeight:1.8,margin:"9px 0 0",color:"#a33"}}>آزمون اجرا نشد: {astraDiagnosticError}</p>}
+      <div style={{marginTop:12,paddingTop:10,borderTop:"1px solid #e1eadf"}}>
+       <strong style={{display:"block",fontSize:12,marginBottom:5}}>آزمون واقعی تولید پاسخ (مسیر مستقل Responses API)</strong>
+       <p style={{fontSize:11,lineHeight:1.8,margin:"0 0 9px",color:"#8a5a22"}}>این آزمون یک درخواست واقعی به مدل می‌فرستد و ممکن است مصرف توکن/هزینه داشته باشد. فقط یک پیام کوتاه می‌فرستد و هیچ داده مزرعه‌ای را تغییر نمی‌دهد.</p>
+       <button type="button" disabled={astraResponsesTestBusy} onClick={()=>void runAstraResponsesTest()} style={{border:0,borderRadius:9,padding:"9px 13px",background:"#315d86",color:"#fff",font:"inherit",fontSize:12,cursor:astraResponsesTestBusy?"wait":"pointer",opacity:astraResponsesTestBusy?0.7:1}}>
+        {astraResponsesTestBusy?"در حال ارسال درخواست آزمایشی…":"اجرای آزمون تولید پاسخ Astra"}
+       </button>
+       {astraResponsesTestError&&<p role="alert" style={{fontSize:11,lineHeight:1.8,margin:"9px 0 0",color:"#a33"}}>آزمون اجرا نشد: {astraResponsesTestError}</p>}
+       {astraResponsesTest&&<div role="status" style={{display:"grid",gap:5,marginTop:10,paddingTop:9,borderTop:"1px solid #e1eadf",fontSize:11,lineHeight:1.8}}>
+        <div>نتیجه درخواست: <b>{astraResponsesTest.success?"پاسخ مدل دریافت شد":"مدل درخواست را نپذیرفت"}</b></div>
+        {astraResponsesTest.http_status&&<div>کد HTTP: <b>{astraResponsesTest.http_status}</b></div>}
+        {astraResponsesTest.diagnostic_code&&<div>کد تشخیص: <b>{astraResponsesTest.diagnostic_code}</b></div>}
+        {astraResponsesTest.provider_request_id&&<div>شناسه پیگیری سرویس: <b style={{direction:"ltr",unicodeBidi:"isolate"}}>{astraResponsesTest.provider_request_id}</b></div>}
+        {astraResponsesTest.provider_message&&<div>پیام سرویس: <b>{astraResponsesTest.provider_message}</b></div>}
+        {astraResponsesTest.output_text&&<div>پاسخ مدل: <b>{astraResponsesTest.output_text}</b></div>}
+        {astraResponsesTest.usage&&<div>مصرف ثبت‌شده: <b>{JSON.stringify(astraResponsesTest.usage)}</b></div>}
+       </div>}
+      </div>
+
       {astraDiagnostic&&<div role="status" style={{display:"grid",gap:5,marginTop:10,paddingTop:9,borderTop:"1px solid #e1eadf",fontSize:11,lineHeight:1.8}}>
        <div>ارتباط با سرویس: <b>{astraDiagnostic.provider_reachable?"برقرار":"ناموفق"}</b></div>
        <div>وضعیت کلید: <b>{astraDiagnostic.credential_accepted?"درخواست با ۴۰۱ رد نشد":"تأیید نشد"}</b></div>
