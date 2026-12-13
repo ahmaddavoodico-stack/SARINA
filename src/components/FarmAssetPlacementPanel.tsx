@@ -73,12 +73,15 @@ export default function FarmAssetPlacementPanel({ farmId, fields, onSaved }: { f
   const [assetQueue, setAssetQueue] = useState<AssetIntent[]>([]);
   const [deferredAssets, setDeferredAssets] = useState<AssetIntent[]>([]);
   const [scale, setScale] = useState(1);
+  const [totalAssets, setTotalAssets] = useState(0);
+  const [completedAssets, setCompletedAssets] = useState(0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const seenAssetKeysRef = useRef(new Set<string>());
   const savedAssetNamesRef = useRef(new Set<string>());
   const placementPoint = useFarmStore((s: any) => s.placementPoint);
+  const placementLocked = useFarmStore((s: any) => s.placementLocked);
   const beginPlacement = useFarmStore((s: any) => s.beginPlacement);
   const updatePlacementDraft = useFarmStore((s: any) => s.updatePlacementDraft);
   const cancelPlacement = useFarmStore((s: any) => s.cancelPlacement);
@@ -108,7 +111,10 @@ export default function FarmAssetPlacementPanel({ farmId, fields, onSaved }: { f
         seenAssetKeysRef.current.add(key);
         return true;
       });
-      if (fresh.length) setAssetQueue((current) => [...current, ...fresh].slice(0, 40));
+      if (fresh.length) {
+        setTotalAssets((current) => current + fresh.length);
+        setAssetQueue((current) => [...current, ...fresh].slice(0, 40));
+      }
     };
     const receiveIntent = (event: Event) => {
       const detail = (event as CustomEvent<{ farmId?: string; asset?: AssetIntent; assets?: AssetIntent[] }>).detail;
@@ -150,7 +156,7 @@ export default function FarmAssetPlacementPanel({ farmId, fields, onSaved }: { f
     setIntent({ kind, name, locationHint: String(asset.location_hint || "").slice(0, 240), use: String(asset.use || "").slice(0, 240), status: String(asset.status || "").slice(0, 120) });
     setScale(1);
     setError("");
-    setNotice("سارینا این امکان را از گفت‌وگو تشخیص داد. محل آن را روی نقشه مشخص کن؛ اندازه ماکت فقط نمایشی است.");
+    setNotice("ماکت این سازه روی نقشه ظاهر شد. آن را با انگشت به محل دلخواه بکش، رها کن و اندازه‌اش را تنظیم کن.");
     beginPlacement({ kind, scale: 1, name });
   }, [assetQueue, intent, beginPlacement]);
 
@@ -160,7 +166,7 @@ export default function FarmAssetPlacementPanel({ farmId, fields, onSaved }: { f
   }
 
   async function save() {
-    if (!intent || !primary || !projection || !placementPoint) { setError("برای ادامه، محل بنا را روی نقشه انتخاب کن."); return; }
+    if (!intent || !primary || !projection || !placementPoint || !placementLocked) { setError("ابتدا ماکت را روی محل دلخواه بکش و رها کن."); return; }
     const p = projection.toWgs84(placementPoint[0], placementPoint[1]);
     const def = catalog[intent.kind];
     const visualScale = Math.max(0.5, Math.min(2.5, scale));
@@ -197,7 +203,8 @@ export default function FarmAssetPlacementPanel({ farmId, fields, onSaved }: { f
       const { error: insertError } = await db.from("farm_assets").insert(payload);
       if (insertError) throw insertError;
       savedAssetNamesRef.current.add(intent.name.toLowerCase());
-      setNotice("موقعیت این بنا با تأیید تو در پرونده مزرعه ثبت شد. 🌱");
+      setCompletedAssets((current) => current + 1);
+      setNotice("این سازه تثبیت و در پرونده مزرعه ثبت شد. سازه بعدی آماده می‌شود. 🌱");
       setIntent(null); setScale(1); cancelPlacement();
       onSaved?.();
     } catch (e: any) {
@@ -221,7 +228,10 @@ export default function FarmAssetPlacementPanel({ farmId, fields, onSaved }: { f
         <b style={{ fontSize: 12 }}>{intent.name}</b>
         <button type="button" onClick={() => { setDeferredAssets((current) => [...current.filter((item) => item.name !== intent.name), { name: intent.name, asset_type: intent.kind, use: intent.use, status: intent.status, location_hint: intent.locationHint }]); cancelPlacement(); setIntent(null); setError(""); setNotice("این بنا حذف نشد؛ برای جانمایی بعدی نگه داشته شد."); }} style={smallButton}>بعداً</button>
       </div>
-      <div style={noticeStyle}>{placementPoint ? "ماکت را روی نقشه می‌بینی. اگر محل درست است، تأیید کن." : "برای جانمایی، روی محل موردنظر درون مرز مزرعه لمس کن."}</div>
+      <div style={noticeStyle}>
+        <b>مرحله {Math.min(completedAssets + 1, totalAssets || 1)} از {Math.max(totalAssets, completedAssets + 1)}</b>
+        <div>{placementLocked ? "ماکت در این نقطه رها شده است؛ اندازه را تنظیم کن و تثبیتش کن." : "ماکت زرد روی نقشه را با انگشت بکش و در محل مناسب رها کن."}</div>
+      </div>
       {intent.locationHint && <div style={{ fontSize: 10, color: "#607a63", marginTop: 6 }}>توضیح مکانی اعلام‌شده: {intent.locationHint} — این توضیح به‌تنهایی مختصات دقیق نیست.</div>}
       <label style={labelStyle}>اندازه نمایشی ماکت
         <input type="range" min="0.5" max="2.5" step="0.1" value={scale} onChange={(event) => changeScale(Number(event.target.value))} style={{ width: "100%" }} />
@@ -229,14 +239,14 @@ export default function FarmAssetPlacementPanel({ farmId, fields, onSaved }: { f
       </label>
       {notice && <div role="status" style={noticeStyle}>{notice}</div>}
       {error && <div role="alert" style={errorStyle}>{error}</div>}
-      <button type="button" disabled={busy || !placementPoint} onClick={save} style={{ ...primaryButton, opacity: placementPoint ? 1 : 0.5 }}>
-        {busy ? "در حال ثبت…" : "تأیید محل و ثبت بنا"}
+      <button type="button" disabled={busy || !placementPoint || !placementLocked} onClick={save} style={{ ...primaryButton, opacity: placementLocked ? 1 : 0.5 }}>
+        {busy ? "در حال ثبت…" : "تثبیت سازه و نمایش مورد بعدی"}
       </button>
     </div>
   );
 }
 
-const panelStyle: CSSProperties = { position: "relative", zIndex: 5, width: "100%", boxSizing: "border-box", background: "#fffffffa", border: "1px solid #cbd9c8", borderRadius: 13, padding: 11, boxShadow: "0 4px 16px #203b2818", color: "#294a34" };
+const panelStyle: CSSProperties = { position: "absolute", zIndex: 20, right: 10, bottom: 10, width: "min(300px, calc(100% - 20px))", maxHeight: "46%", overflow: "auto", boxSizing: "border-box", background: "#fffffffa", border: "1px solid #cbd9c8", borderRadius: 13, padding: 11, boxShadow: "0 4px 16px #203b2818", color: "#294a34" };
 const labelStyle: CSSProperties = { display: "block", fontSize: 10, fontWeight: 700, color: "#49634b", margin: "8px 0 4px" };
 const smallButton: CSSProperties = { border: "1px solid #cbd9c8", borderRadius: 7, background: "#fff", color: "#294a34", padding: "3px 8px", cursor: "pointer", fontSize: 10 };
 const primaryButton: CSSProperties = { width: "100%", border: "1px solid #2f7548", borderRadius: 9, background: "#2f7548", color: "#fff", padding: 9, fontSize: 11, fontWeight: 800, marginTop: 9, cursor: "pointer" };
