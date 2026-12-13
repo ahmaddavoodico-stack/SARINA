@@ -125,7 +125,8 @@ type InboxChannel="all"|"sellers"|"buyers"|"institutions";
 type SarinaRole="admin"|"expert"|"farmer"|"organization"|"livestock_keeper";
 
 const SHARED_GUIDE_AUDIO_BUCKET="sarina-shared-guide-audio";
-const CHAT_IMAGE_ATTACHMENTS_ENABLED=false; // Enable only after the self-hosted Qwen service and production test are verified.
+const ASTRA_VISION_TEST_FARM_ID="08872307-d7c5-448b-861e-ccbf85c17faf";
+const CHAT_IMAGE_ATTACHMENTS_ENABLED=true; // The image composer is exposed only for the designated Astra test farm below.
 async function loadSharedGuideAudio(id:string):Promise<Blob|null>{
  if(!supabase)return null;
  try{const {data}=supabase.storage.from(SHARED_GUIDE_AUDIO_BUCKET).getPublicUrl(id+".mp3");const response=await fetch(data.publicUrl,{cache:"force-cache"});if(!response.ok)return null;return await response.blob();}catch{return null;}
@@ -208,6 +209,18 @@ export default function SarinaCompanion({isAdmin=false,role="farmer",userId,unre
  const imageInputRef=useRef<HTMLInputElement|null>(null);
  const[messages,setMessages]=useState<ChatMessage[]>([]);
  const[farmRegistration,setFarmRegistration]=useState<FarmRegistrationState>(null);
+ const[chatFarmId,setChatFarmId]=useState<string|null>(null);
+ useEffect(()=>{
+  if(role!=="farmer"||!open||conversationMode!=="sarina"||!supabase||!userId){setChatFarmId(null);return;}
+  let active=true;
+  void supabase.from("farms").select("id").eq("owner_user_id",userId).eq("status","active")
+   .order("created_at",{ascending:false}).limit(2).then(({data,error})=>{
+    if(!active)return;
+    setChatFarmId(!error&&data?.length===1&&typeof data[0]?.id==="string"?data[0].id:null);
+   });
+  return()=>{active=false;};
+ },[role,open,conversationMode,userId]);
+ const canAttachFarmImage=canAttachFarmImage&&role==="farmer"&&chatFarmId===ASTRA_VISION_TEST_FARM_ID;
  useEffect(()=>{
   if(role!=="farmer"||!open||conversationMode!=="sarina"||workflowContext||!supabase)return;
   const section=farmRegistration?.draft?.conversation_flow?.current_section;
@@ -679,11 +692,11 @@ export default function SarinaCompanion({isAdmin=false,role="farmer",userId,unre
      {status&&<div className="sarina-prototype-note" role="status">{status}</div>}
     </div>
     <form className={"sarina-chat-compose"+(isAdmin?" sarina-chat-compose-admin":"")} onSubmit={send}>
-     {CHAT_IMAGE_ATTACHMENTS_ENABLED&&pendingImage&&<div style={{display:"flex",alignItems:"center",gap:8,padding:"7px 10px",background:"#f0f7ed",borderRadius:12,margin:"0 8px 8px"}}><img src={pendingImage.previewUrl} alt="پیش‌نمایش تصویر انتخاب‌شده" style={{width:54,height:54,objectFit:"cover",borderRadius:8}}/><span style={{flex:1,fontSize:12}}>تصویر آماده ارسال است</span><button type="button" onClick={()=>setPendingImage(null)} aria-label="حذف تصویر انتخاب‌شده"><X size={16}/></button></div>}
-     {CHAT_IMAGE_ATTACHMENTS_ENABLED&&imageInputError&&<div role="alert" style={{fontSize:12,color:"#a33",padding:"4px 10px"}}>{imageInputError}</div>}
-     {CHAT_IMAGE_ATTACHMENTS_ENABLED&&<input ref={imageInputRef} type="file" accept="image/jpeg,image/png,image/webp" style={{display:"none"}} onChange={event=>void chooseChatImage(event.target.files?.[0])}/>}
+     {canAttachFarmImage&&pendingImage&&<div style={{display:"flex",alignItems:"center",gap:8,padding:"7px 10px",background:"#f0f7ed",borderRadius:12,margin:"0 8px 8px"}}><img src={pendingImage.previewUrl} alt="پیش‌نمایش تصویر انتخاب‌شده" style={{width:54,height:54,objectFit:"cover",borderRadius:8}}/><span style={{flex:1,fontSize:12}}>تصویر آماده ارسال است</span><button type="button" onClick={()=>setPendingImage(null)} aria-label="حذف تصویر انتخاب‌شده"><X size={16}/></button></div>}
+     {canAttachFarmImage&&imageInputError&&<div role="alert" style={{fontSize:12,color:"#a33",padding:"4px 10px"}}>{imageInputError}</div>}
+     {canAttachFarmImage&&<input ref={imageInputRef} type="file" accept="image/jpeg,image/png,image/webp" style={{display:"none"}} onChange={event=>void chooseChatImage(event.target.files?.[0])}/>}
      <VoiceMessageControls region={farmRegion} onVoiceMessage={receiveVoiceMessage} onTranscription={receiveTranscription} textToSpeak={guideSpeechRequest?.text} speechMessages={speechQueueRequest?.messages} speechRequestId={speechQueueRequest?.id||guideSpeechRequest?.id} speechLanguage="fa" autoGenerateAudio={Boolean(speechQueueRequest||guideSpeechRequest)} onVoiceReplyAudio={receiveVoiceReplyAudio} onAudioGenerationComplete={()=>{setSpeechQueueRequest(null);if(welcomeAudioTargetRef.current)welcomeAudioTargetRef.current=false;if(guideAudioTargetRef.current){guideAudioTargetRef.current=null;setGuideSpeechRequest(null);}}} disabled={busy||!historyLoaded}/>
-     {CHAT_IMAGE_ATTACHMENTS_ENABLED&&<button type="button" onClick={()=>imageInputRef.current?.click()} disabled={busy||!historyLoaded||imagePreparing} aria-label="افزودن عکس مزرعه" title="ارسال عکس"><ImagePlus size={19}/></button>}
+     {canAttachFarmImage&&<button type="button" onClick={()=>imageInputRef.current?.click()} disabled={busy||!historyLoaded||imagePreparing} aria-label="افزودن عکس مزرعه" title="ارسال عکس"><ImagePlus size={19}/></button>}
      <input value={draft} onChange={e=>setDraft(e.target.value)} placeholder="اینجا برای سارینا بنویس..." aria-label="پیام شما به سارینا" maxLength={2000} disabled={busy||!historyLoaded}/>
      <button type="submit" disabled={(!draft.trim()&&!pendingImage)||busy||!historyLoaded||imagePreparing} aria-label="ارسال پیام">{imagePreparing?<span className="sarina-chat-spinner"/>:busy?<span className="sarina-chat-spinner"/>:<ArrowUp size={18}/>}</button>
     </form>
