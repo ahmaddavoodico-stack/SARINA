@@ -9,11 +9,10 @@ const ROAD_COLOURS = { compacted_gravel: '#d2c5b0', dirt_track: '#cfc2ac', walkw
 function usePick(id) {
   const select = useFarmStore((s) => s.select);
   const hover = useFarmStore((s) => s.hover);
-  const placementMode = useFarmStore((s) => s.placementMode);
   return {
-    onClick: (e) => { if (placementMode) return; e.stopPropagation(); select(id); },
-    onPointerOver: (e) => { if (placementMode) return; e.stopPropagation(); hover(id); document.body.style.cursor = 'pointer'; },
-    onPointerOut: () => { if (placementMode) return; hover(null); document.body.style.cursor = 'default'; },
+    onClick: (e) => { e.stopPropagation(); select(id); },
+    onPointerOver: (e) => { e.stopPropagation(); hover(id); document.body.style.cursor = 'pointer'; },
+    onPointerOut: () => { hover(null); document.body.style.cursor = 'default'; },
   };
 }
 
@@ -35,20 +34,9 @@ export function Roads({ roads }) {
 function Canal({ w }) {
   const chan = useMemo(() => toBufferGeometry(w.channel), [w]);
   const water = useMemo(() => toBufferGeometry(w.water), [w]);
-  const pipe = useMemo(() => {
-    if (w.type !== 'irrigation_pipe' || !Array.isArray(w.pipePath) || w.pipePath.length < 2) return new THREE.BufferGeometry();
-    const points = w.pipePath.map(([x, y, z]) => new THREE.Vector3(x, y, z));
-    const curve = new THREE.CatmullRomCurve3(points);
-    return new THREE.TubeGeometry(curve, Math.max(12, points.length * 8), Math.max(0.05, Number(w.width || 0.25) / 2), 8, false);
-  }, [w]);
-  useEffect(() => () => { chan.dispose(); water.dispose(); pipe.dispose(); }, [chan, water, pipe]);
+  useEffect(() => () => { chan.dispose(); water.dispose(); }, [chan, water]);
   const pick = usePick(w.id);
   const concrete = w.type === 'concrete_flume';
-  if (w.type === 'irrigation_pipe') {
-    return <mesh geometry={pipe} castShadow receiveShadow {...pick}>
-      <meshStandardMaterial color="#647d89" metalness={0.35} roughness={0.38} />
-    </mesh>;
-  }
   return (
     <group>
       <mesh geometry={chan} receiveShadow castShadow {...pick}>

@@ -168,7 +168,7 @@ function buildDocument(farm: Farm, fields: Field[], crops: Crop[], trees: any[],
     const attrs = feature.attributes || {};
     const width = Number(feature.width_m) > 0 ? Number(feature.width_m) : 1.2;
     if (["canal", "irrigation_pipe", "irrigation_main", "irrigation_lateral", "drain", "drainage"].includes(type)) {
-      waterways.push({ id: "water-" + safeId(feature.id, "feature"), name: attrs.name || "مسیر آب تأییدشده", type: type === "irrigation_pipe" ? "irrigation_pipe" : attrs.lining ? "concrete_flume" : "earthen_rill", width, depth: Number(feature.depth_m) > 0 ? Number(feature.depth_m) : 0.25, waterLevel: 0.08, path });
+      waterways.push({ id: "water-" + safeId(feature.id, "feature"), name: attrs.name || "مسیر آب تأییدشده", type: attrs.lining ? "concrete_flume" : "earthen_rill", width, depth: Number(feature.depth_m) > 0 ? Number(feature.depth_m) : 0.25, waterLevel: 0.08, path });
     } else if (["farm_route", "road", "track", "access_road"].includes(type)) {
       roads.push({ id: "road-" + safeId(feature.id, "feature"), name: attrs.name || "مسیر مزرعه", type: "dirt_track", width, path });
     }

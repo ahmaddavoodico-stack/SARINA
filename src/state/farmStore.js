@@ -63,7 +63,7 @@ const useFarmStore = create((set, get) => ({
   toggleLayer(key) { set((s) => ({ layers: { ...s.layers, [key]: !(s.layers[key] ?? true) } })); },
   setCameraMode(mode) { set((s) => ({ cameraMode: mode, cameraSeq: s.cameraSeq + 1 })); },
   setHeading(h) { if (get().heading !== h) set({ heading: h }); },
-  beginPlacement(draft) { set({ placementMode: true, placementPoint: null, placementDraft: draft, placementDragging: false, placementLocked: false, selectedId: null, inspector: null }); },
+  beginPlacement(draft) { set((s) => ({ placementMode: true, placementPoint: null, placementStartPoint: null, placementDraft: draft, placementDragging: false, placementLocked: false, cameraMode: 'isometric', cameraSeq: s.cameraSeq + 1, selectedId: null, inspector: null })); },
   updatePlacementDraft(draft) { set((s) => ({ placementDraft: s.placementDraft ? { ...s.placementDraft, ...draft } : s.placementDraft })); },
   setPlacementPreviewPoint(point) { if (get().placementMode && !get().placementDragging) set({ placementPoint: point, placementLocked: false }); },
   startPlacementDrag(point) { if (get().placementMode) set({ placementPoint: point, placementStartPoint: point, placementDragging: true, placementLocked: false }); },

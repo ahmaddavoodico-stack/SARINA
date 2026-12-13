@@ -32,9 +32,14 @@ function PlacementSurface({ geometry }) {
     if (!active) return;
     event.stopPropagation();
     const candidate = [event.point.x, event.point.z];
-    if (!containsPoint(geometry.ring, candidate)) return;
-    if (lock) endDrag(candidate);
-    else if (dragging) moveDrag(candidate);
+    const inside = containsPoint(geometry.ring, candidate);
+    if (lock) {
+      if (inside) endDrag(candidate);
+      else cancelDrag();
+      return;
+    }
+    if (!inside) return;
+    if (dragging) moveDrag(candidate);
     else setPreviewPoint(candidate);
   };
 

@@ -47,10 +47,15 @@ export default function CameraRig({ model }) {
   const camera = useThree((s) => s.camera);
   const domElement = useThree((s) => s.gl.domElement);
   const mode = useFarmStore((s) => s.cameraMode);
+  const placementMode = useFarmStore((s) => s.placementMode);
   const seq = useFarmStore((s) => s.cameraSeq);
   const setHeading = useFarmStore((s) => s.setHeading);
   const presets = useMemo(() => presetsFor(model), [model]);
   const target = useRef({ pos: new THREE.Vector3(), look: new THREE.Vector3(), active: false });
+
+  useEffect(() => {
+    if (controls.current && !walking.current) controls.current.enabled = !placementMode;
+  }, [placementMode]);
   const size = Math.max(model.geometry.bbox.width, model.geometry.bbox.depth, 20);
   const walkThreshold = Math.max(10, Math.min(24, size * 0.035));
   const frame = useRef(0);
@@ -168,7 +173,7 @@ export default function CameraRig({ model }) {
     const previousTouchAction = domElement.style.touchAction;
     domElement.style.touchAction = 'none';
     const onDown = (event) => {
-      if (!walking.current) return;
+      if (!walking.current || placementMode) return;
       event.preventDefault();
       event.stopImmediatePropagation();
       try { domElement.setPointerCapture(event.pointerId); } catch {}
@@ -179,7 +184,7 @@ export default function CameraRig({ model }) {
       }
     };
     const onMove = (event) => {
-      if (!walking.current || !pointers.current.has(event.pointerId)) return;
+      if (!walking.current || placementMode || !pointers.current.has(event.pointerId)) return;
       const previous = pointers.current.get(event.pointerId);
       pointers.current.set(event.pointerId, point(event));
       if (pointers.current.size >= 2) {
@@ -242,7 +247,7 @@ export default function CameraRig({ model }) {
       domElement.style.touchAction = previousTouchAction;
       pointers.current.clear();
     };
-  }, [domElement, camera, model]);
+  }, [domElement, camera, model, placementMode]);
 
   useFrame((_, delta) => {
     const c = controls.current;
