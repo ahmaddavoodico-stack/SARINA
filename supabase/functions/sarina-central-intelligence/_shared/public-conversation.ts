@@ -1512,7 +1512,7 @@ export async function handlePublicConversation(input: {
         ? draftData.conversation_flow as Record<string, any> : {};
       const draftJourneyState = draftConversationFlow.journey_state && typeof draftConversationFlow.journey_state === "object"
         ? draftConversationFlow.journey_state as Record<string, any> : {};
-      if (Object.keys(draftJourneyState).length) persistedJourneyState = draftJourneyState;
+      if (!activeFarmId && Object.keys(draftJourneyState).length) persistedJourneyState = draftJourneyState;
       registrationDraftContext = JSON.stringify({
         status: registrationDraft.status,
         farm_id: registrationDraft.farm_id,
