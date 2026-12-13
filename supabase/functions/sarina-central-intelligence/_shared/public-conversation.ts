@@ -1992,7 +1992,7 @@ Use knowledge_gap only when you cannot give a reliable answer and the question r
       }
     }
     if (journeyReportToAppend && journeyStatePersisted) {
-      finalAnswer += "\n\nخلاصه پیشرفت تا اینجا:\n" + journeyReportToAppend;
+      finalAnswer += "\n\n" + journeyReportToAppend;
     } else if (journeyReportToAppend && !journeyStatePersisted) {
       journeyReportToAppend = null;
     }
