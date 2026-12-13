@@ -51,6 +51,7 @@ function SpeciesBatch({ batch, geometries }) {
   const hoveredId = useFarmStore((s) => s.hoveredId);
   const select = useFarmStore((s) => s.select);
   const hover = useFarmStore((s) => s.hover);
+  const placementMode = useFarmStore((s) => s.placementMode);
   const [lod, setLod] = useState('high');
   const centre = useMemo(() => batchCentre(batch), [batch]);
   const indexOf = useMemo(() => new Map(batch.plantIds.map((id, i) => [id, i])), [batch]);
@@ -75,9 +76,9 @@ function SpeciesBatch({ batch, geometries }) {
     visible: lod === quality,
     selIndex,
     hovIndex,
-    onPick: (e) => { e.stopPropagation(); select(plantAt(part, e)); },
-    onHover: (e) => { e.stopPropagation(); hover(plantAt(part, e)); },
-    onLeave: () => hover(null),
+    onPick: (e) => { if (placementMode) return; e.stopPropagation(); select(plantAt(part, e)); },
+    onHover: (e) => { if (placementMode) return; e.stopPropagation(); hover(plantAt(part, e)); },
+    onLeave: () => { if (!placementMode) hover(null); },
   });
 
   return (

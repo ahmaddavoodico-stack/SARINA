@@ -9,10 +9,11 @@ const ROAD_COLOURS = { compacted_gravel: '#d2c5b0', dirt_track: '#cfc2ac', walkw
 function usePick(id) {
   const select = useFarmStore((s) => s.select);
   const hover = useFarmStore((s) => s.hover);
+  const placementMode = useFarmStore((s) => s.placementMode);
   return {
-    onClick: (e) => { e.stopPropagation(); select(id); },
-    onPointerOver: (e) => { e.stopPropagation(); hover(id); document.body.style.cursor = 'pointer'; },
-    onPointerOut: () => { hover(null); document.body.style.cursor = 'default'; },
+    onClick: (e) => { if (placementMode) return; e.stopPropagation(); select(id); },
+    onPointerOver: (e) => { if (placementMode) return; e.stopPropagation(); hover(id); document.body.style.cursor = 'pointer'; },
+    onPointerOut: () => { if (placementMode) return; hover(null); document.body.style.cursor = 'default'; },
   };
 }
 
