@@ -126,7 +126,6 @@ export default function FarmAssetPlacementPanel({ farmId, fields, onSaved }: { f
           db.from("sarina_farm_registration_drafts").select("draft").eq("farm_id", farmId).order("updated_at", { ascending: false }).limit(1).maybeSingle(),
         ]);
         if (!active) return;
-        if (assetsResult.error) throw assetsResult.error;
         savedAssetNamesRef.current = new Set((assetsResult.data || []).map((item: any) => String(item.asset_name || "").trim().toLowerCase()));
         const recovered = recoverPlacementIntents(draftResult.data?.draft || {});
         if (recovered.length) enqueue(recovered);
