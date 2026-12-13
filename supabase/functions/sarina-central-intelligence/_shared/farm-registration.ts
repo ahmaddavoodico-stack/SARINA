@@ -72,7 +72,7 @@ function mergeJourneyState(oldValue:unknown,newValue:unknown):Obj{
  const merged:Obj={...previous,...incoming};
  const signals=Array.isArray(previous.interest_signals)?[...(previous.interest_signals as Obj[])]:[];
  const incomingSignals=Array.isArray(incoming.interest_signals)?incoming.interest_signals as Obj[]:[];
- const keyOf=(signal:Obj)=>String(signal.topic??"").normalize("NFKC").toLocaleLowerCase().replace(/[^\\p{L}\\p{N}]+/gu,"");
+ const keyOf=(signal:Obj)=>String(signal.topic??"").normalize("NFKC").toLocaleLowerCase().replace(/\s+/g,"");
  for(const signal of incomingSignals){
   const key=keyOf(signal);if(!key)continue;
   const index=signals.findIndex(existing=>keyOf(existing)===key);
