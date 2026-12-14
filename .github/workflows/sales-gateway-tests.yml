@@ -1,0 +1,28 @@
+name: SARINA Sales Gateway tests
+
+on:
+  push:
+    branches:
+      - feature/farmer-portal-foundation
+      - main
+    paths:
+      - "supabase/functions/sarina-sales-gateway/**"
+  pull_request:
+    paths:
+      - "supabase/functions/sarina-sales-gateway/**"
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Install Deno
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Run Sales Gateway unit tests
+        run: deno test supabase/functions/sarina-sales-gateway/_shared/
