@@ -315,14 +315,14 @@ class SarinaHarness2Proposer(Proposer):
             if len(body) > 12_000:
                 continue
             total += len(body)
-            if total > 40_000:
+            if total > 20_000:
                 break
             snapshot[rel] = body
 
         response = post_adapter(
             {
                 "operation": "improve",
-                "mission": str(mission)[:28_000],
+                "mission": str(mission)[:18_000],
                 "context_files": snapshot,
             },
             self.adapter.budget,
