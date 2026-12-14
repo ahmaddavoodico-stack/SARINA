@@ -201,7 +201,9 @@ export default function FarmAssetPlacementPanel({ farmId, fields, onSaved }: { f
       savedAssetNamesRef.current.add(intent.name.toLowerCase());
       setIntent(null); setScale(1); cancelPlacement();
       onSaved?.();
-    } catch (e: any) {
+    } catch (error) {
+      console.error("Failed to save farm asset placement:", error);
+    }
   }
 
   useEffect(() => {
