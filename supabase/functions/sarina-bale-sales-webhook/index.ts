@@ -150,7 +150,7 @@ async function setFollowUpConsent(token: string, enabled: boolean): Promise<bool
 function followUpConsentChange(text: string): boolean | null {
   const normalized = text.normalize("NFKC")
     .replace(/[،,.!؟؛]/g, " ")
-    .replace(/\\s+/g, " ")
+    .replace(/\s+/g, " ")
     .trim()
     .toLocaleLowerCase();
   if (/^(اجازه پیگیری فروشنده را می.?دهم|اجازه پیگیری را می.?دهم)$/iu.test(normalized)) return true;
