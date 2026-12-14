@@ -693,6 +693,7 @@ async function handleBaleOrderDraft(
     const { data: products, error: productError } = await admin.from("marketplace_products")
       .select("id,seller_id,name,price,currency,unit_label,minimum_order_qty,market_section")
       .eq("status", "published").eq("pricing_model", "fixed").not("price", "is", null)
+      .eq("market_section", "farmer_products")
       .ilike("name", "%" + normalized.slice(0, 100) + "%")
       .limit(10);
     if (productError) throw new Error("BALE_ORDER_PRODUCT_SEARCH_FAILED");
@@ -703,11 +704,9 @@ async function handleBaleOrderDraft(
       : { data: [], error: null };
     if (sellerError) throw new Error("BALE_ORDER_SELLER_SEARCH_FAILED");
     const sellerTypes = new Map((sellers || []).map((seller: any) => [seller.id, seller.seller_type]));
-    const available = (products || []).filter((product: any) => {
-      const type = sellerTypes.get(product.seller_id);
-      return (product.market_section === "farmer_products" && type === "farmer") ||
-        (product.market_section === "company_supplies" && (type === "company" || type === "specialist"));
-    }).slice(0, 5);
+    const available = (products || []).filter((product: any) =>
+      product.market_section === "farmer_products" && sellerTypes.get(product.seller_id) === "farmer"
+    ).slice(0, 5);
     if (!available.length) return await ask("محصولی با این نام و امکان ثبت سفارش قطعی پیدا نکردم. نام محصول را دقیق‌تر بنویس یا «لغو سفارش» را بفرست.");
     if (available.length === 1) {
       const product = available[0] as any;
@@ -767,10 +766,18 @@ async function handleBaleOrderDraft(
   if (draft.state === "awaiting_buyer_name") {
     if (normalized.length < 2 || normalized.length > 120) return await ask("نام خریدار باید حداقل دو نویسه باشد. دوباره بنویس.");
     data.buyer_name = normalized;
-    // Buyer activity is optional; use a neutral internal default and continue to delivery details.
     data.buyer_type = "other";
-    await save("awaiting_country", data);
-    return await ask("کشور محل تحویل کجاست؟");
+    await save("awaiting_order_submit", data);
+    return await ask(
+      "خلاصه سفارش:\nمحصول: " + String(data.product_name) +
+      "\nمقدار: " + String(data.target_quantity) + " " + String(data.unit_label) +
+      "\nقیمت واحد ثبت‌شده: " + Number(data.unit_price || 0).toLocaleString("fa-IR") + " " + String(data.currency || "") +
+      "\nجمع اولیه: " + (Number(data.unit_price || 0) * Number(data.target_quantity || 0)).toLocaleString("fa-IR") + " " + String(data.currency || "") +
+      "\nخریدار: " + String(data.buyer_name) +
+      "\nشناسه ارتباطی: حساب بله (خودکار)" +
+      "\n\nنشانی تحویل در این مرحله دریافت نمی‌شود و پس از تأیید فروشنده، خریدار و کشاورز هماهنگ می‌کنند." +
+      "\nبرای ثبت درخواست «تأیید سفارش» را بفرست؛ برای انصراف «لغو سفارش»."
+    );
   }
 
   if (draft.state === "awaiting_buyer_type") {
@@ -797,35 +804,10 @@ async function handleBaleOrderDraft(
     return await ask("کشور محل تحویل کجاست؟");
   }
 
-  if (draft.state === "awaiting_country") {
-    if (normalized.length < 2 || normalized.length > 80) return await ask("نام کشور را کامل‌تر بنویس.");
-    data.country = normalized;
-    await save("awaiting_city", data);
-    return await ask("شهر محل تحویل کجاست؟");
-  }
-
-  if (draft.state === "awaiting_city") {
-    if (normalized.length < 2 || normalized.length > 100) return await ask("نام شهر را کامل‌تر بنویس.");
-    data.city = normalized;
-    await save("awaiting_address", data);
-    return await ask("نشانی یا محل دقیق تحویل را بنویس.");
-  }
-
-  if (draft.state === "awaiting_address") {
-    if (normalized.length < 3 || normalized.length > 300) return await ask("نشانی تحویل را کمی دقیق‌تر بنویس.");
-    data.address_line = normalized;
+  if (draft.state === "awaiting_country" || draft.state === "awaiting_city" || draft.state === "awaiting_address") {
+    // Compatibility for legacy drafts: delivery address is not collected in the first phase.
     await save("awaiting_order_submit", data);
-    return await ask(
-      "خلاصه سفارش:\nمحصول: " + String(data.product_name) +
-      "\nمقدار: " + String(data.target_quantity) + " " + String(data.unit_label) +
-      "\nقیمت واحد ثبت‌شده: " + Number(data.unit_price || 0).toLocaleString("fa-IR") + " " + String(data.currency || "") +
-      "\nجمع تقریبی: " + (Number(data.unit_price || 0) * Number(data.target_quantity || 0)).toLocaleString("fa-IR") + " " + String(data.currency || "") +
-      "\nخریدار: " + String(data.buyer_name) +
-      "\nشناسه ارتباطی: حساب بله (خودکار)" +
-      "\nمقصد: " + String(data.country) + "، " + String(data.city) +
-      "\nنشانی: " + String(data.address_line) +
-      "\n\nاگر درست است «تأیید سفارش» را بفرست؛ برای انصراف «لغو سفارش»."
-    );
+    return await ask("نشانی تحویل در این مرحله دریافت نمی‌شود. پس از تأیید فروشنده، هماهنگی ارسال مستقیماً انجام می‌شود. برای ادامه «تأیید سفارش» را بفرست؛ برای انصراف «لغو سفارش».");
   }
 
   if (draft.state === "awaiting_order_submit" || draft.state === "submitting") {
@@ -853,10 +835,10 @@ async function handleBaleOrderDraft(
         contact_method: "bale",
         contact_phone: "",
         reply_channel: "bale",
-        country: data.country,
+        country: "",
         region: "",
-        city: data.city,
-        address_line: data.address_line,
+        city: "",
+        address_line: "",
         target_quantity: data.target_quantity,
         unit_label: data.unit_label,
         delivery_preference: "coordinate_after_confirmation",
