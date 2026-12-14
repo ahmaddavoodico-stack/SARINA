@@ -1,5 +1,6 @@
 import {
   applySalesAnswer,
+  applySalesAnswers,
   getNextSalesStep,
   isReadyForProductMatching,
   salesFactDisclosure,
@@ -36,6 +37,27 @@ Deno.test("moves through required discovery fields in order", () => {
 Deno.test("rejects invalid quantities and unsupported buyer types", () => {
   if (applySalesAnswer({}, "quantity", -5).ok) throw new Error("Negative quantity accepted");
   if (applySalesAnswer({}, "buyerType", "super-admin").ok) throw new Error("Unknown buyer type accepted");
+});
+
+Deno.test("captures multiple explicitly supplied fields from one customer message", () => {
+  const result = applySalesAnswers({}, [
+    { field: "buyerType", value: "wholesaler" },
+    { field: "productNeed", value: "Barhi dates" },
+    { field: "quantity", value: 1000 },
+    { field: "unit", value: "kg" },
+    { field: "destination", value: "Dubai, UAE" },
+  ]);
+  if (!result.ok || !isReadyForProductMatching(result.profile) || result.profile.quantity !== 1000) {
+    throw new Error("Expected all explicit fields to be captured in one turn");
+  }
+});
+
+Deno.test("rejects a batch if any extracted field is invalid", () => {
+  const result = applySalesAnswers({}, [
+    { field: "buyerType", value: "wholesaler" },
+    { field: "quantity", value: -1 },
+  ]);
+  if (result.ok) throw new Error("Invalid batch was partially accepted");
 });
 
 Deno.test("does not claim unknown price or stock as confirmed", () => {
