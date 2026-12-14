@@ -43,7 +43,10 @@ Deno.serve(async (req: Request) => {
     "Access-Control-Allow-Methods": "POST, OPTIONS", "Vary": "Origin",
   }});
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405, origin);
-  if (!origin) return json({ error: "Origin not allowed" }, 403, "");
+  const channelIngressSecret = Deno.env.get("SARINA_BALE_WEBHOOK_PATH_SECRET") ?? "";
+  const trustedChannelRequest = channelIngressSecret.length >= 32 &&
+    req.headers.get("x-sarina-channel-ingress-secret") === channelIngressSecret;
+  if (!origin && !trustedChannelRequest) return json({ error: "Origin not allowed" }, 403, "");
 
   let body: Record<string, unknown>;
   try { body = await req.json(); } catch { return json({ error: "Invalid JSON" }, 400, origin); }
