@@ -781,15 +781,12 @@ async function handleBaleOrderDraft(
       : /^(سایر|دیگر)$/u.test(value) ? "other" : null;
     if (!buyerType) return await ask("یکی از این موارد را انتخاب کن: عمده‌فروش، خرده‌فروش، صادرکننده، واردکننده، فرآوری‌کننده یا سایر.");
     data.buyer_type = buyerType;
-    await save("awaiting_phone", data);
-    return await ask("شماره تماس برای هماهنگی سفارش را با کد کشور بنویس؛ مثلاً 98912xxxxxxx.");
+    await save("awaiting_country", data);
+    return await ask("کشور محل تحویل کجاست؟");
   }
 
   if (draft.state === "awaiting_phone") {
-    const phone = normalized.replace(/[^0-9+]/g, "");
-    const digits = phone.replace(/\D/g, "").replace(/^00/, "");
-    if (digits.length < 7 || digits.length > 20) return await ask("شماره تماس معتبر نیست. دوباره با کد کشور وارد کن.");
-    data.contact_phone = phone;
+    // Legacy drafts are advanced without collecting a phone number; Bale already identifies the buyer.
     await save("awaiting_country", data);
     return await ask("کشور محل تحویل کجاست؟");
   }
@@ -818,6 +815,7 @@ async function handleBaleOrderDraft(
       "\nقیمت واحد ثبت‌شده: " + Number(data.unit_price || 0).toLocaleString("fa-IR") + " " + String(data.currency || "") +
       "\nجمع تقریبی: " + (Number(data.unit_price || 0) * Number(data.target_quantity || 0)).toLocaleString("fa-IR") + " " + String(data.currency || "") +
       "\nخریدار: " + String(data.buyer_name) +
+      "\nشناسه ارتباطی: حساب بله (خودکار)" +
       "\nمقصد: " + String(data.country) + "، " + String(data.city) +
       "\nنشانی: " + String(data.address_line) +
       "\n\nاگر درست است «تأیید سفارش» را بفرست؛ برای انصراف «لغو سفارش»."
@@ -846,8 +844,8 @@ async function handleBaleOrderDraft(
         product_id: data.product_id,
         buyer_name: data.buyer_name,
         buyer_type: data.buyer_type,
-        contact_method: "phone",
-        contact_phone: data.contact_phone,
+        contact_method: "bale",
+        contact_phone: "",
         reply_channel: "bale",
         country: data.country,
         region: "",
