@@ -18,6 +18,7 @@ type Field = { id: string; field_name: string; boundary: any; area?: number | nu
 type Crop = { id: string; crop_id: string; crop_label: string | null; variety_label: string | null; crop_role: string; tree_age_years: number | null; tree_count: number | null; plant_spacing_m: number | null; row_spacing_m: number | null; planting_pattern: string | null; planted_area: number | null; area_unit?: string | null; status: string };
 type Props = { farm: Farm; fields: Field[]; crops: Crop[]; height?: number | string };
 const db = supabase as any;
+const EMPTY_STRUCTURES: any[] = [];
 const fallbackSpacing: Record<string, number> = { date_palm: 8, banana: 3.5, citrus: 5, olive: 6, grape: 3, annual: 1.2 };
 
 function parseGeometry(value: any): any {
@@ -234,7 +235,7 @@ export default function FarmSceneEngineView({ farm, fields, crops, height = "cla
   const [buildingApproval, setBuildingApproval] = useState<any>(null);
   const [workflowBusy, setWorkflowBusy] = useState(false);
   const [workflowNotice, setWorkflowNotice] = useState("");
-  const structures = useFarmStore((s: any) => s.model?.structures || []);
+  const structures = useFarmStore((s: any) => s.model?.structures ?? EMPTY_STRUCTURES);
   const farmLocation = useFarmStore((s: any) => s.farmLocation);
   const pipeDrawingMode = useFarmStore((s: any) => s.pipeDrawingMode);
   const pipeDraftPoints = useFarmStore((s: any) => s.pipeDraftPoints);
@@ -312,7 +313,7 @@ export default function FarmSceneEngineView({ farm, fields, crops, height = "cla
       const feature = {
         farm_id: farm.id, feature_type: "irrigation_pipe",
         geometry: { type: "LineString", coordinates },
-        geometry_source: "farmer_drawn", is_geometry_confirmed: true,
+        geometry_source: "farmer_drawn", is_geometry_confirmed: true, geometry_confirmed_at: new Date().toISOString(),
         status: "active", width_m: 0.15, depth_m: 0.55,
         attributes: { installation: "buried", burial_depth_m: 0.55, approved_building_signature: buildingSignature, drawn_via: "farm_scene_engine" },
       };
