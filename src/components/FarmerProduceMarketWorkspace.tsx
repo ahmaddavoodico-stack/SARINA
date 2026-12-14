@@ -59,7 +59,7 @@ function FarmerPackagingPricing({sellerId,productId,basePrice,currency,unitLabel
   let query=db.from("marketplace_products").select("id,name,price,currency,unit_label,stock_qty,category_id").eq("market_section","company_supplies").eq("status","published").not("price","is",null).limit(150);
   if(categoryIds.length)query=query.in("category_id",categoryIds);
   const p=await query;
-  const rows=(p.data||[]).filter((x:any)=>Number(x.price)>=0&&(x.stock_qty===null||Number(x.stock_qty)>0));
+  const rows=(p.data||[]).filter((x:any)=>Number(x.price)>=0&&(x.stock_qty===null||Number(x.stock_qty)>0)&&/بسته|کارتن|ظرف|سبد|سطل|جعبه|باکس|packag|carton|container|bucket|basket|box/i.test(String(x.name||"")+" "+String(x.description||""))).sort((a:any,b:any)=>Number(a.price)-Number(b.price));
   setSupplies(rows);
   if(!supplyId&&rows[0])setSupplyId(rows[0].id);
   setLoading(false);
@@ -78,6 +78,7 @@ function FarmerPackagingPricing({sellerId,productId,basePrice,currency,unitLabel
  }
  async function addOption(){
   if(!editable){setError("برای تغییر بسته‌بندی، ابتدا عرضه را متوقف کنید.");return;}
+  if(!Number.isFinite(Number(price))||Number(price)<=0){setError("ابتدا قیمت پایه محصول را ثبت کنید.");return;}
   const isBulk=packType==="bulk";
   const w=Number(weight),l=Number(labor),cap=capacity?Number(capacity):null;
   if(!packName.trim()||(!isBulk&&(!Number.isFinite(w)||w<=0))||!Number.isFinite(l)||l<0||(cap!==null&&(!Number.isFinite(cap)||cap<0))){setError("وزن، نام بسته‌بندی، دستمزد یا ظرفیت معتبر نیست.");return;}
@@ -485,7 +486,7 @@ export default function FarmerProduceMarketWorkspace({userId}:{userId:string}){
    {activeOffer&&<div className="farmer-produce-detail">
     <div className="farmer-produce-detail-head"><div><span className="eyebrow">پرونده محصول</span><h3>{activeOffer.product?.name||"محصول کشاورزی"}</h3><p>{cycleById[activeOffer.crop_cycle_id]?.crop_label||"کشت ثبت‌شده"} · {cycleById[activeOffer.crop_cycle_id]?.variety_label||"رقم ثبت نشده"}</p></div><span className="farmer-produce-status">{offerStatusLabels[activeOffer.offer_status]||activeOffer.offer_status}</span></div>
     <div className="farmer-produce-facts"><span>مقدار: <b>{activeOffer.expected_quantity??"نامشخص"} {activeOffer.unit_label}</b> · {sourceLabels[activeOffer.quantity_source]} · {confidenceLabels[activeOffer.quantity_confidence]}</span><span>آمادگی: <b>{availabilityLabels[activeOffer.availability_state]}</b></span><span>تاریخ مورد انتظار: <b>{faDate(activeOffer.expected_ready_date)}</b></span><span>سطح زیرکشت: <b>{cycleById[activeOffer.crop_cycle_id]?.planted_area??"ثبت نشده"} {cycleById[activeOffer.crop_cycle_id]?.area_unit||""}</b></span><span>سن درخت/کشت: <b>{cycleById[activeOffer.crop_cycle_id]?.tree_age_years??"ثبت نشده"} سال</b></span><span>شواهد کیفیت: <b>{activeOffer.quality_evidence_status==="specialist_verified"?"تأیید متخصص":activeOffer.quality_evidence_status==="documented"?"دارای مدرک":activeOffer.quality_evidence_status==="farmer_declared"?"اظهار کشاورز":"ثبت نشده"}</b></span></div>
-    <FarmerPackagingPricing sellerId={seller?.id||activeOffer.seller_id} productId={activeOffer.product_id} basePrice={activeOffer.product?.price==null?null:Number(activeOffer.product.price)} currency={activeOffer.product?.currency||"IRR"} unitLabel={activeOffer.product?.unit_label||activeOffer.unit_label} editable={activeOffer.offer_status!=="published"}/>
+    <FarmerPackagingPricing key={activeOffer.product_id} sellerId={seller?.id||activeOffer.seller_id} productId={activeOffer.product_id} basePrice={activeOffer.product?.price==null?null:Number(activeOffer.product.price)} currency={activeOffer.product?.currency||"IRR"} unitLabel={activeOffer.product?.unit_label||activeOffer.unit_label} editable={activeOffer.offer_status!=="published"}/>
     <section className="farmer-produce-subsection">
      <h4><Package size={17}/> تصاویر آلبوم برای کاتالوگ</h4>
      <p>عکس‌های این بخش از آلبوم خصوصی مزرعه خوانده می‌شوند. فقط با انتخاب دکمه انتشار، نسخه‌ای جداگانه و عمومی برای همین کاتالوگ ساخته می‌شود؛ عکس اصلی خصوصی می‌ماند. حداکثر حجم هر عکس ۵ مگابایت است.</p>
