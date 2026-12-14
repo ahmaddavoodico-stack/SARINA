@@ -171,7 +171,7 @@ function consentChoice(text: string): { accepted: boolean; followUp: boolean } {
 
 function isStartCommand(text: string): boolean {
   const command = text.trim().split(/\s+/)[0].toLocaleLowerCase();
-  return command === "/start" || command === "/start@sarina";
+  return /^\\/start(?:@[a-z0-9_]+)?$/iu.test(command);
 }
 
 async function registerWebhook(pathSecret: string): Promise<Response> {
@@ -265,7 +265,7 @@ Deno.serve(async (req: Request) => {
     if (consent.accepted) {
       const token = await deriveSessionToken(String(chatId), String(senderId));
       await createBaleSalesSession(token);
-      if (consent.followUp) await setFollowUpConsent(token, true);
+      await setFollowUpConsent(token, consent.followUp);
       const firstQuestion = consent.followUp
         ? "موافقت با پردازش اطلاعات و اجازه اختیاری پیگیری فروشنده ثبت شد.\n\nبرای شروع، شما در چه جایگاهی خرید می‌کنید؟ (مثلاً عمده‌فروش، صادرکننده، واردکننده یا خرده‌فروش)"
         : "موافقت با پردازش اطلاعات ثبت شد. اجازه پیگیری فروشنده فعال نیست و هیچ درخواستی بدون اجازه جداگانه ارجاع نمی‌شود.\n\nبرای شروع، شما در چه جایگاهی خرید می‌کنید؟ (مثلاً عمده‌فروش، صادرکننده، واردکننده یا خرده‌فروش)";
