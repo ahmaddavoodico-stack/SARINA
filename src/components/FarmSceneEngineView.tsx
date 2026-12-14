@@ -226,7 +226,6 @@ export default function FarmSceneEngineView({ farm, fields, crops, height = "cla
   const [error, setError] = useState("");
   const [gisStatus, setGisStatus] = useState("در حال بررسی");
   const [showLayers, setShowLayers] = useState(false);
-  const [assetRefresh, setAssetRefresh] = useState(0);
   const [renderError, setRenderError] = useState(false);
   const [renderAttempt, setRenderAttempt] = useState(0);
   const loadFarm = useFarmStore((s: any) => s.loadFarm);
@@ -270,7 +269,7 @@ export default function FarmSceneEngineView({ farm, fields, crops, height = "cla
     }
     void load();
     return () => { active = false; };
-  }, [farm.id, fieldKey, cropKey, loadFarm, assetRefresh]);
+  }, [farm.id, fieldKey, cropKey, loadFarm]);
 
   const shell: CSSProperties = { position: "relative", width: "100%", height, minHeight: 300, maxHeight: 620, overflow: "hidden", borderRadius: 18, background: "#dce8d8", border: "1px solid #d5dfd1" };
   if (loading) return <div style={{ ...shell, display: "grid", placeItems: "center", color: "#31543c", fontSize: 13 }}>در حال ساخت ماکت سه‌بعدی از پرونده مزرعه…</div>;
@@ -308,7 +307,7 @@ export default function FarmSceneEngineView({ farm, fields, crops, height = "cla
           </Canvas>
         </FarmSceneRenderBoundary>
       )}
-      <FarmAssetPlacementPanel farmId={farm.id} fields={fields} onSaved={() => setAssetRefresh((v) => v + 1)} />
+      <FarmAssetPlacementPanel farmId={farm.id} fields={fields} />
       <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer" style={{ position: "absolute", right: 10, bottom: 8, padding: "3px 6px", borderRadius: 6, background: "#ffffffc9", color: "#52675a", fontSize: 9, textDecoration: "none", zIndex: 1 }}>© OpenStreetMap contributors</a>
       <div style={{ position: "absolute", left: 10, top: 10, display: "flex", gap: 5, pointerEvents: "auto" }}>
         <button type="button" onClick={() => setCameraMode("isometric")} style={controlStyle}>ایزومتریک</button>
