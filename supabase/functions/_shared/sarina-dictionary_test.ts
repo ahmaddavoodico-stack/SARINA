@@ -213,7 +213,7 @@ Deno.test("recognizes expanded Azerbaijani agricultural vocabulary", () => {
 });
 
 Deno.test("recognizes farm water source, regional area units and palm pest terminology", () => {
-  const ids = matchSarinaDictionaryTerms("آب از کانال می‌آید؛ زمین دو دونم است و احتمال سوسک سرخرطومی باید بررسی شود.").map((entry) => entry.id);
+  const ids = matchSarinaDictionaryTerms("آب از کانال می‌آید؛ زمین دو دونم است و آفت سرخرطومی نخل باید بررسی شود.").map((entry) => entry.id);
   if (!ids.includes("water_source") || !ids.includes("dunum_area_unit") || !ids.includes("red_palm_weevil")) {
     throw new Error("Expected water source, dunum and red palm weevil terms to match");
   }
