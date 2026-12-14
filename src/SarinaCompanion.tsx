@@ -125,7 +125,8 @@ type InboxChannel="all"|"sellers"|"buyers"|"institutions";
 type SarinaRole="admin"|"expert"|"farmer"|"organization"|"livestock_keeper";
 
 const SHARED_GUIDE_AUDIO_BUCKET="sarina-shared-guide-audio";
-const CHAT_IMAGE_ATTACHMENTS_ENABLED=false; // Enable only after the self-hosted Qwen service and production test are verified.
+const ASTRA_VISION_TEST_FARM_ID="08872307-d7c5-448b-861e-ccbf85c17faf";
+const CHAT_IMAGE_ATTACHMENTS_ENABLED=true; // The image composer is exposed only for the designated Astra test farm below.
 async function loadSharedGuideAudio(id:string):Promise<Blob|null>{
  if(!supabase)return null;
  try{const {data}=supabase.storage.from(SHARED_GUIDE_AUDIO_BUCKET).getPublicUrl(id+".mp3");const response=await fetch(data.publicUrl,{cache:"force-cache"});if(!response.ok)return null;return await response.blob();}catch{return null;}
@@ -208,6 +209,18 @@ export default function SarinaCompanion({isAdmin=false,role="farmer",userId,unre
  const imageInputRef=useRef<HTMLInputElement|null>(null);
  const[messages,setMessages]=useState<ChatMessage[]>([]);
  const[farmRegistration,setFarmRegistration]=useState<FarmRegistrationState>(null);
+ const[chatFarmId,setChatFarmId]=useState<string|null>(null);
+ useEffect(()=>{
+  if(role!=="farmer"||!open||conversationMode!=="sarina"||!supabase||!userId){setChatFarmId(null);return;}
+  let active=true;
+  void supabase.from("farms").select("id").eq("owner_user_id",userId).eq("status","active")
+   .order("created_at",{ascending:false}).limit(2).then(({data,error})=>{
+    if(!active)return;
+    setChatFarmId(!error&&data?.length===1&&typeof data[0]?.id==="string"?data[0].id:null);
+   });
+  return()=>{active=false;};
+ },[role,open,conversationMode,userId]);
+ const canAttachFarmImage=CHAT_IMAGE_ATTACHMENTS_ENABLED&&role==="farmer"&&chatFarmId===ASTRA_VISION_TEST_FARM_ID;
  useEffect(()=>{
   if(role!=="farmer"||!open||conversationMode!=="sarina"||workflowContext||!supabase)return;
   const section=farmRegistration?.draft?.conversation_flow?.current_section;
@@ -252,6 +265,12 @@ export default function SarinaCompanion({isAdmin=false,role="farmer",userId,unre
  const[orderActionBusyId,setOrderActionBusyId]=useState<string|null>(null);
  const[knowledgeGaps,setKnowledgeGaps]=useState<KnowledgeGapItem[]>([]);
  const[knowledgeGapInboxStatus,setKnowledgeGapInboxStatus]=useState("");
+ const[astraDiagnostic,setAstraDiagnostic]=useState<any>(null);
+ const[astraDiagnosticBusy,setAstraDiagnosticBusy]=useState(false);
+ const[astraDiagnosticError,setAstraDiagnosticError]=useState("");
+ const[astraResponsesTest,setAstraResponsesTest]=useState<any>(null);
+ const[astraResponsesTestBusy,setAstraResponsesTestBusy]=useState(false);
+ const[astraResponsesTestError,setAstraResponsesTestError]=useState("");
  const[farmRegion,setFarmRegion]=useState<string|undefined>(undefined);
  const messagesRef=useRef<ChatMessage[]>([]);
  const farmerAssetTranscriptRef=useRef("");
@@ -292,6 +311,28 @@ export default function SarinaCompanion({isAdmin=false,role="farmer",userId,unre
   }catch{
    setKnowledgeGapInboxStatus("دریافت پرسش‌های نیازمند بررسی موقتاً ممکن نشد.");
   }
+ }
+ async function runAstraAccessDiagnostic(){
+  if(!isAdmin||!supabase||astraDiagnosticBusy)return;
+  setAstraDiagnosticBusy(true);setAstraDiagnosticError("");setAstraDiagnostic(null);
+  try{
+   const{data,error}=await supabase.functions.invoke("sarina-central-intelligence",{body:{mode:"astra_model_access_check"}});
+   if(error||!data?.ok)throw new Error(typeof data?.code==="string"?data.code:"ASTRA_DIAGNOSTIC_FAILED");
+   setAstraDiagnostic(data);
+  }catch(error){
+   setAstraDiagnosticError(error instanceof Error?error.message:"اجرای آزمون دسترسی Astra ناموفق بود.");
+  }finally{setAstraDiagnosticBusy(false);}
+ }
+ async function runAstraResponsesTest(){
+  if(!isAdmin||!supabase||astraResponsesTestBusy)return;
+  setAstraResponsesTestBusy(true);setAstraResponsesTestError("");setAstraResponsesTest(null);
+  try{
+   const{data,error}=await supabase.functions.invoke("sarina-central-intelligence",{body:{mode:"astra_responses_test"}});
+   if(error||!data?.ok)throw new Error(typeof data?.code==="string"?data.code:"ASTRA_RESPONSES_TEST_FAILED");
+   setAstraResponsesTest(data);
+  }catch(error){
+   setAstraResponsesTestError(error instanceof Error?error.message:"اجرای آزمون Responses API ناموفق بود.");
+  }finally{setAstraResponsesTestBusy(false);}
  }
  useEffect(()=>{
   if(!isAdmin)return;
@@ -625,6 +666,44 @@ export default function SarinaCompanion({isAdmin=false,role="farmer",userId,unre
     {conversationMode==="inbox"&&(role==="farmer"||role==="expert")&&userId?<FarmerExternalCommunicationInbox userId={userId} channel={inboxChannel} onBack={()=>setConversationMode("sarina")}/>:conversationMode==="specialist"&&role==="farmer"&&userId?<div className="sarina-specialist-chat-view"><FarmerSpecialistChatInbox userId={userId} mode="farmer" compact/></div>:conversationMode==="expert"&&role==="expert"&&userId?<div className="sarina-specialist-chat-view"><FarmerSpecialistChatInbox userId={userId} mode="expert" profileId={expertChatProfile?.id} verified={expertChatProfile?.verification_status==="verified"}/></div>:<>
     <div className="sarina-chat-body" ref={chatBodyRef} onScroll={handleChatScroll}>
      <div className="sarina-chat-bottom-spacer" aria-hidden="true"/>
+     {isAdmin&&<section aria-label="آزمون دسترسی Astra" style={{margin:"12px 0 16px",padding:14,border:"1px solid #d8e6d4",borderRadius:14,background:"#f7fbf5",color:"#294b31"}}>
+      <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:8,marginBottom:8}}>
+       <strong style={{fontSize:13}}>آزمون دسترسی Astra</strong>
+       <span style={{fontSize:10,color:"#58745b"}}>فقط مدیر مرکزی</span>
+      </div>
+      <p style={{fontSize:11,lineHeight:1.8,margin:"0 0 10px",color:"#607263"}}>فقط فهرست مدل‌ها با کلید ذخیره‌شده در سرور بررسی می‌شود؛ هیچ درخواست تولید پاسخ یا مصرف توکن مدل انجام نمی‌شود.</p>
+      <button type="button" disabled={astraDiagnosticBusy} onClick={()=>void runAstraAccessDiagnostic()} style={{border:0,borderRadius:9,padding:"9px 13px",background:"#2f7548",color:"#fff",font:"inherit",fontSize:12,cursor:astraDiagnosticBusy?"wait":"pointer",opacity:astraDiagnosticBusy?0.7:1}}>
+       {astraDiagnosticBusy?"در حال بررسی…":"اجرای آزمون دسترسی Astra"}
+      </button>
+      {astraDiagnosticError&&<p role="alert" style={{fontSize:11,lineHeight:1.8,margin:"9px 0 0",color:"#a33"}}>آزمون اجرا نشد: {astraDiagnosticError}</p>}
+      <div style={{marginTop:12,paddingTop:10,borderTop:"1px solid #e1eadf"}}>
+       <strong style={{display:"block",fontSize:12,marginBottom:5}}>آزمون واقعی تولید پاسخ (مسیر مستقل Responses API)</strong>
+       <p style={{fontSize:11,lineHeight:1.8,margin:"0 0 9px",color:"#8a5a22"}}>این آزمون یک درخواست واقعی به مدل می‌فرستد و ممکن است مصرف توکن/هزینه داشته باشد. فقط یک پیام کوتاه می‌فرستد و هیچ داده مزرعه‌ای را تغییر نمی‌دهد.</p>
+       <button type="button" disabled={astraResponsesTestBusy} onClick={()=>void runAstraResponsesTest()} style={{border:0,borderRadius:9,padding:"9px 13px",background:"#315d86",color:"#fff",font:"inherit",fontSize:12,cursor:astraResponsesTestBusy?"wait":"pointer",opacity:astraResponsesTestBusy?0.7:1}}>
+        {astraResponsesTestBusy?"در حال ارسال درخواست آزمایشی…":"اجرای آزمون تولید پاسخ Astra"}
+       </button>
+       {astraResponsesTestError&&<p role="alert" style={{fontSize:11,lineHeight:1.8,margin:"9px 0 0",color:"#a33"}}>آزمون اجرا نشد: {astraResponsesTestError}</p>}
+       {astraResponsesTest&&<div role="status" style={{display:"grid",gap:5,marginTop:10,paddingTop:9,borderTop:"1px solid #e1eadf",fontSize:11,lineHeight:1.8}}>
+        <div>نتیجه درخواست: <b>{astraResponsesTest.success?"پاسخ مدل دریافت شد":"مدل درخواست را نپذیرفت"}</b></div>
+        {astraResponsesTest.http_status&&<div>کد HTTP: <b>{astraResponsesTest.http_status}</b></div>}
+        {astraResponsesTest.diagnostic_code&&<div>کد تشخیص: <b>{astraResponsesTest.diagnostic_code}</b></div>}
+        {astraResponsesTest.provider_request_id&&<div>شناسه پیگیری سرویس: <b style={{direction:"ltr",unicodeBidi:"isolate"}}>{astraResponsesTest.provider_request_id}</b></div>}
+        {astraResponsesTest.provider_message&&<div>پیام سرویس: <b>{astraResponsesTest.provider_message}</b></div>}
+        {astraResponsesTest.output_text&&<div>پاسخ مدل: <b>{astraResponsesTest.output_text}</b></div>}
+        {astraResponsesTest.usage&&<div>مصرف ثبت‌شده: <b>{JSON.stringify(astraResponsesTest.usage)}</b></div>}
+       </div>}
+      </div>
+
+      {astraDiagnostic&&<div role="status" style={{display:"grid",gap:5,marginTop:10,paddingTop:9,borderTop:"1px solid #e1eadf",fontSize:11,lineHeight:1.8}}>
+       <div>ارتباط با سرویس: <b>{astraDiagnostic.provider_reachable?"برقرار":"ناموفق"}</b></div>
+       <div>وضعیت کلید: <b>{astraDiagnostic.credential_accepted?"درخواست با ۴۰۱ رد نشد":"تأیید نشد"}</b></div>
+       <div>فهرست مدل‌ها: <b>{astraDiagnostic.model_catalog_readable?"قابل دریافت":"قابل تأیید نیست"}</b></div>
+       <div>دسترسی gpt-6-astra: <b>{astraDiagnostic.model_available?"در فهرست این کلید وجود دارد":astraDiagnostic.model_access==="denied_or_not_entitled"?"دسترسی رد شده یا مجوز مدل فعال نیست":"در فهرست این کلید تأیید نشد"}</b></div>
+       {astraDiagnostic.http_status&&<div>کد HTTP: <b>{astraDiagnostic.http_status}</b></div>}
+       {astraDiagnostic.diagnostic_code&&<div>کد تشخیص: <b>{astraDiagnostic.diagnostic_code}</b></div>}
+       <div>درخواست تولیدی/هزینه توکن: <b>{astraDiagnostic.billable_generation_request===false?"انجام نشد":"نامشخص"}</b></div>
+      </div>}
+     </section>}
      {isAdmin&&<section aria-label="پرسش‌های نیازمند بررسی مالک" style={{margin:"12px 0 16px",padding:14,border:"1px solid #d8e6d4",borderRadius:14,background:"#f7fbf5",color:"#294b31"}}>
       <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:8,marginBottom:10}}>
        <strong style={{fontSize:13}}>پرسش‌های نیازمند بررسی</strong>
@@ -679,11 +758,11 @@ export default function SarinaCompanion({isAdmin=false,role="farmer",userId,unre
      {status&&<div className="sarina-prototype-note" role="status">{status}</div>}
     </div>
     <form className={"sarina-chat-compose"+(isAdmin?" sarina-chat-compose-admin":"")} onSubmit={send}>
-     {CHAT_IMAGE_ATTACHMENTS_ENABLED&&pendingImage&&<div style={{display:"flex",alignItems:"center",gap:8,padding:"7px 10px",background:"#f0f7ed",borderRadius:12,margin:"0 8px 8px"}}><img src={pendingImage.previewUrl} alt="پیش‌نمایش تصویر انتخاب‌شده" style={{width:54,height:54,objectFit:"cover",borderRadius:8}}/><span style={{flex:1,fontSize:12}}>تصویر آماده ارسال است</span><button type="button" onClick={()=>setPendingImage(null)} aria-label="حذف تصویر انتخاب‌شده"><X size={16}/></button></div>}
-     {CHAT_IMAGE_ATTACHMENTS_ENABLED&&imageInputError&&<div role="alert" style={{fontSize:12,color:"#a33",padding:"4px 10px"}}>{imageInputError}</div>}
-     {CHAT_IMAGE_ATTACHMENTS_ENABLED&&<input ref={imageInputRef} type="file" accept="image/jpeg,image/png,image/webp" style={{display:"none"}} onChange={event=>void chooseChatImage(event.target.files?.[0])}/>}
+     {canAttachFarmImage&&pendingImage&&<div style={{display:"flex",alignItems:"center",gap:8,padding:"7px 10px",background:"#f0f7ed",borderRadius:12,margin:"0 8px 8px"}}><img src={pendingImage.previewUrl} alt="پیش‌نمایش تصویر انتخاب‌شده" style={{width:54,height:54,objectFit:"cover",borderRadius:8}}/><span style={{flex:1,fontSize:12}}>تصویر آماده ارسال است</span><button type="button" onClick={()=>setPendingImage(null)} aria-label="حذف تصویر انتخاب‌شده"><X size={16}/></button></div>}
+     {canAttachFarmImage&&imageInputError&&<div role="alert" style={{fontSize:12,color:"#a33",padding:"4px 10px"}}>{imageInputError}</div>}
+     {canAttachFarmImage&&<input ref={imageInputRef} type="file" accept="image/jpeg,image/png,image/webp" style={{display:"none"}} onChange={event=>void chooseChatImage(event.target.files?.[0])}/>}
      <VoiceMessageControls region={farmRegion} onVoiceMessage={receiveVoiceMessage} onTranscription={receiveTranscription} textToSpeak={guideSpeechRequest?.text} speechMessages={speechQueueRequest?.messages} speechRequestId={speechQueueRequest?.id||guideSpeechRequest?.id} speechLanguage="fa" autoGenerateAudio={Boolean(speechQueueRequest||guideSpeechRequest)} onVoiceReplyAudio={receiveVoiceReplyAudio} onAudioGenerationComplete={()=>{setSpeechQueueRequest(null);if(welcomeAudioTargetRef.current)welcomeAudioTargetRef.current=false;if(guideAudioTargetRef.current){guideAudioTargetRef.current=null;setGuideSpeechRequest(null);}}} disabled={busy||!historyLoaded}/>
-     {CHAT_IMAGE_ATTACHMENTS_ENABLED&&<button type="button" onClick={()=>imageInputRef.current?.click()} disabled={busy||!historyLoaded||imagePreparing} aria-label="افزودن عکس مزرعه" title="ارسال عکس"><ImagePlus size={19}/></button>}
+     {canAttachFarmImage&&<button type="button" onClick={()=>imageInputRef.current?.click()} disabled={busy||!historyLoaded||imagePreparing} aria-label="افزودن عکس مزرعه" title="ارسال عکس"><ImagePlus size={19}/></button>}
      <input value={draft} onChange={e=>setDraft(e.target.value)} placeholder="اینجا برای سارینا بنویس..." aria-label="پیام شما به سارینا" maxLength={2000} disabled={busy||!historyLoaded}/>
      <button type="submit" disabled={(!draft.trim()&&!pendingImage)||busy||!historyLoaded||imagePreparing} aria-label="ارسال پیام">{imagePreparing?<span className="sarina-chat-spinner"/>:busy?<span className="sarina-chat-spinner"/>:<ArrowUp size={18}/>}</button>
     </form>
