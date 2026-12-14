@@ -53,7 +53,7 @@ test('the Harness² integration remains an isolated evaluation layer, not a prod
   assert.match(architecture, /does not run inside Supabase Edge Functions/i);
   assert.match(architecture, /does not modify production prompts automatically/i);
   assert.match(architecture, /Propose.*Probe.*Compose/s);
-  assert.match(architecture, /human approval/i);
+  assert.match(architecture, /human review/i);
   const packageJson = JSON.parse(await read('package.json'));
   assert.equal(packageJson.dependencies?.harness2, undefined);
   assert.equal(packageJson.devDependencies?.harness2, undefined);
