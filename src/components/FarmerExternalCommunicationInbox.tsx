@@ -103,6 +103,11 @@ export default function FarmerExternalCommunicationInbox({userId,channel,onBack}
     const {error}=await db.rpc("send_marketplace_message",{p_quote_request_id:active.id,p_message:draft.trim()});if(error)throw error;
    }else if(active.kind==="produce_conversation"){
     const {error}=await db.rpc("send_marketplace_produce_message",{p_conversation_id:active.id,p_message:draft.trim()});if(error)throw error;
+   }else if(active.kind==="lead"){
+    const {data,error}=await db.rpc("sarina_sales_gateway_seller_reply",{
+     p_lead_id:active.id,p_message:draft.trim(),p_idempotency_key:crypto.randomUUID()
+    });
+    if(error)throw error;if(!data?.ok)throw new Error(data?.error||"ثبت پاسخ انجام نشد.");
    }else if(active.kind==="external_outreach"){
     const {error}=await db.from("marketplace_external_outreach").update({reply_text:draft.trim(),reply_received_at:new Date().toISOString(),status:"reply_recorded",updated_at:new Date().toISOString()}).eq("id",active.id);if(error)throw error;
    }else{
@@ -127,9 +132,9 @@ export default function FarmerExternalCommunicationInbox({userId,channel,onBack}
   {active.kind==="quote"&&<><article className="sarina-inbox-message"><small>{active.direction==="incoming"?"درخواست ثبت‌شده از سوی خریدار":"درخواست ثبت‌شده از سوی شما"} · {stamp(active.created_at)}</small><p>{active.message||"درخواست قیمت"}</p>{active.seller_response&&<p>پاسخ ثبت‌شده فروشنده: {active.seller_response}</p>}</article>{messages.map(m=><article key={m.id} className="sarina-inbox-message"><small>{m.sender_user_id===userId?"شما":"طرف مقابل"} · {stamp(m.created_at)}</small><p>{m.message_text}</p></article>)}</>}
   {active.kind==="produce_conversation"&&messages.map(m=><article key={m.id} className="sarina-inbox-message"><small>{m.sender_user_id===userId?"شما":"طرف مقابل"} · {stamp(m.created_at)}</small><p>{m.message_text}</p></article>)}
   {active.kind==="external_outreach"&&<article className="sarina-inbox-message"><small>پیش‌نویس تأییدشده برای ارسال دستی · {stamp(active.created_at)}</small><b>{active.subject}</b><p>{active.message_draft}</p>{active.reply_text&&<><small>پاسخ ثبت‌شده خریدار</small><p>{active.reply_text}</p></>}</article>}
-  {active.kind==="lead"&&<article className="sarina-inbox-message"><small>{stamp(active.created_at)}</small><p>{active.need_description||"درخواست خریدار"}</p><small>مقدار: {active.target_quantity??"—"} {active.unit_label||""} · روش تماس: {active.contact_method||"ثبت نشده"}</small></article>}
-  {(active.kind==="institution"||active.kind==="quote"||active.kind==="produce_conversation"||active.kind==="external_outreach")&&<form onSubmit={e=>{e.preventDefault();void send();}} className="sarina-inbox-compose"><input value={draft} onChange={e=>setDraft(e.target.value)} placeholder={active.kind==="external_outreach"?"پاسخ دریافت‌شده از کانال بیرونی را ثبت کنید…":"پیام خود را بنویسید…"} maxLength={5000}/><button type="submit" disabled={!draft.trim()||sending}>{sending?<LoaderCircle size={17}/>:<ArrowUp size={17}/>}</button></form>}
-  {active.kind==="lead"&&<p className="sarina-inbox-limitation">این سرنخ هنوز به حساب خریدار متصل نیست؛ گفت‌وگوی امن پس از ثبت درخواست از حساب خریدار فعال می‌شود.</p>}
+  {active.kind==="lead"&&<><article className="sarina-inbox-message"><small>{stamp(active.created_at)}</small><p>{active.need_description||"درخواست خریدار"}</p><small>مقدار: {active.target_quantity??"—"} {active.unit_label||""} · روش تماس: {active.contact_method||"ثبت نشده"}</small></article>{messages.map(m=><article key={m.message_id||m.id} className="sarina-inbox-message"><small>{m.actor==="seller"?"پاسخ فروشنده":"پیام مشتری"} · {stamp(m.created_at)}</small><p>{m.content}</p></article>)}</>}
+  {(active.kind==="institution"||active.kind==="quote"||active.kind==="produce_conversation"||active.kind==="external_outreach"||active.kind==="lead")&&<form onSubmit={e=>{e.preventDefault();void send();}} className="sarina-inbox-compose"><input value={draft} onChange={e=>setDraft(e.target.value)} placeholder={active.kind==="external_outreach"?"پاسخ دریافت‌شده از کانال بیرونی را ثبت کنید…":active.kind==="lead"?"پاسخ فروشنده به مشتری را بنویسید…":"پیام خود را بنویسید…"} maxLength={5000}/><button type="submit" disabled={!draft.trim()||sending}>{sending?<LoaderCircle size={17}/>:<ArrowUp size={17}/>}</button></form>}
+  {active.kind==="lead"&&<p className="sarina-inbox-limitation">پاسخ در پرونده امن سارینا ذخیره می‌شود. تحویل خودکار به وب‌سایت مشتری از مسیر دریافت پیام انجام می‌شود؛ اتصال ارسال خودکار بله هنوز فعال نشده است.</p>}
   {active.kind==="external_outreach"&&<p className="sarina-inbox-limitation">پاسخ بیرونی به‌صورت دستی ثبت می‌شود؛ همگام‌سازی خودکار ایمیل یا پیام‌رسان هنوز فعال نیست.</p>}
   </div>}
   {notice&&<p role="status" className="sarina-inbox-notice">{notice}</p>}
