@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "../lib/supabase";
 // @ts-ignore - plain JavaScript projection module.
 import { createProjection } from "../engine/geo/projection.js";
@@ -71,13 +71,7 @@ function resolveKind(asset: AssetIntent): Kind {
 export default function FarmAssetPlacementPanel({ farmId, fields, onSaved }: { farmId: string; fields: Field[]; onSaved?: () => void }) {
   const [intent, setIntent] = useState<{ kind: Kind; name: string; locationHint: string; use?: string; status?: string } | null>(null);
   const [assetQueue, setAssetQueue] = useState<AssetIntent[]>([]);
-  const [deferredAssets, setDeferredAssets] = useState<AssetIntent[]>([]);
   const [scale, setScale] = useState(1);
-  const [totalAssets, setTotalAssets] = useState(0);
-  const [completedAssets, setCompletedAssets] = useState(0);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  const [notice, setNotice] = useState("");
   const seenAssetKeysRef = useRef(new Set<string>());
   const savedAssetNamesRef = useRef(new Set<string>());
   const placementPoint = useFarmStore((s: any) => s.placementPoint);
@@ -113,7 +107,6 @@ export default function FarmAssetPlacementPanel({ farmId, fields, onSaved }: { f
         return true;
       });
       if (fresh.length) {
-        setTotalAssets((current) => current + fresh.length);
         setAssetQueue((current) => [...current, ...fresh].slice(0, 40));
       }
     };
@@ -156,8 +149,6 @@ export default function FarmAssetPlacementPanel({ farmId, fields, onSaved }: { f
     const name = String(asset.name || catalog[kind].label).trim().slice(0, 120);
     setIntent({ kind, name, locationHint: String(asset.location_hint || "").slice(0, 240), use: String(asset.use || "").slice(0, 240), status: String(asset.status || "").slice(0, 120) });
     setScale(1);
-    setError("");
-    setNotice("ماکت این سازه روی نقشه ظاهر شد. آن را با انگشت به محل دلخواه بکش، رها کن و اندازه‌اش را تنظیم کن.");
     // Seed the ghost at the parcel origin immediately; do not wait for a Canvas effect.
     // The user can then drag it to the desired location before confirming.
     const seedPoint = Array.isArray(modelCenter) && modelCenter.length >= 2 && modelCenter.every((value: any) => Number.isFinite(Number(value)))
@@ -204,18 +195,13 @@ export default function FarmAssetPlacementPanel({ farmId, fields, onSaved }: { f
         operational_status_provenance: intent.status ? "farmer_reported" : "not_reported",
       },
     };
-    setBusy(true); setError("");
     try {
       const { error: insertError } = await db.from("farm_assets").insert(payload);
       if (insertError) throw insertError;
       savedAssetNamesRef.current.add(intent.name.toLowerCase());
-      setCompletedAssets((current) => current + 1);
-      setNotice("این سازه تثبیت و در پرونده مزرعه ثبت شد. سازه بعدی آماده می‌شود. 🌱");
       setIntent(null); setScale(1); cancelPlacement();
       onSaved?.();
     } catch (e: any) {
-      setError(e?.message || "ذخیره بنا انجام نشد.");
-    } finally { setBusy(false); }
   }
 
   useEffect(() => {
