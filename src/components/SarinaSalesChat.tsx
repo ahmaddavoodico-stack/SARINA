@@ -2,7 +2,8 @@ import {useEffect,useRef,useState} from "react";
 import {MessageCircle,Send,X,ShieldCheck,LoaderCircle} from "lucide-react";
 
 declare global { interface Window { turnstile?: {render:(el:string|HTMLElement,opts:Record<string,unknown>)=>string;remove:(id:string)=>void}; } }
-type ChatMessage={role:"customer"|"sarina"|"seller";text:string;at?:string};\ntype MatchedProduct={id:string;name:string;seller_name:string;price:number|null;currency:string;unit_label:string;minimum_order_qty:number;origin_country:string|null;origin_region:string|null};
+type ChatMessage={role:"customer"|"sarina"|"seller";text:string;at?:string};
+type MatchedProduct={id:string;name:string;seller_name:string;price:number|null;currency:string;unit_label:string;minimum_order_qty:number;origin_country:string|null;origin_region:string|null};
 const endpoint=(import.meta.env.VITE_SUPABASE_URL as string|undefined)?.replace(/\/$/,"")+"/functions/v1/sarina-sales-gateway";
 const siteKey=import.meta.env.VITE_TURNSTILE_SITE_KEY as string|undefined;
 const consentVersion="sales-v1";
