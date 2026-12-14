@@ -189,3 +189,32 @@ Deno.test("phrase bank includes empathy, clarification and practical next-step p
     if (!guide.includes(phrase)) throw new Error("Missing conversational intent example: " + phrase);
   }
 });
+
+Deno.test("recognizes expanded southern Iraqi farmer vocabulary without turning symptoms into diagnoses", () => {
+  const water = matchSarinaDictionaryTerms("المي مالح ودور الماي متأخر والمي متجمع بالأرض").map((entry) => entry.id);
+  if (!water.includes("salinity") || !water.includes("irrigation_turn") || !water.includes("waterlogging")) {
+    throw new Error("Expected Iraqi salinity, irrigation-turn and waterlogging phrases to match");
+  }
+  const palm = matchSarinaDictionaryTerms("النخلة ضعيفة والسعف أصفر، وأكو صمغ على الجذع").map((entry) => entry.id);
+  if (!palm.includes("wilting") || !palm.includes("yellowing") || !palm.includes("trunk_gummosis")) {
+    throw new Error("Expected Iraqi date-palm observation phrases to match");
+  }
+});
+
+Deno.test("recognizes expanded Azerbaijani agricultural vocabulary", () => {
+  const water = matchSarinaDictionaryTerms("şoran torpaq, damcı suvarma və suvarma növbəsi").map((entry) => entry.id);
+  if (!water.includes("salinity") || !water.includes("drip_irrigation") || !water.includes("irrigation_turn")) {
+    throw new Error("Expected Azerbaijani salinity and irrigation terms to match");
+  }
+  const crops = matchSarinaDictionaryTerms("xurma pöhrəsi və cərgəarası əkin").map((entry) => entry.id);
+  if (!crops.includes("date_palm_offshoot") || !crops.includes("intercropping")) {
+    throw new Error("Expected Azerbaijani palm offshoot and intercropping terms to match");
+  }
+});
+
+Deno.test("recognizes farm water source, regional area units and palm pest terminology", () => {
+  const ids = matchSarinaDictionaryTerms("آب از کانال می‌آید؛ زمین دو دونم است و احتمال سوسک سرخرطومی باید بررسی شود.").map((entry) => entry.id);
+  if (!ids.includes("water_source") || !ids.includes("dunum_area_unit") || !ids.includes("red_palm_weevil")) {
+    throw new Error("Expected water source, dunum and red palm weevil terms to match");
+  }
+});
