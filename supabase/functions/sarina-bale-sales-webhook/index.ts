@@ -685,16 +685,16 @@ async function handleBaleOrderDraft(
       }
       return await ask("برای ادامه ثبت سفارش، «موافقم» یا برای انصراف «لغو سفارش» را بفرست.");
     }
-    const { data: categories, error: categoryError } = await admin.from("marketplace_categories")
-      .select("id,code,name_fa")
-      .eq("market_section", "farmer_products")
+    const { data: categories, error: categoryError } = await admin.from("marketplace_buyer_categories")
+      .select("code,name_fa,source_category_codes")
       .eq("is_active", true)
       .order("sort_order", { ascending: true });
     if (categoryError) throw new Error("BALE_ORDER_CATEGORIES_FAILED");
     const choices = categories || [];
     if (!choices.length) return await ask("در حال حاضر دسته محصول فعالی برای سفارش وجود ندارد.");
     data.category_candidates = choices.map((category: any) => ({
-      id: category.id, code: category.code, name_fa: category.name_fa,
+      code: category.code, name_fa: category.name_fa,
+      source_category_codes: category.source_category_codes,
     }));
     await save("awaiting_category_choice", data);
     return await ask("ابتدا دسته محصول را انتخاب کن؛ شماره گزینه را بفرست:\\n" +
@@ -708,19 +708,29 @@ async function handleBaleOrderDraft(
       return await ask("لطفاً فقط شماره یکی از دسته‌های فهرست‌شده را بفرست.");
     }
     const selected = candidates[choice - 1];
-    data.category_id = selected.id;
     data.category_code = selected.code;
     data.category_name = selected.name_fa;
+    data.category_source_codes = selected.source_category_codes;
     delete data.category_candidates;
     await save("awaiting_product", data);
     return await ask("نام محصول موردنظرت را در دسته «" + selected.name_fa + "» بنویس.");
   }
 
   if (draft.state === "awaiting_product") {
+    const sourceCodes = Array.isArray(data.category_source_codes)
+      ? data.category_source_codes.filter((value: unknown) => typeof value === "string")
+      : [];
+    const { data: sourceCategories, error: sourceCategoryError } = sourceCodes.length
+      ? await admin.from("marketplace_categories").select("id")
+          .eq("market_section", "farmer_products").eq("is_active", true).in("code", sourceCodes)
+      : { data: [], error: null };
+    if (sourceCategoryError) throw new Error("BALE_ORDER_SOURCE_CATEGORIES_FAILED");
+    const categoryIds = (sourceCategories || []).map((category: any) => category.id);
+    if (!categoryIds.length) return await ask("این دسته هنوز به گروه کالایی فعالی متصل نیست. لطفاً دسته دیگری را انتخاب کن.");
     const { data: products, error: productError } = await admin.from("marketplace_products")
       .select("id,seller_id,name,price,currency,unit_label,minimum_order_qty,market_section")
       .eq("status", "published").eq("pricing_model", "fixed").not("price", "is", null)
-      .eq("market_section", "farmer_products").eq("category_id", data.category_id)
+      .eq("market_section", "farmer_products").in("category_id", categoryIds)
       .ilike("name", "%" + normalized.slice(0, 100) + "%")
       .limit(10);
     if (productError) throw new Error("BALE_ORDER_PRODUCT_SEARCH_FAILED");
