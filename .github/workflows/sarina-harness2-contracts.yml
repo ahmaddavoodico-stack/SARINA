@@ -9,6 +9,11 @@ on:
       - 'docs/architecture/sci-agent-operations-health-and-review.md'
       - 'docs/architecture/sarina-harness2-improvement-layer.md'
       - 'tests/sarina/harness2-contract.test.mjs'
+      - 'tests/sarina/harness2-adapter-contract.test.mjs'
+      - 'tests/sarina/harness2/**'
+      - 'scripts/harness2/**'
+      - 'supabase/functions/sarina-harness2-adapter/**'
+      - '.github/workflows/sarina-harness2-adapter.yml'
       - '.github/workflows/sarina-harness2-contracts.yml'
   push:
     branches: [main]
@@ -34,5 +39,11 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Run SARINA intelligence regression contracts
-        run: node --test tests/sarina/harness2-contract.test.mjs
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Run SARINA intelligence and Harness2 adapter regression contracts
+        run: node --test tests/sarina/harness2-contract.test.mjs tests/sarina/harness2-adapter-contract.test.mjs
+      - name: Check SARINA Harness2 adapter Python syntax
+        run: python -m py_compile scripts/harness2/sarina_adapter.py scripts/harness2/run_sarina.py
