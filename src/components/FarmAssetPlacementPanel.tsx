@@ -83,6 +83,7 @@ export default function FarmAssetPlacementPanel({ farmId, fields }: { farmId: st
   const [intent, setIntent] = useState<{ kind: Kind; name: string; locationHint: string; use?: string; status?: string } | null>(null);
   const [assetQueue, setAssetQueue] = useState<AssetIntent[]>([]);
   const [scale, setScale] = useState(1);
+  const [editingAssetId, setEditingAssetId] = useState<string | null>(null);
   const seenAssetKeysRef = useRef(new Set<string>());
   const savedAssetNamesRef = useRef(new Set<string>());
   const placementPoint = useFarmStore((s: any) => s.placementPoint);
@@ -90,6 +91,7 @@ export default function FarmAssetPlacementPanel({ farmId, fields }: { farmId: st
   const sceneGeometry = useFarmStore((s: any) => s.model?.geometry);
   const modelCenter = useFarmStore((s: any) => s.model?.geometry?.centroid);
   const addPlacedStructure = useFarmStore((s: any) => s.addPlacedStructure);
+  const updatePlacedStructure = useFarmStore((s: any) => s.updatePlacedStructure);
   const placementLocked = useFarmStore((s: any) => s.placementLocked);
   const beginPlacement = useFarmStore((s: any) => s.beginPlacement);
   const updatePlacementDraft = useFarmStore((s: any) => s.updatePlacementDraft);
@@ -174,6 +176,29 @@ export default function FarmAssetPlacementPanel({ farmId, fields }: { farmId: st
     beginPlacement({ kind, scale: initialScale, name, yawRad }, seedPoint);
   }, [assetQueue, intent, beginPlacement, modelCenter, sceneGeometry]);
 
+  function changeRotation(value: number) {
+    updatePlacementDraft({ yawRad: value * Math.PI / 180 });
+  }
+
+  async function startEditing(assetId: string) {
+    if (!assetId || !projection) return;
+    const { data, error } = await db.from('farm_assets').select('id,asset_type,asset_name,location,notes,metadata').eq('id', assetId).eq('farm_id', farmId).maybeSingle();
+    if (error || !data) { console.error('Could not load farm asset for editing:', error); return; }
+    const meta = data.metadata || {};
+    const kind = (catalog[meta.kind as Kind] ? meta.kind : resolveKind({ name: data.asset_name, asset_type: data.asset_type })) as Kind;
+    const def = catalog[kind];
+    const coordinates = data.location?.coordinates;
+    if (!Array.isArray(coordinates) || coordinates.length < 2) return;
+    const local = projection.toLocal(Number(coordinates[0]), Number(coordinates[1]));
+    const currentScale = Math.max(0.5, Math.min(8, Number(meta.visual_scale) || (Number(meta.width_m) / def.width) || 1));
+    const yawRad = Number(meta.rotation_deg || 0) * Math.PI / 180;
+    setIntent({ kind, name: String(data.asset_name || def.label), locationHint: String(data.notes || ''), use: String(meta.farmer_reported_use || ''), status: String(meta.farmer_reported_status || '') });
+    setEditingAssetId(assetId);
+    setScale(currentScale);
+    beginPlacement({ kind, scale: currentScale, name: String(data.asset_name || def.label), yawRad, editAssetId: assetId }, local);
+    useFarmStore.getState?.();
+  }
+
   function changeScale(value: number) {
     setScale(value);
     updatePlacementDraft({ scale: value });
@@ -215,13 +240,20 @@ export default function FarmAssetPlacementPanel({ farmId, fields }: { farmId: st
       },
     };
     try {
-      const { data: inserted, error: insertError } = await db.from("farm_assets").insert(payload).select("id").single();
-      if (insertError) throw insertError;
+      let savedId = editingAssetId;
+      if (editingAssetId) {
+        const { error: updateError } = await db.from('farm_assets').update(payload).eq('id', editingAssetId).eq('farm_id', farmId);
+        if (updateError) throw updateError;
+      } else {
+        const { data: inserted, error: insertError } = await db.from("farm_assets").insert(payload).select("id").single();
+        if (insertError) throw insertError;
+        savedId = String(inserted?.id || '');
+      }
       const local = projection.toLocal(p.longitude, p.latitude);
       const elevation = sceneGeometry?.elevation || { baseMeters: 0.9, slopePercent: { x: 0, z: 0 } };
       const width = def.width * visualScale, depth = def.depth * visualScale, height = def.height * visualScale;
-      addPlacedStructure({
-        id: "asset-" + String(inserted?.id || Date.now()),
+      const placedStructure = {
+        id: "asset-" + String(savedId || Date.now()),
         name: intent.name,
         type: intent.kind,
         shape: intent.kind === "water_tank" ? "cylinder" : "box",
@@ -231,9 +263,10 @@ export default function FarmAssetPlacementPanel({ farmId, fields }: { farmId: st
         yawRad,
         footprint: { width, depth, height, diameter: width },
         details: { measurementStatus: "display_scale_only", dimensionsAreDisplayOnly: true, visualScale },
-      });
+      };
+      if (editingAssetId) updatePlacedStructure(placedStructure); else addPlacedStructure(placedStructure);
       savedAssetNamesRef.current.add(intent.name.toLowerCase());
-      setIntent(null); setScale(1); cancelPlacement();
+      setIntent(null); setScale(1); setEditingAssetId(null); cancelPlacement();
     } catch (error) {
       console.error("Failed to save farm asset placement:", error);
     }
@@ -242,13 +275,19 @@ export default function FarmAssetPlacementPanel({ farmId, fields }: { farmId: st
   useEffect(() => {
     const onScale = (event: Event) => changeScale(Number((event as CustomEvent).detail));
     const onConfirm = () => { void save(); };
+    const onRotation = (event: Event) => changeRotation(Number((event as CustomEvent).detail));
+    const onEdit = (event: Event) => { const id = String((event as CustomEvent).detail?.assetId || ''); if (id) void startEditing(id); };
     window.addEventListener("sarina:placement-scale", onScale);
     window.addEventListener("sarina:placement-confirm", onConfirm);
+    window.addEventListener('sarina:placement-rotation', onRotation);
+    window.addEventListener('sarina:edit-farm-asset', onEdit);
     return () => {
       window.removeEventListener("sarina:placement-scale", onScale);
       window.removeEventListener("sarina:placement-confirm", onConfirm);
+      window.removeEventListener('sarina:placement-rotation', onRotation);
+      window.removeEventListener('sarina:edit-farm-asset', onEdit);
     };
-  }, [save]);
+  }, [save, editingAssetId, projection]);
   return null;
 }
 
