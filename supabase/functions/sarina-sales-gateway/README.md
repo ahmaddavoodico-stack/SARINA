@@ -13,8 +13,12 @@ Status: implementation foundation committed; **not deployed** and not connected 
 - Enforces a per-session inbound message limit and idempotency.
 - Stores sessions and messages in the non-exposed `private` schema.
 - Calls narrowly scoped database RPC functions. The RPCs are executable by `service_role` only; they are not executable by `anon` or `authenticated`.
+- Invokes SARINA through the existing Groq-compatible central model configuration.
+- Extracts multiple explicitly stated buyer-qualification fields from a single customer message.
+- Searches published products from verified sellers; farmer listings additionally require a published, farmer-approved offer.
+- Returns catalog facts with unknown price/stock kept explicitly unknown.
 
-The endpoint does **not** yet generate an AI response, match products, create leads, quote prices, or send messages through Bale. An accepted message returns `assistant_reply_pending: true` until the central sales conversation flow is connected.
+Lead creation, quote submission, human handoff, website/Bale client adapters, and production deployment are still pending.
 
 ## Required Edge Function configuration before deployment
 
@@ -24,6 +28,7 @@ Set these as Supabase Edge Function secrets:
 - `TURNSTILE_SECRET_KEY`: Cloudflare Turnstile secret corresponding to the site key configured in the website.
 - `SALES_GATEWAY_CONSENT_VERSION`: version identifier shown by the website, currently defaulting to `sales-v1`.
 - `SARINA_BALE_INGRESS_SECRET`: a long random secret shared only with the future Bale adapter.
+- `GROQ_API_KEY`: the same server-side model credential already used by SARINA's central conversation engine.
 
 Supabase provides `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` to Edge Functions. The function uses the service key only server-side to call restricted RPCs. Never put it in website code.
 
@@ -69,9 +74,8 @@ For Bale provider messages, the server adapter may also send `external_message_i
 
 ## Next implementation gate
 
-1. Add automated retention cleanup and operational rate limiting for session creation.
-2. Connect accepted messages to the shared Sales Conversation Engine.
-3. Add approved-product matching using only published products and verified sellers.
-4. Add lead/quote handoff with explicit customer consent.
-5. Configure and test Turnstile, then deploy the Edge Function.
-6. Build the Bale adapter only after a real bot token and server-side secret are configured.
+1. Add lead/quote handoff with explicit customer consent and seller-side task routing.
+2. Add retention cleanup and global rate limiting for session creation.
+3. Test the Deno CI run and end-to-end session/message flow.
+4. Configure Turnstile and production origin secrets, then deploy the Edge Function.
+5. Build the Bale adapter only after a real bot token and server-side secret are configured.
