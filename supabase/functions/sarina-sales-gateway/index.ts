@@ -183,7 +183,7 @@ async function generateSalesReply(
     "Only extract a profile field when the latest customer message explicitly states it. Do not infer missing values. Use canonical buyerType values: wholesaler, exporter, importer, retailer, processor, producer, institution, consumer, other.",
     "Required discovery fields: buyerType, productNeed, quantity, destination. Optional fields: unit, deliveryWindow, qualityRequirements, packagingRequirements, certificationRequirements, logisticsRequirements.",
     "If required fields are missing, ask exactly one concise question for the next missing field. If all required fields exist, compare relevant catalog candidates and ask one useful next question or recommend a fit.",
-    "Return ONLY JSON: { \"answer\": string, \"field\": string|null, \"value\": any }. field/value must be null unless the latest user message explicitly provides one allowed profile field.",
+    "Return ONLY JSON: { \"answer\": string, \"updates\": [{ \"field\": string, \"value\": any }] }. Include every allowed profile field explicitly stated in the latest customer message (up to 8); do not infer missing values. Use an empty updates array when none.",
     "Reply in the language of the latest customer message. For Persian, use natural conversational Persian. Channel: " + channel + ".",
     "Current confirmed customer profile: " + JSON.stringify(profile),
     "Approved catalog candidates (empty means no verified match found): " + JSON.stringify(products),
