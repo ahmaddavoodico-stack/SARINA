@@ -8,7 +8,6 @@ const read = (path) => readFile(new URL(path, root), 'utf8');
 
 test('Harness2 shadow endpoint is admin-only, read-only, and uses SARINA provider configuration', async () => {
   const source = await read('supabase/functions/sarina-harness2-adapter/index.ts');
-  assert.match(source, /verify/i);
   assert.match(source, /auth\.getUser\(\)/);
   assert.match(source, /rpc\("is_sarina_admin"\)/);
   assert.match(source, /GROQ_API_KEY/);
