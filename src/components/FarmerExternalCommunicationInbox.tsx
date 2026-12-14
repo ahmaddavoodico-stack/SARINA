@@ -116,7 +116,7 @@ export default function FarmerExternalCommunicationInbox({userId,channel,onBack}
    }else if(active.kind==="produce_conversation"){
     const {error}=await db.rpc("send_marketplace_produce_message",{p_conversation_id:active.id,p_message:draft.trim()});if(error)throw error;
    }else if(active.kind==="public_order_inbox"){
-    const {data,error}=await supabase.functions.invoke("farmer-marketplace-buyer-inbox",{body:{action:"send",order_id:active.id,message:draft.trim()}});
+    const {data,error}=await db.functions.invoke("farmer-marketplace-buyer-inbox",{body:{action:"send",order_id:active.id,message:draft.trim()}});
     if(error||!data?.ok)throw error||new Error("ثبت پیام انجام نشد.");
     setMessages(current=>[...current,data.message]);
    }else if(active.kind==="external_outreach"){
