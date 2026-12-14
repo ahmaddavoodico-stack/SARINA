@@ -48,8 +48,9 @@ export default function CameraRig({ model }) {
   const domElement = useThree((s) => s.gl.domElement);
   const mode = useFarmStore((s) => s.cameraMode);
   const seq = useFarmStore((s) => s.cameraSeq);
+  const placementDragging = useFarmStore((s) => s.placementDragging);
   const setHeading = useFarmStore((s) => s.setHeading);
-  const presets = useMemo(() => presetsFor(model), [model]);
+  const presets = useMemo(() => presetsFor(model), [model.geometry, model.plants]);
   const target = useRef({ pos: new THREE.Vector3(), look: new THREE.Vector3(), active: false });
   const size = Math.max(model.geometry.bbox.width, model.geometry.bbox.depth, 20);
   const walkThreshold = Math.max(10, Math.min(24, size * 0.035));
@@ -149,7 +150,11 @@ export default function CameraRig({ model }) {
     target.current.active = false;
     walking.current = false;
     if (controls.current) controls.current.enabled = true;
-  }, [model, camera, presets, size]);
+  }, [camera, presets, size]);
+
+  useEffect(() => {
+    if (controls.current) controls.current.enabled = !placementDragging && !walking.current;
+  }, [placementDragging]);
 
   useEffect(() => {
     const p = presets[mode];
