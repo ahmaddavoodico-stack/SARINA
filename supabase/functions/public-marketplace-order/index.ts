@@ -315,6 +315,39 @@ Deno.serve(async (req: Request) => {
     }, 200, origin);
   }
 
+  if (isFarmerProduce) {
+    const invoiceNumber = "PRE-" + Date.now().toString(36).toUpperCase() + "-" + crypto.randomUUID().slice(0, 6).toUpperCase();
+    const linesSnapshot = [
+      { type: "product", product_id: product.id, name: product.name, quantity, unit_label: String(offer?.unit_label || product.unit_label || "kg"), unit_price: unitPrice, amount: productAmount },
+      ...(packagingAmount > 0 ? [{ type: "packaging", name: String(packagingOption?.display_name || "بسته‌بندی"), package_count: packageCount, amount: packagingAmount }] : []),
+      ...(laborAmount > 0 ? [{ type: "labor", name: "دستمزد آماده‌سازی و بسته‌بندی", package_count: packageCount, amount: laborAmount }] : []),
+    ];
+    const { data: invoice, error: invoiceError } = await admin.from("marketplace_invoices").insert({
+      order_id: order.id, invoice_number: invoiceNumber, status: "draft",
+      currency: String(product.currency || "USD").slice(0, 3), subtotal: total, tax_amount: 0,
+      tax_status: "not_configured", total_amount: total, issued_at: null,
+      lines_snapshot: linesSnapshot, shipping_address_snapshot: {},
+      packaging_amount: packagingAmount, labor_amount: laborAmount,
+      shipping_amount: 0, shipping_status: "awaiting_address",
+      expires_at: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
+    }).select("id,invoice_number,status").single();
+    if (invoiceError || !invoice) {
+      await admin.from("marketplace_order_items").delete().eq("order_id", order.id);
+      await admin.from("marketplace_orders").delete().eq("id", order.id);
+      return json({ error: "ساخت پیش‌فاکتور اولیه انجام نشد؛ سفارش ذخیره نشد." }, 500, origin);
+    }
+    return json({
+      ok: true, order_id: order.id, order_number: order.order_number, status: order.status,
+      invoice_id: invoice.id, invoice_number: invoice.invoice_number, invoice_status: invoice.status,
+      preliminary_invoice: true, payment_status: "unpaid", tracking_token: trackingToken,
+      product_name: product.name, quantity, unit_label: offer?.unit_label || product.unit_label || "unit",
+      unit_price: unitPrice, product_amount: productAmount, packaging_amount: packagingAmount,
+      labor_amount: laborAmount, shipping_amount: null, total_amount: total, currency: product.currency || "USD",
+      packaging: packagingOption ? { type: packagingOption.packaging_type, name: packagingOption.display_name,
+        package_weight_kg: packagingOption.package_weight_kg, package_count: packageCount } : null,
+    }, 200, origin);
+  }
+
   const qtyText = new Intl.NumberFormat("fa-IR", { maximumFractionDigits: 3 }).format(quantity);
   const amountText = new Intl.NumberFormat("fa-IR", { maximumFractionDigits: 2 }).format(total);
   const { error: notificationError } = await admin.from("sarina_companion_notifications").insert({
