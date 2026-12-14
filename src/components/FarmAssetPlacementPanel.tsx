@@ -163,7 +163,7 @@ export default function FarmAssetPlacementPanel({ farmId, fields, onSaved }: { f
   }
 
   async function save() {
-    if (!intent || !primary || !projection || !placementPoint || !placementLocked) { setError("ابتدا ماکت را روی محل دلخواه بکش و رها کن."); return; }
+    if (!intent || !primary || !projection || !placementPoint || !placementLocked) return;
     const p = projection.toWgs84(placementPoint[0], placementPoint[1]);
     const def = catalog[intent.kind];
     const visualScale = Math.max(0.5, Math.min(2.5, scale));
