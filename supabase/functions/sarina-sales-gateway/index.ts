@@ -1,5 +1,5 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
-import { Pool } from "jsr:@db/postgres@^0";
+import { createClient } from "npm:@supabase/supabase-js@2.119.2";
 import { getNextSalesStep } from "./_shared/sales-conversation.ts";
 import {
   cleanGatewayText,
@@ -11,17 +11,14 @@ import {
 } from "./_shared/sales-gateway-security.ts";
 
 const MAX_BODY_BYTES = 8_192;
-const SESSION_TTL_DAYS = 30;
-const MAX_MESSAGES_PER_5_MINUTES = 20;
 
-let pool: Pool | null = null;
-
-function getPool(): Pool {
-  if (pool) return pool;
-  const connectionString = Deno.env.get("SUPABASE_DB_URL");
-  if (!connectionString) throw new Error("SUPABASE_DB_URL is not configured");
-  pool = new Pool(connectionString, 1, true);
-  return pool;
+function getAdminClient() {
+  const url = Deno.env.get("SUPABASE_URL");
+  const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  if (!url || !serviceRoleKey) throw new Error("Sales Gateway server credentials are not configured");
+  return createClient(url, serviceRoleKey, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
 }
 
 function json(body: Record<string, unknown>, status = 200, origin = ""): Response {
@@ -71,17 +68,6 @@ async function verifyTurnstile(token: string, origin: string): Promise<boolean> 
   }
 }
 
-async function withConnection<T>(
-  fn: (connection: Awaited<ReturnType<Pool["connect"]>>) => Promise<T>,
-): Promise<T> {
-  const connection = await getPool().connect();
-  try {
-    return await fn(connection);
-  } finally {
-    connection.release();
-  }
-}
-
 async function createSession(body: Record<string, unknown>, req: Request, origin: string): Promise<Response> {
   const channel = cleanGatewayText(body.channel, 12);
   if (channel !== "web" && channel !== "bale") {
@@ -90,8 +76,12 @@ async function createSession(body: Record<string, unknown>, req: Request, origin
   if (body.data_processing_consent !== true) {
     return json({ error: "برای شروع گفت‌وگو، موافقت با پردازش اطلاعات لازم است." }, 400, origin);
   }
+
+  const expectedConsentVersion = Deno.env.get("SALES_GATEWAY_CONSENT_VERSION") ?? "sales-v1";
   const consentVersion = cleanGatewayText(body.consent_version, 40);
-  if (!consentVersion) return json({ error: "Consent version is required" }, 400, origin);
+  if (consentVersion !== expectedConsentVersion) {
+    return json({ error: "Consent text version is outdated. Refresh and try again." }, 409, origin);
+  }
 
   if (channel === "web") {
     if (!origin) return json({ error: "Origin not allowed" }, 403);
@@ -107,34 +97,26 @@ async function createSession(body: Record<string, unknown>, req: Request, origin
 
   const token = createOpaqueSessionToken();
   const tokenHash = await hashSessionToken(token);
-  const attribution = sanitizeSalesAttribution(body.attribution);
-  const followUpConsent = body.follow_up_consent === true;
-
-  const result = await withConnection(async (connection) => {
-    return await connection.queryObject<{ id: string; expires_at: Date | string }>`
-      insert into private.sales_gateway_sessions (
-        channel, session_token_hash, data_processing_consent_at,
-        follow_up_consent_at, consent_version, attribution, expires_at
-      )
-      values (
-        ${channel}, ${tokenHash}, now(),
-        case when ${followUpConsent} then now() else null end,
-        ${consentVersion}, ${JSON.stringify(attribution)}::jsonb,
-        now() + ${SESSION_TTL_DAYS} * interval '1 day'
-      )
-      returning id, expires_at
-    `;
+  const admin = getAdminClient();
+  const { data, error } = await admin.rpc("sarina_sales_gateway_create_session", {
+    p_channel: channel,
+    p_token_hash: tokenHash,
+    p_consent_version: consentVersion,
+    p_follow_up_consent: body.follow_up_consent === true,
+    p_attribution: sanitizeSalesAttribution(body.attribution),
   });
+  if (error || !Array.isArray(data) || !data[0]) {
+    throw new Error("Unable to create Sales Gateway session");
+  }
 
-  const session = result.rows[0];
-  const nextStep = getNextSalesStep({});
+  const session = data[0] as { session_id: string; expires_at: string };
   return json({
     ok: true,
-    session_id: session.id,
+    session_id: session.session_id,
     session_token: token,
     expires_at: session.expires_at,
     conversation_state: "welcome",
-    next_step: nextStep,
+    next_step: getNextSalesStep({}),
   }, 201, origin);
 }
 
@@ -147,100 +129,35 @@ async function receiveMessage(body: Record<string, unknown>, req: Request, origi
   if (!rawText || rawText.length > 4000) {
     return json({ error: "Message must contain 1–4000 characters" }, 400, origin);
   }
-  const text = rawText.replace(/\\s+/g, " ");
+  const messageText = rawText.replace(/\s+/g, " ");
 
   const idempotencyKey = req.headers.get("idempotency-key") ?? body.idempotency_key;
   if (!isValidIdempotencyKey(idempotencyKey)) {
     return json({ error: "A valid Idempotency-Key is required" }, 400, origin);
   }
   const externalMessageId = cleanGatewayText(body.external_message_id, 160) || null;
-  const tokenHash = await hashSessionToken(token);
 
-  const result = await withConnection(async (connection) => {
-    await connection.queryArray`begin`;
-    try {
-      const sessionResult = await connection.queryObject<{
-        id: string;
-        channel: string;
-        status: string;
-        conversation_state: string;
-        expires_at: Date | string;
-      }>`
-        select id, channel, status, conversation_state, profile, expires_at
-        from private.sales_gateway_sessions
-        where session_token_hash = ${tokenHash}
-        for update
-      `;
-      const session = sessionResult.rows[0];
-      if (!session || session.status !== "active" || new Date(session.expires_at).getTime() <= Date.now()) {
-        await connection.queryArray`rollback`;
-        return { error: "Session expired or unavailable", status: 401 } as const;
-      }
-      if (externalMessageId && session.channel !== "bale") {
-        await connection.queryArray`rollback`;
-        return { error: "External message IDs are reserved for provider adapters", status: 400 } as const;
-      }
-
-      const duplicate = await connection.queryObject<{ id: string }>`
-        select id from private.sales_gateway_messages
-        where session_id = ${session.id}
-          and (
-            idempotency_key = ${idempotencyKey}
-            or (${externalMessageId}::text is not null and external_message_id = ${externalMessageId})
-          )
-        limit 1
-      `;
-      if (duplicate.rows[0]) {
-        await connection.queryArray`commit`;
-        return {
-          ok: true, duplicate: true, message_id: duplicate.rows[0].id,
-          conversation_state: session.conversation_state,
-        } as const;
-      }
-
-      const recent = await connection.queryObject<{ count: number }>`
-        select count(*)::int as count
-        from private.sales_gateway_messages
-        where session_id = ${session.id}
-          and direction = 'inbound'
-          and created_at > now() - interval '5 minutes'
-      `;
-      if ((recent.rows[0]?.count ?? 0) >= MAX_MESSAGES_PER_5_MINUTES) {
-        await connection.queryArray`rollback`;
-        return { error: "Message rate limit reached", status: 429 } as const;
-      }
-
-      const inserted = await connection.queryObject<{ id: string }>`
-        insert into private.sales_gateway_messages (
-          session_id, direction, actor, content, external_message_id, idempotency_key
-        )
-        values (
-          ${session.id}, 'inbound', 'customer', ${text},
-          ${externalMessageId}, ${idempotencyKey}
-        )
-        returning id
-      `;
-      await connection.queryArray`
-        update private.sales_gateway_sessions
-        set last_activity_at = now(), updated_at = now()
-        where id = ${session.id}
-      `;
-      await connection.queryArray`commit`;
-      return {
-        ok: true, duplicate: false, message_id: inserted.rows[0].id,
-        conversation_state: session.conversation_state,
-      } as const;
-    } catch (error) {
-      await connection.queryArray`rollback`;
-      throw error;
-    }
+  const admin = getAdminClient();
+  const { data, error } = await admin.rpc("sarina_sales_gateway_receive_message", {
+    p_token_hash: await hashSessionToken(token),
+    p_content: messageText,
+    p_idempotency_key: idempotencyKey,
+    p_external_message_id: externalMessageId,
   });
+  if (error || !data || typeof data !== "object" || Array.isArray(data)) {
+    throw new Error("Unable to accept Sales Gateway message");
+  }
 
-  if ("error" in result) return json({ error: result.error }, result.status, origin);
+  const result = data as Record<string, unknown>;
+  if (result.ok !== true) {
+    const status = typeof result.status === "number" ? result.status : 503;
+    const message = typeof result.error === "string" ? result.error : "Message was not accepted";
+    return json({ error: message }, status, origin);
+  }
   return json({
     ok: true,
     accepted: true,
-    duplicate: result.duplicate,
+    duplicate: result.duplicate === true,
     message_id: result.message_id,
     conversation_state: result.conversation_state,
     assistant_reply_pending: true,
