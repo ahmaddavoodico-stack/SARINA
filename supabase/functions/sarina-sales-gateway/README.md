@@ -20,7 +20,7 @@ Status: implementation foundation committed; **not deployed** and not connected 
 
 Consent-checked seller lead creation and a seller follow-up task are now connected to the existing marketplace tables. A lead is created only after an explicit customer request, separate follow-up consent, a current session, and a product that was offered in that session. Authenticated quote requests remain separate because the existing quote table requires a real SARINA buyer account. Seller owners can now read the private thread and send authenticated replies through the seller inbox. The gateway exposes an authenticated-session polling action for customer web clients. Automatic Bale delivery, website customer chat polling UI, and production deployment are still pending.
 
-## Required Edge Function configuration before deployment
+## Website widget configuration\n\nThe customer chat widget is mounted in the marketplace and public product pages. Before enabling it in production, configure the website build variables:\n\n- `VITE_SUPABASE_URL`: the project's Supabase URL (already used by the app).\n- `VITE_TURNSTILE_SITE_KEY`: Cloudflare Turnstile **site key** (public; not the secret key). The widget remains unavailable until this is set.\n\nThe matching `TURNSTILE_SECRET_KEY`, `SALES_GATEWAY_ALLOWED_ORIGINS`, and `GROQ_API_KEY` must be configured as server-side Edge Function secrets. Do not expose server secrets as `VITE_` variables. The website widget keeps the opaque session token in component memory only; a page reload starts a fresh session.\n\n## Required Edge Function configuration before deployment
 
 Set these as Supabase Edge Function secrets:
 
