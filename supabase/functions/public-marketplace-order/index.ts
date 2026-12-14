@@ -54,6 +54,8 @@ Deno.serve(async (req: Request) => {
   const buyerType = clean(body.buyer_type, 40);
   const contactMethod = clean(body.contact_method, 20);
   const phone = clean(body.contact_phone, 40);
+  const normalizedPhone = phone.replace(/[^0-9]/g, "").replace(/^00/, "");
+  const replyChannel = clean(body.reply_channel, 20) || "site";
   const email = clean(body.contact_email, 180).toLowerCase();
   const country = clean(body.country, 80);
   const region = clean(body.region, 100);
@@ -69,7 +71,8 @@ Deno.serve(async (req: Request) => {
   if (buyerName.length < 2) return json({ error: "نام خریدار را وارد کنید." }, 400, origin);
   if (!["retailer", "wholesaler", "processor", "exporter", "importer", "other"].includes(buyerType)) return json({ error: "نوع خریدار معتبر نیست." }, 400, origin);
   if (!["whatsapp", "phone", "email"].includes(contactMethod)) return json({ error: "روش تماس معتبر نیست." }, 400, origin);
-  if ((contactMethod === "whatsapp" || contactMethod === "phone") && phone.length < 7) return json({ error: "شماره تماس معتبر وارد کنید." }, 400, origin);
+  if (normalizedPhone.length < 7 || normalizedPhone.length > 20) return json({ error: "شماره تماس معتبر وارد کنید." }, 400, origin);
+  if (!["site", "bale", "telegram", "whatsapp"].includes(replyChannel)) return json({ error: "روش دریافت پاسخ معتبر نیست." }, 400, origin);
   if (contactMethod === "email" && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return json({ error: "ایمیل معتبر وارد کنید." }, 400, origin);
   if (!Number.isFinite(quantity) || quantity <= 0 || quantity > 1000000000) return json({ error: "مقدار سفارش معتبر نیست." }, 400, origin);
   if (!country || !city || !addressLine) return json({ error: "کشور، شهر و نشانی تحویل را کامل کنید." }, 400, origin);
@@ -149,13 +152,36 @@ Deno.serve(async (req: Request) => {
   if (countError) return json({ error: "ثبت سفارش در حال حاضر ممکن نیست. کمی بعد تلاش کنید." }, 503, origin);
   if ((count || 0) >= 3) return json({ error: "تعداد سفارش‌های ثبت‌شده زیاد است؛ لطفاً کمی بعد تلاش کنید." }, 429, origin);
 
+  let buyerProfileId: string | null = null;
+  const { data: existingBuyer, error: buyerLookupError } = await admin.from("marketplace_buyer_profiles")
+    .select("id").eq("phone_normalized", normalizedPhone).maybeSingle();
+  if (buyerLookupError) return json({ error: "پرونده خریدار در دسترس نیست؛ کمی بعد دوباره تلاش کنید." }, 503, origin);
+  if (existingBuyer?.id) {
+    buyerProfileId = existingBuyer.id;
+    const { error: buyerUpdateError } = await admin.from("marketplace_buyer_profiles")
+      .update({ preferred_reply_channel: replyChannel, updated_at: new Date().toISOString() })
+      .eq("id", buyerProfileId);
+    if (buyerUpdateError) return json({ error: "به‌روزرسانی ترجیح ارتباطی خریدار انجام نشد." }, 503, origin);
+  } else {
+    const { data: createdBuyer, error: buyerCreateError } = await admin.from("marketplace_buyer_profiles")
+      .insert({ display_name: buyerName, contact_phone: phone, phone_normalized: normalizedPhone,
+        identity_status: "unverified", preferred_reply_channel: replyChannel })
+      .select("id").maybeSingle();
+    if (buyerCreateError || !createdBuyer?.id) {
+      const { data: racedBuyer, error: racedLookupError } = await admin.from("marketplace_buyer_profiles")
+        .select("id").eq("phone_normalized", normalizedPhone).maybeSingle();
+      if (racedLookupError || !racedBuyer?.id) return json({ error: "ساخت پرونده خریدار انجام نشد؛ دوباره تلاش کنید." }, 503, origin);
+      buyerProfileId = racedBuyer.id;
+    } else buyerProfileId = createdBuyer.id;
+  }
+
   const total = Number((quantity * unitPrice).toFixed(4));
   const orderNumber = "SAR-" + Date.now().toString(36).toUpperCase() + "-" + crypto.randomUUID().slice(0, 6).toUpperCase();
   const trackingToken = crypto.randomUUID() + crypto.randomUUID().replaceAll("-", "");
   const trackingHash = await sha256(trackingToken);
 
   const { data: order, error: orderError } = await admin.from("marketplace_orders").insert({
-    order_number: orderNumber, buyer_user_id: null, seller_id: seller.id,
+    order_number: orderNumber, buyer_user_id: null, buyer_profile_id: buyerProfileId, buyer_reply_channel: replyChannel, seller_id: seller.id,
     status: "pending_seller_confirmation", payment_status: "unpaid", fulfillment_status: "not_arranged",
     currency: String(product.currency || "USD").slice(0, 3), subtotal: total, shipping_amount: 0,
     discount_amount: 0, total_amount: total,
