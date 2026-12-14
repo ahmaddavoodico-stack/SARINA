@@ -1,0 +1,38 @@
+name: SARINA Harness2 Quality Contracts
+
+on:
+  pull_request:
+    paths:
+      - 'supabase/functions/sarina-central-intelligence/_shared/farm-registration.ts'
+      - 'supabase/functions/sarina-central-intelligence/_shared/public-conversation.ts'
+      - 'supabase/functions/sarina-central-intelligence/_shared/manus-market-research.ts'
+      - 'docs/architecture/sci-agent-operations-health-and-review.md'
+      - 'docs/architecture/sarina-harness2-improvement-layer.md'
+      - 'tests/sarina/harness2-contract.test.mjs'
+      - '.github/workflows/sarina-harness2-contracts.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'supabase/functions/sarina-central-intelligence/_shared/farm-registration.ts'
+      - 'supabase/functions/sarina-central-intelligence/_shared/public-conversation.ts'
+      - 'supabase/functions/sarina-central-intelligence/_shared/manus-market-research.ts'
+      - 'docs/architecture/sci-agent-operations-health-and-review.md'
+      - 'docs/architecture/sarina-harness2-improvement-layer.md'
+      - 'tests/sarina/harness2-contract.test.mjs'
+      - '.github/workflows/sarina-harness2-contracts.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  contracts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Run SARINA intelligence regression contracts
+        run: node --test tests/sarina/harness2-contract.test.mjs
