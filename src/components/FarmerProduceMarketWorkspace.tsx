@@ -154,7 +154,7 @@ export default function FarmerProduceMarketWorkspace({userId}:{userId:string}){
     const offerResult=await db.from("marketplace_produce_offers").select("id,seller_id,farm_id,crop_cycle_id,product_id,offer_status,availability_state,expected_quantity,unit_label,quantity_source,quantity_confidence,expected_ready_date,packaging_capabilities,quality_claims,quality_evidence_status,buyer_disclosure_level,public_farm_name,public_producer_name,external_outreach_allowed,farmer_approved_at").eq("seller_id",nextSeller.id).order("created_at",{ascending:false}).limit(100);
     if(offerResult.error)throw offerResult.error;
     const nextOffers=(offerResult.data||[]) as Offer[];const productIds=[...new Set(nextOffers.map(o=>o.product_id))];
-    let products:Record<string,any>={};if(productIds.length){const p=await db.from("marketplace_products").select("id,name,description,image_urls,status,origin_country,origin_region,specifications").in("id",productIds);if(p.error)throw p.error;products=Object.fromEntries((p.data||[]).map((x:any)=>[x.id,x]));}
+    let products:Record<string,any>={};if(productIds.length){const p=await db.from("marketplace_products").select("id,name,description,image_urls,status,origin_country,origin_region,specifications,price,currency,unit_label").in("id",productIds);if(p.error)throw p.error;products=Object.fromEntries((p.data||[]).map((x:any)=>[x.id,x]));}
     const enriched=nextOffers.map(o=>({...o,product:products[o.product_id]}));setOffers(enriched);
     if(enriched.length)setSelectedOfferId(current=>current&&enriched.some(o=>o.id===current)?current:enriched[0].id);
     const [outreachResult,draftResult,catalogTaskResult]=await Promise.all([
