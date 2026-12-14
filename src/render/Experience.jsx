@@ -21,13 +21,6 @@ function PlacementSurface({ geometry }) {
   const endDrag = useFarmStore((s) => s.endPlacementDrag);
   const cancelDrag = useFarmStore((s) => s.cancelPlacementDrag);
 
-  // Spawn the first ghost at the parcel centre so the current construction step is visible immediately.
-  useEffect(() => {
-    if (!active || point || !geometry.ring?.length) return;
-    const centre = geometry.ring.reduce((acc, p) => [acc[0] + p[0] / geometry.ring.length, acc[1] + p[1] / geometry.ring.length], [0, 0]);
-    setPreviewPoint(centre);
-  }, [active, point, geometry, setPreviewPoint]);
-
   const update = (event, lock = false) => {
     if (!active) return;
     event.stopPropagation();
@@ -41,7 +34,7 @@ function PlacementSurface({ geometry }) {
   return (
     <mesh
       rotation={[-Math.PI / 2, 0, 0]}
-      position={[0, geometry.elevation?.baseMeters ?? 0.9, 0]}
+      position={[0, (geometry.elevation?.baseMeters ?? 0.9) + 0.08, 0]}
       onPointerMove={(event) => update(event)}
       onPointerDown={(event) => {
         if (!active) return;
@@ -78,7 +71,7 @@ function PlacementPreview() {
   const [width, height, depth] = dimensions.map((value) => value * scale);
   const tint = locked ? "#45a56a" : "#f0a52b";
   return (
-    <group position={[point[0], 0.92, point[1]]}>
+    <group position={[point[0], 1.02, point[1]]}>
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.035, 0]}>
         <ringGeometry args={[Math.max(width, depth) * 0.48, Math.max(width, depth) * 0.52, 40]} />
         <meshBasicMaterial color={tint} transparent opacity={0.9} side={2} />
