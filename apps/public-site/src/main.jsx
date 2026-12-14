@@ -63,6 +63,7 @@ function InquiryModal({ product, onClose, onOpenInbox }) {
   const [orderStatus, setOrderStatus] = useState(null);
   const [preliminaryInvoice, setPreliminaryInvoice] = useState(false);
   const [invoiceNumber, setInvoiceNumber] = useState("");
+  const [invoiceSummary, setInvoiceSummary] = useState(null);
   const [statusLoading, setStatusLoading] = useState(false);
   const isPricedOrder = product.pricing_model === "fixed" && product.price !== null && product.price !== undefined;
   const isFarmerProduce = product.market_section === "farmer_products";
@@ -101,6 +102,7 @@ function InquiryModal({ product, onClose, onOpenInbox }) {
       setOrderNumber(data.order_number || "");
       setPreliminaryInvoice(Boolean(data.preliminary_invoice));
       setInvoiceNumber(data.invoice_number || "");
+      setInvoiceSummary(data.preliminary_invoice ? { total_amount: data.total_amount, product_amount: data.product_amount, packaging_amount: data.packaging_amount, labor_amount: data.labor_amount, currency: data.currency } : null);
       setTrackingToken(data.tracking_token || "");
       if (data.tracking_token) {
         try {
@@ -145,7 +147,7 @@ function InquiryModal({ product, onClose, onOpenInbox }) {
             <p>{preliminaryInvoice ? "درخواست خرید «" + product.name + "» ثبت شد. این برآورد شامل محصول، بسته‌بندی و دستمزد است؛ نشانی تحویل و هزینه ارسال در مرحله بعد به فاکتور نهایی اضافه می‌شود. هنوز برای کشاورز ارسال نشده و پرداختی انجام نشده است." : "سفارش «" + product.name + "» با موفقیت در SARINA ثبت شد و اکنون در انتظار تأیید فروشنده است. پرداخت آنلاین انجام نشده؛ پس از تأیید موجودی و شرایط ارسال، فروشنده برای هماهنگی نهایی با شما تماس می‌گیرد."}</p>
             <small>شماره سفارش: {orderNumber}</small>
             {invoiceNumber && <small>شماره پیش‌فاکتور: {invoiceNumber}</small>}
-            {preliminaryInvoice && <p>مبلغ اولیه: <b>{formatPrice(estimatedProductAmount + estimatedPackagingAmount + estimatedLaborAmount, product.currency, "")}</b> · هزینه ارسال: پس از ثبت نشانی محاسبه می‌شود.</p>}
+            {preliminaryInvoice && <div><p>محصول: {formatPrice(invoiceSummary?.product_amount ?? estimatedProductAmount, invoiceSummary?.currency || product.currency, "")}</p><p>بسته‌بندی: {formatPrice(invoiceSummary?.packaging_amount ?? estimatedPackagingAmount, invoiceSummary?.currency || product.currency, "")}</p><p>دستمزد: {formatPrice(invoiceSummary?.labor_amount ?? estimatedLaborAmount, invoiceSummary?.currency || product.currency, "")}</p><p>جمع اولیه بدون ارسال: <b>{formatPrice(invoiceSummary?.total_amount ?? (estimatedProductAmount + estimatedPackagingAmount + estimatedLaborAmount), invoiceSummary?.currency || product.currency, "")}</b></p><small>هزینه ارسال پس از ثبت نشانی و دریافت نرخ معتبر اضافه می‌شود.</small></div>}
             {orderStatus && <p>آخرین وضعیت: <b>{orderStatusLabels[orderStatus.status] || orderStatus.status}</b></p>}
             {trackingToken && <button type="button" className="secondary inquiry-submit" onClick={refreshOrderStatus} disabled={statusLoading}>{statusLoading ? "در حال بررسی..." : "به‌روزرسانی وضعیت سفارش"}</button>}
             {trackingToken && <div className="buyer-inbox-confirm">
