@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { Html, Line } from '@react-three/drei';
 import { containsPoint } from '../engine/index.js';
 import useFarmStore from '../state/farmStore.js';
 import Environment from './Environment.jsx';
@@ -6,57 +7,54 @@ import CameraRig from './CameraRig.jsx';
 import FirstPersonRig from './FirstPersonRig.jsx';
 import Terrain, { SoilBasins } from './Terrain.jsx';
 import PlantLayer from './PlantLayer.jsx';
-import { Roads, Waterways, Structures, Sensors } from './Infrastructure.jsx';
+import { Roads, Waterways, BuriedPipes, Structures, Sensors } from './Infrastructure.jsx';
 import Selection from './Selection.jsx';
 import SurroundingVegetation from './SurroundingVegetation.jsx';
 import { plotHeight } from './geometry.js';
 
+function SelectedStructureEditControl({ structures }) {
+  const selectedId = useFarmStore((s) => s.selectedId);
+  const structure = structures.find((item) => item.id === selectedId && String(item.id).startsWith('asset-'));
+  if (!structure) return null;
+  return <Html position={[structure.x, structure.y + (structure.footprint?.height || 3) + 1.8, structure.z]} center distanceFactor={18} style={{ pointerEvents: 'auto' }}>
+    <button type="button" aria-label="ویرایش سازه" title="ویرایش سازه" onPointerDown={(e) => { e.stopPropagation(); e.nativeEvent.stopImmediatePropagation?.(); }} onClick={(e) => { e.stopPropagation(); window.dispatchEvent(new CustomEvent('sarina:edit-farm-asset', { detail: { assetId: String(structure.id).replace(/^asset-/, '') } })); }} style={{ width: 34, height: 34, border: '2px solid white', borderRadius: '50%', background: '#238447', color: 'white', fontSize: 18, fontWeight: 900, boxShadow: '0 2px 10px #203b2860', cursor: 'pointer' }}>✎</button>
+  </Html>;
+}
+
+function PipeDrawingSurface({ geometry }) {
+  const active = useFarmStore((s) => s.pipeDrawingMode);
+  const addPoint = useFarmStore((s) => s.addPipeDraftPoint);
+  const points = useFarmStore((s) => s.pipeDraftPoints);
+  if (!active) return null;
+  return <>
+    <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, geometry.elevation?.baseMeters ?? 0.9, 0]}
+      onPointerDown={(event) => {
+        event.stopPropagation();
+        const point = [event.point.x, (geometry.elevation?.baseMeters ?? 0.9) + 0.12, event.point.z];
+        if (containsPoint(geometry.ring, [point[0], point[2]])) addPoint(point);
+      }}>
+      <planeGeometry args={[4000, 4000]} />
+      <meshBasicMaterial transparent opacity={0} depthWrite={false} side={2} />
+    </mesh>
+    {points.length > 1 && <Line points={points} color="#167ca1" lineWidth={4} />}
+  </>;
+}
+
 function PlacementSurface({ geometry }) {
   const active = useFarmStore((s) => s.placementMode);
   const dragging = useFarmStore((s) => s.placementDragging);
-  const point = useFarmStore((s) => s.placementPoint);
-  const setPreviewPoint = useFarmStore((s) => s.setPlacementPreviewPoint);
-  const startDrag = useFarmStore((s) => s.startPlacementDrag);
   const moveDrag = useFarmStore((s) => s.movePlacementDrag);
-  const endDrag = useFarmStore((s) => s.endPlacementDrag);
-  const cancelDrag = useFarmStore((s) => s.cancelPlacementDrag);
-
-  // Spawn the first ghost at the parcel centre so the current construction step is visible immediately.
-  useEffect(() => {
-    if (!active || point || !geometry.ring?.length) return;
-    const centre = geometry.ring.reduce((acc, p) => [acc[0] + p[0] / geometry.ring.length, acc[1] + p[1] / geometry.ring.length], [0, 0]);
-    setPreviewPoint(centre);
-  }, [active, point, geometry, setPreviewPoint]);
-
-  const update = (event, lock = false) => {
-    if (!active) return;
-    event.stopPropagation();
-    const candidate = [event.point.x, event.point.z];
-    if (!containsPoint(geometry.ring, candidate)) return;
-    if (lock) endDrag(candidate);
-    else if (dragging) moveDrag(candidate);
-    else setPreviewPoint(candidate);
-  };
 
   return (
     <mesh
       rotation={[-Math.PI / 2, 0, 0]}
-      position={[0, geometry.elevation?.baseMeters ?? 0.9, 0]}
-      onPointerMove={(event) => update(event)}
-      onPointerDown={(event) => {
-        if (!active) return;
+      position={[0, (geometry.elevation?.baseMeters ?? 0.9) + 0.08, 0]}
+      onPointerMove={(event) => {
+        if (!active || !dragging) return;
         event.stopPropagation();
         const candidate = [event.point.x, event.point.z];
-        if (!containsPoint(geometry.ring, candidate)) return;
-        startDrag(candidate);
-        event.target.setPointerCapture?.(event.pointerId);
+        if (containsPoint(geometry.ring, candidate)) moveDrag(candidate);
       }}
-      onPointerUp={(event) => {
-        if (!active || !dragging) return;
-        update(event, true);
-        event.target.releasePointerCapture?.(event.pointerId);
-      }}
-      onPointerCancel={() => cancelDrag()}
     >
       <planeGeometry args={[4000, 4000]} />
       <meshBasicMaterial transparent opacity={0} depthWrite={false} side={2} />
@@ -64,10 +62,15 @@ function PlacementSurface({ geometry }) {
   );
 }
 
-function PlacementPreview() {
+function PlacementPreview({ geometry }) {
   const point = useFarmStore((s) => s.placementPoint);
   const draft = useFarmStore((s) => s.placementDraft);
   const locked = useFarmStore((s) => s.placementLocked);
+  const dragging = useFarmStore((s) => s.placementDragging);
+  const startDrag = useFarmStore((s) => s.startPlacementDrag);
+  const moveDrag = useFarmStore((s) => s.movePlacementDrag);
+  const endDrag = useFarmStore((s) => s.endPlacementDrag);
+  const cancelDrag = useFarmStore((s) => s.cancelPlacementDrag);
   if (!point || !draft) return null;
   const dimensions = {
     house: [10, 3.5, 8], warehouse: [16, 5, 12], livestock_shed: [18, 4, 10],
@@ -76,9 +79,60 @@ function PlacementPreview() {
   }[draft.kind] || [8, 3, 6];
   const scale = Number(draft.scale) || 1;
   const [width, height, depth] = dimensions.map((value) => value * scale);
+  const yaw = Number(draft.yawRad) || 0;
   const tint = locked ? "#45a56a" : "#f0a52b";
+  const pointFromEvent = (event) => [event.point.x, event.point.z];
+  const start = (event) => {
+    event.stopPropagation();
+    event.sourceEvent?.stopImmediatePropagation?.();
+    const candidate = pointFromEvent(event);
+    if (!containsPoint(geometry.ring, candidate)) return;
+    startDrag(candidate);
+    event.target.setPointerCapture?.(event.pointerId);
+  };
+  const move = (event) => {
+    if (!dragging) return;
+    event.stopPropagation();
+    const candidate = pointFromEvent(event);
+    if (containsPoint(geometry.ring, candidate)) moveDrag(candidate);
+  };
+  const finish = (event) => {
+    if (!dragging) return;
+    event.stopPropagation();
+    const candidate = pointFromEvent(event);
+    if (containsPoint(geometry.ring, candidate)) endDrag(candidate);
+    else cancelDrag();
+    event.target.releasePointerCapture?.(event.pointerId);
+  };
+  const sendRotation = (event) => {
+    event.stopPropagation();
+    window.dispatchEvent(new CustomEvent('sarina:placement-rotation', { detail: Number(event.target.value) }));
+  };
+  const sendScale = (event) => {
+    event.stopPropagation();
+    window.dispatchEvent(new CustomEvent('sarina:placement-scale', { detail: Number(event.target.value) }));
+  };
+  const confirmPlacement = (event) => {
+    event.stopPropagation();
+    window.dispatchEvent(new CustomEvent('sarina:placement-confirm'));
+  };
   return (
-    <group position={[point[0], 0.92, point[1]]}>
+    <group position={[point[0], plotHeight(geometry.elevation, point[0], point[1]) + 0.14, point[1]]} rotation={[0, yaw, 0]}>
+      <Html position={[0, height + 1.15, 0]} center distanceFactor={18} zIndexRange={[100, 0]} style={{ pointerEvents: 'auto' }}>
+        <div dir="rtl"
+          onPointerDown={(event) => { event.stopPropagation(); event.nativeEvent.stopImmediatePropagation?.(); }}
+          onTouchStart={(event) => event.stopPropagation()}
+          style={{ display: 'flex', alignItems: 'center', gap: 7, padding: '5px 7px', borderRadius: 22, background: '#ffffffed', border: '1px solid #c8d8c6', boxShadow: '0 3px 12px #203b2830', whiteSpace: 'nowrap' }}>
+          <span style={{ fontSize: 10, fontWeight: 800, color: '#31543c', maxWidth: 90, overflow: 'hidden', textOverflow: 'ellipsis' }}>{draft.name || 'سازه'}</span>
+          <input aria-label="تنظیم اندازه ماکت" title="اندازه ماکت" type="range" min="0.5" max="8" step="0.1" value={scale}
+            onChange={sendScale} style={{ width: 90, accentColor: '#39834f', margin: 0 }} />
+          <span style={{ fontSize: 9, color: '#526b56' }}>{scale.toFixed(1)}×</span>
+          <span style={{ fontSize: 9, color: '#526b56' }}>زاویه</span>
+          <input aria-label="تنظیم زاویه سازه" title="تنظیم زاویه" type="range" min="-180" max="180" step="1" value={Math.round(yaw * 180 / Math.PI)} onChange={sendRotation} style={{ width: 66, accentColor: '#39834f', margin: 0 }} />
+          <button type="button" aria-label="تثبیت سازه" title="تثبیت و رفتن به سازه بعدی" onClick={confirmPlacement}
+            disabled={!locked} style={{ width: 27, height: 27, border: 0, borderRadius: '50%', background: locked ? '#238447' : '#aeb9ae', color: 'white', fontSize: 17, fontWeight: 900, lineHeight: '27px', padding: 0, cursor: locked ? 'pointer' : 'not-allowed' }}>✓</button>
+        </div>
+      </Html>
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.035, 0]}>
         <ringGeometry args={[Math.max(width, depth) * 0.48, Math.max(width, depth) * 0.52, 40]} />
         <meshBasicMaterial color={tint} transparent opacity={0.9} side={2} />
@@ -96,6 +150,16 @@ function PlacementPreview() {
                 <mesh position={[0, height + 0.48, 0]} rotation={[0, Math.PI / 4, 0]}><coneGeometry args={[Math.hypot(width, depth) / 1.45, 0.96, 4]} /><meshStandardMaterial color="#b76a35" transparent opacity={0.7} /></mesh>
               </group>
             : <mesh position={[0, height / 2, 0]}><boxGeometry args={[width, height, depth]} /><meshStandardMaterial color="#e6a23c" transparent opacity={0.58} /></mesh>}
+      <mesh
+        position={[0, (height + 0.8) / 2, 0]}
+        onPointerDown={start}
+        onPointerMove={move}
+        onPointerUp={finish}
+        onPointerCancel={cancelDrag}
+      >
+        <boxGeometry args={[width + 0.8, height + 1.6, depth + 0.8]} />
+        <meshBasicMaterial transparent opacity={0} depthWrite={false} side={2} />
+      </mesh>
     </group>
   );
 }
@@ -106,6 +170,7 @@ export default function Experience({ shadowMapSize }) {
   const layers = useFarmStore((s) => s.layers);
   const inspector = useFarmStore((s) => s.inspector);
   const cameraMode = useFarmStore((s) => s.cameraMode);
+  const pipeDrawingMode = useFarmStore((s) => s.pipeDrawingMode);
   if (!model) return null;
 
   const on = (k) => layers[k] !== false;
@@ -127,12 +192,15 @@ export default function Experience({ shadowMapSize }) {
       {on('plot') && on('species:date_palm') && <SoilBasins geometry={model.plants.basins} />}
       {on('roads') && <Roads roads={model.roads} />}
       {on('waterways') && <Waterways waterways={model.waterways} />}
+      {on('waterways') && <BuriedPipes pipes={model.buriedPipes || []} />}
       <SurroundingVegetation model={model} showRoads={on('roads')} showWaterways={on('waterways')} />
       {on('structures') && <Structures structures={model.structures} />}
       {on('sensors') && <Sensors sensors={model.sensors} />}
       <PlantLayer batches={model.plants.batches} templates={model.templates} layers={layers} />
-      <PlacementSurface geometry={geometry} />
-      <PlacementPreview />
+      <PipeDrawingSurface geometry={geometry} />
+      {!pipeDrawingMode && <PlacementSurface geometry={geometry} />}
+      <PlacementPreview geometry={geometry} />
+      <SelectedStructureEditControl structures={model.structures || []} />
       <Selection entity={inspector} groundY={groundY} />
     </>
   );
