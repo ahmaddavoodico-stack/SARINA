@@ -293,6 +293,7 @@ export default function FarmSceneEngineView({ farm, fields, crops, height = "cla
             dpr={[1, 1.25]}
             camera={{ position: [60, 50, 60], fov: 42, near: 0.2, far: 2000 }}
             gl={{ antialias: true, alpha: false, powerPreference: "default" }}
+            style={{ touchAction: "none" }}
             fallback={<FarmSceneSafeFallback farm={farm} fields={fields} onRetry={() => { setRenderError(false); setRenderAttempt((value) => value + 1); }} />}
             onCreated={({ gl }) => {
               gl.domElement.addEventListener("webglcontextlost", (event) => {
