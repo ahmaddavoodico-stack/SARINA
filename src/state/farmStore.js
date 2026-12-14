@@ -50,6 +50,8 @@ const useFarmStore = create((set, get) => ({
       selectedId: null,
       hoveredId: null,
       inspector: null,
+      pipeDrawingMode: false,
+      pipeDraftPoints: [],
       cameraMode: 'isometric',
       cameraSeq: s.cameraSeq + 1,
     }));
