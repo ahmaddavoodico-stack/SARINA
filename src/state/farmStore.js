@@ -20,9 +20,12 @@ const useFarmStore = create((set, get) => ({
   placementMode: false,
   placementPoint: null,
   placementStartPoint: null,
+  placementDragOffset: [0, 0],
   placementDraft: null,
   placementDragging: false,
   placementLocked: false,
+  pipeDrawingMode: false,
+  pipeDraftPoints: [],
 
   loadFarm(doc) {
     const r = farmEngine.load(doc);
@@ -37,7 +40,7 @@ const useFarmStore = create((set, get) => ({
     const latitude = Number(doc?.location?.latitude);
     const longitude = Number(doc?.location?.longitude);
     set((s) => ({
-      model: farmEngine.getModel(),
+      model: { ...farmEngine.getModel(), buriedPipes: Array.isArray(doc?.buriedPipes) ? doc.buriedPipes : [] },
       farmLocation: Number.isFinite(latitude) && Number.isFinite(longitude) ? { latitude, longitude } : null,
       summary: farmEngine.getSummary(),
       layerList,
@@ -47,6 +50,8 @@ const useFarmStore = create((set, get) => ({
       selectedId: null,
       hoveredId: null,
       inspector: null,
+      pipeDrawingMode: false,
+      pipeDraftPoints: [],
       cameraMode: 'isometric',
       cameraSeq: s.cameraSeq + 1,
     }));
@@ -63,14 +68,22 @@ const useFarmStore = create((set, get) => ({
   toggleLayer(key) { set((s) => ({ layers: { ...s.layers, [key]: !(s.layers[key] ?? true) } })); },
   setCameraMode(mode) { set((s) => ({ cameraMode: mode, cameraSeq: s.cameraSeq + 1 })); },
   setHeading(h) { if (get().heading !== h) set({ heading: h }); },
-  beginPlacement(draft) { set((s) => ({ placementMode: true, placementPoint: null, placementStartPoint: null, placementDraft: draft, placementDragging: false, placementLocked: false, cameraMode: 'isometric', cameraSeq: s.cameraSeq + 1, selectedId: null, inspector: null })); },
+  beginPlacement(draft, initialPoint = [0, 0]) { set((s) => ({ placementMode: true, placementPoint: initialPoint, placementStartPoint: null, placementDragOffset: [0, 0], placementDraft: draft, placementDragging: false, placementLocked: false, cameraMode: s.cameraMode === 'isometric' ? s.cameraMode : 'isometric', cameraSeq: s.cameraMode === 'isometric' ? s.cameraSeq : s.cameraSeq + 1, selectedId: null, inspector: null })); },
+  addPlacedStructure(structure) { set((s) => s.model ? { model: { ...s.model, structures: [...(s.model.structures || []), structure] } } : {}); },
+  updatePlacedStructure(structure) { set((s) => s.model ? { model: { ...s.model, structures: (s.model.structures || []).map((item) => item.id === structure.id ? structure : item) } } : {}); },
+  lockPlacement() { set({ placementDragging: false, placementLocked: true, placementStartPoint: null, placementDragOffset: [0, 0] }); },
   updatePlacementDraft(draft) { set((s) => ({ placementDraft: s.placementDraft ? { ...s.placementDraft, ...draft } : s.placementDraft })); },
   setPlacementPreviewPoint(point) { if (get().placementMode && !get().placementDragging && !get().placementLocked) set({ placementPoint: point }); },
-  startPlacementDrag(point) { if (get().placementMode) set({ placementPoint: point, placementStartPoint: point, placementDragging: true, placementLocked: false }); },
-  movePlacementDrag(point) { if (get().placementMode && get().placementDragging) set({ placementPoint: point, placementLocked: false }); },
-  endPlacementDrag(point) { if (get().placementMode) set({ placementPoint: point, placementDragging: false, placementLocked: true }); },
-  cancelPlacementDrag() { if (get().placementMode) set({ placementStartPoint: null, placementDragging: false, placementLocked: false }); },
-  cancelPlacement() { set({ placementMode: false, placementPoint: null, placementStartPoint: null, placementDraft: null, placementDragging: false, placementLocked: false }); },
+  startPlacementDrag(point) { if (get().placementMode) { const current = get().placementPoint || point; set({ placementStartPoint: current, placementDragOffset: [current[0] - point[0], current[1] - point[1]], placementDragging: true, placementLocked: false }); } },
+  movePlacementDrag(point) { if (get().placementMode && get().placementDragging) { const offset = get().placementDragOffset || [0, 0]; set({ placementPoint: [point[0] + offset[0], point[1] + offset[1]], placementLocked: false }); } },
+  endPlacementDrag(point) { if (get().placementMode) { const offset = get().placementDragOffset || [0, 0]; set({ placementPoint: [point[0] + offset[0], point[1] + offset[1]], placementStartPoint: null, placementDragOffset: [0, 0], placementDragging: false, placementLocked: true }); } },
+  cancelPlacementDrag() { if (get().placementMode) set({ placementStartPoint: null, placementDragOffset: [0, 0], placementDragging: false, placementLocked: false }); },
+  cancelPlacement() { set({ placementMode: false, placementPoint: null, placementStartPoint: null, placementDragOffset: [0, 0], placementDraft: null, placementDragging: false, placementLocked: false }); },
+  setPipeDrawingMode(active) { set({ pipeDrawingMode: Boolean(active), pipeDraftPoints: [], selectedId: null, inspector: null, placementMode: false, placementPoint: null, placementDraft: null, placementDragging: false, placementLocked: false }); },
+  addPipeDraftPoint(point) { set((s) => s.pipeDrawingMode ? { pipeDraftPoints: [...s.pipeDraftPoints, point] } : {}); },
+  undoPipeDraftPoint() { set((s) => ({ pipeDraftPoints: s.pipeDraftPoints.slice(0, -1) })); },
+  clearPipeDraft() { set({ pipeDraftPoints: [] }); },
+  addBuriedPipe(pipe) { set((s) => s.model ? { model: { ...s.model, buriedPipes: [...(s.model.buriedPipes || []), pipe] }, pipeDraftPoints: [], pipeDrawingMode: false } : { pipeDraftPoints: [], pipeDrawingMode: false }); },
 }));
 
 export default useFarmStore;
