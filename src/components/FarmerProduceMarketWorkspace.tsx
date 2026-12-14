@@ -32,6 +32,87 @@ const offerStatusLabels:Record<string,string>={draft:"پیش‌نویس",pending
 const confidenceLabels:Record<string,string>={low:"اطمینان کم",medium:"اطمینان متوسط",high:"اطمینان بالا"};
 const sourceLabels:Record<string,string>={farmer_estimate:"برآورد کشاورز",measurement:"اندازه‌گیری",harvest_history:"سابقه برداشت"};
 
+
+function FarmerPackagingPricing({sellerId,productId,basePrice,currency,unitLabel,editable}:{sellerId:string;productId:string;basePrice:number|null;currency:string;unitLabel:string;editable:boolean}){
+ const[price,setPrice]=useState(basePrice===null?"":String(basePrice));
+ const[options,setOptions]=useState<any[]>([]);
+ const[supplies,setSupplies]=useState<any[]>([]);
+ const[packType,setPackType]=useState("carton");
+ const[packName,setPackName]=useState("کارتونی");
+ const[weight,setWeight]=useState("4");
+ const[supplyId,setSupplyId]=useState("");
+ const[labor,setLabor]=useState("0");
+ const[capacity,setCapacity]=useState("");
+ const[loading,setLoading]=useState(true);
+ const[saving,setSaving]=useState(false);
+ const[message,setMessage]=useState("");
+ const[error,setError]=useState("");
+ const load=useCallback(async()=>{
+  setLoading(true);setError("");
+  const [o,cats]=await Promise.all([
+   db.from("marketplace_product_packaging_options").select("*").eq("seller_id",sellerId).eq("product_id",productId).order("created_at",{ascending:false}),
+   db.from("marketplace_categories").select("id,name_fa,code").eq("market_section","company_supplies").eq("is_active",true)
+  ]);
+  if(o.error)setError("دریافت روش‌های بسته‌بندی انجام نشد.");
+  else setOptions(o.data||[]);
+  const categoryIds=(cats.data||[]).filter((x:any)=>/بسته|کارتن|ظرف|سبد|بسته.?بندی|packag|carton|container|bucket/i.test(String(x.name_fa)+" "+String(x.code))).map((x:any)=>x.id);
+  let query=db.from("marketplace_products").select("id,name,price,currency,unit_label,stock_qty,category_id").eq("market_section","company_supplies").eq("status","published").not("price","is",null).limit(150);
+  if(categoryIds.length)query=query.in("category_id",categoryIds);
+  const p=await query;
+  const rows=(p.data||[]).filter((x:any)=>Number(x.price)>=0&&(x.stock_qty===null||Number(x.stock_qty)>0));
+  setSupplies(rows);
+  if(!supplyId&&rows[0])setSupplyId(rows[0].id);
+  setLoading(false);
+ },[sellerId,productId]);
+ useEffect(()=>{void load();},[load]);
+ const selectedSupply=supplies.find((x:any)=>x.id===supplyId);
+ const preview=Number(price||0)*Number(weight||0)+Number(selectedSupply?.price||0)+Number(labor||0);
+ const money=(v:number)=>new Intl.NumberFormat("fa-IR",{maximumFractionDigits:0}).format(v);
+ async function savePrice(){
+  if(!editable||!Number.isFinite(Number(price))||Number(price)<=0){setError("قیمت پایه معتبر نیست یا عرضه باید ابتدا متوقف شود.");return;}
+  setSaving(true);setError("");setMessage("");
+  const r=await db.from("marketplace_products").update({price:Number(price),pricing_model:"fixed",currency:currency||"IRR"}).eq("id",productId).eq("seller_id",sellerId);
+  setSaving(false);
+  if(r.error){setError("ثبت قیمت پایه انجام نشد؛ دسترسی یا اطلاعات محصول را بررسی کنید.");return;}
+  setMessage("قیمت پایه هر "+unitLabel+" ذخیره شد. برای انتشار عمومی همچنان تأیید عرضه لازم است.");
+ }
+ async function addOption(){
+  if(!editable){setError("برای تغییر بسته‌بندی، ابتدا عرضه را متوقف کنید.");return;}
+  const isBulk=packType==="bulk";
+  const w=Number(weight),l=Number(labor),cap=capacity?Number(capacity):null;
+  if(!packName.trim()||(!isBulk&&(!Number.isFinite(w)||w<=0))||!Number.isFinite(l)||l<0||(cap!==null&&(!Number.isFinite(cap)||cap<0))){setError("وزن، نام بسته‌بندی، دستمزد یا ظرفیت معتبر نیست.");return;}
+  if(!isBulk&&(!selectedSupply||selectedSupply.price===null)){setError("یک قلم بسته‌بندی دارای قیمت از فروشگاه شرکت‌ها انتخاب کنید.");return;}
+  if(!isBulk&&String(selectedSupply.currency||"")!==String(currency||"IRR")){setError("واحد پول کالای بسته‌بندی باید با واحد پول محصول کشاورزی یکسان باشد.");return;}
+  setSaving(true);setError("");setMessage("");
+  const payload={seller_id:sellerId,product_id:productId,packaging_type:packType,display_name:packName.trim(),package_weight_kg:isBulk?null:w,packaging_product_id:isBulk?null:selectedSupply.id,packaging_unit_cost:isBulk?0:Number(selectedSupply.price),labor_cost_per_package:l,available_package_qty:cap,currency:currency||"IRR",is_active:true,farmer_approved_at:new Date().toISOString(),cost_snapshot_at:isBulk?null:new Date().toISOString()};
+  const r=await db.from("marketplace_product_packaging_options").insert(payload);
+  setSaving(false);
+  if(r.error){setError("ثبت روش بسته‌بندی انجام نشد؛ لطفاً دوباره تلاش کنید.");return;}
+  setMessage("روش بسته‌بندی و محاسبه اولیه آن ذخیره شد.");
+  await load();
+ }
+ async function toggleOption(option:any){
+  if(!editable)return;
+  const r=await db.from("marketplace_product_packaging_options").update({is_active:!option.is_active,updated_at:new Date().toISOString()}).eq("id",option.id).eq("seller_id",sellerId);
+  if(r.error){setError("تغییر وضعیت بسته‌بندی انجام نشد.");return;}
+  await load();
+ }
+ return <section className="farmer-produce-subsection">
+  <h4><Package size={17}/> قیمت‌گذاری و روش‌های بسته‌بندی</h4>
+  <p>قیمت پایه محصول را ثبت کنید. برای هر نوع بسته‌بندی، سارینا قیمت کالای بسته‌بندی را از محصولات منتشرشده شرکت‌های تأمین‌کننده می‌خواند و با دستمزد بسته‌بندی جمع می‌کند. قیمت نهایی پیشنهادی هر بسته برابر قیمت محصول به‌علاوه بسته‌بندی و دستمزد است؛ هزینه ارسال جداگانه در فاکتور می‌آید.</p>
+  <div className="farmer-produce-two"><label>قیمت پایه هر {unitLabel}<input type="number" min="0.01" step="1" value={price} disabled={!editable} onChange={e=>setPrice(e.target.value)}/></label><div><small>واحد پول: {currency||"IRR"}</small><button type="button" disabled={!editable||saving} onClick={()=>void savePrice()}>ذخیره قیمت پایه</button></div></div>
+  {!editable&&<small>برای تغییر قیمت یا بسته‌بندی، ابتدا عرضه را موقتاً متوقف کنید.</small>}
+  <div className="farmer-produce-two"><label>نوع عرضه<select value={packType} disabled={!editable} onChange={e=>{setPackType(e.target.value);setPackName(({bulk:"فله",basket:"سبدی",carton:"کارتونی",bucket:"سطلی"} as Record<string,string>)[e.target.value]);}}><option value="bulk">فله</option><option value="basket">سبدی</option><option value="carton">کارتونی</option><option value="bucket">سطلی</option></select></label><label>نام نمایشی<input value={packName} maxLength={80} disabled={!editable} onChange={e=>setPackName(e.target.value)}/></label></div>
+  {packType!=="bulk"&&<><div className="farmer-produce-two"><label>وزن محصول در هر بسته (کیلوگرم)<input type="number" min="0.1" step="0.1" value={weight} disabled={!editable} onChange={e=>setWeight(e.target.value)}/></label><label>قلم بسته‌بندی از فروشگاه شرکت‌ها<select value={supplyId} disabled={!editable||loading} onChange={e=>setSupplyId(e.target.value)}><option value="">انتخاب محصول بسته‌بندی</option>{supplies.map((x:any)=><option key={x.id} value={x.id}>{x.name} · {money(Number(x.price))} {x.currency}/{x.unit_label}</option>)}</select></label></div>{selectedSupply&&<small>تأمین‌کننده بسته‌بندی: {selectedSupply.name} · قیمت ثبت‌شده: {money(Number(selectedSupply.price))} {selectedSupply.currency}</small>}</>}
+  <div className="farmer-produce-two"><label>دستمزد آماده‌سازی هر بسته<input type="number" min="0" step="1" value={labor} disabled={!editable} onChange={e=>setLabor(e.target.value)}/></label><label>ظرفیت موجود (تعداد بسته) · اختیاری<input type="number" min="0" step="1" value={capacity} disabled={!editable} onChange={e=>setCapacity(e.target.value)} placeholder="نامحدود / اعلام‌نشده"/></label></div>
+  {packType!=="bulk"&&<small>محاسبه نمونه هر بسته: {money(Number(price||0)*Number(weight||0))} محصول + {money(Number(selectedSupply?.price||0))} بسته‌بندی + {money(Number(labor||0))} دستمزد = <b>{money(preview)} {currency||"IRR"}</b></small>}
+  <button type="button" disabled={!editable||saving||loading} onClick={()=>void addOption()}>{saving?"در حال ذخیره...":"افزودن روش بسته‌بندی"}</button>
+  {loading?<small>در حال دریافت فهرست تأمین‌کنندگان بسته‌بندی…</small>:supplies.length===0?<small>در فروشگاه شرکت‌ها هنوز کالای بسته‌بندی قیمت‌دار و منتشرشده‌ای برای انتخاب پیدا نشد؛ پس از انتشار محصولات شرکت‌های بسته‌بندی، این فهرست خودکار تکمیل می‌شود.</small>:null}
+  {options.map((o:any)=><div key={o.id} className="farmer-produce-draft"><b>{o.display_name}{o.package_weight_kg? " · "+o.package_weight_kg+" کیلوگرم":""}</b><small>{o.packaging_type==="bulk"?"فله":"بسته‌بندی از فروشگاه شرکت‌ها"} · هزینه مواد: {money(Number(o.packaging_unit_cost||0))} · دستمزد: {money(Number(o.labor_cost_per_package||0))} · {o.is_active?"فعال":"غیرفعال"}</small><button type="button" disabled={!editable||saving} onClick={()=>void toggleOption(o)}>{o.is_active?"غیرفعال‌کردن":"فعال‌کردن"}</button></div>)}
+  {message&&<small>{message}</small>}{error&&<small role="alert">{error}</small>}
+ </section>;
+}
+
 function matchNeed(offer:Offer,cycle:Cycle|undefined,need:BuyerNeed){
  if(!cycle)return 0;
  const crop=normalize(cycle.crop_label||"");const target=normalize(need.crop_name||"");
@@ -404,6 +485,7 @@ export default function FarmerProduceMarketWorkspace({userId}:{userId:string}){
    {activeOffer&&<div className="farmer-produce-detail">
     <div className="farmer-produce-detail-head"><div><span className="eyebrow">پرونده محصول</span><h3>{activeOffer.product?.name||"محصول کشاورزی"}</h3><p>{cycleById[activeOffer.crop_cycle_id]?.crop_label||"کشت ثبت‌شده"} · {cycleById[activeOffer.crop_cycle_id]?.variety_label||"رقم ثبت نشده"}</p></div><span className="farmer-produce-status">{offerStatusLabels[activeOffer.offer_status]||activeOffer.offer_status}</span></div>
     <div className="farmer-produce-facts"><span>مقدار: <b>{activeOffer.expected_quantity??"نامشخص"} {activeOffer.unit_label}</b> · {sourceLabels[activeOffer.quantity_source]} · {confidenceLabels[activeOffer.quantity_confidence]}</span><span>آمادگی: <b>{availabilityLabels[activeOffer.availability_state]}</b></span><span>تاریخ مورد انتظار: <b>{faDate(activeOffer.expected_ready_date)}</b></span><span>سطح زیرکشت: <b>{cycleById[activeOffer.crop_cycle_id]?.planted_area??"ثبت نشده"} {cycleById[activeOffer.crop_cycle_id]?.area_unit||""}</b></span><span>سن درخت/کشت: <b>{cycleById[activeOffer.crop_cycle_id]?.tree_age_years??"ثبت نشده"} سال</b></span><span>شواهد کیفیت: <b>{activeOffer.quality_evidence_status==="specialist_verified"?"تأیید متخصص":activeOffer.quality_evidence_status==="documented"?"دارای مدرک":activeOffer.quality_evidence_status==="farmer_declared"?"اظهار کشاورز":"ثبت نشده"}</b></span></div>
+    <FarmerPackagingPricing sellerId={seller?.id||activeOffer.seller_id} productId={activeOffer.product_id} basePrice={activeOffer.product?.price==null?null:Number(activeOffer.product.price)} currency={activeOffer.product?.currency||"IRR"} unitLabel={activeOffer.product?.unit_label||activeOffer.unit_label} editable={activeOffer.offer_status!=="published"}/>
     <section className="farmer-produce-subsection">
      <h4><Package size={17}/> تصاویر آلبوم برای کاتالوگ</h4>
      <p>عکس‌های این بخش از آلبوم خصوصی مزرعه خوانده می‌شوند. فقط با انتخاب دکمه انتشار، نسخه‌ای جداگانه و عمومی برای همین کاتالوگ ساخته می‌شود؛ عکس اصلی خصوصی می‌ماند. حداکثر حجم هر عکس ۵ مگابایت است.</p>
