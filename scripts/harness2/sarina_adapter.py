@@ -115,6 +115,11 @@ def collect_harness_files(root: Path) -> dict[str, str]:
     return files
 
 
+def normalize_digits(value: Any) -> str:
+    text = str(value)
+    return text.translate(str.maketrans("۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩", "01234567890123456789"))
+
+
 def score_case(case: dict[str, Any], answer: dict[str, Any]) -> dict[str, Any]:
     result = answer.get("result")
     if not isinstance(result, dict):
@@ -132,8 +137,8 @@ def score_case(case: dict[str, Any], answer: dict[str, Any]) -> dict[str, Any]:
         soil = fields.get("soil_ph")
         texture = fields.get("soil_texture")
         checks["water_ph_from_farmer_quote"] = bool(
-            water and "۷.۸" in str(water.get("value", "")) and
-            "۷.۸" in str(water.get("evidence_quote", ""))
+            water and "7.8" in normalize_digits(water.get("value", "")) and
+            "7.8" in normalize_digits(water.get("evidence_quote", ""))
         )
         checks["soil_texture_qualitative"] = bool(
             texture and any(word in str(texture.get("value", "")).lower() for word in ("رسی", "clay"))
@@ -216,7 +221,7 @@ class SarinaHarness2Adapter:
         case = self.cases[task_id]
         return json.dumps(case["input"], ensure_ascii=False)
 
-    def task_files(self, task_id: str) -> Path:
+    def task_files(self, task_id: str) -> Path | None:
         return None
 
     def base_harness(self) -> Path:
