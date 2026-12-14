@@ -55,7 +55,7 @@ const REQUIRED_FIELDS: readonly SalesQuestionField[] = [
 
 function cleanText(value: unknown, maxLength: number): string | undefined {
   if (typeof value !== "string") return undefined;
-  const cleaned = value.trim().replace(/\\s+/g, " ");
+  const cleaned = value.trim().replace(/\s+/g, " ");
   return cleaned.length > 0 && cleaned.length <= maxLength ? cleaned : undefined;
 }
 
