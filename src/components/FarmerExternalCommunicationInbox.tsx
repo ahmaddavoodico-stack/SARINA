@@ -24,8 +24,13 @@ export default function FarmerExternalCommunicationInbox({userId,channel,onBack}
    ]);
    if(sellerResult.error)throw sellerResult.error;if(buyerConversations.error)throw buyerConversations.error;
    const sellerIds=(sellerResult.data||[]).map((x:any)=>x.id);
-   let sellerQuotes:any[]=[],leads:any[]=[],sellerConversations:any[]=[],outreach:any[]=[];
+   let sellerQuotes:any[]=[],leads:any[]=[],sellerConversations:any[]=[],outreach:any[]=[],publicOrderInbox:any[]=[];
    if(sellerIds.length){
+    if(channel==="all"||channel==="buyers"){
+     const {data:buyerInbox,error:buyerInboxError}=await supabase.functions.invoke("farmer-marketplace-buyer-inbox",{body:{action:"list"}});
+     if(buyerInboxError||!buyerInbox?.ok)throw buyerInboxError||new Error("دریافت صندوق سفارش‌های خریداران انجام نشد.");
+     publicOrderInbox=buyerInbox.orders||[];
+    }
     const [q,l,c,o]=await Promise.all([
      db.from("marketplace_quote_requests").select("id,seller_id,product_id,buyer_user_id,quantity,unit_label,message,status,seller_response,created_at,updated_at").in("seller_id",sellerIds).order("updated_at",{ascending:false}).limit(100),
      db.from("marketplace_sales_leads").select("id,seller_id,product_id,buyer_name,buyer_type,country,region,city,need_description,target_quantity,unit_label,contact_method,verification_status,stage,created_at").in("seller_id",sellerIds).order("created_at",{ascending:false}).limit(100),
@@ -50,6 +55,7 @@ export default function FarmerExternalCommunicationInbox({userId,channel,onBack}
    if(channel==="all"||channel==="buyers"){
     items.push(...sellerQuotes.filter((x:any)=>x.buyer_user_id!==userId).map((x:any)=>({...x,channel:"buyers",kind:"quote",direction:"incoming"})));
     items.push(...leads.map((x:any)=>({...x,channel:"buyers",kind:"lead"})));
+    items.push(...publicOrderInbox.map((x:any)=>({...x,channel:"buyers",kind:"public_order_inbox"})));
     items.push(...sellerConversations.map((x:any)=>({...x,channel:"buyers",kind:"produce_conversation",direction:"farmer"})));
     items.push(...(buyerConversations.data||[]).map((x:any)=>({...x,channel:"buyers",kind:"produce_conversation",direction:sellerIds.includes(x.seller_id)?"farmer":"buyer"})));
     items.push(...outreach.map((x:any)=>({...x,channel:"buyers",kind:"external_outreach"})));
@@ -95,6 +101,8 @@ export default function FarmerExternalCommunicationInbox({userId,channel,onBack}
    else if(row.kind==="lead"){
     const {data,error}=await db.rpc("sarina_sales_gateway_get_seller_thread",{p_lead_id:row.id});
     if(error)throw error;setMessages(data||[]);
+   }else if(row.kind==="public_order_inbox"){
+    setMessages(row.messages||[]);
    }
   }catch(e){setNotice(e instanceof Error?e.message:"دریافت متن گفت‌وگو ممکن نشد.");}
  };
@@ -107,11 +115,9 @@ export default function FarmerExternalCommunicationInbox({userId,channel,onBack}
     const {error}=await db.rpc("send_marketplace_message",{p_quote_request_id:active.id,p_message:draft.trim()});if(error)throw error;
    }else if(active.kind==="produce_conversation"){
     const {error}=await db.rpc("send_marketplace_produce_message",{p_conversation_id:active.id,p_message:draft.trim()});if(error)throw error;
-   }else if(active.kind==="lead"){
-    const {data,error}=await db.rpc("sarina_sales_gateway_seller_reply",{
-     p_lead_id:active.id,p_message:draft.trim(),p_idempotency_key:crypto.randomUUID()
-    });
-    if(error)throw error;if(!data?.ok)throw new Error(data?.error||"ثبت پاسخ انجام نشد.");
+   }else if(active.kind==="public_order_inbox"){
+    const {data,error}=await supabase.functions.invoke("farmer-marketplace-buyer-inbox",{body:{action:"send",order_id:active.id,message:draft.trim()}});
+    if(error||!data?.ok)throw error||new Error("ثبت پیام انجام نشد.");
    }else if(active.kind==="external_outreach"){
     const {error}=await db.from("marketplace_external_outreach").update({reply_text:draft.trim(),reply_received_at:new Date().toISOString(),status:"reply_recorded",updated_at:new Date().toISOString()}).eq("id",active.id);if(error)throw error;
    }else{
@@ -122,13 +128,13 @@ export default function FarmerExternalCommunicationInbox({userId,channel,onBack}
   finally{setSending(false);}
  };
  const meta=labels[channel];
- const activeTitle=active?.kind==="institution"?active?.subject:active?.kind==="quote"?(active?.direction==="incoming"?"پیام خریدار درباره درخواست قیمت":"گفت‌وگو درباره درخواست قیمت"):active?.kind==="produce_conversation"?"مذاکره درباره محصول کشاورز":active?.kind==="external_outreach"?"مکاتبه با خریدار بیرونی":"پیام خریدار";
+ const activeTitle=active?.kind==="institution"?active?.subject:active?.kind==="quote"?(active?.direction==="incoming"?"پیام خریدار درباره درخواست قیمت":"گفت‌وگو درباره درخواست قیمت"):active?.kind==="produce_conversation"?"مذاکره درباره محصول کشاورز":active?.kind==="public_order_inbox"?"گفت‌وگوی سفارش "+active?.order_number:active?.kind==="external_outreach"?"مکاتبه با خریدار بیرونی":"پیام خریدار";
  return <section className="sarina-external-inbox" dir="rtl">
   <header className="sarina-external-inbox-head"><button type="button" onClick={onBack}><ArrowLeft size={17}/> بازگشت به گفت‌وگو</button><div><b>{meta.title}</b><small>{meta.hint}</small></div><button type="button" onClick={()=>active?void openThread(active):void refresh()} aria-label="به‌روزرسانی"><RefreshCw size={17}/></button></header>
   {!active?<div className="sarina-external-inbox-list">{loading?<p><LoaderCircle size={17}/> در حال دریافت پیام‌ها…</p>:rows.length===0?<p className="sarina-inbox-empty">{channel==="sellers"?"هنوز گفت‌وگویی با شرکت یا فروشنده‌ای ندارید.":channel==="buyers"?"هنوز تقاضا یا گفت‌وگویی با خریداران ثبت نشده است.":channel==="institutions"?"هنوز سازمانی انتخاب نکرده‌اید.":"هنوز پیام یا گفت‌وگویی در صندوق شما وجود ندارد."}</p>:rows.map(row=>{
    const rowChannel=(row.channel||channel) as Exclude<Channel,"all">;const RowIcon=labels[rowChannel].icon;
-   const title=row.kind==="institution"?row.organization_display_name||"سازمان":row.kind==="quote"?(row.direction==="incoming"?"پیام خریدار":"درخواست قیمت از شرکت"):row.kind==="produce_conversation"?"گفت‌وگوی عرضه محصول":row.kind==="external_outreach"?row.recipient_name:"درخواست خریدار · "+(row.buyer_name||"خریدار");
-   const detail=row.kind==="institution"?row.subject:row.kind==="quote"?(row.seller_response||row.message||"درخواست قیمت ثبت‌شده"):row.kind==="produce_conversation"?"مذاکره امن متصل به پرونده محصول":row.kind==="external_outreach"?(row.reply_text||row.message_draft||"پیش‌نویس مکاتبه"):(row.need_description||"درخواست محصول");
+   const title=row.kind==="institution"?row.organization_display_name||"سازمان":row.kind==="quote"?(row.direction==="incoming"?"پیام خریدار":"درخواست قیمت از شرکت"):row.kind==="produce_conversation"?"گفت‌وگوی عرضه محصول":row.kind==="external_outreach"?row.recipient_name:row.kind==="public_order_inbox"?"سفارش "+row.order_number:"درخواست خریدار · "+(row.buyer_name||"خریدار");
+   const detail=row.kind==="institution"?row.subject:row.kind==="quote"?(row.seller_response||row.message||"درخواست قیمت ثبت‌شده"):row.kind==="produce_conversation"?"مذاکره امن متصل به پرونده محصول":row.kind==="external_outreach"?(row.reply_text||row.message_draft||"پیش‌نویس مکاتبه"):row.kind==="public_order_inbox"?"وضعیت سفارش: "+row.status:(row.need_description||"درخواست محصول");
    return <button type="button" key={row.channel+":"+row.kind+":"+row.id} onClick={()=>void openThread(row)} className="sarina-external-inbox-row"><RowIcon size={19}/><span><b>{title}</b><small><span className="sarina-inbox-channel-label">{labels[rowChannel].title}</span> · {detail}</small><small>{stamp(row.updated_at||row.created_at)}</small></span></button>;
   })}</div>:<div className="sarina-external-inbox-thread"><button type="button" className="sarina-inbox-back" onClick={()=>setActive(null)}>← فهرست پیام‌ها</button><h3>{activeTitle}
   </h3>
@@ -136,8 +142,9 @@ export default function FarmerExternalCommunicationInbox({userId,channel,onBack}
   {active.kind==="quote"&&<><article className="sarina-inbox-message"><small>{active.direction==="incoming"?"درخواست ثبت‌شده از سوی خریدار":"درخواست ثبت‌شده از سوی شما"} · {stamp(active.created_at)}</small><p>{active.message||"درخواست قیمت"}</p>{active.seller_response&&<p>پاسخ ثبت‌شده فروشنده: {active.seller_response}</p>}</article>{messages.map(m=><article key={m.id} className="sarina-inbox-message"><small>{m.sender_user_id===userId?"شما":"طرف مقابل"} · {stamp(m.created_at)}</small><p>{m.message_text}</p></article>)}</>}
   {active.kind==="produce_conversation"&&messages.map(m=><article key={m.id} className="sarina-inbox-message"><small>{m.sender_user_id===userId?"شما":"طرف مقابل"} · {stamp(m.created_at)}</small><p>{m.message_text}</p></article>)}
   {active.kind==="external_outreach"&&<article className="sarina-inbox-message"><small>پیش‌نویس تأییدشده برای ارسال دستی · {stamp(active.created_at)}</small><b>{active.subject}</b><p>{active.message_draft}</p>{active.reply_text&&<><small>پاسخ ثبت‌شده خریدار</small><p>{active.reply_text}</p></>}</article>}
+  {active.kind==="public_order_inbox"&&<><article className="sarina-inbox-message"><small>سفارش ثبت‌شده در فروشگاه SARINA · {stamp(active.placed_at)}</small><p>شماره سفارش: {active.order_number}</p><p>وضعیت: {active.status}</p></article>{messages.map(m=><article key={m.id} className="sarina-inbox-message"><small>{m.sender_type==="seller"?"شما":m.sender_type==="buyer"?"خریدار":"SARINA"} · {stamp(m.created_at)}</small><p>{m.message_text}</p></article>)}</>}
   {active.kind==="lead"&&<><article className="sarina-inbox-message"><small>{stamp(active.created_at)}</small><p>{active.need_description||"درخواست خریدار"}</p><small>مقدار: {active.target_quantity??"—"} {active.unit_label||""} · روش تماس: {active.contact_method||"ثبت نشده"}</small></article>{messages.map(m=><article key={m.message_id||m.id} className="sarina-inbox-message"><small>{m.actor==="seller"?"پاسخ فروشنده":"پیام مشتری"} · {stamp(m.created_at)}</small><p>{m.content}</p></article>)}</>}
-  {(active.kind==="institution"||active.kind==="quote"||active.kind==="produce_conversation"||active.kind==="external_outreach"||active.kind==="lead")&&<form onSubmit={e=>{e.preventDefault();void send();}} className="sarina-inbox-compose"><input value={draft} onChange={e=>setDraft(e.target.value)} placeholder={active.kind==="external_outreach"?"پاسخ دریافت‌شده از کانال بیرونی را ثبت کنید…":active.kind==="lead"?"پاسخ فروشنده به مشتری را بنویسید…":"پیام خود را بنویسید…"} maxLength={5000}/><button type="submit" disabled={!draft.trim()||sending}>{sending?<LoaderCircle size={17}/>:<ArrowUp size={17}/>}</button></form>}
+  {(active.kind==="institution"||active.kind==="quote"||active.kind==="produce_conversation"||active.kind==="external_outreach"||active.kind==="lead"||active.kind==="public_order_inbox")&&<form onSubmit={e=>{e.preventDefault();void send();}} className="sarina-inbox-compose"><input value={draft} onChange={e=>setDraft(e.target.value)} placeholder={active.kind==="external_outreach"?"پاسخ دریافت‌شده از کانال بیرونی را ثبت کنید…":active.kind==="lead"?"پاسخ فروشنده به مشتری را بنویسید…":active.kind==="public_order_inbox"?"پیام شما به خریدار…":"پیام خود را بنویسید…"} maxLength={5000}/><button type="submit" disabled={!draft.trim()||sending}>{sending?<LoaderCircle size={17}/>:<ArrowUp size={17}/>}</button></form>}
   {active.kind==="lead"&&<p className="sarina-inbox-limitation">پاسخ در پرونده امن سارینا ذخیره می‌شود. تحویل خودکار به وب‌سایت مشتری از مسیر دریافت پیام انجام می‌شود؛ اتصال ارسال خودکار بله هنوز فعال نشده است.</p>}
   {active.kind==="external_outreach"&&<p className="sarina-inbox-limitation">پاسخ بیرونی به‌صورت دستی ثبت می‌شود؛ همگام‌سازی خودکار ایمیل یا پیام‌رسان هنوز فعال نیست.</p>}
   </div>}
