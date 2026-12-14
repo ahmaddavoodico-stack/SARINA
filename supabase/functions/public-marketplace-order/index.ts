@@ -54,7 +54,9 @@ Deno.serve(async (req: Request) => {
 
   const productId = clean(body.product_id, 80);
   const buyerName = clean(body.buyer_name, 120);
-  const buyerType = clean(body.buyer_type, 40);
+  const buyerType = clean(body.buyer_type, 40) || "other";
+  const packagingOptionId = clean(body.packaging_option_id, 80);
+  const packageCountInput = Number(body.package_count);
   const contactMethod = clean(body.contact_method, 20);
   const phone = clean(body.contact_phone, 40);
   const normalizedPhone = phone.replace(/[^0-9]/g, "").replace(/^00/, "");
@@ -79,7 +81,6 @@ Deno.serve(async (req: Request) => {
   if (!["site", "bale", "telegram", "whatsapp"].includes(replyChannel)) return json({ error: "روش دریافت پاسخ معتبر نیست." }, 400, origin);
   if (contactMethod === "email" && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return json({ error: "ایمیل معتبر وارد کنید." }, 400, origin);
   if (!Number.isFinite(quantity) || quantity <= 0 || quantity > 1000000000) return json({ error: "مقدار سفارش معتبر نیست." }, 400, origin);
-  if (!country || !city || !addressLine) return json({ error: "کشور، شهر و نشانی تحویل را کامل کنید." }, 400, origin);
   if (body.consent !== true) return json({ error: "برای ثبت سفارش، موافقت با پردازش اطلاعات لازم است." }, 400, origin);
   if (!isUuid(requestKey)) return json({ error: "شناسه یکتای درخواست معتبر نیست." }, 400, origin);
 
@@ -154,6 +155,8 @@ Deno.serve(async (req: Request) => {
   if (product.pricing_model !== "fixed" || product.price === null || product.price === undefined) {
     return json({ error: "برای این محصول ابتدا باید پیش‌فاکتور و قیمت نهایی از فروشنده دریافت شود.", code: "QUOTE_REQUIRED" }, 409, origin);
   }
+  const isFarmerProduce = product.market_section === "farmer_products";
+  if (!isFarmerProduce && (!country || !city || !addressLine)) return json({ error: "کشور، شهر و نشانی تحویل را کامل کنید." }, 400, origin);
   const unitPrice = Number(product.price);
   const minimum = Number(product.minimum_order_qty || 1);
   const stock = product.stock_qty === null ? null : Number(product.stock_qty);
@@ -201,17 +204,53 @@ Deno.serve(async (req: Request) => {
     }
   }
 
-  const total = Number((quantity * unitPrice).toFixed(4));
+  let packagingOption: Record<string, any> | null = null;
+  let packageCount: number | null = null;
+  let packagingAmount = 0;
+  let laborAmount = 0;
+  if (isFarmerProduce) {
+    if (!isUuid(packagingOptionId)) return json({ error: "نوع بسته‌بندی را انتخاب کنید." }, 400, origin);
+    const { data: selectedPackaging, error: packagingError } = await admin.from("marketplace_product_packaging_options")
+      .select("id,product_id,seller_id,packaging_type,display_name,package_weight_kg,packaging_product_id,packaging_unit_cost,labor_cost_per_package,available_package_qty,currency,is_active,farmer_approved_at")
+      .eq("id", packagingOptionId).eq("product_id", product.id).eq("seller_id", seller.id)
+      .eq("is_active", true).not("farmer_approved_at", "is", null).maybeSingle();
+    if (packagingError || !selectedPackaging) return json({ error: "این روش بسته‌بندی دیگر قابل انتخاب نیست." }, 409, origin);
+    packagingOption = selectedPackaging;
+    if (String(selectedPackaging.currency).trim().toUpperCase() !== String(product.currency || "USD").trim().toUpperCase()) {
+      return json({ error: "واحد پول بسته‌بندی با محصول یکسان نیست." }, 409, origin);
+    }
+    if (selectedPackaging.packaging_type !== "bulk") {
+      packageCount = packageCountInput;
+      const weight = Number(selectedPackaging.package_weight_kg);
+      if (!Number.isInteger(packageCount) || packageCount <= 0 || !Number.isFinite(weight) || weight <= 0) {
+        return json({ error: "تعداد بسته یا وزن هر بسته معتبر نیست." }, 400, origin);
+      }
+      if (Math.abs(Number((packageCount * weight).toFixed(3)) - quantity) > 0.001) {
+        return json({ error: "مقدار محصول باید با تعداد و وزن بسته‌های انتخابی برابر باشد." }, 400, origin);
+      }
+      if (selectedPackaging.available_package_qty !== null && packageCount > Number(selectedPackaging.available_package_qty)) {
+        return json({ error: "ظرفیت این نوع بسته‌بندی برای تعداد درخواستی کافی نیست." }, 409, origin);
+      }
+      packagingAmount = Number((packageCount * Number(selectedPackaging.packaging_unit_cost || 0)).toFixed(4));
+      laborAmount = Number((packageCount * Number(selectedPackaging.labor_cost_per_package || 0)).toFixed(4));
+    }
+  }
+  const productAmount = Number((quantity * unitPrice).toFixed(4));
+  const total = Number((productAmount + packagingAmount + laborAmount).toFixed(4));
   const orderNumber = "SAR-" + Date.now().toString(36).toUpperCase() + "-" + crypto.randomUUID().slice(0, 6).toUpperCase();
   const trackingToken = crypto.randomUUID() + crypto.randomUUID().replaceAll("-", "");
   const trackingHash = await sha256(trackingToken);
 
   const { data: order, error: orderError } = await admin.from("marketplace_orders").insert({
     order_number: orderNumber, buyer_user_id: null, buyer_profile_id: buyerProfileId, buyer_reply_channel: replyChannel, seller_id: seller.id,
-    status: "pending_seller_confirmation", payment_status: "unpaid", fulfillment_status: "not_arranged",
+    status: isFarmerProduce ? "awaiting_invoice_confirmation" : "pending_seller_confirmation", payment_status: "unpaid", fulfillment_status: "not_arranged",
     currency: String(product.currency || "USD").slice(0, 3), subtotal: total, shipping_amount: 0,
+    packaging_option_id: packagingOption?.id || null, packaging_type: packagingOption?.packaging_type || null,
+    package_weight_kg: packagingOption?.package_weight_kg || null, package_count: packageCount,
+    packaging_amount: packagingAmount, labor_amount: laborAmount,
+    shipping_quote_status: isFarmerProduce ? "awaiting_address" : "pending",
     discount_amount: 0, total_amount: total,
-    shipping_address: { country, region, city, address_line: addressLine, postal_code: postalCode || null, delivery_preference: deliveryPreference },
+    shipping_address: isFarmerProduce ? {} : { country, region, city, address_line: addressLine, postal_code: postalCode || null, delivery_preference: deliveryPreference },
     buyer_note: note || null, buyer_contact_name: buyerName, buyer_contact_phone: phone || null,
     buyer_contact_email: email || null, buyer_contact_method: contactMethod, buyer_type: buyerType,
     buyer_consent_at: new Date().toISOString(), buyer_consent_version: "public-order-v1",
@@ -233,7 +272,10 @@ Deno.serve(async (req: Request) => {
   const { error: itemError } = await admin.from("marketplace_order_items").insert({
     order_id: order.id, product_id: product.id, product_name_snapshot: product.name,
     quantity, unit_label: String(offer?.unit_label || product.unit_label || "unit"),
-    unit_price: unitPrice, line_total: total, product_snapshot: productSnapshot,
+    unit_price: unitPrice, line_total: productAmount, product_snapshot: productSnapshot,
+    packaging_option_id: packagingOption?.id || null, packaging_type: packagingOption?.packaging_type || null,
+    package_weight_kg: packagingOption?.package_weight_kg || null, package_count: packageCount,
+    packaging_amount: packagingAmount, labor_amount: laborAmount,
   });
   if (itemError) {
     await admin.from("marketplace_orders").delete().eq("id", order.id);
