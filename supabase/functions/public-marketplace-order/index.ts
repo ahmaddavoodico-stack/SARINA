@@ -73,8 +73,9 @@ Deno.serve(async (req: Request) => {
   if (!isUuid(productId)) return json({ error: "شناسه محصول معتبر نیست." }, 400, origin);
   if (buyerName.length < 2) return json({ error: "نام خریدار را وارد کنید." }, 400, origin);
   if (!["retailer", "wholesaler", "processor", "exporter", "importer", "other"].includes(buyerType)) return json({ error: "نوع خریدار معتبر نیست." }, 400, origin);
-  if (!["whatsapp", "phone", "email"].includes(contactMethod)) return json({ error: "روش تماس معتبر نیست." }, 400, origin);
-  if (normalizedPhone.length < 7 || normalizedPhone.length > 20) return json({ error: "شماره تماس معتبر وارد کنید." }, 400, origin);
+  if (!["whatsapp", "phone", "email", "bale"].includes(contactMethod)) return json({ error: "روش تماس معتبر نیست." }, 400, origin);
+  if (contactMethod === "bale" && (!trustedChannelRequest || replyChannel !== "bale")) return json({ error: "شناسه پیام‌رسان معتبر نیست." }, 403, origin);
+  if (contactMethod !== "bale" && (normalizedPhone.length < 7 || normalizedPhone.length > 20)) return json({ error: "شماره تماس معتبر وارد کنید." }, 400, origin);
   if (!["site", "bale", "telegram", "whatsapp"].includes(replyChannel)) return json({ error: "روش دریافت پاسخ معتبر نیست." }, 400, origin);
   if (contactMethod === "email" && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return json({ error: "ایمیل معتبر وارد کنید." }, 400, origin);
   if (!Number.isFinite(quantity) || quantity <= 0 || quantity > 1000000000) return json({ error: "مقدار سفارش معتبر نیست." }, 400, origin);
@@ -162,36 +163,42 @@ Deno.serve(async (req: Request) => {
   if (stock !== null && quantity > Math.max(0, stock - reserved)) return json({ error: "موجودی آزاد ثبت‌شده برای این مقدار کافی نیست." }, 409, origin);
   if (offerQuantity !== null && quantity > offerQuantity) return json({ error: "مقدار سفارش از برآورد عرضه ثبت‌شده بیشتر است." }, 409, origin);
 
-  const contactColumn = contactMethod === "email" ? "buyer_contact_email" : "buyer_contact_phone";
-  const contactValue = contactMethod === "email" ? email : phone;
-  const since = new Date(Date.now() - 30 * 60 * 1000).toISOString();
-  const { count, error: countError } = await admin.from("marketplace_orders")
-    .select("id", { count: "exact", head: true })
-    .eq("order_source", "public_site").eq(contactColumn, contactValue).gte("placed_at", since);
-  if (countError) return json({ error: "ثبت سفارش در حال حاضر ممکن نیست. کمی بعد تلاش کنید." }, 503, origin);
-  if ((count || 0) >= 3) return json({ error: "تعداد سفارش‌های ثبت‌شده زیاد است؛ لطفاً کمی بعد تلاش کنید." }, 429, origin);
+  if (contactMethod !== "bale") {
+    const contactColumn = contactMethod === "email" ? "buyer_contact_email" : "buyer_contact_phone";
+    const contactValue = contactMethod === "email" ? email : phone;
+    const since = new Date(Date.now() - 30 * 60 * 1000).toISOString();
+    const { count, error: countError } = await admin.from("marketplace_orders")
+      .select("id", { count: "exact", head: true })
+      .eq("order_source", "public_site").eq(contactColumn, contactValue).gte("placed_at", since);
+    if (countError) return json({ error: "ثبت سفارش در حال حاضر ممکن نیست. کمی بعد تلاش کنید." }, 503, origin);
+    if ((count || 0) >= 3) return json({ error: "تعداد سفارش‌های ثبت‌شده زیاد است؛ لطفاً کمی بعد تلاش کنید." }, 429, origin);
+  }
 
   let buyerProfileId: string | null = null;
-  const { data: existingBuyer, error: buyerLookupError } = await admin.from("marketplace_buyer_profiles")
-    .select("id").eq("phone_normalized", normalizedPhone).maybeSingle();
-  if (buyerLookupError) return json({ error: "پرونده خریدار در دسترس نیست؛ کمی بعد دوباره تلاش کنید." }, 503, origin);
-  if (existingBuyer?.id) {
-    buyerProfileId = existingBuyer.id;
-    const { error: buyerUpdateError } = await admin.from("marketplace_buyer_profiles")
-      .update({ preferred_reply_channel: replyChannel, updated_at: new Date().toISOString() })
-      .eq("id", buyerProfileId);
-    if (buyerUpdateError) return json({ error: "به‌روزرسانی ترجیح ارتباطی خریدار انجام نشد." }, 503, origin);
-  } else {
-    const { data: createdBuyer, error: buyerCreateError } = await admin.from("marketplace_buyer_profiles")
-      .insert({ display_name: buyerName, contact_phone: phone, phone_normalized: normalizedPhone,
-        identity_status: "unverified", preferred_reply_channel: replyChannel })
-      .select("id").maybeSingle();
-    if (buyerCreateError || !createdBuyer?.id) {
-      const { data: racedBuyer, error: racedLookupError } = await admin.from("marketplace_buyer_profiles")
-        .select("id").eq("phone_normalized", normalizedPhone).maybeSingle();
-      if (racedLookupError || !racedBuyer?.id) return json({ error: "ساخت پرونده خریدار انجام نشد؛ دوباره تلاش کنید." }, 503, origin);
-      buyerProfileId = racedBuyer.id;
-    } else buyerProfileId = createdBuyer.id;
+  // Bale identity is linked securely after order creation using provider sender/chat IDs.
+  // Never create or merge a buyer profile using an absent or unverified phone number.
+  if (contactMethod !== "bale") {
+    const { data: existingBuyer, error: buyerLookupError } = await admin.from("marketplace_buyer_profiles")
+      .select("id").eq("phone_normalized", normalizedPhone).maybeSingle();
+    if (buyerLookupError) return json({ error: "پرونده خریدار در دسترس نیست؛ کمی بعد دوباره تلاش کنید." }, 503, origin);
+    if (existingBuyer?.id) {
+      buyerProfileId = existingBuyer.id;
+      const { error: buyerUpdateError } = await admin.from("marketplace_buyer_profiles")
+        .update({ preferred_reply_channel: replyChannel, updated_at: new Date().toISOString() })
+        .eq("id", buyerProfileId);
+      if (buyerUpdateError) return json({ error: "به‌روزرسانی ترجیح ارتباطی خریدار انجام نشد." }, 503, origin);
+    } else {
+      const { data: createdBuyer, error: buyerCreateError } = await admin.from("marketplace_buyer_profiles")
+        .insert({ display_name: buyerName, contact_phone: phone, phone_normalized: normalizedPhone,
+          identity_status: "unverified", preferred_reply_channel: replyChannel })
+        .select("id").maybeSingle();
+      if (buyerCreateError || !createdBuyer?.id) {
+        const { data: racedBuyer, error: racedLookupError } = await admin.from("marketplace_buyer_profiles")
+          .select("id").eq("phone_normalized", normalizedPhone).maybeSingle();
+        if (racedLookupError || !racedBuyer?.id) return json({ error: "ساخت پرونده خریدار انجام نشد؛ دوباره تلاش کنید." }, 503, origin);
+        buyerProfileId = racedBuyer.id;
+      } else buyerProfileId = createdBuyer.id;
+    }
   }
 
   const total = Number((quantity * unitPrice).toFixed(4));
