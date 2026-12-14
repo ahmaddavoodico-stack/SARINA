@@ -246,26 +246,33 @@ async function receiveMessage(body: Record<string, unknown>, req: Request, origi
   }
 
   let profile = (context.profile && typeof context.profile === "object" ? context.profile : {}) as SalesProfile;
+  const wasReady = isReadyForProductMatching(profile);
   const history = safeHistory(Array.isArray(context.messages) ? context.messages : []);
   let products: ProductCandidate[] = [];
-  if (isReadyForProductMatching(profile)) products = await findMatchingProducts(admin, profile);
+  if (wasReady) products = await findMatchingProducts(admin, profile);
 
-  const generated = await generateSalesReply(profile, history, products, String(context.channel ?? "web"));
+  const channel = String(context.channel ?? "web");
+  const generated = await generateSalesReply(profile, history, products, channel);
   if (generated.updates.length) {
     const applied = applySalesAnswers(profile, generated.updates);
     if (applied.ok) profile = applied.profile;
   }
   const ready = isReadyForProductMatching(profile);
   if (ready && !products.length) products = await findMatchingProducts(admin, profile);
+  // If this message completed qualification, make a second, catalog-grounded response
+  // so the first recommendation never precedes the verified product lookup.
+  const finalAnswer = ready && !wasReady
+    ? (await generateSalesReply(profile, history, products, channel)).answer
+    : generated.answer;
   const state = ready ? (products.length ? "recommendation" : "matching") : "discovery";
   const { data: saved, error: saveError } = await admin.rpc("sarina_sales_gateway_save_turn", {
-    p_token_hash: tokenHash, p_profile: profile, p_conversation_state: state, p_reply: generated.answer,
+    p_token_hash: tokenHash, p_profile: profile, p_conversation_state: state, p_reply: finalAnswer,
   });
   if (saveError || !saved || saved.ok !== true) throw new Error("Unable to persist Sales Gateway response");
 
   return json({
     ok: true, accepted: true, duplicate: false,
-    assistant_reply: generated.answer,
+    assistant_reply: finalAnswer,
     conversation_state: state,
     next_step: getNextSalesStep(profile),
     matched_product_count: products.length,
