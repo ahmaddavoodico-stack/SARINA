@@ -269,8 +269,22 @@ async function routeBaleOrderMessage(
     event_type: "buyer_message",
     processing_status: "received",
   });
-  if (eventError?.code === "23505") return true;
-  if (eventError) throw new Error("BALE_EVENT_DEDUP_SAVE_FAILED");
+  if (eventError?.code === "23505") {
+    const { data: priorEvent, error: priorEventError } = await admin.from("marketplace_channel_events")
+      .select("processing_status")
+      .eq("channel", "bale")
+      .eq("external_event_id", String(updateId))
+      .maybeSingle();
+    if (priorEventError) throw new Error("BALE_EVENT_DEDUP_LOOKUP_FAILED");
+    if (priorEvent?.processing_status === "processed") return true;
+    const { error: retryEventError } = await admin.from("marketplace_channel_events")
+      .update({ processing_status: "received", processed_at: null })
+      .eq("channel", "bale")
+      .eq("external_event_id", String(updateId));
+    if (retryEventError) throw new Error("BALE_EVENT_RETRY_RESET_FAILED");
+  } else if (eventError) {
+    throw new Error("BALE_EVENT_DEDUP_SAVE_FAILED");
+  }
 
   const { error: messageError } = await admin.from("marketplace_buyer_inbox_messages").insert({
     thread_id: order.buyer_inbox_thread_id,
