@@ -181,6 +181,12 @@ export function applySalesAnswers(
   return { ok: true, profile: next };
 }
 
+/** Require a direct customer request before creating a seller-facing lead. */
+export function isExplicitSalesLeadConfirmation(message: string): boolean {
+  const value = message.trim().toLocaleLowerCase();
+  return /(ثبت.{0,30}(درخواست|استعلام|خرید)|درخواست.{0,30}(قیمت|خرید|فروشنده)|استعلام.{0,30}(قیمت|خرید)|ارسال.{0,30}(درخواست|قیمت)|سجل.{0,20}(طلب|استفسار)|request.{0,30}(quote|price)|send.{0,20}quote|contact.{0,20}seller)/iu.test(value);
+}
+
 /** Matching may start only after the four customer-confirmed core fields exist. */
 export function isReadyForProductMatching(profile: SalesProfile): boolean {
   return getNextSalesStep(profile).kind === "ready_for_matching";
