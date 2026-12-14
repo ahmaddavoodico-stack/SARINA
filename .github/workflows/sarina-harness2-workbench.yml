@@ -2,6 +2,11 @@ name: SARINA Harness2 Isolated Workbench
 
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/sarina-harness2-workbench.yml'
+      - 'docs/architecture/sarina-harness2-improvement-layer.md'
 
 permissions:
   contents: read
