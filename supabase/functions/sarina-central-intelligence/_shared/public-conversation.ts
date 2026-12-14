@@ -1106,7 +1106,7 @@ export async function handlePublicConversation(input: {
   const faqPromptContext = buildFaqPromptContext(faqRetrieval.candidates);
   const dossierKnowledge = roleCodes.includes("farmer") && !workflowContext
     ? await retrieveDossierKnowledgeCandidates(serviceClient, {
-        query: [latestUserMessage.content, activeFarmId ? "پرونده فعال مزرعه و اطلاعات ثبت‌شده" : ""].filter(Boolean).join(" "),
+        query: latestUserMessage.content,
         language: faqLanguage,
       })
     : { status: "no_match" as const, candidates: [] };
