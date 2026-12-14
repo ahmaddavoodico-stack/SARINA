@@ -36,7 +36,7 @@ export default function AdminHarnessAccessPanel({adminUserId}:Props){
    <div><h2 id="harness-access-title" style={{margin:0,fontSize:17}}>دسترسی موقت Harness²</h2><small style={{color:"#587063"}}>فقط برای مدیر مرکزی احراز‌شده</small></div>
   </div>
   <p style={{margin:"8px 0 14px",fontSize:13,lineHeight:1.9,color:"#42594b"}}>توکن واقعی نشست فعلی Supabase Auth را دریافت و مستقیماً کپی می‌کند؛ هیچ کلید ساختگی تولید نمی‌شود و توکن در دیتابیس یا گزارش‌ها ذخیره نخواهد شد.</p>
-  <button type="button" onClick={()=>void copyCurrentAdminToken()} disabled={busy||!supabase} style={{display:"inline-flex",alignItems:"center",justifyContent:"center",gap:8,minHeight:44,padding:"10px 16px",border:0,borderRadius:10,background:"#216b42",color:"#fff",font:"inherit",fontWeight:700,cursor:busy?"wait":"pointer",opacity:busy?.7:1}}>
+  <button type="button" onClick={()=>void copyCurrentAdminToken()} disabled={busy||!supabase} style={{display:"inline-flex",alignItems:"center",justifyContent:"center",gap:8,minHeight:44,padding:"10px 16px",border:0,borderRadius:10,background:"#216b42",color:"#fff",font:"inherit",fontWeight:700,cursor:busy?"wait":"pointer",opacity:busy ? 0.7 : 1}}>
    <Copy size={17}/>{busy?"در حال بررسی و کپی...":"دریافت و کپی توکن مدیر"}
   </button>
   {notice&&<p role="status" style={{margin:"12px 0 0",fontSize:13,lineHeight:1.8,color:"#216b42"}}><ShieldCheck size={15} style={{verticalAlign:"middle",marginLeft:5}}/>{notice}{expiresAt&&<span> زمان انقضا: {new Date(expiresAt*1000).toLocaleString("fa-IR")}.</span>}</p>}
