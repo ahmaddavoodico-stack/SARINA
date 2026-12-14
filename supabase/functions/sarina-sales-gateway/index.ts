@@ -1,16 +1,18 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { Pool } from "jsr:@db/postgres@^0";
+import { getNextSalesStep, type SalesProfile } from "./_shared/sales-conversation.ts";
 import {
-  applySalesAnswer,
-  getNextSalesStep,
-  isReadyForProductMatching,
-  type SalesProfile,
-} from "../_shared/sales-conversation.ts";
+  cleanGatewayText,
+  constantTimeSecretMatch,
+  createOpaqueSessionToken,
+  hashSessionToken,
+  isValidIdempotencyKey,
+  sanitizeSalesAttribution,
+} from "./_shared/sales-gateway-security.ts";
 
 const MAX_BODY_BYTES = 8_192;
 const SESSION_TTL_DAYS = 30;
 const MAX_MESSAGES_PER_5_MINUTES = 20;
-const TOKEN_BYTES = 32;
 
 let pool: Pool | null = null;
 
@@ -36,37 +38,6 @@ function json(body: Record<string, unknown>, status = 200, origin = ""): Respons
   return new Response(JSON.stringify(body), { status, headers });
 }
 
-function cleanText(value: unknown, max: number): string {
-  if (typeof value !== "string") return "";
-  return value.trim().replace(/\s+/g, " ").slice(0, max);
-}
-
-function bytesToHex(bytes: Uint8Array): string {
-  return Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
-}
-
-async function sha256(value: string): Promise<string> {
-  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
-  return bytesToHex(new Uint8Array(digest));
-}
-
-function newSessionToken(): string {
-  const bytes = crypto.getRandomValues(new Uint8Array(TOKEN_BYTES));
-  return bytesToHex(bytes);
-}
-
-function safeAttribution(input: unknown): Record<string, string> {
-  if (!input || typeof input !== "object" || Array.isArray(input)) return {};
-  const source = input as Record<string, unknown>;
-  const allowed = ["source", "medium", "campaign", "campaign_id", "content", "referrer_host"];
-  const output: Record<string, string> = {};
-  for (const key of allowed) {
-    const value = cleanText(source[key], 120);
-    if (value) output[key] = value;
-  }
-  return output;
-}
-
 function allowedWebOrigin(value: string | null): string {
   if (!value) return "";
   try {
@@ -78,14 +49,6 @@ function allowedWebOrigin(value: string | null): string {
   } catch {
     return "";
   }
-}
-
-async function constantTimeSecretMatch(provided: string, expected: string): Promise<boolean> {
-  if (!provided || !expected) return false;
-  const [a, b] = await Promise.all([sha256(provided), sha256(expected)]);
-  let mismatch = 0;
-  for (let i = 0; i < a.length; i++) mismatch |= a.charCodeAt(i) ^ b.charCodeAt(i);
-  return mismatch === 0;
 }
 
 async function verifyTurnstile(token: string, origin: string): Promise<boolean> {
@@ -108,7 +71,9 @@ async function verifyTurnstile(token: string, origin: string): Promise<boolean> 
   }
 }
 
-async function withConnection<T>(fn: (connection: Awaited<ReturnType<Pool["connect"]>>) => Promise<T>): Promise<T> {
+async function withConnection<T>(
+  fn: (connection: Awaited<ReturnType<Pool["connect"]>>) => Promise<T>,
+): Promise<T> {
   const connection = await getPool().connect();
   try {
     return await fn(connection);
@@ -118,20 +83,19 @@ async function withConnection<T>(fn: (connection: Awaited<ReturnType<Pool["conne
 }
 
 async function createSession(body: Record<string, unknown>, req: Request, origin: string): Promise<Response> {
-  const channel = cleanText(body.channel, 12);
+  const channel = cleanGatewayText(body.channel, 12);
   if (channel !== "web" && channel !== "bale") {
     return json({ error: "Unsupported channel" }, 400, origin);
   }
-
   if (body.data_processing_consent !== true) {
     return json({ error: "برای شروع گفت‌وگو، موافقت با پردازش اطلاعات لازم است." }, 400, origin);
   }
-  const consentVersion = cleanText(body.consent_version, 40);
+  const consentVersion = cleanGatewayText(body.consent_version, 40);
   if (!consentVersion) return json({ error: "Consent version is required" }, 400, origin);
 
   if (channel === "web") {
     if (!origin) return json({ error: "Origin not allowed" }, 403);
-    const verified = await verifyTurnstile(cleanText(body.turnstile_token, 2048), origin);
+    const verified = await verifyTurnstile(cleanGatewayText(body.turnstile_token, 2048), origin);
     if (!verified) return json({ error: "Human verification required" }, 403, origin);
   } else {
     const provided = req.headers.get("x-sarina-bale-ingress-secret") ?? "";
@@ -141,12 +105,13 @@ async function createSession(body: Record<string, unknown>, req: Request, origin
     }
   }
 
-  const token = newSessionToken();
-  const tokenHash = await sha256(token);
-  const attribution = safeAttribution(body.attribution);
+  const token = createOpaqueSessionToken();
+  const tokenHash = await hashSessionToken(token);
+  const attribution = sanitizeSalesAttribution(body.attribution);
   const followUpConsent = body.follow_up_consent === true;
+
   const result = await withConnection(async (connection) => {
-    return await connection.queryObject<{ id: string; expires_at: string }>`
+    return await connection.queryObject<{ id: string; expires_at: Date | string }>`
       insert into private.sales_gateway_sessions (
         channel, session_token_hash, data_processing_consent_at,
         follow_up_consent_at, consent_version, attribution, expires_at
@@ -162,13 +127,14 @@ async function createSession(body: Record<string, unknown>, req: Request, origin
   });
 
   const session = result.rows[0];
+  const nextStep = getNextSalesStep({});
   return json({
     ok: true,
     session_id: session.id,
     session_token: token,
     expires_at: session.expires_at,
     conversation_state: "welcome",
-    next_step: { kind: "ask", field: "buyerType", prompt_key: "sales.discovery.buyer_type" },
+    next_step: nextStep,
   }, 201, origin);
 }
 
@@ -177,23 +143,26 @@ async function receiveMessage(body: Record<string, unknown>, req: Request, origi
   const token = authorization.startsWith("Bearer ") ? authorization.slice(7).trim() : "";
   if (!/^[0-9a-f]{64}$/i.test(token)) return json({ error: "Valid session token required" }, 401, origin);
 
-  const text = cleanText(body.text, 4000);
+  const text = cleanGatewayText(body.text, 4000);
   if (!text) return json({ error: "Message must contain 1–4000 characters" }, 400, origin);
 
-  const idempotencyKey = cleanText(
-    req.headers.get("idempotency-key") ?? body.idempotency_key,
-    128,
-  );
-  if (idempotencyKey.length < 8) return json({ error: "Idempotency-Key required" }, 400, origin);
-  const externalMessageId = cleanText(body.external_message_id, 160) || null;
-  const tokenHash = await sha256(token);
+  const idempotencyKey = req.headers.get("idempotency-key") ?? body.idempotency_key;
+  if (!isValidIdempotencyKey(idempotencyKey)) {
+    return json({ error: "A valid Idempotency-Key is required" }, 400, origin);
+  }
+  const externalMessageId = cleanGatewayText(body.external_message_id, 160) || null;
+  const tokenHash = await hashSessionToken(token);
 
   const result = await withConnection(async (connection) => {
     await connection.queryArray`begin`;
     try {
       const sessionResult = await connection.queryObject<{
-        id: string; channel: string; status: string; conversation_state: string;
-        profile: SalesProfile; expires_at: string;
+        id: string;
+        channel: string;
+        status: string;
+        conversation_state: string;
+        profile: SalesProfile;
+        expires_at: Date | string;
       }>`
         select id, channel, status, conversation_state, profile, expires_at
         from private.sales_gateway_sessions
@@ -205,10 +174,18 @@ async function receiveMessage(body: Record<string, unknown>, req: Request, origi
         await connection.queryArray`rollback`;
         return { error: "Session expired or unavailable", status: 401 } as const;
       }
+      if (externalMessageId && session.channel !== "bale") {
+        await connection.queryArray`rollback`;
+        return { error: "External message IDs are reserved for provider adapters", status: 400 } as const;
+      }
 
       const duplicate = await connection.queryObject<{ id: string }>`
         select id from private.sales_gateway_messages
-        where session_id = ${session.id} and idempotency_key = ${idempotencyKey}
+        where session_id = ${session.id}
+          and (
+            idempotency_key = ${idempotencyKey}
+            or (${externalMessageId}::text is not null and external_message_id = ${externalMessageId})
+          )
         limit 1
       `;
       if (duplicate.rows[0]) {
@@ -241,7 +218,6 @@ async function receiveMessage(body: Record<string, unknown>, req: Request, origi
         )
         returning id
       `;
-
       await connection.queryArray`
         update private.sales_gateway_sessions
         set last_activity_at = now(), updated_at = now()
@@ -270,9 +246,7 @@ async function receiveMessage(body: Record<string, unknown>, req: Request, origi
 }
 
 Deno.serve(async (req: Request) => {
-  const requestOrigin = req.headers.get("origin");
-  const origin = allowedWebOrigin(requestOrigin);
-
+  const origin = allowedWebOrigin(req.headers.get("origin"));
   if (req.method === "OPTIONS") {
     if (!origin) return new Response(null, { status: 403 });
     return new Response(null, {
@@ -316,7 +290,7 @@ Deno.serve(async (req: Request) => {
     return json({ error: "Invalid JSON" }, 400, origin);
   }
 
-  const action = cleanText(body.action, 32);
+  const action = cleanGatewayText(body.action, 32);
   try {
     if (action === "create_session") return await createSession(body, req, origin);
     if (action === "message") return await receiveMessage(body, req, origin);
