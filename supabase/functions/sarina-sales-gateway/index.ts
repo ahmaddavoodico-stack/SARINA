@@ -173,7 +173,7 @@ function safeHistory(messages: any[]): Array<{ role: "user" | "assistant"; conte
 async function generateSalesReply(
   profile: SalesProfile, history: Array<{ role: "user" | "assistant"; content: string }>,
   products: ProductCandidate[], channel: string,
-): Promise<{ answer: string; field?: string; value?: unknown }> {
+): Promise<{ answer: string; updates: unknown[] }> {
   const apiKey = Deno.env.get("GROQ_API_KEY");
   if (!apiKey) throw new Error("AI_PROVIDER_CREDENTIAL_MISSING");
   const system = [
@@ -206,7 +206,10 @@ async function generateSalesReply(
   if (typeof parsed.answer !== "string" || !parsed.answer.trim() || parsed.answer.length > 3500) {
     throw new Error("GROQ_INVALID_SALES_REPLY");
   }
-  return { answer: parsed.answer.trim(), field: typeof parsed.field === "string" ? parsed.field : undefined, value: parsed.value };
+  return {
+    answer: parsed.answer.trim(),
+    updates: Array.isArray(parsed.updates) ? parsed.updates.slice(0, 8) : [],
+  };
 }
 
 async function receiveMessage(body: Record<string, unknown>, req: Request, origin: string): Promise<Response> {
@@ -248,8 +251,8 @@ async function receiveMessage(body: Record<string, unknown>, req: Request, origi
   if (isReadyForProductMatching(profile)) products = await findMatchingProducts(admin, profile);
 
   const generated = await generateSalesReply(profile, history, products, String(context.channel ?? "web"));
-  if (generated.field && generated.value !== undefined && generated.value !== null) {
-    const applied = applySalesAnswer(profile, generated.field, generated.value);
+  if (generated.updates.length) {
+    const applied = applySalesAnswers(profile, generated.updates);
     if (applied.ok) profile = applied.profile;
   }
   const ready = isReadyForProductMatching(profile);
