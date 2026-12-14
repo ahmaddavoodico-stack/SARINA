@@ -61,14 +61,31 @@ function Canal({ w }) {
   );
 }
 
+function BuriedPipe({ pipe }) {
+  const geometry = useMemo(() => {
+    const points = (pipe.path || []).map((point) => new THREE.Vector3(Number(point[0]), Number(point[1]), Number(point[2])));
+    if (points.length < 2) return new THREE.BufferGeometry();
+    return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points), Math.max(24, points.length * 12), Number(pipe.radius) || 0.075, 8, false);
+  }, [pipe]);
+  useEffect(() => () => geometry.dispose(), [geometry]);
+  return <mesh geometry={geometry} renderOrder={2}><meshStandardMaterial color="#176b91" roughness={0.38} metalness={0.25} /></mesh>;
+}
+
+export function BuriedPipes({ pipes }) {
+  return <group>{(pipes || []).map((pipe) => <BuriedPipe key={pipe.id} pipe={pipe} />)}</group>;
+}
+
 export function Waterways({ waterways }) {
   return <group>{waterways.map((w) => <Canal key={w.id} w={w} />)}</group>;
 }
 
 /** Structures are drawn from their type and footprint; the engine owns the numbers. */
 function Structure({ s }) {
-  const pick = usePick(s.id);
-  const hl = useFarmStore((st) => st.selectedId === s.id || st.hoveredId === s.id);
+  const basePick = usePick(s.id);
+  const pipeDrawingMode = useFarmStore((st) => st.pipeDrawingMode);
+  const pick = pipeDrawingMode ? {} : basePick;
+  const hl = !pipeDrawingMode && useFarmStore((st) => st.selectedId === s.id || st.hoveredId === s.id);
+  const fade = pipeDrawingMode;
   const f = s.footprint;
   const wallColour = hl ? '#fde047' : (s.colors.wall ?? '#e7e0cf');
   const roofColour = s.colors.roof ?? '#475569';
@@ -78,7 +95,7 @@ function Structure({ s }) {
       <group position={[s.x, s.y, s.z]} rotation={[0, s.yawRad, 0]} {...pick}>
         <mesh position={[0, 0.22, 0]} receiveShadow>
           <boxGeometry args={[f.width, 0.44, f.depth]} />
-          <meshStandardMaterial color={hl ? "#fde047" : "#b9c1c2"} roughness={0.72} />
+          <meshStandardMaterial color={hl ? "#fde047" : "#b9c1c2"} roughness={0.72} transparent={fade} opacity={fade ? 0.2 : 1} depthWrite={!fade} />
         </mesh>
         <mesh position={[0, 0.47, 0]}>
           <boxGeometry args={[f.width * 0.86, 0.05, f.depth * 0.84]} />
@@ -93,7 +110,7 @@ function Structure({ s }) {
       <group position={[s.x, s.y, s.z]} rotation={[0, s.yawRad, 0]} {...pick}>
         <mesh position={[0, 0.2, 0]} receiveShadow>
           <boxGeometry args={[f.width, 0.4, f.depth]} />
-          <meshStandardMaterial color={hl ? "#fde047" : "#8b6b45"} roughness={0.98} />
+          <meshStandardMaterial color={hl ? "#fde047" : "#8b6b45"} roughness={0.98} transparent={fade} opacity={fade ? 0.2 : 1} depthWrite={!fade} />
         </mesh>
         <mesh position={[0, 0.43, 0]}>
           <boxGeometry args={[f.width * 0.82, 0.05, f.depth * 0.8]} />
@@ -103,7 +120,7 @@ function Structure({ s }) {
     );
   }
 
-  if (s.type === 'greenhouse') { return ( <group position={[s.x, s.y, s.z]} rotation={[0, s.yawRad, 0]} {...pick}><mesh position={[0, f.height / 2, 0]} castShadow><boxGeometry args={[f.width, f.height, f.depth]} /><meshPhysicalMaterial color="#b9d9c0" transparent opacity={0.3} roughness={0.22} /></mesh>{Array.from({ length: Math.max(3, Math.min(9, Math.round(f.width / 3))) }, (_, i) => <mesh key={i} position={[-f.width / 2 + (i + 0.5) * f.width / Math.max(3, Math.min(9, Math.round(f.width / 3))), f.height / 2, 0]}><boxGeometry args={[0.07, f.height, f.depth]} /><meshStandardMaterial color="#668b73" metalness={0.45} /></mesh>)}</group> ); }
+  if (s.type === 'greenhouse') { return ( <group position={[s.x, s.y, s.z]} rotation={[0, s.yawRad, 0]} {...pick}><mesh position={[0, f.height / 2, 0]} castShadow><boxGeometry args={[f.width, f.height, f.depth]} /><meshPhysicalMaterial color="#b9d9c0" transparent opacity={fade ? 0.12 : 0.3} depthWrite={!fade} roughness={0.22} /></mesh>{Array.from({ length: Math.max(3, Math.min(9, Math.round(f.width / 3))) }, (_, i) => <mesh key={i} position={[-f.width / 2 + (i + 0.5) * f.width / Math.max(3, Math.min(9, Math.round(f.width / 3))), f.height / 2, 0]}><boxGeometry args={[0.07, f.height, f.depth]} /><meshStandardMaterial color="#668b73" metalness={0.45} /></mesh>)}</group> ); }
 
   if (s.shape === 'cylinder') {
     const r = f.diameter / 2;
@@ -111,11 +128,11 @@ function Structure({ s }) {
       <group position={[s.x, s.y, s.z]} {...pick}>
         <mesh position={[0, f.height / 2, 0]} castShadow receiveShadow>
           <cylinderGeometry args={[r, r, f.height, 32]} />
-          <meshStandardMaterial color={hl ? '#fde047' : '#cbd5e1'} metalness={0.6} roughness={0.35} />
+          <meshStandardMaterial color={hl ? '#fde047' : '#cbd5e1'} metalness={0.6} roughness={0.35} transparent={fade} opacity={fade ? 0.2 : 1} depthWrite={!fade} />
         </mesh>
         <mesh position={[0, f.height + 0.4, 0]} castShadow>
           <coneGeometry args={[r * 1.05, 0.8, 32]} />
-          <meshStandardMaterial color="#64748b" metalness={0.5} roughness={0.4} />
+          <meshStandardMaterial color="#64748b" metalness={0.5} roughness={0.4} transparent={fade} opacity={fade ? 0.2 : 1} depthWrite={!fade} />
         </mesh>
       </group>
     );
@@ -140,9 +157,9 @@ function Structure({ s }) {
     <group position={[s.x, s.y, s.z]} rotation={[0, s.yawRad, 0]} {...pick}>
       <mesh position={[0, f.height / 2, 0]} castShadow receiveShadow>
         <boxGeometry args={[f.width, f.height, f.depth]} />
-        <meshStandardMaterial color={wallColour} roughness={0.6} />
+        <meshStandardMaterial color={wallColour} roughness={0.6} transparent={fade} opacity={fade ? 0.18 : 1} depthWrite={!fade} />
       </mesh>
-      {(s.type === 'house' || s.type === 'field_shed' || s.type === 'warehouse' || s.type === 'livestock_shed') ? <mesh position={[0, f.height + 0.62, 0]} rotation={[0, Math.PI / 4, 0]} castShadow><coneGeometry args={[Math.hypot(f.width, f.depth) / 1.45, 1.25, 4]} /><meshStandardMaterial color={roofColour} roughness={0.56} /></mesh> : <mesh position={[0, f.height + 0.12, 0]} castShadow><boxGeometry args={[f.width + 0.2, 0.22, f.depth + 0.2]} /><meshStandardMaterial color={roofColour} roughness={0.5} /></mesh>}    </group>
+      {(s.type === 'house' || s.type === 'field_shed' || s.type === 'warehouse' || s.type === 'livestock_shed') ? <mesh position={[0, f.height + 0.62, 0]} rotation={[0, Math.PI / 4, 0]} castShadow><coneGeometry args={[Math.hypot(f.width, f.depth) / 1.45, 1.25, 4]} /><meshStandardMaterial color={roofColour} roughness={0.56} transparent={fade} opacity={fade ? 0.14 : 1} depthWrite={!fade} /></mesh> : <mesh position={[0, f.height + 0.12, 0]} castShadow><boxGeometry args={[f.width + 0.2, 0.22, f.depth + 0.2]} /><meshStandardMaterial color={roofColour} roughness={0.5} transparent={fade} opacity={fade ? 0.14 : 1} depthWrite={!fade} /></mesh>}    </group>
   );
 }
 
