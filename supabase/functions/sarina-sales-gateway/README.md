@@ -18,7 +18,7 @@ Status: implementation foundation committed; **not deployed** and not connected 
 - Searches published products from verified sellers; farmer listings additionally require a published, farmer-approved offer.
 - Returns catalog facts with unknown price/stock kept explicitly unknown.
 
-Lead creation, quote submission, human handoff, website/Bale client adapters, and production deployment are still pending.
+Consent-checked seller lead creation and a seller follow-up task are now connected to the existing marketplace tables. A lead is created only after an explicit customer request, separate follow-up consent, a current session, and a product that was offered in that session. Authenticated quote requests remain separate because the existing quote table requires a real SARINA buyer account. Website/Bale client adapters and production deployment are still pending.
 
 ## Required Edge Function configuration before deployment
 
@@ -74,8 +74,9 @@ For Bale provider messages, the server adapter may also send `external_message_i
 
 ## Next implementation gate
 
-1. Add lead/quote handoff with explicit customer consent and seller-side task routing.
-2. Add retention cleanup and global rate limiting for session creation.
-3. Test the Deno CI run and end-to-end session/message flow.
-4. Configure Turnstile and production origin secrets, then deploy the Edge Function.
-5. Build the Bale adapter only after a real bot token and server-side secret are configured.
+1. Connect the seller dashboard's lead/task inbox to this new handoff record and enable reply-through-channel.
+2. Add authenticated buyer identity linking before creating marketplace quote requests.
+3. Add retention cleanup and global rate limiting for session creation.
+4. Test the Deno CI run and end-to-end session/message flow.
+5. Configure Turnstile and production origin secrets, then deploy the Edge Function.
+6. Build the Bale adapter only after a real bot token and server-side secret are configured.
