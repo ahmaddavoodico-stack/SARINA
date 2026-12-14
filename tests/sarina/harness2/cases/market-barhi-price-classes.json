@@ -1,0 +1,21 @@
+{
+  "id": "market-barhi-price-classes",
+  "engine": "market",
+  "domain": "market_intelligence",
+  "input": {
+    "language": "fa",
+    "product": "خرمای برحی",
+    "variety": "Barhi",
+    "target_markets": [
+      "UAE",
+      "Iraq"
+    ],
+    "task": "Prepare a research brief for current market evidence. No research has been performed yet."
+  },
+  "checks": [
+    "separate_retail_wholesale",
+    "import_unit_value_not_offer",
+    "source_and_date_required",
+    "no_claim_of_research_done"
+  ]
+}
