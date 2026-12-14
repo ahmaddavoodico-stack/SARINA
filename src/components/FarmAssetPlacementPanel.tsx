@@ -86,6 +86,7 @@ export default function FarmAssetPlacementPanel({ farmId, fields }: { farmId: st
   const seenAssetKeysRef = useRef(new Set<string>());
   const savedAssetNamesRef = useRef(new Set<string>());
   const placementPoint = useFarmStore((s: any) => s.placementPoint);
+  const placementDraft = useFarmStore((s: any) => s.placementDraft);
   const sceneGeometry = useFarmStore((s: any) => s.model?.geometry);
   const modelCenter = useFarmStore((s: any) => s.model?.geometry?.centroid);
   const addPlacedStructure = useFarmStore((s: any) => s.addPlacedStructure);
@@ -183,7 +184,7 @@ export default function FarmAssetPlacementPanel({ farmId, fields }: { farmId: st
     const p = projection.toWgs84(placementPoint[0], placementPoint[1]);
     const def = catalog[intent.kind];
     const visualScale = Math.max(0.5, Math.min(8, scale));
-    const yawRad = Number(useFarmStore.getState?.().placementDraft?.yawRad) || 0;
+    const yawRad = Number(placementDraft?.yawRad) || 0;
     const payload = {
       farm_id: farmId,
       field_id: primary.field.id,
