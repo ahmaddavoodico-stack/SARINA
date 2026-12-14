@@ -32,6 +32,7 @@ const offerStatusLabels:Record<string,string>={draft:"پیش‌نویس",pending
 const confidenceLabels:Record<string,string>={low:"اطمینان کم",medium:"اطمینان متوسط",high:"اطمینان بالا"};
 const sourceLabels:Record<string,string>={farmer_estimate:"برآورد کشاورز",measurement:"اندازه‌گیری",harvest_history:"سابقه برداشت"};
 
+
 function matchNeed(offer:Offer,cycle:Cycle|undefined,need:BuyerNeed){
  if(!cycle)return 0;
  const crop=normalize(cycle.crop_label||"");const target=normalize(need.crop_name||"");
@@ -73,7 +74,7 @@ export default function FarmerProduceMarketWorkspace({userId}:{userId:string}){
     const offerResult=await db.from("marketplace_produce_offers").select("id,seller_id,farm_id,crop_cycle_id,product_id,offer_status,availability_state,expected_quantity,unit_label,quantity_source,quantity_confidence,expected_ready_date,packaging_capabilities,quality_claims,quality_evidence_status,buyer_disclosure_level,public_farm_name,public_producer_name,external_outreach_allowed,farmer_approved_at").eq("seller_id",nextSeller.id).order("created_at",{ascending:false}).limit(100);
     if(offerResult.error)throw offerResult.error;
     const nextOffers=(offerResult.data||[]) as Offer[];const productIds=[...new Set(nextOffers.map(o=>o.product_id))];
-    let products:Record<string,any>={};if(productIds.length){const p=await db.from("marketplace_products").select("id,name,description,image_urls,status,origin_country,origin_region,specifications").in("id",productIds);if(p.error)throw p.error;products=Object.fromEntries((p.data||[]).map((x:any)=>[x.id,x]));}
+    let products:Record<string,any>={};if(productIds.length){const p=await db.from("marketplace_products").select("id,name,description,image_urls,status,origin_country,origin_region,specifications,price,currency,unit_label").in("id",productIds);if(p.error)throw p.error;products=Object.fromEntries((p.data||[]).map((x:any)=>[x.id,x]));}
     const enriched=nextOffers.map(o=>({...o,product:products[o.product_id]}));setOffers(enriched);
     if(enriched.length)setSelectedOfferId(current=>current&&enriched.some(o=>o.id===current)?current:enriched[0].id);
     const [outreachResult,draftResult,catalogTaskResult]=await Promise.all([
@@ -404,6 +405,7 @@ export default function FarmerProduceMarketWorkspace({userId}:{userId:string}){
    {activeOffer&&<div className="farmer-produce-detail">
     <div className="farmer-produce-detail-head"><div><span className="eyebrow">پرونده محصول</span><h3>{activeOffer.product?.name||"محصول کشاورزی"}</h3><p>{cycleById[activeOffer.crop_cycle_id]?.crop_label||"کشت ثبت‌شده"} · {cycleById[activeOffer.crop_cycle_id]?.variety_label||"رقم ثبت نشده"}</p></div><span className="farmer-produce-status">{offerStatusLabels[activeOffer.offer_status]||activeOffer.offer_status}</span></div>
     <div className="farmer-produce-facts"><span>مقدار: <b>{activeOffer.expected_quantity??"نامشخص"} {activeOffer.unit_label}</b> · {sourceLabels[activeOffer.quantity_source]} · {confidenceLabels[activeOffer.quantity_confidence]}</span><span>آمادگی: <b>{availabilityLabels[activeOffer.availability_state]}</b></span><span>تاریخ مورد انتظار: <b>{faDate(activeOffer.expected_ready_date)}</b></span><span>سطح زیرکشت: <b>{cycleById[activeOffer.crop_cycle_id]?.planted_area??"ثبت نشده"} {cycleById[activeOffer.crop_cycle_id]?.area_unit||""}</b></span><span>سن درخت/کشت: <b>{cycleById[activeOffer.crop_cycle_id]?.tree_age_years??"ثبت نشده"} سال</b></span><span>شواهد کیفیت: <b>{activeOffer.quality_evidence_status==="specialist_verified"?"تأیید متخصص":activeOffer.quality_evidence_status==="documented"?"دارای مدرک":activeOffer.quality_evidence_status==="farmer_declared"?"اظهار کشاورز":"ثبت نشده"}</b></span></div>
+    <section className="farmer-produce-subsection"><h4>هماهنگی بسته‌بندی با سارینا</h4><p>دیگر نیازی به ثبت گزینه بسته‌بندی در پنل جداگانه نیست. هنگام آماده‌سازی فروش، سارینا نوع محصول، مقدار، بازار هدف و بودجه را از شما می‌پرسد و پیشنهادهای واقعی فروشندگان بازارگاه را برای انتخاب و تأییدتان ارائه می‌کند. تا پیش از تأیید شما، هیچ هزینه یا تعهد بسته‌بندی به سفارش اضافه نمی‌شود.</p></section>
     <section className="farmer-produce-subsection">
      <h4><Package size={17}/> تصاویر آلبوم برای کاتالوگ</h4>
      <p>عکس‌های این بخش از آلبوم خصوصی مزرعه خوانده می‌شوند. فقط با انتخاب دکمه انتشار، نسخه‌ای جداگانه و عمومی برای همین کاتالوگ ساخته می‌شود؛ عکس اصلی خصوصی می‌ماند. حداکثر حجم هر عکس ۵ مگابایت است.</p>

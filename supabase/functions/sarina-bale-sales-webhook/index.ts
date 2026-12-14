@@ -1,0 +1,1199 @@
+import "jsr:@supabase/functions-js/edge-runtime.d.ts";
+import { createClient } from "npm:@supabase/supabase-js@2.119.2";
+
+const MAX_BODY_BYTES = 8_192;
+const BALE_API = "https://tapi.bale.ai";
+const CONSENT_PROMPT =
+  "برای استفاده از گفت‌وگوی فروش سارینا، پردازش متن پیام‌ها برای پاسخ‌گویی لازم است. " +
+  "اطلاعات این گفت‌وگو در زیرساخت سارینا ذخیره می‌شود.\n\n" +
+  "برای شروع، بنویس: «موافقم»\n" +
+  "اجازه ارجاع درخواست به فروشنده اختیاری و جداگانه است. اگر این اجازه را هم می‌دهی، بنویس: " +
+  "«موافقم و اجازه پیگیری فروشنده را می‌دهم».\n\n" +
+  "بدون اجازه پیگیری، درخواستت به فروشنده ارجاع نمی‌شود.";
+
+function json(body: Record<string, unknown>, status = 200): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: {
+      "content-type": "application/json; charset=utf-8",
+      "cache-control": "no-store",
+    },
+  });
+}
+
+function hex(bytes: Uint8Array): string {
+  return Array.from(bytes, (value) => value.toString(16).padStart(2, "0")).join("");
+}
+
+async function sha256(value: string): Promise<string> {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
+  return hex(new Uint8Array(digest));
+}
+
+async function deriveSessionToken(
+  chatId: string,
+  senderId: string,
+): Promise<string> {
+  const secret = Deno.env.get("SARINA_BALE_SESSION_DERIVATION_SECRET") ?? "";
+  if (secret.length < 32) throw new Error("BALE_SESSION_DERIVATION_SECRET_MISSING");
+  // Rotate the opaque provider session every 25 days. The sales gateway expires
+  // sessions after 30 days, so an active chat never silently outlives its consent.
+  const period = Math.floor(Date.now() / (25 * 24 * 60 * 60 * 1000));
+  const material = [
+    "sarina-sales-bale-v1",
+    chatId,
+    senderId,
+    String(period),
+  ].join(":");
+  const key = await crypto.subtle.importKey(
+    "raw",
+    new TextEncoder().encode(secret),
+    { name: "HMAC", hash: "SHA-256" },
+    false,
+    ["sign"],
+  );
+  const signature = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(material));
+  return hex(new Uint8Array(signature));
+}
+
+function getAdminClient() {
+  const url = Deno.env.get("SUPABASE_URL");
+  const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  if (!url || !serviceRoleKey) throw new Error("SUPABASE_SERVER_CREDENTIALS_MISSING");
+  return createClient(url, serviceRoleKey, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+}
+
+function getBotToken(): string {
+  const token = Deno.env.get("SARINA_BALE_BOT_TOKEN") ?? "";
+  if (!token || token.length > 256) throw new Error("BALE_BOT_TOKEN_MISSING");
+  return token;
+}
+
+async function sendBaleMessage(chatId: number | string, message: string, replyMarkup?: Record<string, unknown>): Promise<void> {
+  const token = getBotToken();
+  const response = await fetch(`${BALE_API}/bot${token}/sendMessage`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    signal: AbortSignal.timeout(10_000),
+    body: JSON.stringify({ chat_id: chatId, text: message.slice(0, 3500), ...(replyMarkup ? { reply_markup: replyMarkup } : {}) }),
+  });
+  let result: Record<string, unknown> = {};
+  try {
+    result = await response.json();
+  } catch {
+    throw new Error("BALE_SEND_INVALID_RESPONSE");
+  }
+  if (!response.ok || result.ok !== true) throw new Error("BALE_SEND_FAILED");
+}
+
+async function createBaleSalesSession(token: string): Promise<void> {
+  const admin = getAdminClient();
+  const { error } = await admin.rpc("sarina_sales_gateway_create_session", {
+    p_channel: "bale",
+    p_token_hash: await sha256(token),
+    p_consent_version: Deno.env.get("SALES_GATEWAY_CONSENT_VERSION") ?? "sales-v1",
+    p_follow_up_consent: false,
+    p_attribution: { source: "bale", medium: "messaging", campaign: "sarina-sales" },
+  });
+  // Repeated consent delivery for the same 25-day window hits the unique token
+  // constraint. The existing session remains the authoritative conversation.
+  if (error && error.code !== "23505") throw new Error("BALE_SALES_SESSION_CREATE_FAILED");
+}
+
+async function callSalesGateway(
+  token: string,
+  chatId: number | string,
+  messageId: number | string,
+  updateId: number | string,
+  text: string,
+): Promise<{ status: number; body: Record<string, unknown> }> {
+  const url = Deno.env.get("SUPABASE_URL");
+  if (!url) throw new Error("SUPABASE_URL_MISSING");
+  const response = await fetch(`${url}/functions/v1/sarina-sales-gateway`, {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      authorization: `Bearer ${token}`,
+      "idempotency-key": `bale:${String(updateId)}`,
+    },
+    signal: AbortSignal.timeout(40_000),
+    body: JSON.stringify({
+      action: "message",
+      text,
+      external_message_id: `bale:${String(chatId)}:${String(messageId)}`,
+    }),
+  });
+  let body: Record<string, unknown> = {};
+  try {
+    const parsed: unknown = await response.json();
+    if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+      body = parsed as Record<string, unknown>;
+    }
+  } catch {
+    // Keep the provider response opaque; never log or relay raw response bodies.
+  }
+  return { status: response.status, body };
+}
+
+async function setFollowUpConsent(token: string, enabled: boolean): Promise<boolean> {
+  const admin = getAdminClient();
+  const { data, error } = await admin.rpc("sarina_sales_gateway_set_follow_up_consent", {
+    p_token_hash: await sha256(token),
+    p_enabled: enabled,
+  });
+  if (error) throw new Error("BALE_FOLLOW_UP_CONSENT_UPDATE_FAILED");
+  return Boolean(data && typeof data === "object" && (data as Record<string, unknown>).ok === true);
+}
+
+function followUpConsentChange(text: string): boolean | null {
+  const normalized = text.normalize("NFKC")
+    .replace(/[،,.!؟؛]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .toLocaleLowerCase();
+  if (/^(اجازه پیگیری فروشنده را می.?دهم|اجازه پیگیری را می.?دهم)$/iu.test(normalized)) return true;
+  if (/^(لغو اجازه پیگیری|اجازه پیگیری فروشنده را لغو می.?کنم)$/iu.test(normalized)) return false;
+  return null;
+}
+
+function consentChoice(text: string): { accepted: boolean; followUp: boolean } {
+  const normalized = text.normalize("NFKC")
+    .replace(/[،,.!؟؛]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .toLocaleLowerCase();
+  const accepted = /^(موافقم|بله موافقم|i agree)(?: و اجازه پیگیری(?: فروشنده)? را می.?دهم)?$/iu.test(normalized);
+  const followUp = accepted && /اجازه پیگیری/u.test(normalized);
+  return { accepted, followUp };
+}
+
+function isStartCommand(text: string): boolean {
+  const command = text.trim().split(/\s+/)[0].toLocaleLowerCase();
+  return /^\/start(?:@[a-z0-9_]+)?$/iu.test(command);
+}
+
+async function linkBaleOrder(
+  chatId: number | string,
+  senderId: number | string,
+  displayName: string,
+  trackingToken: string,
+): Promise<string | null> {
+  if (trackingToken.length < 60 || trackingToken.length > 100) return null;
+  const admin = getAdminClient();
+  const { data: order, error: orderError } = await admin.from("marketplace_orders")
+    .select("id,order_number,buyer_inbox_thread_id")
+    .eq("public_tracking_token_hash", await sha256(trackingToken))
+    .eq("order_source", "public_site")
+    .maybeSingle();
+  if (orderError || !order?.id || !order.buyer_inbox_thread_id) return null;
+
+  const { data: identity, error: identityError } = await admin
+    .from("marketplace_channel_identities")
+    .upsert({
+      channel: "bale",
+      external_user_id: String(senderId),
+      external_chat_id: String(chatId),
+      display_name: displayName.slice(0, 160) || null,
+      identity_status: "active",
+      last_seen_at: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
+    }, { onConflict: "channel,external_user_id" })
+    .select("id")
+    .single();
+  if (identityError || !identity?.id) throw new Error("BALE_CHANNEL_IDENTITY_SAVE_FAILED");
+
+  const { error: conversationError } = await admin
+    .from("marketplace_channel_conversations")
+    .upsert({
+      channel_identity_id: identity.id,
+      channel: "bale",
+      external_chat_id: String(chatId),
+      source_order_id: order.id,
+      status: "open",
+      linked_at: new Date().toISOString(),
+      last_message_at: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
+    }, { onConflict: "channel,external_chat_id,source_order_id" });
+  if (conversationError) throw new Error("BALE_ORDER_CONVERSATION_LINK_FAILED");
+  const { error: channelPreferenceError } = await admin.from("marketplace_orders")
+    .update({ buyer_reply_channel: "bale" })
+    .eq("id", order.id);
+  if (channelPreferenceError) throw new Error("BALE_ORDER_CHANNEL_PREFERENCE_FAILED");
+  return order.order_number as string;
+}
+
+async function routeBaleOrderMessage(
+  chatId: number | string,
+  senderId: number | string,
+  updateId: number | string,
+  text: string,
+): Promise<boolean> {
+  const admin = getAdminClient();
+  const { data: identity, error: identityError } = await admin
+    .from("marketplace_channel_identities")
+    .select("id")
+    .eq("channel", "bale")
+    .eq("external_user_id", String(senderId))
+    .eq("external_chat_id", String(chatId))
+    .eq("identity_status", "active")
+    .maybeSingle();
+  if (identityError) throw new Error("BALE_CHANNEL_IDENTITY_LOOKUP_FAILED");
+  if (!identity?.id) return false;
+
+  const { data: conversations, error: conversationError } = await admin
+    .from("marketplace_channel_conversations")
+    .select("id,source_order_id")
+    .eq("channel", "bale")
+    .eq("channel_identity_id", identity.id)
+    .eq("external_chat_id", String(chatId))
+    .eq("status", "open")
+    .order("last_message_at", { ascending: false })
+    .limit(1);
+  if (conversationError) throw new Error("BALE_ORDER_CONVERSATION_LOOKUP_FAILED");
+  if (!conversations?.length) return false;
+
+  // The most recently linked order is the active Bale chat context.
+  const conversation = conversations[0];
+  const { data: order, error: orderError } = await admin.from("marketplace_orders")
+    .select("id,buyer_inbox_thread_id")
+    .eq("id", conversation.source_order_id)
+    .eq("order_source", "public_site")
+    .maybeSingle();
+  if (orderError || !order?.buyer_inbox_thread_id) throw new Error("BALE_ORDER_THREAD_UNAVAILABLE");
+
+  const { error: eventError } = await admin.from("marketplace_channel_events").insert({
+    channel: "bale",
+    external_event_id: String(updateId),
+    event_type: "buyer_message",
+    processing_status: "received",
+  });
+  if (eventError?.code === "23505") {
+    const { data: priorEvent, error: priorEventError } = await admin.from("marketplace_channel_events")
+      .select("processing_status")
+      .eq("channel", "bale")
+      .eq("external_event_id", String(updateId))
+      .maybeSingle();
+    if (priorEventError) throw new Error("BALE_EVENT_DEDUP_LOOKUP_FAILED");
+    if (priorEvent?.processing_status === "processed") return true;
+    const { error: retryEventError } = await admin.from("marketplace_channel_events")
+      .update({ processing_status: "received", processed_at: null })
+      .eq("channel", "bale")
+      .eq("external_event_id", String(updateId));
+    if (retryEventError) throw new Error("BALE_EVENT_RETRY_RESET_FAILED");
+  } else if (eventError) {
+    throw new Error("BALE_EVENT_DEDUP_SAVE_FAILED");
+  }
+
+  const { error: messageError } = await admin.from("marketplace_buyer_inbox_messages").insert({
+    thread_id: order.buyer_inbox_thread_id,
+    source_order_id: order.id,
+    sender_type: "buyer",
+    message_text: text.slice(0, 2000),
+    source_type: "bale",
+    delivery_status: "sent",
+  });
+  if (messageError) {
+    await admin.from("marketplace_channel_events").update({ processing_status: "failed" })
+      .eq("channel", "bale").eq("external_event_id", String(updateId));
+    throw new Error("BALE_BUYER_MESSAGE_SAVE_FAILED");
+  }
+  await admin.from("marketplace_channel_conversations").update({
+    last_message_at: new Date().toISOString(),
+    updated_at: new Date().toISOString(),
+  }).eq("id", conversation.id);
+  await admin.from("marketplace_channel_events").update({
+    processing_status: "processed",
+    processed_at: new Date().toISOString(),
+  }).eq("channel", "bale").eq("external_event_id", String(updateId));
+  await sendBaleMessage(chatId, "پیامت در پرونده سفارش SARINA ثبت شد و در صندوق ارتباطی کشاورز قرار گرفت.");
+  return true;
+}
+
+
+
+const MARKET_KEYBOARD = {
+  keyboard: [
+    [{ text: "🛍 محصولات مزرعه" }, { text: "🔥 حراجی و خرید عمده" }],
+    [{ text: "📦 همه محصولات" }, { text: "🧾 سفارش جدید" }],
+  ],
+  resize_keyboard: true,
+  is_persistent: true,
+};
+
+async function handleBaleCatalog(chatId: number | string, text: string): Promise<boolean> {
+  const admin = getAdminClient();
+  const normalized = text.trim().normalize("NFKC");
+  const isMenu = /^(بازار محصولات|بازار مزرعه|محصولات|محصولات مزرعه|🛍 محصولات مزرعه|\/market)$/iu.test(normalized);
+  const isAll = /^(همه محصولات|📦 همه محصولات)$/iu.test(normalized);
+  const isWholesale = /^(حراجی|حراجی و خرید عمده|🔥 حراجی و خرید عمده|خرید عمده)$/iu.test(normalized);
+  if (isWholesale) return false;
+  if (isMenu) {
+    const { data: categories, error } = await admin.from("marketplace_categories")
+      .select("name_fa,market_section,sort_order")
+      .eq("is_active", true)
+      .order("sort_order", { ascending: true });
+    if (error) throw new Error("BALE_MARKET_CATEGORIES_FAILED");
+    const farmer = (categories || []).filter((c: any) => c.market_section === "farmer_products");
+    const supplies = (categories || []).filter((c: any) => c.market_section === "company_supplies");
+    const icons: Record<string, string> = {
+      "خرما و فرآورده‌های خرما": "🌴",
+      "میوه و محصولات باغی": "🍎",
+      "غلات و محصولات زراعی": "🌾",
+      "سبزیجات و صیفی‌جات": "🥬",
+      "سایر محصولات کشاورزی": "🌱",
+      "کود و اصلاح‌کننده خاک": "🧪",
+      "سموم و کنترل آفات": "🛡️",
+      "بذر": "🌾",
+      "نهال و نشا": "🌳",
+      "تجهیزات آبیاری": "💧",
+      "ماشین‌آلات و ادوات": "🚜",
+      "ابزار و لوازم": "🧰",
+      "فناوری و تجهیزات هوشمند": "📡",
+      "سایر نهاده‌ها و تجهیزات": "📦",
+    };
+    const lines = [
+      "🛍 بازار مزرعه",
+      "",
+      "محصولات را بر اساس دسته انتخاب کن؛ برای دیدن کالاهای هر دسته، نام آن را عیناً بفرست.",
+      "",
+      "🌿 محصولات مزارع",
+      ...farmer.map((c: any) => (icons[c.name_fa] || "🌱") + " " + c.name_fa),
+      "",
+      "🧰 نهاده‌ها و تجهیزات",
+      ...supplies.map((c: any) => (icons[c.name_fa] || "📦") + " " + c.name_fa),
+      "",
+      "📦 برای همه کالاها: «همه محصولات»",
+      "🔥 برای خرید عمده با قیمت قابل مذاکره: «حراجی و خرید عمده»",
+    ];
+    await sendBaleMessage(chatId, lines.join("\n"), MARKET_KEYBOARD);
+    return true;
+  }
+
+  let categoryId: string | null = null;
+  let categoryLabel = "همه محصولات";
+  if (!isAll) {
+    const { data: category, error: categoryError } = await admin.from("marketplace_categories")
+      .select("id,name_fa")
+      .eq("is_active", true)
+      .ilike("name_fa", normalized)
+      .maybeSingle();
+    if (categoryError) throw new Error("BALE_MARKET_CATEGORY_LOOKUP_FAILED");
+    if (!category?.id) return false;
+    categoryId = category.id;
+    categoryLabel = category.name_fa;
+  }
+  let query = admin.from("marketplace_products")
+    .select("id,seller_id,name,description,price,currency,unit_label,minimum_order_qty,stock_qty,pricing_model,market_section")
+    .eq("status", "published")
+    .order("published_at", { ascending: false })
+    .limit(20);
+  if (categoryId) query = query.eq("category_id", categoryId);
+  const { data: products, error: productError } = await query;
+  if (productError) throw new Error("BALE_MARKET_PRODUCTS_FAILED");
+  const sellerIds = [...new Set((products || []).map((p: any) => p.seller_id).filter(Boolean))];
+  const { data: sellers, error: sellerError } = sellerIds.length
+    ? await admin.from("marketplace_sellers").select("id,display_name,seller_type")
+        .in("id", sellerIds).eq("verification_status", "verified")
+    : { data: [], error: null };
+  if (sellerError) throw new Error("BALE_MARKET_SELLERS_FAILED");
+  const sellerMap = new Map((sellers || []).map((seller: any) => [seller.id, seller]));
+  const visible = (products || []).filter((p: any) => {
+    const seller: any = sellerMap.get(p.seller_id);
+    return seller && ((p.market_section === "farmer_products" && seller.seller_type === "farmer") ||
+      (p.market_section === "company_supplies" && ["company", "specialist"].includes(seller.seller_type)));
+  }).slice(0, 8);
+  if (!visible.length) {
+    await sendBaleMessage(chatId, "در حال حاضر محصول منتشرشده‌ای در این دسته موجود نیست. دسته دیگری را انتخاب کن یا بعداً دوباره سر بزن.", MARKET_KEYBOARD);
+    return true;
+  }
+  const lines = ["🛒 " + categoryLabel, ""];
+  visible.forEach((p: any, i: number) => {
+    const seller: any = sellerMap.get(p.seller_id);
+    const price = p.pricing_model === "fixed" && p.price !== null
+      ? Number(p.price).toLocaleString("fa-IR") + " " + String(p.currency || "") + " / " + String(p.unit_label || "واحد")
+      : "قیمت توافقی";
+    lines.push(
+      (i + 1) + ". " + p.name,
+      "🏡 فروشنده: " + seller.display_name,
+      "💰 " + price,
+      "📦 حداقل سفارش: " + Number(p.minimum_order_qty || 1).toLocaleString("fa-IR") + " " + String(p.unit_label || "واحد"),
+      p.stock_qty !== null ? "موجودی اعلام‌شده: " + Number(p.stock_qty).toLocaleString("fa-IR") + " " + String(p.unit_label || "واحد") : "",
+      "",
+    );
+  });
+  lines.push("برای ثبت سفارش، «سفارش جدید» را بفرست و نام محصول را وارد کن.");
+  lines.push("برای مذاکره خرید عمده، «🔥 حراجی و خرید عمده» را بفرست.");
+  await sendBaleMessage(chatId, lines.filter(Boolean).join("\n"), MARKET_KEYBOARD);
+  return true;
+}
+
+function normalizeOrderDigits(value: string): string {
+  return value
+    .replace(/[۰-۹]/g, (digit) => String(digit.charCodeAt(0) - 0x06f0))
+    .replace(/[٠-٩]/g, (digit) => String(digit.charCodeAt(0) - 0x0660));
+}
+
+async function handleBaleOrderDraft(
+  chatId: number | string,
+  senderId: number | string,
+  updateId: number | string,
+  text: string,
+  sender: Record<string, unknown>,
+): Promise<boolean> {
+  const admin = getAdminClient();
+  const normalized = text.trim().normalize("NFKC");
+  const markEventProcessed = async () => {
+    const { error } = await admin.from("marketplace_channel_events").update({
+      processing_status: "processed",
+      processed_at: new Date().toISOString(),
+    }).eq("channel", "bale").eq("external_event_id", String(updateId));
+    if (error) throw new Error("BALE_ORDER_EVENT_COMPLETE_FAILED");
+  };
+  const claimEvent = async (): Promise<boolean> => {
+    const { error } = await admin.from("marketplace_channel_events").insert({
+      channel: "bale", external_event_id: String(updateId),
+      event_type: "order_draft_message", processing_status: "received",
+    });
+    if (error?.code === "23505") {
+      const { data: prior, error: lookupError } = await admin.from("marketplace_channel_events")
+        .select("processing_status").eq("channel", "bale")
+        .eq("external_event_id", String(updateId)).maybeSingle();
+      if (lookupError) throw new Error("BALE_ORDER_EVENT_LOOKUP_FAILED");
+      if (prior?.processing_status === "processed") return false;
+      const { error: resetError } = await admin.from("marketplace_channel_events")
+        .update({ processing_status: "received", processed_at: null })
+        .eq("channel", "bale").eq("external_event_id", String(updateId));
+      if (resetError) throw new Error("BALE_ORDER_EVENT_RESET_FAILED");
+      return true;
+    }
+    if (error) throw new Error("BALE_ORDER_EVENT_CLAIM_FAILED");
+    return true;
+  };
+  const startsOrder = /^(سفارش جدید|ثبت سفارش جدید|new order|🧾 سفارش جدید)$/iu.test(normalized);
+
+  const startsWholesale = /^(حراجی|حراجی و خرید عمده|🔥 حراجی و خرید عمده|خرید عمده|درخواست مذاکره عمده)$/iu.test(normalized);
+  if (startsWholesale) {
+    if (!await claimEvent()) return true;
+    const { error } = await admin.from("marketplace_channel_order_drafts").upsert({
+      channel: "bale",
+      external_user_id: String(senderId),
+      external_chat_id: String(chatId),
+      state: "awaiting_wholesale_consent",
+      draft_data: {},
+      expires_at: new Date(Date.now() + 2 * 60 * 60 * 1000).toISOString(),
+      updated_at: new Date().toISOString(),
+    }, { onConflict: "channel,external_user_id" });
+    if (error) throw new Error("BALE_WHOLESALE_DRAFT_START_FAILED");
+    await sendBaleMessage(chatId,
+      "🔥 مذاکره خرید عمده\nاین بخش مزایده نیست؛ قیمت برای خرید عمده قابل مذاکره است. درخواست و اطلاعات تماس تو فقط برای فروشنده همان محصول ارسال می‌شود.\n\nاگر با ارسال درخواست به فروشنده موافقی بنویس «موافقم». برای انصراف «لغو سفارش» را بفرست.",
+      MARKET_KEYBOARD);
+    await markEventProcessed();
+    return true;
+  }
+
+  if (startsOrder) {
+    if (!await claimEvent()) return true;
+    const { error } = await admin.from("marketplace_channel_order_drafts").upsert({
+      channel: "bale",
+      external_user_id: String(senderId),
+      external_chat_id: String(chatId),
+      state: "awaiting_order_consent",
+      draft_data: {},
+      expires_at: new Date(Date.now() + 2 * 60 * 60 * 1000).toISOString(),
+      updated_at: new Date().toISOString(),
+    }, { onConflict: "channel,external_user_id" });
+    if (error) throw new Error("BALE_ORDER_DRAFT_START_FAILED");
+    await sendBaleMessage(chatId, "برای ثبت سفارش، اطلاعات محصول و تحویل در SARINA پردازش و برای فروشنده مربوط ارسال می‌شود. اگر موافقی بنویس «موافقم». برای انصراف بنویس «لغو سفارش».");
+    await markEventProcessed();
+    return true;
+  }
+
+  const { data: draft, error: draftError } = await admin.from("marketplace_channel_order_drafts")
+    .select("id,state,draft_data,expires_at")
+    .eq("channel", "bale")
+    .eq("external_user_id", String(senderId))
+    .eq("external_chat_id", String(chatId))
+    .gt("expires_at", new Date().toISOString())
+    .maybeSingle();
+  if (draftError) throw new Error("BALE_ORDER_DRAFT_LOOKUP_FAILED");
+  if (!draft) return false;
+  if (!await claimEvent()) return true;
+
+  if (/^لغو سفارش$/iu.test(normalized)) {
+    await admin.from("marketplace_channel_order_drafts").delete().eq("id", draft.id);
+    await sendBaleMessage(chatId, "پیش‌نویس سفارش حذف شد؛ سفارشی ثبت نشده است.");
+    return true;
+  }
+
+  const data = draft.draft_data && typeof draft.draft_data === "object"
+    ? { ...(draft.draft_data as Record<string, unknown>) }
+    : {};
+  const save = async (state: string, nextData: Record<string, unknown>) => {
+    const { error } = await admin.from("marketplace_channel_order_drafts").update({
+      state,
+      draft_data: nextData,
+      expires_at: new Date(Date.now() + 2 * 60 * 60 * 1000).toISOString(),
+      updated_at: new Date().toISOString(),
+    }).eq("id", draft.id);
+    if (error) throw new Error("BALE_ORDER_DRAFT_UPDATE_FAILED");
+  };
+  const ask = async (message: string) => {
+    await sendBaleMessage(chatId, message);
+    await markEventProcessed();
+    return true;
+  };
+
+
+  if (draft.state === "awaiting_wholesale_consent") {
+    if (!/^(موافقم|بله موافقم|بله)$/iu.test(normalized)) {
+      return await ask("برای ارسال درخواست مذاکره به فروشنده «موافقم» را بفرست؛ برای انصراف «لغو سفارش».");
+    }
+    await save("awaiting_wholesale_product", data);
+    return await ask("نام محصولی را که برای خرید عمده می‌خواهی بنویس؛ مثلاً خرما برحی.");
+  }
+
+  if (draft.state === "awaiting_wholesale_product") {
+    const { data: products, error: productError } = await admin.from("marketplace_products")
+      .select("id,seller_id,name,currency,unit_label,minimum_order_qty,market_section")
+      .eq("status", "published")
+      .ilike("name", "%" + normalized.slice(0, 100) + "%")
+      .limit(10);
+    if (productError) throw new Error("BALE_WHOLESALE_PRODUCT_SEARCH_FAILED");
+    const sellerIds = [...new Set((products || []).map((p: any) => p.seller_id).filter(Boolean))];
+    const { data: sellers, error: sellerError } = sellerIds.length
+      ? await admin.from("marketplace_sellers").select("id,seller_type,verification_status")
+          .in("id", sellerIds).eq("verification_status", "verified")
+      : { data: [], error: null };
+    if (sellerError) throw new Error("BALE_WHOLESALE_SELLER_SEARCH_FAILED");
+    const sellerTypes = new Map((sellers || []).map((seller: any) => [seller.id, seller.seller_type]));
+    const available = (products || []).filter((p: any) => {
+      const type = sellerTypes.get(p.seller_id);
+      return (p.market_section === "farmer_products" && type === "farmer") ||
+        (p.market_section === "company_supplies" && ["company", "specialist"].includes(String(type)));
+    }).slice(0, 5);
+    if (!available.length) return await ask("محصول منتشرشده‌ای با این نام پیدا نکردم. نام دقیق‌تری بنویس یا «لغو سفارش» را بفرست.");
+    if (available.length > 1) {
+      data.wholesale_candidates = available.map((p: any) => ({ id: p.id, name: p.name, seller_id: p.seller_id, unit_label: p.unit_label || "واحد", currency: p.currency || "IRR" }));
+      await save("awaiting_wholesale_product_choice", data);
+      return await ask("چند محصول پیدا شد؛ شماره موردنظر را بفرست:\n" +
+        available.map((p: any, i: number) => (i + 1) + ") " + p.name).join("\n"));
+    }
+    const p: any = available[0];
+    data.product_id = p.id; data.seller_id = p.seller_id; data.product_name = p.name;
+    data.unit_label = p.unit_label || "واحد"; data.currency = p.currency || "IRR";
+    await save("awaiting_wholesale_quantity", data);
+    return await ask("محصول «" + p.name + "» انتخاب شد. چه مقدار عمده نیاز داری؟ مقدار را به عدد بنویس.");
+  }
+
+  if (draft.state === "awaiting_wholesale_product_choice") {
+    const choice = Number(normalizeOrderDigits(normalized));
+    const candidates = Array.isArray(data.wholesale_candidates) ? data.wholesale_candidates as any[] : [];
+    if (!Number.isInteger(choice) || choice < 1 || choice > candidates.length) return await ask("شماره یکی از محصولات فهرست را بفرست.");
+    const p = candidates[choice - 1];
+    data.product_id = p.id; data.seller_id = p.seller_id; data.product_name = p.name;
+    data.unit_label = p.unit_label; data.currency = p.currency;
+    delete data.wholesale_candidates;
+    await save("awaiting_wholesale_quantity", data);
+    return await ask("چه مقدار عمده از «" + p.name + "» نیاز داری؟ مقدار را به عدد بنویس.");
+  }
+
+  if (draft.state === "awaiting_wholesale_quantity") {
+    const numeric = normalizeOrderDigits(normalized).replace(/,/g, ".");
+    const qty = Number(numeric);
+    if (!/^\d+(?:\.\d+)?$/.test(numeric) || !Number.isFinite(qty) || qty <= 0) return await ask("مقدار معتبر نیست؛ یک عدد مثبت وارد کن.");
+    data.target_quantity = qty;
+    await save("awaiting_wholesale_name", data);
+    return await ask("نام خریدار یا نام مجموعه را بنویس.");
+  }
+
+  if (draft.state === "awaiting_wholesale_name") {
+    if (normalized.length < 2 || normalized.length > 220) return await ask("نام خریدار را کامل‌تر بنویس.");
+    data.buyer_name = normalized;
+    await save("awaiting_wholesale_phone", data);
+    return await ask("شماره تماس با کد کشور را برای هماهنگی فروشنده بنویس.");
+  }
+
+  if (draft.state === "awaiting_wholesale_phone") {
+    const phone = normalized.replace(/[^0-9+]/g, "");
+    const digits = phone.replace(/\D/g, "").replace(/^00/, "");
+    if (digits.length < 7 || digits.length > 20) return await ask("شماره تماس معتبر نیست؛ دوباره با کد کشور وارد کن.");
+    data.contact_phone = phone;
+    await save("awaiting_wholesale_price", data);
+    return await ask("قیمت پیشنهادی تو برای هر " + String(data.unit_label) + " چقدر است؟ اگر می‌خواهی قیمت را فروشنده پیشنهاد کند، بنویس «بدون پیشنهاد».");
+  }
+
+  if (draft.state === "awaiting_wholesale_price") {
+    if (!/^(بدون پیشنهاد|قیمت فروشنده|توافقی)$/iu.test(normalized)) {
+      const numeric = normalizeOrderDigits(normalized).replace(/,/g, "").replace(/،/g, "");
+      const price = Number(numeric);
+      if (!/^\d+(?:\.\d+)?$/.test(numeric) || !Number.isFinite(price) || price <= 0) return await ask("قیمت را به عدد وارد کن یا بنویس «بدون پیشنهاد».");
+      data.expected_unit_price = price;
+    }
+    await save("awaiting_wholesale_city", data);
+    return await ask("شهر محل تحویل را بنویس؛ اگر هنوز مشخص نیست بنویس «نامشخص».");
+  }
+
+  if (draft.state === "awaiting_wholesale_city") {
+    data.city = normalized.slice(0, 100);
+    await save("awaiting_wholesale_submit", data);
+    return await ask("خلاصه درخواست مذاکره:\nمحصول: " + String(data.product_name) +
+      "\nمقدار: " + String(data.target_quantity) + " " + String(data.unit_label) +
+      "\nقیمت پیشنهادی: " + (data.expected_unit_price ? Number(data.expected_unit_price).toLocaleString("fa-IR") + " " + String(data.currency) : "منتظر پیشنهاد فروشنده") +
+      "\nخریدار: " + String(data.buyer_name) + "\nشهر: " + String(data.city) +
+      "\n\nبرای ارسال درخواست به فروشنده «تأیید مذاکره» را بفرست.");
+  }
+
+  if (draft.state === "awaiting_wholesale_submit") {
+    if (!/^(تأیید مذاکره|تایید مذاکره|ارسال درخواست)$/iu.test(normalized)) return await ask("برای ارسال درخواست «تأیید مذاکره» را بفرست یا «لغو سفارش» را انتخاب کن.");
+    const { error: leadError } = await admin.from("marketplace_sales_leads").insert({
+      seller_id: data.seller_id,
+      product_id: data.product_id,
+      buyer_name: data.buyer_name,
+      buyer_type: "wholesaler",
+      city: data.city === "نامشخص" ? null : data.city,
+      need_description: "درخواست مذاکره خرید عمده از ربات بله بازار مزرعه؛ قیمت قابل مذاکره است، نه مزایده.",
+      target_quantity: data.target_quantity,
+      unit_label: data.unit_label,
+      expected_unit_price: data.expected_unit_price ?? null,
+      currency: data.currency || "IRR",
+      source_type: "inbound",
+      source_name: "Bale · بازار مزرعه",
+      contact_name: data.buyer_name,
+      contact_phone: data.contact_phone,
+      contact_method: "bale",
+      verification_status: "unverified",
+      stage: "negotiating",
+      next_action: "seller_review_wholesale_request",
+      notes: "شماره تماس توسط خریدار وارد شده و هنوز مستقلاً تأیید نشده است.",
+      provenance: { channel: "bale", external_user_id: String(senderId), external_chat_id: String(chatId), request_type: "wholesale_negotiation" },
+      buyer_reply_channel: "bale",
+    });
+    if (leadError) throw new Error("BALE_WHOLESALE_LEAD_CREATE_FAILED");
+    await admin.from("marketplace_channel_order_drafts").delete().eq("id", draft.id);
+    await markEventProcessed();
+    await sendBaleMessage(chatId, "✅ درخواست مذاکره خرید عمده ثبت و برای بررسی به فروشنده ارسال شد. هنوز سفارشی قطعی نشده است؛ قیمت و شرایط فقط پس از توافق و تأیید فروشنده نهایی می‌شود.", MARKET_KEYBOARD);
+    return true;
+  }
+
+  if (draft.state === "awaiting_order_consent") {
+    if (!/^(موافقم|بله موافقم|بله)$/iu.test(normalized)) {
+      if (/^(نه|موافق نیستم)$/iu.test(normalized)) {
+        await admin.from("marketplace_channel_order_drafts").delete().eq("id", draft.id);
+        return await ask("بدون موافقت، اطلاعاتی برای سفارش ذخیره نمی‌شود. هر زمان خواستی می‌توانی دوباره «سفارش جدید» را بفرستی.");
+      }
+      return await ask("برای ادامه ثبت سفارش، «موافقم» یا برای انصراف «لغو سفارش» را بفرست.");
+    }
+    const { data: categories, error: categoryError } = await admin.from("marketplace_buyer_categories")
+      .select("code,name_fa,source_category_codes")
+      .eq("is_active", true)
+      .order("sort_order", { ascending: true });
+    if (categoryError) throw new Error("BALE_ORDER_CATEGORIES_FAILED");
+    const choices = categories || [];
+    if (!choices.length) return await ask("در حال حاضر دسته محصول فعالی برای سفارش وجود ندارد.");
+    data.category_candidates = choices.map((category: any) => ({
+      code: category.code, name_fa: category.name_fa,
+      source_category_codes: category.source_category_codes,
+    }));
+    await save("awaiting_category_choice", data);
+    return await ask("ابتدا دسته محصول را انتخاب کن؛ شماره گزینه را بفرست:\\n" +
+      choices.map((category: any, index: number) => (index + 1) + ") " + category.name_fa).join("\\n"));
+  }
+
+  if (draft.state === "awaiting_category_choice") {
+    const choice = Number(normalizeOrderDigits(normalized));
+    const candidates = Array.isArray(data.category_candidates) ? data.category_candidates as any[] : [];
+    if (!Number.isInteger(choice) || choice < 1 || choice > candidates.length) {
+      return await ask("لطفاً فقط شماره یکی از دسته‌های فهرست‌شده را بفرست.");
+    }
+    const selected = candidates[choice - 1];
+    data.category_code = selected.code;
+    data.category_name = selected.name_fa;
+    data.category_source_codes = selected.source_category_codes;
+    delete data.category_candidates;
+    await save("awaiting_product", data);
+    return await ask("نام محصول موردنظرت را در دسته «" + selected.name_fa + "» بنویس.");
+  }
+
+  if (draft.state === "awaiting_product") {
+    const sourceCodes = Array.isArray(data.category_source_codes)
+      ? data.category_source_codes.filter((value: unknown) => typeof value === "string")
+      : [];
+    const { data: sourceCategories, error: sourceCategoryError } = sourceCodes.length
+      ? await admin.from("marketplace_categories").select("id")
+          .eq("market_section", "farmer_products").eq("is_active", true).in("code", sourceCodes)
+      : { data: [], error: null };
+    if (sourceCategoryError) throw new Error("BALE_ORDER_SOURCE_CATEGORIES_FAILED");
+    const categoryIds = (sourceCategories || []).map((category: any) => category.id);
+    if (!categoryIds.length) return await ask("این دسته هنوز به گروه کالایی فعالی متصل نیست. لطفاً دسته دیگری را انتخاب کن.");
+    const { data: products, error: productError } = await admin.from("marketplace_products")
+      .select("id,seller_id,name,price,currency,unit_label,minimum_order_qty,market_section")
+      .eq("status", "published").eq("pricing_model", "fixed").not("price", "is", null)
+      .eq("market_section", "farmer_products").in("category_id", categoryIds)
+      .ilike("name", "%" + normalized.slice(0, 100) + "%")
+      .limit(10);
+    if (productError) throw new Error("BALE_ORDER_PRODUCT_SEARCH_FAILED");
+    const sellerIds = [...new Set((products || []).map((p: any) => p.seller_id).filter(Boolean))];
+    const { data: sellers, error: sellerError } = sellerIds.length
+      ? await admin.from("marketplace_sellers").select("id,seller_type")
+          .in("id", sellerIds).eq("verification_status", "verified")
+      : { data: [], error: null };
+    if (sellerError) throw new Error("BALE_ORDER_SELLER_SEARCH_FAILED");
+    const sellerTypes = new Map((sellers || []).map((seller: any) => [seller.id, seller.seller_type]));
+    const verifiedFarmerProducts = (products || []).filter((product: any) =>
+      product.market_section === "farmer_products" && sellerTypes.get(product.seller_id) === "farmer"
+    );
+    const productIds = verifiedFarmerProducts.map((product: any) => product.id);
+    const { data: approvedOffers, error: offerError } = productIds.length
+      ? await admin.from("marketplace_produce_offers")
+          .select("product_id")
+          .in("product_id", productIds)
+          .eq("offer_status", "published")
+          .not("farmer_approved_at", "is", null)
+      : { data: [], error: null };
+    if (offerError) throw new Error("BALE_ORDER_APPROVED_OFFERS_FAILED");
+    const approvedProductIds = new Set((approvedOffers || []).map((offer: any) => offer.product_id));
+    const available = verifiedFarmerProducts.filter((product: any) => approvedProductIds.has(product.id)).slice(0, 5);
+    if (!available.length) return await ask("در این دسته، فعلاً عرضه منتشرشده و تأییدشده‌ای با این نام پیدا نکردم. نام دیگری بنویس یا «لغو سفارش» را بفرست.");
+    if (available.length === 1) {
+      const product = available[0] as any;
+      data.product_id = product.id;
+      data.seller_id = product.seller_id;
+      data.product_name = product.name;
+      data.unit_label = product.unit_label || "واحد";
+      data.unit_price = Number(product.price);
+      data.currency = product.currency || "USD";
+      await save("awaiting_quantity", data);
+      return await ask("محصول «" + product.name + "» انتخاب شد. قیمت ثبت‌شده هر " + data.unit_label + ": " +
+        Number(product.price).toLocaleString("fa-IR") + " " + String(data.currency) +
+        ". چه مقدار می‌خواهی؟ مقدار را فقط به عدد بنویس.");
+    }
+    data.candidate_products = available.map((product: any) => ({
+      id: product.id, seller_id: product.seller_id, name: product.name, price: product.price,
+      currency: product.currency, unit_label: product.unit_label || "واحد",
+    }));
+    await save("awaiting_product_choice", data);
+    const choices = available.map((product: any, index: number) =>
+      (index + 1) + ") " + product.name + " — " +
+      Number(product.price).toLocaleString("fa-IR") + " " +
+      String(product.currency || "") + " / " + String(product.unit_label || "واحد")
+    ).join("\n");
+    return await ask("چند محصول پیدا شد؛ شماره محصول موردنظرت را بفرست:\n" + choices);
+  }
+
+  if (draft.state === "awaiting_product_choice") {
+    const choice = Number(normalizeOrderDigits(normalized));
+    const candidates = Array.isArray(data.candidate_products) ? data.candidate_products as any[] : [];
+    if (!Number.isInteger(choice) || choice < 1 || choice > candidates.length) {
+      return await ask("لطفاً فقط شماره یکی از محصولات فهرست‌شده را بفرست.");
+    }
+    const product = candidates[choice - 1];
+    data.product_id = product.id;
+    data.seller_id = product.seller_id;
+    data.product_name = product.name;
+    data.unit_label = product.unit_label || "واحد";
+    data.unit_price = Number(product.price);
+    data.currency = product.currency || "USD";
+    delete data.candidate_products;
+    await save("awaiting_quantity", data);
+    return await ask("قیمت ثبت‌شده هر " + data.unit_label + " از «" + product.name + "»: " +
+      Number(product.price).toLocaleString("fa-IR") + " " + String(data.currency) +
+      ". چه مقدار می‌خواهی؟");
+  }
+
+  if (draft.state === "awaiting_quantity") {
+    const numeric = normalizeOrderDigits(normalized).replace(",", ".");
+    const quantity = Number(numeric);
+    if (!/^\d+(?:\.\d+)?$/.test(numeric) || !Number.isFinite(quantity) || quantity <= 0) {
+      return await ask("مقدار معتبر نیست. لطفاً فقط عدد مثبت را وارد کن.");
+    }
+    data.target_quantity = quantity;
+    const { data: packagingOptions, error: packagingError } = await admin.from("marketplace_product_packaging_options")
+      .select("id,packaging_type,display_name,package_weight_kg,packaging_unit_cost,labor_cost_per_package,available_package_qty,currency")
+      .eq("product_id", data.product_id).eq("seller_id", data.seller_id)
+      .eq("is_active", true).not("farmer_approved_at", "is", null)
+      .order("created_at", { ascending: true });
+    if (packagingError) throw new Error("BALE_ORDER_PACKAGING_LOOKUP_FAILED");
+    const compatiblePackaging = (packagingOptions || []).filter((option: any) =>
+      String(option.currency || "").toUpperCase() === String(data.currency || "").toUpperCase());
+    if (!compatiblePackaging.length) {
+      await admin.from("marketplace_channel_order_drafts").delete().eq("id", draft.id);
+      return await ask("این عرضه هنوز روش بسته‌بندی تأییدشده با قیمت و دستمزد ثبت‌شده ندارد؛ بنابراین پیش‌فاکتور قابل محاسبه نیست و هیچ سفارشی ثبت نشد. پس از تکمیل اطلاعات بسته‌بندی توسط کشاورز دوباره اقدام کن.");
+    }
+    data.packaging_candidates = compatiblePackaging.map((option: any) => ({
+      id: option.id, packaging_type: option.packaging_type, display_name: option.display_name,
+      package_weight_kg: option.package_weight_kg, packaging_unit_cost: option.packaging_unit_cost,
+      labor_cost_per_package: option.labor_cost_per_package, available_package_qty: option.available_package_qty,
+      currency: option.currency,
+    }));
+    await save("awaiting_packaging_choice", data);
+    return await ask("روش بسته‌بندی را انتخاب کن؛ هزینه بسته و دستمزد هر بسته جداگانه نمایش داده شده است:\n" +
+      data.packaging_candidates.map((option: any, index: number) =>
+        (index + 1) + ") " + option.display_name + " — " +
+        (option.packaging_type === "bulk" ? "فله" : Number(option.package_weight_kg).toLocaleString("fa-IR") + " کیلوگرم") +
+        " · بسته‌بندی: " + Number(option.packaging_unit_cost || 0).toLocaleString("fa-IR") + " " + option.currency +
+        " · دستمزد: " + Number(option.labor_cost_per_package || 0).toLocaleString("fa-IR") + " " + option.currency
+      ).join("\n"));
+  }
+
+  if (draft.state === "awaiting_packaging_choice") {
+    const choice = Number(normalizeOrderDigits(normalized));
+    const candidates = Array.isArray(data.packaging_candidates) ? data.packaging_candidates as any[] : [];
+    if (!Number.isInteger(choice) || choice < 1 || choice > candidates.length) {
+      return await ask("لطفاً فقط شماره یکی از روش‌های بسته‌بندی را بفرست.");
+    }
+    const selected = candidates[choice - 1];
+    data.packaging_option_id = selected.id;
+    data.packaging_type = selected.packaging_type;
+    data.packaging_name = selected.display_name;
+    data.package_weight_kg = selected.package_weight_kg;
+    data.packaging_unit_cost = Number(selected.packaging_unit_cost || 0);
+    data.labor_cost_per_package = Number(selected.labor_cost_per_package || 0);
+    data.available_package_qty = selected.available_package_qty;
+    delete data.packaging_candidates;
+    if (selected.packaging_type !== "bulk") {
+      await save("awaiting_package_count", data);
+      return await ask("چند بسته «" + selected.display_name + "» می‌خواهی؟ وزن هر بسته " +
+        Number(selected.package_weight_kg).toLocaleString("fa-IR") + " کیلوگرم است؛ تعداد بسته‌ها باید دقیقاً با مقدار سفارش برابر شود.");
+    }
+    data.package_count = null;
+    await save("awaiting_buyer_name", data);
+    return await ask("بسته‌بندی فله انتخاب شد. نام و نام خانوادگی یا نام مجموعه خریدار را بنویس.");
+  }
+
+  if (draft.state === "awaiting_package_count") {
+    const count = Number(normalizeOrderDigits(normalized));
+    const weight = Number(data.package_weight_kg);
+    if (!Number.isInteger(count) || count <= 0) return await ask("تعداد بسته باید یک عدد صحیح و مثبت باشد.");
+    if (data.available_package_qty !== null && data.available_package_qty !== undefined && count > Number(data.available_package_qty)) {
+      return await ask("ظرفیت بسته‌بندی ثبت‌شده برای این تعداد کافی نیست. تعداد کمتری وارد کن.");
+    }
+    const packagedQuantity = Number((count * weight).toFixed(3));
+    if (Math.abs(packagedQuantity - Number(data.target_quantity)) > 0.001) {
+      return await ask("تعداد و وزن بسته‌ها با مقدار سفارش برابر نیست. مقدار سفارش " +
+        Number(data.target_quantity).toLocaleString("fa-IR") + " کیلوگرم است؛ تعداد بسته را طوری وارد کن که حاصل دقیقاً برابر شود.");
+    }
+    data.package_count = count;
+    await save("awaiting_buyer_name", data);
+    return await ask("تعداد بسته ثبت شد. نام و نام خانوادگی یا نام مجموعه خریدار را بنویس.");
+  }
+
+  if (draft.state === "awaiting_buyer_name") {
+    if (normalized.length < 2 || normalized.length > 120) return await ask("نام خریدار باید حداقل دو نویسه باشد. دوباره بنویس.");
+    data.buyer_name = normalized;
+    data.buyer_type = "other";
+    await save("awaiting_order_submit", data);
+    return await ask(
+      "خلاصه سفارش:\nمحصول: " + String(data.product_name) +
+      "\nمقدار: " + String(data.target_quantity) + " " + String(data.unit_label) +
+      "\nقیمت واحد ثبت‌شده: " + Number(data.unit_price || 0).toLocaleString("fa-IR") + " " + String(data.currency || "") +
+      "\nمبلغ محصول: " + (Number(data.unit_price || 0) * Number(data.target_quantity || 0)).toLocaleString("fa-IR") + " " + String(data.currency || "") +
+      "\nهزینه بسته‌بندی: " + (Number(data.package_count || 0) * Number(data.packaging_unit_cost || 0)).toLocaleString("fa-IR") + " " + String(data.currency || "") +
+      "\nدستمزد بسته‌بندی: " + (Number(data.package_count || 0) * Number(data.labor_cost_per_package || 0)).toLocaleString("fa-IR") + " " + String(data.currency || "") +
+      "\nجمع اولیه: " + (Number(data.unit_price || 0) * Number(data.target_quantity || 0) + Number(data.package_count || 0) * (Number(data.packaging_unit_cost || 0) + Number(data.labor_cost_per_package || 0))).toLocaleString("fa-IR") + " " + String(data.currency || "") +
+      "\nروش بسته‌بندی: " + String(data.packaging_name || "فله") +
+      "\nخریدار: " + String(data.buyer_name) +
+      "\nشناسه ارتباطی: حساب بله (خودکار)" +
+      "\n\nنشانی تحویل در این مرحله دریافت نمی‌شود و پس از تأیید فروشنده، خریدار و کشاورز هماهنگ می‌کنند." +
+      "\nبرای ثبت درخواست «تأیید سفارش» را بفرست؛ برای انصراف «لغو سفارش»."
+    );
+  }
+
+  if (draft.state === "awaiting_buyer_type") {
+    // Compatibility for drafts created before the optional buyer-activity question was removed.
+    data.buyer_type = "other";
+    await save("awaiting_country", data);
+    return await ask("کشور محل تحویل کجاست؟");
+    const value = normalized.toLocaleLowerCase();
+    const buyerType = value.includes("عمده") ? "wholesaler"
+      : value.includes("خرده") ? "retailer"
+      : value.includes("صادر") ? "exporter"
+      : value.includes("وارد") ? "importer"
+      : value.includes("فرآور") || value.includes("فرآوری") ? "processor"
+      : /^(سایر|دیگر)$/u.test(value) ? "other" : null;
+    if (!buyerType) return await ask("یکی از این موارد را انتخاب کن: عمده‌فروش، خرده‌فروش، صادرکننده، واردکننده، فرآوری‌کننده یا سایر.");
+    data.buyer_type = buyerType;
+    await save("awaiting_country", data);
+    return await ask("کشور محل تحویل کجاست؟");
+  }
+
+  if (draft.state === "awaiting_phone") {
+    // Legacy drafts are advanced without collecting a phone number; Bale already identifies the buyer.
+    await save("awaiting_country", data);
+    return await ask("کشور محل تحویل کجاست؟");
+  }
+
+  if (draft.state === "awaiting_country" || draft.state === "awaiting_city" || draft.state === "awaiting_address") {
+    // Compatibility for legacy drafts: delivery address is not collected in the first phase.
+    await save("awaiting_order_submit", data);
+    return await ask("نشانی تحویل در این مرحله دریافت نمی‌شود. پس از تأیید فروشنده، هماهنگی ارسال مستقیماً انجام می‌شود. برای ادامه «تأیید سفارش» را بفرست؛ برای انصراف «لغو سفارش».");
+  }
+
+  if (draft.state === "awaiting_order_submit" || draft.state === "submitting") {
+    if (draft.state === "awaiting_order_submit" && !/^(تأیید سفارش|تایید سفارش|ثبت سفارش)$/iu.test(normalized)) {
+      return await ask("برای ثبت همین سفارش «تأیید سفارش» را بفرست؛ برای انصراف «لغو سفارش».");
+    }
+    const requestKey = typeof data.request_key === "string" ? data.request_key : crypto.randomUUID();
+    data.request_key = requestKey;
+    await save("submitting", data);
+    const url = Deno.env.get("SUPABASE_URL");
+    const ingressSecret = Deno.env.get("SARINA_BALE_WEBHOOK_PATH_SECRET") ?? "";
+    if (!url || ingressSecret.length < 32) throw new Error("BALE_ORDER_INGRESS_NOT_CONFIGURED");
+    const response = await fetch(url + "/functions/v1/public-marketplace-order", {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        "x-sarina-channel-ingress-secret": ingressSecret,
+        "idempotency-key": "bale-order:" + requestKey,
+      },
+      signal: AbortSignal.timeout(35_000),
+      body: JSON.stringify({
+        product_id: data.product_id,
+        buyer_name: data.buyer_name,
+        buyer_type: data.buyer_type,
+        contact_method: "bale",
+        contact_phone: "",
+        reply_channel: "bale",
+        country: "",
+        region: "",
+        city: "",
+        address_line: "",
+        target_quantity: data.target_quantity,
+        unit_label: data.unit_label,
+        packaging_option_id: data.packaging_option_id,
+        package_count: data.package_count,
+        delivery_preference: "coordinate_after_confirmation",
+        message: "درخواست از ربات بله بازار مزرعه ثبت شده است.",
+        consent: true,
+        request_key: requestKey,
+      }),
+    });
+    let result: Record<string, unknown> = {};
+    try {
+      const parsed: unknown = await response.json();
+      if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) result = parsed as Record<string, unknown>;
+    } catch { throw new Error("BALE_ORDER_ENGINE_INVALID_RESPONSE"); }
+    if (!response.ok || result.ok !== true || typeof result.tracking_token !== "string") {
+      const message = typeof result.error === "string" ? result.error : "ثبت سفارش فعلاً انجام نشد.";
+      await save("awaiting_order_submit", data);
+      return await ask(message + "\nاگر می‌خواهی دوباره تلاش کنی «تأیید سفارش» را بفرست؛ برای انصراف «لغو سفارش».");
+    }
+    const displayName = [sender.first_name, sender.last_name]
+      .filter((value) => typeof value === "string").join(" ");
+    const linkedOrderNumber = await linkBaleOrder(chatId, senderId, displayName, result.tracking_token);
+    if (!linkedOrderNumber) throw new Error("BALE_NEW_ORDER_CHANNEL_LINK_FAILED");
+    await markEventProcessed();
+    await admin.from("marketplace_channel_order_drafts").delete().eq("id", draft.id);
+    await sendBaleMessage(chatId,
+      "سفارش " + linkedOrderNumber + " با موفقیت در مرکز سفارش SARINA ثبت شد و برای تأیید به فروشنده ارجاع شد.\nمحصول: " +
+      String(result.product_name || data.product_name) + "\nمقدار: " + String(result.quantity || data.target_quantity) +
+      " " + String(result.unit_label || data.unit_label) + "\nمبلغ تقریبی سفارش: " +
+      Number(result.total_amount || 0).toLocaleString("fa-IR") + " " + String(result.currency || data.currency || "") +
+      "\nهنوز پرداختی انجام نشده است. پاسخ فروشنده و ادامه گفت‌وگو از همین بله و صندوق پیام SARINA انجام می‌شود."
+    );
+    return true;
+  }
+
+  return await ask("این پیش‌نویس سفارش قابل ادامه نیست. برای شروع دوباره «سفارش جدید» را بفرست.");
+}
+
+async function registerWebhook(pathSecret: string): Promise<Response> {
+  const token = getBotToken();
+  const projectUrl = Deno.env.get("SUPABASE_URL");
+  if (!projectUrl) throw new Error("SUPABASE_URL_MISSING");
+  // Supabase gateway strips trailing function paths before Deno receives the request.
+  // Authenticate Bale updates with a query parameter instead.
+  const webhookUrl = `${projectUrl}/functions/v1/sarina-bale-sales-webhook?key=${encodeURIComponent(pathSecret)}`;
+  const response = await fetch(`${BALE_API}/bot${token}/setWebhook`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    signal: AbortSignal.timeout(10_000),
+    body: JSON.stringify({ url: webhookUrl, allowed_updates: ["message"] }),
+  });
+  let result: Record<string, unknown> = {};
+  try {
+    result = await response.json();
+  } catch {
+    throw new Error("BALE_WEBHOOK_REGISTER_INVALID_RESPONSE");
+  }
+  if (!response.ok || result.ok !== true) throw new Error("BALE_WEBHOOK_REGISTER_FAILED");
+  return json({ ok: true, webhook_registered: true });
+}
+
+Deno.serve(async (req: Request) => {
+  if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
+  if (!(req.headers.get("content-type") ?? "").toLowerCase().includes("application/json")) {
+    return json({ error: "Content-Type must be application/json" }, 415);
+  }
+
+  const pathSecret = Deno.env.get("SARINA_BALE_WEBHOOK_PATH_SECRET") ?? "";
+  if (pathSecret.length < 32) return json({ error: "Webhook is not configured" }, 503);
+  const pathname = new URL(req.url).pathname;
+  const expectedPath = `/functions/v1/sarina-bale-sales-webhook/${pathSecret}`;
+
+  const declaredLength = Number(req.headers.get("content-length") ?? 0);
+  if (declaredLength > MAX_BODY_BYTES) return json({ error: "Request too large" }, 413);
+  let raw = "";
+  try {
+    raw = await req.text();
+    if (new TextEncoder().encode(raw).byteLength > MAX_BODY_BYTES) {
+      return json({ error: "Request too large" }, 413);
+    }
+  } catch {
+    return json({ error: "Unable to read request" }, 400);
+  }
+
+  let body: Record<string, unknown>;
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+      return json({ error: "Invalid request body" }, 400);
+    }
+    body = parsed as Record<string, unknown>;
+  } catch {
+    return json({ error: "Invalid JSON" }, 400);
+  }
+
+  const querySecret = new URL(req.url).searchParams.get("key") ?? "";
+  const isWebhookPath =
+    (pathname === expectedPath || pathname === expectedPath + "/") ||
+    querySecret === pathSecret;
+  const registerViaHeader =
+    body.action === "register_webhook" &&
+    req.headers.get("x-sarina-webhook-secret") === pathSecret;
+
+  // One-time migration from the old path-style webhook URL.
+  const looksLikeBaleUpdate =
+    (typeof body.update_id === "number" || typeof body.update_id === "string") &&
+    Boolean(body.message && typeof body.message === "object");
+  if (!isWebhookPath && !registerViaHeader && looksLikeBaleUpdate) {
+    await registerWebhook(pathSecret);
+    return json({ ok: true, webhook_migrated: true });
+  }
+  if (!isWebhookPath && !registerViaHeader) {
+    console.warn("SARINA_BALE_WEBHOOK_AUTH_MISMATCH", JSON.stringify({
+      configured: pathSecret.length >= 32,
+      configuredLength: pathSecret.length,
+      pathnameLength: pathname.length,
+      queryKeyPresent: querySecret.length > 0,
+      queryKeyLength: querySecret.length,
+      queryKeyMatch: querySecret === pathSecret,
+    }));
+    return json({ error: "Not found" }, 404);
+  }
+
+  try {
+    if (body.action === "register_webhook") return await registerWebhook(pathSecret);
+
+    const updateId = body.update_id;
+    const message = body.message as Record<string, unknown> | undefined;
+    if ((typeof updateId !== "number" && typeof updateId !== "string") || !message) {
+      return json({ ok: true, ignored: true });
+    }
+
+    const chat = message.chat as Record<string, unknown> | undefined;
+    const sender = message.from as Record<string, unknown> | undefined;
+    const chatType = chat?.type;
+    const chatId = chat?.id;
+    const senderId = sender?.id;
+    const messageId = message.message_id;
+    const text = typeof message.text === "string" ? message.text.trim() : "";
+    if (
+      chatType !== "private" ||
+      (typeof chatId !== "number" && typeof chatId !== "string") ||
+      (typeof senderId !== "number" && typeof senderId !== "string") ||
+      (typeof messageId !== "number" && typeof messageId !== "string") ||
+      !text
+    ) {
+      return json({ ok: true, ignored: true });
+    }
+
+    if (isStartCommand(text)) {
+      await sendBaleMessage(chatId, "سلام به بازار مزرعه 🌱\nمحصولات مزارع و نهاده‌های کشاورزی را ببین، سفارش ثبت کن یا برای خرید عمده مذاکره کن.\n\n" + CONSENT_PROMPT + "\n\nبرای شروع، یکی از گزینه‌های منو را انتخاب کن.", MARKET_KEYBOARD);
+      return json({ ok: true, consent_required: true });
+    }
+
+    const linkMatch = text.match(/^پیوند\s+([a-z0-9-]{60,100})$/iu);
+    if (linkMatch) {
+      const displayName = [sender.first_name, sender.last_name].filter((v) => typeof v === "string").join(" ");
+      const orderNumber = await linkBaleOrder(chatId, senderId, displayName, linkMatch[1]);
+      if (!orderNumber) {
+        await sendBaleMessage(chatId, "کد پیگیری معتبر نیست یا صندوق پیام این سفارش هنوز آماده نیست. کد را از صفحه سفارش SARINA بررسی کن.");
+        return json({ ok: true, link_rejected: true });
+      }
+      await sendBaleMessage(chatId, "اتصال امن انجام شد. گفت‌وگوی بله به سفارش " + orderNumber + " متصل است. از این پس پیام‌هایت به صندوق همان سفارش در SARINA می‌رسد؛ اطلاعات سفارش‌های دیگر در دسترس این اتصال نیست.");
+      return json({ ok: true, order_linked: true });
+    }
+
+    if (await handleBaleCatalog(chatId, text)) {
+      return json({ ok: true, bale_market_catalog: true });
+    }
+
+    if (await handleBaleOrderDraft(chatId, senderId, updateId, text, sender)) {
+      return json({ ok: true, bale_order_flow: true });
+    }
+
+    if (await routeBaleOrderMessage(chatId, senderId, updateId, text)) {
+      return json({ ok: true, buyer_order_message: true });
+    }
+
+    const consent = consentChoice(text);
+    if (consent.accepted) {
+      const token = await deriveSessionToken(String(chatId), String(senderId));
+      await createBaleSalesSession(token);
+      const consentSaved = await setFollowUpConsent(token, consent.followUp);
+      if (!consentSaved) throw new Error("BALE_CONSENT_NOT_PERSISTED");
+      const firstQuestion = consent.followUp
+        ? "موافقت با پردازش اطلاعات و اجازه اختیاری پیگیری فروشنده ثبت شد.\n\nبرای شروع، شما در چه جایگاهی خرید می‌کنید؟ (مثلاً عمده‌فروش، صادرکننده، واردکننده یا خرده‌فروش)"
+        : "موافقت با پردازش اطلاعات ثبت شد. اجازه پیگیری فروشنده فعال نیست و هیچ درخواستی بدون اجازه جداگانه ارجاع نمی‌شود.\n\nبرای شروع، شما در چه جایگاهی خرید می‌کنید؟ (مثلاً عمده‌فروش، صادرکننده، واردکننده یا خرده‌فروش)";
+      await sendBaleMessage(chatId, firstQuestion);
+      return json({ ok: true, session_started: true });
+    }
+
+    const token = await deriveSessionToken(String(chatId), String(senderId));
+    const consentChange = followUpConsentChange(text);
+    if (consentChange !== null) {
+      const changed = await setFollowUpConsent(token, consentChange);
+      if (!changed) {
+        await sendBaleMessage(chatId, CONSENT_PROMPT);
+        return json({ ok: true, consent_required: true });
+      }
+      await sendBaleMessage(
+        chatId,
+        consentChange
+          ? "اجازهٔ پیگیری فروشنده ثبت شد. از این پس فقط در صورت درخواست صریح تو، درخواست مناسب به فروشنده ارجاع می‌شود."
+          : "اجازهٔ پیگیری فروشنده لغو شد. گفت‌وگو ادامه دارد، اما درخواست جدیدی به فروشنده ارجاع نخواهد شد.",
+      );
+      return json({ ok: true, follow_up_consent_updated: true });
+    }
+
+    const gatewayResult = await callSalesGateway(
+      token, chatId, messageId as number | string, updateId, text,
+    );
+    if (gatewayResult.status === 401) {
+      await sendBaleMessage(chatId, CONSENT_PROMPT);
+      return json({ ok: true, consent_required: true });
+    }
+
+    if (gatewayResult.status === 429) {
+      await sendBaleMessage(chatId, "تعداد پیام‌ها در مدت کوتاه زیاد شده است. لطفاً چند دقیقه دیگر دوباره پیام بده.");
+      return json({ ok: true, rate_limited: true });
+    }
+    if (gatewayResult.status < 200 || gatewayResult.status >= 300) {
+      throw new Error("SALES_GATEWAY_REQUEST_FAILED");
+    }
+
+    const reply = gatewayResult.body.assistant_reply;
+    if (gatewayResult.body.duplicate === true) {
+      // A repeated webhook update is already recorded. Do not send a second reply.
+      return json({ ok: true, duplicate: true });
+    }
+    if (typeof reply === "string" && reply.trim()) await sendBaleMessage(chatId, reply);
+    return json({ ok: true, processed: true });
+  } catch (error) {
+    const code = error instanceof Error ? error.message : "UNKNOWN";
+    console.error("SARINA Bale Sales webhook failed", code.slice(0, 80));
+    return json({ error: "Temporary processing failure" }, 503);
+  }
+});

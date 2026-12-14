@@ -76,7 +76,7 @@ Deno.serve(async(req:Request)=>{
  const{data:profile,error:profileError}=await admin.from("users").select("id").eq("auth_user_id",auth.user.id).maybeSingle();
  if(profileError||!profile)return reply(403,{ok:false,code:"SARINA_PROFILE_NOT_FOUND"},origin);
  const{data:order,error:orderError}=await admin.from("marketplace_orders")
-  .select("id,order_number,seller_id,status,fulfillment_status,stock_reserved_at,reservation_expires_at,buyer_contact_name,buyer_type,shipping_address,buyer_note")
+  .select("id,order_number,seller_id,status,fulfillment_status,stock_reserved_at,reservation_expires_at,buyer_contact_name,buyer_contact_phone,buyer_contact_email,buyer_contact_method,buyer_type,shipping_address,buyer_note")
   .eq("id",body.order_id).maybeSingle();
  if(orderError||!order)return reply(404,{ok:false,code:"ORDER_NOT_FOUND"},origin);
  const{data:seller,error:sellerError}=await admin.from("marketplace_sellers")
@@ -165,8 +165,14 @@ Deno.serve(async(req:Request)=>{
  }
  await admin.from("sarina_companion_notifications").update({
   title:"سفارش پذیرفته شد",
-  message_text:"سفارش "+order.order_number+" را پذیرفتید. "+(seller.seller_type==="farmer"?"مأموریت آماده‌سازی و ارسال در برنامه روزانه ثبت شد. ":"")+"موجودی تا ۲۴ ساعت رزرو شد؛ پرداخت و هماهنگی نهایی حمل هنوز باید انجام شود.",
-  payload:{order_id:order.id,order_number:order.order_number,status:"awaiting_payment",task_created:seller.seller_type==="farmer"}
+  message_text:"سفارش "+order.order_number+" را پذیرفتید. "+(seller.seller_type==="farmer"?"مأموریت آماده‌سازی و ارسال در برنامه روزانه ثبت شد. ":"")+"اکنون اطلاعات تماس خریدار برای هماهنگی در اختیار شماست. موجودی تا ۲۴ ساعت رزرو شد؛ پرداخت و هماهنگی نهایی حمل هنوز باید انجام شود.",
+  payload:{
+   order_id:order.id,order_number:order.order_number,status:"awaiting_payment",task_created:seller.seller_type==="farmer",
+   buyer_name:order.buyer_contact_name,buyer_type:order.buyer_type,
+   buyer_contact_method:order.buyer_contact_method,buyer_contact_phone:order.buyer_contact_phone,
+   buyer_contact_email:order.buyer_contact_email,delivery_address:order.shipping_address,
+   buyer_note:order.buyer_note
+  }
  }).eq("source_order_id",order.id).eq("recipient_user_id",profile.id);
  return reply(200,{ok:true,status:"awaiting_payment",task_created:seller.seller_type==="farmer"},origin);
 });

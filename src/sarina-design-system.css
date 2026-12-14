@@ -152,3 +152,39 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,
 .farmer-study-request-layout .expert-selector-group{display:grid;gap:10px;padding:14px;border:1px solid var(--sarina-line);border-radius:15px;background:var(--sarina-canvas,#f7f9f5)}
 .farmer-study-request-layout .expert-selector-group h3{margin:0;color:var(--sarina-ink);font-size:14px}
 .farmer-study-request-layout .expert-selector-group small{color:var(--sarina-muted,#718078);font-size:11px;line-height:1.7}
+
+
+/* Customer-facing SARINA Sales Gateway */
+.sarina-sales-chat{position:fixed;z-index:1200;right:18px;bottom:calc(18px + env(safe-area-inset-bottom));font-family:inherit}
+.sarina-sales-chat-launch{display:flex;align-items:center;gap:9px;border:0;border-radius:999px;background:var(--sarina-green-deep,#20583e);color:#fff;padding:13px 18px;box-shadow:0 8px 26px #173f3533;font-weight:700;cursor:pointer}
+.sarina-sales-chat-panel{position:absolute;right:0;bottom:62px;width:min(370px,calc(100vw - 28px));height:min(570px,calc(100dvh - 120px));display:flex;flex-direction:column;background:#fff;border:1px solid var(--sarina-line,#e5ebe3);border-radius:20px;box-shadow:0 18px 55px #183d2c2b;overflow:hidden}
+.sarina-sales-chat-panel>header{display:flex;align-items:center;justify-content:space-between;padding:15px 17px;background:#f2f6ef;color:#19392d;font-weight:800}
+.sarina-sales-chat-panel>header span{display:flex;align-items:center;gap:8px}
+.sarina-sales-chat-panel>header button,.sarina-sales-chat-panel form button{border:0;background:transparent;color:inherit;cursor:pointer}
+.sarina-sales-chat-start{padding:18px;display:flex;flex-direction:column;gap:12px;overflow:auto;color:#355447}
+.sarina-sales-chat-start>strong{font-size:16px;color:#19392d}
+.sarina-sales-chat-start p{font-size:12px;line-height:1.9;margin:0}
+.sarina-sales-chat-start label{display:flex;gap:8px;align-items:flex-start;font-size:12px;line-height:1.8}
+.sarina-sales-chat-start label input{margin-top:5px;accent-color:#2d7652}
+.sarina-sales-chat-start>button{border:0;border-radius:12px;background:#20583e;color:#fff;padding:11px;font-weight:700}
+.sarina-sales-chat-start>button:disabled{opacity:.45}
+.sarina-sales-chat-messages{flex:1;overflow:auto;padding:14px;display:flex;flex-direction:column;gap:10px;background:#fbfcfa}
+.sarina-sales-chat-message{max-width:88%;padding:9px 12px;border-radius:14px;background:#edf3ed;align-self:flex-start}
+.sarina-sales-chat-message.customer{background:#e2efe5;align-self:flex-end}
+.sarina-sales-chat-message.seller{background:#f8f1e4;border:1px solid #eee1c6;align-self:flex-start}
+.sarina-sales-chat-message small{font-size:10px;color:#78877e}
+.sarina-sales-chat-message p{font-size:13px;line-height:1.85;margin:3px 0 0;white-space:pre-wrap;overflow-wrap:anywhere}
+.sarina-sales-chat-typing{font-size:11px;color:#78877e}
+.sarina-sales-chat-panel form{display:flex;gap:8px;padding:10px;border-top:1px solid #e5ebe3}
+.sarina-sales-chat-panel form input{min-width:0;flex:1;border:1px solid #e5ebe3;border-radius:12px;padding:10px;font-size:13px}
+.sarina-sales-chat-panel form button{background:#20583e;color:#fff;border-radius:11px;padding:9px}
+.sarina-sales-chat-error{color:#a33b32;font-size:11px;padding:0 15px;line-height:1.7}
+.sarina-sales-chat-panel>footer{padding:8px 12px;text-align:center;font-size:10px;color:#78877e;border-top:1px solid #eef1ec}
+@media(max-width:480px){.sarina-sales-chat{right:12px;bottom:calc(12px + env(safe-area-inset-bottom))}.sarina-sales-chat-panel{right:0;width:calc(100vw - 24px);height:min(590px,calc(100dvh - 105px))}}
+
+.sarina-sales-chat-products{max-height:150px;overflow:auto;padding:8px 12px;border-top:1px solid #e5ebe3;background:#fff;display:flex;flex-direction:column;gap:7px}
+.sarina-sales-chat-products>strong{font-size:11px;color:#20583e}
+.sarina-sales-chat-products article{display:grid;grid-template-columns:1fr 1fr;gap:3px 8px;padding:8px;border:1px solid #e5ebe3;border-radius:10px;font-size:10px}
+.sarina-sales-chat-products article b{grid-column:1/-1;font-size:12px}
+.sarina-sales-chat-products article span{color:#355447}
+.sarina-sales-chat-products article small{color:#78877e}

@@ -3,6 +3,7 @@ import {BadgeCheck,ChevronLeft,ChevronRight,Leaf,PackageSearch,RefreshCw,Search,
 import {supabase} from "../lib/supabase";
 import MarketplaceBuyerWorkspace from "./MarketplaceBuyerWorkspace";
 import MarketplaceShareCard from "./MarketplaceShareCard";
+import SarinaSalesChat from "./SarinaSalesChat";
 
 type Category={id:string;code:string;name_fa:string;name_en:string;market_section:string;sort_order:number};
 type Product={id:string;seller_id:string;category_id:string;market_section:string;name:string;description:string|null;specifications:Record<string,unknown>;pricing_model:string;price:number|string|null;currency:string;unit_label:string;minimum_order_qty:number|string;stock_qty:number|string|null;reserved_qty:number|string;origin_country:string|null;origin_region:string|null;quality_grade:string|null;image_urls:unknown;regulated:boolean;regulatory_status:string;regulatory_reviewed_at:string|null;is_sarina_premium:boolean};
@@ -228,5 +229,6 @@ export default function MarketplaceWorkspace({userId}:{userId:string|null;role?:
   <div className="marketplace-footnote"><ShieldCheck size={15}/><span>اطلاعات تماس خصوصی فروشنده در پیوند هم‌رسانی منتشر نمی‌شود؛ لینک فقط اطلاعات عمومی و مجاز محصول را نمایش می‌دهد.</span>{refreshedAt&&<small>آخرین دریافت: {refreshedAt.toLocaleTimeString("fa-IR",{hour:"2-digit",minute:"2-digit"})}</small>}</div>
   </>}
   {sharedItem&&<div className="market-share-modal-backdrop"><MarketplaceShareCard itemType={sharedItem.type} itemId={sharedItem.id} onSellerClick={sharedItem.type==="catalog_product"?sellerLabel=>{const product=products.find(item=>item.id===sharedItem.id);if(product)setSelectedSellerId(product.seller_id);setSelectedSellerName(sellerLabel);setSharedItem(null);const url=new URL(window.location.href);url.searchParams.delete("market_share");window.history.replaceState({}, "", url.toString());}:undefined} onClose={()=>{setSharedItem(null);const url=new URL(window.location.href);url.searchParams.delete("market_share");window.history.replaceState({}, "", url.toString());}}/></div>}
+  <SarinaSalesChat/>
  </section>;
 }
