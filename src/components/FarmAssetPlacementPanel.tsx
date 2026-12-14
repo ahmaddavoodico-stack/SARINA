@@ -218,43 +218,16 @@ export default function FarmAssetPlacementPanel({ farmId, fields, onSaved }: { f
     } finally { setBusy(false); }
   }
 
-  if (!intent) {
-    if (!deferredAssets.length) return null;
-    return (
-      <div dir="rtl" style={panelStyle}>
-        <b style={{ fontSize: 12 }}>بناهای باقی‌مانده برای جانمایی</b>
-        <div style={noticeStyle}>{deferredAssets.length} مورد هنوز ثبت نشده و حذف هم نشده است: {deferredAssets.slice(0, 4).map((item) => item.name).join("، ")}{deferredAssets.length > 4 ? " و موارد دیگر" : ""}</div>
-        <button type="button" onClick={() => { setAssetQueue((current) => [...deferredAssets, ...current]); setDeferredAssets([]); }} style={primaryButton}>ادامه جانمایی</button>
-      </div>
-    );
-  }
-  return (
-    <div dir="rtl" style={panelStyle}>
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
-        <b style={{ fontSize: 12 }}>{intent.name}</b>
-        <button type="button" onClick={() => { setDeferredAssets((current) => [...current.filter((item) => item.name !== intent.name), { name: intent.name, asset_type: intent.kind, use: intent.use, status: intent.status, location_hint: intent.locationHint }]); cancelPlacement(); setIntent(null); setError(""); setNotice("این بنا حذف نشد؛ برای جانمایی بعدی نگه داشته شد."); }} style={smallButton}>بعداً</button>
-      </div>
-      <div style={noticeStyle}>
-        <b>مرحله {Math.min(completedAssets + 1, totalAssets || 1)} از {Math.max(totalAssets, completedAssets + 1)}</b>
-        <div>{placementLocked ? "ماکت در این نقطه رها شده است؛ اندازه را تنظیم کن و تثبیتش کن." : "ماکت زرد روی نقشه را با انگشت بکش و در محل مناسب رها کن."}</div>
-      </div>
-      {intent.locationHint && <div style={{ fontSize: 10, color: "#607a63", marginTop: 6 }}>توضیح مکانی اعلام‌شده: {intent.locationHint} — این توضیح به‌تنهایی مختصات دقیق نیست.</div>}
-      <label style={labelStyle}>اندازه نمایشی ماکت
-        <input type="range" min="0.5" max="2.5" step="0.1" value={scale} onChange={(event) => changeScale(Number(event.target.value))} style={{ width: "100%" }} />
-        <span style={{ fontSize: 10, color: "#607a63" }}>{scale.toFixed(1)}× — فقط اندازه نمایشی، نه ابعاد واقعی</span>
-      </label>
-      {notice && <div role="status" style={noticeStyle}>{notice}</div>}
-      {error && <div role="alert" style={errorStyle}>{error}</div>}
-      <button type="button" disabled={busy || !placementPoint || !placementLocked} onClick={save} style={{ ...primaryButton, opacity: placementLocked ? 1 : 0.5 }}>
-        {busy ? "در حال ثبت…" : "تثبیت سازه و نمایش مورد بعدی"}
-      </button>
-    </div>
-  );
+  useEffect(() => {
+    const onScale = (event: Event) => changeScale(Number((event as CustomEvent).detail));
+    const onConfirm = () => { void save(); };
+    window.addEventListener("sarina:placement-scale", onScale);
+    window.addEventListener("sarina:placement-confirm", onConfirm);
+    return () => {
+      window.removeEventListener("sarina:placement-scale", onScale);
+      window.removeEventListener("sarina:placement-confirm", onConfirm);
+    };
+  }, [save]);
+  return null;
 }
 
-const panelStyle: CSSProperties = { position: "absolute", zIndex: 20, right: 10, bottom: 10, width: "min(300px, calc(100% - 20px))", maxHeight: "46%", overflow: "auto", boxSizing: "border-box", background: "#fffffffa", border: "1px solid #cbd9c8", borderRadius: 13, padding: 11, boxShadow: "0 4px 16px #203b2818", color: "#294a34" };
-const labelStyle: CSSProperties = { display: "block", fontSize: 10, fontWeight: 700, color: "#49634b", margin: "8px 0 4px" };
-const smallButton: CSSProperties = { border: "1px solid #cbd9c8", borderRadius: 7, background: "#fff", color: "#294a34", padding: "3px 8px", cursor: "pointer", fontSize: 10 };
-const primaryButton: CSSProperties = { width: "100%", border: "1px solid #2f7548", borderRadius: 9, background: "#2f7548", color: "#fff", padding: 9, fontSize: 11, fontWeight: 800, marginTop: 9, cursor: "pointer" };
-const noticeStyle: CSSProperties = { fontSize: 10, color: "#31543c", background: "#eef5ec", padding: 8, borderRadius: 8, marginTop: 8, lineHeight: 1.6 };
-const errorStyle: CSSProperties = { fontSize: 10, color: "#9a3f2d", background: "#fff0eb", padding: 8, borderRadius: 8, marginTop: 8 };
