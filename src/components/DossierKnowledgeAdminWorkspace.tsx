@@ -90,7 +90,7 @@ export default function DossierKnowledgeAdminWorkspace(){
   </div>
   {error&&<div role="alert" style={{background:"#fff1ef",border:"1px solid #edc7c1",color:"#9a3026",padding:12,borderRadius:10,marginBottom:12}}>{error}</div>}
   {notice&&<div role="status" style={{background:"#eff8f1",border:"1px solid #cfe5d3",color:"#25603b",padding:12,borderRadius:10,marginBottom:12}}>{notice}</div>}
-  <div style={{display:"grid",gridTemplateColumns:"minmax(260px,.85fr) minmax(0,1.5fr)",gap:14,alignItems:"start"}}>
+  <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(min(100%,360px),1fr))",gap:14,alignItems:"start"}}>
    <section style={{background:"#fff",border:"1px solid #e0e9e2",borderRadius:15,padding:13}}>
     <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:8,marginBottom:10}}><strong>فهرست قواعد</strong><Filter size={16}/></div>
     <select value={filter} onChange={e=>setFilter(e.target.value)} style={{...inputStyle,marginBottom:10}}><option value="all">همه وضعیت‌ها</option><option value="draft">پیش‌نویس‌ها</option><option value="published">منتشرشده‌ها</option><option value="retired">بایگانی‌شده‌ها</option></select>
@@ -98,7 +98,7 @@ export default function DossierKnowledgeAdminWorkspace(){
    </section>
    <section style={{background:"#fff",border:"1px solid #e0e9e2",borderRadius:15,padding:16}}>
     <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:8,flexWrap:"wrap",marginBottom:14}}><div><strong style={{fontSize:17}}>{selected?"ویرایش قاعده":"ساخت قاعده جدید"}</strong><p style={{margin:"4px 0 0",fontSize:12,color:"#6c8073"}}>ذخیره همیشه پیش‌نویس می‌سازد؛ انتشار نیازمند اقدام جداگانه است.</p></div>{selected&&<span style={{fontSize:12,color:"#6c8073"}}>{statusLabels[selected.status]} · نسخه {selected.version}</span>}</div>
-    <div style={{display:"grid",gridTemplateColumns:"repeat(2,minmax(0,1fr))",gap:10}}>
+    <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(min(100%,240px),1fr))",gap:10}}>
      <label style={labelStyle}>شناسه یکتا (slug)<input value={draft.slug} onChange={e=>change("slug",e.target.value)} placeholder="field_crop_identity_fa" style={inputStyle} dir="ltr"/></label>
      <label style={labelStyle}>عنوان<input value={draft.title} onChange={e=>change("title",e.target.value)} style={inputStyle}/></label>
      <label style={labelStyle}>دسته<select value={draft.category} onChange={e=>change("category",e.target.value)} style={inputStyle}>{categories.map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></label>
