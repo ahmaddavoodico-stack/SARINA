@@ -1,4 +1,4 @@
-# SARINA Language Dictionary — v1.6.0
+# SARINA Language Dictionary — v1.7.0
 
 ## Purpose
 The shared dictionary gives SARINA a consistent meaning layer for Persian (fa), Arabic (ar), Azerbaijani in Latin script (az), and English (en). It is used by:
@@ -37,13 +37,31 @@ Add entries to `SARINA_AGRICULTURAL_DICTIONARY` with:
 Do not add an uncertain local synonym as a canonical translation. Ask a bilingual agricultural reviewer to verify regional terms, especially dialect words. Increment `SARINA_DICTIONARY_VERSION` for material changes and add a test for every new matching behavior.
 
 ## Current coverage
-Version 1.6.0 contains 69 curated agricultural entries and a separate conversational-style guidance layer. It retains the original 51 scientific core concepts, adds five initial AGROVOC-aligned concepts, adds four FAO/FAO-IPPC terminology concepts, and includes three additional AGROVOC water/irrigation concepts. Conversational recognition covers four standard languages and starter regional phrases for:
+Version 1.7.0 contains 76 curated agricultural entries and a separate conversational-style guidance layer. It retains the original 51 scientific core concepts, adds five initial AGROVOC-aligned concepts, adds four FAO/FAO-IPPC terminology concepts, and includes three additional AGROVOC water/irrigation concepts. Conversational recognition covers four standard languages and starter regional phrases for:
 - Southern Iran / Khuzestan-style Persian: informal phrases for salinity, water remaining in the soil, ponding near trees, irrigation turns, yellowing leaves and drying palms.
 - Iraqi colloquial Arabic: everyday wording for salty water/soil, irrigation, tired date palms and yellowing leaves.
 - Conversational Azerbaijani: everyday phrases for salty soil/water, irrigation, yellowing and drying trees.
 
 These are starter recognition phrases, not an exhaustive dialect atlas. Local speech varies by town, family and speaker. A match only helps SARINA understand the question; it does not establish a diagnosis or a verified farm condition. Before adding more region-specific phrases, collect farmer wording and have a bilingual agricultural reviewer confirm the intended meaning. The dictionary remains a maintained core vocabulary, not a claim that every crop, dialect, disease, or agricultural term is covered.
 
+
+
+## Regional expansion — v1.7.0
+
+This release expands the maintained core vocabulary for:
+- **Khuzestan / southern Iranian Persian:** common farm wording for irrigation turns, water sources, inter-row and under-tree cropping, palm health observations, and drainage.
+- **Southern Iraqi Arabic:** colloquial variants for salty water and soil, irrigation turns, water remaining in the field, palm weakness, yellow fronds, trunk oozing, and palm offshoots.
+- **Azerbaijani Turkish (Latin script):** practical terms for saline soil and water, drip irrigation, irrigation turns, drainage, palm offshoots, intercropping, and crop production.
+- **Cross-region farm records:** farm water source, the local area unit dunum/dönüm, intercropping, red palm weevil, termite damage, and trunk gummosis as an observation.
+
+The seven new canonical concepts are irrigation_turn, water_source, dunum_area_unit, intercropping, red_palm_weevil, termite_damage, and trunk_gummosis. Existing entries also gained conversational synonyms.
+
+**Important safeguards**
+- A local phrase is a recognition hint, not a confirmed diagnosis or farm fact.
+- The size of a dunum/dönüm differs by country and locality. SARINA must ask which local unit is meant before converting it to hectares.
+- Iraqi colloquial phrases and regional variants should be reviewed by speakers from the target governorates before being treated as authoritative. The current additions are starter coverage, not an exhaustive dialect atlas.
+- Terms such as trunk oozing, yellow fronds, holes or a weak crown must remain observations; they do not prove a specific pest or disease.
+- Azerbaijani is maintained in Latin script. If a speaker uses another script or a local pronunciation not covered by the list, SARINA should preserve the wording and clarify rather than guess.
 
 ## FAO terminology integration — v1.2.0
 The dictionary now includes a small, curated AGROVOC-aligned expansion rather than importing the entire thesaurus blindly.
