@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "../lib/supabase";
 // @ts-ignore - plain JavaScript projection module.
 import { createProjection } from "../engine/geo/projection.js";
@@ -24,6 +24,17 @@ function ringOf(value: any): [number, number][] {
   const g = geometry(value);
   const ring = g?.type === "Polygon" ? g.coordinates?.[0] : g?.type === "MultiPolygon" ? g.coordinates?.[0]?.[0] : null;
   return Array.isArray(ring) ? ring.map((p: any) => [Number(p[0]), Number(p[1])] as [number, number]).filter((p: number[]) => p.every(Number.isFinite)) : [];
+}
+function boundaryYaw(ring: [number, number][] | undefined, width: number, depth: number) {
+  if (!Array.isArray(ring) || ring.length < 2) return 0;
+  let longest: [number, number] = [1, 0], longestLength = 0;
+  for (let i = 0; i < ring.length; i++) {
+    const a = ring[i], b = ring[(i + 1) % ring.length];
+    const dx = b[0] - a[0], dz = b[1] - a[1], length = Math.hypot(dx, dz);
+    if (length > longestLength) { longest = [dx, dz]; longestLength = length; }
+  }
+  if (!longestLength) return 0;
+  return width >= depth ? Math.atan2(-longest[1], longest[0]) : Math.atan2(longest[0], longest[1]);
 }
 
 function recoverPlacementIntents(draft: any): AssetIntent[] {
@@ -68,22 +79,23 @@ function resolveKind(asset: AssetIntent): Kind {
   return "house";
 }
 
-export default function FarmAssetPlacementPanel({ farmId, fields, onSaved }: { farmId: string; fields: Field[]; onSaved?: () => void }) {
+export default function FarmAssetPlacementPanel({ farmId, fields }: { farmId: string; fields: Field[] }) {
   const [intent, setIntent] = useState<{ kind: Kind; name: string; locationHint: string; use?: string; status?: string } | null>(null);
   const [assetQueue, setAssetQueue] = useState<AssetIntent[]>([]);
-  const [deferredAssets, setDeferredAssets] = useState<AssetIntent[]>([]);
   const [scale, setScale] = useState(1);
-  const [totalAssets, setTotalAssets] = useState(0);
-  const [completedAssets, setCompletedAssets] = useState(0);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  const [notice, setNotice] = useState("");
+  const [editingAssetId, setEditingAssetId] = useState<string | null>(null);
   const seenAssetKeysRef = useRef(new Set<string>());
   const savedAssetNamesRef = useRef(new Set<string>());
   const placementPoint = useFarmStore((s: any) => s.placementPoint);
+  const placementDraft = useFarmStore((s: any) => s.placementDraft);
+  const sceneGeometry = useFarmStore((s: any) => s.model?.geometry);
+  const modelCenter = useFarmStore((s: any) => s.model?.geometry?.centroid);
+  const addPlacedStructure = useFarmStore((s: any) => s.addPlacedStructure);
+  const updatePlacedStructure = useFarmStore((s: any) => s.updatePlacedStructure);
   const placementLocked = useFarmStore((s: any) => s.placementLocked);
   const beginPlacement = useFarmStore((s: any) => s.beginPlacement);
   const updatePlacementDraft = useFarmStore((s: any) => s.updatePlacementDraft);
+  const lockPlacement = useFarmStore((s: any) => s.lockPlacement);
   const cancelPlacement = useFarmStore((s: any) => s.cancelPlacement);
   const primary = useMemo(() => fields.map((field) => ({ field, ring: ringOf(field.boundary) }))
     .filter((item) => item.ring.length >= 4)
@@ -112,7 +124,6 @@ export default function FarmAssetPlacementPanel({ farmId, fields, onSaved }: { f
         return true;
       });
       if (fresh.length) {
-        setTotalAssets((current) => current + fresh.length);
         setAssetQueue((current) => [...current, ...fresh].slice(0, 40));
       }
     };
@@ -154,11 +165,40 @@ export default function FarmAssetPlacementPanel({ farmId, fields, onSaved }: { f
     const kind = resolveKind(asset);
     const name = String(asset.name || catalog[kind].label).trim().slice(0, 120);
     setIntent({ kind, name, locationHint: String(asset.location_hint || "").slice(0, 240), use: String(asset.use || "").slice(0, 240), status: String(asset.status || "").slice(0, 120) });
-    setScale(1);
-    setError("");
-    setNotice("ماکت این سازه روی نقشه ظاهر شد. آن را با انگشت به محل دلخواه بکش، رها کن و اندازه‌اش را تنظیم کن.");
-    beginPlacement({ kind, scale: 1, name });
-  }, [assetQueue, intent, beginPlacement]);
+    const def = catalog[kind];
+    const parcelSpan = Math.min(Number(sceneGeometry?.bbox?.width) || 0, Number(sceneGeometry?.bbox?.depth) || 0);
+    const initialScale = parcelSpan > 0 ? Math.max(1, Math.min(6, (parcelSpan * 0.075) / Math.max(def.width, def.depth))) : 1;
+    const yawRad = boundaryYaw(sceneGeometry?.ring, def.width, def.depth);
+    setScale(initialScale);
+    // Place the first preview at the parcel centre, scaled to remain visible at farm scale.
+    const seedPoint = Array.isArray(modelCenter) && modelCenter.length >= 2 && modelCenter.every((value: any) => Number.isFinite(Number(value)))
+      ? [Number(modelCenter[0]), Number(modelCenter[1])] as [number, number]
+      : [0, 0] as [number, number];
+    beginPlacement({ kind, scale: initialScale, name, yawRad }, seedPoint);
+  }, [assetQueue, intent, beginPlacement, modelCenter, sceneGeometry]);
+
+  function changeRotation(value: number) {
+    updatePlacementDraft({ yawRad: value * Math.PI / 180 });
+  }
+
+  async function startEditing(assetId: string) {
+    if (!assetId || !projection) return;
+    const { data, error } = await db.from('farm_assets').select('id,asset_type,asset_name,location,notes,metadata').eq('id', assetId).eq('farm_id', farmId).maybeSingle();
+    if (error || !data) { console.error('Could not load farm asset for editing:', error); return; }
+    const meta = data.metadata || {};
+    const kind = (catalog[meta.kind as Kind] ? meta.kind : resolveKind({ name: data.asset_name, asset_type: data.asset_type })) as Kind;
+    const def = catalog[kind];
+    const coordinates = data.location?.coordinates;
+    if (!Array.isArray(coordinates) || coordinates.length < 2) return;
+    const local = projection.toLocal(Number(coordinates[0]), Number(coordinates[1]));
+    const currentScale = Math.max(0.5, Math.min(8, Number(meta.visual_scale) || (Number(meta.width_m) / def.width) || 1));
+    const yawRad = Number(meta.rotation_deg || 0) * Math.PI / 180;
+    setIntent({ kind, name: String(data.asset_name || def.label), locationHint: String(data.notes || ''), use: String(meta.farmer_reported_use || ''), status: String(meta.farmer_reported_status || '') });
+    setEditingAssetId(assetId);
+    setScale(currentScale);
+    beginPlacement({ kind, scale: currentScale, name: String(data.asset_name || def.label), yawRad, editAssetId: assetId }, local);
+    lockPlacement();
+  }
 
   function changeScale(value: number) {
     setScale(value);
@@ -166,10 +206,11 @@ export default function FarmAssetPlacementPanel({ farmId, fields, onSaved }: { f
   }
 
   async function save() {
-    if (!intent || !primary || !projection || !placementPoint || !placementLocked) { setError("ابتدا ماکت را روی محل دلخواه بکش و رها کن."); return; }
+    if (!intent || !primary || !projection || !placementPoint || !placementLocked) return;
     const p = projection.toWgs84(placementPoint[0], placementPoint[1]);
     const def = catalog[intent.kind];
-    const visualScale = Math.max(0.5, Math.min(2.5, scale));
+    const visualScale = Math.max(0.5, Math.min(8, scale));
+    const yawRad = Number(placementDraft?.yawRad) || 0;
     const payload = {
       farm_id: farmId,
       field_id: primary.field.id,
@@ -188,6 +229,7 @@ export default function FarmAssetPlacementPanel({ farmId, fields, onSaved }: { f
         height_m: def.height * visualScale,
         diameter_m: def.width * visualScale,
         visual_scale: visualScale,
+        rotation_deg: yawRad * 180 / Math.PI,
         dimensions_are_display_only: true,
         measurement_status: "display_scale_only",
         placement_status: "farmer_confirmed",
@@ -198,57 +240,55 @@ export default function FarmAssetPlacementPanel({ farmId, fields, onSaved }: { f
         operational_status_provenance: intent.status ? "farmer_reported" : "not_reported",
       },
     };
-    setBusy(true); setError("");
     try {
-      const { error: insertError } = await db.from("farm_assets").insert(payload);
-      if (insertError) throw insertError;
+      let savedId = editingAssetId;
+      if (editingAssetId) {
+        const { error: updateError } = await db.from('farm_assets').update(payload).eq('id', editingAssetId).eq('farm_id', farmId);
+        if (updateError) throw updateError;
+      } else {
+        const { data: inserted, error: insertError } = await db.from("farm_assets").insert(payload).select("id").single();
+        if (insertError) throw insertError;
+        savedId = String(inserted?.id || '');
+      }
+      const local = projection.toLocal(p.longitude, p.latitude);
+      const elevation = sceneGeometry?.elevation || { baseMeters: 0.9, slopePercent: { x: 0, z: 0 } };
+      const width = def.width * visualScale, depth = def.depth * visualScale, height = def.height * visualScale;
+      const placedStructure = {
+        id: "asset-" + String(savedId || Date.now()),
+        name: intent.name,
+        type: intent.kind,
+        shape: intent.kind === "water_tank" ? "cylinder" : "box",
+        x: local[0],
+        y: elevation.baseMeters + ((elevation.slopePercent?.x || 0) / 100) * local[0] + ((elevation.slopePercent?.z || 0) / 100) * local[1],
+        z: local[1],
+        yawRad,
+        footprint: { width, depth, height, diameter: width },
+        details: { measurementStatus: "display_scale_only", dimensionsAreDisplayOnly: true, visualScale },
+      };
+      if (editingAssetId) updatePlacedStructure(placedStructure); else addPlacedStructure(placedStructure);
       savedAssetNamesRef.current.add(intent.name.toLowerCase());
-      setCompletedAssets((current) => current + 1);
-      setNotice("این سازه تثبیت و در پرونده مزرعه ثبت شد. سازه بعدی آماده می‌شود. 🌱");
-      setIntent(null); setScale(1); cancelPlacement();
-      onSaved?.();
-    } catch (e: any) {
-      setError(e?.message || "ذخیره بنا انجام نشد.");
-    } finally { setBusy(false); }
+      setIntent(null); setScale(1); setEditingAssetId(null); cancelPlacement();
+    } catch (error) {
+      console.error("Failed to save farm asset placement:", error);
+    }
   }
 
-  if (!intent) {
-    if (!deferredAssets.length) return null;
-    return (
-      <div dir="rtl" style={panelStyle}>
-        <b style={{ fontSize: 12 }}>بناهای باقی‌مانده برای جانمایی</b>
-        <div style={noticeStyle}>{deferredAssets.length} مورد هنوز ثبت نشده و حذف هم نشده است: {deferredAssets.slice(0, 4).map((item) => item.name).join("، ")}{deferredAssets.length > 4 ? " و موارد دیگر" : ""}</div>
-        <button type="button" onClick={() => { setAssetQueue((current) => [...deferredAssets, ...current]); setDeferredAssets([]); }} style={primaryButton}>ادامه جانمایی</button>
-      </div>
-    );
-  }
-  return (
-    <div dir="rtl" style={panelStyle}>
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
-        <b style={{ fontSize: 12 }}>{intent.name}</b>
-        <button type="button" onClick={() => { setDeferredAssets((current) => [...current.filter((item) => item.name !== intent.name), { name: intent.name, asset_type: intent.kind, use: intent.use, status: intent.status, location_hint: intent.locationHint }]); cancelPlacement(); setIntent(null); setError(""); setNotice("این بنا حذف نشد؛ برای جانمایی بعدی نگه داشته شد."); }} style={smallButton}>بعداً</button>
-      </div>
-      <div style={noticeStyle}>
-        <b>مرحله {Math.min(completedAssets + 1, totalAssets || 1)} از {Math.max(totalAssets, completedAssets + 1)}</b>
-        <div>{placementLocked ? "ماکت در این نقطه رها شده است؛ اندازه را تنظیم کن و تثبیتش کن." : "ماکت زرد روی نقشه را با انگشت بکش و در محل مناسب رها کن."}</div>
-      </div>
-      {intent.locationHint && <div style={{ fontSize: 10, color: "#607a63", marginTop: 6 }}>توضیح مکانی اعلام‌شده: {intent.locationHint} — این توضیح به‌تنهایی مختصات دقیق نیست.</div>}
-      <label style={labelStyle}>اندازه نمایشی ماکت
-        <input type="range" min="0.5" max="2.5" step="0.1" value={scale} onChange={(event) => changeScale(Number(event.target.value))} style={{ width: "100%" }} />
-        <span style={{ fontSize: 10, color: "#607a63" }}>{scale.toFixed(1)}× — فقط اندازه نمایشی، نه ابعاد واقعی</span>
-      </label>
-      {notice && <div role="status" style={noticeStyle}>{notice}</div>}
-      {error && <div role="alert" style={errorStyle}>{error}</div>}
-      <button type="button" disabled={busy || !placementPoint || !placementLocked} onClick={save} style={{ ...primaryButton, opacity: placementLocked ? 1 : 0.5 }}>
-        {busy ? "در حال ثبت…" : "تثبیت سازه و نمایش مورد بعدی"}
-      </button>
-    </div>
-  );
+  useEffect(() => {
+    const onScale = (event: Event) => changeScale(Number((event as CustomEvent).detail));
+    const onConfirm = () => { void save(); };
+    const onRotation = (event: Event) => changeRotation(Number((event as CustomEvent).detail));
+    const onEdit = (event: Event) => { const id = String((event as CustomEvent).detail?.assetId || ''); if (id) void startEditing(id); };
+    window.addEventListener("sarina:placement-scale", onScale);
+    window.addEventListener("sarina:placement-confirm", onConfirm);
+    window.addEventListener('sarina:placement-rotation', onRotation);
+    window.addEventListener('sarina:edit-farm-asset', onEdit);
+    return () => {
+      window.removeEventListener("sarina:placement-scale", onScale);
+      window.removeEventListener("sarina:placement-confirm", onConfirm);
+      window.removeEventListener('sarina:placement-rotation', onRotation);
+      window.removeEventListener('sarina:edit-farm-asset', onEdit);
+    };
+  }, [save, editingAssetId, projection]);
+  return null;
 }
 
-const panelStyle: CSSProperties = { position: "absolute", zIndex: 20, right: 10, bottom: 10, width: "min(300px, calc(100% - 20px))", maxHeight: "46%", overflow: "auto", boxSizing: "border-box", background: "#fffffffa", border: "1px solid #cbd9c8", borderRadius: 13, padding: 11, boxShadow: "0 4px 16px #203b2818", color: "#294a34" };
-const labelStyle: CSSProperties = { display: "block", fontSize: 10, fontWeight: 700, color: "#49634b", margin: "8px 0 4px" };
-const smallButton: CSSProperties = { border: "1px solid #cbd9c8", borderRadius: 7, background: "#fff", color: "#294a34", padding: "3px 8px", cursor: "pointer", fontSize: 10 };
-const primaryButton: CSSProperties = { width: "100%", border: "1px solid #2f7548", borderRadius: 9, background: "#2f7548", color: "#fff", padding: 9, fontSize: 11, fontWeight: 800, marginTop: 9, cursor: "pointer" };
-const noticeStyle: CSSProperties = { fontSize: 10, color: "#31543c", background: "#eef5ec", padding: 8, borderRadius: 8, marginTop: 8, lineHeight: 1.6 };
-const errorStyle: CSSProperties = { fontSize: 10, color: "#9a3f2d", background: "#fff0eb", padding: 8, borderRadius: 8, marginTop: 8 };
