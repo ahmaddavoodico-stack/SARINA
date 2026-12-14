@@ -718,7 +718,7 @@ Deno.serve(async (req: Request) => {
     }
 
     if (isStartCommand(text)) {
-      await sendBaleMessage(chatId, CONSENT_PROMPT + "\n\nبرای اتصال گفت‌وگوی یک سفارش به بله، کد پیگیری خصوصی همان سفارش را با این قالب بفرست:\nپیوند کدپیگیری");
+      await sendBaleMessage(chatId, CONSENT_PROMPT + "\n\nبرای ثبت سفارش تازه، بنویس: «سفارش جدید».\nبرای اتصال گفت‌وگوی یک سفارش ثبت‌شده در سایت، کد پیگیری خصوصی را با این قالب بفرست: «پیوند کدپیگیری».");
       return json({ ok: true, consent_required: true });
     }
 
