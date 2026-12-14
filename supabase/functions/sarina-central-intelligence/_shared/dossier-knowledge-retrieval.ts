@@ -16,7 +16,7 @@ export type DossierKnowledgeResult = {
   status: "matched" | "no_match" | "unavailable";
   candidates: DossierKnowledgeCandidate[];
 };
-type DossierKnowledgeRpcClient = {
+export type DossierKnowledgeRpcClient = {
   rpc(name: string, args: Record<string, unknown>): PromiseLike<{
     data: unknown;
     error: { message?: string; code?: string } | null;
