@@ -18,7 +18,7 @@ Status: implementation foundation committed; **not deployed** and not connected 
 - Searches published products from verified sellers; farmer listings additionally require a published, farmer-approved offer.
 - Returns catalog facts with unknown price/stock kept explicitly unknown.
 
-Consent-checked seller lead creation and a seller follow-up task are now connected to the existing marketplace tables. A lead is created only after an explicit customer request, separate follow-up consent, a current session, and a product that was offered in that session. Authenticated quote requests remain separate because the existing quote table requires a real SARINA buyer account. Website/Bale client adapters and production deployment are still pending.
+Consent-checked seller lead creation and a seller follow-up task are now connected to the existing marketplace tables. A lead is created only after an explicit customer request, separate follow-up consent, a current session, and a product that was offered in that session. Authenticated quote requests remain separate because the existing quote table requires a real SARINA buyer account. Seller owners can now read the private thread and send authenticated replies through the seller inbox. The gateway exposes an authenticated-session polling action for customer web clients. Automatic Bale delivery, website customer chat polling UI, and production deployment are still pending.
 
 ## Required Edge Function configuration before deployment
 
