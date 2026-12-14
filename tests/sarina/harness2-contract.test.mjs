@@ -51,8 +51,8 @@ test('market research missions are idempotent and do not promote their own findi
 test('the Harness² integration remains an isolated evaluation layer, not a production runtime dependency', async () => {
   const architecture = await read('docs/architecture/sarina-harness2-improvement-layer.md');
   assert.match(architecture, /Do \*\*not\*\* install Harness² in the web client, Vercel production runtime, or Supabase Edge Functions/i);
-  assert.match(architecture, /does not change farmer-facing prompts/i);
-  assert.match(architecture, /Propose.*Probe.*Compose/s);
+  assert.match(architecture, /never routes live farmer traffic through Harness²/i);
+  assert.match(architecture, /Propose–Probe–Compose/);
   assert.match(architecture, /human review/i);
   const packageJson = JSON.parse(await read('package.json'));
   assert.equal(packageJson.dependencies?.harness2, undefined);
