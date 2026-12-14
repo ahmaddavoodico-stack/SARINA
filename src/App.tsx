@@ -198,6 +198,8 @@ function HomePage({session,go}:{session:Session;sarinaUserId:string|null;request
 
 type AdminData={users:any[];organizations:any[];applications:any[];services:any[];requests:any[];farms:any[]};
 function AdminConsole({page,go}:{page:Page;go:(p:Page)=>void}){
+ const [adminUserId,setAdminUserId]=useState("");
+ useEffect(()=>{let active=true;if(supabase){void supabase.auth.getSession().then(({data,error})=>{if(active&&!error)setAdminUserId(data.session?.user.id||"");});}return()=>{active=false;};},[]);
  const[data,setData]=useState<AdminData>({users:[],organizations:[],applications:[],services:[],requests:[],farms:[]});
  const[applicationAccessDrafts,setApplicationAccessDrafts]=useState<Record<string,ReportAccessDraft>>({});
  const[reportAccessGrants,setReportAccessGrants]=useState<any[]>([]);
@@ -280,7 +282,7 @@ function AdminConsole({page,go}:{page:Page;go:(p:Page)=>void}){
      <div><span className="executive-kicker">SARINA · EXECUTIVE OFFICE</span><h2>اتاق فرمان SARINA</h2><p>وضعیت سامانه، کارهای نیازمند توجه و مسیرهای مدیریتی.</p></div>
      <div className="executive-date"><span>پنل مدیر کل</span><strong>{new Date().toLocaleDateString("fa-IR",{weekday:"long",day:"numeric",month:"long"})}</strong><small>داده‌های نمایش‌داده‌شده از آخرین دریافت سامانه</small></div>
     </div>
-    <AdminHarnessAccessPanel/>
+    {adminUserId&&<AdminHarnessAccessPanel adminUserId={adminUserId}/ >}
     <div className="executive-section-head"><div><span>CONTROL ROOM</span><h3>نمای زنده عملیات</h3></div><span className="executive-live"><i/> آخرین دریافت اطلاعات</span></div>
     <div className="executive-metrics">
      {[{label:"کاربران ثبت‌شده",value:data.users.length,page:"admin-users" as Page,icon:Users,tone:"green"},{label:"سازمان‌ها",value:data.organizations.length,page:"admin-organizations" as Page,icon:Building2,tone:"gold"},{label:"درخواست عضویت سازمان",value:data.applications.length,page:"admin-applications" as Page,icon:ClipboardList,tone:"blue"},{label:"خدمات سازمانی",value:data.services.length,page:"admin-services" as Page,icon:ShieldCheck,tone:"green"},{label:"درخواست‌های کشاورزان",value:data.requests.length,page:"admin-requests" as Page,icon:Activity,tone:"blue"},{label:"مزارع ثبت‌شده",value:data.farms.length,page:"admin-farms" as Page,icon:Sprout,tone:"gold"}].map(item=><button className="executive-metric" key={item.page} onClick={()=>go(item.page)}><span className={"executive-metric-icon "+item.tone}><item.icon size={19}/></span><small>{item.label}</small><strong>{item.value.toLocaleString("fa-IR")}</strong><em>ورود به بخش <ArrowLeft size={13}/></em></button>)}
