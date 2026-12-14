@@ -1,6 +1,11 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.119.2";
-import { getNextSalesStep } from "./_shared/sales-conversation.ts";
+import {
+  applySalesAnswer,
+  getNextSalesStep,
+  isReadyForProductMatching,
+  type SalesProfile,
+} from "./_shared/sales-conversation.ts";
 import {
   cleanGatewayText,
   constantTimeSecretMatch,
@@ -11,6 +16,8 @@ import {
 } from "./_shared/sales-gateway-security.ts";
 
 const MAX_BODY_BYTES = 8_192;
+const MODEL = "openai/gpt-oss-20b";
+const GROQ_ENDPOINT = "https://api.groq.com/openai/v1/chat/completions";
 
 function getAdminClient() {
   const url = Deno.env.get("SUPABASE_URL");
@@ -56,9 +63,7 @@ async function verifyTurnstile(token: string, origin: string): Promise<boolean> 
     form.set("secret", secret);
     form.set("response", token);
     const response = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", {
-      method: "POST",
-      body: form,
-      signal: AbortSignal.timeout(5_000),
+      method: "POST", body: form, signal: AbortSignal.timeout(5_000),
     });
     if (!response.ok) return false;
     const result = await response.json();
@@ -70,98 +75,206 @@ async function verifyTurnstile(token: string, origin: string): Promise<boolean> 
 
 async function createSession(body: Record<string, unknown>, req: Request, origin: string): Promise<Response> {
   const channel = cleanGatewayText(body.channel, 12);
-  if (channel !== "web" && channel !== "bale") {
-    return json({ error: "Unsupported channel" }, 400, origin);
-  }
+  if (channel !== "web" && channel !== "bale") return json({ error: "Unsupported channel" }, 400, origin);
   if (body.data_processing_consent !== true) {
     return json({ error: "برای شروع گفت‌وگو، موافقت با پردازش اطلاعات لازم است." }, 400, origin);
   }
-
   const expectedConsentVersion = Deno.env.get("SALES_GATEWAY_CONSENT_VERSION") ?? "sales-v1";
   const consentVersion = cleanGatewayText(body.consent_version, 40);
-  if (consentVersion !== expectedConsentVersion) {
-    return json({ error: "Consent text version is outdated. Refresh and try again." }, 409, origin);
-  }
+  if (consentVersion !== expectedConsentVersion) return json({ error: "Consent text version is outdated. Refresh and try again." }, 409, origin);
 
   if (channel === "web") {
     if (!origin) return json({ error: "Origin not allowed" }, 403);
-    const verified = await verifyTurnstile(cleanGatewayText(body.turnstile_token, 2048), origin);
-    if (!verified) return json({ error: "Human verification required" }, 403, origin);
+    if (!await verifyTurnstile(cleanGatewayText(body.turnstile_token, 2048), origin)) {
+      return json({ error: "Human verification required" }, 403, origin);
+    }
   } else {
     const provided = req.headers.get("x-sarina-bale-ingress-secret") ?? "";
     const expected = Deno.env.get("SARINA_BALE_INGRESS_SECRET") ?? "";
-    if (!await constantTimeSecretMatch(provided, expected)) {
-      return json({ error: "Bale ingress not authorized" }, 401);
-    }
+    if (!await constantTimeSecretMatch(provided, expected)) return json({ error: "Bale ingress not authorized" }, 401);
   }
 
   const token = createOpaqueSessionToken();
-  const tokenHash = await hashSessionToken(token);
   const admin = getAdminClient();
   const { data, error } = await admin.rpc("sarina_sales_gateway_create_session", {
     p_channel: channel,
-    p_token_hash: tokenHash,
+    p_token_hash: await hashSessionToken(token),
     p_consent_version: consentVersion,
     p_follow_up_consent: body.follow_up_consent === true,
     p_attribution: sanitizeSalesAttribution(body.attribution),
   });
-  if (error || !Array.isArray(data) || !data[0]) {
-    throw new Error("Unable to create Sales Gateway session");
-  }
-
+  if (error || !Array.isArray(data) || !data[0]) throw new Error("Unable to create Sales Gateway session");
   const session = data[0] as { session_id: string; expires_at: string };
   return json({
-    ok: true,
-    session_id: session.session_id,
-    session_token: token,
-    expires_at: session.expires_at,
-    conversation_state: "welcome",
+    ok: true, session_id: session.session_id, session_token: token,
+    expires_at: session.expires_at, conversation_state: "welcome",
     next_step: getNextSalesStep({}),
   }, 201, origin);
+}
+
+type ProductCandidate = {
+  id: string; seller_id: string; name: string; description: string | null;
+  specifications: Record<string, unknown>; price: number | null; currency: string;
+  unit_label: string; minimum_order_qty: number; stock_qty: number | null;
+  reserved_qty: number; market_section: string; quality_grade: string | null;
+  origin_country: string | null; origin_region: string | null;
+  seller_name: string;
+};
+
+async function findMatchingProducts(admin: ReturnType<typeof getAdminClient>, profile: SalesProfile): Promise<ProductCandidate[]> {
+  const { data: products, error } = await admin.from("marketplace_products")
+    .select("id,seller_id,name,description,specifications,price,currency,unit_label,minimum_order_qty,stock_qty,reserved_qty,market_section,quality_grade,origin_country,origin_region")
+    .eq("status", "published").order("published_at", { ascending: false }).limit(80);
+  if (error || !products?.length) return [];
+
+  const sellerIds = [...new Set(products.map((p: any) => p.seller_id))];
+  const { data: sellers, error: sellerError } = await admin.from("marketplace_sellers")
+    .select("id,display_name").in("id", sellerIds).eq("verification_status", "verified");
+  if (sellerError || !sellers?.length) return [];
+  const sellerMap = new Map(sellers.map((s: any) => [s.id, s.display_name]));
+  const verified = products.filter((p: any) => sellerMap.has(p.seller_id));
+
+  const farmerProductIds = verified.filter((p: any) => p.market_section === "farmer_products").map((p: any) => p.id);
+  let approvedFarmerProductIds = new Set<string>();
+  if (farmerProductIds.length) {
+    const { data: offers } = await admin.from("marketplace_produce_offers")
+      .select("product_id").in("product_id", farmerProductIds)
+      .eq("offer_status", "published").not("farmer_approved_at", "is", null);
+    approvedFarmerProductIds = new Set((offers ?? []).map((o: any) => o.product_id));
+  }
+
+  const terms = (profile.productNeed ?? "").toLocaleLowerCase()
+    .split(/[\s،,؛;|/]+/u).map((v) => v.trim()).filter((v) => v.length >= 2).slice(0, 8);
+  const candidates = verified.filter((p: any) =>
+    p.market_section === "company_supplies" || approvedFarmerProductIds.has(p.id)
+  ).map((p: any) => {
+    const haystack = [p.name, p.description ?? "", JSON.stringify(p.specifications ?? {})].join(" ").toLocaleLowerCase();
+    const score = terms.reduce((sum, term) => sum + (haystack.includes(term) ? 1 : 0), 0);
+    return {
+      id: p.id, seller_id: p.seller_id, name: p.name, description: p.description,
+      specifications: p.specifications ?? {}, price: p.price, currency: p.currency,
+      unit_label: p.unit_label, minimum_order_qty: Number(p.minimum_order_qty),
+      stock_qty: p.stock_qty === null ? null : Number(p.stock_qty),
+      reserved_qty: Number(p.reserved_qty ?? 0), market_section: p.market_section,
+      quality_grade: p.quality_grade, origin_country: p.origin_country,
+      origin_region: p.origin_region, seller_name: sellerMap.get(p.seller_id) ?? "فروشنده تأییدشده",
+      score,
+    };
+  }).sort((a: any, b: any) => b.score - a.score).slice(0, 5);
+  return candidates.map(({ score: _score, ...p }: any) => p);
+}
+
+function safeHistory(messages: any[]): Array<{ role: "user" | "assistant"; content: string }> {
+  return messages.slice().reverse().filter((m) => m.direction === "inbound" || m.direction === "outbound")
+    .map((m) => ({ role: m.direction === "inbound" ? "user" as const : "assistant" as const, content: String(m.content).slice(0, 1600) }))
+    .slice(-10);
+}
+
+async function generateSalesReply(
+  profile: SalesProfile, history: Array<{ role: "user" | "assistant"; content: string }>,
+  products: ProductCandidate[], channel: string,
+): Promise<{ answer: string; field?: string; value?: unknown }> {
+  const apiKey = Deno.env.get("GROQ_API_KEY");
+  if (!apiKey) throw new Error("AI_PROVIDER_CREDENTIAL_MISSING");
+  const system = [
+    "You are SARINA, the same central intelligence across Bale and SARINA web store. You are a warm, engaging, commercially capable agricultural sales companion.",
+    "Discover the buyer's real need one question at a time. Never use a long form. Be persuasive but never manipulative. You may say a product is unsuitable and explain why.",
+    "Only describe product facts present in the supplied approved catalog. Never invent price, stock, certification, delivery, quality, seller identity, or availability. If unknown, say it is not confirmed.",
+    "Only extract a profile field when the latest customer message explicitly states it. Do not infer missing values. Use canonical buyerType values: wholesaler, exporter, importer, retailer, processor, producer, institution, consumer, other.",
+    "Required discovery fields: buyerType, productNeed, quantity, destination. Optional fields: unit, deliveryWindow, qualityRequirements, packagingRequirements, certificationRequirements, logisticsRequirements.",
+    "If required fields are missing, ask exactly one concise question for the next missing field. If all required fields exist, compare relevant catalog candidates and ask one useful next question or recommend a fit.",
+    "Return ONLY JSON: { \"answer\": string, \"field\": string|null, \"value\": any }. field/value must be null unless the latest user message explicitly provides one allowed profile field.",
+    "Reply in the language of the latest customer message. For Persian, use natural conversational Persian. Channel: " + channel + ".",
+    "Current confirmed customer profile: " + JSON.stringify(profile),
+    "Approved catalog candidates (empty means no verified match found): " + JSON.stringify(products),
+  ].join("\n\n");
+  const response = await fetch(GROQ_ENDPOINT, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
+    signal: AbortSignal.timeout(35_000),
+    body: JSON.stringify({
+      model: MODEL, temperature: 0.25, max_tokens: 550, stream: false,
+      response_format: { type: "json_object" },
+      messages: [{ role: "system", content: system }, ...history],
+    }),
+  });
+  if (!response.ok) throw new Error(`GROQ_HTTP_${response.status}`);
+  const data = await response.json();
+  const raw = data?.choices?.[0]?.message?.content;
+  if (typeof raw !== "string" || !raw.trim()) throw new Error("GROQ_INVALID_RESPONSE");
+  const parsed = JSON.parse(raw);
+  if (typeof parsed.answer !== "string" || !parsed.answer.trim() || parsed.answer.length > 3500) {
+    throw new Error("GROQ_INVALID_SALES_REPLY");
+  }
+  return { answer: parsed.answer.trim(), field: typeof parsed.field === "string" ? parsed.field : undefined, value: parsed.value };
 }
 
 async function receiveMessage(body: Record<string, unknown>, req: Request, origin: string): Promise<Response> {
   const authorization = req.headers.get("authorization") ?? "";
   const token = authorization.startsWith("Bearer ") ? authorization.slice(7).trim() : "";
   if (!/^[0-9a-f]{64}$/i.test(token)) return json({ error: "Valid session token required" }, 401, origin);
-
   const rawText = typeof body.text === "string" ? body.text.trim() : "";
-  if (!rawText || rawText.length > 4000) {
-    return json({ error: "Message must contain 1–4000 characters" }, 400, origin);
-  }
+  if (!rawText || rawText.length > 4000) return json({ error: "Message must contain 1–4000 characters" }, 400, origin);
   const messageText = rawText.replace(/\s+/g, " ");
-
   const idempotencyKey = req.headers.get("idempotency-key") ?? body.idempotency_key;
-  if (!isValidIdempotencyKey(idempotencyKey)) {
-    return json({ error: "A valid Idempotency-Key is required" }, 400, origin);
-  }
+  if (!isValidIdempotencyKey(idempotencyKey)) return json({ error: "A valid Idempotency-Key is required" }, 400, origin);
   const externalMessageId = cleanGatewayText(body.external_message_id, 160) || null;
-
+  const tokenHash = await hashSessionToken(token);
   const admin = getAdminClient();
-  const { data, error } = await admin.rpc("sarina_sales_gateway_receive_message", {
-    p_token_hash: await hashSessionToken(token),
-    p_content: messageText,
-    p_idempotency_key: idempotencyKey,
-    p_external_message_id: externalMessageId,
+
+  const { data: accepted, error: acceptError } = await admin.rpc("sarina_sales_gateway_receive_message", {
+    p_token_hash: tokenHash, p_content: messageText,
+    p_idempotency_key: idempotencyKey, p_external_message_id: externalMessageId,
   });
-  if (error || !data || typeof data !== "object" || Array.isArray(data)) {
-    throw new Error("Unable to accept Sales Gateway message");
+  if (acceptError || !accepted || typeof accepted !== "object") throw new Error("Unable to accept Sales Gateway message");
+  if (accepted.ok !== true) {
+    return json({ error: accepted.error ?? "Message was not accepted" }, Number(accepted.status) || 503, origin);
   }
 
-  const result = data as Record<string, unknown>;
-  if (result.ok !== true) {
-    const status = typeof result.status === "number" ? result.status : 503;
-    const message = typeof result.error === "string" ? result.error : "Message was not accepted";
-    return json({ error: message }, status, origin);
+  const { data: context, error: contextError } = await admin.rpc("sarina_sales_gateway_load_context", { p_token_hash: tokenHash });
+  if (contextError || !context || context.ok !== true) return json({ error: "Session context unavailable" }, 401, origin);
+
+  // A repeated delivery returns the existing assistant response instead of charging for another model call.
+  if (accepted.duplicate === true) {
+    const prior = Array.isArray(context.messages)
+      ? context.messages.find((m: any) => m.direction === "outbound")
+      : null;
+    return json({ ok: true, accepted: true, duplicate: true, assistant_reply: prior?.content ?? null }, 200, origin);
   }
+
+  let profile = (context.profile && typeof context.profile === "object" ? context.profile : {}) as SalesProfile;
+  const history = safeHistory(Array.isArray(context.messages) ? context.messages : []);
+  let products: ProductCandidate[] = [];
+  if (isReadyForProductMatching(profile)) products = await findMatchingProducts(admin, profile);
+
+  const generated = await generateSalesReply(profile, history, products, String(context.channel ?? "web"));
+  if (generated.field && generated.value !== undefined && generated.value !== null) {
+    const applied = applySalesAnswer(profile, generated.field, generated.value);
+    if (applied.ok) profile = applied.profile;
+  }
+  const ready = isReadyForProductMatching(profile);
+  if (ready && !products.length) products = await findMatchingProducts(admin, profile);
+  const state = ready ? (products.length ? "recommendation" : "matching") : "discovery";
+  const { data: saved, error: saveError } = await admin.rpc("sarina_sales_gateway_save_turn", {
+    p_token_hash: tokenHash, p_profile: profile, p_conversation_state: state, p_reply: generated.answer,
+  });
+  if (saveError || !saved || saved.ok !== true) throw new Error("Unable to persist Sales Gateway response");
+
   return json({
-    ok: true,
-    accepted: true,
-    duplicate: result.duplicate === true,
-    message_id: result.message_id,
-    conversation_state: result.conversation_state,
-    assistant_reply_pending: true,
-  }, 202, origin);
+    ok: true, accepted: true, duplicate: false,
+    assistant_reply: generated.answer,
+    conversation_state: state,
+    next_step: getNextSalesStep(profile),
+    matched_product_count: products.length,
+    products: products.map((p) => ({
+      id: p.id, name: p.name, seller_name: p.seller_name, description: p.description,
+      price: p.price, currency: p.currency, unit_label: p.unit_label,
+      minimum_order_qty: p.minimum_order_qty,
+      available_quantity: p.stock_qty === null ? null : Math.max(0, p.stock_qty - p.reserved_qty),
+      origin_country: p.origin_country, origin_region: p.origin_region,
+      quality_grade: p.quality_grade, market_section: p.market_section,
+    })),
+  }, 200, origin);
 }
 
 Deno.serve(async (req: Request) => {
@@ -174,40 +287,27 @@ Deno.serve(async (req: Request) => {
         "access-control-allow-origin": origin,
         "access-control-allow-methods": "POST, OPTIONS",
         "access-control-allow-headers": "authorization, content-type, idempotency-key",
-        "access-control-max-age": "600",
-        "vary": "Origin",
+        "access-control-max-age": "600", vary: "Origin",
       },
     });
   }
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405, origin);
-
-  const contentType = req.headers.get("content-type") ?? "";
-  if (!contentType.toLowerCase().includes("application/json")) {
+  if (!(req.headers.get("content-type") ?? "").toLowerCase().includes("application/json")) {
     return json({ error: "Content-Type must be application/json" }, 415, origin);
   }
   const declaredLength = Number(req.headers.get("content-length") ?? 0);
   if (declaredLength > MAX_BODY_BYTES) return json({ error: "Request too large" }, 413, origin);
-
   let raw: string;
   try {
     raw = await req.text();
-    if (new TextEncoder().encode(raw).byteLength > MAX_BODY_BYTES) {
-      return json({ error: "Request too large" }, 413, origin);
-    }
-  } catch {
-    return json({ error: "Unable to read request" }, 400, origin);
-  }
-
+    if (new TextEncoder().encode(raw).byteLength > MAX_BODY_BYTES) return json({ error: "Request too large" }, 413, origin);
+  } catch { return json({ error: "Unable to read request" }, 400, origin); }
   let body: Record<string, unknown>;
   try {
     const parsed: unknown = JSON.parse(raw);
-    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
-      return json({ error: "Invalid request body" }, 400, origin);
-    }
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return json({ error: "Invalid request body" }, 400, origin);
     body = parsed as Record<string, unknown>;
-  } catch {
-    return json({ error: "Invalid JSON" }, 400, origin);
-  }
+  } catch { return json({ error: "Invalid JSON" }, 400, origin); }
 
   const action = cleanGatewayText(body.action, 32);
   try {
@@ -215,8 +315,10 @@ Deno.serve(async (req: Request) => {
     if (action === "message") return await receiveMessage(body, req, origin);
     if (action === "health") return json({ ok: true, service: "sarina-sales-gateway" }, 200, origin);
     return json({ error: "Unsupported action" }, 400, origin);
-  } catch {
-    // Never log message bodies, session tokens, database URLs, or provider payloads.
+  } catch (error) {
+    const code = error instanceof Error ? error.message : "UNKNOWN";
+    // Only error codes are logged; never message bodies, tokens, secrets, or provider payloads.
+    console.error("SARINA Sales Gateway request failed", code.slice(0, 80));
     return json({ error: "Sales Gateway temporarily unavailable" }, 503, origin);
   }
 });
