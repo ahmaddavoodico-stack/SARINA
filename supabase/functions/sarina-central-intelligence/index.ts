@@ -97,7 +97,7 @@ Deno.serve(async (req: Request) => {
   const { data: authData, error: authError } = await client.auth.getUser();
   if (authError || !authData.user) return reply(401, { ok: false, code: "INVALID_SESSION" });
 
-  if (astraModelAccessCheckMode || astraResponsesTestMode) {
+  if (astraModelAccessCheckMode) {
     const { data: isAdmin, error: adminError } = await client.rpc("is_sarina_admin");
     if (adminError || isAdmin !== true) return reply(403, { ok: false, code: "ADMIN_ACCESS_REQUIRED" });
     return reply(200, {
