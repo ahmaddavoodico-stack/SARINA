@@ -8,7 +8,7 @@
 
 Harness² is used as an isolated improvement workbench, not installed in the live SARINA runtime. SCI remains the only production orchestrator. Manus remains the market-research execution adapter.
 
-Harness² is a Python 3.12+ research framework. Its upstream release exposes the `BenchmarkAdapter` protocol and shared recursive method, while its bundled command-line benchmark adapters target JobBench, LAB, and WorkBuddy-Bench. SARINA therefore supplies its own adapter against the upstream `BenchmarkAdapter` interface.
+Harness² is a Python 3.12+ research framework. Its upstream release exposes the `BenchmarkAdapter` protocol and shared recursive method, while its bundled command-line benchmark adapters target JobBench, LAB, and WorkBuddy-Bench. SARINA therefore supplies its own adapter against the upstream `BenchmarkAdapter` interface and uses Harness²'s task-level Propose–Probe–Compose recursion.
 
 Do not install Harness² in the web client, Vercel production runtime, or Supabase Edge Functions. The upstream project is Apache-2.0 but explicitly says it is not an officially supported Google product.
 
