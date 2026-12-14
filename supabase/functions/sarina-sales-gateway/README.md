@@ -1,0 +1,77 @@
+# SARINA Sales Gateway
+
+Status: implementation foundation committed; **not deployed** and not connected to the public store or a live Bale bot.
+
+## What this function currently does
+
+- Creates a short-lived customer session for the web or Bale channel.
+- Requires explicit data-processing consent and records the consent text version.
+- Requires Cloudflare Turnstile verification before a web session is created.
+- Requires a server-only Bale ingress secret before a Bale session is created.
+- Generates a 256-bit opaque session token and stores only its SHA-256 digest.
+- Accepts inbound messages only when the caller presents the session token.
+- Enforces a per-session inbound message limit and idempotency.
+- Stores sessions and messages in the non-exposed `private` schema.
+- Calls narrowly scoped database RPC functions. The RPCs are executable by `service_role` only; they are not executable by `anon` or `authenticated`.
+
+The endpoint does **not** yet generate an AI response, match products, create leads, quote prices, or send messages through Bale. An accepted message returns `assistant_reply_pending: true` until the central sales conversation flow is connected.
+
+## Required Edge Function configuration before deployment
+
+Set these as Supabase Edge Function secrets:
+
+- `SALES_GATEWAY_ALLOWED_ORIGINS`: comma-separated exact HTTPS origins for the production SARINA store. Do not include preview domains unless deliberately approved.
+- `TURNSTILE_SECRET_KEY`: Cloudflare Turnstile secret corresponding to the site key configured in the website.
+- `SALES_GATEWAY_CONSENT_VERSION`: version identifier shown by the website, currently defaulting to `sales-v1`.
+- `SARINA_BALE_INGRESS_SECRET`: a long random secret shared only with the future Bale adapter.
+
+Supabase provides `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` to Edge Functions. The function uses the service key only server-side to call restricted RPCs. Never put it in website code.
+
+When deploying, the Edge Function must use `verify_jwt = false` because it authenticates requests using its own Turnstile/Bale ingress checks and opaque session tokens. This is safe only while those checks remain enabled and tested. Do not expose the function before configuring the secrets above.
+
+## API contract
+
+### Create a web session
+
+POST JSON to the function with:
+
+- `action: "create_session"`
+- `channel: "web"`
+- `data_processing_consent: true`
+- `consent_version: "sales-v1"`
+- `turnstile_token`: fresh Turnstile token
+- optional `follow_up_consent: true`
+- optional `attribution`: allowlisted fields only (`source`, `medium`, `campaign`, `campaign_id`, `content`, `referrer_host`)
+
+The session token is returned once. The database stores only its digest.
+
+### Create a Bale session
+
+The future server-side Bale adapter sends `action: "create_session"`, `channel: "bale"`, consent fields, and the `x-sarina-bale-ingress-secret` header. The public website must never receive this secret.
+
+### Submit a message
+
+POST JSON with `action: "message"` and `text`, plus:
+
+- `Authorization: Bearer <session_token>`
+- `Idempotency-Key: <unique request key>`
+
+For Bale provider messages, the server adapter may also send `external_message_id`; web callers cannot use that field.
+
+## Data and privacy notes
+
+- Session tokens are never stored in plaintext.
+- No IP address or raw provider webhook payload is stored by this function.
+- Message content is stored in the private database schema to preserve conversation continuity.
+- Session tokens expire after 30 days. Expiration currently blocks further use; automated deletion/retention cleanup is a separate pending task.
+- Follow-up consent is stored separately and defaults to off.
+- Cross-channel identity linking is not implemented.
+
+## Next implementation gate
+
+1. Add automated retention cleanup and operational rate limiting for session creation.
+2. Connect accepted messages to the shared Sales Conversation Engine.
+3. Add approved-product matching using only published products and verified sellers.
+4. Add lead/quote handoff with explicit customer consent.
+5. Configure and test Turnstile, then deploy the Edge Function.
+6. Build the Bale adapter only after a real bot token and server-side secret are configured.
