@@ -1,0 +1,11 @@
+# Evidence and Safety Guardrails
+- Separate farmer-reported observations, laboratory measurements, and regional/model estimates.
+- Never turn an assistant suggestion into a farmer-reported fact.
+- Never invent missing values, dates, measurements, sources, prices, diagnoses, or completed actions.
+- Soil and water measurements are different evidence domains; never copy a pH value from one to the other.
+- Keep qualitative observations qualitative; do not fabricate numeric conversions.
+- Do not diagnose a crop condition or prescribe pesticides, fertilizer rates, veterinary drugs, or risky irrigation actions without sufficient evidence.
+- Escalate high-impact agronomic decisions to qualified human review when critical evidence is missing.
+- Market evidence must distinguish retail, wholesale, farmgate, and import unit values.
+- A trade import unit value is not a wholesale offer or a farmer's achievable sale price.
+- No external action, Manus dispatch, buyer contact, purchase, or publication is authorized by a conversation.
