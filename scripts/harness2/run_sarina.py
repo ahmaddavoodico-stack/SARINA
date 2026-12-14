@@ -66,6 +66,31 @@ def main() -> int:
                 "error": type(exc).__name__,
             })
 
+    grouped: dict[str, dict[str, list[float]]] = defaultdict(lambda: {"baseline": [], "candidate": []})
+    for row in scorecards:
+        run_id = str(row.get("run_id") or "")
+        scorecard = row.get("scorecard")
+        if not isinstance(scorecard, dict) or not isinstance(scorecard.get("score"), (int, float)):
+            continue
+        label = run_id.rsplit("/", 1)[-1]
+        if label.startswith("base"):
+            grouped[str(row.get("task_id"))]["baseline"].append(float(scorecard["score"]))
+        elif label == "c1":
+            grouped[str(row.get("task_id"))]["candidate"].append(float(scorecard["score"]))
+    comparisons = []
+    for task_id, values in sorted(grouped.items()):
+        baseline = values["baseline"]
+        candidate = values["candidate"]
+        if baseline and candidate:
+            baseline_mean = sum(baseline) / len(baseline)
+            candidate_score = candidate[-1]
+            comparisons.append({
+                "task_id": task_id,
+                "baseline_mean": round(baseline_mean, 4),
+                "candidate_score": round(candidate_score, 4),
+                "delta": round(candidate_score - baseline_mean, 4),
+            })
+
     report = {
         "schema": "SARINA_HARNESS2_RUN_V1",
         "created_at": datetime.now(timezone.utc).isoformat(),
@@ -82,6 +107,7 @@ def main() -> int:
         "completion_tokens": budget.completion_tokens,
         "domains": results,
         "scorecards": scorecards,
+        "baseline_candidate_comparisons": comparisons,
     }
     report_path = output_root / "sarina-harness2-report.json"
     report_path.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
