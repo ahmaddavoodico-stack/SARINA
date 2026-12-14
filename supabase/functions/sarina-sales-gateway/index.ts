@@ -4,6 +4,7 @@ import {
   applySalesAnswers,
   getNextSalesStep,
   isReadyForProductMatching,
+  isExplicitSalesLeadConfirmation,
   type SalesProfile,
 } from "./_shared/sales-conversation.ts";
 import {
@@ -182,7 +183,7 @@ async function generateSalesReply(
     "Only describe product facts present in the supplied approved catalog. Never invent price, stock, certification, delivery, quality, seller identity, or availability. If unknown, say it is not confirmed.",
     "Only extract a profile field when the latest customer message explicitly states it. Do not infer missing values. Use canonical buyerType values: wholesaler, exporter, importer, retailer, processor, producer, institution, consumer, other.",
     "Required discovery fields: buyerType, productNeed, quantity, destination. Optional fields: unit, deliveryWindow, qualityRequirements, packagingRequirements, certificationRequirements, logisticsRequirements.",
-    "If required fields are missing, ask exactly one concise question for the next missing field. If all required fields exist, compare relevant catalog candidates and ask one useful next question or recommend a fit.",
+    "If required fields are missing, ask exactly one concise question for the next missing field. If all required fields exist, compare relevant catalog candidates and ask one useful next question or recommend a fit. Never claim a lead or quote has been registered. Explain that the customer can explicitly say ثبت درخواست قیمت برای [نام محصول] when ready; SARINA will register a seller follow-up only after that explicit request and separate follow-up consent.",
     "Return ONLY JSON: { \"answer\": string, \"updates\": [{ \"field\": string, \"value\": any }] }. Include every allowed profile field explicitly stated in the latest customer message (up to 8); do not infer missing values. Use an empty updates array when none.",
     "Reply in the language of the latest customer message. For Persian, use natural conversational Persian. Channel: " + channel + ".",
     "Current confirmed customer profile: " + JSON.stringify(profile),
@@ -259,12 +260,45 @@ async function receiveMessage(body: Record<string, unknown>, req: Request, origi
   }
   const ready = isReadyForProductMatching(profile);
   if (ready && !products.length) products = await findMatchingProducts(admin, profile);
+  const mutableProfile = profile as SalesProfile & { offeredProductIds?: string[] };
+  if (ready) mutableProfile.offeredProductIds = products.map((p) => p.id);
   // If this message completed qualification, make a second, catalog-grounded response
   // so the first recommendation never precedes the verified product lookup.
-  const finalAnswer = ready && !wasReady
+  let finalAnswer = ready && !wasReady
     ? (await generateSalesReply(profile, history, products, channel)).answer
     : generated.answer;
-  const state = ready ? (products.length ? "recommendation" : "matching") : "discovery";
+  let state = ready ? (products.length ? "recommendation" : "matching") : "discovery";
+  let createdLeadId: string | null = null;
+
+  if (isExplicitSalesLeadConfirmation(messageText)) {
+    if (!context.follow_up_consent) {
+      finalAnswer = "برای ثبت درخواست و ارجاع آن به فروشنده، لازم است جداگانه اجازه پیگیری از طریق همین کانال را تأیید کنی. هنوز هیچ درخواستی ثبت نشده است.";
+    } else if (!products.length) {
+      finalAnswer = "در حال حاضر محصول تأییدشده و منطبق برای ثبت درخواست پیدا نکردم؛ نمی‌خواهم درخواستت را به فروشنده نامرتبط بفرستم. اگر محصول دیگری مدنظرت است نامش را بگو.";
+    } else {
+      const normalizedMessage = messageText.normalize("NFKC").toLocaleLowerCase();
+      const namedMatches = products.filter((p) =>
+        normalizedMessage.includes(p.name.normalize("NFKC").toLocaleLowerCase())
+      );
+      const selected = namedMatches.length === 1 ? namedMatches[0] : products.length === 1 ? products[0] : null;
+      if (!selected) {
+        finalAnswer = "چند محصول مناسب پیدا شده است. لطفاً نام دقیق محصولی را که می‌خواهی درخواستش ثبت شود بنویس تا اشتباهی برای فروشنده دیگری ارسال نشود.";
+      } else {
+        const { data: leadResult, error: leadError } = await admin.rpc("sarina_sales_gateway_create_lead", {
+          p_token_hash: tokenHash,
+          p_product_id: selected.id,
+          p_confirmation_message_id: accepted.message_id,
+        });
+        if (leadError || !leadResult || leadResult.ok !== true) {
+          throw new Error("Unable to create consent-checked sales lead");
+        }
+        createdLeadId = String(leadResult.lead_id);
+        state = "human_handoff";
+        finalAnswer = "درخواستت با موفقیت برای فروشنده تأییدشده ثبت شد. پیگیری از همین کانال سارینا انجام می‌شود؛ قیمت نهایی، موجودی و شرایط تحویل را فروشنده پس از بررسی تأیید می‌کند.";
+      }
+    }
+  }
+
   const { data: saved, error: saveError } = await admin.rpc("sarina_sales_gateway_save_turn", {
     p_token_hash: tokenHash, p_profile: profile, p_conversation_state: state, p_reply: finalAnswer,
   });
@@ -276,6 +310,7 @@ async function receiveMessage(body: Record<string, unknown>, req: Request, origi
     conversation_state: state,
     next_step: getNextSalesStep(profile),
     matched_product_count: products.length,
+    lead_id: createdLeadId,
     products: products.map((p) => ({
       id: p.id, name: p.name, seller_name: p.seller_name, description: p.description,
       price: p.price, currency: p.currency, unit_label: p.unit_label,
