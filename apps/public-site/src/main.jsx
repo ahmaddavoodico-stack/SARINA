@@ -339,6 +339,11 @@ function App() {
           ? await supabase.from("marketplace_sellers").select("id,display_name,region,city").in("id", sellerIds)
           : { data: [], error: null };
         const sellerById = Object.fromEntries((sellerResult.data || []).map(item => [item.id, item]));
+        const packagingResult = offerProductIds.length
+          ? await supabase.from("marketplace_product_packaging_options_public").select("*").in("product_id", offerProductIds).order("packaging_unit_cost", { ascending: true })
+          : { data: [], error: null };
+        if (packagingResult.error) setLoadError("دریافت روش‌های بسته‌بندی کامل نشد.");
+        const packagingByProduct = Object.groupBy ? Object.groupBy(packagingResult.data || [], row => row.product_id) : (packagingResult.data || []).reduce((acc, row) => { (acc[row.product_id] ||= []).push(row); return acc; }, {});
         const companyProducts = (productsResult.data || []).map(product => ({
           ...product,
           seller_display_name: sellerById[product.seller_id]?.display_name || null,
@@ -357,7 +362,8 @@ function App() {
             unit_label: offer.unit_label || meta.unit_label || "kg",
             seller_display_name: offer.producer_label || "تولیدکننده تأییدشده",
             seller_region: offer.origin_region || null,
-            isProduceOffer: true
+            isProduceOffer: true,
+            packaging_options: packagingByProduct[offer.product_id] || []
           };
         });
         setProducts([...companyProducts, ...farmerOffers]);
