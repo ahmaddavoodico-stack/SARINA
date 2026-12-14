@@ -444,8 +444,12 @@ async function handleBaleOrderDraft(
       data.product_id = product.id;
       data.product_name = product.name;
       data.unit_label = product.unit_label || "واحد";
+      data.unit_price = Number(product.price);
+      data.currency = product.currency || "USD";
       await save("awaiting_quantity", data);
-      return await ask("محصول «" + product.name + "» انتخاب شد. چه مقدار می‌خواهی؟ مقدار را فقط به عدد و با واحد " + data.unit_label + " بنویس.");
+      return await ask("محصول «" + product.name + "» انتخاب شد. قیمت ثبت‌شده هر " + data.unit_label + ": " +
+        Number(product.price).toLocaleString("fa-IR") + " " + String(data.currency) +
+        ". چه مقدار می‌خواهی؟ مقدار را فقط به عدد بنویس.");
     }
     data.candidate_products = available.map((product: any) => ({
       id: product.id, name: product.name, price: product.price,
@@ -470,9 +474,13 @@ async function handleBaleOrderDraft(
     data.product_id = product.id;
     data.product_name = product.name;
     data.unit_label = product.unit_label || "واحد";
+    data.unit_price = Number(product.price);
+    data.currency = product.currency || "USD";
     delete data.candidate_products;
     await save("awaiting_quantity", data);
-    return await ask("چه مقدار از «" + product.name + "» می‌خواهی؟ مقدار را به " + data.unit_label + " بنویس.");
+    return await ask("قیمت ثبت‌شده هر " + data.unit_label + " از «" + product.name + "»: " +
+      Number(product.price).toLocaleString("fa-IR") + " " + String(data.currency) +
+      ". چه مقدار می‌خواهی؟");
   }
 
   if (draft.state === "awaiting_quantity") {
@@ -537,6 +545,8 @@ async function handleBaleOrderDraft(
     return await ask(
       "خلاصه سفارش:\nمحصول: " + String(data.product_name) +
       "\nمقدار: " + String(data.target_quantity) + " " + String(data.unit_label) +
+      "\nقیمت واحد ثبت‌شده: " + Number(data.unit_price || 0).toLocaleString("fa-IR") + " " + String(data.currency || "") +
+      "\nجمع تقریبی: " + (Number(data.unit_price || 0) * Number(data.target_quantity || 0)).toLocaleString("fa-IR") + " " + String(data.currency || "") +
       "\nخریدار: " + String(data.buyer_name) +
       "\nمقصد: " + String(data.country) + "، " + String(data.city) +
       "\nنشانی: " + String(data.address_line) +
@@ -598,7 +608,11 @@ async function handleBaleOrderDraft(
     await markEventProcessed();
     await admin.from("marketplace_channel_order_drafts").delete().eq("id", draft.id);
     await sendBaleMessage(chatId,
-      "سفارش " + linkedOrderNumber + " با موفقیت در مرکز سفارش SARINA ثبت شد و برای تأیید به فروشنده ارجاع شد. هنوز پرداختی انجام نشده است. پاسخ فروشنده و ادامه گفت‌وگو از همین بله و صندوق پیام SARINA انجام می‌شود."
+      "سفارش " + linkedOrderNumber + " با موفقیت در مرکز سفارش SARINA ثبت شد و برای تأیید به فروشنده ارجاع شد.\nمحصول: " +
+      String(result.product_name || data.product_name) + "\nمقدار: " + String(result.quantity || data.target_quantity) +
+      " " + String(result.unit_label || data.unit_label) + "\nمبلغ تقریبی سفارش: " +
+      Number(result.total_amount || 0).toLocaleString("fa-IR") + " " + String(result.currency || data.currency || "") +
+      "\nهنوز پرداختی انجام نشده است. پاسخ فروشنده و ادامه گفت‌وگو از همین بله و صندوق پیام SARINA انجام می‌شود."
     );
     return true;
   }
