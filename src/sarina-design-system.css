@@ -181,3 +181,10 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,
 .sarina-sales-chat-error{color:#a33b32;font-size:11px;padding:0 15px;line-height:1.7}
 .sarina-sales-chat-panel>footer{padding:8px 12px;text-align:center;font-size:10px;color:#78877e;border-top:1px solid #eef1ec}
 @media(max-width:480px){.sarina-sales-chat{right:12px;bottom:calc(12px + env(safe-area-inset-bottom))}.sarina-sales-chat-panel{right:0;width:calc(100vw - 24px);height:min(590px,calc(100dvh - 105px))}}
+
+.sarina-sales-chat-products{max-height:150px;overflow:auto;padding:8px 12px;border-top:1px solid #e5ebe3;background:#fff;display:flex;flex-direction:column;gap:7px}
+.sarina-sales-chat-products>strong{font-size:11px;color:#20583e}
+.sarina-sales-chat-products article{display:grid;grid-template-columns:1fr 1fr;gap:3px 8px;padding:8px;border:1px solid #e5ebe3;border-radius:10px;font-size:10px}
+.sarina-sales-chat-products article b{grid-column:1/-1;font-size:12px}
+.sarina-sales-chat-products article span{color:#355447}
+.sarina-sales-chat-products article small{color:#78877e}
