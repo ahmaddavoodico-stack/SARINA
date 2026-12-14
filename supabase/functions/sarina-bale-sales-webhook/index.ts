@@ -265,7 +265,8 @@ Deno.serve(async (req: Request) => {
     if (consent.accepted) {
       const token = await deriveSessionToken(String(chatId), String(senderId));
       await createBaleSalesSession(token);
-      await setFollowUpConsent(token, consent.followUp);
+      const consentSaved = await setFollowUpConsent(token, consent.followUp);
+      if (!consentSaved) throw new Error("BALE_CONSENT_NOT_PERSISTED");
       const firstQuestion = consent.followUp
         ? "موافقت با پردازش اطلاعات و اجازه اختیاری پیگیری فروشنده ثبت شد.\n\nبرای شروع، شما در چه جایگاهی خرید می‌کنید؟ (مثلاً عمده‌فروش، صادرکننده، واردکننده یا خرده‌فروش)"
         : "موافقت با پردازش اطلاعات ثبت شد. اجازه پیگیری فروشنده فعال نیست و هیچ درخواستی بدون اجازه جداگانه ارجاع نمی‌شود.\n\nبرای شروع، شما در چه جایگاهی خرید می‌کنید؟ (مثلاً عمده‌فروش، صادرکننده، واردکننده یا خرده‌فروش)";
