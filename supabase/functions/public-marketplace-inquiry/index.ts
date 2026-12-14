@@ -31,6 +31,8 @@ Deno.serve(async (req: Request) => {
   const buyerName = clean(body.buyer_name, 120);
   const buyerType = clean(body.buyer_type, 40);
   const phone = clean(body.contact_phone, 40);
+  const normalizedPhone = phone.replace(/[^0-9]/g, "").replace(/^00/, "");
+  const replyChannel = clean(body.reply_channel, 20) || "site";
   const email = clean(body.contact_email, 180).toLowerCase();
   const contactMethod = clean(body.contact_method, 20);
   const country = clean(body.country, 80);
@@ -45,7 +47,8 @@ Deno.serve(async (req: Request) => {
   if (buyerName.length < 2) return respond({ error: "نام خریدار را وارد کنید." }, 400);
   if (!["wholesaler", "processor", "exporter", "importer", "retailer", "other"].includes(buyerType)) return respond({ error: "نوع خریدار معتبر نیست." }, 400);
   if (!["whatsapp", "phone", "email"].includes(contactMethod)) return respond({ error: "روش تماس معتبر نیست." }, 400);
-  if ((contactMethod === "whatsapp" || contactMethod === "phone") && phone.length < 7) return respond({ error: "شماره تماس یا واتساپ را وارد کنید." }, 400);
+  if (normalizedPhone.length < 7 || normalizedPhone.length > 20) return respond({ error: "شماره تماس معتبر وارد کنید." }, 400);
+  if (!["site", "bale", "telegram", "whatsapp"].includes(replyChannel)) return respond({ error: "روش دریافت پاسخ معتبر نیست." }, 400);
   if (contactMethod === "email" && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return respond({ error: "نشانی ایمیل معتبر وارد کنید." }, 400);
   if (quantity !== null && (!Number.isFinite(quantity) || quantity <= 0 || quantity > 1000000000)) return respond({ error: "مقدار درخواستی معتبر نیست." }, 400);
   if (body.consent !== true) return respond({ error: "برای ثبت درخواست، موافقت با پردازش اطلاعات تماس لازم است." }, 400);
@@ -72,6 +75,27 @@ Deno.serve(async (req: Request) => {
     return respond({ error: "این نوع محصول در بازار عمومی قابل درخواست نیست." }, 400);
   }
 
+  let buyerProfileId: string | null = null;
+  const { data: existingBuyer, error: buyerLookupError } = await admin.from("marketplace_buyer_profiles")
+    .select("id").eq("phone_normalized", normalizedPhone).maybeSingle();
+  if (buyerLookupError) return respond({ error: "پرونده خریدار در دسترس نیست؛ کمی بعد دوباره تلاش کنید." }, 503);
+  if (existingBuyer?.id) {
+    buyerProfileId = existingBuyer.id;
+    const { error: buyerUpdateError } = await admin.from("marketplace_buyer_profiles")
+      .update({ preferred_reply_channel: replyChannel, updated_at: new Date().toISOString() }).eq("id", buyerProfileId);
+    if (buyerUpdateError) return respond({ error: "به‌روزرسانی ترجیح ارتباطی خریدار انجام نشد." }, 503);
+  } else {
+    const { data: createdBuyer, error: buyerCreateError } = await admin.from("marketplace_buyer_profiles")
+      .insert({ display_name: buyerName, contact_phone: phone, phone_normalized: normalizedPhone,
+        identity_status: "unverified", preferred_reply_channel: replyChannel }).select("id").maybeSingle();
+    if (buyerCreateError || !createdBuyer?.id) {
+      const { data: racedBuyer, error: racedLookupError } = await admin.from("marketplace_buyer_profiles")
+        .select("id").eq("phone_normalized", normalizedPhone).maybeSingle();
+      if (racedLookupError || !racedBuyer?.id) return respond({ error: "ساخت پرونده خریدار انجام نشد؛ دوباره تلاش کنید." }, 503);
+      buyerProfileId = racedBuyer.id;
+    } else buyerProfileId = createdBuyer.id;
+  }
+
   const contactColumn = phone ? "contact_phone" : "contact_email";
   const contactValue = phone || email;
   const since = new Date(Date.now() - 30 * 60 * 1000).toISOString();
@@ -81,7 +105,7 @@ Deno.serve(async (req: Request) => {
   if ((count || 0) >= 3) return respond({ error: "تعداد درخواست‌ها زیاد است. لطفاً نیم ساعت دیگر تلاش کنید." }, 429);
 
   const { data: lead, error: insertError } = await admin.from("marketplace_sales_leads").insert({
-    seller_id: seller.id, product_id: product.id, buyer_name: buyerName, buyer_type: buyerType,
+    seller_id: seller.id, product_id: product.id, buyer_profile_id: buyerProfileId, buyer_reply_channel: replyChannel, buyer_name: buyerName, buyer_type: buyerType,
     country: country || null, region: region || null, city: city || null,
     need_description: message || `درخواست اطلاعات و خرید برای محصول: ${product.name}`,
     target_quantity: quantity, unit_label: unit || null, source_type: "inbound",
