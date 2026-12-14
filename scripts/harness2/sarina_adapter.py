@@ -217,7 +217,7 @@ class SarinaHarness2Adapter:
         return json.dumps(case["input"], ensure_ascii=False)
 
     def task_files(self, task_id: str) -> Path:
-        return CASE_ROOT / (task_id + ".json")
+        return None
 
     def base_harness(self) -> Path:
         return BASE_HARNESS
@@ -301,6 +301,8 @@ class SarinaHarness2Proposer(Proposer):
             if not path.is_file() or path.suffix.lower() not in (".md", ".json", ".txt"):
                 continue
             rel = path.relative_to(context_root).as_posix()
+            if not rel.startswith(("harness/", "base_harness/", "source/", "candidates/", "library/")) and rel != "task.md":
+                continue
             try:
                 body = path.read_text(encoding="utf-8")
             except Exception:
