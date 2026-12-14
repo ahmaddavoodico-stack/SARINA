@@ -24,6 +24,8 @@ const useFarmStore = create((set, get) => ({
   placementDraft: null,
   placementDragging: false,
   placementLocked: false,
+  pipeDrawingMode: false,
+  pipeDraftPoints: [],
 
   loadFarm(doc) {
     const r = farmEngine.load(doc);
@@ -38,7 +40,7 @@ const useFarmStore = create((set, get) => ({
     const latitude = Number(doc?.location?.latitude);
     const longitude = Number(doc?.location?.longitude);
     set((s) => ({
-      model: farmEngine.getModel(),
+      model: { ...farmEngine.getModel(), buriedPipes: Array.isArray(doc?.buriedPipes) ? doc.buriedPipes : [] },
       farmLocation: Number.isFinite(latitude) && Number.isFinite(longitude) ? { latitude, longitude } : null,
       summary: farmEngine.getSummary(),
       layerList,
@@ -75,6 +77,11 @@ const useFarmStore = create((set, get) => ({
   endPlacementDrag(point) { if (get().placementMode) { const offset = get().placementDragOffset || [0, 0]; set({ placementPoint: [point[0] + offset[0], point[1] + offset[1]], placementStartPoint: null, placementDragOffset: [0, 0], placementDragging: false, placementLocked: true }); } },
   cancelPlacementDrag() { if (get().placementMode) set({ placementStartPoint: null, placementDragOffset: [0, 0], placementDragging: false, placementLocked: false }); },
   cancelPlacement() { set({ placementMode: false, placementPoint: null, placementStartPoint: null, placementDragOffset: [0, 0], placementDraft: null, placementDragging: false, placementLocked: false }); },
+  setPipeDrawingMode(active) { set({ pipeDrawingMode: Boolean(active), pipeDraftPoints: [], selectedId: null, inspector: null, placementMode: false, placementPoint: null, placementDraft: null, placementDragging: false, placementLocked: false }); },
+  addPipeDraftPoint(point) { set((s) => s.pipeDrawingMode ? { pipeDraftPoints: [...s.pipeDraftPoints, point] } : {}); },
+  undoPipeDraftPoint() { set((s) => ({ pipeDraftPoints: s.pipeDraftPoints.slice(0, -1) })); },
+  clearPipeDraft() { set({ pipeDraftPoints: [] }); },
+  addBuriedPipe(pipe) { set((s) => s.model ? { model: { ...s.model, buriedPipes: [...(s.model.buriedPipes || []), pipe] }, pipeDraftPoints: [], pipeDrawingMode: false } : { pipeDraftPoints: [], pipeDrawingMode: false }); },
 }));
 
 export default useFarmStore;
