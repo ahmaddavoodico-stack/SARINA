@@ -33,7 +33,6 @@ async function sha256(value: string): Promise<string> {
 async function deriveSessionToken(
   chatId: string,
   senderId: string,
-  followUpConsent: boolean,
 ): Promise<string> {
   const secret = Deno.env.get("SARINA_BALE_SESSION_DERIVATION_SECRET") ?? "";
   if (secret.length < 32) throw new Error("BALE_SESSION_DERIVATION_SECRET_MISSING");
@@ -45,7 +44,6 @@ async function deriveSessionToken(
     chatId,
     senderId,
     String(period),
-    followUpConsent ? "follow-up-yes" : "follow-up-no",
   ].join(":");
   const key = await crypto.subtle.importKey(
     "raw",
@@ -90,16 +88,13 @@ async function sendBaleMessage(chatId: number | string, message: string): Promis
   if (!response.ok || result.ok !== true) throw new Error("BALE_SEND_FAILED");
 }
 
-async function createBaleSalesSession(
-  token: string,
-  followUpConsent: boolean,
-): Promise<void> {
+async function createBaleSalesSession(token: string): Promise<void> {
   const admin = getAdminClient();
   const { error } = await admin.rpc("sarina_sales_gateway_create_session", {
     p_channel: "bale",
     p_token_hash: await sha256(token),
     p_consent_version: Deno.env.get("SALES_GATEWAY_CONSENT_VERSION") ?? "sales-v1",
-    p_follow_up_consent: followUpConsent,
+    p_follow_up_consent: false,
     p_attribution: { source: "bale", medium: "messaging", campaign: "sarina-sales" },
   });
   // Repeated consent delivery for the same 25-day window hits the unique token
@@ -140,6 +135,27 @@ async function callSalesGateway(
     // Keep the provider response opaque; never log or relay raw response bodies.
   }
   return { status: response.status, body };
+}
+
+async function setFollowUpConsent(token: string, enabled: boolean): Promise<boolean> {
+  const admin = getAdminClient();
+  const { data, error } = await admin.rpc("sarina_sales_gateway_set_follow_up_consent", {
+    p_token_hash: await sha256(token),
+    p_enabled: enabled,
+  });
+  if (error) throw new Error("BALE_FOLLOW_UP_CONSENT_UPDATE_FAILED");
+  return Boolean(data && typeof data === "object" && (data as Record<string, unknown>).ok === true);
+}
+
+function followUpConsentChange(text: string): boolean | null {
+  const normalized = text.normalize("NFKC")
+    .replace(/[،,.!؟؛]/g, " ")
+    .replace(/\\s+/g, " ")
+    .trim()
+    .toLocaleLowerCase();
+  if (/^(اجازه پیگیری فروشنده را می.?دهم|اجازه پیگیری را می.?دهم)$/iu.test(normalized)) return true;
+  if (/^(لغو اجازه پیگیری|اجازه پیگیری فروشنده را لغو می.?کنم)$/iu.test(normalized)) return false;
+  return null;
 }
 
 function consentChoice(text: string): { accepted: boolean; followUp: boolean } {
@@ -247,8 +263,9 @@ Deno.serve(async (req: Request) => {
 
     const consent = consentChoice(text);
     if (consent.accepted) {
-      const token = await deriveSessionToken(String(chatId), String(senderId), consent.followUp);
-      await createBaleSalesSession(token, consent.followUp);
+      const token = await deriveSessionToken(String(chatId), String(senderId));
+      await createBaleSalesSession(token);
+      if (consent.followUp) await setFollowUpConsent(token, true);
       const firstQuestion = consent.followUp
         ? "موافقت با پردازش اطلاعات و اجازه اختیاری پیگیری فروشنده ثبت شد.\n\nبرای شروع، شما در چه جایگاهی خرید می‌کنید؟ (مثلاً عمده‌فروش، صادرکننده، واردکننده یا خرده‌فروش)"
         : "موافقت با پردازش اطلاعات ثبت شد. اجازه پیگیری فروشنده فعال نیست و هیچ درخواستی بدون اجازه جداگانه ارجاع نمی‌شود.\n\nبرای شروع، شما در چه جایگاهی خرید می‌کنید؟ (مثلاً عمده‌فروش، صادرکننده، واردکننده یا خرده‌فروش)";
@@ -256,19 +273,27 @@ Deno.serve(async (req: Request) => {
       return json({ ok: true, session_started: true });
     }
 
-    const candidates = await Promise.all([
-      deriveSessionToken(String(chatId), String(senderId), true),
-      deriveSessionToken(String(chatId), String(senderId), false),
-    ]);
-    let gatewayResult: { status: number; body: Record<string, unknown> } | null = null;
-    for (const token of candidates) {
-      const result = await callSalesGateway(token, chatId, messageId as number | string, updateId, text);
-      if (result.status === 401) continue;
-      gatewayResult = result;
-      break;
+    const token = await deriveSessionToken(String(chatId), String(senderId));
+    const consentChange = followUpConsentChange(text);
+    if (consentChange !== null) {
+      const changed = await setFollowUpConsent(token, consentChange);
+      if (!changed) {
+        await sendBaleMessage(chatId, CONSENT_PROMPT);
+        return json({ ok: true, consent_required: true });
+      }
+      await sendBaleMessage(
+        chatId,
+        consentChange
+          ? "اجازهٔ پیگیری فروشنده ثبت شد. از این پس فقط در صورت درخواست صریح تو، درخواست مناسب به فروشنده ارجاع می‌شود."
+          : "اجازهٔ پیگیری فروشنده لغو شد. گفت‌وگو ادامه دارد، اما درخواست جدیدی به فروشنده ارجاع نخواهد شد.",
+      );
+      return json({ ok: true, follow_up_consent_updated: true });
     }
 
-    if (!gatewayResult) {
+    const gatewayResult = await callSalesGateway(
+      token, chatId, messageId as number | string, updateId, text,
+    );
+    if (gatewayResult.status === 401) {
       await sendBaleMessage(chatId, CONSENT_PROMPT);
       return json({ ok: true, consent_required: true });
     }
