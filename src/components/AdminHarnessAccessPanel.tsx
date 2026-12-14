@@ -2,7 +2,7 @@ import {useState} from "react";
 import {Copy,KeyRound,ShieldCheck} from "lucide-react";
 import {supabase} from "../lib/supabase";
 
-type Props={adminUserId?:string};
+type Props={adminUserId:string};
 
 export default function AdminHarnessAccessPanel({adminUserId}:Props){
  const[busy,setBusy]=useState(false);
@@ -20,7 +20,7 @@ export default function AdminHarnessAccessPanel({adminUserId}:Props){
    const{data,error:sessionError}=await supabase.auth.getSession();
    if(sessionError)throw new Error("دریافت نشست احراز هویت ناموفق بود.");
    const current=data.session;
-   if(!current?.access_token||(adminUserId&&current.user.id!==adminUserId))throw new Error("نشست معتبر مدیر مرکزی پیدا نشد؛ دوباره وارد SARINA شوید.");
+   if(!current?.access_token||current.user.id!==adminUserId)throw new Error("نشست معتبر مدیر مرکزی پیدا نشد؛ دوباره وارد SARINA شوید.");
    if(!navigator.clipboard?.writeText)throw new Error("مرورگر اجازه کپی امن نمی‌دهد. SARINA را در Chrome و از نشانی HTTPS باز کنید.");
    await navigator.clipboard.writeText(current.access_token);
    setExpiresAt(current.expires_at??null);
