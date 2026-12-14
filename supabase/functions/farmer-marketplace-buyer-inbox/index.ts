@@ -51,7 +51,7 @@ Deno.serve(async(req:Request)=>{
  if(!sellerIds.length)return reply(200,{ok:true,orders:[]},origin);
  if(action==="send"){
   const {data:order,error:orderError}=await admin.from("marketplace_orders")
-   .select("id,seller_id,buyer_inbox_thread_id,buyer_reply_channel").eq("id",orderId).in("seller_id",sellerIds).eq("order_source","public_site").maybeSingle();
+   .select("id,seller_id,buyer_inbox_thread_id,buyer_reply_channel").eq("id",orderId).in("seller_id",sellerIds).not("buyer_inbox_thread_id","is",null).maybeSingle();
   if(orderError||!order||!order.buyer_inbox_thread_id)return reply(404,{ok:false,code:"ORDER_NOT_FOUND"},origin);
   const {data:created,error:createError}=await admin.from("marketplace_buyer_inbox_messages").insert({
    thread_id:order.buyer_inbox_thread_id,source_order_id:order.id,sender_type:"seller",sender_user_id:profile.id,
@@ -98,7 +98,7 @@ Deno.serve(async(req:Request)=>{
 
  const {data:orders,error:ordersError}=await admin.from("marketplace_orders")
   .select("id,order_number,status,buyer_inbox_thread_id,placed_at,updated_at")
-  .in("seller_id",sellerIds).eq("order_source","public_site").not("buyer_inbox_thread_id","is",null)
+  .in("seller_id",sellerIds).not("buyer_inbox_thread_id","is",null)
   .order("updated_at",{ascending:false}).limit(100);
  if(ordersError)return reply(503,{ok:false,code:"ORDERS_LOAD_FAILED"},origin);
  const orderIds=(orders||[]).map((order:any)=>order.id);
