@@ -71,13 +71,13 @@ function getBotToken(): string {
   return token;
 }
 
-async function sendBaleMessage(chatId: number | string, message: string): Promise<void> {
+async function sendBaleMessage(chatId: number | string, message: string, replyMarkup?: Record<string, unknown>): Promise<void> {
   const token = getBotToken();
   const response = await fetch(`${BALE_API}/bot${token}/sendMessage`, {
     method: "POST",
     headers: { "content-type": "application/json" },
     signal: AbortSignal.timeout(10_000),
-    body: JSON.stringify({ chat_id: chatId, text: message.slice(0, 3500) }),
+    body: JSON.stringify({ chat_id: chatId, text: message.slice(0, 3500), ...(replyMarkup ? { reply_markup: replyMarkup } : {}) }),
   });
   let result: Record<string, unknown> = {};
   try {
@@ -311,6 +311,130 @@ async function routeBaleOrderMessage(
   return true;
 }
 
+
+
+const MARKET_KEYBOARD = {
+  keyboard: [
+    [{ text: "🛍 محصولات مزرعه" }, { text: "🔥 حراجی و خرید عمده" }],
+    [{ text: "📦 همه محصولات" }, { text: "🧾 سفارش جدید" }],
+  ],
+  resize_keyboard: true,
+  is_persistent: true,
+};
+
+async function handleBaleCatalog(chatId: number | string, text: string): Promise<boolean> {
+  const admin = getAdminClient();
+  const normalized = text.trim().normalize("NFKC");
+  const isMenu = /^(بازار محصولات|محصولات|🛍 محصولات مزرعه|\/market)$/iu.test(normalized);
+  const isAll = /^(همه محصولات|📦 همه محصولات)$/iu.test(normalized);
+  const isWholesale = /^(حراجی|حراجی و خرید عمده|🔥 حراجی و خرید عمده|خرید عمده)$/iu.test(normalized);
+  if (isWholesale) {
+    await sendBaleMessage(
+      chatId,
+      "🔥 حراجی و خرید عمده\nاینجا قیمت برای سفارش عمده قابل مذاکره است؛ مزایده و رقابت قیمتی نیست. خریدار مقدار موردنیاز و پیشنهاد قیمتش را می‌فرستد و فروشنده می‌تواند قبول کند یا پیشنهاد دیگری بدهد.\n\nبرای دیدن محصولات، «🛍 محصولات مزرعه» را بفرست. مسیر ثبت درخواست مذاکره برای هر محصول در حال آماده‌سازی است.",
+      MARKET_KEYBOARD,
+    );
+    return true;
+  }
+  if (isMenu) {
+    const { data: categories, error } = await admin.from("marketplace_categories")
+      .select("name_fa,market_section,sort_order")
+      .eq("is_active", true)
+      .order("sort_order", { ascending: true });
+    if (error) throw new Error("BALE_MARKET_CATEGORIES_FAILED");
+    const farmer = (categories || []).filter((c: any) => c.market_section === "farmer_products");
+    const supplies = (categories || []).filter((c: any) => c.market_section === "company_supplies");
+    const icons: Record<string, string> = {
+      "خرما و فرآورده‌های خرما": "🌴",
+      "میوه و محصولات باغی": "🍎",
+      "غلات و محصولات زراعی": "🌾",
+      "سبزیجات و صیفی‌جات": "🥬",
+      "سایر محصولات کشاورزی": "🌱",
+      "کود و اصلاح‌کننده خاک": "🧪",
+      "سموم و کنترل آفات": "🛡️",
+      "بذر": "🌾",
+      "نهال و نشا": "🌳",
+      "تجهیزات آبیاری": "💧",
+      "ماشین‌آلات و ادوات": "🚜",
+      "ابزار و لوازم": "🧰",
+      "فناوری و تجهیزات هوشمند": "📡",
+      "سایر نهاده‌ها و تجهیزات": "📦",
+    };
+    const lines = [
+      "🛍 بازار مزرعه",
+      "",
+      "محصولات را بر اساس دسته انتخاب کن؛ برای دیدن کالاهای هر دسته، نام آن را عیناً بفرست.",
+      "",
+      "🌿 محصولات مزارع",
+      ...farmer.map((c: any) => (icons[c.name_fa] || "🌱") + " " + c.name_fa),
+      "",
+      "🧰 نهاده‌ها و تجهیزات",
+      ...supplies.map((c: any) => (icons[c.name_fa] || "📦") + " " + c.name_fa),
+      "",
+      "📦 برای همه کالاها: «همه محصولات»",
+      "🔥 برای خرید عمده با قیمت قابل مذاکره: «حراجی و خرید عمده»",
+    ];
+    await sendBaleMessage(chatId, lines.join("\n"), MARKET_KEYBOARD);
+    return true;
+  }
+
+  let categoryId: string | null = null;
+  let categoryLabel = "همه محصولات";
+  if (!isAll) {
+    const { data: category, error: categoryError } = await admin.from("marketplace_categories")
+      .select("id,name_fa")
+      .eq("is_active", true)
+      .ilike("name_fa", normalized)
+      .maybeSingle();
+    if (categoryError) throw new Error("BALE_MARKET_CATEGORY_LOOKUP_FAILED");
+    if (!category?.id) return false;
+    categoryId = category.id;
+    categoryLabel = category.name_fa;
+  }
+  let query = admin.from("marketplace_products")
+    .select("id,seller_id,name,description,price,currency,unit_label,minimum_order_qty,stock_qty,pricing_model,market_section")
+    .eq("status", "published")
+    .order("published_at", { ascending: false })
+    .limit(20);
+  if (categoryId) query = query.eq("category_id", categoryId);
+  const { data: products, error: productError } = await query;
+  if (productError) throw new Error("BALE_MARKET_PRODUCTS_FAILED");
+  const sellerIds = [...new Set((products || []).map((p: any) => p.seller_id).filter(Boolean))];
+  const { data: sellers, error: sellerError } = sellerIds.length
+    ? await admin.from("marketplace_sellers").select("id,display_name,seller_type")
+        .in("id", sellerIds).eq("verification_status", "verified")
+    : { data: [], error: null };
+  if (sellerError) throw new Error("BALE_MARKET_SELLERS_FAILED");
+  const sellerMap = new Map((sellers || []).map((seller: any) => [seller.id, seller]));
+  const visible = (products || []).filter((p: any) => {
+    const seller: any = sellerMap.get(p.seller_id);
+    return seller && ((p.market_section === "farmer_products" && seller.seller_type === "farmer") ||
+      (p.market_section === "company_supplies" && ["company", "specialist"].includes(seller.seller_type)));
+  }).slice(0, 8);
+  if (!visible.length) {
+    await sendBaleMessage(chatId, "در حال حاضر محصول منتشرشده‌ای در این دسته موجود نیست. دسته دیگری را انتخاب کن یا بعداً دوباره سر بزن.", MARKET_KEYBOARD);
+    return true;
+  }
+  const lines = ["🛒 " + categoryLabel, ""];
+  visible.forEach((p: any, i: number) => {
+    const seller: any = sellerMap.get(p.seller_id);
+    const price = p.pricing_model === "fixed" && p.price !== null
+      ? Number(p.price).toLocaleString("fa-IR") + " " + String(p.currency || "") + " / " + String(p.unit_label || "واحد")
+      : "قیمت توافقی";
+    lines.push(
+      (i + 1) + ". " + p.name,
+      "🏡 فروشنده: " + seller.display_name,
+      "💰 " + price,
+      "📦 حداقل سفارش: " + Number(p.minimum_order_qty || 1).toLocaleString("fa-IR") + " " + String(p.unit_label || "واحد"),
+      p.stock_qty !== null ? "موجودی اعلام‌شده: " + Number(p.stock_qty).toLocaleString("fa-IR") + " " + String(p.unit_label || "واحد") : "",
+      "",
+    );
+  });
+  lines.push("برای ثبت سفارش، «سفارش جدید» را بفرست و نام محصول را وارد کن.");
+  lines.push("برای مذاکره خرید عمده، «حراجی و خرید عمده» را انتخاب کن.");
+  await sendBaleMessage(chatId, lines.filter(Boolean).join("\n"), MARKET_KEYBOARD);
+  return true;
+}
 
 function normalizeOrderDigits(value: string): string {
   return value
@@ -732,7 +856,7 @@ Deno.serve(async (req: Request) => {
     }
 
     if (isStartCommand(text)) {
-      await sendBaleMessage(chatId, CONSENT_PROMPT + "\n\nبرای ثبت سفارش تازه، بنویس: «سفارش جدید».\nبرای اتصال گفت‌وگوی یک سفارش ثبت‌شده در سایت، کد پیگیری خصوصی را با این قالب بفرست: «پیوند کدپیگیری».");
+      await sendBaleMessage(chatId, "سلام به بازار مزرعه 🌱\nمحصولات مزارع و نهاده‌های کشاورزی را ببین، سفارش ثبت کن یا برای خرید عمده مذاکره کن.\n\n" + CONSENT_PROMPT + "\n\nبرای شروع، یکی از گزینه‌های منو را انتخاب کن.", MARKET_KEYBOARD);
       return json({ ok: true, consent_required: true });
     }
 
@@ -746,6 +870,10 @@ Deno.serve(async (req: Request) => {
       }
       await sendBaleMessage(chatId, "اتصال امن انجام شد. گفت‌وگوی بله به سفارش " + orderNumber + " متصل است. از این پس پیام‌هایت به صندوق همان سفارش در SARINA می‌رسد؛ اطلاعات سفارش‌های دیگر در دسترس این اتصال نیست.");
       return json({ ok: true, order_linked: true });
+    }
+
+    if (await handleBaleCatalog(chatId, text)) {
+      return json({ ok: true, bale_market_catalog: true });
     }
 
     if (await handleBaleOrderDraft(chatId, senderId, updateId, text, sender)) {
