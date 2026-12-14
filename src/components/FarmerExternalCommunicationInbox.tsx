@@ -92,6 +92,10 @@ export default function FarmerExternalCommunicationInbox({userId,channel,onBack}
     if(error)throw error;setMessages(data||[]);
    }else if(row.kind==="quote")await loadQuoteMessages(row);
    else if(row.kind==="produce_conversation")await loadConversation(row.id);
+   else if(row.kind==="lead"){
+    const {data,error}=await db.rpc("sarina_sales_gateway_get_seller_thread",{p_lead_id:row.id});
+    if(error)throw error;setMessages(data||[]);
+   }
   }catch(e){setNotice(e instanceof Error?e.message:"دریافت متن گفت‌وگو ممکن نشد.");}
  };
  const send=async()=>{
