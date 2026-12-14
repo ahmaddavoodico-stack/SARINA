@@ -132,6 +132,14 @@ function InquiryModal({ product, onClose, onOpenInbox }) {
               <button type="button" className="secondary" onClick={onOpenInbox}>ورود به صندوق پیام</button>
               <details><summary>نمایش کد محرمانه برای نگهداری در دستگاه دیگر</summary><code>{trackingToken}</code><small>این کد مانند کلید ورود است؛ آن را فقط نزد خود نگه دارید.</small></details>
             </div>}
+            {trackingToken && form.reply_channel === "bale" && <div className="buyer-inbox-confirm">
+              <b>اتصال گفت‌وگوی این سفارش به بله</b>
+              <p>در ربات «بازار مزرعه»، متن زیر را ارسال کنید تا پیام‌های همین سفارش بین بله و صندوق کشاورز در SARINA متصل شود.</p>
+              <code>پیوند {trackingToken}</code>
+              <button type="button" className="secondary" onClick={() => navigator.clipboard?.writeText("پیوند " + trackingToken)}>کپی پیام اتصال بله</button>
+              <small>تا پیش از ارسال این پیام، پاسخ‌ها فقط در صندوق پیام سایت در دسترس هستند. کد را محرمانه نگه دارید.</small>
+            </div>}
+            {trackingToken && (form.reply_channel === "telegram" || form.reply_channel === "whatsapp") && <p className="inquiry-channel-note">اتصال خودکار این پیام‌رسان هنوز فعال نیست؛ پیام‌ها و پاسخ فروشنده فعلاً در صندوق پیام سایت SARINA باقی می‌مانند.</p>}
             <button type="button" className="primary" onClick={onClose}>بستن</button>
           </div>
         ) : requestId ? (
