@@ -84,7 +84,8 @@ function Structure({ s }) {
   const basePick = usePick(s.id);
   const pipeDrawingMode = useFarmStore((st) => st.pipeDrawingMode);
   const pick = pipeDrawingMode ? {} : basePick;
-  const hl = !pipeDrawingMode && useFarmStore((st) => st.selectedId === s.id || st.hoveredId === s.id);
+  const selectedOrHovered = useFarmStore((st) => st.selectedId === s.id || st.hoveredId === s.id);
+  const hl = !pipeDrawingMode && selectedOrHovered;
   const fade = pipeDrawingMode;
   const f = s.footprint;
   const wallColour = hl ? '#fde047' : (s.colors.wall ?? '#e7e0cf');
