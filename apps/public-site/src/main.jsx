@@ -46,7 +46,7 @@ function ProductCard({ product, categoryName, onRequest }) {
   );
 }
 
-function InquiryModal({ product, onClose }) {
+function InquiryModal({ product, onClose, onOpenInbox }) {
   const [form, setForm] = useState({
     buyer_name: "", buyer_type: "wholesaler", contact_method: "whatsapp", reply_channel: "site",
     contact_phone: "", contact_email: "", country: "", region: "", city: "",
@@ -82,6 +82,13 @@ function InquiryModal({ product, onClose }) {
     if (isPricedOrder) {
       setOrderNumber(data.order_number || "");
       setTrackingToken(data.tracking_token || "");
+      if (data.tracking_token) {
+        try {
+          const saved = JSON.parse(localStorage.getItem("sarina_buyer_access_tokens_v1") || "[]");
+          const next = [data.tracking_token, ...saved.filter(token => token !== data.tracking_token)].slice(0, 20);
+          localStorage.setItem("sarina_buyer_access_tokens_v1", JSON.stringify(next));
+        } catch { /* The token remains available in this order confirmation. */ }
+      }
     } else setRequestId(data.request_id || "");
   };
   const refreshOrderStatus = async () => {
@@ -119,6 +126,12 @@ function InquiryModal({ product, onClose }) {
             <small>شماره سفارش: {orderNumber}</small>
             {orderStatus && <p>آخرین وضعیت: <b>{orderStatusLabels[orderStatus.status] || orderStatus.status}</b></p>}
             {trackingToken && <button type="button" className="secondary inquiry-submit" onClick={refreshOrderStatus} disabled={statusLoading}>{statusLoading ? "در حال بررسی..." : "به‌روزرسانی وضعیت سفارش"}</button>}
+            {trackingToken && <div className="buyer-inbox-confirm">
+              <b>صندوق پیام سفارش شما آماده است.</b>
+              <p>کد دسترسی محرمانه روی همین مرورگر ذخیره شد. از دکمه «صندوق پیام» بالای فروشگاه می‌توانید گفت‌وگو را ادامه دهید.</p>
+              <button type="button" className="secondary" onClick={onOpenInbox}>ورود به صندوق پیام</button>
+              <details><summary>نمایش کد محرمانه برای نگهداری در دستگاه دیگر</summary><code>{trackingToken}</code><small>این کد مانند کلید ورود است؛ آن را فقط نزد خود نگه دارید.</small></details>
+            </div>}
             <button type="button" className="primary" onClick={onClose}>بستن</button>
           </div>
         ) : requestId ? (
@@ -164,6 +177,81 @@ function InquiryModal({ product, onClose }) {
   );
 }
 
+function BuyerInboxPanel({ onClose }) {
+  const readTokens = () => {
+    try {
+      const value = JSON.parse(localStorage.getItem("sarina_buyer_access_tokens_v1") || "[]");
+      return Array.isArray(value) ? value.filter(token => typeof token === "string" && token.length >= 60) : [];
+    } catch { return []; }
+  };
+  const [tokens, setTokens] = useState(readTokens);
+  const [activeToken, setActiveToken] = useState(tokens[0] || "");
+  const [manualToken, setManualToken] = useState("");
+  const [messages, setMessages] = useState([]);
+  const [order, setOrder] = useState(null);
+  const [draft, setDraft] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [sending, setSending] = useState(false);
+  const [error, setError] = useState("");
+  const load = async (token = activeToken) => {
+    if (!token || !supabase) return;
+    setLoading(true); setError("");
+    const { data, error: invokeError } = await supabase.functions.invoke("public-marketplace-buyer-inbox", { body: { action: "list", tracking_token: token } });
+    setLoading(false);
+    if (invokeError || !data?.ok) { setError("کد دسترسی معتبر نیست یا دریافت پیام‌ها ممکن نشد."); return; }
+    setOrder(data.order); setMessages(data.messages || []);
+  };
+  useEffect(() => { if (activeToken) load(activeToken); }, [activeToken]);
+  const addToken = () => {
+    const token = manualToken.trim();
+    if (token.length < 60 || token.length > 100) { setError("کد محرمانه کامل را وارد کنید."); return; }
+    const next = [token, ...tokens.filter(item => item !== token)].slice(0, 20);
+    setTokens(next); setActiveToken(token); setManualToken(""); setError("");
+    try { localStorage.setItem("sarina_buyer_access_tokens_v1", JSON.stringify(next)); } catch {}
+  };
+  const send = async (event) => {
+    event.preventDefault();
+    if (!draft.trim() || !activeToken || sending) return;
+    setSending(true); setError("");
+    const { data, error: invokeError } = await supabase.functions.invoke("public-marketplace-buyer-inbox", {
+      body: { action: "send", tracking_token: activeToken, message: draft.trim() }
+    });
+    setSending(false);
+    if (invokeError || !data?.ok) { setError("ارسال پیام انجام نشد؛ دوباره تلاش کنید."); return; }
+    setMessages(current => [...current, data.message]); setDraft("");
+  };
+  return (
+    <div className="inquiry-backdrop" onMouseDown={event => { if (event.target === event.currentTarget) onClose(); }}>
+      <section className="inquiry-modal buyer-inbox-modal" role="dialog" aria-modal="true" aria-labelledby="buyer-inbox-title">
+        <button className="inquiry-close" type="button" onClick={onClose} aria-label="بستن">×</button>
+        <span className="eyebrow">SARINA MARKET · پیام‌های خریدار</span>
+        <h2 id="buyer-inbox-title">صندوق پیام سفارش</h2>
+        <p>هر کد محرمانه فقط به گفت‌وگوی همان سفارش دسترسی می‌دهد. برای سفارش‌های دیگر، کد همان سفارش را نیز اضافه کنید.</p>
+        <div className="buyer-inbox-token-row">
+          <input value={manualToken} onChange={event => setManualToken(event.target.value)} placeholder="کد محرمانه سفارش" aria-label="کد محرمانه سفارش" />
+          <button type="button" className="secondary" onClick={addToken}>افزودن کد</button>
+        </div>
+        {tokens.length > 0 && <div className="buyer-inbox-token-list">
+          {tokens.map((token, index) => <button key={token} type="button" className={activeToken === token ? "selected" : ""} onClick={() => setActiveToken(token)}>سفارش ذخیره‌شده {index + 1}</button>)}
+        </div>}
+        {order && <div className="buyer-inbox-order"><b>{order.order_number}</b><span>وضعیت: {order.status}</span></div>}
+        <div className="buyer-inbox-messages">
+          {loading ? <p>در حال دریافت پیام‌ها...</p> : messages.length ? messages.map(message => <article key={message.id} className={message.sender_type === "buyer" ? "buyer-message" : "seller-message"}>
+            <small>{message.sender_type === "buyer" ? "شما" : message.sender_type === "seller" ? "فروشنده" : "SARINA"} · {new Date(message.created_at).toLocaleString("fa-IR")}</small>
+            <p>{message.message_text}</p>
+          </article>) : <p className="buyer-inbox-empty">هنوز پیامی در این گفت‌وگو ثبت نشده است. می‌توانید پیام خود را برای فروشنده بفرستید.</p>}
+        </div>
+        <form className="buyer-inbox-compose" onSubmit={send}>
+          <textarea rows="3" maxLength="2000" value={draft} onChange={event => setDraft(event.target.value)} placeholder="پیام خود را بنویسید..." disabled={!activeToken} />
+          <button type="submit" className="primary" disabled={!activeToken || !draft.trim() || sending}>{sending ? "در حال ارسال..." : "ارسال پیام"}</button>
+        </form>
+        <p className="inquiry-privacy">پیام در صندوق سایت ذخیره می‌شود. ارسال به بله، تلگرام یا واتساپ هنوز فعال نیست.</p>
+        {error && <p className="inquiry-error" role="alert">{error}</p>}
+      </section>
+    </div>
+  );
+}
+
 function ConnectionDiagram() {
   return (
     <figure className="connection" aria-label="پیوند کشاورز، مزرعه، محصول و بازار در SARINA">
@@ -198,6 +286,7 @@ function App() {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
   const [selectedProduct, setSelectedProduct] = useState(null);
+  const [buyerInboxOpen, setBuyerInboxOpen] = useState(false);
 
   useEffect(() => {
     let alive = true;
@@ -288,7 +377,7 @@ function App() {
     <main>
       <header className="topbar">
         <a className="brand" href="#" aria-label="SARINA"><span className="brand-mark">S</span><span>SARINA</span></a>
-        <nav><a href="#market">فروشگاه محصولات</a><a href="#wholesale">خرید عمده</a><a href="#about">درباره SARINA</a></nav>
+        <nav><a href="#market">فروشگاه محصولات</a><a href="#wholesale">خرید عمده</a><a href="#about">درباره SARINA</a><button type="button" className="inbox-nav-button" onClick={() => setBuyerInboxOpen(true)}>صندوق پیام</button></nav>
         <a className="login" href="https://sarina-two.vercel.app">ورود کشاورزان <span>↗</span></a>
       </header>
 
@@ -359,7 +448,8 @@ function App() {
         <span>هیچ کشاورزی تنها نیست</span>
         <small>© SARINA</small>
       </footer>
-      {selectedProduct && <InquiryModal product={selectedProduct} onClose={() => setSelectedProduct(null)} />}
+      {selectedProduct && <InquiryModal product={selectedProduct} onClose={() => setSelectedProduct(null)} onOpenInbox={() => setBuyerInboxOpen(true)} />}
+      {buyerInboxOpen && <BuyerInboxPanel onClose={() => setBuyerInboxOpen(false)} />}
     </main>
   );
 }
