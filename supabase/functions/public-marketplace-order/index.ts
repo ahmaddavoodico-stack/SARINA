@@ -133,6 +133,7 @@ Deno.serve(async (req: Request) => {
     .select("id,seller_id,name,description,status,market_section,pricing_model,price,currency,unit_label,minimum_order_qty,stock_qty,reserved_qty,image_urls,origin_country,origin_region,quality_grade")
     .eq("id", productId).eq("status", "published").maybeSingle();
   if (productError || !product) return json({ error: "این محصول دیگر برای سفارش فعال نیست." }, 404, origin);
+  if (product.market_section !== "farmer_products") return json({ error: "در فاز اول فقط محصولات عرضه‌شده از مزارع قابل سفارش هستند." }, 403, origin);
 
   const { data: seller, error: sellerError } = await admin.from("marketplace_sellers")
     .select("id,owner_user_id,display_name,seller_type,verification_status")
