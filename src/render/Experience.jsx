@@ -57,7 +57,7 @@ function PlacementSurface({ geometry }) {
   );
 }
 
-function PlacementPreview() {
+function PlacementPreview({ geometry }) {
   const point = useFarmStore((s) => s.placementPoint);
   const draft = useFarmStore((s) => s.placementDraft);
   const locked = useFarmStore((s) => s.placementLocked);
@@ -71,7 +71,7 @@ function PlacementPreview() {
   const [width, height, depth] = dimensions.map((value) => value * scale);
   const tint = locked ? "#45a56a" : "#f0a52b";
   return (
-    <group position={[point[0], 1.02, point[1]]}>
+    <group position={[point[0], plotHeight(geometry.elevation, point[0], point[1]) + 0.14, point[1]]}>
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.035, 0]}>
         <ringGeometry args={[Math.max(width, depth) * 0.48, Math.max(width, depth) * 0.52, 40]} />
         <meshBasicMaterial color={tint} transparent opacity={0.9} side={2} />
@@ -125,7 +125,7 @@ export default function Experience({ shadowMapSize }) {
       {on('sensors') && <Sensors sensors={model.sensors} />}
       <PlantLayer batches={model.plants.batches} templates={model.templates} layers={layers} />
       <PlacementSurface geometry={geometry} />
-      <PlacementPreview />
+      <PlacementPreview geometry={geometry} />
       <Selection entity={inspector} groundY={groundY} />
     </>
   );
