@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { Html } from '@react-three/drei';
 import { containsPoint } from '../engine/index.js';
 import useFarmStore from '../state/farmStore.js';
 import Environment from './Environment.jsx';
@@ -70,8 +71,27 @@ function PlacementPreview({ geometry }) {
   const scale = Number(draft.scale) || 1;
   const [width, height, depth] = dimensions.map((value) => value * scale);
   const tint = locked ? "#45a56a" : "#f0a52b";
+  const sendScale = (event) => {
+    event.stopPropagation();
+    window.dispatchEvent(new CustomEvent('sarina:placement-scale', { detail: Number(event.target.value) }));
+  };
+  const confirmPlacement = (event) => {
+    event.stopPropagation();
+    window.dispatchEvent(new CustomEvent('sarina:placement-confirm'));
+  };
   return (
     <group position={[point[0], plotHeight(geometry.elevation, point[0], point[1]) + 0.14, point[1]]}>
+      <Html position={[0, height + 1.15, 0]} center distanceFactor={18} zIndexRange={[100, 0]} style={{ pointerEvents: 'auto' }}>
+        <div dir="rtl" onPointerDown={(event) => event.stopPropagation()} onTouchStart={(event) => event.stopPropagation()}
+          style={{ display: 'flex', alignItems: 'center', gap: 7, padding: '5px 7px', borderRadius: 22, background: '#ffffffed', border: '1px solid #c8d8c6', boxShadow: '0 3px 12px #203b2830', whiteSpace: 'nowrap' }}>
+          <span style={{ fontSize: 10, fontWeight: 800, color: '#31543c', maxWidth: 90, overflow: 'hidden', textOverflow: 'ellipsis' }}>{draft.name || 'سازه'}</span>
+          <input aria-label="تنظیم اندازه ماکت" title="اندازه ماکت" type="range" min="0.5" max="2.5" step="0.1" value={scale}
+            onChange={sendScale} style={{ width: 76, accentColor: '#39834f', margin: 0 }} />
+          <span style={{ fontSize: 9, color: '#526b56' }}>{scale.toFixed(1)}×</span>
+          <button type="button" aria-label="تثبیت سازه" title="تثبیت و رفتن به سازه بعدی" onClick={confirmPlacement}
+            disabled={!locked} style={{ width: 27, height: 27, border: 0, borderRadius: '50%', background: locked ? '#238447' : '#aeb9ae', color: 'white', fontSize: 17, fontWeight: 900, lineHeight: '27px', padding: 0, cursor: locked ? 'pointer' : 'not-allowed' }}>✓</button>
+        </div>
+      </Html>
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.035, 0]}>
         <ringGeometry args={[Math.max(width, depth) * 0.48, Math.max(width, depth) * 0.52, 40]} />
         <meshBasicMaterial color={tint} transparent opacity={0.9} side={2} />
