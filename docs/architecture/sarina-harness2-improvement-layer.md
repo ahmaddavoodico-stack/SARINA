@@ -1,122 +1,81 @@
 # SARINA Harness² Improvement Layer
 
-**Status:** Isolated Harness² workbench runner is installed in GitHub Actions; SARINA-specific model-backed refinement is the next integration step.
+**Status:** The isolated SARINA adapter is implemented in the repository and deployed as an admin-only Supabase Edge Function. Model-backed runs are started manually from GitHub Actions.
 **Owner:** SARINA Central Intelligence (SCI)
-**Principle:** Improve the existing SARINA engines; do not create a second orchestrator.
+**Principle:** Improve the existing SARINA engines; do not create a second production orchestrator.
 
-## 1. Decision
+## 1. Decision and boundaries
 
-Adopt the research method and selected tooling from [Google Research Harness²](https://github.com/google-research/harness2) as an optional, isolated improvement workbench.
+Harness² is used as an isolated improvement workbench, not installed in the live SARINA runtime. SCI remains the only production orchestrator. Manus remains the market-research execution adapter.
 
-Do **not** install Harness² in the web client, Vercel production runtime, or Supabase Edge Functions. SARINA's production stack is TypeScript/Deno and should remain lean. Harness² is a Python 3.12+ research workbench; run it in a separate Linux workspace/runner.
+Harness² is a Python 3.12+ research framework. Its upstream release exposes the `BenchmarkAdapter` protocol and shared recursive method, while its bundled command-line benchmark adapters target JobBench, LAB, and WorkBuddy-Bench. SARINA therefore supplies its own adapter against the upstream `BenchmarkAdapter` interface.
 
-Harness² is a Google Research open-source project under Apache-2.0, but its README explicitly says it is not an officially supported Google product. Its package declares no mandatory Python dependencies; the `render` and `bridge` extras are optional.
+Do not install Harness² in the web client, Vercel production runtime, or Supabase Edge Functions. The upstream project is Apache-2.0 but explicitly says it is not an officially supported Google product.
 
-## 2. Existing engines to improve
+## 2. Connection architecture
+
+```text
+GitHub Actions (isolated Ubuntu runner)
+  ├─ pinned Google Research Harness² core
+  ├─ SARINA BenchmarkAdapter
+  │    ├─ farm dossier synthetic case
+  │    ├─ farmer conversation synthetic case
+  │    └─ market-intelligence synthetic case
+  ├─ SARINA Harness² Proposer
+  └─ baseline / candidate scorecards
+           │ authenticated admin-only HTTPS
+           ▼
+Supabase Edge Function: sarina-harness2-adapter
+  ├─ verifies Supabase user JWT
+  ├─ verifies is_sarina_admin()
+  ├─ calls the existing Groq provider model
+  └─ returns structured output; writes no database records
+```
+
+The adapter runs shadow evaluations only. It never routes live farmer traffic through Harness², never reads real farmer records, never dispatches Manus, and never adopts a generated harness into production automatically.
+
+## 3. Existing engines covered
 
 ### Farm dossier
-Existing implementation:
-- `supabase/functions/sarina-central-intelligence/_shared/farm-registration.ts`
-- Extracts only farmer-authored facts.
-- Keeps soil and water evidence separate.
-- Preserves qualitative observations and evidence class.
-- Tracks missing fields, confidence, conversation flow, and one compact next-question pack.
-- Merges extracted data into the existing dossier flow.
+Source engine: `supabase/functions/sarina-central-intelligence/_shared/farm-registration.ts`.
 
-Improvement targets:
-- fact extraction precision and recall;
-- no assistant-originated contamination;
-- no fabricated values or unit conversions;
-- evidence provenance and temporal scope;
-- question usefulness, brevity, and non-repetition;
-- correct uncertainty and completion state.
+The Harness² case evaluates evidence elicitation and classification: farmer quotes, soil/water separation, unknown values, and assistant-originated contamination. The deterministic TypeScript extraction and persistence code remains authoritative; Harness² does not rewrite or bypass it.
 
 ### Conversation and Q&A
-Existing implementation:
-- `supabase/functions/sarina-central-intelligence/_shared/public-conversation.ts`
-- Uses language/dialect guidance, FAQ retrieval, dossier-knowledge retrieval, knowledge-gap capture, conversation behavior/review guidance, mission context, and farm-registration extraction.
+Source engine: `supabase/functions/sarina-central-intelligence/_shared/public-conversation.ts`.
 
-Improvement targets:
-- relevance and factual support;
-- correct use of retrieved knowledge;
-- language/dialect consistency;
-- concise multi-field question packs;
-- continuity without repeating resolved questions;
-- safe refusal/escalation when evidence is insufficient.
+The shadow case evaluates concise Persian replies, uncertainty, one useful follow-up, and avoidance of unsupported diagnosis or treatment. It uses the same configured Groq model ID as the live conversation engine, but a bounded shadow prompt rather than the complete production retrieval/database context.
 
 ### Market intelligence
-Existing implementation:
-- `supabase/functions/sarina-central-intelligence/_shared/manus-market-research.ts`
-- Dispatches idempotent Manus research missions and stores private drafts.
-- Existing mission instructions distinguish retail from wholesale, distinguish trade import unit values from wholesale offers, and request source/date traceability.
+Source engine: `supabase/functions/sarina-central-intelligence/_shared/manus-market-research.ts`.
 
-Improvement targets:
-- source authority and traceability;
-- price class correctness (farmgate, wholesale, retail, import unit value);
-- normalization and comparable product/variety/grade;
-- observation date and stale-data handling;
-- market-country and HS-code scope;
-- conflict handling and explicit evidence gaps.
+The shadow case evaluates the quality of a research mission brief and separation of retail, wholesale, farmgate, and import unit values. It does not perform web research or send a Manus mission. Actual Manus dispatch remains exclusively in the production workflow and requires its existing consent and idempotency controls.
 
-## 3. Integration architecture
+## 4. Implemented components
 
-1. **Production engines remain authoritative.** SCI remains the only orchestrator. Manus remains an execution adapter for market research.
-2. **Evaluation corpus is anonymized.** Use synthetic or explicitly approved, de-identified cases. Never send private farmer conversations, personal identifiers, credentials, or raw farm records to an external improver by default.
-3. **Reference baseline is frozen.** Every evaluation records commit SHA, case-set version, model/provider identifiers, prompt/harness version, and run timestamp.
-4. **Propose.** Harness² may propose changes to a copied, task-scoped harness (prompt, guardrails, memory/tool guidance, skills, scripts, or plugins).
-5. **Probe.** Execute baseline and candidate on the same case set with identical model, tool permissions, context, and budget. Capture outputs, tool traces, source URLs, latency, and cost where available.
-6. **Compose.** Use behavioral contrasts to produce a candidate harness and evidence-backed lessons. Harness²'s contrastive method is not a correctness oracle.
-7. **Judge.** Run deterministic SARINA contract checks and domain-specific scoring. Human review is required for new agricultural claims, market recommendations with commercial impact, safety-sensitive advice, or any promotion into trusted knowledge.
-8. **Adopt.** Only a separately reviewed change may be copied into production. No auto-edit, auto-publish, or self-promotion of generated knowledge.
+- `scripts/harness2/sarina_adapter.py`: SARINA implementation of the upstream Harness² benchmark adapter, custom Groq-backed proposer, deterministic domain scorecards, and a shared provider-call budget.
+- `scripts/harness2/run_sarina.py`: invokes upstream `run_domain` for the three SARINA domains using sequential recursion, `k=1`.
+- `scripts/harness2/base_harness/`: editable baseline system prompt, guardrails, memory, tool guidance, and three domain skills.
+- `tests/sarina/harness2/cases/`: three synthetic cases; expected checks are kept out of model-visible task prompts.
+- `supabase/functions/sarina-harness2-adapter/index.ts`: admin-only, read-only shadow inference/proposer endpoint. It uses the existing `GROQ_API_KEY` and fixed model `openai/gpt-oss-20b`, validates input sizes and harness paths, appends immutable safety constraints, and performs no database writes.
+- `.github/workflows/sarina-harness2-adapter.yml`: manual workflow, pinned upstream Harness² commit, Python 3.12, one sequential `k=1` pass per domain, maximum 24 provider calls, and 14-day result artifacts.
+- `tests/sarina/harness2-adapter-contract.test.mjs`: static security and adapter regression contracts.
 
-## 4. Installed workbench
+## 5. Run authorization and cost controls
 
-Workflow: `.github/workflows/sarina-harness2-workbench.yml`
+The Supabase function is deployed as `sarina-harness2-adapter` with JWT verification enabled and an additional `is_sarina_admin()` authorization check. It does not accept service-role credentials from the runner.
 
-- Runs on a separate ephemeral Ubuntu GitHub Actions runner.
-- Installs Python 3.12, `uv`, and the upstream Harness² package in the runner's temporary directory.
-- Resolves and records the exact upstream Git commit used for each run.
-- Runs the upstream credential-free `harness2-demo` and stores its output as a short-lived workflow artifact.
-- Does not add Python dependencies to SARINA, Vercel, or Supabase; does not receive production secrets or farmer data.
+Before starting the GitHub workflow, configure these repository Actions secrets:
+- `SARINA_HARNESS2_ADMIN_JWT`: a current JWT for an authorized SARINA admin. Do not paste it into chat or commit it. Supabase access tokens expire, so refresh this secret before a run if necessary.
+- `SUPABASE_PUBLISHABLE_KEY`: the project's publishable/legacy anon key.
 
-This establishes the isolated Harness² environment. It is **not yet a SARINA engine optimization run**.
+The provider-call cap is 24 for the complete three-case run. The runner records prompt/completion token counts and refuses additional calls after the cap. The workflow is manual-only; no automatic scheduled or production-triggered model calls are configured.
 
-## 5. SARINA-specific adoption path
+## 6. Adoption policy
 
-The upstream release currently exposes built-in adapters for JobBench, LAB, and WorkBuddy-Bench, with OpenCode and Codex executors. It does not ship a native SARINA benchmark adapter. Therefore, the correct next integration is a small SARINA adapter that presents anonymized dossier, conversation, and market-research cases to Harness² without routing live farmer traffic through it.
+Harness² can propose prompt, guardrail, memory, tool-guidance, and skill changes inside a copied workbench. Every run records the SARINA commit, pinned Harness² commit, task-case outputs, token counts, and deterministic scorecards.
 
-The adapter must:
-- call the existing SCI engine in baseline mode and candidate mode with identical inputs;
-- pass only synthetic or approved de-identified cases;
-- keep external tools read-only during probing;
-- capture structured outputs and score them against SARINA's deterministic contracts;
-- keep Manus market research as a separate execution adapter;
-- require owner review before adopting any candidate prompt, guardrail, or skill.
-
-Model-backed refinement also requires an executor/improver supported by Harness² (OpenCode or its Codex Responses API route) and credentials configured as GitHub Actions secrets. No such provider credentials are assumed or copied from production. Do not start paid model calls until the provider and cost ceiling are explicitly configured.
-
-## 6. First evaluation gates
-
-### Dossier gates
-- All extracted facts must be traceable to farmer-authored evidence.
-- Soil measurements must never be populated from water measurements or vice versa.
-- Unknown numeric values remain unknown; qualitative descriptions stay qualitative.
-- Assistant suggestions must not become farmer facts.
-- No more than one compact follow-up question pack per turn.
-- A completed step must have explicit supporting farmer evidence.
-
-### Conversation gates
-- Answers must be supported by retrieved knowledge or clearly marked uncertainty.
-- Language and dialect must match the user where supported.
-- The assistant must not repeat a resolved question without a reason.
-- High-impact agronomic decisions must escalate when essential evidence is missing.
-
-### Market gates
-- Every price observation must identify its price class, product/variety, geography, currency, unit, source, and observation/publication date where available.
-- Retail listings cannot be presented as wholesale or farmgate prices.
-- Import unit values cannot be represented as offers or wholesale quotations.
-- Missing evidence must be reported, never filled with an invented estimate.
-- Conflicting/stale evidence must remain visible.
+A candidate is evidence, not an automatic production update. The owner reviews the baseline/candidate comparison and copies any accepted change into the relevant SARINA source through a separate reviewed code change. High-impact agricultural claims and market recommendations remain subject to qualified human review.
 
 ## 7. Upstream references
 
