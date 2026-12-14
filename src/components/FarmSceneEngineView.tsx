@@ -159,7 +159,7 @@ function buildDocument(farm: Farm, fields: Field[], crops: Crop[], trees: any[],
     });
   }
 
-  const roads: any[] = [], waterways: any[] = [];
+  const roads: any[] = [], waterways: any[] = [], buriedPipes: any[] = [];
   for (const feature of features) {
     const paths = lines(feature.geometry);
     if (!paths.length) continue;
@@ -167,7 +167,10 @@ function buildDocument(farm: Farm, fields: Field[], crops: Crop[], trees: any[],
     const type = String(feature.feature_type || "").toLowerCase();
     const attrs = feature.attributes || {};
     const width = Number(feature.width_m) > 0 ? Number(feature.width_m) : 1.2;
-    if (["canal", "irrigation_pipe", "irrigation_main", "irrigation_lateral", "drain", "drainage"].includes(type)) {
+    if (["irrigation_pipe", "irrigation_main", "irrigation_lateral"].includes(type) && attrs.installation === "buried") {
+      const depth = Number(attrs.burial_depth_m || feature.depth_m) || 0.55;
+      buriedPipes.push({ id: "pipe-" + safeId(feature.id, "feature"), name: attrs.name || "لوله مدفون", path: path.map(([x, z]) => [x, 0.9 - depth, z]), radius: Math.max(0.04, Math.min(0.18, width / 2)), burialDepthM: depth });
+    } else if (["canal", "irrigation_pipe", "irrigation_main", "irrigation_lateral", "drain", "drainage"].includes(type)) {
       waterways.push({ id: "water-" + safeId(feature.id, "feature"), name: attrs.name || "مسیر آب تأییدشده", type: attrs.lining ? "concrete_flume" : "earthen_rill", width, depth: Number(feature.depth_m) > 0 ? Number(feature.depth_m) : 0.25, waterLevel: 0.08, path });
     } else if (["farm_route", "road", "track", "access_road"].includes(type)) {
       roads.push({ id: "road-" + safeId(feature.id, "feature"), name: attrs.name || "مسیر مزرعه", type: "dirt_track", width, path });
@@ -215,7 +218,7 @@ function buildDocument(farm: Farm, fields: Field[], crops: Crop[], trees: any[],
       generation: { seed: farm.id }, boundary: { crs: "wgs84", ring },
       elevation: { baseMeters: 0.9, slopePercent: { x: 0, z: 0 } },
       soil: { classification: String(farm.registration_profile?.soil_type || farm.registration_profile?.soil_classification || "خاک ثبت‌نشده") },
-      roads, waterways, structures, plantings, sensors: [],
+      roads, waterways, buriedPipes, structures, plantings, sensors: [],
     },
     notes,
   };
