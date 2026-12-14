@@ -171,7 +171,7 @@ function consentChoice(text: string): { accepted: boolean; followUp: boolean } {
 
 function isStartCommand(text: string): boolean {
   const command = text.trim().split(/\s+/)[0].toLocaleLowerCase();
-  return /^\\/start(?:@[a-z0-9_]+)?$/iu.test(command);
+  return /^\/start(?:@[a-z0-9_]+)?$/iu.test(command);
 }
 
 async function registerWebhook(pathSecret: string): Promise<Response> {
