@@ -685,15 +685,42 @@ async function handleBaleOrderDraft(
       }
       return await ask("برای ادامه ثبت سفارش، «موافقم» یا برای انصراف «لغو سفارش» را بفرست.");
     }
+    const { data: categories, error: categoryError } = await admin.from("marketplace_categories")
+      .select("id,code,name_fa")
+      .eq("market_section", "farmer_products")
+      .eq("is_active", true)
+      .order("sort_order", { ascending: true });
+    if (categoryError) throw new Error("BALE_ORDER_CATEGORIES_FAILED");
+    const choices = categories || [];
+    if (!choices.length) return await ask("در حال حاضر دسته محصول فعالی برای سفارش وجود ندارد.");
+    data.category_candidates = choices.map((category: any) => ({
+      id: category.id, code: category.code, name_fa: category.name_fa,
+    }));
+    await save("awaiting_category_choice", data);
+    return await ask("ابتدا دسته محصول را انتخاب کن؛ شماره گزینه را بفرست:\\n" +
+      choices.map((category: any, index: number) => (index + 1) + ") " + category.name_fa).join("\\n"));
+  }
+
+  if (draft.state === "awaiting_category_choice") {
+    const choice = Number(normalizeOrderDigits(normalized));
+    const candidates = Array.isArray(data.category_candidates) ? data.category_candidates as any[] : [];
+    if (!Number.isInteger(choice) || choice < 1 || choice > candidates.length) {
+      return await ask("لطفاً فقط شماره یکی از دسته‌های فهرست‌شده را بفرست.");
+    }
+    const selected = candidates[choice - 1];
+    data.category_id = selected.id;
+    data.category_code = selected.code;
+    data.category_name = selected.name_fa;
+    delete data.category_candidates;
     await save("awaiting_product", data);
-    return await ask("نام محصول موردنظرت را بنویس؛ مثلاً خرما برحی.");
+    return await ask("نام محصول موردنظرت را در دسته «" + selected.name_fa + "» بنویس.");
   }
 
   if (draft.state === "awaiting_product") {
     const { data: products, error: productError } = await admin.from("marketplace_products")
       .select("id,seller_id,name,price,currency,unit_label,minimum_order_qty,market_section")
       .eq("status", "published").eq("pricing_model", "fixed").not("price", "is", null)
-      .eq("market_section", "farmer_products")
+      .eq("market_section", "farmer_products").eq("category_id", data.category_id)
       .ilike("name", "%" + normalized.slice(0, 100) + "%")
       .limit(10);
     if (productError) throw new Error("BALE_ORDER_PRODUCT_SEARCH_FAILED");
@@ -704,10 +731,21 @@ async function handleBaleOrderDraft(
       : { data: [], error: null };
     if (sellerError) throw new Error("BALE_ORDER_SELLER_SEARCH_FAILED");
     const sellerTypes = new Map((sellers || []).map((seller: any) => [seller.id, seller.seller_type]));
-    const available = (products || []).filter((product: any) =>
+    const verifiedFarmerProducts = (products || []).filter((product: any) =>
       product.market_section === "farmer_products" && sellerTypes.get(product.seller_id) === "farmer"
-    ).slice(0, 5);
-    if (!available.length) return await ask("محصولی با این نام و امکان ثبت سفارش قطعی پیدا نکردم. نام محصول را دقیق‌تر بنویس یا «لغو سفارش» را بفرست.");
+    );
+    const productIds = verifiedFarmerProducts.map((product: any) => product.id);
+    const { data: approvedOffers, error: offerError } = productIds.length
+      ? await admin.from("marketplace_produce_offers")
+          .select("product_id")
+          .in("product_id", productIds)
+          .eq("offer_status", "published")
+          .not("farmer_approved_at", "is", null)
+      : { data: [], error: null };
+    if (offerError) throw new Error("BALE_ORDER_APPROVED_OFFERS_FAILED");
+    const approvedProductIds = new Set((approvedOffers || []).map((offer: any) => offer.product_id));
+    const available = verifiedFarmerProducts.filter((product: any) => approvedProductIds.has(product.id)).slice(0, 5);
+    if (!available.length) return await ask("در این دسته، فعلاً عرضه منتشرشده و تأییدشده‌ای با این نام پیدا نکردم. نام دیگری بنویس یا «لغو سفارش» را بفرست.");
     if (available.length === 1) {
       const product = available[0] as any;
       data.product_id = product.id;
