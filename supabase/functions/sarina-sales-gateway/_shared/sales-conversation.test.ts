@@ -1,6 +1,7 @@
 import {
   applySalesAnswer,
   applySalesAnswers,
+  isExplicitSalesLeadConfirmation,
   getNextSalesStep,
   isReadyForProductMatching,
   salesFactDisclosure,
@@ -58,6 +59,18 @@ Deno.test("rejects a batch if any extracted field is invalid", () => {
     { field: "quantity", value: -1 },
   ]);
   if (result.ok) throw new Error("Invalid batch was partially accepted");
+});
+
+Deno.test("requires explicit customer wording before lead creation", () => {
+  if (!isExplicitSalesLeadConfirmation("لطفاً ثبت درخواست قیمت برای خرما را انجام بده")) {
+    throw new Error("Expected explicit Persian request confirmation");
+  }
+  if (!isExplicitSalesLeadConfirmation("Please request a quote for this product")) {
+    throw new Error("Expected explicit English request confirmation");
+  }
+  if (isExplicitSalesLeadConfirmation("این محصول را دوست دارم")) {
+    throw new Error("Interest alone must not create a sales lead");
+  }
 });
 
 Deno.test("does not claim unknown price or stock as confirmed", () => {
