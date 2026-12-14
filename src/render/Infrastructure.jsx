@@ -63,7 +63,7 @@ function Canal({ w }) {
 
 function BuriedPipe({ pipe }) {
   const geometry = useMemo(() => {
-    const points = (pipe.path || []).map((point) => new THREE.Vector3(Number(point[0]), Number(point[1]), Number(point[2])));
+    const points = (pipe.path || []).map((point) => new THREE.Vector3(Number(point[0]), 1.02, Number(point[2])));
     if (points.length < 2) return new THREE.BufferGeometry();
     return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points), Math.max(24, points.length * 12), Number(pipe.radius) || 0.075, 8, false);
   }, [pipe]);
