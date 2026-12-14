@@ -217,6 +217,10 @@ async function linkBaleOrder(
       updated_at: new Date().toISOString(),
     }, { onConflict: "channel,external_chat_id,source_order_id" });
   if (conversationError) throw new Error("BALE_ORDER_CONVERSATION_LINK_FAILED");
+  const { error: channelPreferenceError } = await admin.from("marketplace_orders")
+    .update({ buyer_reply_channel: "bale" })
+    .eq("id", order.id);
+  if (channelPreferenceError) throw new Error("BALE_ORDER_CHANNEL_PREFERENCE_FAILED");
   return order.order_number as string;
 }
 
@@ -246,14 +250,11 @@ async function routeBaleOrderMessage(
     .eq("external_chat_id", String(chatId))
     .eq("status", "open")
     .order("last_message_at", { ascending: false })
-    .limit(2);
+    .limit(1);
   if (conversationError) throw new Error("BALE_ORDER_CONVERSATION_LOOKUP_FAILED");
   if (!conversations?.length) return false;
-  if (conversations.length > 1) {
-    await sendBaleMessage(chatId, "چند سفارش به این گفت‌وگو متصل است. برای انتخاب سفارش، کد پیگیری همان سفارش را با عبارت «پیوند کدپیگیری» دوباره ارسال کن.");
-    return true;
-  }
 
+  // The most recently linked order is the active Bale chat context.
   const conversation = conversations[0];
   const { data: order, error: orderError } = await admin.from("marketplace_orders")
     .select("id,buyer_inbox_thread_id")
