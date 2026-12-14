@@ -174,11 +174,135 @@ function isStartCommand(text: string): boolean {
   return /^\/start(?:@[a-z0-9_]+)?$/iu.test(command);
 }
 
+async function linkBaleOrder(
+  chatId: number | string,
+  senderId: number | string,
+  displayName: string,
+  trackingToken: string,
+): Promise<string | null> {
+  if (trackingToken.length < 60 || trackingToken.length > 100) return null;
+  const admin = getAdminClient();
+  const { data: order, error: orderError } = await admin.from("marketplace_orders")
+    .select("id,order_number,buyer_inbox_thread_id")
+    .eq("public_tracking_token_hash", await sha256(trackingToken))
+    .eq("order_source", "public_site")
+    .maybeSingle();
+  if (orderError || !order?.id || !order.buyer_inbox_thread_id) return null;
+
+  const { data: identity, error: identityError } = await admin
+    .from("marketplace_channel_identities")
+    .upsert({
+      channel: "bale",
+      external_user_id: String(senderId),
+      external_chat_id: String(chatId),
+      display_name: displayName.slice(0, 160) || null,
+      identity_status: "active",
+      last_seen_at: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
+    }, { onConflict: "channel,external_user_id" })
+    .select("id")
+    .single();
+  if (identityError || !identity?.id) throw new Error("BALE_CHANNEL_IDENTITY_SAVE_FAILED");
+
+  const { error: conversationError } = await admin
+    .from("marketplace_channel_conversations")
+    .upsert({
+      channel_identity_id: identity.id,
+      channel: "bale",
+      external_chat_id: String(chatId),
+      source_order_id: order.id,
+      status: "open",
+      linked_at: new Date().toISOString(),
+      last_message_at: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
+    }, { onConflict: "channel,external_chat_id,source_order_id" });
+  if (conversationError) throw new Error("BALE_ORDER_CONVERSATION_LINK_FAILED");
+  return order.order_number as string;
+}
+
+async function routeBaleOrderMessage(
+  chatId: number | string,
+  senderId: number | string,
+  updateId: number | string,
+  text: string,
+): Promise<boolean> {
+  const admin = getAdminClient();
+  const { data: identity, error: identityError } = await admin
+    .from("marketplace_channel_identities")
+    .select("id")
+    .eq("channel", "bale")
+    .eq("external_user_id", String(senderId))
+    .eq("external_chat_id", String(chatId))
+    .eq("identity_status", "active")
+    .maybeSingle();
+  if (identityError) throw new Error("BALE_CHANNEL_IDENTITY_LOOKUP_FAILED");
+  if (!identity?.id) return false;
+
+  const { data: conversations, error: conversationError } = await admin
+    .from("marketplace_channel_conversations")
+    .select("id,source_order_id")
+    .eq("channel", "bale")
+    .eq("channel_identity_id", identity.id)
+    .eq("external_chat_id", String(chatId))
+    .eq("status", "open")
+    .order("last_message_at", { ascending: false })
+    .limit(2);
+  if (conversationError) throw new Error("BALE_ORDER_CONVERSATION_LOOKUP_FAILED");
+  if (!conversations?.length) return false;
+  if (conversations.length > 1) {
+    await sendBaleMessage(chatId, "چند سفارش به این گفت‌وگو متصل است. برای انتخاب سفارش، کد پیگیری همان سفارش را با عبارت «پیوند کدپیگیری» دوباره ارسال کن.");
+    return true;
+  }
+
+  const conversation = conversations[0];
+  const { data: order, error: orderError } = await admin.from("marketplace_orders")
+    .select("id,buyer_inbox_thread_id")
+    .eq("id", conversation.source_order_id)
+    .eq("order_source", "public_site")
+    .maybeSingle();
+  if (orderError || !order?.buyer_inbox_thread_id) throw new Error("BALE_ORDER_THREAD_UNAVAILABLE");
+
+  const { error: eventError } = await admin.from("marketplace_channel_events").insert({
+    channel: "bale",
+    external_event_id: String(updateId),
+    event_type: "buyer_message",
+    processing_status: "received",
+  });
+  if (eventError?.code === "23505") return true;
+  if (eventError) throw new Error("BALE_EVENT_DEDUP_SAVE_FAILED");
+
+  const { error: messageError } = await admin.from("marketplace_buyer_inbox_messages").insert({
+    thread_id: order.buyer_inbox_thread_id,
+    source_order_id: order.id,
+    sender_type: "buyer",
+    message_text: text.slice(0, 2000),
+    source_type: "bale",
+    delivery_status: "sent",
+  });
+  if (messageError) {
+    await admin.from("marketplace_channel_events").update({ processing_status: "failed" })
+      .eq("channel", "bale").eq("external_event_id", String(updateId));
+    throw new Error("BALE_BUYER_MESSAGE_SAVE_FAILED");
+  }
+  await admin.from("marketplace_channel_conversations").update({
+    last_message_at: new Date().toISOString(),
+    updated_at: new Date().toISOString(),
+  }).eq("id", conversation.id);
+  await admin.from("marketplace_channel_events").update({
+    processing_status: "processed",
+    processed_at: new Date().toISOString(),
+  }).eq("channel", "bale").eq("external_event_id", String(updateId));
+  await sendBaleMessage(chatId, "پیامت در پرونده سفارش SARINA ثبت شد و در صندوق ارتباطی کشاورز قرار گرفت.");
+  return true;
+}
+
 async function registerWebhook(pathSecret: string): Promise<Response> {
   const token = getBotToken();
   const projectUrl = Deno.env.get("SUPABASE_URL");
   if (!projectUrl) throw new Error("SUPABASE_URL_MISSING");
-  const webhookUrl = `${projectUrl}/functions/v1/sarina-bale-sales-webhook/${pathSecret}`;
+  // Supabase gateway strips trailing function paths before Deno receives the request.
+  // Authenticate Bale updates with a query parameter instead.
+  const webhookUrl = `${projectUrl}/functions/v1/sarina-bale-sales-webhook?key=${encodeURIComponent(pathSecret)}`;
   const response = await fetch(`${BALE_API}/bot${token}/setWebhook`, {
     method: "POST",
     headers: { "content-type": "application/json" },
@@ -205,7 +329,6 @@ Deno.serve(async (req: Request) => {
   if (pathSecret.length < 32) return json({ error: "Webhook is not configured" }, 503);
   const pathname = new URL(req.url).pathname;
   const expectedPath = `/functions/v1/sarina-bale-sales-webhook/${pathSecret}`;
-  if (pathname !== expectedPath) return json({ error: "Not found" }, 404);
 
   const declaredLength = Number(req.headers.get("content-length") ?? 0);
   if (declaredLength > MAX_BODY_BYTES) return json({ error: "Request too large" }, 413);
@@ -228,6 +351,34 @@ Deno.serve(async (req: Request) => {
     body = parsed as Record<string, unknown>;
   } catch {
     return json({ error: "Invalid JSON" }, 400);
+  }
+
+  const querySecret = new URL(req.url).searchParams.get("key") ?? "";
+  const isWebhookPath =
+    (pathname === expectedPath || pathname === expectedPath + "/") ||
+    querySecret === pathSecret;
+  const registerViaHeader =
+    body.action === "register_webhook" &&
+    req.headers.get("x-sarina-webhook-secret") === pathSecret;
+
+  // One-time migration from the old path-style webhook URL.
+  const looksLikeBaleUpdate =
+    (typeof body.update_id === "number" || typeof body.update_id === "string") &&
+    Boolean(body.message && typeof body.message === "object");
+  if (!isWebhookPath && !registerViaHeader && looksLikeBaleUpdate) {
+    await registerWebhook(pathSecret);
+    return json({ ok: true, webhook_migrated: true });
+  }
+  if (!isWebhookPath && !registerViaHeader) {
+    console.warn("SARINA_BALE_WEBHOOK_AUTH_MISMATCH", JSON.stringify({
+      configured: pathSecret.length >= 32,
+      configuredLength: pathSecret.length,
+      pathnameLength: pathname.length,
+      queryKeyPresent: querySecret.length > 0,
+      queryKeyLength: querySecret.length,
+      queryKeyMatch: querySecret === pathSecret,
+    }));
+    return json({ error: "Not found" }, 404);
   }
 
   try {
@@ -257,8 +408,24 @@ Deno.serve(async (req: Request) => {
     }
 
     if (isStartCommand(text)) {
-      await sendBaleMessage(chatId, CONSENT_PROMPT);
+      await sendBaleMessage(chatId, CONSENT_PROMPT + "\n\nبرای اتصال گفت‌وگوی یک سفارش به بله، کد پیگیری خصوصی همان سفارش را با این قالب بفرست:\nپیوند کدپیگیری");
       return json({ ok: true, consent_required: true });
+    }
+
+    const linkMatch = text.match(/^پیوند\s+([a-z0-9-]{60,100})$/iu);
+    if (linkMatch) {
+      const displayName = [sender.first_name, sender.last_name].filter((v) => typeof v === "string").join(" ");
+      const orderNumber = await linkBaleOrder(chatId, senderId, displayName, linkMatch[1]);
+      if (!orderNumber) {
+        await sendBaleMessage(chatId, "کد پیگیری معتبر نیست یا صندوق پیام این سفارش هنوز آماده نیست. کد را از صفحه سفارش SARINA بررسی کن.");
+        return json({ ok: true, link_rejected: true });
+      }
+      await sendBaleMessage(chatId, "اتصال امن انجام شد. گفت‌وگوی بله به سفارش " + orderNumber + " متصل است. از این پس پیام‌هایت به صندوق همان سفارش در SARINA می‌رسد؛ اطلاعات سفارش‌های دیگر در دسترس این اتصال نیست.");
+      return json({ ok: true, order_linked: true });
+    }
+
+    if (await routeBaleOrderMessage(chatId, senderId, updateId, text)) {
+      return json({ ok: true, buyer_order_message: true });
     }
 
     const consent = consentChoice(text);
