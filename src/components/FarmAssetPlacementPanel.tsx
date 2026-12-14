@@ -157,7 +157,9 @@ export default function FarmAssetPlacementPanel({ farmId, fields, onSaved }: { f
     setScale(1);
     setError("");
     setNotice("ماکت این سازه روی نقشه ظاهر شد. آن را با انگشت به محل دلخواه بکش، رها کن و اندازه‌اش را تنظیم کن.");
-    beginPlacement({ kind, scale: 1, name });
+    // Seed the ghost at the parcel origin immediately; do not wait for a Canvas effect.
+    // The user can then drag it to the desired location before confirming.
+    beginPlacement({ kind, scale: 1, name }, [0, 0]);
   }, [assetQueue, intent, beginPlacement]);
 
   function changeScale(value: number) {
