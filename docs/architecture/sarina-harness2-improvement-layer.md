@@ -1,6 +1,6 @@
 # SARINA Harness² Improvement Layer
 
-**Status:** Phase 1 implementation — isolated quality contracts and regression tests added; model-backed Harness² execution is not yet enabled.
+**Status:** Isolated Harness² workbench runner is installed in GitHub Actions; SARINA-specific model-backed refinement is the next integration step.
 **Owner:** SARINA Central Intelligence (SCI)
 **Principle:** Improve the existing SARINA engines; do not create a second orchestrator.
 
@@ -10,7 +10,7 @@ Adopt the research method and selected tooling from [Google Research Harness²](
 
 Do **not** install Harness² in the web client, Vercel production runtime, or Supabase Edge Functions. SARINA's production stack is TypeScript/Deno and should remain lean. Harness² is a Python 3.12+ research workbench; run it in a separate Linux workspace/runner.
 
-Harness² is a Google Research open-source project under Apache-2.0, but its README explicitly says it is not an officially supported Google product. Its package declares no mandatory Python dependencies; the `render` and `bridge` extras are optional. Benchmark setup adds substantial dependencies and datasets, so SARINA must not install the benchmark suites for its first integration.
+Harness² is a Google Research open-source project under Apache-2.0, but its README explicitly says it is not an officially supported Google product. Its package declares no mandatory Python dependencies; the `render` and `bridge` extras are optional.
 
 ## 2. Existing engines to improve
 
@@ -69,7 +69,33 @@ Improvement targets:
 7. **Judge.** Run deterministic SARINA contract checks and domain-specific scoring. Human review is required for new agricultural claims, market recommendations with commercial impact, safety-sensitive advice, or any promotion into trusted knowledge.
 8. **Adopt.** Only a separately reviewed change may be copied into production. No auto-edit, auto-publish, or self-promotion of generated knowledge.
 
-## 4. First evaluation gates
+## 4. Installed workbench
+
+Workflow: `.github/workflows/sarina-harness2-workbench.yml`
+
+- Runs on a separate ephemeral Ubuntu GitHub Actions runner.
+- Installs Python 3.12, `uv`, and the upstream Harness² package in the runner's temporary directory.
+- Resolves and records the exact upstream Git commit used for each run.
+- Runs the upstream credential-free `harness2-demo` and stores its output as a short-lived workflow artifact.
+- Does not add Python dependencies to SARINA, Vercel, or Supabase; does not receive production secrets or farmer data.
+
+This establishes the isolated Harness² environment. It is **not yet a SARINA engine optimization run**.
+
+## 5. SARINA-specific adoption path
+
+The upstream release currently exposes built-in adapters for JobBench, LAB, and WorkBuddy-Bench, with OpenCode and Codex executors. It does not ship a native SARINA benchmark adapter. Therefore, the correct next integration is a small SARINA adapter that presents anonymized dossier, conversation, and market-research cases to Harness² without routing live farmer traffic through it.
+
+The adapter must:
+- call the existing SCI engine in baseline mode and candidate mode with identical inputs;
+- pass only synthetic or approved de-identified cases;
+- keep external tools read-only during probing;
+- capture structured outputs and score them against SARINA's deterministic contracts;
+- keep Manus market research as a separate execution adapter;
+- require owner review before adopting any candidate prompt, guardrail, or skill.
+
+Model-backed refinement also requires an executor/improver supported by Harness² (OpenCode or its Codex Responses API route) and credentials configured as GitHub Actions secrets. No such provider credentials are assumed or copied from production. Do not start paid model calls until the provider and cost ceiling are explicitly configured.
+
+## 6. First evaluation gates
 
 ### Dossier gates
 - All extracted facts must be traceable to farmer-authored evidence.
@@ -91,29 +117,6 @@ Improvement targets:
 - Import unit values cannot be represented as offers or wholesale quotations.
 - Missing evidence must be reported, never filled with an invented estimate.
 - Conflicting/stale evidence must remain visible.
-
-## 5. Initial execution profile
-
-Start with one task and one recursion step:
-- Harness² version pinned to a reviewed commit/release.
-- Linux, Python 3.12, `uv`.
-- `--k 1 --mode sequential`.
-- One anonymized case per domain in the first smoke run.
-- No full JobBench, LAB, or WorkBuddy benchmark downloads.
-- No production secrets or live customer data.
-- No external tool write permissions during probing.
-
-The upstream local demo can be used to verify the toolchain without model credentials. Model-backed refinement requires an explicitly configured executor/improver and incurs provider costs. A successful demo is not evidence that SARINA's own model harness has improved.
-
-## 6. Current implementation boundary
-
-Phase 1 adds repository-level regression contracts that protect existing dossier, conversation, and market-research behavior. It deliberately does not add a Python dependency to the Vite app or Supabase Edge Functions, does not change farmer-facing prompts, and does not change live Manus dispatch.
-
-Next phase, after CI passes:
-- create the anonymized SARINA evaluation case set;
-- add a runner adapter that invokes the pinned Harness² CLI in an isolated Linux job;
-- produce baseline-vs-candidate scorecards and cost records;
-- require owner approval before any candidate is adopted.
 
 ## 7. Upstream references
 
