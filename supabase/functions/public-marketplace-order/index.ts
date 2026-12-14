@@ -256,5 +256,10 @@ Deno.serve(async (req: Request) => {
     return json({ error: "سفارش ثبت شد اما تحویل پیام به کشاورز ناموفق بود؛ لطفاً دوباره تلاش کنید." }, 503, origin);
   }
 
-  return json({ ok: true, order_id: order.id, order_number: order.order_number, status: order.status, payment_status: "unpaid", tracking_token: trackingToken }, 200, origin);
+  return json({
+    ok: true, order_id: order.id, order_number: order.order_number,
+    status: order.status, payment_status: "unpaid", tracking_token: trackingToken,
+    product_name: product.name, quantity, unit_label: offer?.unit_label || product.unit_label || "unit",
+    unit_price: unitPrice, total_amount: total, currency: product.currency || "USD",
+  }, 200, origin);
 });
