@@ -328,14 +328,7 @@ async function handleBaleCatalog(chatId: number | string, text: string): Promise
   const isMenu = /^(بازار محصولات|محصولات|🛍 محصولات مزرعه|\/market)$/iu.test(normalized);
   const isAll = /^(همه محصولات|📦 همه محصولات)$/iu.test(normalized);
   const isWholesale = /^(حراجی|حراجی و خرید عمده|🔥 حراجی و خرید عمده|خرید عمده)$/iu.test(normalized);
-  if (isWholesale) {
-    await sendBaleMessage(
-      chatId,
-      "🔥 حراجی و خرید عمده\nاینجا قیمت برای سفارش عمده قابل مذاکره است؛ مزایده و رقابت قیمتی نیست. خریدار مقدار موردنیاز و پیشنهاد قیمتش را می‌فرستد و فروشنده می‌تواند قبول کند یا پیشنهاد دیگری بدهد.\n\nبرای دیدن محصولات، «🛍 محصولات مزرعه» را بفرست. مسیر ثبت درخواست مذاکره برای هر محصول در حال آماده‌سازی است.",
-      MARKET_KEYBOARD,
-    );
-    return true;
-  }
+  if (isWholesale) return false;
   if (isMenu) {
     const { data: categories, error } = await admin.from("marketplace_categories")
       .select("name_fa,market_section,sort_order")
@@ -431,7 +424,7 @@ async function handleBaleCatalog(chatId: number | string, text: string): Promise
     );
   });
   lines.push("برای ثبت سفارش، «سفارش جدید» را بفرست و نام محصول را وارد کن.");
-  lines.push("برای مذاکره خرید عمده، «حراجی و خرید عمده» را انتخاب کن.");
+  lines.push("برای مذاکره خرید عمده، «🔥 حراجی و خرید عمده» را بفرست.");
   await sendBaleMessage(chatId, lines.filter(Boolean).join("\n"), MARKET_KEYBOARD);
   return true;
 }
@@ -478,7 +471,28 @@ async function handleBaleOrderDraft(
     if (error) throw new Error("BALE_ORDER_EVENT_CLAIM_FAILED");
     return true;
   };
-  const startsOrder = /^(سفارش جدید|ثبت سفارش جدید|new order)$/iu.test(normalized);
+  const startsOrder = /^(سفارش جدید|ثبت سفارش جدید|new order|🧾 سفارش جدید)$/iu.test(normalized);
+
+  const startsWholesale = /^(حراجی|حراجی و خرید عمده|🔥 حراجی و خرید عمده|خرید عمده|درخواست مذاکره عمده)$/iu.test(normalized);
+  if (startsWholesale) {
+    if (!await claimEvent()) return true;
+    const { error } = await admin.from("marketplace_channel_order_drafts").upsert({
+      channel: "bale",
+      external_user_id: String(senderId),
+      external_chat_id: String(chatId),
+      state: "awaiting_wholesale_consent",
+      draft_data: {},
+      expires_at: new Date(Date.now() + 2 * 60 * 60 * 1000).toISOString(),
+      updated_at: new Date().toISOString(),
+    }, { onConflict: "channel,external_user_id" });
+    if (error) throw new Error("BALE_WHOLESALE_DRAFT_START_FAILED");
+    await sendBaleMessage(chatId,
+      "🔥 مذاکره خرید عمده\nاین بخش مزایده نیست؛ قیمت برای خرید عمده قابل مذاکره است. درخواست و اطلاعات تماس تو فقط برای فروشنده همان محصول ارسال می‌شود.\n\nاگر با ارسال درخواست به فروشنده موافقی بنویس «موافقم». برای انصراف «لغو سفارش» را بفرست.",
+      MARKET_KEYBOARD);
+    await markEventProcessed();
+    return true;
+  }
+
   if (startsOrder) {
     if (!await claimEvent()) return true;
     const { error } = await admin.from("marketplace_channel_order_drafts").upsert({
@@ -530,6 +544,138 @@ async function handleBaleOrderDraft(
     await markEventProcessed();
     return true;
   };
+
+
+  if (draft.state === "awaiting_wholesale_consent") {
+    if (!/^(موافقم|بله موافقم|بله)$/iu.test(normalized)) {
+      return await ask("برای ارسال درخواست مذاکره به فروشنده «موافقم» را بفرست؛ برای انصراف «لغو سفارش».");
+    }
+    await save("awaiting_wholesale_product", data);
+    return await ask("نام محصولی را که برای خرید عمده می‌خواهی بنویس؛ مثلاً خرما برحی.");
+  }
+
+  if (draft.state === "awaiting_wholesale_product") {
+    const { data: products, error: productError } = await admin.from("marketplace_products")
+      .select("id,seller_id,name,currency,unit_label,minimum_order_qty,market_section")
+      .eq("status", "published")
+      .ilike("name", "%" + normalized.slice(0, 100) + "%")
+      .limit(10);
+    if (productError) throw new Error("BALE_WHOLESALE_PRODUCT_SEARCH_FAILED");
+    const sellerIds = [...new Set((products || []).map((p: any) => p.seller_id).filter(Boolean))];
+    const { data: sellers, error: sellerError } = sellerIds.length
+      ? await admin.from("marketplace_sellers").select("id,seller_type,verification_status")
+          .in("id", sellerIds).eq("verification_status", "verified")
+      : { data: [], error: null };
+    if (sellerError) throw new Error("BALE_WHOLESALE_SELLER_SEARCH_FAILED");
+    const sellerTypes = new Map((sellers || []).map((seller: any) => [seller.id, seller.seller_type]));
+    const available = (products || []).filter((p: any) => {
+      const type = sellerTypes.get(p.seller_id);
+      return (p.market_section === "farmer_products" && type === "farmer") ||
+        (p.market_section === "company_supplies" && ["company", "specialist"].includes(String(type)));
+    }).slice(0, 5);
+    if (!available.length) return await ask("محصول منتشرشده‌ای با این نام پیدا نکردم. نام دقیق‌تری بنویس یا «لغو سفارش» را بفرست.");
+    if (available.length > 1) {
+      data.wholesale_candidates = available.map((p: any) => ({ id: p.id, name: p.name, seller_id: p.seller_id, unit_label: p.unit_label || "واحد", currency: p.currency || "IRR" }));
+      await save("awaiting_wholesale_product_choice", data);
+      return await ask("چند محصول پیدا شد؛ شماره موردنظر را بفرست:\n" +
+        available.map((p: any, i: number) => (i + 1) + ") " + p.name).join("\n"));
+    }
+    const p: any = available[0];
+    data.product_id = p.id; data.seller_id = p.seller_id; data.product_name = p.name;
+    data.unit_label = p.unit_label || "واحد"; data.currency = p.currency || "IRR";
+    await save("awaiting_wholesale_quantity", data);
+    return await ask("محصول «" + p.name + "» انتخاب شد. چه مقدار عمده نیاز داری؟ مقدار را به عدد بنویس.");
+  }
+
+  if (draft.state === "awaiting_wholesale_product_choice") {
+    const choice = Number(normalizeOrderDigits(normalized));
+    const candidates = Array.isArray(data.wholesale_candidates) ? data.wholesale_candidates as any[] : [];
+    if (!Number.isInteger(choice) || choice < 1 || choice > candidates.length) return await ask("شماره یکی از محصولات فهرست را بفرست.");
+    const p = candidates[choice - 1];
+    data.product_id = p.id; data.seller_id = p.seller_id; data.product_name = p.name;
+    data.unit_label = p.unit_label; data.currency = p.currency;
+    delete data.wholesale_candidates;
+    await save("awaiting_wholesale_quantity", data);
+    return await ask("چه مقدار عمده از «" + p.name + "» نیاز داری؟ مقدار را به عدد بنویس.");
+  }
+
+  if (draft.state === "awaiting_wholesale_quantity") {
+    const numeric = normalizeOrderDigits(normalized).replace(/,/g, ".");
+    const qty = Number(numeric);
+    if (!/^\d+(?:\.\d+)?$/.test(numeric) || !Number.isFinite(qty) || qty <= 0) return await ask("مقدار معتبر نیست؛ یک عدد مثبت وارد کن.");
+    data.target_quantity = qty;
+    await save("awaiting_wholesale_name", data);
+    return await ask("نام خریدار یا نام مجموعه را بنویس.");
+  }
+
+  if (draft.state === "awaiting_wholesale_name") {
+    if (normalized.length < 2 || normalized.length > 220) return await ask("نام خریدار را کامل‌تر بنویس.");
+    data.buyer_name = normalized;
+    await save("awaiting_wholesale_phone", data);
+    return await ask("شماره تماس با کد کشور را برای هماهنگی فروشنده بنویس.");
+  }
+
+  if (draft.state === "awaiting_wholesale_phone") {
+    const phone = normalized.replace(/[^0-9+]/g, "");
+    const digits = phone.replace(/\D/g, "").replace(/^00/, "");
+    if (digits.length < 7 || digits.length > 20) return await ask("شماره تماس معتبر نیست؛ دوباره با کد کشور وارد کن.");
+    data.contact_phone = phone;
+    await save("awaiting_wholesale_price", data);
+    return await ask("قیمت پیشنهادی تو برای هر " + String(data.unit_label) + " چقدر است؟ اگر می‌خواهی قیمت را فروشنده پیشنهاد کند، بنویس «بدون پیشنهاد».");
+  }
+
+  if (draft.state === "awaiting_wholesale_price") {
+    if (!/^(بدون پیشنهاد|قیمت فروشنده|توافقی)$/iu.test(normalized)) {
+      const numeric = normalizeOrderDigits(normalized).replace(/,/g, "").replace(/،/g, "");
+      const price = Number(numeric);
+      if (!/^\d+(?:\.\d+)?$/.test(numeric) || !Number.isFinite(price) || price <= 0) return await ask("قیمت را به عدد وارد کن یا بنویس «بدون پیشنهاد».");
+      data.expected_unit_price = price;
+    }
+    await save("awaiting_wholesale_city", data);
+    return await ask("شهر محل تحویل را بنویس؛ اگر هنوز مشخص نیست بنویس «نامشخص».");
+  }
+
+  if (draft.state === "awaiting_wholesale_city") {
+    data.city = normalized.slice(0, 100);
+    await save("awaiting_wholesale_submit", data);
+    return await ask("خلاصه درخواست مذاکره:\nمحصول: " + String(data.product_name) +
+      "\nمقدار: " + String(data.target_quantity) + " " + String(data.unit_label) +
+      "\nقیمت پیشنهادی: " + (data.expected_unit_price ? Number(data.expected_unit_price).toLocaleString("fa-IR") + " " + String(data.currency) : "منتظر پیشنهاد فروشنده") +
+      "\nخریدار: " + String(data.buyer_name) + "\nشهر: " + String(data.city) +
+      "\n\nبرای ارسال درخواست به فروشنده «تأیید مذاکره» را بفرست.");
+  }
+
+  if (draft.state === "awaiting_wholesale_submit") {
+    if (!/^(تأیید مذاکره|تایید مذاکره|ارسال درخواست)$/iu.test(normalized)) return await ask("برای ارسال درخواست «تأیید مذاکره» را بفرست یا «لغو سفارش» را انتخاب کن.");
+    const { error: leadError } = await admin.from("marketplace_sales_leads").insert({
+      seller_id: data.seller_id,
+      product_id: data.product_id,
+      buyer_name: data.buyer_name,
+      buyer_type: "wholesaler",
+      city: data.city === "نامشخص" ? null : data.city,
+      need_description: "درخواست مذاکره خرید عمده از ربات بله بازار مزرعه؛ قیمت قابل مذاکره است، نه مزایده.",
+      target_quantity: data.target_quantity,
+      unit_label: data.unit_label,
+      expected_unit_price: data.expected_unit_price ?? null,
+      currency: data.currency || "IRR",
+      source_type: "inbound",
+      source_name: "Bale · بازار مزرعه",
+      contact_name: data.buyer_name,
+      contact_phone: data.contact_phone,
+      contact_method: "bale",
+      verification_status: "unverified",
+      stage: "negotiating",
+      next_action: "seller_review_wholesale_request",
+      notes: "شماره تماس توسط خریدار وارد شده و هنوز مستقلاً تأیید نشده است.",
+      provenance: { channel: "bale", external_user_id: String(senderId), external_chat_id: String(chatId), request_type: "wholesale_negotiation" },
+      buyer_reply_channel: "bale",
+    });
+    if (leadError) throw new Error("BALE_WHOLESALE_LEAD_CREATE_FAILED");
+    await admin.from("marketplace_channel_order_drafts").delete().eq("id", draft.id);
+    await markEventProcessed();
+    await sendBaleMessage(chatId, "✅ درخواست مذاکره خرید عمده ثبت و برای بررسی به فروشنده ارسال شد. هنوز سفارشی قطعی نشده است؛ قیمت و شرایط فقط پس از توافق و تأیید فروشنده نهایی می‌شود.", MARKET_KEYBOARD);
+    return true;
+  }
 
   if (draft.state === "awaiting_order_consent") {
     if (!/^(موافقم|بله موافقم|بله)$/iu.test(normalized)) {
