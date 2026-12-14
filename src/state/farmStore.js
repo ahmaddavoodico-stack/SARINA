@@ -67,6 +67,7 @@ const useFarmStore = create((set, get) => ({
   beginPlacement(draft, initialPoint = [0, 0]) { set((s) => ({ placementMode: true, placementPoint: initialPoint, placementStartPoint: null, placementDragOffset: [0, 0], placementDraft: draft, placementDragging: false, placementLocked: false, cameraMode: s.cameraMode === 'isometric' ? s.cameraMode : 'isometric', cameraSeq: s.cameraMode === 'isometric' ? s.cameraSeq : s.cameraSeq + 1, selectedId: null, inspector: null })); },
   addPlacedStructure(structure) { set((s) => s.model ? { model: { ...s.model, structures: [...(s.model.structures || []), structure] } } : {}); },
   updatePlacedStructure(structure) { set((s) => s.model ? { model: { ...s.model, structures: (s.model.structures || []).map((item) => item.id === structure.id ? structure : item) } } : {}); },
+  lockPlacement() { set({ placementDragging: false, placementLocked: true, placementStartPoint: null, placementDragOffset: [0, 0] }); },
   updatePlacementDraft(draft) { set((s) => ({ placementDraft: s.placementDraft ? { ...s.placementDraft, ...draft } : s.placementDraft })); },
   setPlacementPreviewPoint(point) { if (get().placementMode && !get().placementDragging && !get().placementLocked) set({ placementPoint: point }); },
   startPlacementDrag(point) { if (get().placementMode) { const current = get().placementPoint || point; set({ placementStartPoint: current, placementDragOffset: [current[0] - point[0], current[1] - point[1]], placementDragging: true, placementLocked: false }); } },
