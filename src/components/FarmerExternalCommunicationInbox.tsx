@@ -118,12 +118,13 @@ export default function FarmerExternalCommunicationInbox({userId,channel,onBack}
    }else if(active.kind==="public_order_inbox"){
     const {data,error}=await supabase.functions.invoke("farmer-marketplace-buyer-inbox",{body:{action:"send",order_id:active.id,message:draft.trim()}});
     if(error||!data?.ok)throw error||new Error("ثبت پیام انجام نشد.");
+    setMessages(current=>[...current,data.message]);
    }else if(active.kind==="external_outreach"){
     const {error}=await db.from("marketplace_external_outreach").update({reply_text:draft.trim(),reply_received_at:new Date().toISOString(),status:"reply_recorded",updated_at:new Date().toISOString()}).eq("id",active.id);if(error)throw error;
    }else{
     setNotice("این سرنخ هنوز به حساب خریدار متصل نیست؛ گفت‌وگو پس از ثبت درخواست از حساب خریدار فعال می‌شود.");return;
    }
-   setDraft("");await openThread(active);await refresh();
+   setDraft("");if(active.kind!=="public_order_inbox")await openThread(active);await refresh();
   }catch(e){setNotice(e instanceof Error?e.message:"ارسال یا ثبت پیام انجام نشد.");}
   finally{setSending(false);}
  };
