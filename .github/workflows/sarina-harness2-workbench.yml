@@ -1,0 +1,61 @@
+name: SARINA Harness2 Isolated Workbench
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  harness2-workbench:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout SARINA
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v6
+
+      - name: Fetch and install Harness² in an isolated workspace
+        id: install
+        shell: bash
+        run: |
+          set -euo pipefail
+          git clone --depth 1 https://github.com/google-research/harness2.git "$RUNNER_TEMP/harness2"
+          HARNESS2_SHA="$(git -C "$RUNNER_TEMP/harness2" rev-parse HEAD)"
+          echo "harness2_sha=$HARNESS2_SHA" >> "$GITHUB_OUTPUT"
+          uv venv --python 3.12 "$RUNNER_TEMP/harness2/.venv"
+          source "$RUNNER_TEMP/harness2/.venv/bin/activate"
+          uv pip install -e "$RUNNER_TEMP/harness2[render]"
+          mkdir -p "$GITHUB_WORKSPACE/harness2-runs"
+
+      - name: Run the upstream credential-free Harness² workbench bootstrap
+        shell: bash
+        run: |
+          set -euo pipefail
+          source "$RUNNER_TEMP/harness2/.venv/bin/activate"
+          harness2-demo --output "$GITHUB_WORKSPACE/harness2-runs/demo" --k 1
+
+      - name: Record workbench provenance
+        shell: bash
+        run: |
+          {
+            echo "SARINA commit: $GITHUB_SHA"
+            echo "Harness2 commit: ${{ steps.install.outputs.harness2_sha }}"
+            echo "Python: $(python --version)"
+            echo "Mode: isolated Linux runner; no SARINA production secrets or farmer data"
+          } > "$GITHUB_WORKSPACE/harness2-runs/WORKBENCH-METADATA.txt"
+
+      - name: Upload Harness² workbench output
+        uses: actions/upload-artifact@v4
+        with:
+          name: sarina-harness2-workbench
+          path: harness2-runs/
+          if-no-files-found: error
+          retention-days: 14
