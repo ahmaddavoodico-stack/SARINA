@@ -81,6 +81,7 @@ export default function FarmAssetPlacementPanel({ farmId, fields, onSaved }: { f
   const seenAssetKeysRef = useRef(new Set<string>());
   const savedAssetNamesRef = useRef(new Set<string>());
   const placementPoint = useFarmStore((s: any) => s.placementPoint);
+  const modelCenter = useFarmStore((s: any) => s.model?.geometry?.centroid);
   const placementLocked = useFarmStore((s: any) => s.placementLocked);
   const beginPlacement = useFarmStore((s: any) => s.beginPlacement);
   const updatePlacementDraft = useFarmStore((s: any) => s.updatePlacementDraft);
@@ -159,8 +160,11 @@ export default function FarmAssetPlacementPanel({ farmId, fields, onSaved }: { f
     setNotice("ماکت این سازه روی نقشه ظاهر شد. آن را با انگشت به محل دلخواه بکش، رها کن و اندازه‌اش را تنظیم کن.");
     // Seed the ghost at the parcel origin immediately; do not wait for a Canvas effect.
     // The user can then drag it to the desired location before confirming.
-    beginPlacement({ kind, scale: 1, name }, [0, 0]);
-  }, [assetQueue, intent, beginPlacement]);
+    const seedPoint = Array.isArray(modelCenter) && modelCenter.length >= 2 && modelCenter.every((value: any) => Number.isFinite(Number(value)))
+      ? [Number(modelCenter[0]), Number(modelCenter[1])] as [number, number]
+      : [0, 0] as [number, number];
+    beginPlacement({ kind, scale: 1, name }, seedPoint);
+  }, [assetQueue, intent, beginPlacement, modelCenter]);
 
   function changeScale(value: number) {
     setScale(value);
