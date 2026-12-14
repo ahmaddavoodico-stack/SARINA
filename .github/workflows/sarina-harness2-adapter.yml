@@ -1,0 +1,69 @@
+name: SARINA Harness2 Engine Adapter
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  sarina-shadow-refinement:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      SARINA_HARNESS2_ADAPTER_URL: https://wwgkiclcpgpdktneovrx.supabase.co/functions/v1/sarina-harness2-adapter
+      SARINA_HARNESS2_ADMIN_JWT: ${{ secrets.SARINA_HARNESS2_ADMIN_JWT }}
+      SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
+      SARINA_HARNESS2_MAX_PROVIDER_CALLS: '24'
+      SARINA_HARNESS2_UPSTREAM_SHA: 6868817518876de8fd170c6a8354daca273b6191
+    steps:
+      - name: Checkout SARINA
+        uses: actions/checkout@v4
+
+      - name: Validate private runner credentials
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ -z "$SARINA_HARNESS2_ADMIN_JWT" ] || [ -z "$SUPABASE_PUBLISHABLE_KEY" ]; then
+            echo "Configure SARINA_HARNESS2_ADMIN_JWT and SUPABASE_PUBLISHABLE_KEY in GitHub Actions secrets."
+            exit 2
+          fi
+
+      - name: Set up Python and uv
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: astral-sh/setup-uv@v6
+
+      - name: Install the pinned upstream Harness² core
+        shell: bash
+        run: |
+          set -euo pipefail
+          git clone https://github.com/google-research/harness2.git "$RUNNER_TEMP/harness2"
+          git -C "$RUNNER_TEMP/harness2" checkout "$SARINA_HARNESS2_UPSTREAM_SHA"
+          echo "HARNESS2_SOURCE_DIR=$RUNNER_TEMP/harness2" >> "$GITHUB_ENV"
+          echo "PYTHONPATH=$RUNNER_TEMP/harness2:$GITHUB_WORKSPACE/scripts/harness2" >> "$GITHUB_ENV"
+          uv venv --python 3.12 "$RUNNER_TEMP/sarina-harness2-venv"
+          source "$RUNNER_TEMP/sarina-harness2-venv/bin/activate"
+          uv pip install -e "$RUNNER_TEMP/harness2"
+
+      - name: Check adapter syntax
+        shell: bash
+        run: |
+          source "$RUNNER_TEMP/sarina-harness2-venv/bin/activate"
+          python -m py_compile scripts/harness2/sarina_adapter.py scripts/harness2/run_sarina.py
+
+      - name: Run one sequential Harness² refinement per SARINA engine
+        shell: bash
+        run: |
+          set -euo pipefail
+          source "$RUNNER_TEMP/sarina-harness2-venv/bin/activate"
+          python scripts/harness2/run_sarina.py
+
+      - name: Upload SARINA Harness² scorecards and refinement artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: sarina-harness2-engine-results
+          path: harness2-runs/
+          if-no-files-found: error
+          retention-days: 14
