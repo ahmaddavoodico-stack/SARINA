@@ -325,7 +325,7 @@ const MARKET_KEYBOARD = {
 async function handleBaleCatalog(chatId: number | string, text: string): Promise<boolean> {
   const admin = getAdminClient();
   const normalized = text.trim().normalize("NFKC");
-  const isMenu = /^(بازار محصولات|محصولات|🛍 محصولات مزرعه|\/market)$/iu.test(normalized);
+  const isMenu = /^(بازار محصولات|بازار مزرعه|محصولات|محصولات مزرعه|🛍 محصولات مزرعه|\/market)$/iu.test(normalized);
   const isAll = /^(همه محصولات|📦 همه محصولات)$/iu.test(normalized);
   const isWholesale = /^(حراجی|حراجی و خرید عمده|🔥 حراجی و خرید عمده|خرید عمده)$/iu.test(normalized);
   if (isWholesale) return false;
