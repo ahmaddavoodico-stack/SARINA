@@ -734,12 +734,12 @@ Deno.serve(async (req: Request) => {
       return json({ ok: true, order_linked: true });
     }
 
-    if (await routeBaleOrderMessage(chatId, senderId, updateId, text)) {
-      return json({ ok: true, buyer_order_message: true });
-    }
-
     if (await handleBaleOrderDraft(chatId, senderId, updateId, text, sender)) {
       return json({ ok: true, bale_order_flow: true });
+    }
+
+    if (await routeBaleOrderMessage(chatId, senderId, updateId, text)) {
+      return json({ ok: true, buyer_order_message: true });
     }
 
     const consent = consentChoice(text);
