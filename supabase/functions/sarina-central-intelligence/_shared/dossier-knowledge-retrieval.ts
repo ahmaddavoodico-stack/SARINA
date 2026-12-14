@@ -7,6 +7,8 @@ export type DossierKnowledgeCandidate = {
   content: string;
   target_fields: string[];
   confidence_policy: Record<string, unknown>;
+  scenario_examples: unknown[];
+  source_note: string | null;
   priority: number;
   evidence_class: string;
   version: number;
@@ -35,6 +37,8 @@ function isCandidate(value: unknown): value is DossierKnowledgeCandidate {
     Array.isArray(value.target_fields) &&
     value.target_fields.every((field) => typeof field === "string") &&
     isRecord(value.confidence_policy) &&
+    Array.isArray(value.scenario_examples) &&
+    (value.source_note === null || typeof value.source_note === "string") &&
     typeof value.priority === "number" &&
     typeof value.evidence_class === "string" &&
     typeof value.version === "number" &&
@@ -68,5 +72,7 @@ export function buildDossierKnowledgePromptContext(candidates: DossierKnowledgeC
     candidate.content.slice(0, 1300),
     "Target fields: " + candidate.target_fields.join(", "),
     "Confidence policy: " + JSON.stringify(candidate.confidence_policy),
+    "Scenario example: " + JSON.stringify(candidate.scenario_examples.slice(0, 1)).slice(0, 1100),
+    "Source note: " + (candidate.source_note ?? "No additional source note."),
   ].join("\n")).join("\n\n").slice(0, 6500);
 }
