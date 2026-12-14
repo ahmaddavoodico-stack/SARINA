@@ -1,14 +1,14 @@
 
-Deno.test("Astra routing is restricted to the active Sabz Nasehi farmer context", () => {
+Deno.test("Astra remains disconnected from every conversation until explicitly re-enabled", () => {
   const targetFarm = "08872307-d7c5-448b-861e-ccbf85c17faf";
-  if (!shouldUseAstraForConversation(["farmer"], targetFarm)) {
-    throw new Error("the designated farmer farm should use Astra for text and image requests");
+  if (shouldUseAstraForConversation(["farmer"], targetFarm)) {
+    throw new Error("Astra must remain disabled for the designated farmer farm");
   }
   if (shouldUseAstraForConversation(["expert"], targetFarm)) {
-    throw new Error("specialist conversations must not be routed to the farmer's Astra provider");
+    throw new Error("Astra must remain disabled for specialist conversations");
   }
   if (shouldUseAstraForConversation(["farmer"], "11111111-1111-4111-8111-111111111111")) {
-    throw new Error("other farmer farms must retain their existing provider route");
+    throw new Error("Astra must remain disabled for all other farmer farms");
   }
 });
 
