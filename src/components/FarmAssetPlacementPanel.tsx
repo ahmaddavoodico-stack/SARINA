@@ -95,6 +95,7 @@ export default function FarmAssetPlacementPanel({ farmId, fields }: { farmId: st
   const placementLocked = useFarmStore((s: any) => s.placementLocked);
   const beginPlacement = useFarmStore((s: any) => s.beginPlacement);
   const updatePlacementDraft = useFarmStore((s: any) => s.updatePlacementDraft);
+  const lockPlacement = useFarmStore((s: any) => s.lockPlacement);
   const cancelPlacement = useFarmStore((s: any) => s.cancelPlacement);
   const primary = useMemo(() => fields.map((field) => ({ field, ring: ringOf(field.boundary) }))
     .filter((item) => item.ring.length >= 4)
@@ -196,7 +197,7 @@ export default function FarmAssetPlacementPanel({ farmId, fields }: { farmId: st
     setEditingAssetId(assetId);
     setScale(currentScale);
     beginPlacement({ kind, scale: currentScale, name: String(data.asset_name || def.label), yawRad, editAssetId: assetId }, local);
-    useFarmStore.getState?.();
+    lockPlacement();
   }
 
   function changeScale(value: number) {
