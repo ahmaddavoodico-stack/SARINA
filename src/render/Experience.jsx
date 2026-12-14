@@ -30,7 +30,7 @@ function PipeDrawingSurface({ geometry }) {
     <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, geometry.elevation?.baseMeters ?? 0.9, 0]}
       onPointerDown={(event) => {
         event.stopPropagation();
-        const point = [event.point.x, (geometry.elevation?.baseMeters ?? 0.9) - 0.55, event.point.z];
+        const point = [event.point.x, (geometry.elevation?.baseMeters ?? 0.9) + 0.12, event.point.z];
         if (containsPoint(geometry.ring, [point[0], point[2]])) addPoint(point);
       }}>
       <planeGeometry args={[4000, 4000]} />
