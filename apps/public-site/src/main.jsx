@@ -40,7 +40,9 @@ function ProductCard({ product, categoryName, onRequest }) {
           <b>{formatPrice(product.price, product.currency, product.unit_label)}</b>
         </div>
         {product.isProduceOffer && product.expected_quantity && <small className="product-quantity">مقدار عرضه: {new Intl.NumberFormat("fa-IR").format(Number(product.expected_quantity))} {product.unit_label} · {product.quantity_source === "farmer_estimate" ? "برآورد تولیدکننده" : "مقدار اعلام‌شده"}</small>}
-        <button type="button" className="product-action" onClick={() => onRequest(product)}>{product.price != null && product.pricing_model === "fixed" ? "ثبت سفارش" : "درخواست پیش‌فاکتور"} <span>←</span></button>
+        {product.market_section === "company_supplies"
+          ? <button type="button" className="product-action" disabled title="تأمین نهاده و تجهیزات از بازارگاه اپلیکیشن SARINA انجام می‌شود.">تأمین از بازارگاه اپلیکیشن</button>
+          : <button type="button" className="product-action" onClick={() => onRequest(product)}>{product.price != null && product.pricing_model === "fixed" ? "ثبت سفارش" : "درخواست پیش‌فاکتور"} <span>←</span></button>}
       </div>
     </article>
   );
@@ -322,6 +324,7 @@ function ConnectionDiagram() {
 function App() {
   const [products, setProducts] = useState([]);
   const [categories, setCategories] = useState([]);
+  const [activeSection, setActiveSection] = useState("all");
   const [activeCategory, setActiveCategory] = useState("all");
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(true);
@@ -338,7 +341,13 @@ function App() {
       }
       setLoading(true);
       setLoadError("");
-      const [offersResult, categoriesResult] = await Promise.all([
+      const [productsResult, offersResult, categoriesResult] = await Promise.all([
+        supabase
+          .from("marketplace_products")
+          .select("id,seller_id,name,description,market_section,pricing_model,price,currency,unit_label,minimum_order_qty,stock_qty,origin_country,origin_region,harvest_at,available_until,quality_grade,image_urls,category_id,created_at")
+          .eq("status", "published")
+          .eq("market_section", "company_supplies")
+          .order("published_at", { ascending: false, nullsFirst: false }),
         supabase
           .from("marketplace_produce_offers_public")
           .select("id,product_id,name,description,origin_country,origin_region,image_urls,availability_state,expected_quantity,unit_label,quantity_source,quantity_confidence,expected_ready_date,packaging_capabilities,quality_claims,quality_evidence_status,buyer_disclosure_level,producer_label,created_at,updated_at,category_id")
@@ -347,11 +356,10 @@ function App() {
           .from("marketplace_categories")
           .select("id,market_section,code,name_fa,sort_order")
           .eq("is_active", true)
-          .eq("market_section", "farmer_products")
           .order("sort_order", { ascending: true })
       ]);
       if (!alive) return;
-      if (offersResult.error) setLoadError("دریافت محصولات با خطا روبه‌رو شد. لطفاً کمی بعد دوباره تلاش کنید.");
+      if (productsResult.error || offersResult.error) setLoadError("دریافت محصولات با خطا روبه‌رو شد. لطفاً کمی بعد دوباره تلاش کنید.");
       else {
         const offerProductIds = [...new Set((offersResult.data || []).map(offer => offer.product_id).filter(Boolean))];
         const offerMetaResult = offerProductIds.length
@@ -360,6 +368,7 @@ function App() {
         if (offerMetaResult.error) setLoadError("دریافت قیمت و شرایط عرضه محصولات کامل نشد.");
         const productMetaById = Object.fromEntries((offerMetaResult.data || []).map(item => [item.id, item]));
         const sellerIds = [...new Set([
+          ...(productsResult.data || []).map(item => item.seller_id),
           ...(offerMetaResult.data || []).map(item => item.seller_id)
         ].filter(Boolean))];
         const sellerResult = sellerIds.length
@@ -371,6 +380,11 @@ function App() {
           : { data: [], error: null };
         if (packagingResult.error) setLoadError("دریافت روش‌های بسته‌بندی کامل نشد.");
         const packagingByProduct = Object.groupBy ? Object.groupBy(packagingResult.data || [], row => row.product_id) : (packagingResult.data || []).reduce((acc, row) => { (acc[row.product_id] ||= []).push(row); return acc; }, {});
+        const companyProducts = (productsResult.data || []).map(product => ({
+          ...product,
+          seller_display_name: sellerById[product.seller_id]?.display_name || null,
+          seller_region: sellerById[product.seller_id]?.region || null
+        }));
         const farmerOffers = (offersResult.data || []).map(offer => {
           const meta = productMetaById[offer.product_id] || {};
           return {
@@ -388,7 +402,7 @@ function App() {
             packaging_options: packagingByProduct[offer.product_id] || []
           };
         });
-        setProducts(farmerOffers);
+        setProducts([...companyProducts, ...farmerOffers]);
       }
       if (!categoriesResult.error) setCategories(categoriesResult.data || []);
       setLoading(false);
@@ -397,16 +411,16 @@ function App() {
     return () => { alive = false; };
   }, []);
 
-  const visibleCategories = categories;
+  const visibleCategories = useMemo(() => categories.filter(category => activeSection === "all" || category.market_section === activeSection), [categories, activeSection]);
   const visibleProducts = useMemo(() => products.filter(product => {
-    const sectionMatch = product.market_section === "farmer_products";
+    const sectionMatch = activeSection === "all" || product.market_section === activeSection;
     const categoryMatch = activeCategory === "all" || product.category_id === activeCategory;
     const query = search.trim().toLocaleLowerCase("fa");
     const searchMatch = !query || [product.name, product.description, product.origin_region, product.origin_country].filter(Boolean).join(" ").toLocaleLowerCase("fa").includes(query);
     return sectionMatch && categoryMatch && searchMatch;
-  }), [products, activeCategory, search]);
+  }), [products, activeSection, activeCategory, search]);
   const categoryNameById = useMemo(() => Object.fromEntries(categories.map(c => [c.id, c.name_fa])), [categories]);
-
+  const changeSection = (section) => { setActiveSection(section); setActiveCategory("all"); };
 
   return (
     <main>
@@ -432,13 +446,18 @@ function App() {
         <div className="market-intro">
           <span className="eyebrow">کاتالوگ زنده محصولات مزارع</span>
           <h2>فروشگاه SARINA؛<br /><em>انتخاب، استعلام، خرید</em></h2>
-          <p>در فاز اول فقط محصولات کشاورزی عرضه‌شده از مزارع تأییدشده نمایش داده می‌شوند. نهاده‌ها و تجهیزات کشاورزی در این فروشگاه قابل سفارش نیستند.</p>
+          <p>ویترین عمومی، محصولات مزارع و همچنین نهاده‌ها و تجهیزات شرکت‌های تأییدشده را نمایش می‌دهد. سفارش ساده خریدار در فاز اول برای محصولات عرضه‌شده از مزارع است؛ کشاورزان نیازهای مزرعه را از بازارگاه اپلیکیشن SARINA تأمین می‌کنند.</p>
         </div>
 
         <div className="storefront">
           <div className="store-title"><div><span className="eyebrow">ویترین محصولات</span><h2>محصولات قابل عرضه</h2><p>برای مشاهده جزئیات و ثبت درخواست خرید، محصول موردنظر را انتخاب کنید.</p></div><span className="live-indicator"><i /> اتصال به فروشگاه اصلی</span></div>
           <div className="store-controls">
-              <input className="store-search" type="search" value={search} onChange={e => setSearch(e.target.value)} placeholder="جست‌وجوی محصول..." aria-label="جست‌وجوی محصول" />
+            <div className="section-tabs">
+              <button className={activeSection === "all" ? "selected" : ""} onClick={() => changeSection("all")}>همه محصولات</button>
+              <button className={activeSection === "farmer_products" ? "selected" : ""} onClick={() => changeSection("farmer_products")}>محصولات کشاورزان</button>
+              <button className={activeSection === "company_supplies" ? "selected" : ""} onClick={() => changeSection("company_supplies")}>نهاده و تجهیزات</button>
+            </div>
+            <input className="store-search" type="search" value={search} onChange={e => setSearch(e.target.value)} placeholder="جست‌وجوی محصول..." aria-label="جست‌وجوی محصول" />
           </div>
           <div className="category-filters">
             <button className={activeCategory === "all" ? "selected" : ""} onClick={() => setActiveCategory("all")}>همه دسته‌ها</button>
