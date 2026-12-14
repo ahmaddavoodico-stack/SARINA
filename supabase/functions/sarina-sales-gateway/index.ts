@@ -1,6 +1,6 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { Pool } from "jsr:@db/postgres@^0";
-import { getNextSalesStep, type SalesProfile } from "./_shared/sales-conversation.ts";
+import { getNextSalesStep } from "./_shared/sales-conversation.ts";
 import {
   cleanGatewayText,
   constantTimeSecretMatch,
@@ -143,8 +143,11 @@ async function receiveMessage(body: Record<string, unknown>, req: Request, origi
   const token = authorization.startsWith("Bearer ") ? authorization.slice(7).trim() : "";
   if (!/^[0-9a-f]{64}$/i.test(token)) return json({ error: "Valid session token required" }, 401, origin);
 
-  const text = cleanGatewayText(body.text, 4000);
-  if (!text) return json({ error: "Message must contain 1–4000 characters" }, 400, origin);
+  const rawText = typeof body.text === "string" ? body.text.trim() : "";
+  if (!rawText || rawText.length > 4000) {
+    return json({ error: "Message must contain 1–4000 characters" }, 400, origin);
+  }
+  const text = rawText.replace(/\\s+/g, " ");
 
   const idempotencyKey = req.headers.get("idempotency-key") ?? body.idempotency_key;
   if (!isValidIdempotencyKey(idempotencyKey)) {
@@ -161,7 +164,6 @@ async function receiveMessage(body: Record<string, unknown>, req: Request, origi
         channel: string;
         status: string;
         conversation_state: string;
-        profile: SalesProfile;
         expires_at: Date | string;
       }>`
         select id, channel, status, conversation_state, profile, expires_at
