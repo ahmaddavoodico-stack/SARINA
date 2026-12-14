@@ -327,8 +327,36 @@ async function handleBaleOrderDraft(
 ): Promise<boolean> {
   const admin = getAdminClient();
   const normalized = text.trim().normalize("NFKC");
+  const markEventProcessed = async () => {
+    const { error } = await admin.from("marketplace_channel_events").update({
+      processing_status: "processed",
+      processed_at: new Date().toISOString(),
+    }).eq("channel", "bale").eq("external_event_id", String(updateId));
+    if (error) throw new Error("BALE_ORDER_EVENT_COMPLETE_FAILED");
+  };
+  const claimEvent = async (): Promise<boolean> => {
+    const { error } = await admin.from("marketplace_channel_events").insert({
+      channel: "bale", external_event_id: String(updateId),
+      event_type: "order_draft_message", processing_status: "received",
+    });
+    if (error?.code === "23505") {
+      const { data: prior, error: lookupError } = await admin.from("marketplace_channel_events")
+        .select("processing_status").eq("channel", "bale")
+        .eq("external_event_id", String(updateId)).maybeSingle();
+      if (lookupError) throw new Error("BALE_ORDER_EVENT_LOOKUP_FAILED");
+      if (prior?.processing_status === "processed") return false;
+      const { error: resetError } = await admin.from("marketplace_channel_events")
+        .update({ processing_status: "received", processed_at: null })
+        .eq("channel", "bale").eq("external_event_id", String(updateId));
+      if (resetError) throw new Error("BALE_ORDER_EVENT_RESET_FAILED");
+      return true;
+    }
+    if (error) throw new Error("BALE_ORDER_EVENT_CLAIM_FAILED");
+    return true;
+  };
   const startsOrder = /^(سفارش جدید|ثبت سفارش جدید|new order)$/iu.test(normalized);
   if (startsOrder) {
+    if (!await claimEvent()) return true;
     const { error } = await admin.from("marketplace_channel_order_drafts").upsert({
       channel: "bale",
       external_user_id: String(senderId),
@@ -340,6 +368,7 @@ async function handleBaleOrderDraft(
     }, { onConflict: "channel,external_user_id" });
     if (error) throw new Error("BALE_ORDER_DRAFT_START_FAILED");
     await sendBaleMessage(chatId, "برای ثبت سفارش، اطلاعات محصول و تحویل در SARINA پردازش و برای فروشنده مربوط ارسال می‌شود. اگر موافقی بنویس «موافقم». برای انصراف بنویس «لغو سفارش».");
+    await markEventProcessed();
     return true;
   }
 
@@ -352,6 +381,7 @@ async function handleBaleOrderDraft(
     .maybeSingle();
   if (draftError) throw new Error("BALE_ORDER_DRAFT_LOOKUP_FAILED");
   if (!draft) return false;
+  if (!await claimEvent()) return true;
 
   if (/^لغو سفارش$/iu.test(normalized)) {
     await admin.from("marketplace_channel_order_drafts").delete().eq("id", draft.id);
@@ -373,6 +403,7 @@ async function handleBaleOrderDraft(
   };
   const ask = async (message: string) => {
     await sendBaleMessage(chatId, message);
+    await markEventProcessed();
     return true;
   };
 
@@ -564,6 +595,7 @@ async function handleBaleOrderDraft(
       .filter((value) => typeof value === "string").join(" ");
     const linkedOrderNumber = await linkBaleOrder(chatId, senderId, displayName, result.tracking_token);
     if (!linkedOrderNumber) throw new Error("BALE_NEW_ORDER_CHANNEL_LINK_FAILED");
+    await markEventProcessed();
     await admin.from("marketplace_channel_order_drafts").delete().eq("id", draft.id);
     await sendBaleMessage(chatId,
       "سفارش " + linkedOrderNumber + " با موفقیت در مرکز سفارش SARINA ثبت شد و برای تأیید به فروشنده ارجاع شد. هنوز پرداختی انجام نشده است. پاسخ فروشنده و ادامه گفت‌وگو از همین بله و صندوق پیام SARINA انجام می‌شود."
