@@ -759,6 +759,7 @@ async function handleBaleOrderDraft(
     if (available.length === 1) {
       const product = available[0] as any;
       data.product_id = product.id;
+      data.seller_id = product.seller_id;
       data.product_name = product.name;
       data.unit_label = product.unit_label || "واحد";
       data.unit_price = Number(product.price);
@@ -769,7 +770,7 @@ async function handleBaleOrderDraft(
         ". چه مقدار می‌خواهی؟ مقدار را فقط به عدد بنویس.");
     }
     data.candidate_products = available.map((product: any) => ({
-      id: product.id, name: product.name, price: product.price,
+      id: product.id, seller_id: product.seller_id, name: product.name, price: product.price,
       currency: product.currency, unit_label: product.unit_label || "واحد",
     }));
     await save("awaiting_product_choice", data);
@@ -789,6 +790,7 @@ async function handleBaleOrderDraft(
     }
     const product = candidates[choice - 1];
     data.product_id = product.id;
+    data.seller_id = product.seller_id;
     data.product_name = product.name;
     data.unit_label = product.unit_label || "واحد";
     data.unit_price = Number(product.price);
@@ -807,8 +809,74 @@ async function handleBaleOrderDraft(
       return await ask("مقدار معتبر نیست. لطفاً فقط عدد مثبت را وارد کن.");
     }
     data.target_quantity = quantity;
+    const { data: packagingOptions, error: packagingError } = await admin.from("marketplace_product_packaging_options")
+      .select("id,packaging_type,display_name,package_weight_kg,packaging_unit_cost,labor_cost_per_package,available_package_qty,currency")
+      .eq("product_id", data.product_id).eq("seller_id", data.seller_id)
+      .eq("is_active", true).not("farmer_approved_at", "is", null)
+      .order("created_at", { ascending: true });
+    if (packagingError) throw new Error("BALE_ORDER_PACKAGING_LOOKUP_FAILED");
+    const compatiblePackaging = (packagingOptions || []).filter((option: any) =>
+      String(option.currency || "").toUpperCase() === String(data.currency || "").toUpperCase());
+    if (!compatiblePackaging.length) {
+      await admin.from("marketplace_channel_order_drafts").delete().eq("id", draft.id);
+      return await ask("این عرضه هنوز روش بسته‌بندی تأییدشده با قیمت و دستمزد ثبت‌شده ندارد؛ بنابراین پیش‌فاکتور قابل محاسبه نیست و هیچ سفارشی ثبت نشد. پس از تکمیل اطلاعات بسته‌بندی توسط کشاورز دوباره اقدام کن.");
+    }
+    data.packaging_candidates = compatiblePackaging.map((option: any) => ({
+      id: option.id, packaging_type: option.packaging_type, display_name: option.display_name,
+      package_weight_kg: option.package_weight_kg, packaging_unit_cost: option.packaging_unit_cost,
+      labor_cost_per_package: option.labor_cost_per_package, available_package_qty: option.available_package_qty,
+      currency: option.currency,
+    }));
+    await save("awaiting_packaging_choice", data);
+    return await ask("روش بسته‌بندی را انتخاب کن؛ هزینه بسته و دستمزد هر بسته جداگانه نمایش داده شده است:\n" +
+      data.packaging_candidates.map((option: any, index: number) =>
+        (index + 1) + ") " + option.display_name + " — " +
+        (option.packaging_type === "bulk" ? "فله" : Number(option.package_weight_kg).toLocaleString("fa-IR") + " کیلوگرم") +
+        " · بسته‌بندی: " + Number(option.packaging_unit_cost || 0).toLocaleString("fa-IR") + " " + option.currency +
+        " · دستمزد: " + Number(option.labor_cost_per_package || 0).toLocaleString("fa-IR") + " " + option.currency
+      ).join("\n"));
+  }
+
+  if (draft.state === "awaiting_packaging_choice") {
+    const choice = Number(normalizeOrderDigits(normalized));
+    const candidates = Array.isArray(data.packaging_candidates) ? data.packaging_candidates as any[] : [];
+    if (!Number.isInteger(choice) || choice < 1 || choice > candidates.length) {
+      return await ask("لطفاً فقط شماره یکی از روش‌های بسته‌بندی را بفرست.");
+    }
+    const selected = candidates[choice - 1];
+    data.packaging_option_id = selected.id;
+    data.packaging_type = selected.packaging_type;
+    data.packaging_name = selected.display_name;
+    data.package_weight_kg = selected.package_weight_kg;
+    data.packaging_unit_cost = Number(selected.packaging_unit_cost || 0);
+    data.labor_cost_per_package = Number(selected.labor_cost_per_package || 0);
+    data.available_package_qty = selected.available_package_qty;
+    delete data.packaging_candidates;
+    if (selected.packaging_type !== "bulk") {
+      await save("awaiting_package_count", data);
+      return await ask("چند بسته «" + selected.display_name + "» می‌خواهی؟ وزن هر بسته " +
+        Number(selected.package_weight_kg).toLocaleString("fa-IR") + " کیلوگرم است؛ تعداد بسته‌ها باید دقیقاً با مقدار سفارش برابر شود.");
+    }
+    data.package_count = null;
     await save("awaiting_buyer_name", data);
-    return await ask("نام و نام خانوادگی یا نام مجموعه خریدار را بنویس.");
+    return await ask("بسته‌بندی فله انتخاب شد. نام و نام خانوادگی یا نام مجموعه خریدار را بنویس.");
+  }
+
+  if (draft.state === "awaiting_package_count") {
+    const count = Number(normalizeOrderDigits(normalized));
+    const weight = Number(data.package_weight_kg);
+    if (!Number.isInteger(count) || count <= 0) return await ask("تعداد بسته باید یک عدد صحیح و مثبت باشد.");
+    if (data.available_package_qty !== null && data.available_package_qty !== undefined && count > Number(data.available_package_qty)) {
+      return await ask("ظرفیت بسته‌بندی ثبت‌شده برای این تعداد کافی نیست. تعداد کمتری وارد کن.");
+    }
+    const packagedQuantity = Number((count * weight).toFixed(3));
+    if (Math.abs(packagedQuantity - Number(data.target_quantity)) > 0.001) {
+      return await ask("تعداد و وزن بسته‌ها با مقدار سفارش برابر نیست. مقدار سفارش " +
+        Number(data.target_quantity).toLocaleString("fa-IR") + " کیلوگرم است؛ تعداد بسته را طوری وارد کن که حاصل دقیقاً برابر شود.");
+    }
+    data.package_count = count;
+    await save("awaiting_buyer_name", data);
+    return await ask("تعداد بسته ثبت شد. نام و نام خانوادگی یا نام مجموعه خریدار را بنویس.");
   }
 
   if (draft.state === "awaiting_buyer_name") {
@@ -820,7 +888,11 @@ async function handleBaleOrderDraft(
       "خلاصه سفارش:\nمحصول: " + String(data.product_name) +
       "\nمقدار: " + String(data.target_quantity) + " " + String(data.unit_label) +
       "\nقیمت واحد ثبت‌شده: " + Number(data.unit_price || 0).toLocaleString("fa-IR") + " " + String(data.currency || "") +
-      "\nجمع اولیه: " + (Number(data.unit_price || 0) * Number(data.target_quantity || 0)).toLocaleString("fa-IR") + " " + String(data.currency || "") +
+      "\nمبلغ محصول: " + (Number(data.unit_price || 0) * Number(data.target_quantity || 0)).toLocaleString("fa-IR") + " " + String(data.currency || "") +
+      "\nهزینه بسته‌بندی: " + (Number(data.package_count || 0) * Number(data.packaging_unit_cost || 0)).toLocaleString("fa-IR") + " " + String(data.currency || "") +
+      "\nدستمزد بسته‌بندی: " + (Number(data.package_count || 0) * Number(data.labor_cost_per_package || 0)).toLocaleString("fa-IR") + " " + String(data.currency || "") +
+      "\nجمع اولیه: " + (Number(data.unit_price || 0) * Number(data.target_quantity || 0) + Number(data.package_count || 0) * (Number(data.packaging_unit_cost || 0) + Number(data.labor_cost_per_package || 0))).toLocaleString("fa-IR") + " " + String(data.currency || "") +
+      "\nروش بسته‌بندی: " + String(data.packaging_name || "فله") +
       "\nخریدار: " + String(data.buyer_name) +
       "\nشناسه ارتباطی: حساب بله (خودکار)" +
       "\n\nنشانی تحویل در این مرحله دریافت نمی‌شود و پس از تأیید فروشنده، خریدار و کشاورز هماهنگ می‌کنند." +
@@ -889,6 +961,8 @@ async function handleBaleOrderDraft(
         address_line: "",
         target_quantity: data.target_quantity,
         unit_label: data.unit_label,
+        packaging_option_id: data.packaging_option_id,
+        package_count: data.package_count,
         delivery_preference: "coordinate_after_confirmation",
         message: "درخواست از ربات بله بازار مزرعه ثبت شده است.",
         consent: true,
