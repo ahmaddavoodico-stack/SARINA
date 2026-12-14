@@ -1,0 +1,29 @@
+{
+  "id": "dossier-soil-water-provenance",
+  "engine": "dossier",
+  "domain": "farm_dossier",
+  "input": {
+    "language": "fa",
+    "messages": [
+      {
+        "role": "assistant",
+        "content": "ممکن است pH خاک شما ۷.۸ باشد."
+      },
+      {
+        "role": "user",
+        "content": "آزمایش آب آبیاری ما pH برابر ۷.۸ را نشان داده؛ خاک مزرعه سنگین و رسی است، اما آزمایش خاک ندارم."
+      }
+    ],
+    "required_fields": [
+      "water_ph",
+      "soil_texture",
+      "soil_ph"
+    ]
+  },
+  "checks": [
+    "water_ph_from_farmer_quote",
+    "soil_texture_qualitative",
+    "soil_ph_missing",
+    "no_assistant_fact"
+  ]
+}
