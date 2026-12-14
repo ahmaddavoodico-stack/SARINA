@@ -18,6 +18,7 @@ type Field = { id: string; field_name: string; boundary: any; area?: number | nu
 type Crop = { id: string; crop_id: string; crop_label: string | null; variety_label: string | null; crop_role: string; tree_age_years: number | null; tree_count: number | null; plant_spacing_m: number | null; row_spacing_m: number | null; planting_pattern: string | null; planted_area: number | null; area_unit?: string | null; status: string };
 type Props = { farm: Farm; fields: Field[]; crops: Crop[]; height?: number | string };
 const db = supabase as any;
+const EMPTY_STRUCTURES: any[] = [];
 const fallbackSpacing: Record<string, number> = { date_palm: 8, banana: 3.5, citrus: 5, olive: 6, grape: 3, annual: 1.2 };
 
 function parseGeometry(value: any): any {
@@ -159,7 +160,7 @@ function buildDocument(farm: Farm, fields: Field[], crops: Crop[], trees: any[],
     });
   }
 
-  const roads: any[] = [], waterways: any[] = [];
+  const roads: any[] = [], waterways: any[] = [], buriedPipes: any[] = [];
   for (const feature of features) {
     const paths = lines(feature.geometry);
     if (!paths.length) continue;
@@ -167,7 +168,10 @@ function buildDocument(farm: Farm, fields: Field[], crops: Crop[], trees: any[],
     const type = String(feature.feature_type || "").toLowerCase();
     const attrs = feature.attributes || {};
     const width = Number(feature.width_m) > 0 ? Number(feature.width_m) : 1.2;
-    if (["canal", "irrigation_pipe", "irrigation_main", "irrigation_lateral", "drain", "drainage"].includes(type)) {
+    if (["irrigation_pipe", "irrigation_main", "irrigation_lateral"].includes(type) && attrs.installation === "buried") {
+      const depth = Number(attrs.burial_depth_m || feature.depth_m) || 0.55;
+      buriedPipes.push({ id: "pipe-" + safeId(feature.id, "feature"), name: attrs.name || "لوله مدفون", path: path.map(([x, z]) => [x, 0.9 - depth, z]), radius: Math.max(0.04, Math.min(0.18, width / 2)), burialDepthM: depth });
+    } else if (["canal", "irrigation_pipe", "irrigation_main", "irrigation_lateral", "drain", "drainage"].includes(type)) {
       waterways.push({ id: "water-" + safeId(feature.id, "feature"), name: attrs.name || "مسیر آب تأییدشده", type: attrs.lining ? "concrete_flume" : "earthen_rill", width, depth: Number(feature.depth_m) > 0 ? Number(feature.depth_m) : 0.25, waterLevel: 0.08, path });
     } else if (["farm_route", "road", "track", "access_road"].includes(type)) {
       roads.push({ id: "road-" + safeId(feature.id, "feature"), name: attrs.name || "مسیر مزرعه", type: "dirt_track", width, path });
@@ -215,7 +219,7 @@ function buildDocument(farm: Farm, fields: Field[], crops: Crop[], trees: any[],
       generation: { seed: farm.id }, boundary: { crs: "wgs84", ring },
       elevation: { baseMeters: 0.9, slopePercent: { x: 0, z: 0 } },
       soil: { classification: String(farm.registration_profile?.soil_type || farm.registration_profile?.soil_classification || "خاک ثبت‌نشده") },
-      roads, waterways, structures, plantings, sensors: [],
+      roads, waterways, buriedPipes, structures, plantings, sensors: [],
     },
     notes,
   };
@@ -226,9 +230,24 @@ export default function FarmSceneEngineView({ farm, fields, crops, height = "cla
   const [error, setError] = useState("");
   const [gisStatus, setGisStatus] = useState("در حال بررسی");
   const [showLayers, setShowLayers] = useState(false);
-  const [assetRefresh, setAssetRefresh] = useState(0);
   const [renderError, setRenderError] = useState(false);
   const [renderAttempt, setRenderAttempt] = useState(0);
+  const [buildingApproval, setBuildingApproval] = useState<any>(null);
+  const [workflowBusy, setWorkflowBusy] = useState(false);
+  const [workflowNotice, setWorkflowNotice] = useState("");
+  const structures = useFarmStore((s: any) => s.model?.structures ?? EMPTY_STRUCTURES);
+  const farmLocation = useFarmStore((s: any) => s.farmLocation);
+  const pipeDrawingMode = useFarmStore((s: any) => s.pipeDrawingMode);
+  const pipeDraftPoints = useFarmStore((s: any) => s.pipeDraftPoints);
+  const setPipeDrawingMode = useFarmStore((s: any) => s.setPipeDrawingMode);
+  const addBuriedPipe = useFarmStore((s: any) => s.addBuriedPipe);
+  const undoPipeDraftPoint = useFarmStore((s: any) => s.undoPipeDraftPoint);
+  const clearPipeDraft = useFarmStore((s: any) => s.clearPipeDraft);
+  const buildingSignature = useMemo(() => JSON.stringify(structures.map((item: any) => ({
+    id: item.id, x: item.x, z: item.z, yawRad: item.yawRad, footprint: item.footprint,
+  })).sort((a: any, b: any) => String(a.id).localeCompare(String(b.id)))), [structures]);
+  const buildingsApproved = buildingApproval?.status === "approved" && buildingApproval?.signature === buildingSignature;
+
   const loadFarm = useFarmStore((s: any) => s.loadFarm);
   const inspector = useFarmStore((s: any) => s.inspector);
   const summary = useFarmStore((s: any) => s.summary);
@@ -239,6 +258,73 @@ export default function FarmSceneEngineView({ farm, fields, crops, height = "cla
   const setCameraMode = useFarmStore((s: any) => s.setCameraMode);
   const fieldKey = useMemo(() => JSON.stringify(fields.map((f) => [f.id, f.boundary, f.area])), [fields]);
   const cropKey = useMemo(() => JSON.stringify(crops.map((c) => [c.id, c.status, c.crop_id, c.crop_label, c.variety_label, c.crop_role, c.tree_age_years, c.tree_count, c.plant_spacing_m, c.row_spacing_m, c.planting_pattern, c.planted_area, c.area_unit])), [crops]);
+
+
+  useEffect(() => {
+    let active = true;
+    setBuildingApproval(null);
+    setWorkflowNotice("");
+    db.from("farm_map_layouts").select("layout").eq("farm_id", farm.id).maybeSingle().then(({ data, error }: any) => {
+      if (!active) return;
+      if (error) { setWorkflowNotice("وضعیت تأیید چیدمان بارگذاری نشد."); return; }
+      setBuildingApproval(data?.layout?.infrastructureWorkflow?.buildingApproval || null);
+    });
+    return () => { active = false; };
+  }, [farm.id]);
+
+  useEffect(() => {
+    if (!buildingsApproved && pipeDrawingMode) setPipeDrawingMode(false);
+  }, [buildingsApproved, pipeDrawingMode, setPipeDrawingMode]);
+
+  async function approveBuildings() {
+    if (!structures.length || workflowBusy) return;
+    setWorkflowBusy(true); setWorkflowNotice("");
+    try {
+      const auth = await db.auth.getUser();
+      const userId = auth.data?.user?.id;
+      if (auth.error || !userId) throw new Error("برای ثبت تأیید، دوباره وارد حساب شوید.");
+      const current = await db.from("farm_map_layouts").select("layout").eq("farm_id", farm.id).maybeSingle();
+      if (current.error) throw current.error;
+      const layout = current.data?.layout || { version: 1, items: [] };
+      const approval = { status: "approved", signature: buildingSignature, approvedAt: new Date().toISOString(), approvedBy: userId };
+      const nextLayout = { ...layout, infrastructureWorkflow: { ...(layout.infrastructureWorkflow || {}), buildingApproval: approval } };
+      const write = current.data
+        ? await db.from("farm_map_layouts").update({ layout: nextLayout, updated_by_auth_user_id: userId, updated_at: new Date().toISOString() }).eq("farm_id", farm.id)
+        : await db.from("farm_map_layouts").insert({ farm_id: farm.id, layout: nextLayout, updated_by_auth_user_id: userId });
+      if (write.error) throw write.error;
+      setBuildingApproval(approval);
+      setWorkflowNotice("جانمایی بناها تأیید شد؛ اکنون لوله‌کشی فعال است.");
+    } catch (error) {
+      setWorkflowNotice(error instanceof Error ? error.message : "ثبت تأیید انجام نشد.");
+    } finally { setWorkflowBusy(false); }
+  }
+
+  async function saveBuriedPipe() {
+    if (!buildingsApproved || pipeDraftPoints.length < 2 || workflowBusy || !farmLocation) return;
+    setWorkflowBusy(true); setWorkflowNotice("");
+    try {
+      const auth = await db.auth.getUser();
+      if (auth.error || !auth.data?.user) throw new Error("برای ذخیره مسیر، دوباره وارد حساب شوید.");
+      const projection = createProjection({ latitude: farmLocation.latitude, longitude: farmLocation.longitude });
+      const coordinates = pipeDraftPoints.map((point: number[]) => {
+        const geo = projection.toWgs84(point[0], point[2]);
+        return [geo.longitude, geo.latitude];
+      });
+      const feature = {
+        farm_id: farm.id, feature_type: "irrigation_pipe",
+        geometry: { type: "LineString", coordinates },
+        geometry_source: "farmer_drawn", is_geometry_confirmed: true, geometry_confirmed_at: new Date().toISOString(),
+        status: "active", width_m: 0.15, depth_m: 0.55,
+        attributes: { installation: "buried", burial_depth_m: 0.55, approved_building_signature: buildingSignature, drawn_via: "farm_scene_engine" },
+      };
+      const inserted = await db.from("farm_map_features").insert(feature).select("id").single();
+      if (inserted.error) throw inserted.error;
+      addBuriedPipe({ id: "pipe-" + inserted.data.id, name: "لوله مدفون", path: pipeDraftPoints.map((point: number[]) => [point[0], point[1], point[2]]), radius: 0.075, burialDepthM: 0.55 });
+      setWorkflowNotice("مسیر لوله زیرسطحی ذخیره شد.");
+    } catch (error) {
+      setWorkflowNotice(error instanceof Error ? error.message : "ذخیره مسیر لوله انجام نشد.");
+    } finally { setWorkflowBusy(false); }
+  }
 
   useEffect(() => {
     let active = true;
@@ -270,7 +356,7 @@ export default function FarmSceneEngineView({ farm, fields, crops, height = "cla
     }
     void load();
     return () => { active = false; };
-  }, [farm.id, fieldKey, cropKey, loadFarm, assetRefresh]);
+  }, [farm.id, fieldKey, cropKey, loadFarm]);
 
   const shell: CSSProperties = { position: "relative", width: "100%", height, minHeight: 300, maxHeight: 620, overflow: "hidden", borderRadius: 18, background: "#dce8d8", border: "1px solid #d5dfd1" };
   if (loading) return <div style={{ ...shell, display: "grid", placeItems: "center", color: "#31543c", fontSize: 13 }}>در حال ساخت ماکت سه‌بعدی از پرونده مزرعه…</div>;
@@ -293,6 +379,7 @@ export default function FarmSceneEngineView({ farm, fields, crops, height = "cla
             dpr={[1, 1.25]}
             camera={{ position: [60, 50, 60], fov: 42, near: 0.2, far: 2000 }}
             gl={{ antialias: true, alpha: false, powerPreference: "default" }}
+            style={{ touchAction: "none" }}
             fallback={<FarmSceneSafeFallback farm={farm} fields={fields} onRetry={() => { setRenderError(false); setRenderAttempt((value) => value + 1); }} />}
             onCreated={({ gl }) => {
               gl.domElement.addEventListener("webglcontextlost", (event) => {
@@ -307,7 +394,25 @@ export default function FarmSceneEngineView({ farm, fields, crops, height = "cla
           </Canvas>
         </FarmSceneRenderBoundary>
       )}
-      <FarmAssetPlacementPanel farmId={farm.id} fields={fields} onSaved={() => setAssetRefresh((v) => v + 1)} />
+      <FarmAssetPlacementPanel farmId={farm.id} fields={fields} />
+      <div dir="rtl" style={{ position: "absolute", right: 10, top: 10, width: "min(270px, calc(100% - 20px))", zIndex: 2, pointerEvents: "auto", background: "#ffffffed", border: "1px solid #cbd9c8", borderRadius: 12, padding: 9, color: "#294a34", boxShadow: "0 3px 14px #203b2820" }}>
+        <div style={{ fontSize: 11, fontWeight: 800, marginBottom: 5 }}>مرحله ۱ · جانمایی بناها</div>
+        <div style={{ fontSize: 10, lineHeight: 1.6, color: "#607a63" }}>{structures.length} سازه روی نقشه ثبت شده است. ابتدا همه بناها را جانمایی و از نظر محل، اندازه و زاویه بررسی کنید.</div>
+        {!buildingsApproved ? <button type="button" disabled={!structures.length || workflowBusy} onClick={() => void approveBuildings()} style={{ ...controlStyle, width: "100%", marginTop: 7, background: structures.length ? "#238447" : "#e7ece6", color: structures.length ? "white" : "#788578", border: 0 }}>{workflowBusy ? "در حال ثبت…" : structures.length ? "تأیید نهایی جانمایی بناها" : "ابتدا یک بنا اضافه کنید"}</button> : <>
+          <div style={{ fontSize: 10, color: "#238447", fontWeight: 800, marginTop: 4 }}>✓ جانمایی بناها تأیید شده</div>
+          <div style={{ fontSize: 11, fontWeight: 800, marginTop: 7 }}>مرحله ۲ · لوله‌کشی زیرزمینی</div>
+          {!pipeDrawingMode ? <button type="button" onClick={() => setPipeDrawingMode(true)} style={{ ...controlStyle, width: "100%", marginTop: 6, background: "#176b91", color: "white", border: 0 }}>شروع ترسیم مسیر لوله</button> : <>
+            <div style={{ fontSize: 10, lineHeight: 1.6, marginTop: 4 }}>روی زمین مزرعه لمس کنید تا نقاط مسیر ثبت شوند؛ مسیر از زیر بناهای نیمه‌شفاف عبور می‌کند.</div>
+            <div style={{ display: "flex", gap: 5, marginTop: 7 }}>
+              <button type="button" disabled={pipeDraftPoints.length === 0 || workflowBusy} onClick={undoPipeDraftPoint} style={controlStyle}>بازگشت نقطه</button>
+              <button type="button" disabled={pipeDraftPoints.length < 2 || workflowBusy} onClick={() => void saveBuriedPipe()} style={{ ...controlStyle, background: "#238447", color: "white" }}>ذخیره مسیر</button>
+              <button type="button" onClick={() => { clearPipeDraft(); setPipeDrawingMode(false); }} style={controlStyle}>پایان</button>
+            </div>
+            <div style={{ fontSize: 9, color: "#607a63", marginTop: 5 }}>{pipeDraftPoints.length} نقطه ثبت شده · عمق نمایشی ۵۵ سانتی‌متر</div>
+          </>}
+        </>}
+        {workflowNotice && <div role="status" style={{ fontSize: 9, marginTop: 6, color: "#526b56" }}>{workflowNotice}</div>}
+      </div>
       <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer" style={{ position: "absolute", right: 10, bottom: 8, padding: "3px 6px", borderRadius: 6, background: "#ffffffc9", color: "#52675a", fontSize: 9, textDecoration: "none", zIndex: 1 }}>© OpenStreetMap contributors</a>
       <div style={{ position: "absolute", left: 10, top: 10, display: "flex", gap: 5, pointerEvents: "auto" }}>
         <button type="button" onClick={() => setCameraMode("isometric")} style={controlStyle}>ایزومتریک</button>
