@@ -85,6 +85,10 @@ function PlacementPreview({ geometry }) {
     else cancelDrag();
     event.target.releasePointerCapture?.(event.pointerId);
   };
+  const sendRotation = (event) => {
+    event.stopPropagation();
+    window.dispatchEvent(new CustomEvent('sarina:placement-rotation', { detail: Number(event.target.value) }));
+  };
   const sendScale = (event) => {
     event.stopPropagation();
     window.dispatchEvent(new CustomEvent('sarina:placement-scale', { detail: Number(event.target.value) }));
@@ -104,6 +108,8 @@ function PlacementPreview({ geometry }) {
           <input aria-label="تنظیم اندازه ماکت" title="اندازه ماکت" type="range" min="0.5" max="8" step="0.1" value={scale}
             onChange={sendScale} style={{ width: 90, accentColor: '#39834f', margin: 0 }} />
           <span style={{ fontSize: 9, color: '#526b56' }}>{scale.toFixed(1)}×</span>
+          <span style={{ fontSize: 9, color: '#526b56' }}>زاویه</span>
+          <input aria-label="تنظیم زاویه سازه" title="تنظیم زاویه" type="range" min="-180" max="180" step="1" value={Math.round(yaw * 180 / Math.PI)} onChange={sendRotation} style={{ width: 66, accentColor: '#39834f', margin: 0 }} />
           <button type="button" aria-label="تثبیت سازه" title="تثبیت و رفتن به سازه بعدی" onClick={confirmPlacement}
             disabled={!locked} style={{ width: 27, height: 27, border: 0, borderRadius: '50%', background: locked ? '#238447' : '#aeb9ae', color: 'white', fontSize: 17, fontWeight: 900, lineHeight: '27px', padding: 0, cursor: locked ? 'pointer' : 'not-allowed' }}>✓</button>
         </div>
