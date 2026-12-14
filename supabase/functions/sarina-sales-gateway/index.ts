@@ -322,6 +322,21 @@ async function receiveMessage(body: Record<string, unknown>, req: Request, origi
   }, 200, origin);
 }
 
+async function pollCustomerReplies(req: Request, body: Record<string, unknown>, origin: string): Promise<Response> {
+  const authorization = req.headers.get("authorization") ?? "";
+  const token = authorization.startsWith("Bearer ") ? authorization.slice(7).trim() : "";
+  if (!/^[0-9a-f]{64}$/i.test(token)) return json({ error: "Valid session token required" }, 401, origin);
+  const afterValue = typeof body.after === "string" ? body.after : null;
+  const after = afterValue && Number.isFinite(Date.parse(afterValue)) ? new Date(afterValue).toISOString() : null;
+  const admin = getAdminClient();
+  const { data, error } = await admin.rpc("sarina_sales_gateway_load_customer_replies", {
+    p_token_hash: await hashSessionToken(token),
+    p_after: after,
+  });
+  if (error || !data || data.ok !== true) return json({ error: "Customer replies unavailable" }, 401, origin);
+  return json({ ok: true, messages: data.messages ?? [] }, 200, origin);
+}
+
 Deno.serve(async (req: Request) => {
   const origin = allowedWebOrigin(req.headers.get("origin"));
   if (req.method === "OPTIONS") {
@@ -358,6 +373,7 @@ Deno.serve(async (req: Request) => {
   try {
     if (action === "create_session") return await createSession(body, req, origin);
     if (action === "message") return await receiveMessage(body, req, origin);
+    if (action === "poll") return await pollCustomerReplies(req, body, origin);
     if (action === "health") return json({ ok: true, service: "sarina-sales-gateway" }, 200, origin);
     return json({ error: "Unsupported action" }, 400, origin);
   } catch (error) {
