@@ -160,6 +160,27 @@ export function applySalesAnswer(
   return { ok: true, profile: next };
 }
 
+/** Apply several explicitly extracted fields from one customer message. */
+export function applySalesAnswers(
+  profile: SalesProfile,
+  updates: unknown,
+): SalesAnswerResult {
+  if (!Array.isArray(updates) || updates.length > 8) {
+    return { ok: false, code: "INVALID_VALUE" };
+  }
+  let next = profile;
+  for (const item of updates) {
+    if (!item || typeof item !== "object" || Array.isArray(item)) {
+      return { ok: false, code: "INVALID_VALUE" };
+    }
+    const record = item as Record<string, unknown>;
+    const result = applySalesAnswer(next, String(record.field ?? ""), record.value);
+    if (!result.ok) return result;
+    next = result.profile;
+  }
+  return { ok: true, profile: next };
+}
+
 /** Matching may start only after the four customer-confirmed core fields exist. */
 export function isReadyForProductMatching(profile: SalesProfile): boolean {
   return getNextSalesStep(profile).kind === "ready_for_matching";
