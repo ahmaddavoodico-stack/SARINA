@@ -767,11 +767,17 @@ async function handleBaleOrderDraft(
   if (draft.state === "awaiting_buyer_name") {
     if (normalized.length < 2 || normalized.length > 120) return await ask("نام خریدار باید حداقل دو نویسه باشد. دوباره بنویس.");
     data.buyer_name = normalized;
-    await save("awaiting_buyer_type", data);
-    return await ask("نوع فعالیتت چیست؟ یکی را بنویس: عمده‌فروش، خرده‌فروش، صادرکننده، واردکننده، فرآوری‌کننده یا سایر.");
+    // Buyer activity is optional; use a neutral internal default and continue to delivery details.
+    data.buyer_type = "other";
+    await save("awaiting_country", data);
+    return await ask("کشور محل تحویل کجاست؟");
   }
 
   if (draft.state === "awaiting_buyer_type") {
+    // Compatibility for drafts created before the optional buyer-activity question was removed.
+    data.buyer_type = "other";
+    await save("awaiting_country", data);
+    return await ask("کشور محل تحویل کجاست؟");
     const value = normalized.toLocaleLowerCase();
     const buyerType = value.includes("عمده") ? "wholesaler"
       : value.includes("خرده") ? "retailer"
