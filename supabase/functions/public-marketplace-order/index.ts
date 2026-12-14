@@ -97,7 +97,23 @@ Deno.serve(async (req: Request) => {
     ]);
     if (itemCheck.error || notificationCheck.error) return json({ error: "بررسی وضعیت سفارش قبلی ممکن نشد؛ کمی بعد دوباره تلاش کنید." }, 503, origin);
     const decision = decideDuplicateRequest({ status: duplicate.status, placedAt: duplicate.placed_at, hasItems: Boolean(itemCheck.data), hasNotification: Boolean(notificationCheck.data) });
-    if (decision === "return_existing") return json({ ok: true, order_id: duplicate.id, order_number: duplicate.order_number, status: duplicate.status, duplicate: true }, 200, origin);
+    if (decision === "return_existing") {
+      if (trustedChannelRequest) {
+        const renewedTrackingToken = crypto.randomUUID() + crypto.randomUUID().replaceAll("-", "");
+        const { error: renewError } = await admin.from("marketplace_orders")
+          .update({
+            public_tracking_token_hash: await sha256(renewedTrackingToken),
+            buyer_reply_channel: "bale",
+          })
+          .eq("id", duplicate.id);
+        if (renewError) return json({ error: "اتصال امن سفارش به پیام‌رسان تکمیل نشد؛ دوباره تلاش کنید." }, 503, origin);
+        return json({
+          ok: true, order_id: duplicate.id, order_number: duplicate.order_number,
+          status: duplicate.status, duplicate: true, tracking_token: renewedTrackingToken,
+        }, 200, origin);
+      }
+      return json({ ok: true, order_id: duplicate.id, order_number: duplicate.order_number, status: duplicate.status, duplicate: true }, 200, origin);
+    }
     if (decision === "closed") return json({ error: "این درخواست قبلاً ثبت شده اما سفارش آن لغو شده است. برای سفارش جدید دوباره اقدام کنید.", code: "ORDER_ALREADY_CLOSED" }, 409, origin);
     if (decision === "in_progress") return json({ error: "درخواست قبلی هنوز در حال ثبت است. لطفاً چند لحظه دیگر دوباره تلاش کنید.", code: "ORDER_IN_PROGRESS" }, 409, origin);
     if (decision === "manual_review") return json({ error: "وضعیت درخواست قبلی نیاز به بررسی دارد. لطفاً از ثبت مجدد خودداری کنید و با پشتیبانی SARINA تماس بگیرید.", code: "ORDER_REVIEW_REQUIRED" }, 409, origin);
