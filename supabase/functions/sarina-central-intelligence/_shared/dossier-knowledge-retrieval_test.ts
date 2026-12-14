@@ -13,6 +13,8 @@ const candidate = {
   content: "فقط گفته‌های صریح کشاورز را ثبت کن.",
   target_fields: ["farm", "crops"],
   confidence_policy: { explicit_report: "farmer_reported" },
+  scenario_examples: [{ farmer_message: "زمینم ۵ هکتار است." }],
+  source_note: "SARINA operational design rule.",
   priority: 100,
   evidence_class: "operational_rule",
   version: 1,
@@ -53,5 +55,6 @@ Deno.test("dossier prompt context stays compact and includes confidence policies
   ]);
   assertEquals(context.includes("core_evidence_contract_fa"), true);
   assertEquals(context.includes("Confidence policy"), true);
+  assertEquals(context.includes("Scenario example"), true);
   assertEquals(context.length <= 6500, true);
 });
