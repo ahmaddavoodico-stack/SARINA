@@ -1,0 +1,296 @@
+import "jsr:@supabase/functions-js/edge-runtime.d.ts";
+import { createClient } from "npm:@supabase/supabase-js@2.119.2";
+
+const MAX_BODY_BYTES = 8_192;
+const BALE_API = "https://tapi.bale.ai";
+const CONSENT_PROMPT =
+  "برای استفاده از گفت‌وگوی فروش سارینا، پردازش متن پیام‌ها برای پاسخ‌گویی لازم است. " +
+  "اطلاعات این گفت‌وگو در زیرساخت سارینا ذخیره می‌شود.\n\n" +
+  "برای شروع، بنویس: «موافقم»\n" +
+  "اجازه ارجاع درخواست به فروشنده اختیاری و جداگانه است. اگر این اجازه را هم می‌دهی، بنویس: " +
+  "«موافقم و اجازه پیگیری فروشنده را می‌دهم».\n\n" +
+  "بدون اجازه پیگیری، درخواستت به فروشنده ارجاع نمی‌شود.";
+
+function json(body: Record<string, unknown>, status = 200): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: {
+      "content-type": "application/json; charset=utf-8",
+      "cache-control": "no-store",
+    },
+  });
+}
+
+function hex(bytes: Uint8Array): string {
+  return Array.from(bytes, (value) => value.toString(16).padStart(2, "0")).join("");
+}
+
+async function sha256(value: string): Promise<string> {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
+  return hex(new Uint8Array(digest));
+}
+
+async function deriveSessionToken(
+  chatId: string,
+  senderId: string,
+  followUpConsent: boolean,
+): Promise<string> {
+  const secret = Deno.env.get("SARINA_BALE_SESSION_DERIVATION_SECRET") ?? "";
+  if (secret.length < 32) throw new Error("BALE_SESSION_DERIVATION_SECRET_MISSING");
+  // Rotate the opaque provider session every 25 days. The sales gateway expires
+  // sessions after 30 days, so an active chat never silently outlives its consent.
+  const period = Math.floor(Date.now() / (25 * 24 * 60 * 60 * 1000));
+  const material = [
+    "sarina-sales-bale-v1",
+    chatId,
+    senderId,
+    String(period),
+    followUpConsent ? "follow-up-yes" : "follow-up-no",
+  ].join(":");
+  const key = await crypto.subtle.importKey(
+    "raw",
+    new TextEncoder().encode(secret),
+    { name: "HMAC", hash: "SHA-256" },
+    false,
+    ["sign"],
+  );
+  const signature = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(material));
+  return hex(new Uint8Array(signature));
+}
+
+function getAdminClient() {
+  const url = Deno.env.get("SUPABASE_URL");
+  const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  if (!url || !serviceRoleKey) throw new Error("SUPABASE_SERVER_CREDENTIALS_MISSING");
+  return createClient(url, serviceRoleKey, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+}
+
+function getBotToken(): string {
+  const token = Deno.env.get("SARINA_BALE_BOT_TOKEN") ?? "";
+  if (!token || token.length > 256) throw new Error("BALE_BOT_TOKEN_MISSING");
+  return token;
+}
+
+async function sendBaleMessage(chatId: number | string, message: string): Promise<void> {
+  const token = getBotToken();
+  const response = await fetch(`${BALE_API}/bot${token}/sendMessage`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    signal: AbortSignal.timeout(10_000),
+    body: JSON.stringify({ chat_id: chatId, text: message.slice(0, 3500) }),
+  });
+  let result: Record<string, unknown> = {};
+  try {
+    result = await response.json();
+  } catch {
+    throw new Error("BALE_SEND_INVALID_RESPONSE");
+  }
+  if (!response.ok || result.ok !== true) throw new Error("BALE_SEND_FAILED");
+}
+
+async function createBaleSalesSession(
+  token: string,
+  followUpConsent: boolean,
+): Promise<void> {
+  const admin = getAdminClient();
+  const { error } = await admin.rpc("sarina_sales_gateway_create_session", {
+    p_channel: "bale",
+    p_token_hash: await sha256(token),
+    p_consent_version: Deno.env.get("SALES_GATEWAY_CONSENT_VERSION") ?? "sales-v1",
+    p_follow_up_consent: followUpConsent,
+    p_attribution: { source: "bale", medium: "messaging", campaign: "sarina-sales" },
+  });
+  // Repeated consent delivery for the same 25-day window hits the unique token
+  // constraint. The existing session remains the authoritative conversation.
+  if (error && error.code !== "23505") throw new Error("BALE_SALES_SESSION_CREATE_FAILED");
+}
+
+async function callSalesGateway(
+  token: string,
+  chatId: number | string,
+  messageId: number | string,
+  updateId: number | string,
+  text: string,
+): Promise<{ status: number; body: Record<string, unknown> }> {
+  const url = Deno.env.get("SUPABASE_URL");
+  if (!url) throw new Error("SUPABASE_URL_MISSING");
+  const response = await fetch(`${url}/functions/v1/sarina-sales-gateway`, {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      authorization: `Bearer ${token}`,
+      "idempotency-key": `bale:${String(updateId)}`,
+    },
+    signal: AbortSignal.timeout(40_000),
+    body: JSON.stringify({
+      action: "message",
+      text,
+      external_message_id: `bale:${String(chatId)}:${String(messageId)}`,
+    }),
+  });
+  let body: Record<string, unknown> = {};
+  try {
+    const parsed: unknown = await response.json();
+    if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+      body = parsed as Record<string, unknown>;
+    }
+  } catch {
+    // Keep the provider response opaque; never log or relay raw response bodies.
+  }
+  return { status: response.status, body };
+}
+
+function consentChoice(text: string): { accepted: boolean; followUp: boolean } {
+  const normalized = text.normalize("NFKC")
+    .replace(/[،,.!؟؛]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .toLocaleLowerCase();
+  const accepted = /^(موافقم|بله موافقم|i agree)(?: و اجازه پیگیری(?: فروشنده)? را می.?دهم)?$/iu.test(normalized);
+  const followUp = accepted && /اجازه پیگیری/u.test(normalized);
+  return { accepted, followUp };
+}
+
+function isStartCommand(text: string): boolean {
+  const command = text.trim().split(/\s+/)[0].toLocaleLowerCase();
+  return command === "/start" || command === "/start@sarina";
+}
+
+async function registerWebhook(pathSecret: string): Promise<Response> {
+  const token = getBotToken();
+  const projectUrl = Deno.env.get("SUPABASE_URL");
+  if (!projectUrl) throw new Error("SUPABASE_URL_MISSING");
+  const webhookUrl = `${projectUrl}/functions/v1/sarina-bale-sales-webhook/${pathSecret}`;
+  const response = await fetch(`${BALE_API}/bot${token}/setWebhook`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    signal: AbortSignal.timeout(10_000),
+    body: JSON.stringify({ url: webhookUrl, allowed_updates: ["message"] }),
+  });
+  let result: Record<string, unknown> = {};
+  try {
+    result = await response.json();
+  } catch {
+    throw new Error("BALE_WEBHOOK_REGISTER_INVALID_RESPONSE");
+  }
+  if (!response.ok || result.ok !== true) throw new Error("BALE_WEBHOOK_REGISTER_FAILED");
+  return json({ ok: true, webhook_registered: true });
+}
+
+Deno.serve(async (req: Request) => {
+  if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
+  if (!(req.headers.get("content-type") ?? "").toLowerCase().includes("application/json")) {
+    return json({ error: "Content-Type must be application/json" }, 415);
+  }
+
+  const pathSecret = Deno.env.get("SARINA_BALE_WEBHOOK_PATH_SECRET") ?? "";
+  if (pathSecret.length < 32) return json({ error: "Webhook is not configured" }, 503);
+  const pathname = new URL(req.url).pathname;
+  const expectedPath = `/functions/v1/sarina-bale-sales-webhook/${pathSecret}`;
+  if (pathname !== expectedPath) return json({ error: "Not found" }, 404);
+
+  const declaredLength = Number(req.headers.get("content-length") ?? 0);
+  if (declaredLength > MAX_BODY_BYTES) return json({ error: "Request too large" }, 413);
+  let raw = "";
+  try {
+    raw = await req.text();
+    if (new TextEncoder().encode(raw).byteLength > MAX_BODY_BYTES) {
+      return json({ error: "Request too large" }, 413);
+    }
+  } catch {
+    return json({ error: "Unable to read request" }, 400);
+  }
+
+  let body: Record<string, unknown>;
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+      return json({ error: "Invalid request body" }, 400);
+    }
+    body = parsed as Record<string, unknown>;
+  } catch {
+    return json({ error: "Invalid JSON" }, 400);
+  }
+
+  try {
+    if (body.action === "register_webhook") return await registerWebhook(pathSecret);
+
+    const updateId = body.update_id;
+    const message = body.message as Record<string, unknown> | undefined;
+    if ((typeof updateId !== "number" && typeof updateId !== "string") || !message) {
+      return json({ ok: true, ignored: true });
+    }
+
+    const chat = message.chat as Record<string, unknown> | undefined;
+    const sender = message.from as Record<string, unknown> | undefined;
+    const chatType = chat?.type;
+    const chatId = chat?.id;
+    const senderId = sender?.id;
+    const messageId = message.message_id;
+    const text = typeof message.text === "string" ? message.text.trim() : "";
+    if (
+      chatType !== "private" ||
+      (typeof chatId !== "number" && typeof chatId !== "string") ||
+      (typeof senderId !== "number" && typeof senderId !== "string") ||
+      (typeof messageId !== "number" && typeof messageId !== "string") ||
+      !text
+    ) {
+      return json({ ok: true, ignored: true });
+    }
+
+    if (isStartCommand(text)) {
+      await sendBaleMessage(chatId, CONSENT_PROMPT);
+      return json({ ok: true, consent_required: true });
+    }
+
+    const consent = consentChoice(text);
+    if (consent.accepted) {
+      const token = await deriveSessionToken(String(chatId), String(senderId), consent.followUp);
+      await createBaleSalesSession(token, consent.followUp);
+      const firstQuestion = consent.followUp
+        ? "موافقت با پردازش اطلاعات و اجازه اختیاری پیگیری فروشنده ثبت شد.\n\nبرای شروع، شما در چه جایگاهی خرید می‌کنید؟ (مثلاً عمده‌فروش، صادرکننده، واردکننده یا خرده‌فروش)"
+        : "موافقت با پردازش اطلاعات ثبت شد. اجازه پیگیری فروشنده فعال نیست و هیچ درخواستی بدون اجازه جداگانه ارجاع نمی‌شود.\n\nبرای شروع، شما در چه جایگاهی خرید می‌کنید؟ (مثلاً عمده‌فروش، صادرکننده، واردکننده یا خرده‌فروش)";
+      await sendBaleMessage(chatId, firstQuestion);
+      return json({ ok: true, session_started: true });
+    }
+
+    const candidates = await Promise.all([
+      deriveSessionToken(String(chatId), String(senderId), true),
+      deriveSessionToken(String(chatId), String(senderId), false),
+    ]);
+    let gatewayResult: { status: number; body: Record<string, unknown> } | null = null;
+    for (const token of candidates) {
+      const result = await callSalesGateway(token, chatId, messageId as number | string, updateId, text);
+      if (result.status === 401) continue;
+      gatewayResult = result;
+      break;
+    }
+
+    if (!gatewayResult) {
+      await sendBaleMessage(chatId, CONSENT_PROMPT);
+      return json({ ok: true, consent_required: true });
+    }
+
+    if (gatewayResult.status === 429) {
+      await sendBaleMessage(chatId, "تعداد پیام‌ها در مدت کوتاه زیاد شده است. لطفاً چند دقیقه دیگر دوباره پیام بده.");
+      return json({ ok: true, rate_limited: true });
+    }
+    if (gatewayResult.status < 200 || gatewayResult.status >= 300) {
+      throw new Error("SALES_GATEWAY_REQUEST_FAILED");
+    }
+
+    const reply = gatewayResult.body.assistant_reply;
+    if (gatewayResult.body.duplicate === true) {
+      // A repeated webhook update is already recorded. Do not send a second reply.
+      return json({ ok: true, duplicate: true });
+    }
+    if (typeof reply === "string" && reply.trim()) await sendBaleMessage(chatId, reply);
+    return json({ ok: true, processed: true });
+  } catch (error) {
+    const code = error instanceof Error ? error.message : "UNKNOWN";
+    console.error("SARINA Bale Sales webhook failed", code.slice(0, 80));
+    return json({ error: "Temporary processing failure" }, 503);
+  }
+});
