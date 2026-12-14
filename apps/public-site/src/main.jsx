@@ -48,7 +48,7 @@ function ProductCard({ product, categoryName, onRequest }) {
 
 function InquiryModal({ product, onClose }) {
   const [form, setForm] = useState({
-    buyer_name: "", buyer_type: "wholesaler", contact_method: "whatsapp",
+    buyer_name: "", buyer_type: "wholesaler", contact_method: "whatsapp", reply_channel: "site",
     contact_phone: "", contact_email: "", country: "", region: "", city: "",
     target_quantity: "", unit_label: product.unit_label || "kg", message: "",
     address_line: "", postal_code: "", delivery_preference: "coordinate_after_confirmation",
@@ -138,7 +138,7 @@ function InquiryModal({ product, onClose }) {
                 <label>نام شما<input required maxLength="120" value={form.buyer_name} onChange={e => update("buyer_name", e.target.value)} placeholder="نام و نام خانوادگی" /></label>
                 <label>نوع خریدار<select value={form.buyer_type} onChange={e => update("buyer_type", e.target.value)}><option value="wholesaler">عمده‌فروش</option><option value="processor">فرآوری‌کننده</option><option value="exporter">صادرکننده</option><option value="importer">واردکننده</option><option value="retailer">خرده‌فروش</option><option value="other">سایر</option></select></label>
                 <label>روش تماس<select value={form.contact_method} onChange={e => update("contact_method", e.target.value)}><option value="whatsapp">واتساپ</option><option value="phone">تماس تلفنی</option><option value="email">ایمیل</option></select></label>
-                <label>شماره تماس / واتساپ<input type="tel" maxLength="40" required={form.contact_method !== "email"} value={form.contact_phone} onChange={e => update("contact_phone", e.target.value)} placeholder="+98..." /></label>
+                <label>شماره تماس<input type="tel" maxLength="40" required value={form.contact_phone} onChange={e => update("contact_phone", e.target.value)} placeholder="+98..." /></label>\n                <label>ترجیح دریافت پاسخ<select value={form.reply_channel} onChange={e => update("reply_channel", e.target.value)}><option value="site">صندوق پیام سایت SARINA</option><option value="bale">پیام‌رسان بله</option><option value="telegram">تلگرام</option><option value="whatsapp">واتساپ</option></select></label>
                 <label>ایمیل (در صورت تمایل)<input type="email" maxLength="180" required={form.contact_method === "email"} value={form.contact_email} onChange={e => update("contact_email", e.target.value)} placeholder="name@example.com" /></label>
                 <label>کشور<input required={isPricedOrder} maxLength="80" value={form.country} onChange={e => update("country", e.target.value)} placeholder="کشور" /></label>
                 <label>استان / منطقه<input maxLength="100" value={form.region} onChange={e => update("region", e.target.value)} placeholder="استان یا منطقه" /></label>
@@ -154,8 +154,8 @@ function InquiryModal({ product, onClose }) {
               <label className="inquiry-honeypot" aria-hidden="true">وب‌سایت<input tabIndex="-1" autoComplete="off" value={form.company_website} onChange={e => update("company_website", e.target.value)} /></label>
               {error && <p className="inquiry-error" role="alert">{error}</p>}
               <button className="primary inquiry-submit" type="submit" disabled={sending}>{sending ? "در حال ثبت..." : isPricedOrder ? "ثبت سفارش و ارسال برای تأیید فروشنده" : "ارسال درخواست خرید"}</button>
-              {isPricedOrder && <p className="inquiry-privacy">ثبت سفارش به معنی پرداخت نیست. قیمت حمل و امکان ارسال پس از بررسی فروشنده نهایی می‌شود.</p>}
-              <p className="inquiry-privacy">شماره و ایمیل شما در ویترین عمومی نمایش داده نمی‌شود.</p>
+              {isPricedOrder && <p className="inquiry-privacy">ثبت سفارش به معنی پرداخت نیست. ترجیح دریافت پاسخ شما ثبت می‌شود؛ اتصال خودکار پیام‌رسان‌های بیرونی در مرحله بعد فعال خواهد شد.</p>}
+              <p className="inquiry-privacy">شماره و ایمیل شما در ویترین عمومی نمایش داده نمی‌شود. شماره تماس فعلاً تأیید پیامکی نمی‌شود و پرونده خریدار با وضعیت تأییدنشده ثبت خواهد شد.</p>
             </form>
           </>
         )}
