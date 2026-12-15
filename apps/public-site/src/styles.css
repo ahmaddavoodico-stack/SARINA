@@ -307,3 +307,17 @@ footer{background:#fbfaf5;border-top:1px solid #e7e8df}
 .sarina-sales-chat-error{margin:8px 13px;color:#a33b2f;font-size:11px;line-height:1.8}
 .sarina-sales-chat-panel>footer{display:block;text-align:center;border-top:1px solid #e6ecdf}
 @media(max-width:480px){.sarina-sales-chat{left:12px;bottom:12px}.sarina-sales-chat-panel{left:12px;bottom:70px;width:calc(100vw - 24px);max-height:calc(100dvh - 88px)}.sarina-sales-chat-launch{padding:12px 14px}}
+
+
+/* Buyer OTP sign-in: lightweight modal, separate from farmer onboarding */
+.buyer-auth-modal{width:min(430px,100%);padding:30px}
+.buyer-auth-modal>p{font-size:12px;line-height:2;color:#718074;margin:8px 0 22px}
+.buyer-auth-form{display:grid;gap:14px}
+.buyer-auth-form label{display:grid;gap:7px;font-size:12px;color:#536c5c}
+.buyer-auth-form input{width:100%;border:1px solid #dfe7dc;background:#fff;border-radius:7px;padding:13px 12px;font:inherit;font-size:14px;color:#214534;outline:none}
+.buyer-auth-form input:focus{border-color:#82a66d}
+.buyer-auth-form .inquiry-submit{width:100%;min-height:46px}
+.buyer-auth-modal .inquiry-privacy{margin-top:16px;line-height:1.9}
+.buyer-login{font:inherit;background:#fff;cursor:pointer;white-space:nowrap}
+.inquiry-form label small{font-size:10px;color:#718074}
+@media(max-width:760px){.topbar{gap:8px}.buyer-login{padding:8px 10px}.topbar nav{display:none}}
