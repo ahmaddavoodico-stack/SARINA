@@ -50,11 +50,11 @@ function ProductCard({ product, categoryName, onRequest }) {
   );
 }
 
-function InquiryModal({ product, onClose, onOpenInbox, verifiedPhone }) {
+function InquiryModal({ product, onClose, onOpenInbox, verifiedEmail }) {
   const [form, setForm] = useState({
     buyer_name: "", buyer_type: "other", contact_method: "phone", reply_channel: "site",
     packaging_option_id: "", package_count: "1",
-    contact_phone: verifiedPhone || "", contact_email: "", country: "", region: "", city: "",
+    contact_phone: "", contact_email: verifiedEmail || "", country: "", region: "", city: "",
     target_quantity: "", unit_label: product.unit_label || "kg", message: "",
     address_line: "", postal_code: "", delivery_preference: "coordinate_after_confirmation",
     consent: false, company_website: ""
@@ -198,14 +198,14 @@ function InquiryModal({ product, onClose, onOpenInbox, verifiedPhone }) {
               <div className="inquiry-grid">
                  {isFarmerProduce ? <>
                    <label>نام شما<input required maxLength="120" value={form.buyer_name} onChange={e => update("buyer_name", e.target.value)} placeholder="نام و نام خانوادگی" /></label>
-                   <label>شماره تماس تأییدشده<input type="tel" maxLength="40" required value={form.contact_phone} readOnly dir="ltr" /><small>این شماره با کد پیامکی تأیید شده است.</small></label>
+                   <label>شماره تماس برای هماهنگی سفارش<input type="tel" maxLength="40" required value={form.contact_phone} onChange={e => update("contact_phone", e.target.value)} placeholder="+98..." dir="ltr" /></label>
                    <label>مقدار موردنیاز ({product.unit_label || "واحد"})<input type="number" required min={Math.max(Number(product.minimum_order_qty || 0.001), 0.001)} step="0.001" value={form.target_quantity} onChange={e => update("target_quantity", e.target.value)} placeholder="مثلاً ۱۰۰۰" /></label>
                  </> : <>
                    <label>نام شما<input required maxLength="120" value={form.buyer_name} onChange={e => update("buyer_name", e.target.value)} placeholder="نام و نام خانوادگی" /></label>
                    <label>روش تماس<select value={form.contact_method} onChange={e => update("contact_method", e.target.value)}><option value="whatsapp">واتساپ</option><option value="phone">تماس تلفنی</option><option value="email">ایمیل</option></select></label>
-                   <label>شماره تماس تأییدشده<input type="tel" maxLength="40" required value={form.contact_phone} readOnly dir="ltr" /><small>این شماره با کد پیامکی تأیید شده است.</small></label>
+                   <label>شماره تماس تأییدشده<input type="tel" maxLength="40" required value={form.contact_phone} readOnly dir="ltr" /><small>شماره تماس برای هماهنگی سفارش دریافت می‌شود.</small></label>
                    <label>ترجیح دریافت پاسخ<select value={form.reply_channel} onChange={e => update("reply_channel", e.target.value)}><option value="site">صندوق پیام سایت SARINA</option><option value="bale">پیام‌رسان بله</option><option value="telegram">تلگرام</option><option value="whatsapp">واتساپ</option></select></label>
-                   <label>ایمیل (در صورت تمایل)<input type="email" maxLength="180" required={form.contact_method === "email"} value={form.contact_email} onChange={e => update("contact_email", e.target.value)} placeholder="name@example.com" /></label>
+                   <label>ایمیل تأییدشده<input type="email" maxLength="180" required value={form.contact_email} readOnly dir="ltr" /><small>این ایمیل برای ورود تأیید شده است.</small></label>
                    {!isFarmerProduce && <label>کشور<input required={isPricedOrder} maxLength="80" value={form.country} onChange={e => update("country", e.target.value)} placeholder="کشور" /></label>}
                    {!isFarmerProduce && <label>استان / منطقه<input maxLength="100" value={form.region} onChange={e => update("region", e.target.value)} placeholder="استان یا منطقه" /></label>}
                    {!isFarmerProduce && <label>شهر<input required={isPricedOrder} maxLength="100" value={form.city} onChange={e => update("city", e.target.value)} placeholder="شهر" /></label>}
@@ -332,84 +332,49 @@ function ConnectionDiagram() {
 }
 
 function BuyerAuthModal({ onClose, onVerified }) {
-  const [phone, setPhone] = useState("+98");
-  const [otp, setOtp] = useState("");
-  const [step, setStep] = useState("phone");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-
-  const normalizedPhone = phone.trim().replace(/[\s()-]/g, "");
+  const [email, setEmail] = useState(""); const [otp, setOtp] = useState("");
+  const [step, setStep] = useState("email"); const [busy, setBusy] = useState(false); const [error, setError] = useState("");
+  const normalizedEmail = email.trim().toLowerCase();
   const sendCode = async (event) => {
-    event.preventDefault();
-    setError("");
+    event.preventDefault(); setError("");
     if (!supabase) { setError("ارتباط با سامانه برقرار نیست. لطفاً بعداً تلاش کنید."); return; }
-    if (!/^\+[1-9]\d{7,14}$/.test(normalizedPhone)) {
-      setError("شماره را با کد کشور وارد کنید؛ مانند ‎+98912..."); return;
-    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) { setError("نشانی ایمیل معتبر وارد کنید."); return; }
     setBusy(true);
     try {
-      const { error: sendError } = await supabase.auth.signInWithOtp({
-        phone: normalizedPhone,
-        options: { shouldCreateUser: true, data: { account_type: "buyer", registration_track: "buyer" } }
-      });
-      if (sendError) throw sendError;
-      setStep("otp");
-    } catch (err) {
-      setError(err?.message || "ارسال کد انجام نشد. شماره و اتصال را بررسی کنید.");
-    } finally { setBusy(false); }
+      const { error: sendError } = await supabase.auth.signInWithOtp({ email: normalizedEmail,
+        options: { shouldCreateUser: true, data: { account_type: "buyer", registration_track: "buyer" } } });
+      if (sendError) throw sendError; setStep("otp");
+    } catch (err) { setError(err?.message || "ارسال کد انجام نشد. نشانی ایمیل و اتصال را بررسی کنید."); }
+    finally { setBusy(false); }
   };
-
   const verifyCode = async (event) => {
-    event.preventDefault();
-    setError("");
-    const token = otp.replace(/\D/g, "");
-    if (!/^\d{6}$/.test(token)) { setError("کد شش‌رقمی پیامک‌شده را وارد کنید."); return; }
+    event.preventDefault(); setError(""); const token = otp.replace(/\D/g, "");
+    if (!/^\d{6}$/.test(token)) { setError("کد شش‌رقمی ارسال‌شده به ایمیل را وارد کنید."); return; }
     setBusy(true);
     try {
-      const { data, error: verifyError } = await supabase.auth.verifyOtp({
-        phone: normalizedPhone, token, type: "sms"
-      });
+      const { data, error: verifyError } = await supabase.auth.verifyOtp({ email: normalizedEmail, token, type: "email" });
       if (verifyError) throw verifyError;
       let session = data?.session || null;
-      if (!session) {
-        const { data: current, error: sessionError } = await supabase.auth.getSession();
-        if (sessionError) throw sessionError;
-        session = current.session;
-      }
-      if (!session?.user?.phone || !session.user.phone_confirmed_at) {
-        throw new Error("تأیید شماره کامل نشد. لطفاً دوباره تلاش کنید.");
-      }
+      if (!session) { const { data: current, error: sessionError } = await supabase.auth.getSession(); if (sessionError) throw sessionError; session = current.session; }
+      if (!session?.user?.email || session.user.email.toLowerCase() !== normalizedEmail) throw new Error("تأیید ایمیل کامل نشد. لطفاً دوباره تلاش کنید.");
       onVerified(session);
-    } catch (err) {
-      setError(err?.message || "کد واردشده معتبر نیست یا زمان آن پایان یافته است.");
-    } finally { setBusy(false); }
+    } catch (err) { setError(err?.message || "کد واردشده معتبر نیست یا زمان آن پایان یافته است."); }
+    finally { setBusy(false); }
   };
-
   return (
     <div className="inquiry-backdrop buyer-auth-backdrop" onMouseDown={event => { if (event.target === event.currentTarget && !busy) onClose(); }}>
       <section className="inquiry-modal buyer-auth-modal" role="dialog" aria-modal="true" aria-labelledby="buyer-auth-title">
         <button className="inquiry-close" type="button" onClick={onClose} aria-label="بستن" disabled={busy}>×</button>
-        <span className="eyebrow">SARINA MARKET · ورود خریدار</span>
-        <h2 id="buyer-auth-title">لطفاً وارد شوید</h2>
-        <p>برای ادامه خرید، شماره موبایل خود را وارد کنید. ثبت‌نام خریدار فقط با تأیید کد پیامکی انجام می‌شود.</p>
-        <form className="buyer-auth-form" onSubmit={step === "phone" ? sendCode : verifyCode}>
-          <label>شماره موبایل
-            <input type="tel" value={phone} onChange={event => setPhone(event.target.value)} dir="ltr"
-              autoComplete="tel" placeholder="+98912..." disabled={busy || step === "otp"} required />
-          </label>
-          {step === "otp" && <label>کد تأیید پیامک‌شده
-            <input type="text" inputMode="numeric" autoComplete="one-time-code" maxLength="6"
-              value={otp} onChange={event => setOtp(event.target.value.replace(/\D/g, "").slice(0, 6))}
-              dir="ltr" placeholder="------" disabled={busy} required />
-          </label>}
+        <span className="eyebrow">SARINA MARKET · ورود خریدار</span><h2 id="buyer-auth-title">لطفاً وارد شوید</h2>
+        <p>برای ادامه خرید، ایمیل خود را وارد کنید. کد یک‌بارمصرف به ایمیل شما ارسال می‌شود.</p>
+        <form className="buyer-auth-form" onSubmit={step === "email" ? sendCode : verifyCode}>
+          <label>نشانی ایمیل<input type="email" value={email} onChange={event => setEmail(event.target.value)} dir="ltr" autoComplete="email" placeholder="name@example.com" disabled={busy || step === "otp"} required /></label>
+          {step === "otp" && <label>کد تأیید ایمیل<input type="text" inputMode="numeric" autoComplete="one-time-code" maxLength="6" value={otp} onChange={event => setOtp(event.target.value.replace(/\D/g, "").slice(0, 6))} dir="ltr" placeholder="------" disabled={busy} required /></label>}
           {error && <p className="inquiry-error" role="alert">{error}</p>}
-          <button className="primary inquiry-submit" type="submit" disabled={busy}>
-            {busy ? "لطفاً صبر کنید..." : step === "phone" ? "ارسال کد ورود" : "تأیید کد و ادامه خرید"}
-          </button>
-          {step === "otp" && <button className="secondary inquiry-submit" type="button" disabled={busy}
-            onClick={() => { setStep("phone"); setOtp(""); setError(""); }}>تغییر شماره موبایل</button>}
+          <button className="primary inquiry-submit" type="submit" disabled={busy}>{busy ? "لطفاً صبر کنید..." : step === "email" ? "ارسال کد به ایمیل" : "تأیید کد و ادامه خرید"}</button>
+          {step === "otp" && <button className="secondary inquiry-submit" type="button" disabled={busy} onClick={() => { setStep("email"); setOtp(""); setError(""); }}>تغییر ایمیل</button>}
         </form>
-        <p className="inquiry-privacy">شماره موبایل فقط برای احراز هویت و پیگیری سفارش استفاده می‌شود و در ویترین عمومی نمایش داده نخواهد شد.</p>
+        <p className="inquiry-privacy">در این مرحله آزمایشی، تأیید ایمیل در تنظیمات Auth سامانه موقتاً غیرفعال می‌شود؛ ورود سایت همچنان با کد یک‌بارمصرف انجام می‌گیرد.</p>
       </section>
     </div>
   );
@@ -428,7 +393,7 @@ function App() {
   const [buyerAuthOpen, setBuyerAuthOpen] = useState(false);
   const [pendingProduct, setPendingProduct] = useState(null);
   const [buyerSession, setBuyerSession] = useState(null);
-  const verifiedPhone = buyerSession?.user?.phone && buyerSession.user.phone_confirmed_at ? buyerSession.user.phone : "";
+  const verifiedEmail = buyerSession?.user?.email ? buyerSession.user.email.toLowerCase() : "";
 
   useEffect(() => {
     if (!supabase) return;
@@ -443,7 +408,7 @@ function App() {
   }, []);
 
   const requestProduct = (product) => {
-    if (verifiedPhone) { setSelectedProduct(product); return; }
+    if (verifiedEmail) { setSelectedProduct(product); return; }
     setPendingProduct(product);
     setBuyerAuthOpen(true);
   };
@@ -556,8 +521,8 @@ function App() {
         <a className="brand" href="#" aria-label="SARINA"><span className="brand-mark">S</span><span>SARINA</span></a>
         <nav><a href="#market">فروشگاه محصولات</a><a href="#wholesale">خرید عمده</a><a href="#about">درباره SARINA</a></nav>
         <button type="button" className="inbox-nav-button" onClick={() => setBuyerInboxOpen(true)}>صندوق پیام</button>
-        {verifiedPhone
-          ? <button type="button" className="login buyer-login" onClick={logoutBuyer}>خریدار · {verifiedPhone} · خروج</button>
+        {verifiedEmail
+          ? <button type="button" className="login buyer-login" onClick={logoutBuyer}>خریدار · {verifiedEmail} · خروج</button>
           : <button type="button" className="login buyer-login" onClick={() => setBuyerAuthOpen(true)}>ورود خریداران</button>}
         <a className="login" href="https://sarina-two.vercel.app">ورود کشاورزان <span>↗</span></a>
       </header>
@@ -629,7 +594,7 @@ function App() {
         <span>هیچ کشاورزی تنها نیست</span>
         <small>© SARINA</small>
       </footer>
-      {buyerAuthOpen && <BuyerAuthModal onClose={() => { setBuyerAuthOpen(false); setPendingProduct(null); }} onVerified={completeBuyerLogin} />}\n      {selectedProduct && <InquiryModal product={selectedProduct} verifiedPhone={verifiedPhone} onClose={() => setSelectedProduct(null)} onOpenInbox={() => setBuyerInboxOpen(true)} />}
+      {buyerAuthOpen && <BuyerAuthModal onClose={() => { setBuyerAuthOpen(false); setPendingProduct(null); }} onVerified={completeBuyerLogin} />}\n      {selectedProduct && <InquiryModal product={selectedProduct} verifiedEmail={verifiedEmail} onClose={() => setSelectedProduct(null)} onOpenInbox={() => setBuyerInboxOpen(true)} />}
       {buyerInboxOpen && <BuyerInboxPanel onClose={() => setBuyerInboxOpen(false)} />}
       <SarinaSalesChat />
     </main>
