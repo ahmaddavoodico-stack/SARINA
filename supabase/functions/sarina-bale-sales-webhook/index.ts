@@ -1249,7 +1249,7 @@ async function handleBaleOrderDraft(
         }));
         await save("awaiting_product_choice", data);
         return await ask("برای ادامه، ابتدا یک محصول را انتخاب کن. هنوز هیچ سفارشی ثبت نشده است:\n" +
-          data.candidate_products.map((p: any, index: number) =>
+          (data.candidate_products as any[]).map((p: any, index: number) =>
             (index + 1) + ") " + p.name + " — " + Number(p.price).toLocaleString("fa-IR") +
             " " + String(p.currency || "") + " / " + String(p.unit_label)
           ).join("\n") + "\nشماره محصول را بفرست.");
