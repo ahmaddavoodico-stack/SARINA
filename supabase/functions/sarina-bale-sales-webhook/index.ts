@@ -756,7 +756,7 @@ function baleProductNameKeyboard(groups: Array<{ name: string; products: any[] }
 
 function baleOfferKeyboard(products: any[], categoryCode: string, productName: string) {
   const rows = products.map((product: any) => [{
-    text: "🛒 سفارش " + String(product.id).slice(0, 8) + " · " +
+    text: "🛒 سفارش " + String(product.id).slice(0, 12) + " · " +
       String(product.seller?.display_name || "کشاورز").slice(0, 28) + " · " +
       Number(product.price).toLocaleString("fa-IR") + " " + String(product.currency || ""),
   }]);
@@ -953,7 +953,7 @@ async function handleBaleBuyerAccount(
       return true;
     }
     await sendProductCards(chatId, products);
-    const keyboard = products.map((product: any) => [{ text: "🛒 سفارش " + String(product.id).slice(0, 8) + " · " + String(product.seller?.display_name || "کشاورز").slice(0, 28) }]);
+    const keyboard = products.map((product: any) => [{ text: "🛒 سفارش " + String(product.id).slice(0, 12) + " · " + String(product.seller?.display_name || "کشاورز").slice(0, 28) }]);
     keyboard.push([{ text: "↩️ بازگشت به بازار" }]);
     await sendBaleMessage(chatId, "عرضه‌های فعال فروشندهٔ قبلی؛ برای خرید تازه، دکمهٔ سفارش همان عرضه را انتخاب کن:", {
       keyboard, resize_keyboard: true, is_persistent: true,
@@ -967,7 +967,7 @@ async function handleBaleCatalog(chatId: number | string, senderId: number | str
   const normalized = text.trim().normalize("NFKC");
   const isMenu = /^(بازار محصولات|بازار مزرعه|محصولات|محصولات مزرعه|🛍 محصولات مزرعه|↩️ فهرست محصولات|↩️ فهرست دسته‌ها|\/market)$/iu.test(normalized);
   const showAll = /^(📦 همه محصولات|همه محصولات)$/iu.test(normalized);
-  const offerChoice = /^🛒 سفارش ([a-f0-9]{8})/iu.exec(normalized);
+  const offerChoice = /^🛒 سفارش ([a-f0-9]{12})/iu.exec(normalized);
   const productChoice = /^🌿 (.+) · ([a-z0-9_-]+)$/iu.exec(normalized);
   const offerSort = /^مرتب‌سازی عرضه‌ها: (ارزان‌ترین|بیشترین موجودی|کیفیت مستندتر|جدیدترین) \| ([a-z0-9_-]+) \| (.+)$/iu.exec(normalized);
   if (!isMenu && !showAll && !offerChoice && !productChoice && !offerSort) {
@@ -1026,10 +1026,10 @@ async function handleBaleCatalog(chatId: number | string, senderId: number | str
       await sendBaleMessage(chatId, "عرضهٔ فعال این محصول تغییر کرده یا موجودی آزاد آن به پایان رسیده است.", MARKET_KEYBOARD);
       return;
     }
+    await sendProductCards(chatId, products);
     await sendBaleMessage(chatId,
       "عرضه‌های «" + productName + "» از فروشندگان مختلف. موجودی آزاد بر اساس مقدار عرضه منهای رزروهای ثبت‌شده است. کیفیت فقط بر اساس سطح شواهد ثبت‌شده مرتب شده، نه ادعای تأییدنشده.",
       baleOfferKeyboard(products, categoryCode, productName));
-    await sendProductCards(chatId, products);
   };
 
   if (isMenu) {
@@ -1462,7 +1462,7 @@ async function handleBaleOrderDraft(
   }
 
   if (draft.state === "awaiting_order_offer_choice" || draft.state === "awaiting_product_choice") {
-    const choice = /^🛒 سفارش ([a-f0-9]{8})/iu.exec(normalized);
+    const choice = /^🛒 سفارش ([a-f0-9]{12})/iu.exec(normalized);
     if (!choice) return await ask("برای انتخاب عرضه، یکی از دکمه‌های «سفارش» را لمس کن؛ انتخاب شماره‌ای لازم نیست.");
     const current = (await getApprovedFarmerProducts(admin)).filter((product: any) =>
       String(product.id).toLowerCase().startsWith(choice[1].toLowerCase()));
