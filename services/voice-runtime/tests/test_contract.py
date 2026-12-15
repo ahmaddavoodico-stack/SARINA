@@ -98,14 +98,24 @@ def test_piper_uses_vendored_runner_and_selected_local_voice(monkeypatch, tmp_pa
 
 
 
-def test_spoken_replies_require_an_authenticated_user():
-    # Voice synthesis is available to signed-in SARINA users, not anonymous callers.
-    # Keep this aligned with the authenticated-user policy introduced in PR #185.
+def test_voice_routes_keep_user_authentication_and_internal_synthesis_scope():
+    # Transcription remains strictly user-session authenticated. Synthesis also
+    # accepts the separate server-only secret for the one-time shared welcome asset.
     from inspect import signature
 
-    for endpoint in (voice_runtime.synthesize, voice_runtime.transcribe):
-        user_parameter = signature(endpoint).parameters["user"]
-        assert user_parameter.default.dependency is voice_runtime.require_authenticated_user
+    synth_user = signature(voice_runtime.synthesize).parameters["user"]
+    transcribe_user = signature(voice_runtime.transcribe).parameters["user"]
+    assert synth_user.default.dependency is voice_runtime.require_synthesis_user
+    assert transcribe_user.default.dependency is voice_runtime.require_authenticated_user
+
+
+def test_internal_voice_secret_is_accepted_only_by_synthesis_dependency(monkeypatch):
+    import asyncio
+
+    secret = "test-only-internal-secret-with-at-least-32-chars"
+    monkeypatch.setenv("SARINA_VOICE_INTERNAL_SECRET", secret)
+    user = asyncio.run(voice_runtime.require_synthesis_user(None, secret))
+    assert user == {"id": "sarina-internal-welcome"}
 
 
 def test_tiny_ava_phoneme_encoding_adds_boundaries_and_ezafe():
