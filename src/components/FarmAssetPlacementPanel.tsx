@@ -116,6 +116,7 @@ export default function FarmAssetPlacementPanel({ farmId, fields }: { farmId: st
   useEffect(() => {
     let active = true;
     let savedAssetsLoaded = false;
+    let inventoryVerified = false;
     let pendingIntents: AssetIntent[] = [];
     setExpectedStructureInventoryLoaded(false);
     const enqueue = (incoming: AssetIntent[]) => {
@@ -147,9 +148,11 @@ export default function FarmAssetPlacementPanel({ farmId, fields }: { farmId: st
           db.from("sarina_farm_registration_drafts").select("draft").eq("farm_id", farmId).order("updated_at", { ascending: false }).limit(1).maybeSingle(),
         ]);
         if (!active) return;
+        if (assetsResult.error || draftResult.error) throw assetsResult.error || draftResult.error;
         savedAssetNamesRef.current = new Set((assetsResult.data || []).map((item: any) => String(item.asset_name || "").trim().toLowerCase()));
         const recovered = recoverPlacementIntents(draftResult.data?.draft || {});
         if (recovered.length) enqueue(recovered);
+        inventoryVerified = true;
       } catch (error) { console.error('Could not verify the farm structure inventory before infrastructure design:', error); }
       savedAssetsLoaded = true;
       if (pendingIntents.length) {
@@ -157,6 +160,7 @@ export default function FarmAssetPlacementPanel({ farmId, fields }: { farmId: st
         pendingIntents = [];
         enqueue(queued);
       }
+      if (inventoryVerified) setExpectedStructureInventoryLoaded(true);
     };
     void loadSavedAssets();
     return () => { active = false; window.removeEventListener("sarina:place-farm-asset", receiveIntent); };
