@@ -170,7 +170,7 @@ function InquiryModal({ product, buyer, sessionToken, onClose, onOpenInbox }) {
             {error && <p role="alert" className="inquiry-error">{error}</p>}
             {trackingToken && <div className="buyer-inbox-confirm">
               <b>صندوق پیام سفارش شما آماده است.</b>
-              <p>کد دسترسی محرمانه روی همین مرورگر ذخیره شد. از دکمه «صندوق پیام» بالای فروشگاه می‌توانید گفت‌وگو را ادامه دهید.</p>
+              <p>گفت‌وگو به حساب خریدار شما متصل شد. از دکمه «صندوق فروشگاه» می‌توانید همه پیام‌های سفارش‌هایتان را ببینید.</p>
               <button type="button" className="secondary" onClick={onOpenInbox}>ورود به صندوق پیام</button>
               <details><summary>نمایش کد محرمانه برای نگهداری در دستگاه دیگر</summary><code>{trackingToken}</code><small>این کد مانند کلید ورود است؛ آن را فقط نزد خود نگه دارید.</small></details>
             </div>}
@@ -203,9 +203,9 @@ function InquiryModal({ product, buyer, sessionToken, onClose, onOpenInbox }) {
                    <label>شماره تماس برای هماهنگی سفارش<input type="tel" maxLength="40" required value={buyer.contact_phone} readOnly dir="ltr" /></label>
                    <label>مقدار موردنیاز ({product.unit_label || "واحد"})<input type="number" required min={Math.max(Number(product.minimum_order_qty || 0.001), 0.001)} step="0.001" value={form.target_quantity} onChange={e => update("target_quantity", e.target.value)} placeholder="مثلاً ۱۰۰۰" /></label>
                  </> : <>
-                   <label>نام شما<input required maxLength="120" value={form.buyer_name} onChange={e => update("buyer_name", e.target.value)} placeholder="نام و نام خانوادگی" /></label>
+                   <label>نام شما<input required maxLength="120" value={buyer.display_name} readOnly /></label>
                    <label>روش تماس<select value={form.contact_method} onChange={e => update("contact_method", e.target.value)}><option value="whatsapp">واتساپ</option><option value="phone">تماس تلفنی</option><option value="email">ایمیل</option></select></label>
-                   <label>شماره تماس برای هماهنگی سفارش<input type="tel" maxLength="40" required value={form.contact_phone} onChange={e => update("contact_phone", e.target.value)} placeholder="+98..." dir="ltr" /><small>این شماره برای هماهنگی مستقیم سفارش با فروشنده استفاده می‌شود و روش ورود یا تأیید هویت نیست.</small></label>
+                   <label>شماره تماس برای هماهنگی سفارش<input type="tel" maxLength="40" required value={buyer.contact_phone} readOnly dir="ltr" /><small>این شماره برای هماهنگی مستقیم سفارش با فروشنده استفاده می‌شود و روش ورود یا تأیید هویت نیست.</small></label>
                    <label>ترجیح دریافت پاسخ<select value={form.reply_channel} onChange={e => update("reply_channel", e.target.value)}><option value="site">صندوق پیام سایت SARINA</option><option value="bale">پیام‌رسان بله</option><option value="telegram">تلگرام</option><option value="whatsapp">واتساپ</option></select></label>
                    <label>ایمیل (اختیاری)<input type="email" maxLength="180" required={form.contact_method === "email"} value={form.contact_email} onChange={e => update("contact_email", e.target.value)} placeholder="name@example.com" dir="ltr" /></label>
                    {!isFarmerProduce && <label>کشور<input required={isPricedOrder} maxLength="80" value={form.country} onChange={e => update("country", e.target.value)} placeholder="کشور" /></label>}
