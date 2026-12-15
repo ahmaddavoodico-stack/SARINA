@@ -380,6 +380,7 @@ export default function CameraRig({ model }) {
       screenSpacePanning={false}
       rotateSpeed={coarse ? 0.85 : 1}
       zoomSpeed={coarse ? 0.9 : 1}
+      touches={{ ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.PAN }}
     />
   );
 }
