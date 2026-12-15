@@ -1086,11 +1086,6 @@ Deno.serve(async (req: Request) => {
       "برای ادامه از منوی بازار مزرعه استفاده کن. اجازه پیگیری فروشنده فقط در مرحله تأیید سفارش و به‌صورت جداگانه گرفته می‌شود.",
       MARKET_KEYBOARD);
     return json({ ok: true, market_menu_prompted: true });
-    await sendBaleMessage(chatId,
-      "برای ادامه از منوی بازار مزرعه استفاده کن. فقط محصولات تأییدشده مزارع نمایش داده می‌شوند.\n\n«🛍 محصولات مزرعه» برای دیدن فهرست و «🧾 سفارش جدید» برای ثبت سفارش.",
-      MARKET_KEYBOARD);
-    return json({ ok: true, market_menu_prompted: true });
-
   } catch (error) {
     const code = error instanceof Error ? error.message : "UNKNOWN";
     console.error("SARINA Bale Sales webhook failed", code.slice(0, 80));
