@@ -2,8 +2,7 @@
 -- Fresh dates belong with fruits/orchard produce; processed date goods retain their own category.
 update public.marketplace_categories
 set name_fa = 'فرآورده‌های خرما',
-    name_en = 'Date products',
-    updated_at = now()
+    name_en = 'Date products'
 where market_section = 'farmer_products'
   and code = 'dates';
 
