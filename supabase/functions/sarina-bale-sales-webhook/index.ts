@@ -1357,8 +1357,10 @@ async function handleBaleOrderDraft(
     if (approvedAvailable.length > 1) {
       data.wholesale_candidates = approvedAvailable.map((p: any) => ({ id: p.id, name: p.name, seller_id: p.seller_id, unit_label: p.unit_label || "واحد", currency: p.currency || "IRR" }));
       await save("awaiting_wholesale_product_choice", data);
-      return await ask("چند محصول پیدا شد؛ شماره موردنظر را بفرست:\n" +
-        approvedAvailable.map((p: any, i: number) => (i + 1) + ") " + p.name).join("\n"));
+      return await askWithKeyboard("چند محصول پیدا شد؛ محصول موردنظر را با دکمه انتخاب کن.", {
+        keyboard: approvedAvailable.map((p: any) => [{ text: "🌾 انتخاب محصول " + String(p.id).slice(0, 12) + " · " + String(p.name).slice(0, 48) }]),
+        resize_keyboard: true, is_persistent: true,
+      });
     }
     const p: any = approvedAvailable[0];
     data.product_id = p.id; data.seller_id = p.seller_id; data.product_name = p.name;
@@ -1368,10 +1370,12 @@ async function handleBaleOrderDraft(
   }
 
   if (draft.state === "awaiting_wholesale_product_choice") {
-    const choice = Number(normalizeOrderDigits(normalized));
+    const choice = /^🌾 انتخاب محصول ([a-f0-9]{12})/iu.exec(normalized);
     const candidates = Array.isArray(data.wholesale_candidates) ? data.wholesale_candidates as any[] : [];
-    if (!Number.isInteger(choice) || choice < 1 || choice > candidates.length) return await ask("شماره یکی از محصولات فهرست را بفرست.");
-    const p = candidates[choice - 1];
+    if (!choice) return await ask("برای انتخاب محصول، یکی از دکمه‌های فهرست را لمس کن.");
+    const matches = candidates.filter((candidate: any) => String(candidate.id).toLowerCase().startsWith(choice[1].toLowerCase()));
+    if (matches.length !== 1) return await ask("این دکمهٔ محصول دیگر معتبر نیست؛ دوباره نام محصول را وارد کن.");
+    const p = matches[0];
     data.product_id = p.id; data.seller_id = p.seller_id; data.product_name = p.name;
     data.unit_label = p.unit_label; data.currency = p.currency;
     delete data.wholesale_candidates;
