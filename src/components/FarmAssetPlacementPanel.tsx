@@ -81,11 +81,13 @@ function resolveKind(asset: AssetIntent): Kind {
   return "house";
 }
 
-export default function FarmAssetPlacementPanel({ farmId, fields }: { farmId: string; fields: Field[] }) {
+export default function FarmAssetPlacementPanel({ farmId, fields, placementEnabled = true }: { farmId: string; fields: Field[]; placementEnabled?: boolean }) {
   const [intent, setIntent] = useState<{ kind: Kind; name: string; locationHint: string; use?: string; status?: string } | null>(null);
   const [assetQueue, setAssetQueue] = useState<AssetIntent[]>([]);
   const [scale, setScale] = useState(1);
   const [editingAssetId, setEditingAssetId] = useState<string | null>(null);
+  const placementEnabledRef = useRef(placementEnabled);
+  placementEnabledRef.current = placementEnabled;
   const seenAssetKeysRef = useRef(new Set<string>());
   const savedAssetNamesRef = useRef(new Set<string>());
   const placementPoint = useFarmStore((s: any) => s.placementPoint);
@@ -136,7 +138,7 @@ export default function FarmAssetPlacementPanel({ farmId, fields }: { farmId: st
     };
     const receiveIntent = (event: Event) => {
       const detail = (event as CustomEvent<{ farmId?: string; asset?: AssetIntent; assets?: AssetIntent[] }>).detail;
-      if (!detail || (detail.farmId && detail.farmId !== farmId)) return;
+      if (!placementEnabledRef.current || !detail || (detail.farmId && detail.farmId !== farmId)) return;
       const incoming = Array.isArray(detail.assets) ? detail.assets : detail.asset ? [detail.asset] : [];
       if (!incoming.length) return;
       if (!savedAssetsLoaded) pendingIntents.push(...incoming);
@@ -169,7 +171,7 @@ export default function FarmAssetPlacementPanel({ farmId, fields }: { farmId: st
   }, [farmId]);
 
   useEffect(() => {
-    if (intent || assetQueue.length === 0) return;
+    if (!placementEnabled || intent || assetQueue.length === 0) return;
     const [asset] = assetQueue;
     setAssetQueue((current) => current.slice(1));
     const kind = resolveKind(asset);
@@ -185,7 +187,7 @@ export default function FarmAssetPlacementPanel({ farmId, fields }: { farmId: st
       ? [Number(modelCenter[0]), Number(modelCenter[1])] as [number, number]
       : [0, 0] as [number, number];
     beginPlacement({ kind, scale: initialScale, name, yawRad }, seedPoint);
-  }, [assetQueue, intent, beginPlacement, modelCenter, sceneGeometry]);
+  }, [placementEnabled, assetQueue, intent, beginPlacement, modelCenter, sceneGeometry]);
 
   function changeRotation(value: number) {
     updatePlacementDraft({ yawRad: value * Math.PI / 180 });
