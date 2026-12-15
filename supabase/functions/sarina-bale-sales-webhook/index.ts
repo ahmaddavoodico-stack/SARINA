@@ -84,6 +84,50 @@ async function sendBaleMessage(chatId: number | string, message: string, replyMa
   if (!response.ok || result.ok !== true) throw new Error("BALE_SEND_FAILED");
 }
 
+async function sendBalePhoto(chatId: number | string, photo: string, caption: string): Promise<void> {
+  const token = getBotToken();
+  const response = await fetch(`${BALE_API}/bot${token}/sendPhoto`, {
+    method: "POST", headers: { "content-type": "application/json" },
+    signal: AbortSignal.timeout(12_000),
+    body: JSON.stringify({ chat_id: chatId, photo, caption: caption.slice(0, 1000) }),
+  });
+  let result: Record<string, unknown> = {};
+  try { result = await response.json(); } catch { throw new Error("BALE_PHOTO_INVALID_RESPONSE"); }
+  if (!response.ok || result.ok !== true) throw new Error("BALE_PHOTO_SEND_FAILED");
+}
+
+function getProductImageUrl(value: unknown): string | null {
+  const entries = Array.isArray(value) ? value : value ? [value] : [];
+  for (const entry of entries) {
+    const candidate = typeof entry === "string" ? entry :
+      entry && typeof entry === "object"
+        ? String((entry as Record<string, unknown>).url ?? (entry as Record<string, unknown>).publicUrl ?? "")
+        : "";
+    if (/^https:\/\//i.test(candidate)) return candidate;
+  }
+  return null;
+}
+
+function productCaption(product: any): string {
+  const name = String(product.name || "محصول مزرعه").slice(0, 100);
+  const description = String(product.description || "محصول عرضه‌شده از مزرعه؛ جزئیات بیشتر هنگام هماهنگی با کشاورز اعلام می‌شود.")
+    .replace(/\s+/g, " ").slice(0, 220);
+  const seller = String(product.seller?.display_name || product.seller_name || "مزرعه تأییدشده").slice(0, 80);
+  const price = product.price === null || product.price === undefined
+    ? "قیمت پس از هماهنگی اعلام می‌شود"
+    : Number(product.price).toLocaleString("fa-IR") + " " + String(product.currency || "") + " / " + String(product.unit_label || "واحد");
+  return "🌿 " + name + "\n" + description + "\n🏡 " + seller + "\n💰 " + price;
+}
+
+async function sendProductCards(chatId: number | string, products: any[]): Promise<void> {
+  for (const product of products.slice(0, 8)) {
+    const caption = productCaption(product);
+    const imageUrl = getProductImageUrl(product.image_urls ?? product.image_url);
+    if (imageUrl) await sendBalePhoto(chatId, imageUrl, caption);
+    else await sendBaleMessage(chatId, caption);
+  }
+}
+
 async function createBaleSalesSession(token: string): Promise<void> {
   const admin = getAdminClient();
   const { error } = await admin.rpc("sarina_sales_gateway_create_session", {
@@ -320,7 +364,7 @@ const MARKET_KEYBOARD = {
 
 async function getApprovedFarmerProducts(admin: ReturnType<typeof getAdminClient>) {
   const { data: products, error: productError } = await admin.from("marketplace_products")
-    .select("id,seller_id,name,description,price,currency,unit_label,minimum_order_qty,stock_qty,pricing_model,market_section")
+    .select("id,seller_id,category_id,name,description,image_urls,price,currency,unit_label,minimum_order_qty,stock_qty,pricing_model,market_section")
     .eq("status", "published").eq("market_section", "farmer_products")
     .eq("pricing_model", "fixed").not("price", "is", null)
     .order("published_at", { ascending: false }).limit(50);
@@ -344,28 +388,62 @@ async function getApprovedFarmerProducts(admin: ReturnType<typeof getAdminClient
     .map((p: any) => ({ ...p, seller: sellerMap.get(p.seller_id) }));
 }
 
+async function getBuyerCategories(admin: ReturnType<typeof getAdminClient>) {
+  const { data, error } = await admin.from("marketplace_buyer_categories")
+    .select("code,name_fa,source_category_codes,sort_order")
+    .eq("is_active", true).order("sort_order", { ascending: true });
+  if (error) throw new Error("BALE_BUYER_CATEGORIES_FAILED");
+  return data || [];
+}
+
+function buyerCategoryKeyboard(categories: any[]) {
+  const rows: Array<Array<{ text: string }>> = [];
+  for (let i = 0; i < categories.length; i += 2) {
+    rows.push(categories.slice(i, i + 2).map((category: any) => ({ text: String(category.name_fa) })));
+  }
+  rows.push([{ text: "📦 همه محصولات" }, { text: "🧾 سفارش جدید" }]);
+  rows.push([{ text: "↩️ فهرست دسته‌ها" }]);
+  return { keyboard: rows, resize_keyboard: true, is_persistent: true };
+}
+
 async function handleBaleCatalog(chatId: number | string, text: string): Promise<boolean> {
   const normalized = text.trim().normalize("NFKC");
-  const isMenu = /^(بازار محصولات|بازار مزرعه|محصولات|محصولات مزرعه|🛍 محصولات مزرعه|↩️ فهرست محصولات|📦 همه محصولات|همه محصولات|\/market)$/iu.test(normalized);
-  if (!isMenu) return false;
-  const products = await getApprovedFarmerProducts(getAdminClient());
-  if (!products.length) {
-    await sendBaleMessage(chatId, "🌱 بازار مزرعه\nدر حال حاضر محصول تأییدشده و آماده عرضه‌ای از مزارع برای نمایش وجود ندارد.", MARKET_KEYBOARD);
+  const isMenu = /^(بازار محصولات|بازار مزرعه|محصولات|محصولات مزرعه|🛍 محصولات مزرعه|↩️ فهرست محصولات|↩️ فهرست دسته‌ها|\/market)$/iu.test(normalized);
+  const showAll = /^(📦 همه محصولات|همه محصولات)$/iu.test(normalized);
+  const admin = getAdminClient();
+  if (!isMenu && !showAll) {
+    const categories = await getBuyerCategories(admin);
+    const selected = categories.find((category: any) => String(category.name_fa).normalize("NFKC") === normalized);
+    if (!selected) return false;
+    const sourceCodes = Array.isArray(selected.source_category_codes) ? selected.source_category_codes : [];
+    const { data: sourceCategories, error: categoryError } = await admin.from("marketplace_categories")
+      .select("id").eq("market_section", "farmer_products").eq("is_active", true).in("code", sourceCodes);
+    if (categoryError) throw new Error("BALE_MARKET_CATEGORY_LOOKUP_FAILED");
+    const categoryIds = (sourceCategories || []).map((category: any) => category.id);
+    const allProducts = await getApprovedFarmerProducts(admin);
+    const products = allProducts.filter((product: any) => categoryIds.includes(product.category_id));
+    if (!products.length) {
+      await sendBaleMessage(chatId, "🌱 در دسته «" + selected.name_fa + "» فعلاً محصول تأییدشده و آماده عرضه‌ای وجود ندارد.", buyerCategoryKeyboard(categories));
+      return true;
+    }
+    await sendBaleMessage(chatId, "🌿 محصولات دسته «" + selected.name_fa + "»", buyerCategoryKeyboard(categories));
+    await sendProductCards(chatId, products);
     return true;
   }
-  const lines = ["🌿 محصولات آماده عرضه از مزارع", "", "فقط محصولاتی نمایش داده می‌شوند که کشاورز عرضه آن‌ها را تأیید و منتشر کرده باشد.", ""];
-  products.slice(0, 8).forEach((p: any, i: number) => {
-    lines.push(
-      (i + 1) + ") " + p.name,
-      "🏡 مزرعه: " + String(p.seller?.display_name || "فروشنده تأییدشده"),
-      "💰 " + Number(p.price).toLocaleString("fa-IR") + " " + String(p.currency || "") + " / " + String(p.unit_label || "واحد"),
-      "📦 حداقل سفارش: " + Number(p.minimum_order_qty || 1).toLocaleString("fa-IR") + " " + String(p.unit_label || "واحد"),
-      p.stock_qty !== null ? "موجودی اعلام‌شده: " + Number(p.stock_qty).toLocaleString("fa-IR") + " " + String(p.unit_label || "واحد") : "",
-      "",
-    );
-  });
-  lines.push("برای ثبت سفارش، «سفارش جدید» را انتخاب کن.");
-  await sendBaleMessage(chatId, lines.filter(Boolean).join("\n"), MARKET_KEYBOARD);
+  const categories = await getBuyerCategories(admin);
+  if (!showAll) {
+    await sendBaleMessage(chatId,
+      "🌱 بازار مزرعه\nیکی از شش دسته را انتخاب کن. فقط محصولات منتشرشده و تأییدشدهٔ کشاورزان نمایش داده می‌شوند.",
+      buyerCategoryKeyboard(categories));
+    return true;
+  }
+  const products = await getApprovedFarmerProducts(admin);
+  if (!products.length) {
+    await sendBaleMessage(chatId, "🌱 در حال حاضر محصول تأییدشده و آماده عرضه‌ای از مزارع برای نمایش وجود ندارد.", buyerCategoryKeyboard(categories));
+    return true;
+  }
+  await sendBaleMessage(chatId, "🌿 محصولات آماده عرضه از مزارع", buyerCategoryKeyboard(categories));
+  await sendProductCards(chatId, products);
   return true;
 }
 
@@ -510,17 +588,24 @@ async function handleBaleOrderDraft(
     const sellerTypes = new Map((sellers || []).map((seller: any) => [seller.id, seller.seller_type]));
     const available = (products || []).filter((p: any) => {
       const type = sellerTypes.get(p.seller_id);
-      return (p.market_section === "farmer_products" && type === "farmer") ||
-        (p.market_section === "company_supplies" && ["company", "specialist"].includes(String(type)));
+      return p.market_section === "farmer_products" && type === "farmer";
     }).slice(0, 5);
-    if (!available.length) return await ask("محصول منتشرشده‌ای با این نام پیدا نکردم. نام دقیق‌تری بنویس یا «لغو سفارش» را بفرست.");
-    if (available.length > 1) {
-      data.wholesale_candidates = available.map((p: any) => ({ id: p.id, name: p.name, seller_id: p.seller_id, unit_label: p.unit_label || "واحد", currency: p.currency || "IRR" }));
+    const wholesaleIds = available.map((p: any) => p.id);
+    const { data: wholesaleOffers, error: wholesaleOfferError } = wholesaleIds.length
+      ? await admin.from("marketplace_produce_offers").select("product_id")
+          .in("product_id", wholesaleIds).eq("offer_status", "published").not("farmer_approved_at", "is", null)
+      : { data: [], error: null };
+    if (wholesaleOfferError) throw new Error("BALE_WHOLESALE_APPROVED_OFFERS_FAILED");
+    const approvedWholesaleIds = new Set((wholesaleOffers || []).map((offer: any) => offer.product_id));
+    const approvedAvailable = available.filter((p: any) => approvedWholesaleIds.has(p.id));
+    if (!approvedAvailable.length) return await ask("محصول تأییدشده‌ای از مزارع با این نام پیدا نکردم. نام دیگری بنویس یا «لغو سفارش» را بفرست.");
+    if (approvedAvailable.length > 1) {
+      data.wholesale_candidates = approvedAvailable.map((p: any) => ({ id: p.id, name: p.name, seller_id: p.seller_id, unit_label: p.unit_label || "واحد", currency: p.currency || "IRR" }));
       await save("awaiting_wholesale_product_choice", data);
       return await ask("چند محصول پیدا شد؛ شماره موردنظر را بفرست:\n" +
-        available.map((p: any, i: number) => (i + 1) + ") " + p.name).join("\n"));
+        approvedAvailable.map((p: any, i: number) => (i + 1) + ") " + p.name).join("\n"));
     }
-    const p: any = available[0];
+    const p: any = approvedAvailable[0];
     data.product_id = p.id; data.seller_id = p.seller_id; data.product_name = p.name;
     data.unit_label = p.unit_label || "واحد"; data.currency = p.currency || "IRR";
     await save("awaiting_wholesale_quantity", data);
@@ -631,16 +716,21 @@ async function handleBaleOrderDraft(
       return await ask("در حال حاضر محصول تأییدشده و آماده عرضه‌ای از مزارع وجود ندارد؛ امکان ثبت سفارش نیست.");
     }
     data.candidate_products = products.slice(0, 8).map((p: any) => ({
-      id: p.id, seller_id: p.seller_id, name: p.name, price: p.price,
+      id: p.id, seller_id: p.seller_id, name: p.name, description: p.description,
+      image_url: getProductImageUrl(p.image_urls), price: p.price,
       currency: p.currency, unit_label: p.unit_label || "واحد",
       minimum_order_qty: p.minimum_order_qty || 1, seller_name: p.seller?.display_name || "مزرعه",
     }));
     await save("awaiting_product_choice", data);
-    return await ask("🌿 محصولات آماده عرضه از مزارع:\\n" +
-      data.candidate_products.map((p: any, index: number) =>
-        (index + 1) + ") " + p.name + " — " + Number(p.price).toLocaleString("fa-IR") +
-        " " + String(p.currency || "") + " / " + String(p.unit_label) + " · " + String(p.seller_name)
-      ).join("\\n") + "\\n\\nشماره محصول موردنظرت را بفرست.");
+    await markEventProcessed();
+    for (let index = 0; index < data.candidate_products.length; index++) {
+      const product = data.candidate_products[index];
+      const caption = (index + 1) + ") " + productCaption(product);
+      if (product.image_url) await sendBalePhoto(chatId, product.image_url, caption);
+      else await sendBaleMessage(chatId, caption);
+    }
+    await sendBaleMessage(chatId, "برای انتخاب محصول، شمارهٔ آن را بفرست.", MARKET_KEYBOARD);
+    return true;
   }
 
   if (draft.state === "awaiting_category_choice" || draft.state === "awaiting_product") {
