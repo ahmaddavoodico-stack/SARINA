@@ -100,6 +100,7 @@ Deno.serve(async (req: Request) => {
       .update({
         preferred_reply_channel: replyChannel,
         contact_phone: phone,
+        identity_status: "unverified",
         updated_at: new Date().toISOString()
       }).eq("id", buyerProfileId);
     if (buyerUpdateError) return respond({ error: "به‌روزرسانی پرونده خریدار انجام نشد." }, 503);
