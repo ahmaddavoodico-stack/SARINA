@@ -12,15 +12,6 @@ import Selection from './Selection.jsx';
 import SurroundingVegetation from './SurroundingVegetation.jsx';
 import { plotHeight } from './geometry.js';
 
-function SelectedStructureEditControl({ structures }) {
-  const selectedId = useFarmStore((s) => s.selectedId);
-  const structure = structures.find((item) => item.id === selectedId && String(item.id).startsWith('asset-'));
-  if (!structure) return null;
-  return <Html position={[structure.x, structure.y + (structure.footprint?.height || 3) + 1.8, structure.z]} center distanceFactor={18} style={{ pointerEvents: 'auto' }}>
-    <button type="button" aria-label="ویرایش" onPointerDown={(e) => { e.stopPropagation(); e.nativeEvent.stopImmediatePropagation?.(); }} onClick={(e) => { e.stopPropagation(); window.dispatchEvent(new CustomEvent('sarina:edit-farm-asset', { detail: { assetId: String(structure.id).replace(/^asset-/, '') } })); }} style={{ width: 42, height: 42, border: '2px solid white', borderRadius: '50%', background: '#176b3a', color: 'white', fontSize: 21, fontWeight: 900, boxShadow: '0 3px 12px #203b2860', cursor: 'pointer', touchAction: 'manipulation' }}>✎</button>
-  </Html>;
-}
-
 function PipeDrawingSurface({ geometry }) {
   const active = useFarmStore((s) => s.pipeDrawingMode);
   const addPoint = useFarmStore((s) => s.addPipeDraftPoint);
@@ -206,7 +197,6 @@ export default function Experience({ shadowMapSize, infrastructureApproved = fal
       <PipeDrawingSurface geometry={geometry} />
       {!pipeDrawingMode && <PlacementSurface geometry={geometry} />}
       <PlacementPreview geometry={geometry} />
-      <SelectedStructureEditControl structures={model.structures || []} />
       <Selection entity={inspector} groundY={groundY} />
     </>
   );
