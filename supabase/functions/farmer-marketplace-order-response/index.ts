@@ -30,7 +30,7 @@ Deno.serve(async(req:Request)=>{
  const{data:profile,error:profileError}=await admin.from("users").select("id").eq("auth_user_id",auth.user.id).maybeSingle();
  if(profileError||!profile)return reply(403,{ok:false,code:"SARINA_PROFILE_NOT_FOUND"},origin);
  const{data:order,error:orderError}=await admin.from("marketplace_orders")
-  .select("id,order_number,seller_id,status,fulfillment_status,stock_reserved_at,offer_quantity_reserved_at,reservation_expires_at,buyer_contact_name,buyer_contact_phone,buyer_contact_email,buyer_contact_method,buyer_type,shipping_address,buyer_note,total_amount,subtotal,currency,packaging_amount,labor_amount")
+  .select("id,order_number,seller_id,status,fulfillment_status,stock_reserved_at,offer_quantity_reserved_at,reservation_expires_at,buyer_contact_name,buyer_contact_phone,buyer_contact_email,buyer_contact_method,buyer_type,buyer_reply_channel,shipping_address,buyer_note,total_amount,subtotal,currency,packaging_amount,labor_amount")
   .eq("id",body.order_id).maybeSingle();
  if(orderError||!order)return reply(404,{ok:false,code:"ORDER_NOT_FOUND"},origin);
  const{data:seller,error:sellerError}=await admin.from("marketplace_sellers")
@@ -68,10 +68,12 @@ Deno.serve(async(req:Request)=>{
   if(!farmId)return reply(409,{ok:false,code:"FARM_LINK_REQUIRED"},origin);
  }
 
+ const isBaleBuyer=order.buyer_reply_channel==="bale"||order.buyer_contact_method==="bale";
+ const acceptedStatus=isBaleBuyer?"awaiting_invoice_confirmation":"awaiting_payment";
  const expiresAt=new Date(Date.now()+24*60*60*1000).toISOString();
  const acceptedAt=new Date().toISOString();
  const{data:claimed,error:claimError}=await admin.from("marketplace_orders")
-  .update({status:"awaiting_invoice_confirmation",seller_approved_at:acceptedAt,reservation_expires_at:expiresAt}).eq("id",order.id).eq("status","pending_seller_confirmation")
+  .update({status:acceptedStatus,seller_approved_at:acceptedAt,reservation_expires_at:expiresAt}).eq("id",order.id).eq("status","pending_seller_confirmation")
   .select("id,stock_reserved_at,offer_quantity_reserved_at").maybeSingle();
  if(claimError){
   const detail=String(claimError.message||"");
@@ -79,34 +81,37 @@ Deno.serve(async(req:Request)=>{
   return reply(insufficient?409:503,{ok:false,code:insufficient?"INSUFFICIENT_STOCK":"INVENTORY_RESERVATION_FAILED"},origin);
  }
  if(!claimed)return reply(409,{ok:false,code:"ORDER_ALREADY_PROCESSED"},origin);
- if(!claimed.stock_reserved_at||!claimed.offer_quantity_reserved_at){
+ if(!claimed.stock_reserved_at||(seller.seller_type==="farmer"&&!claimed.offer_quantity_reserved_at)){
   await admin.from("marketplace_orders").update({status:"pending_seller_confirmation",seller_approved_at:null})
-   .eq("id",order.id).eq("status","awaiting_invoice_confirmation");
+   .eq("id",order.id).eq("status",acceptedStatus);
   return reply(503,{ok:false,code:"INVENTORY_RESERVATION_NOT_CONFIRMED"},origin);
  }
- const invoiceNumber="SAR-INV-"+order.order_number;
- const invoiceLines=items.map((item:any)=>({
-  product_name:String(item.product_name_snapshot||"محصول"),
-  quantity:Number(item.quantity||0),unit_label:String(item.unit_label||"واحد"),
-  unit_price:Number(item.unit_price||0),line_total:Number(item.line_total||0),
-  packaging_amount:Number(item.packaging_amount||0),labor_amount:Number(item.labor_amount||0)
- }));
- const{error:invoiceError}=await admin.from("marketplace_invoices").upsert({
-  order_id:order.id,invoice_number:invoiceNumber,status:"issued",currency:order.currency||"IRR",
-  subtotal:Number(order.subtotal??order.total_amount??0),tax_amount:0,tax_status:"not_configured",
-  total_amount:Number(order.total_amount||0),issued_at:acceptedAt,lines_snapshot:invoiceLines,
-  shipping_address_snapshot:{},packaging_amount:Number(order.packaging_amount||0),
-  labor_amount:Number(order.labor_amount||0),shipping_amount:0,shipping_status:"pending_quote",
-  seller_confirmed_at:acceptedAt,expires_at:expiresAt
- },{onConflict:"order_id"});
- if(invoiceError){
-  await admin.from("marketplace_orders").update({status:"pending_seller_confirmation",seller_approved_at:null})
-   .eq("id",order.id).eq("status","awaiting_invoice_confirmation");
-  await admin.from("marketplace_invoices").delete().eq("order_id",order.id);
-  return reply(503,{ok:false,code:"ORDER_STATEMENT_CREATE_FAILED"},origin);
+ let invoiceNumber:string|null=null;
+ if(isBaleBuyer){
+  invoiceNumber="SAR-INV-"+order.order_number;
+  const invoiceLines=items.map((item:any)=>({
+   product_name:String(item.product_name_snapshot||"محصول"),
+   quantity:Number(item.quantity||0),unit_label:String(item.unit_label||"واحد"),
+   unit_price:Number(item.unit_price||0),line_total:Number(item.line_total||0),
+   packaging_amount:Number(item.packaging_amount||0),labor_amount:Number(item.labor_amount||0)
+  }));
+  const{error:invoiceError}=await admin.from("marketplace_invoices").upsert({
+   order_id:order.id,invoice_number:invoiceNumber,status:"issued",currency:order.currency||"IRR",
+   subtotal:Number(order.subtotal??order.total_amount??0),tax_amount:0,tax_status:"not_configured",
+   total_amount:Number(order.total_amount||0),issued_at:acceptedAt,lines_snapshot:invoiceLines,
+   shipping_address_snapshot:{},packaging_amount:Number(order.packaging_amount||0),
+   labor_amount:Number(order.labor_amount||0),shipping_amount:0,shipping_status:"pending_quote",
+   seller_confirmed_at:acceptedAt,expires_at:expiresAt
+  },{onConflict:"order_id"});
+  if(invoiceError){
+   await admin.from("marketplace_orders").update({status:"pending_seller_confirmation",seller_approved_at:null})
+    .eq("id",order.id).eq("status",acceptedStatus);
+   await admin.from("marketplace_invoices").delete().eq("order_id",order.id);
+   return reply(503,{ok:false,code:"ORDER_STATEMENT_CREATE_FAILED"},origin);
+  }
  }
 
- const taskTitle="بررسی و هماهنگی سفارش "+order.order_number;
+ const taskTitle=(isBaleBuyer?"بررسی و هماهنگی سفارش ":"آماده‌سازی و ارسال سفارش ")+order.order_number;
  let taskCreated=false;
  if(seller.seller_type==="farmer"){
   const{data:existingTask,error:existingError}=await admin.from("marketplace_sales_tasks")
@@ -121,7 +126,9 @@ Deno.serve(async(req:Request)=>{
     seller_id:seller.id,product_id:first.product_id,order_id:order.id,farm_id:farmId,
     title:taskTitle,task_type:"delivery",due_at:new Date().toISOString(),priority:"high",status:"planned",
     notes:"محصول: "+first.product_name_snapshot+"؛ مقدار: "+first.quantity+" "+first.unit_label+
-      ". سفارش توسط کشاورز پذیرفته و صورت سفارش برای تأیید خریدار صادر شده است. اطلاعات تماس خریدار اکنون در اختیار شماست؛ پس از تأیید صورت سفارش، پرداخت، بسته‌بندی و ارسال را مستقیماً با خریدار هماهنگ کنید."
+      (isBaleBuyer
+        ? ". سفارش توسط کشاورز پذیرفته و صورت سفارش برای تأیید خریدار صادر شده است. اطلاعات تماس خریدار اکنون در اختیار شماست؛ پس از تأیید صورت سفارش، پرداخت، بسته‌بندی و ارسال را مستقیماً با خریدار هماهنگ کنید."
+        : ". سفارش توسط فروشنده پذیرفته شده است؛ آماده‌سازی، پرداخت، بسته‌بندی و ارسال را طبق مسیر معمول سفارش پیگیری کنید.")
    });
    if(taskError){
     await admin.from("marketplace_orders").update({status:"pending_seller_confirmation",seller_approved_at:null}).eq("id",order.id).eq("status","awaiting_invoice_confirmation");
@@ -132,25 +139,27 @@ Deno.serve(async(req:Request)=>{
   }
  }
  const{error:updateError}=await admin.from("marketplace_orders").update({
-  fulfillment_status:"not_arranged",
-  seller_note:"فروشنده سفارش را پذیرفت؛ صورت سفارش برای تأیید خریدار صادر شد و موجودی تا ۲۴ ساعت رزرو است. پرداخت و هماهنگی ارسال هنوز انجام نشده است."
- }).eq("id",order.id).eq("status","awaiting_invoice_confirmation");
+  fulfillment_status:isBaleBuyer?"not_arranged":"preparing",
+  seller_note:isBaleBuyer
+   ?"فروشنده سفارش را پذیرفت؛ صورت سفارش برای تأیید خریدار صادر شد و موجودی تا ۲۴ ساعت رزرو است. پرداخت و هماهنگی ارسال هنوز انجام نشده است."
+   :"فروشنده سفارش را پذیرفت؛ موجودی تا ۲۴ ساعت رزرو شد. پرداخت و هماهنگی نهایی ارسال هنوز انجام نشده است."
+ }).eq("id",order.id).eq("status",acceptedStatus);
  if(updateError){
   if(taskCreated)await admin.from("marketplace_sales_tasks").delete().eq("order_id",order.id).eq("task_type","delivery");
-  await admin.from("marketplace_orders").update({status:"pending_seller_confirmation",seller_approved_at:null}).eq("id",order.id).eq("status","awaiting_invoice_confirmation");
-   await admin.from("marketplace_invoices").delete().eq("order_id",order.id);
-  return reply(503,{ok:false,code:"ORDER_UPDATE_FAILED"},origin);
- }
- await admin.from("sarina_companion_notifications").update({
-  title:"سفارش پذیرفته شد؛ صورت سفارش صادر شد",
-  message_text:"سفارش "+order.order_number+" را پذیرفتید. صورت سفارش برای تأیید خریدار صادر شد. اکنون اطلاعات تماس خریدار برای ارتباط و هماهنگی اولیه در اختیار شماست. موجودی تا ۲۴ ساعت رزرو شد؛ پس از تأیید خریدار، پرداخت و ارسال را مستقیماً با او هماهنگ کنید.",
+  await admin.from("marketplace_orders").update({status:"pending_seller_confirmation",seller_approved_at:null}).eq("id",order.id).eq("status",acceptedStatus);
+  if(invoiceNumber)await admin.fr await admin.from("sarina_companion_notifications").update({
+  title:isBaleBuyer?"سفارش پذیرفته شد؛ صورت سفارش صادر شد":"سفارش پذیرفته شد",
+  message_text:isBaleBuyer
+   ?"سفارش "+order.order_number+" را پذیرفتید. صورت سفارش برای تأیید خریدار صادر شد. اکنون اطلاعات تماس خریدار برای ارتباط و هماهنگی اولیه در اختیار شماست. موجودی تا ۲۴ ساعت رزرو شد؛ پس از تأیید خریدار، پرداخت و ارسال را مستقیماً با او هماهنگ کنید."
+   :"سفارش "+order.order_number+" را پذیرفتید. موجودی تا ۲۴ ساعت رزرو شد؛ پرداخت و هماهنگی نهایی حمل هنوز باید انجام شود.",
   payload:{
-   order_id:order.id,order_number:order.order_number,status:"awaiting_invoice_confirmation",invoice_number:invoiceNumber,task_created:seller.seller_type==="farmer",
+   order_id:order.id,order_number:order.order_number,status:acceptedStatus,
+   ...(invoiceNumber?{invoice_number:invoiceNumber}:{}),task_created:seller.seller_type==="farmer",
    buyer_name:order.buyer_contact_name,buyer_type:order.buyer_type,
    buyer_contact_method:order.buyer_contact_method,buyer_contact_phone:order.buyer_contact_phone,
    buyer_contact_email:order.buyer_contact_email,delivery_address:order.shipping_address,
    buyer_note:order.buyer_note
   }
  }).eq("source_order_id",order.id).eq("recipient_user_id",profile.id);
- return reply(200,{ok:true,status:"awaiting_invoice_confirmation",invoice_number:invoiceNumber,task_created:seller.seller_type==="farmer"},origin);
+ return reply(200,{ok:true,status:acceptedStatus,...(invoiceNumber?{invoice_number:invoiceNumber}:{}),task_created:seller.seller_type==="farmer"},origin);
 });
