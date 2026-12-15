@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { createClient } from "@supabase/supabase-js";
-import SarinaSalesChat from "../../../src/components/SarinaSalesChat";
+import SarinaSalesChat from "./SarinaSalesChat.jsx";
 import "./styles.css";
 
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
