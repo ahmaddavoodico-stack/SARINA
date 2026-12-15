@@ -203,46 +203,21 @@ Deno.serve(async (req: Request) => {
     }
   }
 
-  let packagingOption: Record<string, any> | null = null;
-  let packageCount: number | null = null;
-  let packagingAmount = 0;
-  let laborAmount = 0;
-  if (isFarmerProduce) {
-    if (!isUuid(packagingOptionId)) return json({ error: "نوع بسته‌بندی را انتخاب کنید." }, 400, origin);
-    const { data: selectedPackaging, error: packagingError } = await admin.from("marketplace_product_packaging_options")
-      .select("id,product_id,seller_id,packaging_type,display_name,package_weight_kg,packaging_product_id,packaging_unit_cost,labor_cost_per_package,available_package_qty,currency,is_active,farmer_approved_at")
-      .eq("id", packagingOptionId).eq("product_id", product.id).eq("seller_id", seller.id)
-      .eq("is_active", true).not("farmer_approved_at", "is", null).maybeSingle();
-    if (packagingError || !selectedPackaging) return json({ error: "این روش بسته‌بندی دیگر قابل انتخاب نیست." }, 409, origin);
-    packagingOption = selectedPackaging;
-    if (String(selectedPackaging.currency).trim().toUpperCase() !== String(product.currency || "USD").trim().toUpperCase()) {
-      return json({ error: "واحد پول بسته‌بندی با محصول یکسان نیست." }, 409, origin);
-    }
-    if (selectedPackaging.packaging_type !== "bulk") {
-      packageCount = packageCountInput;
-      const weight = Number(selectedPackaging.package_weight_kg);
-      if (!Number.isInteger(packageCount) || packageCount <= 0 || !Number.isFinite(weight) || weight <= 0) {
-        return json({ error: "تعداد بسته یا وزن هر بسته معتبر نیست." }, 400, origin);
-      }
-      if (Math.abs(Number((packageCount * weight).toFixed(3)) - quantity) > 0.001) {
-        return json({ error: "مقدار محصول باید با تعداد و وزن بسته‌های انتخابی برابر باشد." }, 400, origin);
-      }
-      if (selectedPackaging.available_package_qty !== null && packageCount > Number(selectedPackaging.available_package_qty)) {
-        return json({ error: "ظرفیت این نوع بسته‌بندی برای تعداد درخواستی کافی نیست." }, 409, origin);
-      }
-      packagingAmount = Number((packageCount * Number(selectedPackaging.packaging_unit_cost || 0)).toFixed(4));
-      laborAmount = Number((packageCount * Number(selectedPackaging.labor_cost_per_package || 0)).toFixed(4));
-    }
-  }
+  // Farmer orders start as product-only requests. Packaging and labor are quoted
+  // separately after the farmer confirms availability and discusses requirements.
+  const packagingOption: Record<string, any> | null = null;
+  const packageCount: number | null = null;
+  const packagingAmount = 0;
+  const laborAmount = 0;
   const productAmount = Number((quantity * unitPrice).toFixed(4));
-  const total = Number((productAmount + packagingAmount + laborAmount).toFixed(4));
+  const total = productAmount;
   const orderNumber = "SAR-" + Date.now().toString(36).toUpperCase() + "-" + crypto.randomUUID().slice(0, 6).toUpperCase();
   const trackingToken = crypto.randomUUID() + crypto.randomUUID().replaceAll("-", "");
   const trackingHash = await sha256(trackingToken);
 
   const { data: order, error: orderError } = await admin.from("marketplace_orders").insert({
     order_number: orderNumber, buyer_user_id: null, buyer_profile_id: buyerProfileId, buyer_reply_channel: replyChannel, seller_id: seller.id,
-    status: isFarmerProduce ? "awaiting_invoice_confirmation" : "pending_seller_confirmation", payment_status: "unpaid", fulfillment_status: "not_arranged",
+    status: "pending_seller_confirmation", payment_status: "unpaid", fulfillment_status: "not_arranged",
     currency: String(product.currency || "USD").slice(0, 3), subtotal: total, shipping_amount: 0,
     packaging_option_id: packagingOption?.id || null, packaging_type: packagingOption?.packaging_type || null,
     package_weight_kg: packagingOption?.package_weight_kg || null, package_count: packageCount,
@@ -279,39 +254,6 @@ Deno.serve(async (req: Request) => {
   if (itemError) {
     await admin.from("marketplace_orders").delete().eq("id", order.id);
     return json({ error: "ثبت اقلام سفارش انجام نشد؛ سفارش ذخیره نشد." }, 500, origin);
-  }
-
-  if (isFarmerProduce) {
-    const invoiceNumber = "PRE-" + Date.now().toString(36).toUpperCase() + "-" + crypto.randomUUID().slice(0, 6).toUpperCase();
-    const linesSnapshot = [
-      { type: "product", product_id: product.id, name: product.name, quantity, unit_label: String(offer?.unit_label || product.unit_label || "kg"), unit_price: unitPrice, amount: productAmount },
-      ...(packagingAmount > 0 ? [{ type: "packaging", name: String(packagingOption?.display_name || "بسته‌بندی"), package_count: packageCount, amount: packagingAmount }] : []),
-      ...(laborAmount > 0 ? [{ type: "labor", name: "دستمزد آماده‌سازی و بسته‌بندی", package_count: packageCount, amount: laborAmount }] : []),
-    ];
-    const { data: invoice, error: invoiceError } = await admin.from("marketplace_invoices").insert({
-      order_id: order.id, invoice_number: invoiceNumber, status: "draft",
-      currency: String(product.currency || "USD").slice(0, 3), subtotal: total, tax_amount: 0,
-      tax_status: "not_configured", total_amount: total, issued_at: null,
-      lines_snapshot: linesSnapshot, shipping_address_snapshot: {},
-      packaging_amount: packagingAmount, labor_amount: laborAmount,
-      shipping_amount: 0, shipping_status: "awaiting_address",
-      expires_at: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
-    }).select("id,invoice_number,status").single();
-    if (invoiceError || !invoice) {
-      await admin.from("marketplace_order_items").delete().eq("order_id", order.id);
-      await admin.from("marketplace_orders").delete().eq("id", order.id);
-      return json({ error: "ساخت پیش‌فاکتور اولیه انجام نشد؛ سفارش ذخیره نشد." }, 500, origin);
-    }
-    return json({
-      ok: true, order_id: order.id, order_number: order.order_number, status: order.status,
-      invoice_id: invoice.id, invoice_number: invoice.invoice_number, invoice_status: invoice.status,
-      preliminary_invoice: true, payment_status: "unpaid", tracking_token: trackingToken,
-      product_name: product.name, quantity, unit_label: offer?.unit_label || product.unit_label || "unit",
-      unit_price: unitPrice, product_amount: productAmount, packaging_amount: packagingAmount,
-      labor_amount: laborAmount, shipping_amount: null, total_amount: total, currency: product.currency || "USD",
-      packaging: packagingOption ? { type: packagingOption.packaging_type, name: packagingOption.display_name,
-        package_weight_kg: packagingOption.package_weight_kg, package_count: packageCount } : null,
-    }, 200, origin);
   }
 
   const qtyText = new Intl.NumberFormat("fa-IR", { maximumFractionDigits: 3 }).format(quantity);
