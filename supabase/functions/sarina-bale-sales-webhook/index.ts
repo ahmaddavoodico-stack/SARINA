@@ -1219,9 +1219,9 @@ Deno.serve(async (req: Request) => {
       const welcomeAudioSent = await sendWelcomeAudio(chatId);
       await sendBaleMessage(
         chatId,
-        "سلام به بازار مزرعه 🌱\\nمحصولات مزارع و نهاده‌های کشاورزی را ببین، سفارش ثبت کن یا برای خرید عمده مذاکره کن.\\n\\n" +
-          (welcomeAudioSent ? "" : WELCOME_AUDIO_TEXT + "\\n\\n") +
-          CONSENT_PROMPT + "\\n\\nبرای شروع، یکی از گزینه‌های منو را انتخاب کن.",
+        "سلام به بازار مزرعه 🌱\nمحصولات مزارع و نهاده‌های کشاورزی را ببین، سفارش ثبت کن یا برای خرید عمده مذاکره کن.\n\n" +
+          (welcomeAudioSent ? "" : WELCOME_AUDIO_TEXT + "\n\n") +
+          CONSENT_PROMPT + "\n\nبرای شروع، یکی از گزینه‌های منو را انتخاب کن.",
         MARKET_KEYBOARD,
       );
       return json({ ok: true, consent_required: true, welcome_audio_sent: welcomeAudioSent });
