@@ -207,8 +207,8 @@ Deno.serve(async (req: Request) => {
   let packageCount: number | null = null;
   let packagingAmount = 0;
   let laborAmount = 0;
-  if (isFarmerProduce) {
-    if (!isUuid(packagingOptionId)) return json({ error: "نوع بسته‌بندی را انتخاب کنید." }, 400, origin);
+  if (isFarmerProduce && packagingOptionId) {
+    if (!isUuid(packagingOptionId)) return json({ error: "شناسه روش بسته‌بندی معتبر نیست." }, 400, origin);
     const { data: selectedPackaging, error: packagingError } = await admin.from("marketplace_product_packaging_options")
       .select("id,product_id,seller_id,packaging_type,display_name,package_weight_kg,packaging_product_id,packaging_unit_cost,labor_cost_per_package,available_package_qty,currency,is_active,farmer_approved_at")
       .eq("id", packagingOptionId).eq("product_id", product.id).eq("seller_id", seller.id)
