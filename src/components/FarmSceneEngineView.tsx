@@ -170,8 +170,8 @@ function buildDocument(farm: Farm, fields: Field[], crops: Crop[], trees: any[],
     const width = Number(feature.width_m) > 0 ? Number(feature.width_m) : 1.2;
     if (["irrigation_pipe", "irrigation_main", "irrigation_lateral"].includes(type) && attrs.installation === "buried") {
       const depth = Number(attrs.burial_depth_m || feature.depth_m) || 0.55;
-      buriedPipes.push({ id: "pipe-" + safeId(feature.id, "feature"), name: attrs.name || "لوله مدفون", path: path.map(([x, z]) => [x, 0.9 - depth, z]), radius: Math.max(0.04, Math.min(0.18, width / 2)), burialDepthM: depth });
-    } else if (["canal", "irrigation_pipe", "irrigation_main", "irrigation_lateral", "drain", "drainage"].includes(type)) {
+      buriedPipes.push({ id: "pipe-" + safeId(feature.id, "feature"), name: attrs.name || "لوله مدفون", path: path.map(([x, z]) => [x, 0.9 - depth, z]), radius: Math.max(0.04, Math.min(0.18, width / 2)), burialDepthM: depth, approvedBuildingSignature: attrs.approved_building_signature || null });
+    } else if (["canal", "drain", "drainage"].includes(type)) {
       waterways.push({ id: "water-" + safeId(feature.id, "feature"), name: attrs.name || "مسیر آب تأییدشده", type: attrs.lining ? "concrete_flume" : "earthen_rill", width, depth: Number(feature.depth_m) > 0 ? Number(feature.depth_m) : 0.25, waterLevel: 0.08, path });
     } else if (["farm_route", "road", "track", "access_road"].includes(type)) {
       roads.push({ id: "road-" + safeId(feature.id, "feature"), name: attrs.name || "مسیر مزرعه", type: "dirt_track", width, path });
@@ -236,6 +236,8 @@ export default function FarmSceneEngineView({ farm, fields, crops, height = "cla
   const [workflowBusy, setWorkflowBusy] = useState(false);
   const [workflowNotice, setWorkflowNotice] = useState("");
   const structures = useFarmStore((s: any) => s.model?.structures ?? EMPTY_STRUCTURES);
+  const expectedStructureNames = useFarmStore((s: any) => s.expectedStructureNames ?? EMPTY_STRUCTURES);
+  const expectedStructureInventoryLoaded = useFarmStore((s: any) => s.expectedStructureInventoryLoaded);
   const farmLocation = useFarmStore((s: any) => s.farmLocation);
   const pipeDrawingMode = useFarmStore((s: any) => s.pipeDrawingMode);
   const pipeDraftPoints = useFarmStore((s: any) => s.pipeDraftPoints);
@@ -244,9 +246,13 @@ export default function FarmSceneEngineView({ farm, fields, crops, height = "cla
   const undoPipeDraftPoint = useFarmStore((s: any) => s.undoPipeDraftPoint);
   const clearPipeDraft = useFarmStore((s: any) => s.clearPipeDraft);
   const buildingSignature = useMemo(() => JSON.stringify(structures.map((item: any) => ({
-    id: item.id, x: item.x, z: item.z, yawRad: item.yawRad, footprint: item.footprint,
+    id: item.id, name: item.name, type: item.type, x: item.x, z: item.z, yawRad: item.yawRad, footprint: item.footprint,
   })).sort((a: any, b: any) => String(a.id).localeCompare(String(b.id)))), [structures]);
-  const buildingsApproved = buildingApproval?.status === "approved" && buildingApproval?.signature === buildingSignature;
+  const expectedNames = expectedStructureNames.map((name: string) => String(name || "").trim().toLocaleLowerCase()).filter(Boolean);
+  const placedNames = new Set(structures.map((item: any) => String(item.name || "").trim().toLocaleLowerCase()).filter(Boolean));
+  const missingExpectedStructures = expectedNames.filter((name: string) => !placedNames.has(name));
+  const buildingsComplete = expectedStructureInventoryLoaded && structures.length > 0 && missingExpectedStructures.length === 0;
+  const buildingsApproved = buildingsComplete && buildingApproval?.status === "approved" && buildingApproval?.signature === buildingSignature;
 
   const loadFarm = useFarmStore((s: any) => s.loadFarm);
   const inspector = useFarmStore((s: any) => s.inspector);
@@ -277,7 +283,7 @@ export default function FarmSceneEngineView({ farm, fields, crops, height = "cla
   }, [buildingsApproved, pipeDrawingMode, setPipeDrawingMode]);
 
   async function approveBuildings() {
-    if (!structures.length || workflowBusy) return;
+    if (!buildingsComplete || workflowBusy) return;
     setWorkflowBusy(true); setWorkflowNotice("");
     try {
       const auth = await db.auth.getUser();
@@ -293,7 +299,7 @@ export default function FarmSceneEngineView({ farm, fields, crops, height = "cla
         : await db.from("farm_map_layouts").insert({ farm_id: farm.id, layout: nextLayout, updated_by_auth_user_id: userId });
       if (write.error) throw write.error;
       setBuildingApproval(approval);
-      setWorkflowNotice("جانمایی بناها تأیید شد؛ اکنون لوله‌کشی فعال است.");
+      setWorkflowNotice("فهرست بناها و استخرها کامل و جانمایی آن‌ها تأیید شد؛ اکنون لوله‌کشی فعال است.");
     } catch (error) {
       setWorkflowNotice(error instanceof Error ? error.message : "ثبت تأیید انجام نشد.");
     } finally { setWorkflowBusy(false); }
@@ -319,7 +325,7 @@ export default function FarmSceneEngineView({ farm, fields, crops, height = "cla
       };
       const inserted = await db.from("farm_map_features").insert(feature).select("id").single();
       if (inserted.error) throw inserted.error;
-      addBuriedPipe({ id: "pipe-" + inserted.data.id, name: "لوله مدفون", path: pipeDraftPoints.map((point: number[]) => [point[0], point[1], point[2]]), radius: 0.075, burialDepthM: 0.55 });
+      addBuriedPipe({ id: "pipe-" + inserted.data.id, name: "لوله مدفون", path: pipeDraftPoints.map((point: number[]) => [point[0], point[1], point[2]]), radius: 0.075, burialDepthM: 0.55, approvedBuildingSignature: buildingSignature });
       setWorkflowNotice("مسیر لوله زیرسطحی ذخیره شد.");
     } catch (error) {
       setWorkflowNotice(error instanceof Error ? error.message : "ذخیره مسیر لوله انجام نشد.");
@@ -390,7 +396,7 @@ export default function FarmSceneEngineView({ farm, fields, crops, height = "cla
             onPointerMissed={() => clearSelection()}
           >
             <color attach="background" args={["#dce8d8"]} />
-            <Experience shadowMapSize={512} />
+            <Experience shadowMapSize={512} infrastructureApproved={buildingsApproved} buildingSignature={buildingSignature} />
           </Canvas>
         </FarmSceneRenderBoundary>
       )}
@@ -398,7 +404,10 @@ export default function FarmSceneEngineView({ farm, fields, crops, height = "cla
       <div dir="rtl" style={{ position: "absolute", right: 10, top: 10, width: "min(270px, calc(100% - 20px))", zIndex: 2, pointerEvents: "auto", background: "#ffffffed", border: "1px solid #cbd9c8", borderRadius: 12, padding: 9, color: "#294a34", boxShadow: "0 3px 14px #203b2820" }}>
         <div style={{ fontSize: 11, fontWeight: 800, marginBottom: 5 }}>مرحله ۱ · جانمایی بناها</div>
         <div style={{ fontSize: 10, lineHeight: 1.6, color: "#607a63" }}>{structures.length} سازه روی نقشه ثبت شده است. ابتدا همه بناها را جانمایی و از نظر محل، اندازه و زاویه بررسی کنید.</div>
-        {!buildingsApproved ? <button type="button" disabled={!structures.length || workflowBusy} onClick={() => void approveBuildings()} style={{ ...controlStyle, width: "100%", marginTop: 7, background: structures.length ? "#238447" : "#e7ece6", color: structures.length ? "white" : "#788578", border: 0 }}>{workflowBusy ? "در حال ثبت…" : structures.length ? "تأیید نهایی جانمایی بناها" : "ابتدا یک بنا اضافه کنید"}</button> : <>
+        {!buildingsApproved ? <>
+          <div style={{ fontSize: 10, lineHeight: 1.6, color: "#8a5a21", marginTop: 6 }}>{!expectedStructureInventoryLoaded ? "در حال بررسی فهرست بناها و استخرهای ثبت‌شده در گفت‌وگو…" : missingExpectedStructures.length ? `هنوز ${missingExpectedStructures.length} مورد از فهرست بناها و استخرها جانمایی نشده است: ${missingExpectedStructures.slice(0, 4).join("، ")}` : "فهرست بناها کامل است؛ موقعیت و ابعاد را بازبینی و تأیید کنید."}</div>
+          <button type="button" disabled={!buildingsComplete || workflowBusy} onClick={() => void approveBuildings()} style={{ ...controlStyle, width: "100%", marginTop: 7, background: buildingsComplete ? "#238447" : "#e7ece6", color: buildingsComplete ? "white" : "#788578", border: 0 }}>{workflowBusy ? "در حال ثبت…" : !expectedStructureInventoryLoaded ? "در انتظار بررسی فهرست" : missingExpectedStructures.length ? "ابتدا همه بناها و استخرها را جانمایی کنید" : "تأیید نهایی جانمایی بناها و استخرها"}</button>
+          </> : <>
           <div style={{ fontSize: 10, color: "#238447", fontWeight: 800, marginTop: 4 }}>✓ جانمایی بناها تأیید شده</div>
           <div style={{ fontSize: 11, fontWeight: 800, marginTop: 7 }}>مرحله ۲ · لوله‌کشی زیرزمینی</div>
           {!pipeDrawingMode ? <button type="button" onClick={() => setPipeDrawingMode(true)} style={{ ...controlStyle, width: "100%", marginTop: 6, background: "#176b91", color: "white", border: 0 }}>شروع ترسیم مسیر لوله</button> : <>
