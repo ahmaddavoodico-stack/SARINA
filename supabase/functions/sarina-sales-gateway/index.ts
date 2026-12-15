@@ -124,13 +124,15 @@ type ProductCandidate = {
 
 async function findMatchingProducts(admin: ReturnType<typeof getAdminClient>, profile: SalesProfile): Promise<ProductCandidate[]> {
   const { data: products, error } = await admin.from("marketplace_products")
-    .select("id,seller_id,name,description,specifications,price,currency,unit_label,minimum_order_qty,stock_qty,reserved_qty,market_section,quality_grade,origin_country,origin_region")
-    .eq("status", "published").order("published_at", { ascending: false }).limit(80);
+    .select("id,seller_id,name,description,specifications,image_urls,price,currency,unit_label,minimum_order_qty,stock_qty,reserved_qty,market_section,quality_grade,origin_country,origin_region,pricing_model")
+    .eq("status", "published").eq("market_section", "farmer_products")
+    .eq("pricing_model", "fixed").not("price", "is", null)
+    .order("published_at", { ascending: false }).limit(80);
   if (error || !products?.length) return [];
 
   const sellerIds = [...new Set(products.map((p: any) => p.seller_id))];
   const { data: sellers, error: sellerError } = await admin.from("marketplace_sellers")
-    .select("id,display_name").in("id", sellerIds).eq("verification_status", "verified");
+    .select("id,display_name,seller_type").in("id", sellerIds).eq("verification_status", "verified").eq("seller_type", "farmer");
   if (sellerError || !sellers?.length) return [];
   const sellerMap = new Map(sellers.map((s: any) => [s.id, s.display_name]));
   const verified = products.filter((p: any) => sellerMap.has(p.seller_id));
@@ -138,22 +140,23 @@ async function findMatchingProducts(admin: ReturnType<typeof getAdminClient>, pr
   const farmerProductIds = verified.filter((p: any) => p.market_section === "farmer_products").map((p: any) => p.id);
   let approvedFarmerProductIds = new Set<string>();
   if (farmerProductIds.length) {
-    const { data: offers } = await admin.from("marketplace_produce_offers")
+    const { data: offers, error: offerError } = await admin.from("marketplace_produce_offers")
       .select("product_id").in("product_id", farmerProductIds)
       .eq("offer_status", "published").not("farmer_approved_at", "is", null);
+    if (offerError) return [];
     approvedFarmerProductIds = new Set((offers ?? []).map((o: any) => o.product_id));
   }
 
   const terms = (profile.productNeed ?? "").toLocaleLowerCase()
     .split(/[\s،,؛;|/]+/u).map((v) => v.trim()).filter((v) => v.length >= 2).slice(0, 8);
   const candidates = verified.filter((p: any) =>
-    p.market_section === "company_supplies" || approvedFarmerProductIds.has(p.id)
+    p.market_section === "farmer_products" && approvedFarmerProductIds.has(p.id)
   ).map((p: any) => {
     const haystack = [p.name, p.description ?? "", JSON.stringify(p.specifications ?? {})].join(" ").toLocaleLowerCase();
     const score = terms.reduce((sum, term) => sum + (haystack.includes(term) ? 1 : 0), 0);
     return {
       id: p.id, seller_id: p.seller_id, name: p.name, description: p.description,
-      specifications: p.specifications ?? {}, price: p.price, currency: p.currency,
+      image_urls: p.image_urls ?? [], specifications: p.specifications ?? {}, price: p.price, currency: p.currency,
       unit_label: p.unit_label, minimum_order_qty: Number(p.minimum_order_qty),
       stock_qty: p.stock_qty === null ? null : Number(p.stock_qty),
       reserved_qty: Number(p.reserved_qty ?? 0), market_section: p.market_section,
@@ -313,7 +316,7 @@ async function receiveMessage(body: Record<string, unknown>, req: Request, origi
     lead_id: createdLeadId,
     products: products.map((p) => ({
       id: p.id, name: p.name, seller_name: p.seller_name, description: p.description,
-      price: p.price, currency: p.currency, unit_label: p.unit_label,
+      image_urls: p.image_urls, price: p.price, currency: p.currency, unit_label: p.unit_label,
       minimum_order_qty: p.minimum_order_qty,
       available_quantity: p.stock_qty === null ? null : Math.max(0, p.stock_qty - p.reserved_qty),
       origin_country: p.origin_country, origin_region: p.origin_region,
