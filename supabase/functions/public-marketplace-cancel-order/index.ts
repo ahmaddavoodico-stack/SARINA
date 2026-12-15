@@ -53,7 +53,7 @@ Deno.serve(async(req:Request)=>{
  if(seller?.owner_user_id){
   await admin.from("sarina_companion_notifications").update({
    title:"سفارش توسط خریدار لغو شد",
-   message_text:"خریدار سفارش "+order.order_number+" را لغو کرد. مقدار رزروشده محصول به موجودی قابل‌عرضه بازگشت.",
+   message_text:"خریدار سفارش "+order.order_number+" را لغو کرد. در صورت وجود رزرو، مقدار آن به موجودی قابل‌عرضه بازگشت.",
    payload:{order_id:order.id,order_number:order.order_number,status:"cancelled",buyer_response:"cancelled"}
   }).eq("source_order_id",order.id).eq("recipient_user_id",seller.owner_user_id);
  }
