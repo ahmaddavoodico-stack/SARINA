@@ -1155,6 +1155,11 @@ async function handleBaleOrderDraft(
     await markEventProcessed();
     return true;
   };
+  const askWithKeyboard = async (message: string, keyboard: Record<string, unknown>) => {
+    await sendBaleMessage(chatId, message, keyboard);
+    await markEventProcessed();
+    return true;
+  };
 
 
   if (draft.state === "awaiting_wholesale_consent") {
@@ -1303,140 +1308,109 @@ async function handleBaleOrderDraft(
       }
       return await ask("برای ادامه ثبت سفارش، «موافقم» یا برای انصراف «لغو سفارش» را بفرست.");
     }
-    const products = await getApprovedFarmerProducts(admin);
-    if (!products.length) {
-      await admin.from("marketplace_channel_order_drafts").delete().eq("id", draft.id);
-      return await ask("در حال حاضر محصول تأییدشده و آماده عرضه‌ای از مزارع وجود ندارد؛ امکان ثبت سفارش نیست.");
+    if (typeof data.product_id === "string" && typeof data.produce_offer_id === "string") {
+      const current = (await getApprovedFarmerProducts(admin)).find((product: any) =>
+        product.id === data.product_id && product.produce_offer_id === data.produce_offer_id);
+      if (!current) return await ask("عرضه‌ای که انتخاب کرده بودی دیگر فعال نیست. لطفاً از فهرست بازار یک عرضهٔ تازه انتخاب کن.");
+      data.minimum_order_qty = Math.max(1, Number(current.minimum_order_qty || 1));
+      data.available_quantity = Number(current.available_quantity);
+      data.unit_price = Number(current.price);
+      data.currency = current.currency || "IRR";
+      data.unit_label = current.unit_label || "واحد";
+      await save("awaiting_quantity", data);
+      return await ask("عرضهٔ «" + String(current.name) + "» از " + String(current.seller?.display_name || "کشاورز") +
+        " انتخاب شد. حداقل سفارش: " + Number(data.minimum_order_qty).toLocaleString("fa-IR") + " " + String(data.unit_label) +
+        "؛ موجودی آزاد: " + Number(data.available_quantity).toLocaleString("fa-IR") + " " + String(data.unit_label) +
+        ". چه مقدار می‌خواهی؟");
     }
-    data.candidate_products = products.slice(0, 8).map((p: any) => ({
-      id: p.id, seller_id: p.seller_id, name: p.name, description: p.description,
-      image_url: getProductImageUrl(p.image_urls), price: p.price,
-      currency: p.currency, unit_label: p.unit_label || "واحد",
-      minimum_order_qty: p.minimum_order_qty || 1, seller_name: p.seller?.display_name || "مزرعه",
-    }));
-    await save("awaiting_product_choice", data);
-    await markEventProcessed();
-    const displayedCandidates = data.candidate_products as any[];
-    for (let index = 0; index < displayedCandidates.length; index++) {
-      const product = displayedCandidates[index];
-      const caption = (index + 1) + ") " + productCaption(product);
-      if (product.image_url) await sendBalePhoto(chatId, product.image_url, caption);
-      else await sendBaleMessage(chatId, caption);
-    }
-    await sendBaleMessage(chatId, "برای انتخاب محصول، شمارهٔ آن را بفرست.", MARKET_KEYBOARD);
-    return true;
+    const categories = await getBuyerCategories(admin);
+    await save("awaiting_category_choice", data);
+    return await askWithKeyboard("موافقت ثبت شد. ابتدا دستهٔ محصول را انتخاب کن؛ سپس نام محصول و عرضه‌های همان محصول را می‌بینی.", buyerCategoryKeyboard(categories));
   }
 
   if (draft.state === "awaiting_category_choice" || draft.state === "awaiting_product") {
-    const products = await getApprovedFarmerProducts(admin);
-    if (!products.length) {
-      await admin.from("marketplace_channel_order_drafts").delete().eq("id", draft.id);
-      return await ask("در حال حاضر محصول تأییدشده و آماده عرضه‌ای از مزارع وجود ندارد؛ امکان ثبت سفارش نیست.");
-    }
-    data.candidate_products = products.slice(0, 8).map((p: any) => ({
-      id: p.id, seller_id: p.seller_id, name: p.name, price: p.price,
-      currency: p.currency, unit_label: p.unit_label || "واحد",
-      minimum_order_qty: p.minimum_order_qty || 1, seller_name: p.seller?.display_name || "مزرعه",
-    }));
-    delete data.category_candidates;
-    await save("awaiting_product_choice", data);
-    return await ask("مسیر سفارش به‌روزرسانی شد. فقط محصولات تأییدشده مزارع:\\n" +
-      (data.candidate_products as any[]).map((p: any, index: number) =>
-        (index + 1) + ") " + p.name + " — " + Number(p.price).toLocaleString("fa-IR") +
-        " " + String(p.currency || "") + " / " + String(p.unit_label)
-      ).join("\\n") + "\\n\\nشماره محصول موردنظرت را بفرست.");
+    const categories = await getBuyerCategories(admin);
+    const category = categories.find((item: any) =>
+      normalizeBaleCategoryLabel(String(item.name_fa)) === normalizeBaleCategoryLabel(normalized));
+    if (!category) return await askWithKeyboard("یکی از دسته‌های موجود در منو را انتخاب کن؛ برای انصراف «لغو سفارش» را بفرست.", buyerCategoryKeyboard(categories));
+    const sourceCodes = Array.isArray(category.source_category_codes) ? category.source_category_codes : [];
+    const { data: sourceCategories, error: sourceError } = await admin.from("marketplace_categories")
+      .select("id").eq("market_section", "farmer_products").eq("is_active", true).in("code", sourceCodes);
+    if (sourceError) throw new Error("BALE_ORDER_SOURCE_CATEGORIES_FAILED");
+    const categoryIds = new Set((sourceCategories || []).map((row: any) => row.id));
+    const products = (await getApprovedFarmerProducts(admin)).filter((product: any) => categoryIds.has(product.category_id));
+    const groups = groupBaleProductsByName(products);
+    if (!groups.length) return await ask("در این دسته فعلاً محصول تأییدشده با موجودی آزاد برای سفارش وجود ندارد. دستهٔ دیگری را انتخاب کن.");
+    data.category_code = String(category.code);
+    await save("awaiting_order_product_name", data);
+    return await askWithKeyboard("نام محصول را انتخاب کن. عرضه‌های همان محصول از فروشندگان مختلف در گام بعد نمایش داده می‌شوند.", baleProductNameKeyboard(groups, String(category.code)));
   }
 
-  if (draft.state === "awaiting_product") {
-    const sourceCodes = Array.isArray(data.category_source_codes)
-      ? data.category_source_codes.filter((value: unknown) => typeof value === "string")
-      : [];
-    const { data: sourceCategories, error: sourceCategoryError } = sourceCodes.length
-      ? await admin.from("marketplace_categories").select("id")
-          .eq("market_section", "farmer_products").eq("is_active", true).in("code", sourceCodes)
-      : { data: [], error: null };
-    if (sourceCategoryError) throw new Error("BALE_ORDER_SOURCE_CATEGORIES_FAILED");
-    const categoryIds = (sourceCategories || []).map((category: any) => category.id);
-    if (!categoryIds.length) return await ask("این دسته هنوز به گروه کالایی فعالی متصل نیست. لطفاً دسته دیگری را انتخاب کن.");
-    const { data: products, error: productError } = await admin.from("marketplace_products")
-      .select("id,seller_id,name,price,currency,unit_label,minimum_order_qty,market_section")
-      .eq("status", "published").eq("pricing_model", "fixed").not("price", "is", null)
-      .eq("market_section", "farmer_products").in("category_id", categoryIds)
-      .ilike("name", "%" + normalized.slice(0, 100) + "%")
-      .limit(10);
-    if (productError) throw new Error("BALE_ORDER_PRODUCT_SEARCH_FAILED");
-    const sellerIds = [...new Set((products || []).map((p: any) => p.seller_id).filter(Boolean))];
-    const { data: sellers, error: sellerError } = sellerIds.length
-      ? await admin.from("marketplace_sellers").select("id,seller_type")
-          .in("id", sellerIds).eq("verification_status", "verified")
-      : { data: [], error: null };
-    if (sellerError) throw new Error("BALE_ORDER_SELLER_SEARCH_FAILED");
-    const sellerTypes = new Map((sellers || []).map((seller: any) => [seller.id, seller.seller_type]));
-    const verifiedFarmerProducts = (products || []).filter((product: any) =>
-      product.market_section === "farmer_products" && sellerTypes.get(product.seller_id) === "farmer"
-    );
-    const productIds = verifiedFarmerProducts.map((product: any) => product.id);
-    const { data: approvedOffers, error: offerError } = productIds.length
-      ? await admin.from("marketplace_produce_offers")
-          .select("product_id")
-          .in("product_id", productIds)
-          .eq("offer_status", "published")
-          .not("farmer_approved_at", "is", null)
-      : { data: [], error: null };
-    if (offerError) throw new Error("BALE_ORDER_APPROVED_OFFERS_FAILED");
-    const approvedProductIds = new Set((approvedOffers || []).map((offer: any) => offer.product_id));
-    const available = verifiedFarmerProducts.filter((product: any) => approvedProductIds.has(product.id)).slice(0, 5);
-    if (!available.length) return await ask("در این دسته، فعلاً عرضه منتشرشده و تأییدشده‌ای با این نام پیدا نکردم. نام دیگری بنویس یا «لغو سفارش» را بفرست.");
-    if (available.length === 1) {
-      const product = available[0] as any;
-      data.product_id = product.id;
-      data.seller_id = product.seller_id;
-      data.product_name = product.name;
-      data.unit_label = product.unit_label || "واحد";
-      data.minimum_order_qty = Math.max(1, Number(product.minimum_order_qty || 1));
-      data.unit_price = Number(product.price);
-      data.currency = product.currency || "USD";
-      await save("awaiting_quantity", data);
-      return await ask("محصول «" + product.name + "» انتخاب شد. قیمت ثبت‌شده هر " + data.unit_label + ": " +
-        Number(product.price).toLocaleString("fa-IR") + " " + String(data.currency) +
-        ". چه مقدار می‌خواهی؟ مقدار را فقط به عدد بنویس.");
+  if (draft.state === "awaiting_order_product_name") {
+    const choice = /^🌿 (.+) · ([a-z0-9_-]+)$/iu.exec(normalized);
+    if (!choice || choice[2] !== String(data.category_code || "")) {
+      return await ask("برای ادامه، یکی از نام‌های محصول را از دکمه‌های فهرست انتخاب کن.");
     }
-    data.candidate_products = available.map((product: any) => ({
-      id: product.id, seller_id: product.seller_id, name: product.name, price: product.price,
-      currency: product.currency, unit_label: product.unit_label || "واحد",
-      minimum_order_qty: Math.max(1, Number(product.minimum_order_qty || 1)),
+    const categories = await getBuyerCategories(admin);
+    const category = categories.find((item: any) => String(item.code) === choice[2]);
+    if (!category) return await ask("دستهٔ انتخاب‌شده دیگر فعال نیست؛ دوباره «سفارش جدید» را شروع کن.");
+    const sourceCodes = Array.isArray(category.source_category_codes) ? category.source_category_codes : [];
+    const { data: sourceCategories, error: sourceError } = await admin.from("marketplace_categories")
+      .select("id").eq("market_section", "farmer_products").eq("is_active", true).in("code", sourceCodes);
+    if (sourceError) throw new Error("BALE_ORDER_SOURCE_CATEGORIES_FAILED");
+    const categoryIds = new Set((sourceCategories || []).map((row: any) => row.id));
+    const candidates = (await getApprovedFarmerProducts(admin)).filter((product: any) =>
+      categoryIds.has(product.category_id) &&
+      normalizeBaleCategoryLabel(String(product.name)) === normalizeBaleCategoryLabel(choice[1]));
+    if (!candidates.length) return await ask("عرضه‌های این نام در حال حاضر فعال نیستند. نام محصول دیگری را انتخاب کن.");
+    data.selected_product_name = candidates[0].name;
+    data.candidate_offers = candidates.map((product: any) => ({
+      id: product.id,
+      produce_offer_id: product.produce_offer_id,
+      seller_id: product.seller_id,
+      name: product.name,
+      price: product.price,
+      currency: product.currency,
+      unit_label: product.unit_label,
+      minimum_order_qty: product.minimum_order_qty,
+      available_quantity: product.available_quantity,
+      seller_name: product.seller?.display_name || "کشاورز",
+      quality_evidence_status: product.quality_evidence_status,
     }));
-    await save("awaiting_product_choice", data);
-    const choices = available.map((product: any, index: number) =>
-      (index + 1) + ") " + product.name + " — " +
-      Number(product.price).toLocaleString("fa-IR") + " " +
-      String(product.currency || "") + " / " + String(product.unit_label || "واحد")
-    ).join("\n");
-    return await ask("چند محصول پیدا شد؛ شماره محصول موردنظرت را بفرست:\n" + choices);
+    await save("awaiting_order_offer_choice", data);
+    await sendProductCards(chatId, candidates);
+    return await askWithKeyboard("عرضهٔ موردنظرت را انتخاب کن. قیمت، موجودی آزاد و سطح شواهد کیفیت برای مقایسه نمایش داده شده‌اند.", baleOfferKeyboard(candidates, String(category.code), String(candidates[0].name)));
   }
 
-  if (draft.state === "awaiting_product_choice") {
-    const choice = Number(normalizeOrderDigits(normalized));
-    const candidates = Array.isArray(data.candidate_products) ? data.candidate_products as any[] : [];
-    if (!Number.isInteger(choice) || choice < 1 || choice > candidates.length) {
-      return await ask("لطفاً فقط شماره یکی از محصولات فهرست‌شده را بفرست.");
-    }
-    const product = candidates[choice - 1];
+  if (draft.state === "awaiting_order_offer_choice" || draft.state === "awaiting_product_choice") {
+    const choice = /^🛒 سفارش ([a-f0-9]{8})/iu.exec(normalized);
+    if (!choice) return await ask("برای انتخاب عرضه، یکی از دکمه‌های «سفارش» را لمس کن؛ انتخاب شماره‌ای لازم نیست.");
+    const current = (await getApprovedFarmerProducts(admin)).filter((product: any) =>
+      String(product.id).toLowerCase().startsWith(choice[1].toLowerCase()));
+    const candidates = Array.isArray(data.candidate_offers) ? data.candidate_offers as any[] : [];
+    const candidateIds = new Set(candidates.map((item: any) => item.id));
+    const selected = current.filter((product: any) => candidateIds.size === 0 || candidateIds.has(product.id));
+    if (selected.length !== 1) return await ask("این عرضه دیگر فعال یا یکتا نیست. لطفاً نام محصول را دوباره انتخاب کن.");
+    const product: any = selected[0];
     data.product_id = product.id;
+    data.produce_offer_id = product.produce_offer_id;
     data.seller_id = product.seller_id;
     data.product_name = product.name;
     data.unit_label = product.unit_label || "واحد";
     data.minimum_order_qty = Math.max(1, Number(product.minimum_order_qty || 1));
+    data.available_quantity = Number(product.available_quantity);
     data.unit_price = Number(product.price);
-    data.currency = product.currency || "USD";
-    data.buyer_name = [sender.first_name, sender.last_name].filter((v) => typeof v === "string").join(" ").trim() ||
+    data.currency = product.currency || "IRR";
+    data.buyer_name = [sender.first_name, sender.last_name].filter((value) => typeof value === "string").join(" ").trim() ||
       (typeof sender.username === "string" ? sender.username : "خریدار بله");
     data.buyer_type = "other";
-    delete data.candidate_products;
+    delete data.candidate_offers;
     await save("awaiting_quantity", data);
-    return await ask("قیمت ثبت‌شده هر " + data.unit_label + " از «" + product.name + "»: " +
-      Number(product.price).toLocaleString("fa-IR") + " " + String(data.currency) +
-      ". چه مقدار می‌خواهی؟");
+    return await ask("عرضهٔ «" + String(product.name) + "» از " + String(product.seller?.display_name || "کشاورز") +
+      " انتخاب شد. قیمت هر " + String(data.unit_label) + ": " + Number(data.unit_price).toLocaleString("fa-IR") +
+      " " + String(data.currency) + "؛ حداقل سفارش: " + Number(data.minimum_order_qty).toLocaleString("fa-IR") +
+      " " + String(data.unit_label) + "؛ موجودی آزاد: " + Number(data.available_quantity).toLocaleString("fa-IR") +
+      " " + String(data.unit_label) + ". چه مقدار می‌خواهی؟");
   }
 
   if (draft.state === "awaiting_quantity") {
