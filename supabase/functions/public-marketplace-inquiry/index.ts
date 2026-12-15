@@ -58,21 +58,19 @@ Deno.serve(async (req: Request) => {
   const publishableKey = Deno.env.get("SUPABASE_ANON_KEY") ?? Deno.env.get("SUPABASE_PUBLISHABLE_KEY");
   if (!supabaseUrl || !serviceRoleKey || !publishableKey) return respond({ error: "سرویس موقتاً در دسترس نیست." }, 500);
   const authorization = req.headers.get("Authorization") || "";
-  if (!authorization.startsWith("Bearer ")) return respond({ error: "برای ثبت درخواست ابتدا با شماره موبایل وارد شوید." }, 401);
+  if (!authorization.startsWith("Bearer ")) return respond({ error: "برای ثبت درخواست ابتدا با ایمیل وارد شوید." }, 401);
   const caller = createClient(supabaseUrl, publishableKey, {
     global: { headers: { Authorization: authorization } },
     auth: { persistSession: false, autoRefreshToken: false },
   });
   const { data: authData, error: authError } = await caller.auth.getUser();
   const authUser = authData?.user;
-  if (authError || !authUser?.phone || !authUser.phone_confirmed_at) {
-    return respond({ error: "شماره موبایل خریدار تأیید نشده است. دوباره وارد شوید." }, 401);
+  if (authError || !authUser?.email) return respond({ error: "نشست ورود ایمیلی معتبر نیست. دوباره وارد شوید." }, 401);
+  const authenticatedEmail = authUser.email.trim().toLowerCase();
+  if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email) || authenticatedEmail !== email) {
+    return respond({ error: "ایمیل درخواست باید همان ایمیل حساب واردشده باشد." }, 403);
   }
-  const authenticatedPhone = authUser.phone.replace(/[^0-9]/g, "").replace(/^00/, "");
-  if (authenticatedPhone !== normalizedPhone) {
-    return respond({ error: "شماره تماس درخواست باید همان شماره موبایل تأییدشده حساب شما باشد." }, 403);
-  }
-  const verifiedBuyerPhone = authUser.phone;
+  const verifiedBuyerEmail = authenticatedEmail;
   const admin = createClient(supabaseUrl, serviceRoleKey, { auth: { persistSession: false, autoRefreshToken: false } });
 
   const { data: product, error: productError } = await admin.from("marketplace_products")
@@ -103,15 +101,14 @@ Deno.serve(async (req: Request) => {
       .update({
         preferred_reply_channel: replyChannel,
         identity_status: "verified",
-        phone_verified_at: new Date().toISOString(),
-        contact_phone: verifiedBuyerPhone,
+        contact_phone: phone,
         updated_at: new Date().toISOString()
       }).eq("id", buyerProfileId);
     if (buyerUpdateError) return respond({ error: "به‌روزرسانی پرونده خریدار انجام نشد." }, 503);
   } else {
     const { data: createdBuyer, error: buyerCreateError } = await admin.from("marketplace_buyer_profiles")
-      .insert({ display_name: buyerName, contact_phone: verifiedBuyerPhone, phone_normalized: normalizedPhone,
-        identity_status: "verified", phone_verified_at: new Date().toISOString(),
+      .insert({ display_name: buyerName, contact_phone: phone, phone_normalized: normalizedPhone,
+        identity_status: "verified",
         preferred_reply_channel: replyChannel }).select("id").maybeSingle();
     if (buyerCreateError || !createdBuyer?.id) {
       const { data: racedBuyer, error: racedLookupError } = await admin.from("marketplace_buyer_profiles")
