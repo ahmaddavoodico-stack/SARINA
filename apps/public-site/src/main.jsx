@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { createClient } from "@supabase/supabase-js";
+import SarinaSalesChat from "../../../src/components/SarinaSalesChat";
 import "./styles.css";
 
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
@@ -508,6 +509,7 @@ function App() {
       </footer>
       {selectedProduct && <InquiryModal product={selectedProduct} onClose={() => setSelectedProduct(null)} onOpenInbox={() => setBuyerInboxOpen(true)} />}
       {buyerInboxOpen && <BuyerInboxPanel onClose={() => setBuyerInboxOpen(false)} />}
+      <SarinaSalesChat />
     </main>
   );
 }
