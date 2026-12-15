@@ -384,9 +384,16 @@ export default function SarinaCompanion({isAdmin=false,role="farmer",userId,unre
     .order("created_at",{ascending:true}).limit(40);
    if(error)throw error;
    const notifications=(rows??[]) as {id:string;notification_type:string;title:string;message_text:string;payload:Record<string,unknown>;created_at:string;read_at:string|null}[];
-   const pending=notifications.filter(item=>!item.read_at);
+   // Invoice review belongs to the buyer. Do not surface a seller-facing order card
+   // until the buyer has confirmed the draft invoice and the order advances.
+   const sellerVisibleNotifications=notifications.filter(item=>{
+    if(item.notification_type!=="order_received")return true;
+    const payload=item.payload&&typeof item.payload==="object"?item.payload:{};
+    return String(payload.status||"")!=="awaiting_invoice_confirmation";
+   });
+   const pending=sellerVisibleNotifications.filter(item=>!item.read_at);
    setUnreadMarketCount(pending.length);
-   const marketMessages:ChatMessage[]=notifications.map(item=>{
+   const marketMessages:ChatMessage[]=sellerVisibleNotifications.map(item=>{
     const payload=item.payload&&typeof item.payload==="object"?item.payload:{};
     const order=item.notification_type==="order_received"&&typeof payload.order_id==="string"?{
      orderId:payload.order_id,
