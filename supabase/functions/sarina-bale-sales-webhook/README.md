@@ -68,3 +68,26 @@ The function calls Bale's official `setWebhook` API and registers only `message`
 - The adapter processes the sales turn synchronously before acknowledging the webhook; a durable outbound delivery queue and retry/outbox should be added before broad public rollout.
 - Full conversation closure/deletion and retention cleanup are separate work; session expiry blocks use but does not itself delete historical messages.
 - Bale media, callbacks and richer UI are intentionally disabled until separately tested.
+
+
+## Parisa welcome audio (one-time asset)
+
+The Bale `/start` handler first attempts to send the shared Parisa welcome audio from the private `sarina-shared-audio` bucket. If the asset is not ready or delivery fails, the same welcome text is sent instead; the bot never blocks its text flow on voice delivery.
+
+Before generation:
+
+1. Apply migration `20261215150000_sarina_bale_welcome_audio_storage.sql`.
+2. Configure `SARINA_VOICE_API_BASE_URL` in Supabase Edge Function secrets as the deployed SARINA voice API base ending in `/api/voice`.
+3. Configure the same random secret (at least 32 characters) as `SARINA_VOICE_INTERNAL_SECRET` in both the Vercel project environment and Supabase Edge Function secrets. Do not commit or paste the value into chat.
+4. Redeploy the Vercel voice API and the `sarina-bale-sales-webhook` Edge Function after configuration.
+
+Generate the shared file exactly once by sending this authenticated request to the deployed `sarina-bale-sales-webhook` function URL:
+
+```bash
+curl -X POST 'https://<project>.supabase.co/functions/v1/sarina-bale-sales-webhook' \
+  -H 'content-type: application/json' \
+  -H 'x-sarina-webhook-secret: <existing webhook path secret>' \
+  --data '{"action":"generate_welcome_audio"}'
+```
+
+A successful response reports `welcome_audio: created`. Repeating the request does not regenerate an existing asset. The generated WAV is sent using Bale's `sendAudio` upload method. Once stored, every new `/start` reuses the same file; no per-user synthesis occurs.

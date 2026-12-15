@@ -3848,6 +3848,7 @@ export type Database = {
           id: string
           line_total: number
           order_id: string
+          produce_offer_id: string | null
           product_id: string | null
           product_name_snapshot: string
           product_snapshot: Json
@@ -3861,6 +3862,7 @@ export type Database = {
           id?: string
           line_total: number
           order_id: string
+          produce_offer_id?: string | null
           product_id?: string | null
           product_name_snapshot: string
           product_snapshot?: Json
@@ -3874,6 +3876,7 @@ export type Database = {
           id?: string
           line_total?: number
           order_id?: string
+          produce_offer_id?: string | null
           product_id?: string | null
           product_name_snapshot?: string
           product_snapshot?: Json
@@ -3891,6 +3894,13 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "marketplace_order_items_produce_offer_id_fkey"
+            columns: ["produce_offer_id"]
+            isOneToOne: false
+            referencedRelation: "marketplace_produce_offers"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "marketplace_order_items_product_id_fkey"
             columns: ["product_id"]
             isOneToOne: false
@@ -3902,7 +3912,9 @@ export type Database = {
       marketplace_orders: {
         Row: {
           buyer_note: string | null
-          buyer_user_id: string
+          buyer_user_id: string | null
+          stock_reserved_at: string | null
+          offer_quantity_reserved_at: string | null
           currency: string
           discount_amount: number
           fulfillment_status: string
@@ -3922,7 +3934,9 @@ export type Database = {
         }
         Insert: {
           buyer_note?: string | null
-          buyer_user_id: string
+          buyer_user_id?: string | null
+          stock_reserved_at?: string | null
+          offer_quantity_reserved_at?: string | null
           currency: string
           discount_amount?: number
           fulfillment_status?: string
@@ -3942,7 +3956,9 @@ export type Database = {
         }
         Update: {
           buyer_note?: string | null
-          buyer_user_id?: string
+          buyer_user_id?: string | null
+          stock_reserved_at?: string | null
+          offer_quantity_reserved_at?: string | null
           currency?: string
           discount_amount?: number
           fulfillment_status?: string
