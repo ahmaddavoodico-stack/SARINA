@@ -88,7 +88,27 @@ Deno.serve(async (req: Request) => {
 
   const supabaseUrl = Deno.env.get("SUPABASE_URL");
   const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-  if (!supabaseUrl || !serviceRoleKey) return json({ error: "سرویس سفارش موقتاً در دسترس نیست." }, 503, origin);
+  const publishableKey = Deno.env.get("SUPABASE_ANON_KEY") ?? Deno.env.get("SUPABASE_PUBLISHABLE_KEY");
+  if (!supabaseUrl || !serviceRoleKey || (origin && !publishableKey)) return json({ error: "سرویس سفارش موقتاً در دسترس نیست." }, 503, origin);
+  let verifiedBuyerPhone: string | null = null;
+  if (origin) {
+    const authorization = req.headers.get("Authorization") || "";
+    if (!authorization.startsWith("Bearer ")) return json({ error: "برای ثبت سفارش ابتدا با شماره موبایل وارد شوید." }, 401, origin);
+    const caller = createClient(supabaseUrl, publishableKey!, {
+      global: { headers: { Authorization: authorization } },
+      auth: { persistSession: false, autoRefreshToken: false },
+    });
+    const { data: authData, error: authError } = await caller.auth.getUser();
+    const authUser = authData?.user;
+    if (authError || !authUser?.phone || !authUser.phone_confirmed_at) {
+      return json({ error: "شماره موبایل خریدار تأیید نشده است. دوباره وارد شوید." }, 401, origin);
+    }
+    const authenticatedPhone = authUser.phone.replace(/[^0-9]/g, "").replace(/^00/, "");
+    if (authenticatedPhone !== normalizedPhone) {
+      return json({ error: "شماره تماس سفارش باید همان شماره موبایل تأییدشده حساب شما باشد." }, 403, origin);
+    }
+    verifiedBuyerPhone = authUser.phone;
+  }
   const admin = createClient(supabaseUrl, serviceRoleKey, { auth: { persistSession: false, autoRefreshToken: false } });
 
   const { data: duplicate, error: duplicateError } = await admin.from("marketplace_orders")
@@ -193,18 +213,25 @@ Deno.serve(async (req: Request) => {
   // Never create or merge a buyer profile using an absent or unverified phone number.
   if (contactMethod !== "bale") {
     const { data: existingBuyer, error: buyerLookupError } = await admin.from("marketplace_buyer_profiles")
-      .select("id").eq("phone_normalized", normalizedPhone).maybeSingle();
+      .select("id,identity_status").eq("phone_normalized", normalizedPhone).maybeSingle();
     if (buyerLookupError) return json({ error: "پرونده خریدار در دسترس نیست؛ کمی بعد دوباره تلاش کنید." }, 503, origin);
     if (existingBuyer?.id) {
+      if (existingBuyer.identity_status === "review_required") return json({ error: "پرونده این شماره برای بررسی بیشتر متوقف شده است؛ لطفاً با پشتیبانی SARINA تماس بگیرید." }, 409, origin);
       buyerProfileId = existingBuyer.id;
       const { error: buyerUpdateError } = await admin.from("marketplace_buyer_profiles")
-        .update({ preferred_reply_channel: replyChannel, updated_at: new Date().toISOString() })
+        .update({
+          preferred_reply_channel: replyChannel,
+          ...(verifiedBuyerPhone ? { identity_status: "verified", phone_verified_at: new Date().toISOString(), contact_phone: verifiedBuyerPhone } : {}),
+          updated_at: new Date().toISOString()
+        })
         .eq("id", buyerProfileId);
-      if (buyerUpdateError) return json({ error: "به‌روزرسانی ترجیح ارتباطی خریدار انجام نشد." }, 503, origin);
+      if (buyerUpdateError) return json({ error: "به‌روزرسانی پرونده خریدار انجام نشد." }, 503, origin);
     } else {
       const { data: createdBuyer, error: buyerCreateError } = await admin.from("marketplace_buyer_profiles")
-        .insert({ display_name: buyerName, contact_phone: phone, phone_normalized: normalizedPhone,
-          identity_status: "unverified", preferred_reply_channel: replyChannel })
+        .insert({ display_name: buyerName, contact_phone: verifiedBuyerPhone || phone, phone_normalized: normalizedPhone,
+          identity_status: verifiedBuyerPhone ? "verified" : "unverified",
+          phone_verified_at: verifiedBuyerPhone ? new Date().toISOString() : null,
+          preferred_reply_channel: replyChannel })
         .select("id").maybeSingle();
       if (buyerCreateError || !createdBuyer?.id) {
         const { data: racedBuyer, error: racedLookupError } = await admin.from("marketplace_buyer_profiles")
