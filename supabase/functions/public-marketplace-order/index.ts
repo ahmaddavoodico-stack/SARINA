@@ -88,27 +88,7 @@ Deno.serve(async (req: Request) => {
 
   const supabaseUrl = Deno.env.get("SUPABASE_URL");
   const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-  const publishableKey = Deno.env.get("SUPABASE_ANON_KEY") ?? Deno.env.get("SUPABASE_PUBLISHABLE_KEY");
-  if (!supabaseUrl || !serviceRoleKey || (origin && !publishableKey)) return json({ error: "سرویس سفارش موقتاً در دسترس نیست." }, 503, origin);
-  let verifiedBuyerEmail: string | null = null;
-  if (origin) {
-    const authorization = req.headers.get("Authorization") || "";
-    if (!authorization.startsWith("Bearer ")) return json({ error: "برای ثبت سفارش ابتدا با ایمیل وارد شوید." }, 401, origin);
-    const caller = createClient(supabaseUrl, publishableKey!, {
-      global: { headers: { Authorization: authorization } },
-      auth: { persistSession: false, autoRefreshToken: false },
-    });
-    const { data: authData, error: authError } = await caller.auth.getUser();
-    const authUser = authData?.user;
-    if (authError || !authUser?.email) {
-      return json({ error: "نشست ورود ایمیلی معتبر نیست. دوباره وارد شوید." }, 401, origin);
-    }
-    const authenticatedEmail = authUser.email.trim().toLowerCase();
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || authenticatedEmail !== email) {
-      return json({ error: "ایمیل سفارش باید همان ایمیل حساب واردشده باشد." }, 403, origin);
-    }
-    verifiedBuyerEmail = authenticatedEmail;
-  }
+  if (!supabaseUrl || !serviceRoleKey) return json({ error: "سرویس سفارش موقتاً در دسترس نیست." }, 503, origin);
   const admin = createClient(supabaseUrl, serviceRoleKey, { auth: { persistSession: false, autoRefreshToken: false } });
 
   const { data: duplicate, error: duplicateError } = await admin.from("marketplace_orders")
@@ -208,39 +188,9 @@ Deno.serve(async (req: Request) => {
     if ((count || 0) >= 3) return json({ error: "تعداد سفارش‌های ثبت‌شده زیاد است؛ لطفاً کمی بعد تلاش کنید." }, 429, origin);
   }
 
-  let buyerProfileId: string | null = null;
-  // Bale identity is linked securely after order creation using provider sender/chat IDs.
-  // Never create or merge a buyer profile using an absent or unverified phone number.
-  if (contactMethod !== "bale") {
-    const { data: existingBuyer, error: buyerLookupError } = await admin.from("marketplace_buyer_profiles")
-      .select("id,identity_status").eq("phone_normalized", normalizedPhone).maybeSingle();
-    if (buyerLookupError) return json({ error: "پرونده خریدار در دسترس نیست؛ کمی بعد دوباره تلاش کنید." }, 503, origin);
-    if (existingBuyer?.id) {
-      if (existingBuyer.identity_status === "review_required") return json({ error: "پرونده این شماره برای بررسی بیشتر متوقف شده است؛ لطفاً با پشتیبانی SARINA تماس بگیرید." }, 409, origin);
-      buyerProfileId = existingBuyer.id;
-      const { error: buyerUpdateError } = await admin.from("marketplace_buyer_profiles")
-        .update({
-          preferred_reply_channel: replyChannel,
-          contact_phone: phone,
-          identity_status: "unverified",
-          updated_at: new Date().toISOString()
-        })
-        .eq("id", buyerProfileId);
-      if (buyerUpdateError) return json({ error: "به‌روزرسانی پرونده خریدار انجام نشد." }, 503, origin);
-    } else {
-      const { data: createdBuyer, error: buyerCreateError } = await admin.from("marketplace_buyer_profiles")
-        .insert({ display_name: buyerName, contact_phone: phone, phone_normalized: normalizedPhone,
-          identity_status: "unverified",
-          preferred_reply_channel: replyChannel })
-        .select("id").maybeSingle();
-      if (buyerCreateError || !createdBuyer?.id) {
-        const { data: racedBuyer, error: racedLookupError } = await admin.from("marketplace_buyer_profiles")
-          .select("id").eq("phone_normalized", normalizedPhone).maybeSingle();
-        if (racedLookupError || !racedBuyer?.id) return json({ error: "ساخت پرونده خریدار انجام نشد؛ دوباره تلاش کنید." }, 503, origin);
-        buyerProfileId = racedBuyer.id;
-      } else buyerProfileId = createdBuyer.id;
-    }
-  }
+  // Anonymous phase-one test orders do not create or merge identity profiles using unverified contact details.
+  // Buyer contact details remain on the order itself; identity_status is not promoted.
+  const buyerProfileId: string | null = null;
 
   // Farmer orders start as product-only requests. Packaging and labor are quoted
   // separately after the farmer confirms availability and discusses requirements.
