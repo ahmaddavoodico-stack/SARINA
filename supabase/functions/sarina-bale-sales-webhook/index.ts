@@ -109,13 +109,21 @@ function productCaption(product: Record<string, unknown>): string {
     ? String((product.seller as Record<string, unknown>).display_name || "مزرعه")
     : String(product.seller_name || "مزرعه");
   const minimum = Number(product.minimum_order_qty || 1);
-  const description = typeof product.description === "string" ? product.description.trim().slice(0, 260) : "";
+  const available = Number(product.available_quantity);
+  const evidence = String(product.quality_evidence_status || "");
+  const qualityLabel = evidence === "specialist_verified" ? "کیفیت: بررسی متخصص"
+    : evidence === "documented" ? "کیفیت: مستند"
+    : evidence === "farmer_declared" ? "کیفیت: اظهار کشاورز"
+    : "کیفیت: اطلاعات مستند ثبت نشده";
+  const description = typeof product.description === "string" ? product.description.trim().slice(0, 220) : "";
   return "🌿 " + name +
-    "\nفروشنده: " + seller +
-    "\nقیمت: " + (Number.isFinite(price) ? price.toLocaleString("fa-IR") : "پس از بررسی اعلام می‌شود") +
+    "\\nفروشنده: " + seller +
+    "\\nقیمت: " + (Number.isFinite(price) ? price.toLocaleString("fa-IR") : "پس از بررسی اعلام می‌شود") +
     " " + currency + " / " + unit +
-    "\nحداقل سفارش: " + (Number.isFinite(minimum) && minimum > 0 ? minimum.toLocaleString("fa-IR") : "۱") + " " + unit +
-    (description ? "\n" + description : "");
+    "\\nموجودی آزاد ثبت‌شده: " + (Number.isFinite(available) ? available.toLocaleString("fa-IR") : "نامشخص") + " " + unit +
+    "\\nحداقل سفارش: " + (Number.isFinite(minimum) && minimum > 0 ? minimum.toLocaleString("fa-IR") : "۱") + " " + unit +
+    "\\n" + qualityLabel +
+    (description ? "\\n" + description : "");
 }
 
 async function sendBalePhoto(chatId: number | string, photoUrl: string, caption: string): Promise<void> {
@@ -641,10 +649,10 @@ const MARKET_KEYBOARD = {
 
 async function getApprovedFarmerProducts(admin: ReturnType<typeof getAdminClient>) {
   const { data: products, error: productError } = await admin.from("marketplace_products")
-    .select("id,seller_id,category_id,name,description,image_urls,price,currency,unit_label,minimum_order_qty,stock_qty,pricing_model,market_section")
+    .select("id,seller_id,category_id,name,description,image_urls,price,currency,unit_label,minimum_order_qty,stock_qty,reserved_qty,quality_grade,pricing_model,market_section,published_at")
     .eq("status", "published").eq("market_section", "farmer_products")
     .eq("pricing_model", "fixed").not("price", "is", null)
-    .order("published_at", { ascending: false }).limit(50);
+    .order("published_at", { ascending: false }).limit(80);
   if (productError) throw new Error("BALE_MARKET_PRODUCTS_FAILED");
   const sellerIds = [...new Set((products || []).map((p: any) => p.seller_id).filter(Boolean))];
   const { data: sellers, error: sellerError } = sellerIds.length
@@ -656,13 +664,37 @@ async function getApprovedFarmerProducts(admin: ReturnType<typeof getAdminClient
   const farmerProducts = (products || []).filter((p: any) => sellerMap.has(p.seller_id));
   const ids = farmerProducts.map((p: any) => p.id);
   const { data: offers, error: offerError } = ids.length
-    ? await admin.from("marketplace_produce_offers").select("product_id")
+    ? await admin.from("marketplace_produce_offers")
+        .select("id,product_id,farm_id,expected_quantity,reserved_quantity,unit_label,availability_state,quantity_confidence,quality_claims,quality_evidence_status,expected_ready_date,updated_at")
         .in("product_id", ids).eq("offer_status", "published").not("farmer_approved_at", "is", null)
     : { data: [], error: null };
   if (offerError) throw new Error("BALE_MARKET_APPROVED_OFFERS_FAILED");
-  const approved = new Set((offers || []).map((offer: any) => offer.product_id));
-  return farmerProducts.filter((p: any) => approved.has(p.id))
-    .map((p: any) => ({ ...p, seller: sellerMap.get(p.seller_id) }));
+  const offerMap = new Map((offers || []).map((offer: any) => [offer.product_id, offer]));
+  return farmerProducts.flatMap((product: any) => {
+    const offer: any = offerMap.get(product.id);
+    if (!offer || offer.expected_quantity === null || offer.expected_quantity === undefined) return [];
+    const offerAvailable = Math.max(0, Number(offer.expected_quantity) - Number(offer.reserved_quantity || 0));
+    const productAvailable = product.stock_qty === null || product.stock_qty === undefined
+      ? null
+      : Math.max(0, Number(product.stock_qty) - Number(product.reserved_qty || 0));
+    const available = productAvailable === null ? offerAvailable : Math.min(offerAvailable, productAvailable);
+    if (!Number.isFinite(available) || available <= 0) return [];
+    return [{
+      ...product,
+      seller: sellerMap.get(product.seller_id),
+      produce_offer_id: offer.id,
+      farm_id: offer.farm_id,
+      offer_unit_label: offer.unit_label,
+      availability_state: offer.availability_state,
+      quantity_confidence: offer.quantity_confidence,
+      quality_claims: offer.quality_claims,
+      quality_evidence_status: offer.quality_evidence_status,
+      expected_ready_date: offer.expected_ready_date,
+      available_quantity: available,
+      offer_updated_at: offer.updated_at,
+      unit_label: offer.unit_label || product.unit_label || "واحد",
+    }];
+  });
 }
 
 async function getBuyerCategories(admin: ReturnType<typeof getAdminClient>) {
