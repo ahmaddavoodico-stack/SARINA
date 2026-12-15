@@ -841,8 +841,23 @@ async function handleBaleBuyerAccount(
       await sendBaleMessage(chatId, "این سفارش در سوابق همین حساب بله پیدا نشد.", MARKET_KEYBOARD);
       return true;
     }
+    if (order.status === "awaiting_payment" && order.buyer_invoice_confirmed_at) {
+      const { data: seller } = await admin.from("marketplace_sellers")
+        .select("display_name,contact_phone,contact_email,city,region").eq("id", order.seller_id).maybeSingle();
+      const contacts = [
+        seller?.contact_phone ? "تلفن فروشنده: " + String(seller.contact_phone) : "",
+        seller?.contact_email ? "ایمیل فروشنده: " + String(seller.contact_email) : "",
+        [seller?.city, seller?.region].filter(Boolean).length ? "محدوده: " + [seller?.city, seller?.region].filter(Boolean).join("، ") : "",
+      ].filter(Boolean).join("\\n");
+      await sendBaleMessage(chatId,
+        "این صورت سفارش قبلاً تأیید شده است. اطلاعات تماس فروشنده: " +
+        (contacts || "در پرونده فروشنده راه تماس مستقیمی ثبت نشده؛ از صندوق پیام SARINA ادامه بده.") +
+        "\\nپرداخت و ارسال مستقیماً بین خریدار و کشاورز هماهنگ می‌شود؛ SARINA وجهی دریافت یا تضمین نمی‌کند.",
+        MARKET_KEYBOARD);
+      return true;
+    }
     if (order.status !== "awaiting_invoice_confirmation" || order.buyer_invoice_confirmed_at) {
-      await sendBaleMessage(chatId, "این فاکتور اکنون در انتظار تأیید نیست یا قبلاً تأیید شده است. وضعیت فعلی: " + baleOrderStatusLabel(order.status), MARKET_KEYBOARD);
+      await sendBaleMessage(chatId, "این فاکتور اکنون در انتظار تأیید نیست. وضعیت فعلی: " + baleOrderStatusLabel(order.status), MARKET_KEYBOARD);
       return true;
     }
     const [{ data: invoice, error: invoiceLookupError }, { data: seller, error: sellerError }] = await Promise.all([
@@ -854,7 +869,7 @@ async function handleBaleBuyerAccount(
     }
     const confirmedAt = new Date().toISOString();
     const { data: changed, error: orderUpdateError } = await admin.from("marketplace_orders")
-      .update({ status: "awaiting_payment", buyer_invoice_confirmed_at: confirmedAt })
+      .update({ status: "awaiting_payment", buyer_invoice_confirmed_at: confirmedAt, reservation_expires_at: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString() })
       .eq("id", order.id).eq("status", "awaiting_invoice_confirmation")
       .is("buyer_invoice_confirmed_at", null).select("id").maybeSingle();
     if (orderUpdateError || !changed) {
