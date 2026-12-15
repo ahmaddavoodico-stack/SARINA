@@ -848,11 +848,11 @@ async function handleBaleBuyerAccount(
         seller?.contact_phone ? "تلفن فروشنده: " + String(seller.contact_phone) : "",
         seller?.contact_email ? "ایمیل فروشنده: " + String(seller.contact_email) : "",
         [seller?.city, seller?.region].filter(Boolean).length ? "محدوده: " + [seller?.city, seller?.region].filter(Boolean).join("، ") : "",
-      ].filter(Boolean).join("\\n");
+      ].filter(Boolean).join("\n");
       await sendBaleMessage(chatId,
         "این صورت سفارش قبلاً تأیید شده است. اطلاعات تماس فروشنده: " +
         (contacts || "در پرونده فروشنده راه تماس مستقیمی ثبت نشده؛ از صندوق پیام SARINA ادامه بده.") +
-        "\\nپرداخت و ارسال مستقیماً بین خریدار و کشاورز هماهنگ می‌شود؛ SARINA وجهی دریافت یا تضمین نمی‌کند.",
+        "\nپرداخت و ارسال مستقیماً بین خریدار و کشاورز هماهنگ می‌شود؛ SARINA وجهی دریافت یا تضمین نمی‌کند.",
         MARKET_KEYBOARD);
       return true;
     }
