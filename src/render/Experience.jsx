@@ -17,7 +17,7 @@ function SelectedStructureEditControl({ structures }) {
   const structure = structures.find((item) => item.id === selectedId && String(item.id).startsWith('asset-'));
   if (!structure) return null;
   return <Html position={[structure.x, structure.y + (structure.footprint?.height || 3) + 1.8, structure.z]} center distanceFactor={18} style={{ pointerEvents: 'auto' }}>
-    <button type="button" aria-label="ویرایش سازه" title="ویرایش سازه" onPointerDown={(e) => { e.stopPropagation(); e.nativeEvent.stopImmediatePropagation?.(); }} onClick={(e) => { e.stopPropagation(); window.dispatchEvent(new CustomEvent('sarina:edit-farm-asset', { detail: { assetId: String(structure.id).replace(/^asset-/, '') } })); }} style={{ width: 34, height: 34, border: '2px solid white', borderRadius: '50%', background: '#238447', color: 'white', fontSize: 18, fontWeight: 900, boxShadow: '0 2px 10px #203b2860', cursor: 'pointer' }}>✎</button>
+    <button type="button" aria-label="ویرایش" onPointerDown={(e) => { e.stopPropagation(); e.nativeEvent.stopImmediatePropagation?.(); }} onClick={(e) => { e.stopPropagation(); window.dispatchEvent(new CustomEvent('sarina:edit-farm-asset', { detail: { assetId: String(structure.id).replace(/^asset-/, '') } })); }} style={{ width: 42, height: 42, border: '2px solid white', borderRadius: '50%', background: '#176b3a', color: 'white', fontSize: 21, fontWeight: 900, boxShadow: '0 3px 12px #203b2860', cursor: 'pointer', touchAction: 'manipulation' }}>✎</button>
   </Html>;
 }
 
