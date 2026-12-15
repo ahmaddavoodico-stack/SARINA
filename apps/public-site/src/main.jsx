@@ -203,7 +203,7 @@ function InquiryModal({ product, onClose, onOpenInbox, verifiedEmail }) {
                  </> : <>
                    <label>نام شما<input required maxLength="120" value={form.buyer_name} onChange={e => update("buyer_name", e.target.value)} placeholder="نام و نام خانوادگی" /></label>
                    <label>روش تماس<select value={form.contact_method} onChange={e => update("contact_method", e.target.value)}><option value="whatsapp">واتساپ</option><option value="phone">تماس تلفنی</option><option value="email">ایمیل</option></select></label>
-                   <label>شماره تماس تأییدشده<input type="tel" maxLength="40" required value={form.contact_phone} readOnly dir="ltr" /><small>شماره تماس برای هماهنگی سفارش دریافت می‌شود.</small></label>
+                   <label>شماره تماس برای هماهنگی سفارش<input type="tel" maxLength="40" required value={form.contact_phone} onChange={e => update("contact_phone", e.target.value)} placeholder="+98..." dir="ltr" /><small>این شماره برای هماهنگی مستقیم سفارش با فروشنده استفاده می‌شود و روش ورود یا تأیید هویت نیست.</small></label>
                    <label>ترجیح دریافت پاسخ<select value={form.reply_channel} onChange={e => update("reply_channel", e.target.value)}><option value="site">صندوق پیام سایت SARINA</option><option value="bale">پیام‌رسان بله</option><option value="telegram">تلگرام</option><option value="whatsapp">واتساپ</option></select></label>
                    <label>ایمیل تأییدشده<input type="email" maxLength="180" required value={form.contact_email} readOnly dir="ltr" /><small>این ایمیل برای ورود تأیید شده است.</small></label>
                    {!isFarmerProduce && <label>کشور<input required={isPricedOrder} maxLength="80" value={form.country} onChange={e => update("country", e.target.value)} placeholder="کشور" /></label>}
@@ -222,7 +222,7 @@ function InquiryModal({ product, onClose, onOpenInbox, verifiedEmail }) {
               {error && <p className="inquiry-error" role="alert">{error}</p>}
               <button className="primary inquiry-submit" type="submit" disabled={sending}>{sending ? "در حال ثبت..." : isPricedOrder ? "ثبت درخواست خرید" : "ارسال درخواست خرید"}</button>
               {isPricedOrder && <p className="inquiry-privacy">ثبت سفارش به معنی پرداخت نیست. ترجیح دریافت پاسخ شما ثبت می‌شود؛ اتصال خودکار پیام‌رسان‌های بیرونی در مرحله بعد فعال خواهد شد.</p>}
-              <p className="inquiry-privacy">شماره تماس شما پیش از ثبت سفارش با کد پیامکی تأیید شده است و در ویترین عمومی نمایش داده نمی‌شود.</p>
+              <p className="inquiry-privacy">ایمیل ورود شما تأیید شده است. شماره تماس فقط برای هماهنگی سفارش دریافت می‌شود و در ویترین عمومی نمایش داده نخواهد شد.</p>
             </form>
           </>
         )}
