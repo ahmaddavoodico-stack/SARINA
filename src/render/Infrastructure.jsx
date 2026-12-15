@@ -80,7 +80,6 @@ export function Waterways({ waterways }) {
   return <group>{waterways.map((w) => <Canal key={w.id} w={w} />)}</group>;
 }
 
-
 /** Persistent name label: structure identity stays visible on the map without opening a form. */
 function StructureNameTag({ s, y }) {
   return <Html position={[0, y, 0]} center distanceFactor={24} zIndexRange={[30, 0]} style={{ pointerEvents: 'none' }}>
@@ -103,6 +102,7 @@ function Structure({ s }) {
   if (s.type === 'water_reservoir') {
     return (
       <group position={[s.x, s.y, s.z]} rotation={[0, s.yawRad, 0]} {...pick}>
+        <StructureNameTag s={s} y={Math.max(1.6, f.height + 1.1)} />
         <mesh position={[0, 0.22, 0]} receiveShadow>
           <boxGeometry args={[f.width, 0.44, f.depth]} />
           <meshStandardMaterial color={hl ? "#fde047" : "#b9c1c2"} roughness={0.72} transparent={fade} opacity={fade ? 0.2 : 1} depthWrite={!fade} />
@@ -118,6 +118,7 @@ function Structure({ s }) {
   if (s.type === 'fish_pond') {
     return (
       <group position={[s.x, s.y, s.z]} rotation={[0, s.yawRad, 0]} {...pick}>
+        <StructureNameTag s={s} y={Math.max(1.6, f.height + 1.1)} />
         <mesh position={[0, 0.2, 0]} receiveShadow>
           <boxGeometry args={[f.width, 0.4, f.depth]} />
           <meshStandardMaterial color={hl ? "#fde047" : "#8b6b45"} roughness={0.98} transparent={fade} opacity={fade ? 0.2 : 1} depthWrite={!fade} />
@@ -130,12 +131,13 @@ function Structure({ s }) {
     );
   }
 
-  if (s.type === 'greenhouse') { return ( <group position={[s.x, s.y, s.z]} rotation={[0, s.yawRad, 0]} {...pick}><StructureNameTag s={s} y={f.height + 1.3} /><mesh position={[0, f.height / 2, 0]} castShadow><boxGeometry args={[f.width, f.height, f.depth]} /><meshPhysicalMaterial color="#b9d9c0" transparent opacity={fade ? 0.12 : 0.3} depthWrite={!fade} roughness={0.22} /></mesh>{Array.from({ length: Math.max(3, Math.min(9, Math.round(f.width / 3))) }, (_, i) => <mesh key={i} position={[-f.width / 2 + (i + 0.5) * f.width / Math.max(3, Math.min(9, Math.round(f.width / 3))), f.height / 2, 0]}><boxGeometry args={[0.07, f.height, f.depth]} /><meshStandardMaterial color="#668b73" metalness={0.45} /></mesh>)}</group> ); }
+  if (s.type === 'greenhouse') { return ( <group position={[s.x, s.y, s.z]} rotation={[0, s.yawRad, 0]} {...pick}><StructureNameTag s={s} y={f.height + 1.3} /><mesh position={[0, f.height / 2, 0]} castShadow><boxGeometry args={[f.width, f.height, f.depth]} /><meshPhysicalMaterial color="#b9d9c0" transparent opacity={0.3} roughness={0.22} /></mesh>{Array.from({ length: Math.max(3, Math.min(9, Math.round(f.width / 3))) }, (_, i) => <mesh key={i} position={[-f.width / 2 + (i + 0.5) * f.width / Math.max(3, Math.min(9, Math.round(f.width / 3))), f.height / 2, 0]}><boxGeometry args={[0.07, f.height, f.depth]} /><meshStandardMaterial color="#668b73" metalness={0.45} /></mesh>)}</group> ); }
 
   if (s.shape === 'cylinder') {
     const r = f.diameter / 2;
     return (
       <group position={[s.x, s.y, s.z]} {...pick}>
+        <StructureNameTag s={s} y={f.height + 1.3} />
         <mesh position={[0, f.height / 2, 0]} castShadow receiveShadow>
           <cylinderGeometry args={[r, r, f.height, 32]} />
           <meshStandardMaterial color={hl ? '#fde047' : '#cbd5e1'} metalness={0.6} roughness={0.35} transparent={fade} opacity={fade ? 0.2 : 1} depthWrite={!fade} />
@@ -165,6 +167,7 @@ function Structure({ s }) {
 
   return (
     <group position={[s.x, s.y, s.z]} rotation={[0, s.yawRad, 0]} {...pick}>
+      <StructureNameTag s={s} y={f.height + 1.3} />
       <mesh position={[0, f.height / 2, 0]} castShadow receiveShadow>
         <boxGeometry args={[f.width, f.height, f.depth]} />
         <meshStandardMaterial color={wallColour} roughness={0.6} transparent={fade} opacity={fade ? 0.18 : 1} depthWrite={!fade} />

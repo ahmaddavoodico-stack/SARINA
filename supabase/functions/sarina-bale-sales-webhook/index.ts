@@ -84,47 +84,105 @@ async function sendBaleMessage(chatId: number | string, message: string, replyMa
   if (!response.ok || result.ok !== true) throw new Error("BALE_SEND_FAILED");
 }
 
-async function sendBalePhoto(chatId: number | string, photo: string, caption: string): Promise<void> {
+const WELCOME_AUDIO_BUCKET = "sarina-shared-audio";
+const WELCOME_AUDIO_PATH = "bale/parisa-welcome-fa.wav";
+const WELCOME_AUDIO_TEXT =
+  "سلام، من سارینا هستم. خوشحالم که به جمع ما پیوستی. از امروز در کنار تو هستم تا در مدیریت مزرعه، شناخت فرصت‌های بهتر، افزایش بهره‌وری و فروش محصولاتت همراهت باشم. اینجا هیچ کشاورزی تنها نیست. به سارینا خوش آمدی.";
+
+async function sendBaleAudio(chatId: number | string, audio: Blob): Promise<void> {
   const token = getBotToken();
-  const response = await fetch(`${BALE_API}/bot${token}/sendPhoto`, {
-    method: "POST", headers: { "content-type": "application/json" },
-    signal: AbortSignal.timeout(12_000),
-    body: JSON.stringify({ chat_id: chatId, photo, caption: caption.slice(0, 1000) }),
+  const form = new FormData();
+  form.set("chat_id", String(chatId));
+  form.set("audio", audio, "sarina-welcome-parisa.wav");
+  const response = await fetch(`${BALE_API}/bot${token}/sendAudio`, {
+    method: "POST",
+    body: form,
+    signal: AbortSignal.timeout(20_000),
   });
   let result: Record<string, unknown> = {};
-  try { result = await response.json(); } catch { throw new Error("BALE_PHOTO_INVALID_RESPONSE"); }
-  if (!response.ok || result.ok !== true) throw new Error("BALE_PHOTO_SEND_FAILED");
+  try { result = await response.json(); } catch { throw new Error("BALE_AUDIO_INVALID_RESPONSE"); }
+  if (!response.ok || result.ok !== true) throw new Error("BALE_AUDIO_SEND_FAILED");
 }
 
-function getProductImageUrl(value: unknown): string | null {
-  const entries = Array.isArray(value) ? value : value ? [value] : [];
-  for (const entry of entries) {
-    const candidate = typeof entry === "string" ? entry :
-      entry && typeof entry === "object"
-        ? String((entry as Record<string, unknown>).url ?? (entry as Record<string, unknown>).publicUrl ?? "")
-        : "";
-    if (/^https:\/\//i.test(candidate)) return candidate;
+async function generateWelcomeAudio(): Promise<{ created: boolean; bytes?: number }> {
+  const admin = getAdminClient();
+  const storage = admin.storage.from(WELCOME_AUDIO_BUCKET);
+  const existing = await storage.download(WELCOME_AUDIO_PATH);
+  if (existing.data) return { created: false, bytes: existing.data.size };
+
+  const apiBase = (Deno.env.get("SARINA_VOICE_API_BASE_URL") ?? "").replace(/\/$/, "");
+  const internalSecret = Deno.env.get("SARINA_VOICE_INTERNAL_SECRET") ?? "";
+  if (!apiBase || internalSecret.length < 32) throw new Error("SARINA_WELCOME_VOICE_NOT_CONFIGURED");
+  const response = await fetch(apiBase + "/v1/synthesize", {
+    method: "POST",
+    headers: { "content-type": "application/json", "x-sarina-voice-secret": internalSecret },
+    body: JSON.stringify({ text: WELCOME_AUDIO_TEXT, language: "fa" }),
+    signal: AbortSignal.timeout(55_000),
+  });
+  if (!response.ok) throw new Error("SARINA_WELCOME_VOICE_SYNTHESIS_FAILED");
+  const audio = await response.blob();
+  if (audio.size < 1024 || audio.size > 10 * 1024 * 1024 || audio.type !== "audio/wav") {
+    throw new Error("SARINA_WELCOME_VOICE_INVALID_AUDIO");
   }
-  return null;
+  const header = new Uint8Array(await audio.slice(0, 12).arrayBuffer());
+  if (String.fromCharCode(...header.slice(0, 4)) !== "RIFF" ||
+      String.fromCharCode(...header.slice(8, 12)) !== "WAVE") {
+    throw new Error("SARINA_WELCOME_VOICE_INVALID_WAV");
+  }
+  const { error } = await storage.upload(WELCOME_AUDIO_PATH, audio, {
+    contentType: "audio/wav", cacheControl: "31536000", upsert: true,
+  });
+  if (error) throw new Error("SARINA_WELCOME_VOICE_STORAGE_FAILED");
+  return { created: true, bytes: audio.size };
 }
 
-function productCaption(product: any): string {
-  const name = String(product.name || "محصول مزرعه").slice(0, 100);
-  const description = String(product.description || "محصول عرضه‌شده از مزرعه؛ جزئیات بیشتر هنگام هماهنگی با کشاورز اعلام می‌شود.")
-    .replace(/\s+/g, " ").slice(0, 220);
-  const seller = String(product.seller?.display_name || product.seller_name || "مزرعه تأییدشده").slice(0, 80);
-  const price = product.price === null || product.price === undefined
-    ? "قیمت پس از هماهنگی اعلام می‌شود"
-    : Number(product.price).toLocaleString("fa-IR") + " " + String(product.currency || "") + " / " + String(product.unit_label || "واحد");
-  return "🌿 " + name + "\n" + description + "\n🏡 " + seller + "\n💰 " + price;
-}
+async function sendWelcomeAudioOnce(
+  chatId: number | string,
+): Promise<"sent" | "already_sent" | "unavailable"> {
+  const admin = getAdminClient();
+  try {
+    const { data: audio, error: audioError } = await admin.storage
+      .from(WELCOME_AUDIO_BUCKET).download(WELCOME_AUDIO_PATH);
+    if (audioError || !audio) return "unavailable";
 
-async function sendProductCards(chatId: number | string, products: any[]): Promise<void> {
-  for (const product of products.slice(0, 8)) {
-    const caption = productCaption(product);
-    const imageUrl = getProductImageUrl(product.image_urls ?? product.image_url);
-    if (imageUrl) await sendBalePhoto(chatId, imageUrl, caption);
-    else await sendBaleMessage(chatId, caption);
+    const externalChatId = String(chatId);
+    const { error: insertError } = await admin.from("sarina_bale_welcome_deliveries")
+      .insert({ external_chat_id: externalChatId, delivery_status: "sending" });
+    if (insertError?.code === "23505") {
+      const { data: prior, error: lookupError } = await admin.from("sarina_bale_welcome_deliveries")
+        .select("delivery_status").eq("external_chat_id", externalChatId).maybeSingle();
+      if (lookupError) return "unavailable";
+      if (prior?.delivery_status !== "failed") return "already_sent";
+      const { data: retry, error: retryError } = await admin.from("sarina_bale_welcome_deliveries")
+        .update({ delivery_status: "sending", updated_at: new Date().toISOString() })
+        .eq("external_chat_id", externalChatId).eq("delivery_status", "failed")
+        .select("external_chat_id").maybeSingle();
+      if (retryError || !retry) return "already_sent";
+    } else if (insertError) {
+      return "unavailable";
+    }
+
+    try {
+      await sendBaleAudio(chatId, audio);
+      await admin.from("sarina_bale_welcome_deliveries").update({
+        delivery_status: "sent",
+        sent_at: new Date().toISOString(),
+        updated_at: new Date().toISOString(),
+      }).eq("external_chat_id", externalChatId);
+      return "sent";
+    } catch (error) {
+      await admin.from("sarina_bale_welcome_deliveries").update({
+        delivery_status: "failed",
+        updated_at: new Date().toISOString(),
+      }).eq("external_chat_id", externalChatId);
+      const code = error instanceof Error ? error.message : "UNKNOWN";
+      console.warn("SARINA_BALE_WELCOME_AUDIO_UNAVAILABLE", code.slice(0, 80));
+      return "unavailable";
+    }
+  } catch (error) {
+    const code = error instanceof Error ? error.message : "UNKNOWN";
+    console.warn("SARINA_BALE_WELCOME_AUDIO_UNAVAILABLE", code.slice(0, 80));
+    return "unavailable";
   }
 }
 
@@ -402,7 +460,7 @@ async function routeBaleOrderMessage(
   // The most recently linked order is the active Bale chat context.
   const conversation = conversations[0];
   const { data: order, error: orderError } = await admin.from("marketplace_orders")
-    .select("id,buyer_inbox_thread_id")
+    .select("id,order_number,seller_id,status,buyer_inbox_thread_id")
     .eq("id", conversation.source_order_id)
     .eq("order_source", "public_site")
     .maybeSingle();
@@ -429,6 +487,41 @@ async function routeBaleOrderMessage(
     if (retryEventError) throw new Error("BALE_EVENT_RETRY_RESET_FAILED");
   } else if (eventError) {
     throw new Error("BALE_EVENT_DEDUP_SAVE_FAILED");
+  }
+
+  const normalizedOrderCommand = text.trim().normalize("NFKC");
+  if (/^(لغو سفارش|لغو|cancel order)$/iu.test(normalizedOrderCommand)) {
+    if (!["awaiting_invoice_confirmation", "pending_seller_confirmation", "awaiting_payment"].includes(order.status)) {
+      await admin.from("marketplace_channel_events").update({ processing_status: "processed", processed_at: new Date().toISOString() })
+        .eq("channel", "bale").eq("external_event_id", String(updateId));
+      await sendBaleMessage(chatId, "این سفارش در وضعیت فعلی قابل لغو نیست. اگر نیاز به پیگیری داری، همین‌جا پیام بفرست.");
+      return true;
+    }
+    const { data: cancelled, error: cancelError } = await admin.from("marketplace_orders")
+      .update({ status: "cancelled", fulfillment_status: "not_arranged", seller_note: "خریدار سفارش را از ربات بله لغو کرد." })
+      .eq("id", order.id).eq("status", order.status).select("id").maybeSingle();
+    if (cancelError) throw new Error("BALE_ORDER_CANCELLATION_FAILED");
+    if (!cancelled) {
+      await admin.from("marketplace_channel_events").update({ processing_status: "processed", processed_at: new Date().toISOString() })
+        .eq("channel", "bale").eq("external_event_id", String(updateId));
+      await sendBaleMessage(chatId, "وضعیت سفارش هم‌زمان تغییر کرده است؛ لطفاً وضعیت جدید را بررسی کن.");
+      return true;
+    }
+    const { data: seller } = await admin.from("marketplace_sellers").select("owner_user_id").eq("id", order.seller_id).maybeSingle();
+    if (seller?.owner_user_id) {
+      await admin.from("sarina_companion_notifications").update({
+        title: "سفارش توسط خریدار لغو شد",
+        message_text: "خریدار سفارش " + order.order_number + " را لغو کرد. در صورت وجود رزرو، مقدار آن به موجودی قابل‌عرضه بازگشت.",
+        payload: { order_id: order.id, order_number: order.order_number, status: "cancelled", buyer_response: "cancelled" }
+      }).eq("source_order_id", order.id).eq("recipient_user_id", seller.owner_user_id);
+    }
+    await admin.from("marketplace_channel_conversations").update({
+      last_message_at: new Date().toISOString(), updated_at: new Date().toISOString()
+    }).eq("id", conversation.id);
+    await admin.from("marketplace_channel_events").update({ processing_status: "processed", processed_at: new Date().toISOString() })
+      .eq("channel", "bale").eq("external_event_id", String(updateId));
+    await sendBaleMessage(chatId, "سفارش " + order.order_number + " لغو شد. در صورت وجود رزرو، مقدار آن به موجودی قابل‌عرضه کشاورز بازگشت.");
+    return true;
   }
 
   const { error: messageError } = await admin.from("marketplace_buyer_inbox_messages").insert({
@@ -1216,19 +1309,19 @@ Deno.serve(async (req: Request) => {
   const isWebhookPath =
     (pathname === expectedPath || pathname === expectedPath + "/") ||
     querySecret === pathSecret;
-  const registerViaHeader =
-    body.action === "register_webhook" &&
-    req.headers.get("x-sarina-webhook-secret") === pathSecret;
+  const adminHeaderAuthorized = req.headers.get("x-sarina-webhook-secret") === pathSecret;
+  const registerViaHeader = body.action === "register_webhook" && adminHeaderAuthorized;
+  const generateWelcomeViaHeader = body.action === "generate_welcome_audio" && adminHeaderAuthorized;
 
   // One-time migration from the old path-style webhook URL.
   const looksLikeBaleUpdate =
     (typeof body.update_id === "number" || typeof body.update_id === "string") &&
     Boolean(body.message && typeof body.message === "object");
-  if (!isWebhookPath && !registerViaHeader && looksLikeBaleUpdate) {
+  if (!isWebhookPath && !registerViaHeader && !generateWelcomeViaHeader && looksLikeBaleUpdate) {
     await registerWebhook(pathSecret);
     return json({ ok: true, webhook_migrated: true });
   }
-  if (!isWebhookPath && !registerViaHeader) {
+  if (!isWebhookPath && !registerViaHeader && !generateWelcomeViaHeader) {
     console.warn("SARINA_BALE_WEBHOOK_AUTH_MISMATCH", JSON.stringify({
       configured: pathSecret.length >= 32,
       configuredLength: pathSecret.length,
@@ -1242,6 +1335,11 @@ Deno.serve(async (req: Request) => {
 
   try {
     if (body.action === "register_webhook") return await registerWebhook(pathSecret);
+    if (body.action === "generate_welcome_audio") {
+      if (!generateWelcomeViaHeader) return json({ error: "Not found" }, 404);
+      const result = await generateWelcomeAudio();
+      return json({ ok: true, welcome_audio: result.created ? "created" : "already_exists", bytes: result.bytes ?? null });
+    }
 
     const updateId = body.update_id;
     const message = body.message as Record<string, unknown> | undefined;
@@ -1267,11 +1365,15 @@ Deno.serve(async (req: Request) => {
     }
 
     if (isStartCommand(text)) {
-      await sendBaleMessage(chatId,
-        "سلام به بازار مزرعه 🌱\nدر این ربات فقط محصولات تأییدشده و آماده عرضه مزارع نمایش داده می‌شوند.\n\n" +
-        CONSENT_PROMPT + "\n\nپس از موافقت، فهرست محصولات مزرعه را می‌بینی.",
-        MARKET_KEYBOARD);
-      return json({ ok: true, consent_required: true });
+      const welcomeAudioState = await sendWelcomeAudioOnce(chatId);
+      await sendBaleMessage(
+        chatId,
+        "سلام به بازار مزرعه 🌱\nمحصولات مزارع و نهاده‌های کشاورزی را ببین، سفارش ثبت کن یا برای خرید عمده مذاکره کن.\n\n" +
+          (welcomeAudioState === "unavailable" ? WELCOME_AUDIO_TEXT + "\n\n" : "") +
+          CONSENT_PROMPT + "\n\nبرای شروع، یکی از گزینه‌های منو را انتخاب کن.",
+        MARKET_KEYBOARD,
+      );
+      return json({ ok: true, consent_required: true, welcome_audio: welcomeAudioState });
     }
 
     const linkMatch = text.match(/^پیوند\s+([a-z0-9-]{60,100})$/iu);

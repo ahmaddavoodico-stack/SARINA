@@ -9,52 +9,6 @@ const reply=(status:number,body:Record<string,unknown>,origin="")=>new Response(
 const isUuid=(v:unknown):v is string=>typeof v==="string"&&/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(v);
 function allowedOrigin(value:string|null){if(!value)return "";try{const u=new URL(value),h=u.hostname.toLowerCase();if(u.protocol!=="https:")return "";if(h==="sarina-two.vercel.app"||h==="sarina-two-sarina6.vercel.app"||(h.startsWith("sarina-")&&!h.startsWith("sarina-public-site-")&&h.endsWith("-sarina6.vercel.app")))return value;}catch{}return "";}
 
-async function adjustReservedQty(admin:any,productId:string,sellerId:string,quantity:number,delta:1|-1){
- for(let attempt=0;attempt<5;attempt++){
-  const{data:product,error}=await admin.from("marketplace_products").select("stock_qty,reserved_qty").eq("id",productId).eq("seller_id",sellerId).maybeSingle();
-  if(error||!product)return{ok:false,code:"PRODUCT_STOCK_UNAVAILABLE"};
-  const current=Number(product.reserved_qty||0),stock=product.stock_qty===null?null:Number(product.stock_qty);
-  const next=delta===1?current+quantity:Math.max(0,current-quantity);
-  if(delta===1&&(stock===null||next>stock))return{ok:false,code:"INSUFFICIENT_STOCK"};
-  const{data:changed,error:writeError}=await admin.from("marketplace_products").update({reserved_qty:next}).eq("id",productId).eq("reserved_qty",current).select("id").maybeSingle();
-  if(writeError)return{ok:false,code:"STOCK_RESERVATION_FAILED"};
-  if(changed)return{ok:true};
- }
- return{ok:false,code:"STOCK_CHANGED_RETRY"};
-}
-
-async function reserveOrderStock(admin:any,orderId:string,sellerId:string){
- const{data:order,error:orderError}=await admin.from("marketplace_orders").select("stock_reserved_at").eq("id",orderId).maybeSingle();
- if(orderError||!order)return{ok:false,code:"ORDER_STOCK_STATE_UNAVAILABLE"};
- if(order.stock_reserved_at)return{ok:true,already:true};
- const{data:items,error:itemsError}=await admin.from("marketplace_order_items").select("product_id,quantity").eq("order_id",orderId).limit(1);
- if(itemsError||!items?.length||!items[0].product_id)return{ok:false,code:"ORDER_ITEM_NOT_FOUND"};
- const item=items[0],quantity=Number(item.quantity);
- const adjusted=await adjustReservedQty(admin,item.product_id,sellerId,quantity,1);
- if(!adjusted.ok)return adjusted;
- const{data:marked,error:markError}=await admin.from("marketplace_orders").update({stock_reserved_at:new Date().toISOString()}).eq("id",orderId).is("stock_reserved_at",null).select("id").maybeSingle();
- if(markError||!marked){
-  const{data:latest}=await admin.from("marketplace_orders").select("stock_reserved_at").eq("id",orderId).maybeSingle();
-  if(latest?.stock_reserved_at)return{ok:true,already:true};
-  await adjustReservedQty(admin,item.product_id,sellerId,quantity,-1);
-  return{ok:false,code:"STOCK_RESERVATION_FAILED"};
- }
- return{ok:true,already:false};
-}
-
-async function releaseOrderStock(admin:any,orderId:string,sellerId:string){
- const{data:order,error}=await admin.from("marketplace_orders").select("stock_reserved_at").eq("id",orderId).maybeSingle();
- if(error||!order)return{ok:false,code:"ORDER_STOCK_STATE_UNAVAILABLE"};
- if(!order.stock_reserved_at)return{ok:true,already:true};
- const{data:items,error:itemsError}=await admin.from("marketplace_order_items").select("product_id,quantity").eq("order_id",orderId).limit(1);
- if(itemsError||!items?.length||!items[0].product_id)return{ok:false,code:"ORDER_ITEM_NOT_FOUND"};
- const adjusted=await adjustReservedQty(admin,items[0].product_id,sellerId,Number(items[0].quantity),-1);
- if(!adjusted.ok)return adjusted;
- const{error:clearError}=await admin.from("marketplace_orders").update({stock_reserved_at:null}).eq("id",orderId);
- if(clearError)return{ok:false,code:"STOCK_RELEASE_MARKER_FAILED"};
- return{ok:true,already:false};
-}
-
 Deno.serve(async(req:Request)=>{
  const origin=allowedOrigin(req.headers.get("origin"));
  if(req.method==="OPTIONS")return new Response("ok",{headers:{"Access-Control-Allow-Origin":origin,"Access-Control-Allow-Headers":"authorization, x-client-info, apikey, content-type","Access-Control-Allow-Methods":"POST, OPTIONS","Vary":"Origin"}});
@@ -86,8 +40,6 @@ Deno.serve(async(req:Request)=>{
  if(order.reservation_expires_at&&new Date(order.reservation_expires_at).getTime()<Date.now())return reply(409,{ok:false,code:"ORDER_EXPIRED"},origin);
 
  if(body.action==="decline"){
-  const released=await releaseOrderStock(admin,order.id,seller.id);
-  if(!released.ok)return reply(503,{ok:false,code:released.code},origin);
   const{data:changed,error:updateError}=await admin.from("marketplace_orders").update({
    status:"cancelled",fulfillment_status:"not_arranged",
    seller_note:"فروشنده امکان پذیرش این سفارش را تأیید نکرد."
@@ -118,14 +70,14 @@ Deno.serve(async(req:Request)=>{
 
  const{data:claimed,error:claimError}=await admin.from("marketplace_orders")
   .update({status:"awaiting_payment",reservation_expires_at:new Date(Date.now()+24*60*60*1000).toISOString()}).eq("id",order.id).eq("status","pending_seller_confirmation")
-  .select("id").maybeSingle();
- if(claimError||!claimed)return reply(409,{ok:false,code:"ORDER_ALREADY_PROCESSED"},origin);
-
- const reserved=await reserveOrderStock(admin,order.id,seller.id);
- if(!reserved.ok){
-  await admin.from("marketplace_orders").update({status:"pending_seller_confirmation"}).eq("id",order.id).eq("status","awaiting_payment");
-  return reply(reserved.code==="INSUFFICIENT_STOCK"?409:503,{ok:false,code:reserved.code},origin);
+  .select("id,stock_reserved_at").maybeSingle();
+ if(claimError){
+  const detail=String(claimError.message||"");
+  const insufficient=detail.includes("INSUFFICIENT_PRODUCE_QUANTITY")||detail.includes("INSUFFICIENT_PRODUCT_STOCK");
+  return reply(insufficient?409:503,{ok:false,code:insufficient?"INSUFFICIENT_STOCK":"INVENTORY_RESERVATION_FAILED"},origin);
  }
+ if(!claimed)return reply(409,{ok:false,code:"ORDER_ALREADY_PROCESSED"},origin);
+ if(!claimed.stock_reserved_at)return reply(503,{ok:false,code:"INVENTORY_RESERVATION_NOT_CONFIRMED"},origin);
 
  const taskTitle="آماده‌سازی و ارسال سفارش "+order.order_number;
  let taskCreated=false;
@@ -133,8 +85,7 @@ Deno.serve(async(req:Request)=>{
   const{data:existingTask,error:existingError}=await admin.from("marketplace_sales_tasks")
    .select("id").eq("order_id",order.id).eq("task_type","delivery").maybeSingle();
   if(existingError){
-   await releaseOrderStock(admin,order.id,seller.id);
-   await admin.from("marketplace_orders").update({status:"pending_seller_confirmation"}).eq("id",order.id);
+   await admin.from("marketplace_orders").update({status:"pending_seller_confirmation"}).eq("id",order.id).eq("status","awaiting_payment");
    return reply(503,{ok:false,code:"TASK_LOOKUP_FAILED"},origin);
   }
   if(!existingTask){
@@ -146,8 +97,7 @@ Deno.serve(async(req:Request)=>{
       ". پس از پرداخت/تسویه، بسته‌بندی، هزینه و روش حمل را با خریدار هماهنگ و ارسال را انجام دهید."
    });
    if(taskError){
-    await releaseOrderStock(admin,order.id,seller.id);
-    await admin.from("marketplace_orders").update({status:"pending_seller_confirmation"}).eq("id",order.id);
+    await admin.from("marketplace_orders").update({status:"pending_seller_confirmation"}).eq("id",order.id).eq("status","awaiting_payment");
     return reply(503,{ok:false,code:"FULFILLMENT_TASK_CREATE_FAILED"},origin);
    }
    taskCreated=true;
@@ -159,8 +109,7 @@ Deno.serve(async(req:Request)=>{
  }).eq("id",order.id).eq("status","awaiting_payment");
  if(updateError){
   if(taskCreated)await admin.from("marketplace_sales_tasks").delete().eq("order_id",order.id).eq("task_type","delivery");
-  await releaseOrderStock(admin,order.id,seller.id);
-  await admin.from("marketplace_orders").update({status:"pending_seller_confirmation"}).eq("id",order.id);
+  await admin.from("marketplace_orders").update({status:"pending_seller_confirmation"}).eq("id",order.id).eq("status","awaiting_payment");
   return reply(503,{ok:false,code:"ORDER_UPDATE_FAILED"},origin);
  }
  await admin.from("sarina_companion_notifications").update({

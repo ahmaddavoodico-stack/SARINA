@@ -18,23 +18,10 @@ begin
     order by reservation_expires_at
     for update skip locked
   loop
-    if v_order.status = 'awaiting_payment' and v_order.stock_reserved_at is not null then
-      select product_id, quantity into v_item
-      from public.marketplace_order_items
-      where order_id = v_order.id
-      order by created_at
-      limit 1;
-
-      if found and v_item.product_id is not null then
-        update public.marketplace_products
-        set reserved_qty = greatest(0, coalesce(reserved_qty, 0) - v_item.quantity)
-        where id = v_item.product_id and seller_id = v_order.seller_id;
-      end if;
-    end if;
+    -- The order-status trigger releases product and farmer-offer quantities atomically.
 
     update public.marketplace_orders
     set status = 'cancelled',
-        stock_reserved_at = null,
         fulfillment_status = 'not_arranged',
         seller_note = case
           when v_order.status = 'awaiting_payment'
