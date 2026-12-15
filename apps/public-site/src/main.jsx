@@ -84,6 +84,7 @@ function InquiryModal({ product, onClose, onOpenInbox, verifiedPhone }) {
     const endpoint = isPricedOrder ? "public-marketplace-order" : "public-marketplace-inquiry";
     const body = isPricedOrder
       ? { ...form, product_id: product.product_id || product.id,
+          produce_offer_id: product.isProduceOffer ? product.id.replace(/^offer-/, "") : null,
           target_quantity: Number(form.target_quantity),
           packaging_option_id: null, package_count: null,
           country: isFarmerProduce ? "" : form.country, city: isFarmerProduce ? "" : form.city,
