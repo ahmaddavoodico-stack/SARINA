@@ -3848,6 +3848,73 @@ export type Database = {
           id: string
           line_total: number
           order_id: string
+          produce_offer_id: string | null
+          product_id: string | null
+          product_name_snapshot: string
+          product_snapshot: Json
+          quantity: number
+          sku_snapshot: string | null
+          unit_label: string
+          unit_price: number
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          line_total: number
+          order_id: string
+          produce_offer_id?: string | null
+          product_id?: string | null
+          product_name_snapshot: string
+          product_snapshot?: Json
+          quantity: number
+          sku_snapshot?: string | null
+          unit_label: string
+          unit_price: number
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          line_total?: number
+          order_id?: string
+          produce_offer_id?: string | null
+          product_id?: string | null
+          product_name_snapshot?: string
+          product_snapshot?: Json
+          quantity?: number
+          sku_snapshot?: string | null
+          unit_label?: string
+          unit_price?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "marketplace_order_items_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "marketplace_orders"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "marketplace_order_items_produce_offer_id_fkey"
+            columns: ["produce_offer_id"]
+            isOneToOne: false
+            referencedRelation: "marketplace_produce_offers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "marketplace_order_items_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "marketplace_products"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      marketplace_order_items: {
+        Row: {
+          created_at: string
+          id: string
+          line_total: number
+          order_id: string
           product_id: string | null
           product_name_snapshot: string
           product_snapshot: Json
