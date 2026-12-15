@@ -54,16 +54,16 @@ Deno.serve(async(req:Request)=>{
  }
 
  const{data:items,error:itemsError}=await admin.from("marketplace_order_items")
-  .select("product_id,product_name_snapshot,quantity,unit_label,unit_price,line_total,packaging_amount,labor_amount")
+  .select("product_id,produce_offer_id,product_name_snapshot,quantity,unit_label,unit_price,line_total,packaging_amount,labor_amount")
   .eq("order_id",order.id).limit(10);
  if(itemsError||!items?.length)return reply(503,{ok:false,code:"ORDER_ITEMS_UNAVAILABLE"},origin);
  const first=items[0];
  let farmId:string|null=null;
  if(seller.seller_type==="farmer"&&first.product_id){
+  if(!first.produce_offer_id)return reply(409,{ok:false,code:"PRODUCE_OFFER_LINK_REQUIRED"},origin);
   const{data:offer}=await admin.from("marketplace_produce_offers")
-   .select("farm_id").eq("seller_id",seller.id).eq("product_id",first.product_id)
-   .eq("offer_status","published").not("farmer_approved_at","is",null)
-   .order("updated_at",{ascending:false}).limit(1).maybeSingle();
+   .select("farm_id").eq("id",first.produce_offer_id).eq("seller_id",seller.id).eq("product_id",first.product_id)
+   .eq("offer_status","published").not("farmer_approved_at","is",null).maybeSingle();
   farmId=offer?.farm_id||null;
   if(!farmId)return reply(409,{ok:false,code:"FARM_LINK_REQUIRED"},origin);
  }
