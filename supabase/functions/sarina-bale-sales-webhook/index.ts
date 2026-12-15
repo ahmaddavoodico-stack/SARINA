@@ -1077,6 +1077,7 @@ async function handleBaleOrderDraft(
       data.seller_id = product.seller_id;
       data.product_name = product.name;
       data.unit_label = product.unit_label || "واحد";
+      data.minimum_order_qty = Math.max(1, Number(product.minimum_order_qty || 1));
       data.unit_price = Number(product.price);
       data.currency = product.currency || "USD";
       await save("awaiting_quantity", data);
@@ -1108,6 +1109,7 @@ async function handleBaleOrderDraft(
     data.seller_id = product.seller_id;
     data.product_name = product.name;
     data.unit_label = product.unit_label || "واحد";
+    data.minimum_order_qty = Math.max(1, Number(product.minimum_order_qty || 1));
     data.unit_price = Number(product.price);
     data.currency = product.currency || "USD";
     data.buyer_name = [sender.first_name, sender.last_name].filter((v) => typeof v === "string").join(" ").trim() ||
@@ -1125,6 +1127,12 @@ async function handleBaleOrderDraft(
     const quantity = Number(numeric);
     if (!/^\d+(?:\.\d+)?$/.test(numeric) || !Number.isFinite(quantity) || quantity <= 0) {
       return await ask("مقدار معتبر نیست. لطفاً فقط عدد مثبت را وارد کن.");
+    }
+    const minimumOrder = Math.max(0, Number(data.minimum_order_qty || 1));
+    if (quantity < minimumOrder) {
+      return await ask("حداقل مقدار سفارش این عرضه " +
+        minimumOrder.toLocaleString("fa-IR") + " " + String(data.unit_label || "واحد") +
+        " است. لطفاً مقدار را به حداقل مجاز یا بیشتر تغییر بده؛ SARINA مقدار خرید را خودکار افزایش نمی‌دهد.");
     }
     data.target_quantity = quantity;
     const { data: packagingOptions, error: packagingError } = await admin.from("marketplace_product_packaging_options")
@@ -1475,15 +1483,13 @@ Deno.serve(async (req: Request) => {
     }
 
     if (isStartCommand(text)) {
-      const welcomeAudioState = await sendWelcomeAudioOnce(chatId);
       await sendBaleMessage(
         chatId,
-        "سلام به بازار مزرعه 🌱\nمحصولات مزارع و نهاده‌های کشاورزی را ببین، سفارش ثبت کن یا برای خرید عمده مذاکره کن.\n\n" +
-          (welcomeAudioState === "unavailable" ? WELCOME_AUDIO_TEXT + "\n\n" : "") +
+        "سلام، به بازار مزرعه SARINA خوش آمدی. 🌱\nاینجا می‌توانی محصولات عرضه‌شده توسط کشاورزان را ببینی، فروشنده و شرایط عرضه را مقایسه کنی و درخواست خریدت را ثبت کنی.\n\n" +
           CONSENT_PROMPT + "\n\nبرای شروع، یکی از گزینه‌های منو را انتخاب کن.",
         MARKET_KEYBOARD,
       );
-      return json({ ok: true, consent_required: true, welcome_audio: welcomeAudioState });
+      return json({ ok: true, consent_required: true, buyer_welcome: true });
     }
 
     const linkMatch = text.match(/^پیوند\s+([a-z0-9-]{60,100})$/iu);
