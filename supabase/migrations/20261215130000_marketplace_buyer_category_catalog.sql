@@ -6,7 +6,8 @@ insert into public.marketplace_categories
 values
   ('farmer_products', 'dairy', 'لبنیات', 'Dairy', 60, true),
   ('farmer_products', 'local_eggs', 'تخم‌مرغ محلی', 'Local eggs', 70, true),
-  ('farmer_products', 'local_tomato_paste', 'رب گوجه محلی', 'Local tomato paste', 80, true)
+  ('farmer_products', 'local_tomato_paste', 'رب گوجه محلی', 'Local tomato paste', 80, true),
+  ('farmer_products', 'nuts_dried', 'مغزها و خشکبار', 'Nuts & dried goods', 50, true)
 on conflict (market_section, code) do update
 set name_fa = excluded.name_fa,
     name_en = excluded.name_en,
@@ -37,7 +38,7 @@ insert into public.marketplace_buyer_categories
 values
   ('fresh_produce', 'میوه و تره‌بار', array['fruits']::text[], 10, true),
   ('vegetables', 'سبزیجات', array['vegetables']::text[], 20, true),
-  ('dried_goods', 'خشکبار', array['dates']::text[], 30, true),
+  ('dried_goods', 'خشکبار', array['dates','nuts_dried']::text[], 30, true),
   ('dairy', 'لبنیات', array['dairy']::text[], 40, true),
   ('local_eggs', 'تخم‌مرغ محلی', array['local_eggs']::text[], 50, true),
   ('local_tomato_paste', 'رب گوجه محلی', array['local_tomato_paste']::text[], 60, true)
