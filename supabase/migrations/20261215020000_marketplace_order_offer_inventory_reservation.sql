@@ -19,50 +19,8 @@ where oi.order_id = mo.id
   and oi.product_id = o.product_id
   and oi.produce_offer_id is null;
 
--- Existing accepted farmer orders already reduced marketplace_products.reserved_qty.
--- Mirror those reservations into the farmer's public offer quantity once.
-do $$
-declare
-  v_row record;
-  v_changed integer;
-begin
-  for v_row in
-    select oi.produce_offer_id, sum(oi.quantity)::numeric as quantity
-    from public.marketplace_orders mo
-    join public.marketplace_order_items oi on oi.order_id = mo.id
-    join public.marketplace_products p on p.id = oi.product_id
-    where mo.stock_reserved_at is not null
-      and mo.status in ('awaiting_payment','confirmed','processing','shipped','delivered')
-      and p.market_section = 'farmer_products'
-      and oi.produce_offer_id is not null
-      and mo.offer_quantity_reserved_at is null
-    group by oi.produce_offer_id
-  loop
-    update public.marketplace_produce_offers
-    set expected_quantity = expected_quantity - v_row.quantity,
-        updated_at = now()
-    where id = v_row.produce_offer_id
-      and expected_quantity is not null
-      and expected_quantity >= v_row.quantity;
-    get diagnostics v_changed = row_count;
-    if v_changed <> 1 then
-      raise exception 'Cannot safely backfill reserved produce quantity for offer %', v_row.produce_offer_id;
-    end if;
-  end loop;
-
-  update public.marketplace_orders mo
-  set offer_quantity_reserved_at = mo.stock_reserved_at
-  where mo.stock_reserved_at is not null
-    and mo.status in ('awaiting_payment','confirmed','processing','shipped','delivered')
-    and exists (
-      select 1
-      from public.marketplace_order_items oi
-      join public.marketplace_products p on p.id = oi.product_id
-      where oi.order_id = mo.id
-        and p.market_section = 'farmer_products'
-        and oi.produce_offer_id is not null
-    );
-end $$;
+-- Historical reservations remain product-level only; new farmer-offer reservations
+-- are tracked separately and are created only after this migration is active.
 
 create or replace function public.sync_marketplace_order_inventory()
 returns trigger
