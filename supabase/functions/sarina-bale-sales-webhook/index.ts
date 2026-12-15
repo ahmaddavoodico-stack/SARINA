@@ -858,8 +858,24 @@ async function handleBaleOrderDraft(
     const compatiblePackaging = (packagingOptions || []).filter((option: any) =>
       String(option.currency || "").toUpperCase() === String(data.currency || "").toUpperCase());
     if (!compatiblePackaging.length) {
-      await admin.from("marketplace_channel_order_drafts").delete().eq("id", draft.id);
-      return await ask("این عرضه هنوز روش بسته‌بندی تأییدشده با قیمت و دستمزد ثبت‌شده ندارد؛ بنابراین پیش‌فاکتور قابل محاسبه نیست و هیچ سفارشی ثبت نشد. پس از تکمیل اطلاعات بسته‌بندی توسط کشاورز دوباره اقدام کن.");
+      // A missing packaging configuration must not block a bulk-price pro forma.
+      // Packaging, labor, and shipping remain explicitly unpriced and excluded.
+      data.packaging_option_id = null;
+      data.package_count = null;
+      data.packaging_cost_status = "not_registered";
+      data.shipping_quote_status = "pending";
+      await save("awaiting_order_submit", data);
+      const productAmount = Number((Number(data.target_quantity) * Number(data.unit_price)).toFixed(4));
+      return await ask(
+        "🧾 پیش‌فاکتور اولیه بر اساس قیمت فله\n" +
+        "محصول: " + String(data.product_name) +
+        "\nمقدار: " + Number(data.target_quantity).toLocaleString("fa-IR") + " " + String(data.unit_label) +
+        "\nقیمت فله هر " + String(data.unit_label) + ": " + Number(data.unit_price).toLocaleString("fa-IR") + " " + String(data.currency) +
+        "\nمبلغ کالا: " + productAmount.toLocaleString("fa-IR") + " " + String(data.currency) +
+        "\nبسته‌بندی و دستمزد: ثبت نشده؛ در مبلغ محاسبه نشده است." +
+        "\nهزینه ارسال: پس از هماهنگی اعلام می‌شود و در مبلغ محاسبه نشده است." +
+        "\n\nبرای ثبت درخواست اولیه و ارسال به کشاورز «تأیید سفارش» را بفرست؛ برای انصراف «لغو سفارش»."
+      );
     }
     data.packaging_candidates = compatiblePackaging.map((option: any) => ({
       id: option.id, packaging_type: option.packaging_type, display_name: option.display_name,
@@ -1013,6 +1029,10 @@ async function handleBaleOrderDraft(
       String(result.product_name || data.product_name) + "\nمقدار: " + String(result.quantity || data.target_quantity) +
       " " + String(result.unit_label || data.unit_label) + "\nمبلغ تقریبی سفارش: " +
       Number(result.total_amount || 0).toLocaleString("fa-IR") + " " + String(result.currency || data.currency || "") +
+      (data.packaging_cost_status === "not_registered"
+        ? "\nپیش‌فاکتور بر اساس قیمت فله است؛ هزینه بسته‌بندی و دستمزد ثبت نشده و در مبلغ نیامده است."
+        : "") +
+      "\nهزینه ارسال در مبلغ محاسبه نشده و پس از هماهنگی اعلام می‌شود." +
       "\nهنوز پرداختی انجام نشده است. پاسخ فروشنده و ادامه گفت‌وگو از همین بله و صندوق پیام SARINA انجام می‌شود."
     );
     return true;
