@@ -498,7 +498,7 @@ async function routeBaleOrderMessage(
 ): Promise<boolean> {
   const normalizedMessage = text.trim().normalize("NFKC");
   const farmerMessageMatch = normalizedMessage.match(
-    /^(?:پیام به کشاورز|پیام برای کشاورز|پیام به فروشنده)\\s*[:：]\\s*(.+)$/u,
+    /^(?:پیام به کشاورز|پیام برای کشاورز|پیام به فروشنده)\s*[:：]\s*(.+)$/u,
   );
   const isMessagePrompt = /^(?:پیام به کشاورز|پیام برای کشاورز|پیام به فروشنده)$/u.test(normalizedMessage);
   const isOrderCancellation = /^(لغو سفارش|لغو|cancel order)$/iu.test(normalizedMessage);
@@ -541,7 +541,7 @@ async function routeBaleOrderMessage(
   if (orderError || !order?.buyer_inbox_thread_id) throw new Error("BALE_ORDER_THREAD_UNAVAILABLE");
 
   if (isMessagePrompt) {
-    await sendBaleMessage(chatId, "برای ارسال پیام به کشاورز، پیام خود را به این شکل بنوی:\\nپیام به کشاورز: متن پیام");
+    await sendBaleMessage(chatId, "برای ارسال پیام به کشاورز، پیام خود را به این شکل بنوی:\nپیام به کشاورز: متن پیام");
     return true;
   }
 
@@ -569,7 +569,7 @@ async function routeBaleOrderMessage(
   }
 
   if (isMessagePrompt) {
-    await sendBaleMessage(chatId, "برای ارسال پیام به کشاورز، پیام خود را به این شکل بنویس:\\nپیام به کشاورز: متن پیام");
+    await sendBaleMessage(chatId, "برای ارسال پیام به کشاورز، پیام خود را به این شکل بنویس:\nپیام به کشاورز: متن پیام");
     return true;
   }
 
@@ -1029,11 +1029,11 @@ async function handleBaleOrderDraft(
     }));
     delete data.category_candidates;
     await save("awaiting_product_choice", data);
-    return await ask("مسیر سفارش به‌روزرسانی شد. فقط محصولات تأییدشده مزارع:\\n" +
+    return await ask("مسیر سفارش به‌روزرسانی شد. فقط محصولات تأییدشده مزارع:\n" +
       (data.candidate_products as any[]).map((p: any, index: number) =>
         (index + 1) + ") " + p.name + " — " + Number(p.price).toLocaleString("fa-IR") +
         " " + String(p.currency || "") + " / " + String(p.unit_label)
-      ).join("\\n") + "\\n\\nشماره محصول موردنظرت را بفرست.");
+      ).join("\n") + "\n\nشماره محصول موردنظرت را بفرست.");
   }
 
   if (draft.state === "awaiting_product") {
