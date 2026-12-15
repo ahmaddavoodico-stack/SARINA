@@ -761,6 +761,8 @@ function baleOfferKeyboard(products: any[], categoryCode: string, productName: s
     [{ text: "مرتب‌سازی عرضه‌ها: بیشترین موجودی | " + categoryCode + " | " + productName }],
     [{ text: "مرتب‌سازی عرضه‌ها: کیفیت مستندتر | " + categoryCode + " | " + productName }],
     [{ text: "مرتب‌سازی عرضه‌ها: جدیدترین | " + categoryCode + " | " + productName }],
+    [{ text: "فیلتر عرضه‌ها: کیفیت مستند | " + categoryCode + " | " + productName }],
+    [{ text: "نمایش همه عرضه‌ها | " + categoryCode + " | " + productName }],
     [{ text: "↩️ فهرست دسته‌ها" }, { text: "🧾 سفارش جدید" }],
   );
   return { keyboard: rows, resize_keyboard: true, is_persistent: true };
@@ -1030,7 +1032,9 @@ async function handleBaleCatalog(chatId: number | string, senderId: number | str
   const offerChoice = /^🛒 سفارش ([a-f0-9]{12})/iu.exec(normalized);
   const productChoice = /^🌿 (.+) · ([a-z0-9_-]+)$/iu.exec(normalized);
   const offerSort = /^مرتب‌سازی عرضه‌ها: (ارزان‌ترین|بیشترین موجودی|کیفیت مستندتر|جدیدترین) \| ([a-z0-9_-]+) \| (.+)$/iu.exec(normalized);
-  if (!isMenu && !showAll && !offerChoice && !productChoice && !offerSort) {
+  const offerQualityFilter = /^فیلتر عرضه‌ها: کیفیت مستند \| ([a-z0-9_-]+) \| (.+)$/iu.exec(normalized);
+  const offerShowAll = /^نمایش همه عرضه‌ها \| ([a-z0-9_-]+) \| (.+)$/iu.exec(normalized);
+  if (!isMenu && !showAll && !offerChoice && !productChoice && !offerSort && !offerQualityFilter && !offerShowAll) {
     const categories = await getBuyerCategories(getAdminClient());
     const selected = categories.find((category: any) =>
       normalizeBaleCategoryLabel(String(category.name_fa)) === normalizeBaleCategoryLabel(normalized));
@@ -1058,7 +1062,7 @@ async function handleBaleCatalog(chatId: number | string, senderId: number | str
     const title = category ? "نام محصول را انتخاب کن؛ سپس عرضه‌های همان محصول از فروشندگان مختلف نمایش داده می‌شود." : "نام محصول را انتخاب کن.";
     await sendBaleMessage(chatId, title, baleProductNameKeyboard(groups, category ? String(category.code) : "all"));
   };
-  const showOffers = async (categoryCode: string, productName: string, sort: string) => {
+  const showOffers = async (categoryCode: string, productName: string, sort: string, qualityOnly = false) => {
     let products = allProducts.filter((product: any) =>
       normalizeBaleCategoryLabel(String(product.name)) === normalizeBaleCategoryLabel(productName));
     if (categoryCode !== "all") {
@@ -1074,7 +1078,14 @@ async function handleBaleCatalog(chatId: number | string, senderId: number | str
       const ids = new Set((sourceCategories || []).map((row: any) => row.id));
       products = products.filter((product: any) => ids.has(product.category_id));
     }
+    if (qualityOnly) products = products.filter((product: any) => ["documented", "specialist_verified"].includes(String(product.quality_evidence_status || "")));
     products = sortBaleOffers(products, sort);
+    if (!products.length && qualityOnly) {
+      await sendBaleMessage(chatId, "برای این محصول هنوز عرضه‌ای با شواهد کیفیت مستند یا بررسی متخصص ثبت نشده است. می‌توانی همهٔ عرضه‌ها را ببینی.", {
+        keyboard: [[{ text: "نمایش همه عرضه‌ها | " + categoryCode + " | " + productName }], [{ text: "↩️ فهرست دسته‌ها" }]], resize_keyboard: true, is_persistent: true,
+      });
+      return;
+    }
     if (!products.length) {
       await sendBaleMessage(chatId, "عرضهٔ فعال این محصول تغییر کرده یا موجودی آزاد آن به پایان رسیده است.", MARKET_KEYBOARD);
       return;
@@ -1161,6 +1172,14 @@ async function handleBaleCatalog(chatId: number | string, senderId: number | str
       "جدیدترین": "recent",
     };
     await showOffers(offerSort[2], offerSort[3].trim(), sortMap[offerSort[1]] || "recent");
+    return true;
+  }
+  if (offerQualityFilter) {
+    await showOffers(offerQualityFilter[1], offerQualityFilter[2].trim(), "quality", true);
+    return true;
+  }
+  if (offerShowAll) {
+    await showOffers(offerShowAll[1], offerShowAll[2].trim(), "recent", false);
     return true;
   }
   const selected = categories.find((category: any) =>
