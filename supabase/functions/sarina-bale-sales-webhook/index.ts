@@ -117,13 +117,13 @@ function productCaption(product: Record<string, unknown>): string {
     : "کیفیت: اطلاعات مستند ثبت نشده";
   const description = typeof product.description === "string" ? product.description.trim().slice(0, 220) : "";
   return "🌿 " + name +
-    "\\nفروشنده: " + seller +
-    "\\nقیمت: " + (Number.isFinite(price) ? price.toLocaleString("fa-IR") : "پس از بررسی اعلام می‌شود") +
+    "\nفروشنده: " + seller +
+    "\nقیمت: " + (Number.isFinite(price) ? price.toLocaleString("fa-IR") : "پس از بررسی اعلام می‌شود") +
     " " + currency + " / " + unit +
-    "\\nموجودی آزاد ثبت‌شده: " + (Number.isFinite(available) ? available.toLocaleString("fa-IR") : "نامشخص") + " " + unit +
-    "\\nحداقل سفارش: " + (Number.isFinite(minimum) && minimum > 0 ? minimum.toLocaleString("fa-IR") : "۱") + " " + unit +
-    "\\n" + qualityLabel +
-    (description ? "\\n" + description : "");
+    "\nموجودی آزاد ثبت‌شده: " + (Number.isFinite(available) ? available.toLocaleString("fa-IR") : "نامشخص") + " " + unit +
+    "\nحداقل سفارش: " + (Number.isFinite(minimum) && minimum > 0 ? minimum.toLocaleString("fa-IR") : "۱") + " " + unit +
+    "\n" + qualityLabel +
+    (description ? "\n" + description : "");
 }
 
 async function sendBalePhoto(chatId: number | string, photoUrl: string, caption: string): Promise<void> {
@@ -906,11 +906,11 @@ async function handleBaleBuyerAccount(
 
 async function handleBaleCatalog(chatId: number | string, senderId: number | string, text: string): Promise<boolean> {
   const normalized = text.trim().normalize("NFKC");
-  const isMenu = /^(بازار محصولات|بازار مزرعه|محصولات|محصولات مزرعه|🛍 محصولات مزرعه|↩️ فهرست محصولات|↩️ فهرست دسته‌ها|\\/market)$/iu.test(normalized);
+  const isMenu = /^(بازار محصولات|بازار مزرعه|محصولات|محصولات مزرعه|🛍 محصولات مزرعه|↩️ فهرست محصولات|↩️ فهرست دسته‌ها|\/market)$/iu.test(normalized);
   const showAll = /^(📦 همه محصولات|همه محصولات)$/iu.test(normalized);
   const offerChoice = /^🛒 سفارش ([a-f0-9]{8})/iu.exec(normalized);
   const productChoice = /^🌿 (.+) · ([a-z0-9_-]+)$/iu.exec(normalized);
-  const offerSort = /^مرتب‌سازی عرضه‌ها: (ارزان‌ترین|بیشترین موجودی|کیفیت مستندتر|جدیدترین) \\| ([a-z0-9_-]+) \\| (.+)$/iu.exec(normalized);
+  const offerSort = /^مرتب‌سازی عرضه‌ها: (ارزان‌ترین|بیشترین موجودی|کیفیت مستندتر|جدیدترین) \| ([a-z0-9_-]+) \| (.+)$/iu.exec(normalized);
   if (!isMenu && !showAll && !offerChoice && !productChoice && !offerSort) {
     const categories = await getBuyerCategories(getAdminClient());
     const selected = categories.find((category: any) =>
@@ -975,7 +975,7 @@ async function handleBaleCatalog(chatId: number | string, senderId: number | str
 
   if (isMenu) {
     await sendBaleMessage(chatId,
-      "🌱 بازار مزرعه\\nابتدا دسته را انتخاب کن؛ سپس نام محصول و عرضه‌های همان محصول از فروشندگان مختلف را می‌بینی.",
+      "🌱 بازار مزرعه\nابتدا دسته را انتخاب کن؛ سپس نام محصول و عرضه‌های همان محصول از فروشندگان مختلف را می‌بینی.",
       buyerCategoryKeyboard(categories));
     return true;
   }
@@ -1012,7 +1012,7 @@ async function handleBaleCatalog(chatId: number | string, senderId: number | str
     if (error) throw new Error("BALE_CATALOG_ORDER_DRAFT_FAILED");
     await sendBaleMessage(chatId,
       "انتخاب تو: " + String(product.name) + " از " + String(product.seller?.display_name || "کشاورز") +
-      "\\nبرای ادامهٔ ثبت درخواست این عرضه، با پردازش اطلاعات سفارش موافقت کن و بنویس «موافقم». برای انصراف «لغو سفارش» را بفرست.",
+      "\nبرای ادامهٔ ثبت درخواست این عرضه، با پردازش اطلاعات سفارش موافقت کن و بنویس «موافقم». برای انصراف «لغو سفارش» را بفرست.",
       MARKET_KEYBOARD);
     return true;
   }
