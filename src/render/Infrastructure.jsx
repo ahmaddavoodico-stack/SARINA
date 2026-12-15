@@ -1,5 +1,6 @@
 import { useEffect, useMemo } from 'react';
 import * as THREE from 'three';
+import { Html } from '@react-three/drei';
 import { toBufferGeometry } from './geometry.js';
 import useFarmStore from '../state/farmStore.js';
 
@@ -79,6 +80,13 @@ export function Waterways({ waterways }) {
   return <group>{waterways.map((w) => <Canal key={w.id} w={w} />)}</group>;
 }
 
+/** Persistent name label: structure identity stays visible on the map without opening a form. */
+function StructureNameTag({ s, y }) {
+  return <Html position={[0, y, 0]} center distanceFactor={24} zIndexRange={[30, 0]} style={{ pointerEvents: 'none' }}>
+    <span dir="rtl" style={{ display: 'inline-block', maxWidth: 150, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', padding: '3px 8px', borderRadius: 12, border: '1px solid #ffffff', background: '#ffffffed', color: '#294a34', fontSize: 11, fontWeight: 800, boxShadow: '0 2px 8px #203b2830' }}>{s.name || 'بنای مزرعه'}</span>
+  </Html>;
+}
+
 /** Structures are drawn from their type and footprint; the engine owns the numbers. */
 function Structure({ s }) {
   const pick = usePick(s.id);
@@ -117,7 +125,7 @@ function Structure({ s }) {
     );
   }
 
-  if (s.type === 'greenhouse') { return ( <group position={[s.x, s.y, s.z]} rotation={[0, s.yawRad, 0]} {...pick}><mesh position={[0, f.height / 2, 0]} castShadow><boxGeometry args={[f.width, f.height, f.depth]} /><meshPhysicalMaterial color="#b9d9c0" transparent opacity={0.3} roughness={0.22} /></mesh>{Array.from({ length: Math.max(3, Math.min(9, Math.round(f.width / 3))) }, (_, i) => <mesh key={i} position={[-f.width / 2 + (i + 0.5) * f.width / Math.max(3, Math.min(9, Math.round(f.width / 3))), f.height / 2, 0]}><boxGeometry args={[0.07, f.height, f.depth]} /><meshStandardMaterial color="#668b73" metalness={0.45} /></mesh>)}</group> ); }
+  if (s.type === 'greenhouse') { return ( <group position={[s.x, s.y, s.z]} rotation={[0, s.yawRad, 0]} {...pick}><StructureNameTag s={s} y={f.height + 1.3} /><mesh position={[0, f.height / 2, 0]} castShadow><boxGeometry args={[f.width, f.height, f.depth]} /><meshPhysicalMaterial color="#b9d9c0" transparent opacity={0.3} roughness={0.22} /></mesh>{Array.from({ length: Math.max(3, Math.min(9, Math.round(f.width / 3))) }, (_, i) => <mesh key={i} position={[-f.width / 2 + (i + 0.5) * f.width / Math.max(3, Math.min(9, Math.round(f.width / 3))), f.height / 2, 0]}><boxGeometry args={[0.07, f.height, f.depth]} /><meshStandardMaterial color="#668b73" metalness={0.45} /></mesh>)}</group> ); }
 
   if (s.shape === 'cylinder') {
     const r = f.diameter / 2;
