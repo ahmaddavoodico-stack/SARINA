@@ -2,6 +2,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "../lib/supabase";
 // @ts-ignore - plain JavaScript projection module.
 import { createProjection } from "../engine/geo/projection.js";
+// @ts-ignore - shared PostGIS decoder also handles WKB values returned by PostgREST.
+import { parsePostgisGeometry } from "../engine/geo/postgis.js";
 // @ts-ignore - shared scene interaction state.
 import useFarmStore from "../state/farmStore.js";
 
@@ -196,8 +198,12 @@ export default function FarmAssetPlacementPanel({ farmId, fields }: { farmId: st
     const meta = data.metadata || {};
     const kind = (catalog[meta.kind as Kind] ? meta.kind : resolveKind({ name: data.asset_name, asset_type: data.asset_type })) as Kind;
     const def = catalog[kind];
-    const coordinates = data.location?.coordinates;
-    if (!Array.isArray(coordinates) || coordinates.length < 2) return;
+    const parsedLocation = parsePostgisGeometry(data.location);
+    const coordinates = parsedLocation?.type === "Point" ? parsedLocation.coordinates : null;
+    if (!Array.isArray(coordinates) || coordinates.length < 2 || !Number.isFinite(Number(coordinates[0])) || !Number.isFinite(Number(coordinates[1]))) {
+      console.error("Could not edit farm asset: its saved PostGIS location is missing or invalid.", { assetId, location: data.location });
+      return;
+    }
     const local = projection.toLocal(Number(coordinates[0]), Number(coordinates[1]));
     const currentScale = Math.max(0.5, Math.min(8, Number(meta.visual_scale) || (Number(meta.width_m) / def.width) || 1));
     const yawRad = Number(meta.rotation_deg || 0) * Math.PI / 180;
