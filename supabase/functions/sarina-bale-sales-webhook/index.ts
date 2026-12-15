@@ -568,7 +568,7 @@ async function routeBaleOrderMessage(
     throw new Error("BALE_EVENT_DEDUP_SAVE_FAILED");
   }
 
-    if (isOrderCancellation) {
+  if (isOrderCancellation) {
     if (!["awaiting_invoice_confirmation", "pending_seller_confirmation", "awaiting_payment"].includes(order.status)) {
       await admin.from("marketplace_channel_events").update({ processing_status: "processed", processed_at: new Date().toISOString() })
         .eq("channel", "bale").eq("external_event_id", String(updateId));
