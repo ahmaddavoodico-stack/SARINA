@@ -594,7 +594,8 @@ function App() {
         <span>هیچ کشاورزی تنها نیست</span>
         <small>© SARINA</small>
       </footer>
-      {buyerAuthOpen && <BuyerAuthModal onClose={() => { setBuyerAuthOpen(false); setPendingProduct(null); }} onVerified={completeBuyerLogin} />}\n      {selectedProduct && <InquiryModal product={selectedProduct} verifiedEmail={verifiedEmail} onClose={() => setSelectedProduct(null)} onOpenInbox={() => setBuyerInboxOpen(true)} />}
+      {buyerAuthOpen && <BuyerAuthModal onClose={() => { setBuyerAuthOpen(false); setPendingProduct(null); }} onVerified={completeBuyerLogin} />}
+      {selectedProduct && <InquiryModal product={selectedProduct} verifiedEmail={verifiedEmail} onClose={() => setSelectedProduct(null)} onOpenInbox={() => setBuyerInboxOpen(true)} />}
       {buyerInboxOpen && <BuyerInboxPanel onClose={() => setBuyerInboxOpen(false)} />}
       <SarinaSalesChat />
     </main>
