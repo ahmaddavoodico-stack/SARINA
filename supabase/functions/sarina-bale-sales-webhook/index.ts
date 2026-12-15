@@ -1636,22 +1636,24 @@ async function handleBaleOrderDraft(
       currency: option.currency,
     }));
     await save("awaiting_packaging_choice", data);
-    return await ask("روش بسته‌بندی را انتخاب کن؛ هزینه بسته و دستمزد هر بسته جداگانه نمایش داده شده است:\n" +
-      (data.packaging_candidates as any[]).map((option: any, index: number) =>
-        (index + 1) + ") " + option.display_name + " — " +
-        (option.packaging_type === "bulk" ? "فله" : Number(option.package_weight_kg).toLocaleString("fa-IR") + " کیلوگرم") +
-        " · بسته‌بندی: " + Number(option.packaging_unit_cost || 0).toLocaleString("fa-IR") + " " + option.currency +
-        " · دستمزد: " + Number(option.labor_cost_per_package || 0).toLocaleString("fa-IR") + " " + option.currency
-      ).join("\n"));
+    return await askWithKeyboard("روش بسته‌بندی را انتخاب کن؛ هزینه بسته و دستمزد هر بسته جداگانه نمایش داده شده است.", {
+      keyboard: (data.packaging_candidates as any[]).map((option: any) => [{
+        text: "📦 بسته‌بندی " + String(option.id).slice(0, 12) + " · " + String(option.display_name).slice(0, 24) +
+          " · " + (option.packaging_type === "bulk" ? "فله" : Number(option.package_weight_kg).toLocaleString("fa-IR") + " کیلوگرم") +
+          " · بسته‌بندی " + Number(option.packaging_unit_cost || 0).toLocaleString("fa-IR") + " " + option.currency +
+          " · دستمزد " + Number(option.labor_cost_per_package || 0).toLocaleString("fa-IR") + " " + option.currency,
+      }]),
+      resize_keyboard: true, is_persistent: true,
+    });
   }
 
   if (draft.state === "awaiting_packaging_choice") {
-    const choice = Number(normalizeOrderDigits(normalized));
+    const choice = /^📦 بسته‌بندی ([a-f0-9]{12})/iu.exec(normalized);
     const candidates = Array.isArray(data.packaging_candidates) ? data.packaging_candidates as any[] : [];
-    if (!Number.isInteger(choice) || choice < 1 || choice > candidates.length) {
-      return await ask("لطفاً فقط شماره یکی از روش‌های بسته‌بندی را بفرست.");
-    }
-    const selected = candidates[choice - 1];
+    if (!choice) return await ask("برای انتخاب روش بسته‌بندی، یکی از دکمه‌های فهرست را لمس کن.");
+    const matches = candidates.filter((option: any) => String(option.id).toLowerCase().startsWith(choice[1].toLowerCase()));
+    if (matches.length !== 1) return await ask("این گزینهٔ بسته‌بندی دیگر معتبر نیست؛ دوباره فهرست را باز کن.");
+    const selected = matches[0];
     data.packaging_option_id = selected.id;
     data.packaging_type = selected.packaging_type;
     data.packaging_name = selected.display_name;
