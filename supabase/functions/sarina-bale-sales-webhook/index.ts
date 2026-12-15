@@ -653,7 +653,7 @@ async function getApprovedFarmerProducts(admin: ReturnType<typeof getAdminClient
   const { data: products, error: productError } = await admin.from("marketplace_products")
     .select("id,seller_id,category_id,name,description,image_urls,price,currency,unit_label,minimum_order_qty,stock_qty,reserved_qty,quality_grade,pricing_model,market_section,published_at")
     .eq("status", "published").eq("market_section", "farmer_products")
-    .eq("pricing_model", "fixed").not("price", "is", null)
+    .eq("pricing_model", "fixed").not("price", "is", null).gt("price", 0)
     .order("published_at", { ascending: false }).limit(80);
   if (productError) throw new Error("BALE_MARKET_PRODUCTS_FAILED");
   const sellerIds = [...new Set((products || []).map((p: any) => p.seller_id).filter(Boolean))];
