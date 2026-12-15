@@ -120,6 +120,7 @@ type ProductCandidate = {
   reserved_qty: number; market_section: string; quality_grade: string | null;
   origin_country: string | null; origin_region: string | null;
   seller_name: string;
+  image_urls: unknown;
 };
 
 async function findMatchingProducts(admin: ReturnType<typeof getAdminClient>, profile: SalesProfile): Promise<ProductCandidate[]> {
