@@ -68,6 +68,7 @@ function InquiryModal({ product, onClose, onOpenInbox }) {
   const [invoiceNumber, setInvoiceNumber] = useState("");
   const [invoiceSummary, setInvoiceSummary] = useState(null);
   const [statusLoading, setStatusLoading] = useState(false);
+  const [cancelLoading, setCancelLoading] = useState(false);
   const isPricedOrder = product.pricing_model === "fixed" && product.price !== null && product.price !== undefined;
   const isFarmerProduce = product.market_section === "farmer_products";
   const estimatedProductQuantity = Number(form.target_quantity || 0);
@@ -95,6 +96,7 @@ function InquiryModal({ product, onClose, onOpenInbox }) {
     }
     if (isPricedOrder) {
       setOrderNumber(data.order_number || "");
+      setOrderStatus(data.status ? { status: data.status } : null);
       setPreliminaryInvoice(Boolean(data.preliminary_invoice));
       setInvoiceNumber(data.invoice_number || "");
       setInvoiceSummary(null);
@@ -121,7 +123,23 @@ function InquiryModal({ product, onClose, onOpenInbox }) {
     }
     setOrderStatus(data);
   };
+  const cancelOrder = async () => {
+    if (!trackingToken || !supabase || cancelLoading) return;
+    if (!window.confirm("آیا از لغو این سفارش مطمئن هستید؟ در صورت رزرو موجودی، مقدار آن به موجودی قابل‌عرضه بازمی‌گردد.")) return;
+    setError("");
+    setCancelLoading(true);
+    const { data, error: cancelError } = await supabase.functions.invoke("public-marketplace-cancel-order", {
+      body: { tracking_token: trackingToken }
+    });
+    setCancelLoading(false);
+    if (cancelError || !data?.ok) {
+      setError(data?.error || "لغو سفارش انجام نشد؛ لطفاً دوباره تلاش کنید.");
+      return;
+    }
+    setOrderStatus(current => ({ ...(current || {}), status: "cancelled" }));
+  };
   const orderStatusLabels = {
+    awaiting_invoice_confirmation: "در انتظار تأیید پیش‌فاکتور توسط خریدار",
     pending_seller_confirmation: "در انتظار تأیید فروشنده",
     awaiting_payment: "پذیرفته‌شده؛ در انتظار پرداخت و هماهنگی نهایی",
     confirmed: "تأییدشده توسط فروشنده",
@@ -144,6 +162,8 @@ function InquiryModal({ product, onClose, onOpenInbox }) {
 
             {orderStatus && <p>آخرین وضعیت: <b>{orderStatusLabels[orderStatus.status] || orderStatus.status}</b></p>}
             {trackingToken && <button type="button" className="secondary inquiry-submit" onClick={refreshOrderStatus} disabled={statusLoading}>{statusLoading ? "در حال بررسی..." : "به‌روزرسانی وضعیت سفارش"}</button>}
+            {trackingToken && ["awaiting_invoice_confirmation", "pending_seller_confirmation", "awaiting_payment"].includes(orderStatus?.status) && <button type="button" className="secondary inquiry-submit" onClick={cancelOrder} disabled={cancelLoading}>{cancelLoading ? "در حال لغو..." : "لغو سفارش"}</button>}
+            {error && <p role="alert" className="inquiry-error">{error}</p>}
             {trackingToken && <div className="buyer-inbox-confirm">
               <b>صندوق پیام سفارش شما آماده است.</b>
               <p>کد دسترسی محرمانه روی همین مرورگر ذخیره شد. از دکمه «صندوق پیام» بالای فروشگاه می‌توانید گفت‌وگو را ادامه دهید.</p>
