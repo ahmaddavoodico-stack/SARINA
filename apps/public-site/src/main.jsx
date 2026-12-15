@@ -337,12 +337,12 @@ function BuyerAuthModal({ onClose, onVerified }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
-  const normalizedPhone = phone.trim().replace(/[\\s()-]/g, "");
+  const normalizedPhone = phone.trim().replace(/[\s()-]/g, "");
   const sendCode = async (event) => {
     event.preventDefault();
     setError("");
     if (!supabase) { setError("ارتباط با سامانه برقرار نیست. لطفاً بعداً تلاش کنید."); return; }
-    if (!/^\\+[1-9]\\d{7,14}$/.test(normalizedPhone)) {
+    if (!/^\+[1-9]\d{7,14}$/.test(normalizedPhone)) {
       setError("شماره را با کد کشور وارد کنید؛ مانند ‎+98912..."); return;
     }
     setBusy(true);
@@ -361,8 +361,8 @@ function BuyerAuthModal({ onClose, onVerified }) {
   const verifyCode = async (event) => {
     event.preventDefault();
     setError("");
-    const token = otp.replace(/\\D/g, "");
-    if (!/^\\d{6}$/.test(token)) { setError("کد شش‌رقمی پیامک‌شده را وارد کنید."); return; }
+    const token = otp.replace(/\D/g, "");
+    if (!/^\d{6}$/.test(token)) { setError("کد شش‌رقمی پیامک‌شده را وارد کنید."); return; }
     setBusy(true);
     try {
       const { data, error: verifyError } = await supabase.auth.verifyOtp({
@@ -398,7 +398,7 @@ function BuyerAuthModal({ onClose, onVerified }) {
           </label>
           {step === "otp" && <label>کد تأیید پیامک‌شده
             <input type="text" inputMode="numeric" autoComplete="one-time-code" maxLength="6"
-              value={otp} onChange={event => setOtp(event.target.value.replace(/\\D/g, "").slice(0, 6))}
+              value={otp} onChange={event => setOtp(event.target.value.replace(/\D/g, "").slice(0, 6))}
               dir="ltr" placeholder="------" disabled={busy} required />
           </label>}
           {error && <p className="inquiry-error" role="alert">{error}</p>}
@@ -555,6 +555,9 @@ function App() {
         <a className="brand" href="#" aria-label="SARINA"><span className="brand-mark">S</span><span>SARINA</span></a>
         <nav><a href="#market">فروشگاه محصولات</a><a href="#wholesale">خرید عمده</a><a href="#about">درباره SARINA</a></nav>
         <button type="button" className="inbox-nav-button" onClick={() => setBuyerInboxOpen(true)}>صندوق پیام</button>
+        {verifiedPhone
+          ? <button type="button" className="login buyer-login" onClick={logoutBuyer}>خریدار · {verifiedPhone} · خروج</button>
+          : <button type="button" className="login buyer-login" onClick={() => setBuyerAuthOpen(true)}>ورود خریداران</button>}
         <a className="login" href="https://sarina-two.vercel.app">ورود کشاورزان <span>↗</span></a>
       </header>
 
