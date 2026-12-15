@@ -1,5 +1,6 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.119.2";
+import { isCompleteBaleOrderDraft, normalizeBaleCategoryLabel } from "./bale-order-guards.ts";
 
 const MAX_BODY_BYTES = 8_192;
 const BALE_API = "https://tapi.bale.ai";
@@ -611,7 +612,8 @@ async function handleBaleCatalog(chatId: number | string, text: string): Promise
   const admin = getAdminClient();
   if (!isMenu && !showAll) {
     const categories = await getBuyerCategories(admin);
-    const selected = categories.find((category: any) => String(category.name_fa).normalize("NFKC") === normalized);
+    const selectedLabel = normalizeBaleCategoryLabel(normalized);
+    const selected = categories.find((category: any) => normalizeBaleCategoryLabel(String(category.name_fa)) === selectedLabel);
     if (!selected) return false;
     const sourceCodes = Array.isArray(selected.source_category_codes) ? selected.source_category_codes : [];
     const { data: sourceCategories, error: categoryError } = await admin.from("marketplace_categories")
@@ -1168,6 +1170,35 @@ async function handleBaleOrderDraft(
   }
 
   if (draft.state === "awaiting_order_submit" || draft.state === "submitting") {
+    // A stale/legacy draft must never reach the order endpoint without a real product and quantity.
+    if (!isCompleteBaleOrderDraft(data)) {
+      if (!data.product_id || !data.seller_id || !data.product_name) {
+        const products = await getApprovedFarmerProducts(admin);
+        if (!products.length) {
+          await admin.from("marketplace_channel_order_drafts").delete().eq("id", draft.id);
+          return await ask("هنوز محصولی برای سفارش انتخاب نشده و محصول تأییدشده‌ای هم برای نمایش وجود ندارد. سفارشی ثبت نشد؛ بعداً دوباره تلاش کن.");
+        }
+        data.candidate_products = products.slice(0, 8).map((p: any) => ({
+          id: p.id, seller_id: p.seller_id, name: p.name, price: p.price,
+          currency: p.currency, unit_label: p.unit_label || "واحد",
+          minimum_order_qty: p.minimum_order_qty || 1,
+          seller_name: p.seller?.display_name || "مزرعه",
+        }));
+        await save("awaiting_product_choice", data);
+        return await ask("برای ادامه، ابتدا یک محصول را انتخاب کن. هنوز هیچ سفارشی ثبت نشده است:\n" +
+          data.candidate_products.map((p: any, index: number) =>
+            (index + 1) + ") " + p.name + " — " + Number(p.price).toLocaleString("fa-IR") +
+            " " + String(p.currency || "") + " / " + String(p.unit_label)
+          ).join("\n") + "\nشماره محصول را بفرست.");
+      }
+      const quantity = Number(data.target_quantity);
+      if (!Number.isFinite(quantity) || quantity <= 0) {
+        await save("awaiting_quantity", data);
+        return await ask("محصول «" + String(data.product_name) + "» انتخاب شده، اما مقدار سفارش ثبت نشده است. لطفاً مقدار را به عدد مثبت وارد کن.");
+      }
+      await save("awaiting_quantity", data);
+      return await ask("اطلاعات سفارش کامل نیست. لطفاً مقدار معتبر را دوباره وارد کن؛ هنوز سفارشی ثبت نشده است.");
+    }
     if (draft.state === "awaiting_order_submit" && !/^(تأیید سفارش|تایید سفارش|ثبت سفارش)$/iu.test(normalized)) {
       return await ask("برای ثبت همین سفارش «تأیید سفارش» را بفرست؛ برای انصراف «لغو سفارش».");
     }
