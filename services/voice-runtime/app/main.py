@@ -4,6 +4,7 @@ import asyncio
 import os
 import math
 import logging
+import hmac
 import subprocess
 import sys
 import tempfile
@@ -81,6 +82,20 @@ async def require_authenticated_user(authorization: str | None = Header(default=
     _require_configuration()
     if not authorization or not authorization.startswith("Bearer "):
         raise HTTPException(status_code=401, detail="Authentication required")
+
+async def require_synthesis_user(
+    authorization: str | None = Header(default=None),
+    x_sarina_voice_secret: str | None = Header(default=None),
+) -> dict[str, Any]:
+    # The Bale webhook may synthesize the single shared welcome asset through
+    # a separately configured server-to-server secret. This does not grant
+    # internal access to transcription or any other voice endpoint.
+    internal_secret = os.getenv("SARINA_VOICE_INTERNAL_SECRET", "")
+    if internal_secret and x_sarina_voice_secret and hmac.compare_digest(
+        x_sarina_voice_secret, internal_secret
+    ):
+        return {"id": "sarina-internal-welcome"}
+    return await require_authenticated_user(authorization)
 
     try:
         async with httpx.AsyncClient(timeout=8.0) as client:
@@ -611,8 +626,9 @@ async def transcribe(
 @app.post("/v1/synthesize")
 async def synthesize(
     payload: SynthesisRequest,
-    user: dict[str, Any] = Depends(require_authenticated_user),
+    user: dict[str, Any] = Depends(require_synthesis_user),
 ) -> FileResponse:
+    del user
     language = payload.language.strip().lower().replace("_", "-")
     if language in {"fa", "fa-ir"}:
         voice_model = Path("tiny-ava-parisa")
