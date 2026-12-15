@@ -26,6 +26,8 @@ const useFarmStore = create((set, get) => ({
   placementLocked: false,
   pipeDrawingMode: false,
   pipeDraftPoints: [],
+  expectedStructureNames: [],
+  expectedStructureInventoryLoaded: false,
 
   loadFarm(doc) {
     const r = farmEngine.load(doc);
@@ -80,6 +82,8 @@ const useFarmStore = create((set, get) => ({
   cancelPlacementDrag() { if (get().placementMode) set({ placementStartPoint: null, placementDragOffset: [0, 0], placementDragging: false, placementLocked: false }); },
   cancelPlacement() { set({ placementMode: false, placementPoint: null, placementStartPoint: null, placementDragOffset: [0, 0], placementDraft: null, placementDragging: false, placementLocked: false }); },
   setPipeDrawingMode(active) { set({ pipeDrawingMode: Boolean(active), pipeDraftPoints: [], selectedId: null, inspector: null, placementMode: false, placementPoint: null, placementDraft: null, placementDragging: false, placementLocked: false }); },
+  registerExpectedStructureNames(names) { set((s) => ({ expectedStructureNames: [...new Set([...(s.expectedStructureNames || []), ...(Array.isArray(names) ? names : [])].map((name) => String(name || '').trim()).filter(Boolean)) })); },
+  setExpectedStructureInventoryLoaded(loaded) { set({ expectedStructureInventoryLoaded: Boolean(loaded) }); },
   addPipeDraftPoint(point) { set((s) => s.pipeDrawingMode ? { pipeDraftPoints: [...s.pipeDraftPoints, point] } : {}); },
   undoPipeDraftPoint() { set((s) => ({ pipeDraftPoints: s.pipeDraftPoints.slice(0, -1) })); },
   clearPipeDraft() { set({ pipeDraftPoints: [] }); },
