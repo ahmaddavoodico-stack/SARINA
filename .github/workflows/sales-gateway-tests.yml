@@ -7,6 +7,7 @@ on:
       - main
     paths:
       - "supabase/functions/sarina-sales-gateway/**"
+      - "supabase/functions/sarina-bale-sales-webhook/**"
   pull_request:
     paths:
       - "supabase/functions/sarina-sales-gateway/**"
@@ -28,3 +29,7 @@ jobs:
         run: deno test supabase/functions/sarina-sales-gateway/_shared/
       - name: Type-check Sales Gateway Edge Function
         run: deno check supabase/functions/sarina-sales-gateway/index.ts
+      - name: Run Bale order guard tests
+        run: deno test supabase/functions/sarina-bale-sales-webhook/bale-order-guards.test.ts
+      - name: Type-check Bale webhook
+        run: deno check supabase/functions/sarina-bale-sales-webhook/index.ts
