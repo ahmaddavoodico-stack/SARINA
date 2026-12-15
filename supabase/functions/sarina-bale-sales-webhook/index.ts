@@ -847,7 +847,7 @@ async function handleBaleBuyerAccount(
     }
     const [{ data: invoice, error: invoiceLookupError }, { data: seller, error: sellerError }] = await Promise.all([
       admin.from("marketplace_invoices").select("invoice_number,status").eq("order_id", order.id).maybeSingle(),
-      admin.from("marketplace_sellers").select("display_name,contact_phone,contact_email,city,region").eq("id", order.seller_id).maybeSingle(),
+      admin.from("marketplace_sellers").select("display_name,contact_phone,contact_email,city,region,owner_user_id").eq("id", order.seller_id).maybeSingle(),
     ]);
     if (invoiceLookupError || sellerError || !invoice || invoice.status !== "issued" || !seller) {
       throw new Error("BALE_BUYER_INVOICE_CONFIRMATION_LOOKUP_FAILED");
@@ -868,6 +868,16 @@ async function handleBaleBuyerAccount(
         status: "awaiting_invoice_confirmation", buyer_invoice_confirmed_at: null,
       }).eq("id", order.id).eq("status", "awaiting_payment").eq("buyer_invoice_confirmed_at", confirmedAt);
       throw new Error("BALE_BUYER_INVOICE_CONFIRMATION_SAVE_FAILED");
+    }
+    if (seller.owner_user_id) {
+      const { data: sellerNotice } = await admin.from("sarina_companion_notifications")
+        .select("payload").eq("source_order_id", order.id)
+        .eq("recipient_user_id", seller.owner_user_id).maybeSingle();
+      await admin.from("sarina_companion_notifications").update({
+        title: "صورت سفارش توسط خریدار تأیید شد",
+        message_text: "خریدار سفارش " + String(order.order_number) + " صورت سفارش را تأیید کرد. اکنون پرداخت، بسته‌بندی و ارسال را مستقیماً با خریدار هماهنگ کنید.",
+        payload: { ...(sellerNotice?.payload && typeof sellerNotice.payload === "object" ? sellerNotice.payload : {}), status: "awaiting_payment", buyer_invoice_confirmed_at: confirmedAt },
+      }).eq("source_order_id", order.id).eq("recipient_user_id", seller.owner_user_id);
     }
     const contacts = [
       seller.contact_phone ? "تلفن فروشنده: " + String(seller.contact_phone) : "",
