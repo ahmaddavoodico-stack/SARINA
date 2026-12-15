@@ -1,5 +1,6 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.119.2";
+import { isCompleteBaleOrderDraft, normalizeBaleCategoryLabel } from "./bale-order-guards.ts";
 
 const MAX_BODY_BYTES = 8_192;
 const BALE_API = "https://tapi.bale.ai";
@@ -82,6 +83,68 @@ async function sendBaleMessage(chatId: number | string, message: string, replyMa
     throw new Error("BALE_SEND_INVALID_RESPONSE");
   }
   if (!response.ok || result.ok !== true) throw new Error("BALE_SEND_FAILED");
+}
+
+function getProductImageUrl(value: unknown): string | null {
+  const candidates = Array.isArray(value) ? value : [value];
+  for (const candidate of candidates) {
+    if (typeof candidate === "string" && /^https?:\/\/\S+$/iu.test(candidate)) return candidate;
+    if (candidate && typeof candidate === "object" && !Array.isArray(candidate)) {
+      const item = candidate as Record<string, unknown>;
+      for (const key of ["url", "public_url", "publicUrl", "src"]) {
+        const url = item[key];
+        if (typeof url === "string" && /^https?:\/\/\S+$/iu.test(url)) return url;
+      }
+    }
+  }
+  return null;
+}
+
+function productCaption(product: Record<string, unknown>): string {
+  const name = String(product.name || "محصول مزرعه").slice(0, 150);
+  const price = Number(product.price);
+  const currency = String(product.currency || "واحد پولی ثبت‌نشده");
+  const unit = String(product.unit_label || "واحد");
+  const seller = product.seller && typeof product.seller === "object"
+    ? String((product.seller as Record<string, unknown>).display_name || "مزرعه")
+    : String(product.seller_name || "مزرعه");
+  const minimum = Number(product.minimum_order_qty || 1);
+  const description = typeof product.description === "string" ? product.description.trim().slice(0, 260) : "";
+  return "🌿 " + name +
+    "\nفروشنده: " + seller +
+    "\nقیمت: " + (Number.isFinite(price) ? price.toLocaleString("fa-IR") : "پس از بررسی اعلام می‌شود") +
+    " " + currency + " / " + unit +
+    "\nحداقل سفارش: " + (Number.isFinite(minimum) && minimum > 0 ? minimum.toLocaleString("fa-IR") : "۱") + " " + unit +
+    (description ? "\n" + description : "");
+}
+
+async function sendBalePhoto(chatId: number | string, photoUrl: string, caption: string): Promise<void> {
+  const token = getBotToken();
+  const response = await fetch("https://tapi.bale.ai/bot" + token + "/sendPhoto", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    signal: AbortSignal.timeout(15_000),
+    body: JSON.stringify({ chat_id: chatId, photo: photoUrl, caption: caption.slice(0, 1000) }),
+  });
+  let result: Record<string, unknown> = {};
+  try { result = await response.json(); } catch { throw new Error("BALE_PHOTO_INVALID_RESPONSE"); }
+  if (!response.ok || result.ok !== true) throw new Error("BALE_PHOTO_SEND_FAILED");
+}
+
+async function sendProductCards(chatId: number | string, products: any[]): Promise<void> {
+  for (const product of products) {
+    const caption = productCaption(product as Record<string, unknown>);
+    const imageUrl = getProductImageUrl(product.image_urls);
+    if (imageUrl) {
+      try {
+        await sendBalePhoto(chatId, imageUrl, caption);
+        continue;
+      } catch {
+        // Keep the product visible even if its remote image cannot be delivered.
+      }
+    }
+    await sendBaleMessage(chatId, caption);
+  }
 }
 
 const WELCOME_AUDIO_BUCKET = "sarina-shared-audio";
@@ -611,7 +674,8 @@ async function handleBaleCatalog(chatId: number | string, text: string): Promise
   const admin = getAdminClient();
   if (!isMenu && !showAll) {
     const categories = await getBuyerCategories(admin);
-    const selected = categories.find((category: any) => String(category.name_fa).normalize("NFKC") === normalized);
+    const selectedLabel = normalizeBaleCategoryLabel(normalized);
+    const selected = categories.find((category: any) => normalizeBaleCategoryLabel(String(category.name_fa)) === selectedLabel);
     if (!selected) return false;
     const sourceCodes = Array.isArray(selected.source_category_codes) ? selected.source_category_codes : [];
     const { data: sourceCategories, error: categoryError } = await admin.from("marketplace_categories")
@@ -921,8 +985,9 @@ async function handleBaleOrderDraft(
     }));
     await save("awaiting_product_choice", data);
     await markEventProcessed();
-    for (let index = 0; index < data.candidate_products.length; index++) {
-      const product = data.candidate_products[index];
+    const displayedCandidates = data.candidate_products as any[];
+    for (let index = 0; index < displayedCandidates.length; index++) {
+      const product = displayedCandidates[index];
       const caption = (index + 1) + ") " + productCaption(product);
       if (product.image_url) await sendBalePhoto(chatId, product.image_url, caption);
       else await sendBaleMessage(chatId, caption);
@@ -945,7 +1010,7 @@ async function handleBaleOrderDraft(
     delete data.category_candidates;
     await save("awaiting_product_choice", data);
     return await ask("مسیر سفارش به‌روزرسانی شد. فقط محصولات تأییدشده مزارع:\\n" +
-      data.candidate_products.map((p: any, index: number) =>
+      (data.candidate_products as any[]).map((p: any, index: number) =>
         (index + 1) + ") " + p.name + " — " + Number(p.price).toLocaleString("fa-IR") +
         " " + String(p.currency || "") + " / " + String(p.unit_label)
       ).join("\\n") + "\\n\\nشماره محصول موردنظرت را بفرست.");
@@ -1083,7 +1148,7 @@ async function handleBaleOrderDraft(
     }));
     await save("awaiting_packaging_choice", data);
     return await ask("روش بسته‌بندی را انتخاب کن؛ هزینه بسته و دستمزد هر بسته جداگانه نمایش داده شده است:\n" +
-      data.packaging_candidates.map((option: any, index: number) =>
+      (data.packaging_candidates as any[]).map((option: any, index: number) =>
         (index + 1) + ") " + option.display_name + " — " +
         (option.packaging_type === "bulk" ? "فله" : Number(option.package_weight_kg).toLocaleString("fa-IR") + " کیلوگرم") +
         " · بسته‌بندی: " + Number(option.packaging_unit_cost || 0).toLocaleString("fa-IR") + " " + option.currency +
@@ -1168,6 +1233,35 @@ async function handleBaleOrderDraft(
   }
 
   if (draft.state === "awaiting_order_submit" || draft.state === "submitting") {
+    // A stale/legacy draft must never reach the order endpoint without a real product and quantity.
+    if (!isCompleteBaleOrderDraft(data)) {
+      if (!data.product_id || !data.seller_id || !data.product_name) {
+        const products = await getApprovedFarmerProducts(admin);
+        if (!products.length) {
+          await admin.from("marketplace_channel_order_drafts").delete().eq("id", draft.id);
+          return await ask("هنوز محصولی برای سفارش انتخاب نشده و محصول تأییدشده‌ای هم برای نمایش وجود ندارد. سفارشی ثبت نشد؛ بعداً دوباره تلاش کن.");
+        }
+        data.candidate_products = products.slice(0, 8).map((p: any) => ({
+          id: p.id, seller_id: p.seller_id, name: p.name, price: p.price,
+          currency: p.currency, unit_label: p.unit_label || "واحد",
+          minimum_order_qty: p.minimum_order_qty || 1,
+          seller_name: p.seller?.display_name || "مزرعه",
+        }));
+        await save("awaiting_product_choice", data);
+        return await ask("برای ادامه، ابتدا یک محصول را انتخاب کن. هنوز هیچ سفارشی ثبت نشده است:\n" +
+          (data.candidate_products as any[]).map((p: any, index: number) =>
+            (index + 1) + ") " + p.name + " — " + Number(p.price).toLocaleString("fa-IR") +
+            " " + String(p.currency || "") + " / " + String(p.unit_label)
+          ).join("\n") + "\nشماره محصول را بفرست.");
+      }
+      const quantity = Number(data.target_quantity);
+      if (!Number.isFinite(quantity) || quantity <= 0) {
+        await save("awaiting_quantity", data);
+        return await ask("محصول «" + String(data.product_name) + "» انتخاب شده، اما مقدار سفارش ثبت نشده است. لطفاً مقدار را به عدد مثبت وارد کن.");
+      }
+      await save("awaiting_quantity", data);
+      return await ask("اطلاعات سفارش کامل نیست. لطفاً مقدار معتبر را دوباره وارد کن؛ هنوز سفارشی ثبت نشده است.");
+    }
     if (draft.state === "awaiting_order_submit" && !/^(تأیید سفارش|تایید سفارش|ثبت سفارش)$/iu.test(normalized)) {
       return await ask("برای ثبت همین سفارش «تأیید سفارش» را بفرست؛ برای انصراف «لغو سفارش».");
     }
@@ -1356,6 +1450,7 @@ Deno.serve(async (req: Request) => {
     const text = typeof message.text === "string" ? message.text.trim() : "";
     if (
       chatType !== "private" ||
+      !sender ||
       (typeof chatId !== "number" && typeof chatId !== "string") ||
       (typeof senderId !== "number" && typeof senderId !== "string") ||
       (typeof messageId !== "number" && typeof messageId !== "string") ||
