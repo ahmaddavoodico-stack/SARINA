@@ -91,15 +91,19 @@ Deno.serve(async (req: Request) => {
   const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
   if (!supabaseUrl || !serviceRoleKey) return json({ error: "سرویس سفارش موقتاً در دسترس نیست." }, 503, origin);
   const admin = createClient(supabaseUrl, serviceRoleKey, { auth: { persistSession: false, autoRefreshToken: false } });
-  if (buyerSessionToken.length < 60) return json({ error: "ابتدا وارد حساب خریدار شوید." }, 401, origin);
-  const sessionHash = await sha256(buyerSessionToken);
-  const { data: buyerSession, error: buyerSessionError } = await admin.from("marketplace_buyer_sessions")
-    .select("buyer_profile_id").eq("token_hash", sessionHash).gt("expires_at", new Date().toISOString()).maybeSingle();
-  if (buyerSessionError || !buyerSession) return json({ error: "نشست خریدار معتبر نیست؛ دوباره وارد شوید." }, 401, origin);
-  const { data: buyerProfile, error: buyerProfileError } = await admin.from("marketplace_buyer_profiles")
-    .select("id,display_name,contact_phone,phone_normalized").eq("id", buyerSession.buyer_profile_id).maybeSingle();
-  if (buyerProfileError || !buyerProfile || buyerProfile.display_name !== buyerName || buyerProfile.phone_normalized !== normalizedPhone) {
-    return json({ error: "اطلاعات خریدار با حساب واردشده مطابقت ندارد؛ دوباره وارد شوید." }, 403, origin);
+  let buyerProfileId: string | null = null;
+  if (!trustedChannelRequest) {
+    if (buyerSessionToken.length < 60) return json({ error: "ابتدا وارد حساب خریدار شوید." }, 401, origin);
+    const sessionHash = await sha256(buyerSessionToken);
+    const { data: buyerSession, error: buyerSessionError } = await admin.from("marketplace_buyer_sessions")
+      .select("buyer_profile_id").eq("token_hash", sessionHash).gt("expires_at", new Date().toISOString()).maybeSingle();
+    if (buyerSessionError || !buyerSession) return json({ error: "نشست خریدار معتبر نیست؛ دوباره وارد شوید." }, 401, origin);
+    const { data: buyerProfile, error: buyerProfileError } = await admin.from("marketplace_buyer_profiles")
+      .select("id,display_name,contact_phone,phone_normalized").eq("id", buyerSession.buyer_profile_id).maybeSingle();
+    if (buyerProfileError || !buyerProfile || buyerProfile.display_name !== buyerName || buyerProfile.phone_normalized !== normalizedPhone) {
+      return json({ error: "اطلاعات خریدار با حساب واردشده مطابقت ندارد؛ دوباره وارد شوید." }, 403, origin);
+    }
+    buyerProfileId = buyerProfile.id;
   }
 
   const { data: duplicate, error: duplicateError } = await admin.from("marketplace_orders")
@@ -199,8 +203,8 @@ Deno.serve(async (req: Request) => {
     if ((count || 0) >= 3) return json({ error: "تعداد سفارش‌های ثبت‌شده زیاد است؛ لطفاً کمی بعد تلاش کنید." }, 429, origin);
   }
 
-  // Link the buyer profile through a browser-scoped test session; phone ownership remains unverified.
-  const buyerProfileId: string = buyerProfile.id;
+  // Public-site buyers use a browser-scoped test session; trusted Bale ingress keeps its channel identity flow.
+  // Phone ownership remains unverified for public-site test accounts.
 
   // Farmer orders start as product-only requests. Packaging and labor are quoted
   // separately after the farmer confirms availability and discusses requirements.
