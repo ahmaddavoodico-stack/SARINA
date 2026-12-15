@@ -80,7 +80,7 @@ begin
         raise exception 'PRODUCE_OFFER_LINK_REQUIRED';
       end if;
 
-      select o.id, o.expected_quantity, o.seller_id, o.product_id
+      select o.id, o.expected_quantity, o.reserved_quantity, o.seller_id, o.product_id
         into v_offer
       from public.marketplace_produce_offers o
       where o.id = v_item.produce_offer_id
