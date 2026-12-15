@@ -117,8 +117,8 @@ Deno.serve(async(req:Request)=>{
   const{data:existingTask,error:existingError}=await admin.from("marketplace_sales_tasks")
    .select("id").eq("order_id",order.id).eq("task_type","delivery").maybeSingle();
   if(existingError){
-   await admin.from("marketplace_orders").update({status:"pending_seller_confirmation",seller_approved_at:null}).eq("id",order.id).eq("status","awaiting_invoice_confirmation");
-   await admin.from("marketplace_invoices").delete().eq("order_id",order.id);
+   await admin.from("marketplace_orders").update({status:"pending_seller_confirmation",seller_approved_at:null}).eq("id",order.id).eq("status",acceptedStatus);
+   if(invoiceNumber)await admin.from("marketplace_invoices").delete().eq("order_id",order.id);
    return reply(503,{ok:false,code:"TASK_LOOKUP_FAILED"},origin);
   }
   if(!existingTask){
@@ -131,8 +131,8 @@ Deno.serve(async(req:Request)=>{
         : ". سفارش توسط فروشنده پذیرفته شده است؛ آماده‌سازی، پرداخت، بسته‌بندی و ارسال را طبق مسیر معمول سفارش پیگیری کنید.")
    });
    if(taskError){
-    await admin.from("marketplace_orders").update({status:"pending_seller_confirmation",seller_approved_at:null}).eq("id",order.id).eq("status","awaiting_invoice_confirmation");
-   await admin.from("marketplace_invoices").delete().eq("order_id",order.id);
+    await admin.from("marketplace_orders").update({status:"pending_seller_confirmation",seller_approved_at:null}).eq("id",order.id).eq("status",acceptedStatus);
+    if(invoiceNumber)await admin.from("marketplace_invoices").delete().eq("order_id",order.id);
     return reply(503,{ok:false,code:"FULFILLMENT_TASK_CREATE_FAILED"},origin);
    }
    taskCreated=true;
@@ -146,8 +146,12 @@ Deno.serve(async(req:Request)=>{
  }).eq("id",order.id).eq("status",acceptedStatus);
  if(updateError){
   if(taskCreated)await admin.from("marketplace_sales_tasks").delete().eq("order_id",order.id).eq("task_type","delivery");
-  await admin.from("marketplace_orders").update({status:"pending_seller_confirmation",seller_approved_at:null}).eq("id",order.id).eq("status",acceptedStatus);
-  if(invoiceNumber)await admin.fr await admin.from("sarina_companion_notifications").update({
+  await admin.from("marketplace_orders").update({status:"pending_seller_confirmation",seller_approved_at:null})
+   .eq("id",order.id).eq("status",acceptedStatus);
+  if(invoiceNumber)await admin.from("marketplace_invoices").delete().eq("order_id",order.id);
+  return reply(503,{ok:false,code:"ORDER_UPDATE_FAILED"},origin);
+ }
+ await admin.from("sarina_companion_notifications").update({
   title:isBaleBuyer?"سفارش پذیرفته شد؛ صورت سفارش صادر شد":"سفارش پذیرفته شد",
   message_text:isBaleBuyer
    ?"سفارش "+order.order_number+" را پذیرفتید. صورت سفارش برای تأیید خریدار صادر شد. اکنون اطلاعات تماس خریدار برای ارتباط و هماهنگی اولیه در اختیار شماست. موجودی تا ۲۴ ساعت رزرو شد؛ پس از تأیید خریدار، پرداخت و ارسال را مستقیماً با او هماهنگ کنید."
