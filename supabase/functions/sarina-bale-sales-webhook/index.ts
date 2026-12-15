@@ -1062,6 +1062,26 @@ async function handleBaleCatalog(chatId: number | string, senderId: number | str
       buyer_name: "خریدار بله",
       buyer_type: "other",
     };
+    const { data: existingDraft, error: existingDraftError } = await admin.from("marketplace_channel_order_drafts")
+      .select("id,state,draft_data").eq("channel", "bale")
+      .eq("external_user_id", String(senderId)).eq("external_chat_id", String(chatId))
+      .gt("expires_at", new Date().toISOString()).maybeSingle();
+    if (existingDraftError) throw new Error("BALE_CATALOG_ORDER_DRAFT_LOOKUP_FAILED");
+    const hasConsent = existingDraft && ["awaiting_category_choice", "awaiting_product", "awaiting_order_product_name", "awaiting_order_offer_choice"].includes(String(existingDraft.state));
+    if (hasConsent) {
+      const merged = { ...(existingDraft.draft_data && typeof existingDraft.draft_data === "object" ? existingDraft.draft_data as Record<string, unknown> : {}), ...draftData };
+      const { error } = await admin.from("marketplace_channel_order_drafts").update({
+        state: "awaiting_quantity", draft_data: merged,
+        expires_at: new Date(Date.now() + 2 * 60 * 60 * 1000).toISOString(), updated_at: new Date().toISOString(),
+      }).eq("id", existingDraft.id);
+      if (error) throw new Error("BALE_CATALOG_ORDER_DRAFT_UPDATE_FAILED");
+      await sendBaleMessage(chatId,
+        "عرضهٔ «" + String(product.name) + "» از " + String(product.seller?.display_name || "کشاورز") +
+        " انتخاب شد. حداقل سفارش: " + Number(draftData.minimum_order_qty).toLocaleString("fa-IR") +
+        " " + String(draftData.unit_label) + "؛ موجودی آزاد: " + Number(draftData.available_quantity).toLocaleString("fa-IR") +
+        " " + String(draftData.unit_label) + ". چه مقدار می‌خواهی؟");
+      return true;
+    }
     const { error } = await admin.from("marketplace_channel_order_drafts").upsert({
       channel: "bale", external_user_id: String(senderId), external_chat_id: String(chatId),
       state: "awaiting_order_consent", draft_data: draftData,
@@ -1874,7 +1894,7 @@ Deno.serve(async (req: Request) => {
       return json({ ok: true, bale_buyer_account: true });
     }
 
-    if (await handleBaleCatalog(chatId, text)) {
+    if (await handleBaleCatalog(chatId, senderId, text)) {
       return json({ ok: true, bale_market_catalog: true });
     }
 
