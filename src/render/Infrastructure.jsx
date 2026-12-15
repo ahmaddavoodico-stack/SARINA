@@ -34,12 +34,14 @@ export function Roads({ roads }) {
 
 function Canal({ w }) {
   const chan = useMemo(() => toBufferGeometry(w.channel), [w]);
+  const banks = useMemo(() => w.banks ? toBufferGeometry(w.banks) : null, [w]);
   const water = useMemo(() => toBufferGeometry(w.water), [w]);
-  useEffect(() => () => { chan.dispose(); water.dispose(); }, [chan, water]);
+  useEffect(() => () => { chan.dispose(); banks?.dispose(); water.dispose(); }, [chan, banks, water]);
   const pick = usePick(w.id);
   const concrete = w.type === 'concrete_flume';
   return (
     <group>
+      {banks && <mesh geometry={banks} receiveShadow castShadow><meshStandardMaterial color="#b89a70" roughness={0.96} side={THREE.DoubleSide} /></mesh>}
       <mesh geometry={chan} receiveShadow castShadow {...pick}>
         <meshStandardMaterial color={concrete ? '#c2beaf' : '#2c1a0e'} roughness={0.7} side={THREE.DoubleSide} />
       </mesh>
