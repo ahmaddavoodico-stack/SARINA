@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { Html, Line } from '@react-three/drei';
 import { containsPoint } from '../engine/index.js';
 import useFarmStore from '../state/farmStore.js';
@@ -63,6 +63,7 @@ function PlacementSurface({ geometry }) {
 }
 
 function PlacementPreview({ geometry }) {
+  const [showControls, setShowControls] = useState(true);
   const point = useFarmStore((s) => s.placementPoint);
   const draft = useFarmStore((s) => s.placementDraft);
   const locked = useFarmStore((s) => s.placementLocked);
@@ -123,14 +124,19 @@ function PlacementPreview({ geometry }) {
           onPointerDown={(event) => { event.stopPropagation(); event.nativeEvent.stopImmediatePropagation?.(); }}
           onTouchStart={(event) => event.stopPropagation()}
           style={{ display: 'flex', alignItems: 'center', gap: 7, padding: '5px 7px', borderRadius: 22, background: '#ffffffed', border: '1px solid #c8d8c6', boxShadow: '0 3px 12px #203b2830', whiteSpace: 'nowrap' }}>
-          <span style={{ fontSize: 10, fontWeight: 800, color: '#31543c', maxWidth: 90, overflow: 'hidden', textOverflow: 'ellipsis' }}>{draft.name || 'سازه'}</span>
-          <input aria-label="تنظیم اندازه ماکت" title="اندازه ماکت" type="range" min="0.5" max="8" step="0.1" value={scale}
-            onChange={sendScale} style={{ width: 90, accentColor: '#39834f', margin: 0 }} />
-          <span style={{ fontSize: 9, color: '#526b56' }}>{scale.toFixed(1)}×</span>
-          <span style={{ fontSize: 9, color: '#526b56' }}>زاویه</span>
-          <input aria-label="تنظیم زاویه سازه" title="تنظیم زاویه" type="range" min="-180" max="180" step="1" value={Math.round(yaw * 180 / Math.PI)} onChange={sendRotation} style={{ width: 66, accentColor: '#39834f', margin: 0 }} />
-          <button type="button" aria-label="تثبیت سازه" title="تثبیت و رفتن به سازه بعدی" onClick={confirmPlacement}
-            disabled={!locked} style={{ width: 27, height: 27, border: 0, borderRadius: '50%', background: locked ? '#238447' : '#aeb9ae', color: 'white', fontSize: 17, fontWeight: 900, lineHeight: '27px', padding: 0, cursor: locked ? 'pointer' : 'not-allowed' }}>✓</button>
+          {showControls ? <>
+            <span style={{ fontSize: 10, fontWeight: 800, color: '#31543c', maxWidth: 90, overflow: 'hidden', textOverflow: 'ellipsis' }}>{draft.name || 'سازه'}</span>
+            <input aria-label="تنظیم اندازه ماکت" title="اندازه ماکت" type="range" min="0.5" max="8" step="0.1" value={scale}
+              onChange={sendScale} style={{ width: 90, accentColor: '#39834f', margin: 0 }} />
+            <span style={{ fontSize: 9, color: '#526b56' }}>{scale.toFixed(1)}×</span>
+            <span style={{ fontSize: 9, color: '#526b56' }}>زاویه</span>
+            <input aria-label="تنظیم زاویه سازه" title="تنظیم زاویه" type="range" min="-180" max="180" step="1" value={Math.round(yaw * 180 / Math.PI)} onChange={sendRotation} style={{ width: 66, accentColor: '#39834f', margin: 0 }} />
+            <button type="button" aria-label="تثبیت سازه" title="تثبیت و رفتن به سازه بعدی" onClick={confirmPlacement}
+              disabled={!locked} style={{ width: 27, height: 27, border: 0, borderRadius: '50%', background: locked ? '#238447' : '#aeb9ae', color: 'white', fontSize: 17, fontWeight: 900, lineHeight: '27px', padding: 0, cursor: locked ? 'pointer' : 'not-allowed' }}>✓</button>
+            <button type="button" aria-label="بستن کنترل‌های سازه" title="بستن کنترل‌ها" onClick={(event) => { event.stopPropagation(); setShowControls(false); }}
+              style={{ width: 25, height: 25, border: '1px solid #d5dfd3', borderRadius: '50%', background: '#fff', color: '#526b56', fontSize: 17, lineHeight: '22px', padding: 0, cursor: 'pointer' }}>×</button>
+          </> : <button type="button" onClick={(event) => { event.stopPropagation(); setShowControls(true); }}
+            style={{ border: 0, borderRadius: 18, background: '#ffffffed', color: '#31543c', padding: '6px 10px', fontSize: 10, fontWeight: 800, cursor: 'pointer' }}>نمایش کنترل‌های سازه</button>}
         </div>
       </Html>
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.035, 0]}>
