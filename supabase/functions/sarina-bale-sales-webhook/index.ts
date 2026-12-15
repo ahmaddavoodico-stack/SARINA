@@ -1088,6 +1088,7 @@ async function handleBaleOrderDraft(
     data.candidate_products = available.map((product: any) => ({
       id: product.id, seller_id: product.seller_id, name: product.name, price: product.price,
       currency: product.currency, unit_label: product.unit_label || "واحد",
+      minimum_order_qty: Math.max(1, Number(product.minimum_order_qty || 1)),
     }));
     await save("awaiting_product_choice", data);
     const choices = available.map((product: any, index: number) =>
