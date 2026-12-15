@@ -104,7 +104,7 @@ Deno.serve(async (req: Request) => {
       return json({ error: "نشست ورود ایمیلی معتبر نیست. دوباره وارد شوید." }, 401, origin);
     }
     const authenticatedEmail = authUser.email.trim().toLowerCase();
-    if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email) || authenticatedEmail !== email) {
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || authenticatedEmail !== email) {
       return json({ error: "ایمیل سفارش باید همان ایمیل حساب واردشده باشد." }, 403, origin);
     }
     verifiedBuyerEmail = authenticatedEmail;
