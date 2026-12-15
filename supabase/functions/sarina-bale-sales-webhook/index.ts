@@ -814,6 +814,7 @@ async function handleBaleBuyerAccount(
   const sellersCommand = /^(🏪 فروشندگان من|فروشندگان من)$/u.test(normalized);
   const invoicesCommand = /^(🧾 فاکتورهای من|فاکتورهای من)$/u.test(normalized);
   const invoiceConfirmMatch = /^(?:تأیید فاکتور|تایید فاکتور)\s+(SAR-[A-Z0-9-]{5,80})$/iu.exec(normalized);
+  const invoiceRejectMatch = /^رد فاکتور\s+(SAR-[A-Z0-9-]{5,80})$/iu.exec(normalized);
   const orderNumberCommand = /^SAR-[A-Z0-9-]{5,80}$/iu.test(normalized);
   const sellerChoice = /^فروشگاه\s+([a-f0-9-]{8,36})$/iu.exec(normalized);
   if (!sellersCommand && !invoicesCommand && !orderNumberCommand && !invoiceConfirmMatch && !invoiceRejectMatch && !sellerChoice) return false;
