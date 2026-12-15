@@ -224,3 +224,47 @@ $$;
 
 revoke all on function public.expire_public_marketplace_orders() from public, anon, authenticated;
 grant execute on function public.expire_public_marketplace_orders() to service_role;
+
+
+-- Public buyers see the remaining offer quantity, while the farmer's original
+-- expected harvest estimate remains unchanged in the source row.
+create or replace view public.marketplace_produce_offers_public
+with (security_invoker = true)
+as
+select
+  o.id,
+  p.name,
+  p.description,
+  case when o.buyer_disclosure_level <> 'anonymous'
+    then coalesce(p.origin_country, s.country_code) else null end as origin_country,
+  case when o.buyer_disclosure_level in ('region_only', 'farm_name', 'producer_name')
+    then coalesce(p.origin_region, s.region) else null end as origin_region,
+  p.image_urls,
+  o.availability_state,
+  case when o.expected_quantity is null then null
+    else greatest(0::numeric, o.expected_quantity - coalesce(o.reserved_quantity, 0))
+  end as expected_quantity,
+  o.unit_label,
+  o.quantity_source,
+  o.quantity_confidence,
+  o.expected_ready_date,
+  o.packaging_capabilities,
+  o.quality_claims,
+  o.quality_evidence_status,
+  o.buyer_disclosure_level,
+  case
+    when o.buyer_disclosure_level = 'producer_name' then o.public_producer_name
+    when o.buyer_disclosure_level = 'farm_name' then o.public_farm_name
+    else null
+  end as producer_label,
+  o.created_at,
+  o.updated_at,
+  p.category_id,
+  p.id as product_id
+from public.marketplace_produce_offers o
+join public.marketplace_products p on p.id = o.product_id
+join public.marketplace_sellers s on s.id = o.seller_id
+where o.offer_status = 'published'
+  and o.farmer_approved_at is not null
+  and s.verification_status = 'verified'
+  and p.status = 'published';
