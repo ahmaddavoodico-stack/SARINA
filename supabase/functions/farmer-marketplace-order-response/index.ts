@@ -107,7 +107,8 @@ Deno.serve(async(req:Request)=>{
   const{data:existingTask,error:existingError}=await admin.from("marketplace_sales_tasks")
    .select("id").eq("order_id",order.id).eq("task_type","delivery").maybeSingle();
   if(existingError){
-   await admin.from("marketplace_orders").update({status:"pending_seller_confirmation"}).eq("id",order.id).eq("status","awaiting_payment");
+   await admin.from("marketplace_orders").update({status:"pending_seller_confirmation",seller_approved_at:null}).eq("id",order.id).eq("status","awaiting_invoice_confirmation");
+   await admin.from("marketplace_invoices").delete().eq("order_id",order.id);
    return reply(503,{ok:false,code:"TASK_LOOKUP_FAILED"},origin);
   }
   if(!existingTask){
@@ -118,7 +119,8 @@ Deno.serve(async(req:Request)=>{
       ". سفارش توسط کشاورز پذیرفته و صورت سفارش برای تأیید خریدار صادر شده است. اطلاعات تماس خریدار اکنون در اختیار شماست؛ پس از تأیید صورت سفارش، پرداخت، بسته‌بندی و ارسال را مستقیماً با خریدار هماهنگ کنید."
    });
    if(taskError){
-    await admin.from("marketplace_orders").update({status:"pending_seller_confirmation"}).eq("id",order.id).eq("status","awaiting_payment");
+    await admin.from("marketplace_orders").update({status:"pending_seller_confirmation",seller_approved_at:null}).eq("id",order.id).eq("status","awaiting_invoice_confirmation");
+   await admin.from("marketplace_invoices").delete().eq("order_id",order.id);
     return reply(503,{ok:false,code:"FULFILLMENT_TASK_CREATE_FAILED"},origin);
    }
    taskCreated=true;
@@ -127,10 +129,11 @@ Deno.serve(async(req:Request)=>{
  const{error:updateError}=await admin.from("marketplace_orders").update({
   fulfillment_status:"preparing",
   seller_note:"فروشنده سفارش را پذیرفت؛ صورت سفارش برای تأیید خریدار صادر شد و موجودی تا ۲۴ ساعت رزرو است. پرداخت و هماهنگی ارسال هنوز انجام نشده است."
- }).eq("id",order.id).eq("status","awaiting_payment");
+ }).eq("id",order.id).eq("status","awaiting_invoice_confirmation");
  if(updateError){
   if(taskCreated)await admin.from("marketplace_sales_tasks").delete().eq("order_id",order.id).eq("task_type","delivery");
-  await admin.from("marketplace_orders").update({status:"pending_seller_confirmation"}).eq("id",order.id).eq("status","awaiting_payment");
+  await admin.from("marketplace_orders").update({status:"pending_seller_confirmation",seller_approved_at:null}).eq("id",order.id).eq("status","awaiting_invoice_confirmation");
+   await admin.from("marketplace_invoices").delete().eq("order_id",order.id);
   return reply(503,{ok:false,code:"ORDER_UPDATE_FAILED"},origin);
  }
  await admin.from("sarina_companion_notifications").update({
