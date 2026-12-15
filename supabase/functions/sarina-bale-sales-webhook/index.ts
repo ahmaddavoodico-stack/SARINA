@@ -496,6 +496,17 @@ async function routeBaleOrderMessage(
   updateId: number | string,
   text: string,
 ): Promise<boolean> {
+  const normalizedMessage = text.trim().normalize("NFKC");
+  const farmerMessageMatch = normalizedMessage.match(
+    /^(?:پیام به کشاورز|پیام برای کشاورز|پیام به فروشنده)\s*[:：]\s*(.+)$/u,
+  );
+  const isMessagePrompt = /^(?:پیام به کشاورز|پیام برای کشاورز|پیام به فروشنده)$/u.test(normalizedMessage);
+  const isOrderCancellation = /^(لغو سفارش|لغو|cancel order)$/iu.test(normalizedMessage);
+
+  // An order link must not capture every ordinary Bale message. Only explicit
+  // farmer-message commands and order cancellation belong to the order inbox.
+  if (!farmerMessageMatch && !isMessagePrompt && !isOrderCancellation) return false;
+
   const admin = getAdminClient();
   const { data: identity, error: identityError } = await admin
     .from("marketplace_channel_identities")
@@ -529,6 +540,11 @@ async function routeBaleOrderMessage(
     .maybeSingle();
   if (orderError || !order?.buyer_inbox_thread_id) throw new Error("BALE_ORDER_THREAD_UNAVAILABLE");
 
+  if (isMessagePrompt) {
+    await sendBaleMessage(chatId, "برای ارسال پیام به کشاورز، پیام خود را به این شکل بنوی:\nپیام به کشاورز: متن پیام");
+    return true;
+  }
+
   const { error: eventError } = await admin.from("marketplace_channel_events").insert({
     channel: "bale",
     external_event_id: String(updateId),
@@ -552,8 +568,7 @@ async function routeBaleOrderMessage(
     throw new Error("BALE_EVENT_DEDUP_SAVE_FAILED");
   }
 
-  const normalizedOrderCommand = text.trim().normalize("NFKC");
-  if (/^(لغو سفارش|لغو|cancel order)$/iu.test(normalizedOrderCommand)) {
+  if (isOrderCancellation) {
     if (!["awaiting_invoice_confirmation", "pending_seller_confirmation", "awaiting_payment"].includes(order.status)) {
       await admin.from("marketplace_channel_events").update({ processing_status: "processed", processed_at: new Date().toISOString() })
         .eq("channel", "bale").eq("external_event_id", String(updateId));
@@ -591,7 +606,7 @@ async function routeBaleOrderMessage(
     thread_id: order.buyer_inbox_thread_id,
     source_order_id: order.id,
     sender_type: "buyer",
-    message_text: text.slice(0, 2000),
+    message_text: String(farmerMessageMatch?.[1] ?? "").trim().slice(0, 2000),
     source_type: "bale",
     delivery_status: "sent",
   });
@@ -1479,7 +1494,7 @@ Deno.serve(async (req: Request) => {
         await sendBaleMessage(chatId, "کد پیگیری معتبر نیست یا صندوق پیام این سفارش هنوز آماده نیست. کد را از صفحه سفارش SARINA بررسی کن.");
         return json({ ok: true, link_rejected: true });
       }
-      await sendBaleMessage(chatId, "اتصال امن انجام شد. گفت‌وگوی بله به سفارش " + orderNumber + " متصل است. از این پس پیام‌هایت به صندوق همان سفارش در SARINA می‌رسد؛ اطلاعات سفارش‌های دیگر در دسترس این اتصال نیست.");
+      await sendBaleMessage(chatId, "اتصال امن انجام شد. گفت‌وگوی بله به سفارش " + orderNumber + " متصل است. برای ارسال پیام به کشاورز، متن را با «پیام به کشاورز:» شروع کن. پیام‌های عادی تو در بازار مزرعه باقی می‌مانند.");
       return json({ ok: true, order_linked: true });
     }
 
