@@ -139,7 +139,6 @@ export default function CameraRig({ model }) {
 
     const onPointerMove = (event) => {
       if (event.pointerType !== 'touch' || !activeTouches.has(event.pointerId) || walking.current) return;
-      const previous = activeTouches.get(event.pointerId);
       activeTouches.set(event.pointerId, { x: event.clientX, y: event.clientY });
       if (activeTouches.size !== 2 || !pinch) return;
 
