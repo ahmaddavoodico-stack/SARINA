@@ -132,7 +132,7 @@ Deno.serve(async(req:Request)=>{
   }
  }
  const{error:updateError}=await admin.from("marketplace_orders").update({
-  fulfillment_status:"preparing",
+  fulfillment_status:"not_arranged",
   seller_note:"فروشنده سفارش را پذیرفت؛ صورت سفارش برای تأیید خریدار صادر شد و موجودی تا ۲۴ ساعت رزرو است. پرداخت و هماهنگی ارسال هنوز انجام نشده است."
  }).eq("id",order.id).eq("status","awaiting_invoice_confirmation");
  if(updateError){
