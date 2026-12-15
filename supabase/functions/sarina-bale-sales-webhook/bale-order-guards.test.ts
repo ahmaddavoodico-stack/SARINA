@@ -44,3 +44,9 @@ Deno.test("rejects Bale drafts without an exact approved offer reference", () =>
   if (!isCompleteBaleOrderDraft(complete)) throw new Error("Complete offer-linked draft rejected");
   if (isCompleteBaleOrderDraft({ ...complete, produce_offer_id: undefined })) throw new Error("Draft without offer reference accepted");
 });
+
+Deno.test("rejects quantities above the currently available offer amount", () => {
+  const draft = { product_id: "p1", seller_id: "s1", produce_offer_id: "o1", product_name: "خرمای برحی", unit_label: "کیلوگرم", unit_price: 10, target_quantity: 51, minimum_order_qty: 10, available_quantity: 50 };
+  if (isCompleteBaleOrderDraft(draft)) throw new Error("Quantity above available offer amount accepted");
+  if (!isCompleteBaleOrderDraft({ ...draft, target_quantity: 50 })) throw new Error("Exact available quantity rejected");
+});
