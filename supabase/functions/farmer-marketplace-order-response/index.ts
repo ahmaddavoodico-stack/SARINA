@@ -30,7 +30,7 @@ Deno.serve(async(req:Request)=>{
  const{data:profile,error:profileError}=await admin.from("users").select("id").eq("auth_user_id",auth.user.id).maybeSingle();
  if(profileError||!profile)return reply(403,{ok:false,code:"SARINA_PROFILE_NOT_FOUND"},origin);
  const{data:order,error:orderError}=await admin.from("marketplace_orders")
-  .select("id,order_number,seller_id,status,fulfillment_status,stock_reserved_at,offer_quantity_reserved_at,reservation_expires_at,buyer_contact_name,buyer_contact_phone,buyer_contact_email,buyer_contact_method,buyer_type,buyer_reply_channel,shipping_address,buyer_note,total_amount,subtotal,currency,packaging_amount,labor_amount")
+  .select("id,order_number,seller_id,status,fulfillment_status,stock_reserved_at,offer_quantity_reserved_at,reservation_expires_at,buyer_contact_name,buyer_contact_phone,buyer_contact_email,buyer_contact_method,buyer_type,buyer_reply_channel,buyer_inbox_thread_id,shipping_address,buyer_note,total_amount,subtotal,currency,packaging_amount,labor_amount")
   .eq("id",body.order_id).maybeSingle();
  if(orderError||!order)return reply(404,{ok:false,code:"ORDER_NOT_FOUND"},origin);
  const{data:seller,error:sellerError}=await admin.from("marketplace_sellers")
@@ -127,7 +127,7 @@ Deno.serve(async(req:Request)=>{
     title:taskTitle,task_type:"delivery",due_at:new Date().toISOString(),priority:"high",status:"planned",
     notes:"محصول: "+first.product_name_snapshot+"؛ مقدار: "+first.quantity+" "+first.unit_label+
       (isBaleBuyer
-        ? ". سفارش توسط کشاورز پذیرفته و صورت سفارش برای تأیید خریدار صادر شده است. اطلاعات تماس خریدار اکنون در اختیار شماست؛ پس از تأیید صورت سفارش، پرداخت، بسته‌بندی و ارسال را مستقیماً با خریدار هماهنگ کنید."
+        ? ". سفارش توسط کشاورز پذیرفته و صورت سفارش برای تأیید خریدار صادر شده است. راه ارتباطی خریدار از طریق بله و صندوق پیام SARINA اکنون در اختیار شماست؛ پس از تأیید صورت سفارش، پرداخت، بسته‌بندی و ارسال را مستقیماً با خریدار هماهنگ کنید."
         : ". سفارش توسط فروشنده پذیرفته شده است؛ آماده‌سازی، پرداخت، بسته‌بندی و ارسال را طبق مسیر معمول سفارش پیگیری کنید.")
    });
    if(taskError){
@@ -154,13 +154,13 @@ Deno.serve(async(req:Request)=>{
  await admin.from("sarina_companion_notifications").update({
   title:isBaleBuyer?"سفارش پذیرفته شد؛ صورت سفارش صادر شد":"سفارش پذیرفته شد",
   message_text:isBaleBuyer
-   ?"سفارش "+order.order_number+" را پذیرفتید. صورت سفارش برای تأیید خریدار صادر شد. اکنون اطلاعات تماس خریدار برای ارتباط و هماهنگی اولیه در اختیار شماست. موجودی تا ۲۴ ساعت رزرو شد؛ پس از تأیید خریدار، پرداخت و ارسال را مستقیماً با او هماهنگ کنید."
+   ?"سفارش "+order.order_number+" را پذیرفتید. صورت سفارش برای تأیید خریدار صادر شد. راه ارتباطی خریدار از طریق بله و صندوق پیام SARINA اکنون در اختیار شماست. موجودی تا ۲۴ ساعت رزرو شد؛ پس از تأیید خریدار، پرداخت و ارسال را مستقیماً با او هماهنگ کنید."
    :"سفارش "+order.order_number+" را پذیرفتید. موجودی تا ۲۴ ساعت رزرو شد؛ پرداخت و هماهنگی نهایی حمل هنوز باید انجام شود.",
   payload:{
    order_id:order.id,order_number:order.order_number,status:acceptedStatus,
    ...(invoiceNumber?{invoice_number:invoiceNumber}:{}),task_created:seller.seller_type==="farmer",
    buyer_name:order.buyer_contact_name,buyer_type:order.buyer_type,
-   buyer_contact_method:order.buyer_contact_method,buyer_contact_phone:order.buyer_contact_phone,
+   buyer_contact_method:order.buyer_contact_method,buyer_reply_channel:order.buyer_reply_channel,buyer_inbox_thread_id:order.buyer_inbox_thread_id,buyer_contact_phone:order.buyer_contact_phone,
    buyer_contact_email:order.buyer_contact_email,delivery_address:order.shipping_address,
    buyer_note:order.buyer_note
   }
