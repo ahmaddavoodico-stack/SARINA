@@ -235,6 +235,8 @@ export default function FarmSceneEngineView({ farm, fields, crops, height = "cla
   const [buildingApproval, setBuildingApproval] = useState<any>(null);
   const [workflowBusy, setWorkflowBusy] = useState(false);
   const [workflowNotice, setWorkflowNotice] = useState("");
+  // Infrastructure is a final-stage workflow. It stays dormant until SARINA explicitly starts it.
+  const [infrastructureStageActive, setInfrastructureStageActive] = useState(false);
   const structures = useFarmStore((s: any) => s.model?.structures ?? EMPTY_STRUCTURES);
   const expectedStructureNames = useFarmStore((s: any) => s.expectedStructureNames ?? EMPTY_STRUCTURES);
   const expectedStructureInventoryLoaded = useFarmStore((s: any) => s.expectedStructureInventoryLoaded);
@@ -252,7 +254,7 @@ export default function FarmSceneEngineView({ farm, fields, crops, height = "cla
   const placedNames = new Set(structures.map((item: any) => String(item.name || '').trim().toLocaleLowerCase()).filter(Boolean));
   const missingExpectedStructures = expectedNames.filter((name: string) => !placedNames.has(name));
   const buildingsComplete = expectedStructureInventoryLoaded && structures.length > 0 && missingExpectedStructures.length === 0;
-  const buildingsApproved = buildingsComplete && buildingApproval?.status === "approved" && buildingApproval?.signature === buildingSignature;
+  const buildingsApproved = infrastructureStageActive && buildingsComplete && buildingApproval?.status === "approved" && buildingApproval?.signature === buildingSignature;
 
   const loadFarm = useFarmStore((s: any) => s.loadFarm);
   const inspector = useFarmStore((s: any) => s.inspector);
@@ -265,6 +267,15 @@ export default function FarmSceneEngineView({ farm, fields, crops, height = "cla
   const fieldKey = useMemo(() => JSON.stringify(fields.map((f) => [f.id, f.boundary, f.area])), [fields]);
   const cropKey = useMemo(() => JSON.stringify(crops.map((c) => [c.id, c.status, c.crop_id, c.crop_label, c.variety_label, c.crop_role, c.tree_age_years, c.tree_count, c.plant_spacing_m, c.row_spacing_m, c.planting_pattern, c.planted_area, c.area_unit])), [crops]);
 
+
+  useEffect(() => {
+    const beginInfrastructureStage = (event: Event) => {
+      const detail = (event as CustomEvent<{ farmId?: string }>).detail;
+      if (detail?.farmId === farm.id) setInfrastructureStageActive(true);
+    };
+    window.addEventListener("sarina:begin-infrastructure-stage", beginInfrastructureStage);
+    return () => window.removeEventListener("sarina:begin-infrastructure-stage", beginInfrastructureStage);
+  }, [farm.id]);
 
   useEffect(() => {
     let active = true;
@@ -283,7 +294,7 @@ export default function FarmSceneEngineView({ farm, fields, crops, height = "cla
   }, [buildingsApproved, pipeDrawingMode, setPipeDrawingMode]);
 
   async function approveBuildings() {
-    if (!buildingsComplete || workflowBusy) return;
+    if (!infrastructureStageActive || !buildingsComplete || workflowBusy) return;
     setWorkflowBusy(true); setWorkflowNotice("");
     try {
       const auth = await db.auth.getUser();
@@ -306,7 +317,7 @@ export default function FarmSceneEngineView({ farm, fields, crops, height = "cla
   }
 
   async function saveBuriedPipe() {
-    if (!buildingsApproved || pipeDraftPoints.length < 2 || workflowBusy || !farmLocation) return;
+    if (!infrastructureStageActive || !buildingsApproved || pipeDraftPoints.length < 2 || workflowBusy || !farmLocation) return;
     setWorkflowBusy(true); setWorkflowNotice("");
     try {
       const auth = await db.auth.getUser();
@@ -400,8 +411,8 @@ export default function FarmSceneEngineView({ farm, fields, crops, height = "cla
           </Canvas>
         </FarmSceneRenderBoundary>
       )}
-      <FarmAssetPlacementPanel farmId={farm.id} fields={fields} />
-      <div dir="rtl" style={{ position: "absolute", right: 10, top: 10, width: "min(270px, calc(100% - 20px))", zIndex: 2, pointerEvents: "auto", background: "#ffffffed", border: "1px solid #cbd9c8", borderRadius: 12, padding: 9, color: "#294a34", boxShadow: "0 3px 14px #203b2820" }}>
+      {infrastructureStageActive && <FarmAssetPlacementPanel farmId={farm.id} fields={fields} />}
+      {infrastructureStageActive && <div dir="rtl" style={{ position: "absolute", right: 10, top: 10, width: "min(270px, calc(100% - 20px))", zIndex: 2, pointerEvents: "auto", background: "#ffffffed", border: "1px solid #cbd9c8", borderRadius: 12, padding: 9, color: "#294a34", boxShadow: "0 3px 14px #203b2820" }}>
         <div style={{ fontSize: 11, fontWeight: 800, marginBottom: 5 }}>مرحله ۱ · جانمایی بناها</div>
         <div style={{ fontSize: 10, lineHeight: 1.6, color: "#607a63" }}>{structures.length} سازه روی نقشه ثبت شده است. ابتدا همه بناها را جانمایی و از نظر محل، اندازه و زاویه بررسی کنید.</div>
         {!buildingsApproved ? <>
@@ -421,7 +432,7 @@ export default function FarmSceneEngineView({ farm, fields, crops, height = "cla
           </>}
         </>}
         {workflowNotice && <div role="status" style={{ fontSize: 9, marginTop: 6, color: "#526b56" }}>{workflowNotice}</div>}
-      </div>
+      </div>}
       <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer" style={{ position: "absolute", right: 10, bottom: 8, padding: "3px 6px", borderRadius: 6, background: "#ffffffc9", color: "#52675a", fontSize: 9, textDecoration: "none", zIndex: 1 }}>© OpenStreetMap contributors</a>
       <div style={{ position: "absolute", left: 10, top: 10, display: "flex", gap: 5, pointerEvents: "auto" }}>
         <button type="button" onClick={() => setCameraMode("isometric")} style={controlStyle}>ایزومتریک</button>
