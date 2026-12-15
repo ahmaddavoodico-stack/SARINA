@@ -11,8 +11,9 @@ export function isCompleteBaleOrderDraft(data: Record<string, unknown>): boolean
   const productName = typeof data.product_name === "string" ? data.product_name.trim() : "";
   const unitLabel = typeof data.unit_label === "string" ? data.unit_label.trim() : "";
   const quantity = Number(data.target_quantity);
+  const minimumOrder = Math.max(1, Number(data.minimum_order_qty || 1));
   const unitPrice = Number(data.unit_price);
   return Boolean(productId && sellerId && productName && unitLabel) &&
-    Number.isFinite(quantity) && quantity > 0 &&
+    Number.isFinite(quantity) && quantity >= minimumOrder &&
     Number.isFinite(unitPrice) && unitPrice > 0;
 }
