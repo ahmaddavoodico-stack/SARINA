@@ -289,9 +289,12 @@ export default function CameraRig({ model }) {
       minDistance={2}
       maxDistance={size * 2.2}
       minPolarAngle={0.12}
-      maxPolarAngle={Math.PI / 2 - 0.28}
+      maxPolarAngle={Math.PI / 2 - 0.08}
+      minAzimuthAngle={-Infinity}
+      maxAzimuthAngle={Infinity}
+      enableRotate={!placementDragging && !walking.current}
       screenSpacePanning={false}
-      rotateSpeed={coarse ? 0.7 : 1}
+      rotateSpeed={coarse ? 0.85 : 1}
       zoomSpeed={coarse ? 0.9 : 1}
     />
   );

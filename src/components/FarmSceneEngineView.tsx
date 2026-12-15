@@ -382,6 +382,14 @@ export default function FarmSceneEngineView({ farm, fields, crops, height = "cla
 
   return (
     <div style={{ width: "100%", display: "flex", flexDirection: "column", gap: 10 }} dir="rtl">
+      <div dir="rtl" aria-label="کنترل‌های نمای مزرعه" style={{ display: "flex", flexWrap: "wrap", gap: 6, alignItems: "center", padding: "2px 0 8px" }}>
+        <button type="button" onClick={() => setCameraMode("isometric")} style={controlStyle}>ایزومتریک</button>
+        <button type="button" onClick={() => setCameraMode("overview")} style={controlStyle}>نمای بالا</button>
+        <button type="button" onClick={() => setCameraMode("firstPerson")} style={controlStyle}>قدم‌زدن</button>
+        <button type="button" onClick={() => setCameraMode("ground")} style={controlStyle}>نمای زمینی</button>
+        <button type="button" onClick={() => setCameraMode("grove")} style={controlStyle}>نمای باغ</button>
+        <button type="button" onClick={() => setShowLayers((v) => !v)} style={controlStyle}>لایه‌ها</button>
+      </div>
     <div style={shell}>
       {renderError ? (
         <FarmSceneSafeFallback farm={farm} fields={fields} onRetry={() => { setRenderError(false); setRenderAttempt((value) => value + 1); }} />
@@ -431,15 +439,10 @@ export default function FarmSceneEngineView({ farm, fields, crops, height = "cla
         </>}
       </div>}
       {infrastructureStageActive && !showInfrastructurePanel && <button type="button" onClick={() => setShowInfrastructurePanel(true)} style={{ ...controlStyle, position: "absolute", right: 10, top: 10, zIndex: 2, pointerEvents: "auto", boxShadow: "0 2px 10px #203b2820" }}>نمایش راهنمای مرحله</button>}
-      <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer" style={{ position: "absolute", right: 10, bottom: 8, padding: "3px 6px", borderRadius: 6, background: "#ffffffc9", color: "#52675a", fontSize: 9, textDecoration: "none", zIndex: 1 }}>© OpenStreetMap contributors</a>
-      <div style={{ position: "absolute", left: 10, top: 10, display: "flex", gap: 5, pointerEvents: "auto" }}>
-        <button type="button" onClick={() => setCameraMode("isometric")} style={controlStyle}>ایزومتریک</button>
-        <button type="button" onClick={() => setCameraMode("overview")} style={controlStyle}>نمای بالا</button>
-        <button type="button" onClick={() => setCameraMode("firstPerson")} style={controlStyle}>قدم‌زدن</button>
-        <button type="button" onClick={() => setCameraMode("ground")} style={controlStyle}>نمای زمینی</button>
-        <button type="button" onClick={() => setCameraMode("grove")} style={controlStyle}>نمای باغ</button>
-        <button type="button" onClick={() => setShowLayers((v) => !v)} style={controlStyle}>لایه‌ها</button>
+      <div role="img" aria-label="قطب‌نمای جهت‌یابی؛ شمال در بالا" style={{ position: "absolute", left: 12, top: 12, width: 66, height: 66, borderRadius: "50%", background: "#ffffffdc", border: "1px solid #d5e0d1", boxShadow: "0 2px 9px #203b2830", display: "grid", placeItems: "center", pointerEvents: "none", zIndex: 2 }}>
+        <svg viewBox="0 0 64 64" width="58" height="58" aria-hidden="true"><circle cx="32" cy="32" r="27" fill="none" stroke="#9bb49a" strokeWidth="1.5"/><path d="M32 7 L40 34 L32 29 L24 34 Z" fill="#176b3a"/><path d="M32 57 L24 30 L32 35 L40 30 Z" fill="#b9c9b5"/><text x="32" y="12" textAnchor="middle" fontSize="7" fontWeight="700" fill="#17452e">N</text><text x="32" y="61" textAnchor="middle" fontSize="6" fill="#17452e">S</text></svg>
       </div>
+      <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer" style={{ position: "absolute", right: 10, bottom: 8, padding: "3px 6px", borderRadius: 6, background: "#ffffffc9", color: "#52675a", fontSize: 9, textDecoration: "none", zIndex: 1 }}>© OpenStreetMap contributors</a>
       {showLayers && <div style={{ position: "absolute", left: 10, top: 48, width: 190, maxHeight: "55%", overflow: "auto", background: "#ffffffed", border: "1px solid #cbd9c8", borderRadius: 12, padding: 9, color: "#294a34", fontSize: 11, pointerEvents: "auto" }}>
         <div role="status" aria-live="polite" style={{ marginBottom: 7, padding: "7px 8px", borderRadius: 8, background: "#eef5ec", color: "#31543c", fontSize: 10, lineHeight: 1.5 }}>{gisStatus}</div>
         {layerList.map((layer: any) => <label key={layer.key} style={{ display: "flex", justifyContent: "space-between", gap: 8, padding: "5px 2px" }}><span>{layer.label} ({layer.count})</span><input type="checkbox" checked={layers[layer.key] !== false} onChange={() => toggleLayer(layer.key)} /></label>)}

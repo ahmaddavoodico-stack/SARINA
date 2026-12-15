@@ -26,6 +26,7 @@ export function buildWaterways(farm, surface) {
   return farm.waterways.map((w) => {
     const hw = w.width / 2;
     const concrete = new MeshBuilder();
+    const banks = new MeshBuilder();
     const water = new MeshBuilder();
     const { left, right } = offsetPolyline(w.path, hw);
     const liftY = (p, lift) => [p[0], surface.featureY(p[0], p[1], 0) + lift, p[1]];
@@ -56,12 +57,22 @@ export function buildWaterways(farm, surface) {
       const wR = offsetPolyline(w.path, hw - 0.2).right.map((p) => liftY(p, wl));
       water.strip(wL, wR, [0, 1, 0]);
     } else {
-      // Earthen rill (surface trench)
-      const bedL = left.map((p) => liftY(p, 0.02));
-      const bedR = right.map((p) => liftY(p, 0.02));
+      // Natural earthen rill: a narrow low bed, sloped banks and visible raised shoulders.
+      const bed = offsetPolyline(w.path, Math.max(0.08, hw * 0.48));
+      const bedL = bed.left.map((p) => liftY(p, 0.015));
+      const bedR = bed.right.map((p) => liftY(p, 0.015));
+      const topL = left.map((p) => liftY(p, 0.075));
+      const topR = right.map((p) => liftY(p, 0.075));
+      const shoulder = offsetPolyline(w.path, hw + Math.max(0.35, w.depth * 1.1));
+      const shoulderL = shoulder.left.map((p) => liftY(p, 0.055));
+      const shoulderR = shoulder.right.map((p) => liftY(p, 0.055));
       concrete.strip(bedL, bedR, [0, 1, 0]);
-      const wL = offsetPolyline(w.path, hw * 0.8).left.map((p) => liftY(p, 0.045));
-      const wR = offsetPolyline(w.path, hw * 0.8).right.map((p) => liftY(p, 0.045));
+      concrete.strip(topL, bedL, [-0.5, 0.8, 0]);
+      concrete.strip(bedR, topR, [0.5, 0.8, 0]);
+      banks.strip(shoulderL, topL, [0, 1, 0]);
+      banks.strip(topR, shoulderR, [0, 1, 0]);
+      const wL = offsetPolyline(w.path, Math.max(0.04, hw * 0.38)).left.map((p) => liftY(p, 0.052));
+      const wR = offsetPolyline(w.path, Math.max(0.04, hw * 0.38)).right.map((p) => liftY(p, 0.052));
       water.strip(wL, wR, [0, 1, 0]);
     }
 
@@ -87,6 +98,7 @@ export function buildWaterways(farm, surface) {
       id: w.id, name: w.name, type: w.type, width: w.width, depth: w.depth,
       waterLevel: w.waterLevel, flowRateM3Hr: w.flowRateM3Hr, path: w.path,
       channel: finish(concrete),
+      banks: finish(banks),
       water: finish(water),
       gates,
     };
