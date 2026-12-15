@@ -79,7 +79,11 @@ Deno.serve(async(req:Request)=>{
   return reply(insufficient?409:503,{ok:false,code:insufficient?"INSUFFICIENT_STOCK":"INVENTORY_RESERVATION_FAILED"},origin);
  }
  if(!claimed)return reply(409,{ok:false,code:"ORDER_ALREADY_PROCESSED"},origin);
- if(!claimed.stock_reserved_at||!claimed.offer_quantity_reserved_at)return reply(503,{ok:false,code:"INVENTORY_RESERVATION_NOT_CONFIRMED"},origin);
+ if(!claimed.stock_reserved_at||!claimed.offer_quantity_reserved_at){
+  await admin.from("marketplace_orders").update({status:"pending_seller_confirmation",seller_approved_at:null})
+   .eq("id",order.id).eq("status","awaiting_invoice_confirmation");
+  return reply(503,{ok:false,code:"INVENTORY_RESERVATION_NOT_CONFIRMED"},origin);
+ }
  const invoiceNumber="SAR-INV-"+order.order_number;
  const invoiceLines=items.map((item:any)=>({
   product_name:String(item.product_name_snapshot||"محصول"),
@@ -98,6 +102,7 @@ Deno.serve(async(req:Request)=>{
  if(invoiceError){
   await admin.from("marketplace_orders").update({status:"pending_seller_confirmation",seller_approved_at:null})
    .eq("id",order.id).eq("status","awaiting_invoice_confirmation");
+  await admin.from("marketplace_invoices").delete().eq("order_id",order.id);
   return reply(503,{ok:false,code:"ORDER_STATEMENT_CREATE_FAILED"},origin);
  }
 
