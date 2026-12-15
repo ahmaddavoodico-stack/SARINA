@@ -67,7 +67,7 @@ Deno.serve(async (req: Request) => {
   const authUser = authData?.user;
   if (authError || !authUser?.email) return respond({ error: "نشست ورود ایمیلی معتبر نیست. دوباره وارد شوید." }, 401);
   const authenticatedEmail = authUser.email.trim().toLowerCase();
-  if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email) || authenticatedEmail !== email) {
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || authenticatedEmail !== email) {
     return respond({ error: "ایمیل درخواست باید همان ایمیل حساب واردشده باشد." }, 403);
   }
   const admin = createClient(supabaseUrl, serviceRoleKey, { auth: { persistSession: false, autoRefreshToken: false } });
