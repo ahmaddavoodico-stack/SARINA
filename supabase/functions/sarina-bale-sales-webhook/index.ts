@@ -214,6 +214,67 @@ function isStartCommand(text: string): boolean {
   return /^\/start(?:@[a-z0-9_]+)?$/iu.test(command);
 }
 
+async function ensureFarmerOrderNotification(orderId: string): Promise<void> {
+  const admin = getAdminClient();
+  const { data: order, error: orderError } = await admin.from("marketplace_orders")
+    .select("id,order_number,seller_id,buyer_contact_name,total_amount,currency,status")
+    .eq("id", orderId)
+    .eq("order_source", "public_site")
+    .maybeSingle();
+  if (orderError || !order?.id) throw new Error("BALE_ORDER_NOTIFICATION_ORDER_LOOKUP_FAILED");
+
+  const { data: existing, error: existingError } = await admin.from("sarina_companion_notifications")
+    .select("id")
+    .eq("source_order_id", order.id)
+    .eq("notification_type", "order_received")
+    .limit(1)
+    .maybeSingle();
+  if (existingError) throw new Error("BALE_ORDER_NOTIFICATION_LOOKUP_FAILED");
+  if (existing?.id) return;
+
+  const [{ data: seller, error: sellerError }, { data: items, error: itemsError }] = await Promise.all([
+    admin.from("marketplace_sellers").select("id,owner_user_id,display_name").eq("id", order.seller_id).maybeSingle(),
+    admin.from("marketplace_order_items")
+      .select("product_name_snapshot,quantity,unit_label,line_total")
+      .eq("order_id", order.id),
+  ]);
+  if (sellerError || !seller?.owner_user_id) throw new Error("BALE_ORDER_NOTIFICATION_SELLER_LOOKUP_FAILED");
+  if (itemsError || !items?.length) throw new Error("BALE_ORDER_NOTIFICATION_ITEMS_LOOKUP_FAILED");
+
+  const firstItem = items[0] as Record<string, unknown>;
+  const productName = String(firstItem.product_name_snapshot || "محصول مزرعه").slice(0, 160);
+  const quantity = Number(firstItem.quantity || 0);
+  const unitLabel = String(firstItem.unit_label || "واحد").slice(0, 32);
+  const amount = Number(order.total_amount || 0);
+  const qtyText = new Intl.NumberFormat("fa-IR", { maximumFractionDigits: 3 }).format(quantity);
+  const amountText = new Intl.NumberFormat("fa-IR", { maximumFractionDigits: 2 }).format(amount);
+  const notification = {
+    recipient_user_id: seller.owner_user_id,
+    notification_type: "order_received",
+    title: "درخواست سفارش جدید از بازار مزرعه",
+    message_text: "یک درخواست سفارش از ربات بله برای " + productName +
+      " ثبت شده است. مقدار: " + qtyText + " " + unitLabel +
+      "؛ مبلغ کالا: " + amountText + " " + String(order.currency || "IRR") +
+      ". لطفاً پیش‌فاکتور اولیه و امکان تأمین را بررسی و درباره ادامه سفارش تصمیم بگیرید.",
+    payload: {
+      order_id: order.id,
+      order_number: order.order_number,
+      product_name: productName,
+      quantity,
+      unit_label: unitLabel,
+      total_amount: amount,
+      currency: order.currency || "IRR",
+      buyer_name: order.buyer_contact_name || null,
+      buyer_reply_channel: "bale",
+      status: order.status,
+      preliminary_invoice: true,
+    },
+    source_order_id: order.id,
+  };
+  const { error: insertError } = await admin.from("sarina_companion_notifications").insert(notification);
+  if (insertError && insertError.code !== "23505") throw new Error("BALE_ORDER_NOTIFICATION_CREATE_FAILED");
+}
+
 async function linkBaleOrder(
   chatId: number | string,
   senderId: number | string,
@@ -223,12 +284,14 @@ async function linkBaleOrder(
   if (trackingToken.length < 60 || trackingToken.length > 100) return null;
   const admin = getAdminClient();
   const { data: order, error: orderError } = await admin.from("marketplace_orders")
-    .select("id,order_number,buyer_inbox_thread_id")
+    .select("id,order_number,buyer_inbox_thread_id,seller_id")
     .eq("public_tracking_token_hash", await sha256(trackingToken))
     .eq("order_source", "public_site")
     .maybeSingle();
-  if (orderError || !order?.id || !order.buyer_inbox_thread_id) return null;
+  if (orderError) throw new Error("BALE_ORDER_TRACKING_LOOKUP_FAILED");
+  if (!order?.id || !order.seller_id) return null;
 
+  const now = new Date().toISOString();
   const { data: identity, error: identityError } = await admin
     .from("marketplace_channel_identities")
     .upsert({
@@ -237,12 +300,56 @@ async function linkBaleOrder(
       external_chat_id: String(chatId),
       display_name: displayName.slice(0, 160) || null,
       identity_status: "active",
-      last_seen_at: new Date().toISOString(),
-      updated_at: new Date().toISOString(),
+      last_seen_at: now,
+      updated_at: now,
     }, { onConflict: "channel,external_user_id" })
     .select("id")
     .single();
   if (identityError || !identity?.id) throw new Error("BALE_CHANNEL_IDENTITY_SAVE_FAILED");
+
+  let threadId = order.buyer_inbox_thread_id as string | null;
+  if (!threadId) {
+    const { data: existingThread, error: threadLookupError } = await admin
+      .from("marketplace_buyer_inbox_threads")
+      .select("id")
+      .eq("buyer_channel_identity_id", identity.id)
+      .eq("seller_id", order.seller_id)
+      .maybeSingle();
+    if (threadLookupError) throw new Error("BALE_BUYER_INBOX_THREAD_LOOKUP_FAILED");
+    if (existingThread?.id) {
+      threadId = existingThread.id;
+    } else {
+      const { data: createdThread, error: threadCreateError } = await admin
+        .from("marketplace_buyer_inbox_threads")
+        .insert({
+          buyer_profile_id: null,
+          buyer_channel_identity_id: identity.id,
+          seller_id: order.seller_id,
+          subject: "سفارش " + String(order.order_number || order.id).slice(0, 80),
+        })
+        .select("id")
+        .single();
+      if (threadCreateError?.code === "23505") {
+        const { data: racedThread, error: racedLookupError } = await admin
+          .from("marketplace_buyer_inbox_threads")
+          .select("id")
+          .eq("buyer_channel_identity_id", identity.id)
+          .eq("seller_id", order.seller_id)
+          .maybeSingle();
+        if (racedLookupError || !racedThread?.id) throw new Error("BALE_BUYER_INBOX_THREAD_RACE_FAILED");
+        threadId = racedThread.id;
+      } else if (threadCreateError || !createdThread?.id) {
+        throw new Error("BALE_BUYER_INBOX_THREAD_CREATE_FAILED");
+      } else {
+        threadId = createdThread.id;
+      }
+    }
+  }
+
+  const { error: orderLinkError } = await admin.from("marketplace_orders")
+    .update({ buyer_inbox_thread_id: threadId, buyer_reply_channel: "bale" })
+    .eq("id", order.id);
+  if (orderLinkError) throw new Error("BALE_ORDER_INBOX_THREAD_LINK_FAILED");
 
   const { error: conversationError } = await admin
     .from("marketplace_channel_conversations")
@@ -252,15 +359,13 @@ async function linkBaleOrder(
       external_chat_id: String(chatId),
       source_order_id: order.id,
       status: "open",
-      linked_at: new Date().toISOString(),
-      last_message_at: new Date().toISOString(),
-      updated_at: new Date().toISOString(),
+      linked_at: now,
+      last_message_at: now,
+      updated_at: now,
     }, { onConflict: "channel,external_chat_id,source_order_id" });
   if (conversationError) throw new Error("BALE_ORDER_CONVERSATION_LINK_FAILED");
-  const { error: channelPreferenceError } = await admin.from("marketplace_orders")
-    .update({ buyer_reply_channel: "bale" })
-    .eq("id", order.id);
-  if (channelPreferenceError) throw new Error("BALE_ORDER_CHANNEL_PREFERENCE_FAILED");
+
+  await ensureFarmerOrderNotification(order.id);
   return order.order_number as string;
 }
 
@@ -1022,8 +1127,6 @@ async function handleBaleOrderDraft(
       .filter((value) => typeof value === "string").join(" ");
     const linkedOrderNumber = await linkBaleOrder(chatId, senderId, displayName, result.tracking_token);
     if (!linkedOrderNumber) throw new Error("BALE_NEW_ORDER_CHANNEL_LINK_FAILED");
-    await markEventProcessed();
-    await admin.from("marketplace_channel_order_drafts").delete().eq("id", draft.id);
     await sendBaleMessage(chatId,
       "سفارش " + linkedOrderNumber + " با موفقیت در مرکز سفارش SARINA ثبت شد و برای تأیید به فروشنده ارجاع شد.\nمحصول: " +
       String(result.product_name || data.product_name) + "\nمقدار: " + String(result.quantity || data.target_quantity) +
@@ -1035,6 +1138,8 @@ async function handleBaleOrderDraft(
       "\nپرداخت هزینه ارسال بر عهده خریدار است؛ مبلغ جداگانه پس از هماهنگی اعلام می‌شود و در مبلغ کالا محاسبه نشده است." +
       "\nهنوز پرداختی انجام نشده است. پاسخ فروشنده و ادامه گفت‌وگو از همین بله و صندوق پیام SARINA انجام می‌شود."
     );
+    await markEventProcessed();
+    await admin.from("marketplace_channel_order_drafts").delete().eq("id", draft.id);
     return true;
   }
 
