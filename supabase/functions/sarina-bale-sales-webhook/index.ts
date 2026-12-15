@@ -593,6 +593,8 @@ async function routeBaleOrderMessage(
       await sendBaleMessage(chatId, "وضعیت سفارش هم‌زمان تغییر کرده است؛ لطفاً وضعیت جدید را بررسی کن.");
       return true;
     }
+    await admin.from("marketplace_invoices").update({ status: "void" })
+      .eq("order_id", order.id).eq("status", "issued").is("buyer_confirmed_at", null);
     const { data: seller } = await admin.from("marketplace_sellers").select("owner_user_id").eq("id", order.seller_id).maybeSingle();
     if (seller?.owner_user_id) {
       await admin.from("sarina_companion_notifications").update({
