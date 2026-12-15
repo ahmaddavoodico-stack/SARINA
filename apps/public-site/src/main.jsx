@@ -50,8 +50,8 @@ function ProductCard({ product, categoryName, onRequest }) {
 
 function InquiryModal({ product, onClose, onOpenInbox }) {
   const [form, setForm] = useState({
-    buyer_name: "", buyer_type: "other", contact_method: "whatsapp", reply_channel: "site",
-    packaging_option_id: product.packaging_options?.[0]?.id || "", package_count: "1",
+    buyer_name: "", buyer_type: "other", contact_method: "phone", reply_channel: "site",
+    packaging_option_id: "", package_count: "1",
     contact_phone: "", contact_email: "", country: "", region: "", city: "",
     target_quantity: "", unit_label: product.unit_label || "kg", message: "",
     address_line: "", postal_code: "", delivery_preference: "coordinate_after_confirmation",
@@ -69,12 +69,8 @@ function InquiryModal({ product, onClose, onOpenInbox }) {
   const [statusLoading, setStatusLoading] = useState(false);
   const isPricedOrder = product.pricing_model === "fixed" && product.price !== null && product.price !== undefined;
   const isFarmerProduce = product.market_section === "farmer_products";
-  const selectedPackaging = (product.packaging_options || []).find(option => option.id === form.packaging_option_id) || null;
-  const estimatedPackageCount = Number(form.package_count || 0);
-  const estimatedProductQuantity = isFarmerProduce && selectedPackaging?.packaging_type !== "bulk" ? estimatedPackageCount * Number(selectedPackaging?.package_weight_kg || 0) : Number(form.target_quantity || 0);
+  const estimatedProductQuantity = Number(form.target_quantity || 0);
   const estimatedProductAmount = estimatedProductQuantity * Number(product.price || 0);
-  const estimatedPackagingAmount = selectedPackaging?.packaging_type !== "bulk" ? estimatedPackageCount * Number(selectedPackaging?.packaging_unit_cost || 0) : 0;
-  const estimatedLaborAmount = selectedPackaging?.packaging_type !== "bulk" ? estimatedPackageCount * Number(selectedPackaging?.labor_cost_per_package || 0) : 0;
 
   const update = (key, value) => setForm(current => ({ ...current, [key]: value }));
   const submit = async (event) => {
@@ -83,14 +79,10 @@ function InquiryModal({ product, onClose, onOpenInbox }) {
     if (!supabase) { setError("ارتباط با سامانه برقرار نیست. لطفاً بعداً تلاش کنید."); return; }
     setSending(true);
     const endpoint = isPricedOrder ? "public-marketplace-order" : "public-marketplace-inquiry";
-    if (isFarmerProduce && (!selectedPackaging || (selectedPackaging.packaging_type !== "bulk" && (!Number.isInteger(estimatedPackageCount) || estimatedPackageCount <= 0)))) {
-      setError("روش بسته‌بندی و تعداد بسته معتبر را انتخاب کنید."); setSending(false); return;
-    }
     const body = isPricedOrder
       ? { ...form, product_id: product.product_id || product.id,
-          target_quantity: isFarmerProduce ? estimatedProductQuantity : Number(form.target_quantity),
-          packaging_option_id: selectedPackaging?.id || null,
-          package_count: selectedPackaging?.packaging_type !== "bulk" ? estimatedPackageCount : null,
+          target_quantity: Number(form.target_quantity),
+          packaging_option_id: null, package_count: null,
           country: isFarmerProduce ? "" : form.country, city: isFarmerProduce ? "" : form.city,
           address_line: isFarmerProduce ? "" : form.address_line, request_key: crypto.randomUUID() }
       : { ...form, product_id: product.product_id || product.id };
@@ -104,7 +96,7 @@ function InquiryModal({ product, onClose, onOpenInbox }) {
       setOrderNumber(data.order_number || "");
       setPreliminaryInvoice(Boolean(data.preliminary_invoice));
       setInvoiceNumber(data.invoice_number || "");
-      setInvoiceSummary(data.preliminary_invoice ? { total_amount: data.total_amount, product_amount: data.product_amount, packaging_amount: data.packaging_amount, labor_amount: data.labor_amount, currency: data.currency } : null);
+      setInvoiceSummary(null);
       setTrackingToken(data.tracking_token || "");
       if (data.tracking_token) {
         try {
@@ -145,11 +137,10 @@ function InquiryModal({ product, onClose, onOpenInbox }) {
         <button className="inquiry-close" type="button" onClick={onClose} aria-label="بستن">×</button>
         {orderNumber ? (
           <div className="inquiry-success">
-            <span>✓</span><h2>{preliminaryInvoice ? "پیش‌فاکتور اولیه آماده شد" : "سفارش شما ثبت شد"}</h2>
-            <p>{preliminaryInvoice ? "درخواست خرید «" + product.name + "» ثبت شد. این پیش‌فاکتور شامل محصول، بسته‌بندی و دستمزد است. هزینه ارسال بر عهده خریدار است و مبلغ آن جداگانه با فروشنده توافق می‌شود؛ در جمع فاکتور محاسبه نشده است. هنوز برای کشاورز ارسال نشده و پرداختی انجام نشده است." : "سفارش «" + product.name + "» با موفقیت در SARINA ثبت شد و اکنون در انتظار تأیید فروشنده است. پرداخت آنلاین انجام نشده؛ پس از تأیید موجودی و شرایط ارسال، فروشنده برای هماهنگی نهایی با شما تماس می‌گیرد."}</p>
+            <span>✓</span><h2>درخواست خرید شما ثبت شد</h2>
+            <p>درخواست خرید «{product.name}» با موفقیت ثبت شد و برای بررسی به کشاورز ارسال می‌شود. قیمت نمایش‌داده‌شده فقط مربوط به خود محصول و بدون بسته‌بندی و ارسال است. پس از تأیید کشاورز، درباره بسته‌بندی، حمل‌ونقل و مبلغ نهایی با شما هماهنگ خواهد شد؛ در این مرحله پرداختی انجام نمی‌شود.</p>
             <small>شماره سفارش: {orderNumber}</small>
-            {invoiceNumber && <small>شماره پیش‌فاکتور: {invoiceNumber}</small>}
-            {preliminaryInvoice && <div><p>محصول: {formatPrice(invoiceSummary?.product_amount ?? estimatedProductAmount, invoiceSummary?.currency || product.currency, "")}</p><p>بسته‌بندی: {formatPrice(invoiceSummary?.packaging_amount ?? estimatedPackagingAmount, invoiceSummary?.currency || product.currency, "")}</p><p>دستمزد: {formatPrice(invoiceSummary?.labor_amount ?? estimatedLaborAmount, invoiceSummary?.currency || product.currency, "")}</p><p>جمع اولیه بدون ارسال: <b>{formatPrice(invoiceSummary?.total_amount ?? (estimatedProductAmount + estimatedPackagingAmount + estimatedLaborAmount), invoiceSummary?.currency || product.currency, "")}</b></p><small>هزینه ارسال: بر عهده خریدار (مبلغ توافقی با فروشنده؛ خارج از جمع فاکتور).</small></div>}
+
             {orderStatus && <p>آخرین وضعیت: <b>{orderStatusLabels[orderStatus.status] || orderStatus.status}</b></p>}
             {trackingToken && <button type="button" className="secondary inquiry-submit" onClick={refreshOrderStatus} disabled={statusLoading}>{statusLoading ? "در حال بررسی..." : "به‌روزرسانی وضعیت سفارش"}</button>}
             {trackingToken && <div className="buyer-inbox-confirm">
@@ -179,34 +170,30 @@ function InquiryModal({ product, onClose, onOpenInbox }) {
           <>
             <span className="eyebrow">SARINA MARKET · {isPricedOrder ? "ثبت سفارش" : "درخواست خریدار"}</span>
             <h2 id="inquiry-title">{isPricedOrder ? "ثبت سفارش محصول" : "درخواست خرید و پیش‌فاکتور"}</h2>
-            <p className="inquiry-product">محصول انتخاب‌شده: <b>{product.name}</b>{isPricedOrder && <span> · قیمت واحد: <b>{formatPrice(product.price, product.currency, product.unit_label)}</b></span>}</p>
+            <p className="inquiry-product">محصول انتخاب‌شده: <b>{product.name}</b>{isPricedOrder && <span> · قیمت واحد: <b>{formatPrice(product.price, product.currency, product.unit_label)}{isFarmerProduce ? " (بدون بسته‌بندی و ارسال)" : ""}</b></span>}</p>
             <form onSubmit={submit} className="inquiry-form">
               <div className="inquiry-grid">
-                <label>نام شما<input required maxLength="120" value={form.buyer_name} onChange={e => update("buyer_name", e.target.value)} placeholder="نام و نام خانوادگی" /></label>
-
-                <label>روش تماس<select value={form.contact_method} onChange={e => update("contact_method", e.target.value)}><option value="whatsapp">واتساپ</option><option value="phone">تماس تلفنی</option><option value="email">ایمیل</option></select></label>
-                <label>شماره تماس<input type="tel" maxLength="40" required value={form.contact_phone} onChange={e => update("contact_phone", e.target.value)} placeholder="+98..." /></label>\n                <label>ترجیح دریافت پاسخ<select value={form.reply_channel} onChange={e => update("reply_channel", e.target.value)}><option value="site">صندوق پیام سایت SARINA</option><option value="bale">پیام‌رسان بله</option><option value="telegram">تلگرام</option><option value="whatsapp">واتساپ</option></select></label>
-                <label>ایمیل (در صورت تمایل)<input type="email" maxLength="180" required={form.contact_method === "email"} value={form.contact_email} onChange={e => update("contact_email", e.target.value)} placeholder="name@example.com" /></label>
-                {!isFarmerProduce && <label>کشور<input required={isPricedOrder} maxLength="80" value={form.country} onChange={e => update("country", e.target.value)} placeholder="کشور" /></label>}
-                {!isFarmerProduce && <label>استان / منطقه<input maxLength="100" value={form.region} onChange={e => update("region", e.target.value)} placeholder="استان یا منطقه" /></label>}
-                {!isFarmerProduce && <label>شهر<input required={isPricedOrder} maxLength="100" value={form.city} onChange={e => update("city", e.target.value)} placeholder="شهر" /></label>}
-                {isFarmerProduce && <label className="inquiry-full">نوع عرضه و بسته‌بندی
-                  <select required value={form.packaging_option_id} onChange={e => { const option = (product.packaging_options || []).find(item => item.id === e.target.value); setForm(current => ({ ...current, packaging_option_id: e.target.value, package_count: "1", target_quantity: option?.package_weight_kg ? String(option.package_weight_kg) : "" })); }}>
-                    {(product.packaging_options || []).map(option => <option key={option.id} value={option.id}>{option.display_name}{option.package_weight_kg ? " · " + option.package_weight_kg + " کیلوگرم" : ""}</option>)}
-                  </select>
-                </label>}
-                {isFarmerProduce && (!product.packaging_options || product.packaging_options.length === 0) && <p className="inquiry-error inquiry-full">کشاورز هنوز روش بسته‌بندی قابل عرضه‌ای برای این محصول ثبت نکرده است.</p>}
-                {isFarmerProduce && selectedPackaging && selectedPackaging.packaging_type !== "bulk"
-                  ? <label>تعداد بسته<input type="number" required min="1" step="1" value={form.package_count} onChange={e => { const count = e.target.value; update("package_count", count); update("target_quantity", String(Number(count || 0) * Number(selectedPackaging.package_weight_kg))); }} placeholder="مثلاً ۱۰" /></label>
-                  : <label>{isFarmerProduce ? "مقدار فله (کیلوگرم)" : "مقدار موردنیاز"}<input type="number" required={isPricedOrder} min={Math.max(Number(product.minimum_order_qty || 0.001), 0.001)} step="0.001" value={form.target_quantity} onChange={e => update("target_quantity", e.target.value)} placeholder="مثلاً ۱۰۰۰" /></label>}
-                {isFarmerProduce && selectedPackaging && <div className="inquiry-full"><b>برآورد اولیه هزینه</b><p>محصول: {formatPrice(estimatedProductAmount, product.currency, "")}</p><p>بسته‌بندی: {formatPrice(estimatedPackagingAmount, product.currency, "")}</p><p>دستمزد: {formatPrice(estimatedLaborAmount, product.currency, "")}</p><p>جمع بدون ارسال: <b>{formatPrice(estimatedProductAmount + estimatedPackagingAmount + estimatedLaborAmount, product.currency, "")}</b></p><small>هزینه ارسال بر عهده خریدار است و مبلغ آن جداگانه با فروشنده توافق می‌شود؛ در فاکتور محاسبه نمی‌شود. نشانی تحویل را خریدار مستقیماً با فروشنده هماهنگ می‌کند.</small></div>}
-                {!isFarmerProduce && <label>مقدار موردنیاز<input type="number" required={isPricedOrder} min={Math.max(Number(product.minimum_order_qty || 0.001), 0.001)} step="0.001" value={form.target_quantity} onChange={e => update("target_quantity", e.target.value)} placeholder="مثلاً ۱۰۰۰" /></label>}
-                <label>واحد<input maxLength="32" value={form.unit_label} onChange={e => update("unit_label", e.target.value)} placeholder="کیلوگرم، تن، عدد..." /></label>
-                {!isFarmerProduce && <label className="inquiry-full">نشانی تحویل<input required={isPricedOrder} maxLength="300" value={form.address_line} onChange={e => update("address_line", e.target.value)} placeholder="خیابان، پلاک، منطقه یا نشانی کامل" /></label>}
-                {!isFarmerProduce && <label>کد پستی<input maxLength="32" value={form.postal_code} onChange={e => update("postal_code", e.target.value)} placeholder="کد پستی (اختیاری)" /></label>}
-                {!isFarmerProduce && <label>روش ترجیحی دریافت<select value={form.delivery_preference} onChange={e => update("delivery_preference", e.target.value)}><option value="coordinate_after_confirmation">هماهنگی پس از تأیید فروشنده</option><option value="postal">پست (در صورت امکان)</option><option value="local_delivery">ارسال محلی (در صورت امکان)</option><option value="freight">باربری (برای سفارش عمده)</option></select></label>}
-              </div>
-              <label>توضیحات یا شرایط خرید<textarea rows="3" maxLength="2000" value={form.message} onChange={e => update("message", e.target.value)} placeholder="زمان تحویل، بسته‌بندی، کیفیت یا شرایط موردنظر..." /></label>
+                 {isFarmerProduce ? <>
+                   <label>نام شما<input required maxLength="120" value={form.buyer_name} onChange={e => update("buyer_name", e.target.value)} placeholder="نام و نام خانوادگی" /></label>
+                   <label>شماره تماس<input type="tel" maxLength="40" required value={form.contact_phone} onChange={e => update("contact_phone", e.target.value)} placeholder="شماره همراه" /></label>
+                   <label>مقدار موردنیاز ({product.unit_label || "واحد"})<input type="number" required min={Math.max(Number(product.minimum_order_qty || 0.001), 0.001)} step="0.001" value={form.target_quantity} onChange={e => update("target_quantity", e.target.value)} placeholder="مثلاً ۱۰۰۰" /></label>
+                 </> : <>
+                   <label>نام شما<input required maxLength="120" value={form.buyer_name} onChange={e => update("buyer_name", e.target.value)} placeholder="نام و نام خانوادگی" /></label>
+                   <label>روش تماس<select value={form.contact_method} onChange={e => update("contact_method", e.target.value)}><option value="whatsapp">واتساپ</option><option value="phone">تماس تلفنی</option><option value="email">ایمیل</option></select></label>
+                   <label>شماره تماس<input type="tel" maxLength="40" required value={form.contact_phone} onChange={e => update("contact_phone", e.target.value)} placeholder="+98..." /></label>
+                   <label>ترجیح دریافت پاسخ<select value={form.reply_channel} onChange={e => update("reply_channel", e.target.value)}><option value="site">صندوق پیام سایت SARINA</option><option value="bale">پیام‌رسان بله</option><option value="telegram">تلگرام</option><option value="whatsapp">واتساپ</option></select></label>
+                   <label>ایمیل (در صورت تمایل)<input type="email" maxLength="180" required={form.contact_method === "email"} value={form.contact_email} onChange={e => update("contact_email", e.target.value)} placeholder="name@example.com" /></label>
+                   {!isFarmerProduce && <label>کشور<input required={isPricedOrder} maxLength="80" value={form.country} onChange={e => update("country", e.target.value)} placeholder="کشور" /></label>}
+                   {!isFarmerProduce && <label>استان / منطقه<input maxLength="100" value={form.region} onChange={e => update("region", e.target.value)} placeholder="استان یا منطقه" /></label>}
+                   {!isFarmerProduce && <label>شهر<input required={isPricedOrder} maxLength="100" value={form.city} onChange={e => update("city", e.target.value)} placeholder="شهر" /></label>}
+                   <label>مقدار موردنیاز<input type="number" required={isPricedOrder} min={Math.max(Number(product.minimum_order_qty || 0.001), 0.001)} step="0.001" value={form.target_quantity} onChange={e => update("target_quantity", e.target.value)} placeholder="مثلاً ۱۰۰۰" /></label>
+                   <label>واحد<input maxLength="32" value={form.unit_label} onChange={e => update("unit_label", e.target.value)} placeholder="کیلوگرم، تن، عدد..." /></label>
+                   {!isFarmerProduce && <label className="inquiry-full">نشانی تحویل<input required={isPricedOrder} maxLength="300" value={form.address_line} onChange={e => update("address_line", e.target.value)} placeholder="خیابان، پلاک، منطقه یا نشانی کامل" /></label>}
+                   {!isFarmerProduce && <label>کد پستی<input maxLength="32" value={form.postal_code} onChange={e => update("postal_code", e.target.value)} placeholder="کد پستی (اختیاری)" /></label>}
+                   {!isFarmerProduce && <label>روش ترجیحی دریافت<select value={form.delivery_preference} onChange={e => update("delivery_preference", e.target.value)}><option value="coordinate_after_confirmation">هماهنگی پس از تأیید فروشنده</option><option value="postal">پست (در صورت امکان)</option><option value="local_delivery">ارسال محلی (در صورت امکان)</option><option value="freight">باربری (برای سفارش عمده)</option></select></label>}
+                 </>}
+               </div>
+               {isFarmerProduce ? <label>توضیح اضافی (اختیاری)<textarea rows="2" maxLength="2000" value={form.message} onChange={e => update("message", e.target.value)} placeholder="در صورت نیاز توضیحی بنویسید..." /></label> : <label>توضیحات یا شرایط خرید<textarea rows="3" maxLength="2000" value={form.message} onChange={e => update("message", e.target.value)} placeholder="زمان تحویل، بسته‌بندی، کیفیت یا شرایط موردنظر..." /></label>}
               <label className="inquiry-consent"><input type="checkbox" required checked={form.consent} onChange={e => update("consent", e.target.checked)} /> موافقم اطلاعات تماس من فقط برای پیگیری همین درخواست خرید در اختیار فروشنده مربوط قرار گیرد.</label>
               <label className="inquiry-honeypot" aria-hidden="true">وب‌سایت<input tabIndex="-1" autoComplete="off" value={form.company_website} onChange={e => update("company_website", e.target.value)} /></label>
               {error && <p className="inquiry-error" role="alert">{error}</p>}
