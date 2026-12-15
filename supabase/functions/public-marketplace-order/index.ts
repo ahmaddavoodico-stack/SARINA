@@ -90,24 +90,24 @@ Deno.serve(async (req: Request) => {
   const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
   const publishableKey = Deno.env.get("SUPABASE_ANON_KEY") ?? Deno.env.get("SUPABASE_PUBLISHABLE_KEY");
   if (!supabaseUrl || !serviceRoleKey || (origin && !publishableKey)) return json({ error: "سرویس سفارش موقتاً در دسترس نیست." }, 503, origin);
-  let verifiedBuyerPhone: string | null = null;
+  let verifiedBuyerEmail: string | null = null;
   if (origin) {
     const authorization = req.headers.get("Authorization") || "";
-    if (!authorization.startsWith("Bearer ")) return json({ error: "برای ثبت سفارش ابتدا با شماره موبایل وارد شوید." }, 401, origin);
+    if (!authorization.startsWith("Bearer ")) return json({ error: "برای ثبت سفارش ابتدا با ایمیل وارد شوید." }, 401, origin);
     const caller = createClient(supabaseUrl, publishableKey!, {
       global: { headers: { Authorization: authorization } },
       auth: { persistSession: false, autoRefreshToken: false },
     });
     const { data: authData, error: authError } = await caller.auth.getUser();
     const authUser = authData?.user;
-    if (authError || !authUser?.phone || !authUser.phone_confirmed_at) {
-      return json({ error: "شماره موبایل خریدار تأیید نشده است. دوباره وارد شوید." }, 401, origin);
+    if (authError || !authUser?.email) {
+      return json({ error: "نشست ورود ایمیلی معتبر نیست. دوباره وارد شوید." }, 401, origin);
     }
-    const authenticatedPhone = authUser.phone.replace(/[^0-9]/g, "").replace(/^00/, "");
-    if (authenticatedPhone !== normalizedPhone) {
-      return json({ error: "شماره تماس سفارش باید همان شماره موبایل تأییدشده حساب شما باشد." }, 403, origin);
+    const authenticatedEmail = authUser.email.trim().toLowerCase();
+    if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email) || authenticatedEmail !== email) {
+      return json({ error: "ایمیل سفارش باید همان ایمیل حساب واردشده باشد." }, 403, origin);
     }
-    verifiedBuyerPhone = authUser.phone;
+    verifiedBuyerEmail = authenticatedEmail;
   }
   const admin = createClient(supabaseUrl, serviceRoleKey, { auth: { persistSession: false, autoRefreshToken: false } });
 
@@ -221,16 +221,15 @@ Deno.serve(async (req: Request) => {
       const { error: buyerUpdateError } = await admin.from("marketplace_buyer_profiles")
         .update({
           preferred_reply_channel: replyChannel,
-          ...(verifiedBuyerPhone ? { identity_status: "verified", phone_verified_at: new Date().toISOString(), contact_phone: verifiedBuyerPhone } : {}),
+          ...(verifiedBuyerEmail ? { identity_status: "verified", contact_phone: phone } : {}),
           updated_at: new Date().toISOString()
         })
         .eq("id", buyerProfileId);
       if (buyerUpdateError) return json({ error: "به‌روزرسانی پرونده خریدار انجام نشد." }, 503, origin);
     } else {
       const { data: createdBuyer, error: buyerCreateError } = await admin.from("marketplace_buyer_profiles")
-        .insert({ display_name: buyerName, contact_phone: verifiedBuyerPhone || phone, phone_normalized: normalizedPhone,
-          identity_status: verifiedBuyerPhone ? "verified" : "unverified",
-          phone_verified_at: verifiedBuyerPhone ? new Date().toISOString() : null,
+        .insert({ display_name: buyerName, contact_phone: phone, phone_normalized: normalizedPhone,
+          identity_status: verifiedBuyerEmail ? "verified" : "unverified",
           preferred_reply_channel: replyChannel })
         .select("id").maybeSingle();
       if (buyerCreateError || !createdBuyer?.id) {
