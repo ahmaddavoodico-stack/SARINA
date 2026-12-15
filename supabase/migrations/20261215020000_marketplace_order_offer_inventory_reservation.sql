@@ -1,0 +1,206 @@
+-- Reserve farmer produce at seller acceptance, and restore it exactly once on cancellation/rollback.
+alter table public.marketplace_order_items
+  add column if not exists produce_offer_id uuid
+  references public.marketplace_produce_offers(id) on delete set null;
+
+create index if not exists marketplace_order_items_produce_offer_idx
+  on public.marketplace_order_items(produce_offer_id)
+  where produce_offer_id is not null;
+
+alter table public.marketplace_orders
+  add column if not exists offer_quantity_reserved_at timestamptz;
+
+update public.marketplace_order_items oi
+set produce_offer_id = o.id
+from public.marketplace_orders mo
+join public.marketplace_produce_offers o
+  on o.seller_id = mo.seller_id
+where oi.order_id = mo.id
+  and oi.product_id = o.product_id
+  and oi.produce_offer_id is null;
+
+-- Existing accepted farmer orders already reduced marketplace_products.reserved_qty.
+-- Mirror those reservations into the farmer's public offer quantity once.
+do $$
+declare
+  v_row record;
+  v_changed integer;
+begin
+  for v_row in
+    select oi.produce_offer_id, sum(oi.quantity)::numeric as quantity
+    from public.marketplace_orders mo
+    join public.marketplace_order_items oi on oi.order_id = mo.id
+    join public.marketplace_products p on p.id = oi.product_id
+    where mo.stock_reserved_at is not null
+      and mo.status in ('awaiting_payment','confirmed','processing','shipped','delivered')
+      and p.market_section = 'farmer_products'
+      and oi.produce_offer_id is not null
+      and mo.offer_quantity_reserved_at is null
+    group by oi.produce_offer_id
+  loop
+    update public.marketplace_produce_offers
+    set expected_quantity = expected_quantity - v_row.quantity,
+        updated_at = now()
+    where id = v_row.produce_offer_id
+      and expected_quantity is not null
+      and expected_quantity >= v_row.quantity;
+    get diagnostics v_changed = row_count;
+    if v_changed <> 1 then
+      raise exception 'Cannot safely backfill reserved produce quantity for offer %', v_row.produce_offer_id;
+    end if;
+  end loop;
+
+  update public.marketplace_orders mo
+  set offer_quantity_reserved_at = mo.stock_reserved_at
+  where mo.stock_reserved_at is not null
+    and mo.status in ('awaiting_payment','confirmed','processing','shipped','delivered')
+    and exists (
+      select 1
+      from public.marketplace_order_items oi
+      join public.marketplace_products p on p.id = oi.product_id
+      where oi.order_id = mo.id
+        and p.market_section = 'farmer_products'
+        and oi.produce_offer_id is not null
+    );
+end $$;
+
+create or replace function public.sync_marketplace_order_inventory()
+returns trigger
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  v_item record;
+  v_product record;
+  v_offer record;
+  v_quantity numeric;
+begin
+  -- Reserve only once, at the exact moment the seller accepts the order.
+  if old.status = 'pending_seller_confirmation'
+     and new.status = 'awaiting_payment'
+     and old.stock_reserved_at is null then
+    select oi.product_id, oi.produce_offer_id, oi.quantity
+      into v_item
+    from public.marketplace_order_items oi
+    where oi.order_id = new.id
+    order by oi.created_at
+    limit 1
+    for update;
+
+    if not found or v_item.product_id is null then
+      raise exception 'ORDER_ITEM_NOT_FOUND';
+    end if;
+
+    v_quantity := v_item.quantity;
+
+    select p.id, p.seller_id, p.market_section, p.stock_qty, p.reserved_qty
+      into v_product
+    from public.marketplace_products p
+    where p.id = v_item.product_id
+      and p.seller_id = new.seller_id
+    for update;
+
+    if not found then
+      raise exception 'ORDER_PRODUCT_NOT_FOUND';
+    end if;
+
+    if v_product.stock_qty is not null
+       and coalesce(v_product.reserved_qty, 0) + v_quantity > v_product.stock_qty then
+      raise exception 'INSUFFICIENT_PRODUCT_STOCK';
+    end if;
+
+    if v_product.market_section = 'farmer_products' then
+      if v_item.produce_offer_id is null then
+        raise exception 'PRODUCE_OFFER_LINK_REQUIRED';
+      end if;
+
+      select o.id, o.expected_quantity, o.seller_id, o.product_id
+        into v_offer
+      from public.marketplace_produce_offers o
+      where o.id = v_item.produce_offer_id
+        and o.seller_id = new.seller_id
+        and o.product_id = v_item.product_id
+        and o.offer_status = 'published'
+        and o.farmer_approved_at is not null
+      for update;
+
+      if not found then
+        raise exception 'PRODUCE_OFFER_NOT_AVAILABLE';
+      end if;
+
+      if v_offer.expected_quantity is null
+         or v_offer.expected_quantity < v_quantity then
+        raise exception 'INSUFFICIENT_PRODUCE_QUANTITY';
+      end if;
+
+      update public.marketplace_produce_offers
+      set expected_quantity = expected_quantity - v_quantity,
+          updated_at = now()
+      where id = v_offer.id;
+
+      new.offer_quantity_reserved_at := now();
+    end if;
+
+    update public.marketplace_products
+    set reserved_qty = coalesce(reserved_qty, 0) + v_quantity
+    where id = v_product.id;
+
+    new.stock_reserved_at := now();
+    return new;
+  end if;
+
+  -- Release only when leaving the reserved awaiting-payment state.
+  -- This covers buyer cancellation, timeout, and rollback after a failed task creation.
+  if old.status = 'awaiting_payment'
+     and new.status <> 'awaiting_payment'
+     and old.stock_reserved_at is not null then
+    select oi.product_id, oi.produce_offer_id, oi.quantity
+      into v_item
+    from public.marketplace_order_items oi
+    where oi.order_id = old.id
+    order by oi.created_at
+    limit 1
+    for update;
+
+    if not found or v_item.product_id is null then
+      raise exception 'ORDER_ITEM_NOT_FOUND_FOR_RELEASE';
+    end if;
+
+    v_quantity := v_item.quantity;
+
+    update public.marketplace_products
+    set reserved_qty = greatest(0, coalesce(reserved_qty, 0) - v_quantity)
+    where id = v_item.product_id
+      and seller_id = old.seller_id;
+
+    if old.offer_quantity_reserved_at is not null
+       and v_item.produce_offer_id is not null then
+      update public.marketplace_produce_offers
+      set expected_quantity = coalesce(expected_quantity, 0) + v_quantity,
+          updated_at = now()
+      where id = v_item.produce_offer_id
+        and seller_id = old.seller_id
+        and product_id = v_item.product_id;
+      if not found then
+        raise exception 'PRODUCE_OFFER_RELEASE_FAILED';
+      end if;
+    end if;
+
+    new.stock_reserved_at := null;
+    new.offer_quantity_reserved_at := null;
+    return new;
+  end if;
+
+  return new;
+end;
+$$;
+
+revoke all on function public.sync_marketplace_order_inventory() from public, anon, authenticated;
+
+drop trigger if exists marketplace_orders_inventory_sync on public.marketplace_orders;
+create trigger marketplace_orders_inventory_sync
+before update of status on public.marketplace_orders
+for each row
+when (old.status is distinct from new.status)
+execute function public.sync_marketplace_order_inventory();
