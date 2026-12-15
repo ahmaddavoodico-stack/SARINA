@@ -737,9 +737,10 @@ function baleOfferQualityScore(product: any): number {
 
 function sortBaleOffers(products: any[], sort: string): any[] {
   const rows = [...products];
-  if (sort === "price") rows.sort((a, b) => Number(a.price) - Number(b.price));
-  else if (sort === "quantity") rows.sort((a, b) => Number(b.available_quantity) - Number(a.available_quantity));
-  else if (sort === "quality") rows.sort((a, b) => baleOfferQualityScore(b) - baleOfferQualityScore(a) || Number(b.available_quantity) - Number(a.available_quantity));
+  const unitCompare = (a: any, b: any) => String(a.unit_label || "").localeCompare(String(b.unit_label || ""), "fa");
+  if (sort === "price") rows.sort((a, b) => unitCompare(a, b) || Number(a.price) - Number(b.price));
+  else if (sort === "quantity") rows.sort((a, b) => unitCompare(a, b) || Number(b.available_quantity) - Number(a.available_quantity));
+  else if (sort === "quality") rows.sort((a, b) => baleOfferQualityScore(b) - baleOfferQualityScore(a) || unitCompare(a, b) || Number(b.available_quantity) - Number(a.available_quantity));
   else rows.sort((a, b) => String(b.offer_updated_at || "").localeCompare(String(a.offer_updated_at || "")));
   return rows;
 }
@@ -754,7 +755,9 @@ function baleOfferKeyboard(products: any[], categoryCode: string, productName: s
   const rows = products.map((product: any) => [{
     text: "🛒 سفارش " + String(product.id).slice(0, 12) + " · " +
       String(product.seller?.display_name || "کشاورز").slice(0, 28) + " · " +
-      Number(product.price).toLocaleString("fa-IR") + " " + String(product.currency || ""),
+      Number(product.price).toLocaleString("fa-IR") + " " + String(product.currency || "") +
+      " / " + String(product.unit_label || "واحد") + " · موجودی " +
+      Number(product.available_quantity).toLocaleString("fa-IR") + " " + String(product.unit_label || "واحد"),
   }]);
   rows.push(
     [{ text: "مرتب‌سازی عرضه‌ها: ارزان‌ترین | " + categoryCode + " | " + productName }],
@@ -1092,7 +1095,10 @@ async function handleBaleCatalog(chatId: number | string, senderId: number | str
     }
     await sendProductCards(chatId, products);
     await sendBaleMessage(chatId,
-      "عرضه‌های «" + productName + "» از فروشندگان مختلف. موجودی آزاد بر اساس مقدار عرضه منهای رزروهای ثبت‌شده است. کیفیت فقط بر اساس سطح شواهد ثبت‌شده مرتب شده، نه ادعای تأییدنشده.",
+      "عرضه‌های «" + productName + "» از فروشندگان مختلف. موجودی آزاد بر اساس مقدار عرضه منهای رزروهای ثبت‌شده است. کیفیت فقط بر اساس شواهد ثبت‌شده مرتب شده، نه ادعای تأییدنشده." +
+      (new Set(products.map((product: any) => String(product.unit_label || ""))).size > 1
+        ? " قیمت و موجودی به تفکیک واحد مرتب شده‌اند؛ واحدهای متفاوت مستقیماً قابل مقایسه نیستند."
+        : ""),
       baleOfferKeyboard(products, categoryCode, productName));
   };
 
