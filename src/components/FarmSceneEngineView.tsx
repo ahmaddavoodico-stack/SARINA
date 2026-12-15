@@ -237,6 +237,7 @@ export default function FarmSceneEngineView({ farm, fields, crops, height = "cla
   const [workflowNotice, setWorkflowNotice] = useState("");
   // Infrastructure is a final-stage workflow. It stays dormant until SARINA explicitly starts it.
   const [infrastructureStageActive, setInfrastructureStageActive] = useState(false);
+  const [showInfrastructurePanel, setShowInfrastructurePanel] = useState(true);
   const structures = useFarmStore((s: any) => s.model?.structures ?? EMPTY_STRUCTURES);
   const expectedStructureNames = useFarmStore((s: any) => s.expectedStructureNames ?? EMPTY_STRUCTURES);
   const expectedStructureInventoryLoaded = useFarmStore((s: any) => s.expectedStructureInventoryLoaded);
@@ -271,7 +272,7 @@ export default function FarmSceneEngineView({ farm, fields, crops, height = "cla
   useEffect(() => {
     const beginInfrastructureStage = (event: Event) => {
       const detail = (event as CustomEvent<{ farmId?: string }>).detail;
-      if (detail?.farmId === farm.id) setInfrastructureStageActive(true);
+      if (detail?.farmId === farm.id) { setInfrastructureStageActive(true); setShowInfrastructurePanel(true); }
     };
     window.addEventListener("sarina:begin-infrastructure-stage", beginInfrastructureStage);
     return () => window.removeEventListener("sarina:begin-infrastructure-stage", beginInfrastructureStage);
@@ -412,7 +413,11 @@ export default function FarmSceneEngineView({ farm, fields, crops, height = "cla
         </FarmSceneRenderBoundary>
       )}
       {infrastructureStageActive && <FarmAssetPlacementPanel farmId={farm.id} fields={fields} />}
-      {infrastructureStageActive && <div dir="rtl" style={{ position: "absolute", right: 10, top: 10, width: "min(270px, calc(100% - 20px))", zIndex: 2, pointerEvents: "auto", background: "#ffffffed", border: "1px solid #cbd9c8", borderRadius: 12, padding: 9, color: "#294a34", boxShadow: "0 3px 14px #203b2820" }}>
+      {infrastructureStageActive && showInfrastructurePanel && <div dir="rtl" style={{ position: "absolute", right: 10, top: 10, width: "min(270px, calc(100% - 20px))", zIndex: 2, pointerEvents: "auto", background: "#ffffffed", border: "1px solid #cbd9c8", borderRadius: 12, padding: 9, color: "#294a34", boxShadow: "0 3px 14px #203b2820" }}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, marginBottom: 5 }}>
+          <span style={{ fontSize: 11, fontWeight: 800 }}>راهنمای مرحلهٔ مزرعه</span>
+          <button type="button" aria-label="بستن پیام شناور" title="بستن پیام" onClick={() => setShowInfrastructurePanel(false)} style={{ ...controlStyle, width: 28, height: 28, padding: 0, fontSize: 18, lineHeight: "26px" }}>×</button>
+        </div>
         {!buildingsApproved ? <>
           <button type="button" disabled={!buildingsComplete || workflowBusy} onClick={() => void approveBuildings()} style={{ ...controlStyle, width: "100%", marginTop: 7, background: buildingsComplete ? "#238447" : "#e7ece6", color: buildingsComplete ? "white" : "#788578", border: 0 }}>{workflowBusy ? "در حال ثبت…" : !expectedStructureInventoryLoaded ? "در انتظار بررسی فهرست" : missingExpectedStructures.length ? "ابتدا همه بناها و استخرها را جانمایی کنید" : "تأیید نهایی جانمایی بناها و استخرها"}</button>
           </> : <>
@@ -425,6 +430,7 @@ export default function FarmSceneEngineView({ farm, fields, crops, height = "cla
           </>}
         </>}
       </div>}
+      {infrastructureStageActive && !showInfrastructurePanel && <button type="button" onClick={() => setShowInfrastructurePanel(true)} style={{ ...controlStyle, position: "absolute", right: 10, top: 10, zIndex: 2, pointerEvents: "auto", boxShadow: "0 2px 10px #203b2820" }}>نمایش راهنمای مرحله</button>}
       <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer" style={{ position: "absolute", right: 10, bottom: 8, padding: "3px 6px", borderRadius: 6, background: "#ffffffc9", color: "#52675a", fontSize: 9, textDecoration: "none", zIndex: 1 }}>© OpenStreetMap contributors</a>
       <div style={{ position: "absolute", left: 10, top: 10, display: "flex", gap: 5, pointerEvents: "auto" }}>
         <button type="button" onClick={() => setCameraMode("isometric")} style={controlStyle}>ایزومتریک</button>
