@@ -1,0 +1,166 @@
+-- Keep farmer stock reserved while the buyer reviews the seller-approved order statement.
+-- A buyer's invoice approval advances the order to awaiting_payment without reserving twice.
+create or replace function public.sync_marketplace_order_inventory()
+returns trigger
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  v_item record;
+  v_product record;
+  v_offer record;
+  v_quantity numeric;
+begin
+  if old.status = 'pending_seller_confirmation'
+     and new.status in ('awaiting_invoice_confirmation', 'awaiting_payment')
+     and old.stock_reserved_at is null then
+    select oi.product_id, oi.produce_offer_id, oi.quantity
+      into v_item
+    from public.marketplace_order_items oi
+    where oi.order_id = new.id
+    order by oi.created_at
+    limit 1
+    for update;
+
+    if not found or v_item.product_id is null then
+      raise exception 'ORDER_ITEM_NOT_FOUND';
+    end if;
+    v_quantity := v_item.quantity;
+
+    select p.id, p.seller_id, p.market_section, p.stock_qty, p.reserved_qty
+      into v_product
+    from public.marketplace_products p
+    where p.id = v_item.product_id and p.seller_id = new.seller_id
+    for update;
+    if not found then raise exception 'ORDER_PRODUCT_NOT_FOUND'; end if;
+
+    if v_product.stock_qty is not null
+       and coalesce(v_product.reserved_qty, 0) + v_quantity > v_product.stock_qty then
+      raise exception 'INSUFFICIENT_PRODUCT_STOCK';
+    end if;
+
+    if v_product.market_section = 'farmer_products' then
+      if v_item.produce_offer_id is null then raise exception 'PRODUCE_OFFER_LINK_REQUIRED'; end if;
+      select o.id, o.expected_quantity, o.reserved_quantity, o.seller_id, o.product_id
+        into v_offer
+      from public.marketplace_produce_offers o
+      where o.id = v_item.produce_offer_id
+        and o.seller_id = new.seller_id
+        and o.product_id = v_item.product_id
+        and o.offer_status = 'published'
+        and o.farmer_approved_at is not null
+      for update;
+      if not found then raise exception 'PRODUCE_OFFER_NOT_AVAILABLE'; end if;
+      if v_offer.expected_quantity is null
+         or v_offer.expected_quantity - coalesce(v_offer.reserved_quantity, 0) < v_quantity then
+        raise exception 'INSUFFICIENT_PRODUCE_QUANTITY';
+      end if;
+      update public.marketplace_produce_offers
+      set reserved_quantity = coalesce(reserved_quantity, 0) + v_quantity,
+          updated_at = now()
+      where id = v_offer.id;
+      new.offer_quantity_reserved_at := now();
+    end if;
+
+    update public.marketplace_products
+    set reserved_qty = coalesce(reserved_qty, 0) + v_quantity
+    where id = v_product.id;
+    new.stock_reserved_at := now();
+    return new;
+  end if;
+
+  if old.status in ('awaiting_invoice_confirmation', 'awaiting_payment')
+     and new.status not in ('awaiting_invoice_confirmation', 'awaiting_payment')
+     and old.stock_reserved_at is not null then
+    select oi.product_id, oi.produce_offer_id, oi.quantity
+      into v_item
+    from public.marketplace_order_items oi
+    where oi.order_id = old.id
+    order by oi.created_at
+    limit 1
+    for update;
+    if not found or v_item.product_id is null then
+      raise exception 'ORDER_ITEM_NOT_FOUND_FOR_RELEASE';
+    end if;
+    v_quantity := v_item.quantity;
+
+    update public.marketplace_products
+    set reserved_qty = greatest(0, coalesce(reserved_qty, 0) - v_quantity)
+    where id = v_item.product_id and seller_id = old.seller_id;
+
+    if old.offer_quantity_reserved_at is not null and v_item.produce_offer_id is not null then
+      update public.marketplace_produce_offers
+      set reserved_quantity = greatest(0, coalesce(reserved_quantity, 0) - v_quantity),
+          updated_at = now()
+      where id = v_item.produce_offer_id
+        and seller_id = old.seller_id
+        and product_id = v_item.product_id;
+      if not found then raise exception 'PRODUCE_OFFER_RELEASE_FAILED'; end if;
+    end if;
+    new.stock_reserved_at := null;
+    new.offer_quantity_reserved_at := null;
+    return new;
+  end if;
+  return new;
+end;
+$$;
+
+revoke all on function public.sync_marketplace_order_inventory() from public, anon, authenticated;
+drop trigger if exists marketplace_orders_inventory_sync on public.marketplace_orders;
+create trigger marketplace_orders_inventory_sync
+before update of status on public.marketplace_orders
+for each row
+when (old.status is distinct from new.status)
+execute function public.sync_marketplace_order_inventory();
+
+create or replace function public.expire_public_marketplace_orders()
+returns integer
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  v_order record;
+  v_expired integer := 0;
+begin
+  for v_order in
+    select id, seller_id, order_number, status
+    from public.marketplace_orders
+    where order_source = 'public_site'
+      and status in ('pending_seller_confirmation', 'awaiting_invoice_confirmation', 'awaiting_payment')
+      and reservation_expires_at <= now()
+    order by reservation_expires_at
+    for update skip locked
+  loop
+    update public.marketplace_orders
+    set status = 'cancelled',
+        fulfillment_status = 'not_arranged',
+        seller_note = case
+          when v_order.status in ('awaiting_invoice_confirmation', 'awaiting_payment')
+            then 'مهلت تأیید صورت سفارش و رزرو موجودی پایان یافت؛ سفارش به‌صورت خودکار لغو شد.'
+          else 'مهلت تأیید فروشنده پایان یافت؛ سفارش به‌صورت خودکار لغو شد.'
+        end
+    where id = v_order.id and status = v_order.status;
+
+    update public.sarina_companion_notifications
+    set title = 'مهلت سفارش پایان یافت',
+        message_text = 'مهلت سفارش ' || v_order.order_number || ' پایان یافت و سفارش به‌صورت خودکار لغو شد.',
+        payload = coalesce(payload, '{}'::jsonb) || jsonb_build_object(
+          'order_id', v_order.id,
+          'order_number', v_order.order_number,
+          'status', 'cancelled',
+          'expiration_reason', 'reservation_timeout'
+        )
+    where source_order_id = v_order.id;
+    update public.marketplace_invoices
+    set status = 'void'
+    where order_id = v_order.id and buyer_confirmed_at is null and status = 'issued';
+    v_expired := v_expired + 1;
+  end loop;
+  return v_expired;
+end;
+$$;
+
+revoke all on function public.expire_public_marketplace_orders() from public, anon, authenticated;
+grant execute on function public.expire_public_marketplace_orders() to service_role;

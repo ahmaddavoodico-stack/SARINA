@@ -53,6 +53,7 @@ Deno.serve(async (req: Request) => {
   if (clean(body.company_website, 200)) return json({ ok: true }, 200, origin);
 
   const productId = clean(body.product_id, 80);
+  const produceOfferId = clean(body.produce_offer_id, 80);
   const buyerName = clean(body.buyer_name, 120);
   const buyerType = clean(body.buyer_type, 40) || "other";
   const packagingOptionId = clean(body.packaging_option_id, 80);
@@ -73,6 +74,7 @@ Deno.serve(async (req: Request) => {
   const requestKey = clean(body.request_key, 80);
 
   if (!isUuid(productId)) return json({ error: "شناسه محصول معتبر نیست." }, 400, origin);
+  if (produceOfferId && !isUuid(produceOfferId)) return json({ error: "شناسه عرضه معتبر نیست." }, 400, origin);
   if (buyerName.length < 2) return json({ error: "نام خریدار را وارد کنید." }, 400, origin);
   if (!["retailer", "wholesaler", "processor", "exporter", "importer", "other"].includes(buyerType)) return json({ error: "نوع خریدار معتبر نیست." }, 400, origin);
   if (!["whatsapp", "phone", "email", "bale"].includes(contactMethod)) return json({ error: "روش تماس معتبر نیست." }, 400, origin);
@@ -140,12 +142,17 @@ Deno.serve(async (req: Request) => {
 
   let offer: Record<string, unknown> | null = null;
   if (product.market_section === "farmer_products") {
-    const { data, error } = await admin.from("marketplace_produce_offers")
+    if (trustedChannelRequest && !isUuid(produceOfferId)) {
+      return json({ error: "برای سفارش بله باید عرضه مشخص و تأییدشده انتخاب شود." }, 400, origin);
+    }
+    let offerQuery = admin.from("marketplace_produce_offers")
       .select("id,farm_id,expected_quantity,reserved_quantity,unit_label,availability_state")
       .eq("product_id", product.id).eq("seller_id", seller.id)
-      .eq("offer_status", "published").not("farmer_approved_at", "is", null)
-      .order("updated_at", { ascending: false }).limit(1).maybeSingle();
-    if (error || !data) return json({ error: "عرضه این محصول دیگر فعال نیست." }, 404, origin);
+      .eq("offer_status", "published").not("farmer_approved_at", "is", null);
+    if (produceOfferId) offerQuery = offerQuery.eq("id", produceOfferId);
+    else offerQuery = offerQuery.order("updated_at", { ascending: false }).limit(1);
+    const { data, error } = await offerQuery.maybeSingle();
+    if (error || !data) return json({ error: "عرضه انتخاب‌شده دیگر فعال و تأییدشده نیست." }, 404, origin);
     offer = data as Record<string, unknown>;
   } else if (product.market_section !== "company_supplies" || !["company", "specialist"].includes(seller.seller_type)) {
     return json({ error: "این محصول در فروشگاه عمومی قابل سفارش نیست." }, 400, origin);
