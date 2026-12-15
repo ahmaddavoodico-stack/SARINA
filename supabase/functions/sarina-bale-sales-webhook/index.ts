@@ -1127,11 +1127,20 @@ async function handleBaleOrderDraft(
       .filter((value) => typeof value === "string").join(" ");
     const linkedOrderNumber = await linkBaleOrder(chatId, senderId, displayName, result.tracking_token);
     if (!linkedOrderNumber) throw new Error("BALE_NEW_ORDER_CHANNEL_LINK_FAILED");
+    // The public-order endpoint may omit total_amount; use the persisted order as source of truth.
+    const { data: persistedOrder, error: persistedOrderError } = await admin.from("marketplace_orders")
+      .select("total_amount,currency")
+      .eq("order_number", linkedOrderNumber)
+      .eq("order_source", "public_site")
+      .maybeSingle();
+    if (persistedOrderError || !persistedOrder) throw new Error("BALE_ORDER_AMOUNT_LOOKUP_FAILED");
+    const displayAmount = Number(persistedOrder.total_amount);
+    if (!Number.isFinite(displayAmount) || displayAmount < 0) throw new Error("BALE_ORDER_AMOUNT_INVALID");
     await sendBaleMessage(chatId,
       "سفارش " + linkedOrderNumber + " با موفقیت در مرکز سفارش SARINA ثبت شد و برای تأیید به فروشنده ارجاع شد.\nمحصول: " +
       String(result.product_name || data.product_name) + "\nمقدار: " + String(result.quantity || data.target_quantity) +
       " " + String(result.unit_label || data.unit_label) + "\nمبلغ تقریبی سفارش: " +
-      Number(result.total_amount || 0).toLocaleString("fa-IR") + " " + String(result.currency || data.currency || "") +
+      displayAmount.toLocaleString("fa-IR") + " " + String(persistedOrder.currency || result.currency || data.currency || "") +
       (data.packaging_cost_status === "not_registered"
         ? "\nپیش‌فاکتور بر اساس قیمت فله است؛ هزینه بسته‌بندی و دستمزد ثبت نشده و در مبلغ نیامده است."
         : "") +
