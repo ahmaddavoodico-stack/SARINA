@@ -717,12 +717,6 @@ function buyerCategoryKeyboard(categories: any[]) {
   return { keyboard: rows, resize_keyboard: true, is_persistent: true };
 }
 
-function getBaleCategoryProducts(products: any[], category: any | null): any[] {
-  if (!category) return products;
-  const sourceCodes = Array.isArray(category.source_category_codes) ? category.source_category_codes : [];
-  return products.filter((product: any) => sourceCodes.includes(product.category_code) || category.source_category_ids?.includes(product.category_id));
-}
-
 function groupBaleProductsByName(products: any[]): Array<{ name: string; products: any[] }> {
   const groups = new Map<string, { name: string; products: any[] }>();
   for (const product of products) {
@@ -767,7 +761,7 @@ function baleOfferKeyboard(products: any[], categoryCode: string, productName: s
     [{ text: "مرتب‌سازی عرضه‌ها: بیشترین موجودی | " + categoryCode + " | " + productName }],
     [{ text: "مرتب‌سازی عرضه‌ها: کیفیت مستندتر | " + categoryCode + " | " + productName }],
     [{ text: "مرتب‌سازی عرضه‌ها: جدیدترین | " + categoryCode + " | " + productName }],
-    [{ text: "↩️ فهرست نام محصولات" }, { text: "🧾 سفارش جدید" }],
+    [{ text: "↩️ فهرست دسته‌ها" }, { text: "🧾 سفارش جدید" }],
   );
   return { keyboard: rows, resize_keyboard: true, is_persistent: true };
 }
@@ -982,13 +976,6 @@ async function handleBaleCatalog(chatId: number | string, senderId: number | str
   const categories = await getBuyerCategories(admin);
   const allProducts = await getApprovedFarmerProducts(admin);
   const categoryForCode = (code: string) => categories.find((item: any) => String(item.code) === code) || null;
-  const productsForCategory = (category: any | null) => {
-    if (!category) return allProducts;
-    const sourceCodes = Array.isArray(category.source_category_codes) ? category.source_category_codes : [];
-    return allProducts.filter((product: any) => product.source_category_code
-      ? sourceCodes.includes(product.source_category_code)
-      : false);
-  };
   const showProductNames = async (category: any | null) => {
     let products = allProducts;
     if (category) {
