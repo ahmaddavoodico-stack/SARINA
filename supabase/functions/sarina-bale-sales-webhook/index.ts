@@ -1423,7 +1423,7 @@ async function handleBaleOrderDraft(
     data.currency = freshOffer.currency || "IRR";
     const numeric = normalizeOrderDigits(normalized).replace(",", ".");
     const quantity = Number(numeric);
-    if (!/^\\d+(?:\\.\\d+)?$/.test(numeric) || !Number.isFinite(quantity) || quantity <= 0) {
+    if (!/^\d+(?:\.\d+)?$/.test(numeric) || !Number.isFinite(quantity) || quantity <= 0) {
       return await ask("مقدار معتبر نیست. لطفاً فقط عدد مثبت را وارد کن.");
     }
     const minimumOrder = Math.max(1, Number(data.minimum_order_qty || 1));
