@@ -38,6 +38,7 @@ function ProductCard({ product, categoryName, onRequest }) {
         <div className="product-meta">
           <span>{product.seller_display_name || product.producer_label || product.origin_region || product.origin_country || "فروشنده تأییدشده SARINA"}</span>
           <b>{formatPrice(product.price, product.currency, product.unit_label)}</b>
+           {product.market_section === "farmer_products" && <small className="product-price-note">قیمت محصول بدون بسته‌بندی و ارسال</small>}
         </div>
         {product.isProduceOffer && product.expected_quantity && <small className="product-quantity">مقدار عرضه: {new Intl.NumberFormat("fa-IR").format(Number(product.expected_quantity))} {product.unit_label} · {product.quantity_source === "farmer_estimate" ? "برآورد تولیدکننده" : "مقدار اعلام‌شده"}</small>}
         {product.market_section === "company_supplies"
@@ -194,10 +195,10 @@ function InquiryModal({ product, onClose, onOpenInbox }) {
                  </>}
                </div>
                {isFarmerProduce ? <label>توضیح اضافی (اختیاری)<textarea rows="2" maxLength="2000" value={form.message} onChange={e => update("message", e.target.value)} placeholder="در صورت نیاز توضیحی بنویسید..." /></label> : <label>توضیحات یا شرایط خرید<textarea rows="3" maxLength="2000" value={form.message} onChange={e => update("message", e.target.value)} placeholder="زمان تحویل، بسته‌بندی، کیفیت یا شرایط موردنظر..." /></label>}
-              <label className="inquiry-consent"><input type="checkbox" required checked={form.consent} onChange={e => update("consent", e.target.checked)} /> موافقم اطلاعات تماس من فقط برای پیگیری همین درخواست خرید در اختیار فروشنده مربوط قرار گیرد.</label>
+              <label className="inquiry-consent"><input type="checkbox" required checked={form.consent} onChange={e => update("consent", e.target.checked)} /> موافقم اطلاعات من برای پردازش این درخواست استفاده شود؛ اطلاعات تماس پس از تأیید اولیه کشاورز برای هماهنگی در اختیار طرفین قرار می‌گیرد.</label>
               <label className="inquiry-honeypot" aria-hidden="true">وب‌سایت<input tabIndex="-1" autoComplete="off" value={form.company_website} onChange={e => update("company_website", e.target.value)} /></label>
               {error && <p className="inquiry-error" role="alert">{error}</p>}
-              <button className="primary inquiry-submit" type="submit" disabled={sending}>{sending ? "در حال ثبت..." : isFarmerProduce ? "دریافت پیش‌فاکتور اولیه" : isPricedOrder ? "ثبت سفارش و ارسال برای تأیید فروشنده" : "ارسال درخواست خرید"}</button>
+              <button className="primary inquiry-submit" type="submit" disabled={sending}>{sending ? "در حال ثبت..." : isPricedOrder ? "ثبت درخواست خرید" : "ارسال درخواست خرید"}</button>
               {isPricedOrder && <p className="inquiry-privacy">ثبت سفارش به معنی پرداخت نیست. ترجیح دریافت پاسخ شما ثبت می‌شود؛ اتصال خودکار پیام‌رسان‌های بیرونی در مرحله بعد فعال خواهد شد.</p>}
               <p className="inquiry-privacy">شماره و ایمیل شما در ویترین عمومی نمایش داده نمی‌شود. شماره تماس فعلاً تأیید پیامکی نمی‌شود و پرونده خریدار با وضعیت تأییدنشده ثبت خواهد شد.</p>
             </form>
