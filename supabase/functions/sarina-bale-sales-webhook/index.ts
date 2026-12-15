@@ -308,7 +308,7 @@ async function routeBaleOrderMessage(
     if (seller?.owner_user_id) {
       await admin.from("sarina_companion_notifications").update({
         title: "سفارش توسط خریدار لغو شد",
-        message_text: "خریدار سفارش " + order.order_number + " را لغو کرد. مقدار رزروشده محصول به موجودی قابل‌عرضه بازگشت.",
+        message_text: "خریدار سفارش " + order.order_number + " را لغو کرد. در صورت وجود رزرو، مقدار آن به موجودی قابل‌عرضه بازگشت.",
         payload: { order_id: order.id, order_number: order.order_number, status: "cancelled", buyer_response: "cancelled" }
       }).eq("source_order_id", order.id).eq("recipient_user_id", seller.owner_user_id);
     }
@@ -317,7 +317,7 @@ async function routeBaleOrderMessage(
     }).eq("id", conversation.id);
     await admin.from("marketplace_channel_events").update({ processing_status: "processed", processed_at: new Date().toISOString() })
       .eq("channel", "bale").eq("external_event_id", String(updateId));
-    await sendBaleMessage(chatId, "سفارش " + order.order_number + " لغو شد. مقدار رزروشده محصول به موجودی قابل‌عرضه کشاورز بازگشت.");
+    await sendBaleMessage(chatId, "سفارش " + order.order_number + " لغو شد. در صورت وجود رزرو، مقدار آن به موجودی قابل‌عرضه کشاورز بازگشت.");
     return true;
   }
 
