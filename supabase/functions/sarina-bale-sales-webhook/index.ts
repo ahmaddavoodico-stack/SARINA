@@ -85,6 +85,68 @@ async function sendBaleMessage(chatId: number | string, message: string, replyMa
   if (!response.ok || result.ok !== true) throw new Error("BALE_SEND_FAILED");
 }
 
+function getProductImageUrl(value: unknown): string | null {
+  const candidates = Array.isArray(value) ? value : [value];
+  for (const candidate of candidates) {
+    if (typeof candidate === "string" && /^https?:\/\/\S+$/iu.test(candidate)) return candidate;
+    if (candidate && typeof candidate === "object" && !Array.isArray(candidate)) {
+      const item = candidate as Record<string, unknown>;
+      for (const key of ["url", "public_url", "publicUrl", "src"]) {
+        const url = item[key];
+        if (typeof url === "string" && /^https?:\/\/\S+$/iu.test(url)) return url;
+      }
+    }
+  }
+  return null;
+}
+
+function productCaption(product: Record<string, unknown>): string {
+  const name = String(product.name || "محصول مزرعه").slice(0, 150);
+  const price = Number(product.price);
+  const currency = String(product.currency || "واحد پولی ثبت‌نشده");
+  const unit = String(product.unit_label || "واحد");
+  const seller = product.seller && typeof product.seller === "object"
+    ? String((product.seller as Record<string, unknown>).display_name || "مزرعه")
+    : String(product.seller_name || "مزرعه");
+  const minimum = Number(product.minimum_order_qty || 1);
+  const description = typeof product.description === "string" ? product.description.trim().slice(0, 260) : "";
+  return "🌿 " + name +
+    "\nفروشنده: " + seller +
+    "\nقیمت: " + (Number.isFinite(price) ? price.toLocaleString("fa-IR") : "پس از بررسی اعلام می‌شود") +
+    " " + currency + " / " + unit +
+    "\nحداقل سفارش: " + (Number.isFinite(minimum) && minimum > 0 ? minimum.toLocaleString("fa-IR") : "۱") + " " + unit +
+    (description ? "\n" + description : "");
+}
+
+async function sendBalePhoto(chatId: number | string, photoUrl: string, caption: string): Promise<void> {
+  const token = getBotToken();
+  const response = await fetch("https://tapi.bale.ai/bot" + token + "/sendPhoto", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    signal: AbortSignal.timeout(15_000),
+    body: JSON.stringify({ chat_id: chatId, photo: photoUrl, caption: caption.slice(0, 1000) }),
+  });
+  let result: Record<string, unknown> = {};
+  try { result = await response.json(); } catch { throw new Error("BALE_PHOTO_INVALID_RESPONSE"); }
+  if (!response.ok || result.ok !== true) throw new Error("BALE_PHOTO_SEND_FAILED");
+}
+
+async function sendProductCards(chatId: number | string, products: any[]): Promise<void> {
+  for (const product of products) {
+    const caption = productCaption(product as Record<string, unknown>);
+    const imageUrl = getProductImageUrl(product.image_urls);
+    if (imageUrl) {
+      try {
+        await sendBalePhoto(chatId, imageUrl, caption);
+        continue;
+      } catch {
+        // Keep the product visible even if its remote image cannot be delivered.
+      }
+    }
+    await sendBaleMessage(chatId, caption);
+  }
+}
+
 const WELCOME_AUDIO_BUCKET = "sarina-shared-audio";
 const WELCOME_AUDIO_PATH = "bale/parisa-welcome-fa.wav";
 const WELCOME_AUDIO_TEXT =
@@ -923,8 +985,9 @@ async function handleBaleOrderDraft(
     }));
     await save("awaiting_product_choice", data);
     await markEventProcessed();
-    for (let index = 0; index < data.candidate_products.length; index++) {
-      const product = data.candidate_products[index];
+    const displayedCandidates = data.candidate_products as any[];
+    for (let index = 0; index < displayedCandidates.length; index++) {
+      const product = displayedCandidates[index];
       const caption = (index + 1) + ") " + productCaption(product);
       if (product.image_url) await sendBalePhoto(chatId, product.image_url, caption);
       else await sendBaleMessage(chatId, caption);
@@ -947,7 +1010,7 @@ async function handleBaleOrderDraft(
     delete data.category_candidates;
     await save("awaiting_product_choice", data);
     return await ask("مسیر سفارش به‌روزرسانی شد. فقط محصولات تأییدشده مزارع:\\n" +
-      data.candidate_products.map((p: any, index: number) =>
+      (data.candidate_products as any[]).map((p: any, index: number) =>
         (index + 1) + ") " + p.name + " — " + Number(p.price).toLocaleString("fa-IR") +
         " " + String(p.currency || "") + " / " + String(p.unit_label)
       ).join("\\n") + "\\n\\nشماره محصول موردنظرت را بفرست.");
@@ -1085,7 +1148,7 @@ async function handleBaleOrderDraft(
     }));
     await save("awaiting_packaging_choice", data);
     return await ask("روش بسته‌بندی را انتخاب کن؛ هزینه بسته و دستمزد هر بسته جداگانه نمایش داده شده است:\n" +
-      data.packaging_candidates.map((option: any, index: number) =>
+      (data.packaging_candidates as any[]).map((option: any, index: number) =>
         (index + 1) + ") " + option.display_name + " — " +
         (option.packaging_type === "bulk" ? "فله" : Number(option.package_weight_kg).toLocaleString("fa-IR") + " کیلوگرم") +
         " · بسته‌بندی: " + Number(option.packaging_unit_cost || 0).toLocaleString("fa-IR") + " " + option.currency +
@@ -1387,6 +1450,7 @@ Deno.serve(async (req: Request) => {
     const text = typeof message.text === "string" ? message.text.trim() : "";
     if (
       chatType !== "private" ||
+      !sender ||
       (typeof chatId !== "number" && typeof chatId !== "string") ||
       (typeof senderId !== "number" && typeof senderId !== "string") ||
       (typeof messageId !== "number" && typeof messageId !== "string") ||
