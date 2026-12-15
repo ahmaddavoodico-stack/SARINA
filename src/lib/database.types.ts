@@ -3969,7 +3969,9 @@ export type Database = {
       marketplace_orders: {
         Row: {
           buyer_note: string | null
-          buyer_user_id: string
+          buyer_user_id: string | null
+          stock_reserved_at: string | null
+          offer_quantity_reserved_at: string | null
           currency: string
           discount_amount: number
           fulfillment_status: string
@@ -3989,7 +3991,9 @@ export type Database = {
         }
         Insert: {
           buyer_note?: string | null
-          buyer_user_id: string
+          buyer_user_id?: string | null
+          stock_reserved_at?: string | null
+          offer_quantity_reserved_at?: string | null
           currency: string
           discount_amount?: number
           fulfillment_status?: string
