@@ -55,21 +55,7 @@ Deno.serve(async (req: Request) => {
 
   const supabaseUrl = Deno.env.get("SUPABASE_URL");
   const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-  const publishableKey = Deno.env.get("SUPABASE_ANON_KEY") ?? Deno.env.get("SUPABASE_PUBLISHABLE_KEY");
-  if (!supabaseUrl || !serviceRoleKey || !publishableKey) return respond({ error: "سرویس موقتاً در دسترس نیست." }, 500);
-  const authorization = req.headers.get("Authorization") || "";
-  if (!authorization.startsWith("Bearer ")) return respond({ error: "برای ثبت درخواست ابتدا با ایمیل وارد شوید." }, 401);
-  const caller = createClient(supabaseUrl, publishableKey, {
-    global: { headers: { Authorization: authorization } },
-    auth: { persistSession: false, autoRefreshToken: false },
-  });
-  const { data: authData, error: authError } = await caller.auth.getUser();
-  const authUser = authData?.user;
-  if (authError || !authUser?.email) return respond({ error: "نشست ورود ایمیلی معتبر نیست. دوباره وارد شوید." }, 401);
-  const authenticatedEmail = authUser.email.trim().toLowerCase();
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || authenticatedEmail !== email) {
-    return respond({ error: "ایمیل درخواست باید همان ایمیل حساب واردشده باشد." }, 403);
-  }
+  if (!supabaseUrl || !serviceRoleKey) return respond({ error: "سرویس موقتاً در دسترس نیست." }, 500);
   const admin = createClient(supabaseUrl, serviceRoleKey, { auth: { persistSession: false, autoRefreshToken: false } });
 
   const { data: product, error: productError } = await admin.from("marketplace_products")
@@ -89,33 +75,9 @@ Deno.serve(async (req: Request) => {
     return respond({ error: "این نوع محصول در بازار عمومی قابل درخواست نیست." }, 400);
   }
 
-  let buyerProfileId: string | null = null;
-  const { data: existingBuyer, error: buyerLookupError } = await admin.from("marketplace_buyer_profiles")
-    .select("id,identity_status").eq("phone_normalized", normalizedPhone).maybeSingle();
-  if (buyerLookupError) return respond({ error: "پرونده خریدار در دسترس نیست؛ کمی بعد دوباره تلاش کنید." }, 503);
-  if (existingBuyer?.id) {
-    if (existingBuyer.identity_status === "review_required") return respond({ error: "پرونده این شماره برای بررسی بیشتر متوقف شده است؛ لطفاً با پشتیبانی SARINA تماس بگیرید." }, 409);
-    buyerProfileId = existingBuyer.id;
-    const { error: buyerUpdateError } = await admin.from("marketplace_buyer_profiles")
-      .update({
-        preferred_reply_channel: replyChannel,
-        contact_phone: phone,
-        identity_status: "unverified",
-        updated_at: new Date().toISOString()
-      }).eq("id", buyerProfileId);
-    if (buyerUpdateError) return respond({ error: "به‌روزرسانی پرونده خریدار انجام نشد." }, 503);
-  } else {
-    const { data: createdBuyer, error: buyerCreateError } = await admin.from("marketplace_buyer_profiles")
-      .insert({ display_name: buyerName, contact_phone: phone, phone_normalized: normalizedPhone,
-        identity_status: "unverified",
-        preferred_reply_channel: replyChannel }).select("id").maybeSingle();
-    if (buyerCreateError || !createdBuyer?.id) {
-      const { data: racedBuyer, error: racedLookupError } = await admin.from("marketplace_buyer_profiles")
-        .select("id").eq("phone_normalized", normalizedPhone).maybeSingle();
-      if (racedLookupError || !racedBuyer?.id) return respond({ error: "ساخت پرونده خریدار انجام نشد؛ دوباره تلاش کنید." }, 503);
-      buyerProfileId = racedBuyer.id;
-    } else buyerProfileId = createdBuyer.id;
-  }
+  // Anonymous phase-one inquiries keep contact details on the lead only.
+  // Do not merge an unverified phone number into a buyer identity profile.
+  const buyerProfileId: string | null = null;
 
   const contactColumn = phone ? "contact_phone" : "contact_email";
   const contactValue = phone || email;
