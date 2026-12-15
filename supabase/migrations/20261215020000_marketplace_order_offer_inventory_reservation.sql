@@ -15,7 +15,13 @@ alter table public.marketplace_produce_offers
 
 alter table public.marketplace_produce_offers
   add constraint marketplace_produce_offers_reserved_quantity_check
-  check (reserved_quantity >= 0 and (expected_quantity is null or reserved_quantity <= expected_quantity));
+  check (
+    reserved_quantity >= 0
+    and (
+      (expected_quantity is null and reserved_quantity = 0)
+      or (expected_quantity is not null and reserved_quantity <= expected_quantity)
+    )
+  );
 
 update public.marketplace_order_items oi
 set produce_offer_id = o.id
