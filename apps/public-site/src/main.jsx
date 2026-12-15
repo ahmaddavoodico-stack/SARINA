@@ -283,7 +283,7 @@ function BuyerInboxPanel({ onClose, sessionToken, buyer }) {
   const send=async(event)=>{
     event.preventDefault();if(!draft.trim()||!activeOrder||sending)return;
     setSending(true);setError("");
-    const {data,error:invokeError}=await supabase.functions.invoke("public-marketplace-buyer-inbox",{body:{action:"buyer_send",buyer_session_token:sessionToken,order_id:activeOrder.id,message:draft.trim()}});
+    const {data,error:invokeError}=await supabase.functions.invoke("public-marketplace-buyer-inbox",{body:{action:"buyer_send",buyer_session_token:sessionToken,order_id:activeOrder.is_lead?null:activeOrder.id,lead_id:activeOrder.is_lead?activeOrder.id:null,thread_id:activeOrder.thread_id||null,message:draft.trim()}});
     setSending(false);
     if(invokeError||!data?.ok){setError("ارسال پیام انجام نشد؛ دوباره تلاش کنید.");return;}
     setOrders(current=>current.map(item=>item.id===activeOrder.id?{...item,messages:[...(item.messages||[]),data.message]}:item));setDraft("");
