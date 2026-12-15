@@ -98,6 +98,7 @@ function Structure({ s }) {
   if (s.type === 'water_reservoir') {
     return (
       <group position={[s.x, s.y, s.z]} rotation={[0, s.yawRad, 0]} {...pick}>
+        <StructureNameTag s={s} y={Math.max(1.6, f.height + 1.1)} />
         <mesh position={[0, 0.22, 0]} receiveShadow>
           <boxGeometry args={[f.width, 0.44, f.depth]} />
           <meshStandardMaterial color={hl ? "#fde047" : "#b9c1c2"} roughness={0.72} />
@@ -113,6 +114,7 @@ function Structure({ s }) {
   if (s.type === 'fish_pond') {
     return (
       <group position={[s.x, s.y, s.z]} rotation={[0, s.yawRad, 0]} {...pick}>
+        <StructureNameTag s={s} y={Math.max(1.6, f.height + 1.1)} />
         <mesh position={[0, 0.2, 0]} receiveShadow>
           <boxGeometry args={[f.width, 0.4, f.depth]} />
           <meshStandardMaterial color={hl ? "#fde047" : "#8b6b45"} roughness={0.98} />
@@ -131,6 +133,7 @@ function Structure({ s }) {
     const r = f.diameter / 2;
     return (
       <group position={[s.x, s.y, s.z]} {...pick}>
+        <StructureNameTag s={s} y={f.height + 1.3} />
         <mesh position={[0, f.height / 2, 0]} castShadow receiveShadow>
           <cylinderGeometry args={[r, r, f.height, 32]} />
           <meshStandardMaterial color={hl ? '#fde047' : '#cbd5e1'} metalness={0.6} roughness={0.35} />
@@ -160,6 +163,7 @@ function Structure({ s }) {
 
   return (
     <group position={[s.x, s.y, s.z]} rotation={[0, s.yawRad, 0]} {...pick}>
+      <StructureNameTag s={s} y={f.height + 1.3} />
       <mesh position={[0, f.height / 2, 0]} castShadow receiveShadow>
         <boxGeometry args={[f.width, f.height, f.depth]} />
         <meshStandardMaterial color={wallColour} roughness={0.6} />
