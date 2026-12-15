@@ -1636,12 +1636,16 @@ async function handleBaleOrderDraft(
       currency: option.currency,
     }));
     await save("awaiting_packaging_choice", data);
-    return await askWithKeyboard("روش بسته‌بندی را انتخاب کن؛ هزینه بسته و دستمزد هر بسته جداگانه نمایش داده شده است.", {
-      keyboard: (data.packaging_candidates as any[]).map((option: any) => [{
-        text: "📦 بسته‌بندی " + String(option.id).slice(0, 12) + " · " + String(option.display_name).slice(0, 24) +
-          " · " + (option.packaging_type === "bulk" ? "فله" : Number(option.package_weight_kg).toLocaleString("fa-IR") + " کیلوگرم") +
-          " · بسته‌بندی " + Number(option.packaging_unit_cost || 0).toLocaleString("fa-IR") + " " + option.currency +
-          " · دستمزد " + Number(option.labor_cost_per_package || 0).toLocaleString("fa-IR") + " " + option.currency,
+    const packagingRows = data.packaging_candidates as any[];
+    const packagingSummary = packagingRows.map((option: any) =>
+      String(option.display_name) + " — " +
+      (option.packaging_type === "bulk" ? "فله" : Number(option.package_weight_kg).toLocaleString("fa-IR") + " کیلوگرم") +
+      " · بسته‌بندی: " + Number(option.packaging_unit_cost || 0).toLocaleString("fa-IR") + " " + option.currency +
+      " · دستمزد: " + Number(option.labor_cost_per_package || 0).toLocaleString("fa-IR") + " " + option.currency
+    ).join("\n");
+    return await askWithKeyboard("روش بسته‌بندی را انتخاب کن؛ هزینه بسته و دستمزد هر بسته جداگانه نمایش داده شده است:\n" + packagingSummary, {
+      keyboard: packagingRows.map((option: any) => [{
+        text: "📦 بسته‌بندی " + String(option.id).slice(0, 12) + " · " + String(option.display_name).slice(0, 28),
       }]),
       resize_keyboard: true, is_persistent: true,
     });
