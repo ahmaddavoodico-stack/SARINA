@@ -88,8 +88,8 @@ function StructureNameTag({ s, y }) {
 }
 
 /** Structures are drawn from their type and footprint; the engine owns the numbers. */
-function Structure({ s }) {
-  const basePick = usePick(s.id);
+function StructureBody({ s }) {
+  const basePick = {};
   const pipeDrawingMode = useFarmStore((st) => st.pipeDrawingMode);
   const pick = pipeDrawingMode ? {} : basePick;
   const selectedOrHovered = useFarmStore((st) => st.selectedId === s.id || st.hoveredId === s.id);
@@ -174,6 +174,20 @@ function Structure({ s }) {
       </mesh>
       {(s.type === 'house' || s.type === 'field_shed' || s.type === 'warehouse' || s.type === 'livestock_shed') ? <mesh position={[0, f.height + 0.62, 0]} rotation={[0, Math.PI / 4, 0]} castShadow><coneGeometry args={[Math.hypot(f.width, f.depth) / 1.45, 1.25, 4]} /><meshStandardMaterial color={roofColour} roughness={0.56} transparent={fade} opacity={fade ? 0.14 : 1} depthWrite={!fade} /></mesh> : <mesh position={[0, f.height + 0.12, 0]} castShadow><boxGeometry args={[f.width + 0.2, 0.22, f.depth + 0.2]} /><meshStandardMaterial color={roofColour} roughness={0.5} transparent={fade} opacity={fade ? 0.14 : 1} depthWrite={!fade} /></mesh>}    </group>
   );
+}
+
+
+function StructureInfoControl({ s }) {
+  const select = useFarmStore((st) => st.select);
+  const pipeDrawingMode = useFarmStore((st) => st.pipeDrawingMode);
+  if (pipeDrawingMode) return null;
+  return <Html position={[s.x - 1.15, s.y + (s.footprint?.height || 3) + 1.9, s.z]} center distanceFactor={18} zIndexRange={[80, 0]} style={{ pointerEvents: 'auto' }}>
+    <button type="button" aria-label="توضیحات دارایی" onPointerDown={(event) => { event.stopPropagation(); event.nativeEvent.stopImmediatePropagation?.(); }} onClick={(event) => { event.stopPropagation(); select(s.id); }} style={{ width: 40, height: 40, border: '2px solid white', borderRadius: '50%', background: '#ffffff', color: '#176b3a', fontSize: 21, fontWeight: 900, boxShadow: '0 3px 12px #203b2860', cursor: 'pointer', touchAction: 'manipulation' }}>i</button>
+  </Html>;
+}
+
+function Structure({ s }) {
+  return <group><StructureBody s={s} /><StructureInfoControl s={s} /></group>;
 }
 
 export function Structures({ structures }) {
