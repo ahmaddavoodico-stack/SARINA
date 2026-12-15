@@ -140,17 +140,53 @@ async function generateWelcomeAudio(): Promise<{ created: boolean; bytes?: numbe
   return { created: true, bytes: audio.size };
 }
 
-async function sendWelcomeAudio(chatId: number | string): Promise<boolean> {
+async function sendWelcomeAudioOnce(
+  chatId: number | string,
+): Promise<"sent" | "already_sent" | "unavailable"> {
+  const admin = getAdminClient();
   try {
-    const admin = getAdminClient();
-    const { data, error } = await admin.storage.from(WELCOME_AUDIO_BUCKET).download(WELCOME_AUDIO_PATH);
-    if (error || !data) return false;
-    await sendBaleAudio(chatId, data);
-    return true;
+    const { data: audio, error: audioError } = await admin.storage
+      .from(WELCOME_AUDIO_BUCKET).download(WELCOME_AUDIO_PATH);
+    if (audioError || !audio) return "unavailable";
+
+    const externalChatId = String(chatId);
+    const { error: insertError } = await admin.from("sarina_bale_welcome_deliveries")
+      .insert({ external_chat_id: externalChatId, delivery_status: "sending" });
+    if (insertError?.code === "23505") {
+      const { data: prior, error: lookupError } = await admin.from("sarina_bale_welcome_deliveries")
+        .select("delivery_status").eq("external_chat_id", externalChatId).maybeSingle();
+      if (lookupError) return "unavailable";
+      if (prior?.delivery_status !== "failed") return "already_sent";
+      const { data: retry, error: retryError } = await admin.from("sarina_bale_welcome_deliveries")
+        .update({ delivery_status: "sending", updated_at: new Date().toISOString() })
+        .eq("external_chat_id", externalChatId).eq("delivery_status", "failed")
+        .select("external_chat_id").maybeSingle();
+      if (retryError || !retry) return "already_sent";
+    } else if (insertError) {
+      return "unavailable";
+    }
+
+    try {
+      await sendBaleAudio(chatId, audio);
+      await admin.from("sarina_bale_welcome_deliveries").update({
+        delivery_status: "sent",
+        sent_at: new Date().toISOString(),
+        updated_at: new Date().toISOString(),
+      }).eq("external_chat_id", externalChatId);
+      return "sent";
+    } catch (error) {
+      await admin.from("sarina_bale_welcome_deliveries").update({
+        delivery_status: "failed",
+        updated_at: new Date().toISOString(),
+      }).eq("external_chat_id", externalChatId);
+      const code = error instanceof Error ? error.message : "UNKNOWN";
+      console.warn("SARINA_BALE_WELCOME_AUDIO_UNAVAILABLE", code.slice(0, 80));
+      return "unavailable";
+    }
   } catch (error) {
     const code = error instanceof Error ? error.message : "UNKNOWN";
     console.warn("SARINA_BALE_WELCOME_AUDIO_UNAVAILABLE", code.slice(0, 80));
-    return false;
+    return "unavailable";
   }
 }
 
@@ -1216,7 +1252,7 @@ Deno.serve(async (req: Request) => {
     }
 
     if (isStartCommand(text)) {
-      const welcomeAudioSent = await sendWelcomeAudio(chatId);
+      const welcomeAudioState = await sendWelcomeAudioOnce(chatId);
       await sendBaleMessage(
         chatId,
         "سلام به بازار مزرعه 🌱\nمحصولات مزارع و نهاده‌های کشاورزی را ببین، سفارش ثبت کن یا برای خرید عمده مذاکره کن.\n\n" +
@@ -1224,7 +1260,7 @@ Deno.serve(async (req: Request) => {
           CONSENT_PROMPT + "\n\nبرای شروع، یکی از گزینه‌های منو را انتخاب کن.",
         MARKET_KEYBOARD,
       );
-      return json({ ok: true, consent_required: true, welcome_audio_sent: welcomeAudioSent });
+      return json({ ok: true, consent_required: true, welcome_audio: welcomeAudioState });
     }
 
     const linkMatch = text.match(/^پیوند\s+([a-z0-9-]{60,100})$/iu);
