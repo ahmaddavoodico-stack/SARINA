@@ -788,7 +788,7 @@ async function getBaleBuyerOrders(
   const orderIds = [...new Set((conversations || []).map((row: any) => row.source_order_id).filter(Boolean))];
   if (!orderIds.length) return [];
   const { data: orders, error: ordersError } = await admin.from("marketplace_orders")
-    .select("id,order_number,seller_id,status,payment_status,fulfillment_status,placed_at,total_amount,currency")
+    .select("id,order_number,seller_id,status,payment_status,fulfillment_status,placed_at,total_amount,currency,buyer_invoice_confirmed_at")
     .in("id", orderIds).eq("order_source", "public_site")
     .order("placed_at", { ascending: false }).limit(30);
   if (ordersError) throw new Error("BALE_BUYER_HISTORY_ORDERS_FAILED");
@@ -817,9 +817,10 @@ async function handleBaleBuyerAccount(
   const normalized = text.trim().normalize("NFKC");
   const sellersCommand = /^(🏪 فروشندگان من|فروشندگان من)$/u.test(normalized);
   const invoicesCommand = /^(🧾 فاکتورهای من|فاکتورهای من)$/u.test(normalized);
+  const invoiceConfirmMatch = /^(?:تأیید فاکتور|تایید فاکتور)\\s+(SAR-[A-Z0-9-]{5,80})$/iu.exec(normalized);
   const orderNumberCommand = /^SAR-[A-Z0-9-]{5,80}$/iu.test(normalized);
-  const sellerChoice = /^فروشگاه\s+([a-f0-9-]{8,36})$/iu.exec(normalized);
-  if (!sellersCommand && !invoicesCommand && !orderNumberCommand && !sellerChoice) return false;
+  const sellerChoice = /^فروشگاه\\s+([a-f0-9-]{8,36})$/iu.exec(normalized);
+  if (!sellersCommand && !invoicesCommand && !orderNumberCommand && !invoiceConfirmMatch && !sellerChoice) return false;
 
   const admin = getAdminClient();
   const orders = await getBaleBuyerOrders(admin, senderId, chatId);
@@ -831,9 +832,58 @@ async function handleBaleBuyerAccount(
   if (invoicesCommand) {
     const keyboard = orders.slice(0, 10).map((order: any) => [{ text: String(order.order_number) }]);
     keyboard.push([{ text: "↩️ بازگشت به بازار" }]);
-    await sendBaleMessage(chatId, "🧾 فاکتورهای من\nبرای مشاهده جزئیات، شماره سفارش موردنظر را انتخاب کن.", {
+    await sendBaleMessage(chatId, "🧾 فاکتورهای من\\nبرای مشاهده جزئیات، شماره سفارش موردنظر را انتخاب کن.", {
       keyboard, resize_keyboard: true, is_persistent: true,
     });
+    return true;
+  }
+
+  if (invoiceConfirmMatch) {
+    const orderNumber = invoiceConfirmMatch[1];
+    const order = orders.find((row: any) => String(row.order_number).toUpperCase() === orderNumber.toUpperCase());
+    if (!order) {
+      await sendBaleMessage(chatId, "این سفارش در سوابق همین حساب بله پیدا نشد.", MARKET_KEYBOARD);
+      return true;
+    }
+    if (order.status !== "awaiting_invoice_confirmation" || order.buyer_invoice_confirmed_at) {
+      await sendBaleMessage(chatId, "این فاکتور اکنون در انتظار تأیید نیست یا قبلاً تأیید شده است. وضعیت فعلی: " + baleOrderStatusLabel(order.status), MARKET_KEYBOARD);
+      return true;
+    }
+    const [{ data: invoice, error: invoiceLookupError }, { data: seller, error: sellerError }] = await Promise.all([
+      admin.from("marketplace_invoices").select("invoice_number,status").eq("order_id", order.id).maybeSingle(),
+      admin.from("marketplace_sellers").select("display_name,contact_phone,contact_email,city,region").eq("id", order.seller_id).maybeSingle(),
+    ]);
+    if (invoiceLookupError || sellerError || !invoice || invoice.status !== "issued" || !seller) {
+      throw new Error("BALE_BUYER_INVOICE_CONFIRMATION_LOOKUP_FAILED");
+    }
+    const confirmedAt = new Date().toISOString();
+    const { data: changed, error: orderUpdateError } = await admin.from("marketplace_orders")
+      .update({ status: "awaiting_payment", buyer_invoice_confirmed_at: confirmedAt })
+      .eq("id", order.id).eq("status", "awaiting_invoice_confirmation")
+      .is("buyer_invoice_confirmed_at", null).select("id").maybeSingle();
+    if (orderUpdateError || !changed) {
+      await sendBaleMessage(chatId, "وضعیت سفارش هم‌زمان تغییر کرده است. لطفاً فاکتورهای من را دوباره بررسی کن.", MARKET_KEYBOARD);
+      return true;
+    }
+    const { error: invoiceUpdateError } = await admin.from("marketplace_invoices")
+      .update({ buyer_confirmed_at: confirmedAt }).eq("order_id", order.id).eq("status", "issued");
+    if (invoiceUpdateError) {
+      await admin.from("marketplace_orders").update({
+        status: "awaiting_invoice_confirmation", buyer_invoice_confirmed_at: null,
+      }).eq("id", order.id).eq("status", "awaiting_payment").eq("buyer_invoice_confirmed_at", confirmedAt);
+      throw new Error("BALE_BUYER_INVOICE_CONFIRMATION_SAVE_FAILED");
+    }
+    const contacts = [
+      seller.contact_phone ? "تلفن فروشنده: " + String(seller.contact_phone) : "",
+      seller.contact_email ? "ایمیل فروشنده: " + String(seller.contact_email) : "",
+      [seller.city, seller.region].filter(Boolean).length ? "محدوده: " + [seller.city, seller.region].filter(Boolean).join("، ") : "",
+    ].filter(Boolean).join("\\n");
+    await sendBaleMessage(chatId,
+      "تأیید فاکتور سفارش " + String(order.order_number) + " ثبت شد. 🌱\\n" +
+      "اطلاعات تماس فروشنده اکنون در اختیار توست تا درباره پرداخت و ارسال مستقیماً با او هماهنگ کنی.\\n" +
+      (contacts || "راه تماس مستقیم در پرونده فروشنده ثبت نشده است؛ گفت‌وگو را از صندوق پیام SARINA ادامه بده.") +
+      "\\n\\nاین تأیید فقط ثبت توافق سفارش است و به معنی دریافت وجه یا تضمین پرداخت و تحویل توسط SARINA نیست.",
+      MARKET_KEYBOARD);
     return true;
   }
 
@@ -843,26 +893,31 @@ async function handleBaleBuyerAccount(
       await sendBaleMessage(chatId, "این شماره سفارش در سوابق همین حساب پیدا نشد.", MARKET_KEYBOARD);
       return true;
     }
-    const [{ data: seller, error: sellerError }, { data: items, error: itemsError }] = await Promise.all([
+    const [{ data: seller, error: sellerError }, { data: items, error: itemsError }, { data: invoiceRow, error: invoiceError }] = await Promise.all([
       admin.from("marketplace_sellers").select("display_name").eq("id", order.seller_id).maybeSingle(),
       admin.from("marketplace_order_items").select("product_name_snapshot,quantity,unit_label,unit_price,line_total").eq("order_id", order.id),
+      admin.from("marketplace_invoices").select("invoice_number,status").eq("order_id", order.id).maybeSingle(),
     ]);
-    if (sellerError || itemsError) throw new Error("BALE_BUYER_INVOICE_DETAILS_FAILED");
+    if (sellerError || itemsError || invoiceError) throw new Error("BALE_BUYER_INVOICE_DETAILS_FAILED");
     const rows = (items || []).map((item: any) =>
-      String(item.product_name_snapshot || "محصول") + "\n" +
+      String(item.product_name_snapshot || "محصول") + "\\n" +
       "مقدار: " + Number(item.quantity || 0).toLocaleString("fa-IR") + " " + String(item.unit_label || "") +
-      "\nقیمت واحد: " + Number(item.unit_price || 0).toLocaleString("fa-IR") +
-      "\nمبلغ: " + Number(item.line_total || 0).toLocaleString("fa-IR")
+      "\\nقیمت واحد: " + Number(item.unit_price || 0).toLocaleString("fa-IR") +
+      "\\nمبلغ: " + Number(item.line_total || 0).toLocaleString("fa-IR")
     );
-    const invoice = "━━━━━━━━━━━━━━━━━━\n       SARINA · فاکتور سفارش\n━━━━━━━━━━━━━━━━━━\n" +
-      "شماره: " + String(order.order_number) +
-      "\nتاریخ: " + new Date(order.placed_at).toLocaleDateString("fa-IR") +
-      "\nفروشنده: " + String(seller?.display_name || "فروشنده") +
-      "\n\n" + rows.join("\n\n") +
-      "\n\nمبلغ ثبت‌شده: " + Number(order.total_amount || 0).toLocaleString("fa-IR") + " " + String(order.currency || "") +
-      "\nوضعیت: " + baleOrderStatusLabel(order.status) +
-      "\n\nجزئیات این سفارش طبق توافق طرفین ثبت شده است.\n━━━━━━━━━━━━━━━━━━";
-    await sendBaleMessage(chatId, invoice, MARKET_KEYBOARD);
+    const invoiceText = "━━━━━━━━━━━━━━━━━━\\n       SARINA · صورت سفارش\\n━━━━━━━━━━━━━━━━━━\\n" +
+      "شماره سفارش: " + String(order.order_number) +
+      (invoiceRow?.invoice_number ? "\\nشناسه صورت سفارش: " + String(invoiceRow.invoice_number) : "") +
+      "\\nتاریخ: " + new Date(order.placed_at).toLocaleDateString("fa-IR") +
+      "\\nفروشنده: " + String(seller?.display_name || "فروشنده") +
+      "\\n\\n" + rows.join("\\n\\n") +
+      "\\n\\nمبلغ ثبت‌شده: " + Number(order.total_amount || 0).toLocaleString("fa-IR") + " " + String(order.currency || "") +
+      "\\nوضعیت: " + baleOrderStatusLabel(order.status) +
+      "\\n\\nجزئیات این سفارش طبق توافق طرفین ثبت شده است. این صورت سفارش تضمین پرداخت یا تحویل از سوی SARINA نیست.\\n━━━━━━━━━━━━━━━━━━";
+    const invoiceKeyboard = order.status === "awaiting_invoice_confirmation"
+      ? { keyboard: [[{ text: "تأیید فاکتور " + String(order.order_number) }], [{ text: "↩️ بازگشت به بازار" }]], resize_keyboard: true, is_persistent: true }
+      : MARKET_KEYBOARD;
+    await sendBaleMessage(chatId, invoiceText, invoiceKeyboard);
     return true;
   }
 
@@ -879,7 +934,7 @@ async function handleBaleBuyerAccount(
       text: "فروشگاه " + String(seller.id) + " · " + String(seller.display_name || "فروشنده").slice(0, 50),
     }]);
     keyboard.push([{ text: "↩️ بازگشت به بازار" }]);
-    await sendBaleMessage(chatId, "🏪 فروشندگان من\nفروشنده قبلی را انتخاب کن تا عرضه‌های فعال او را ببینی و خرید تازه را از داخل SARINA ثبت کنی.", {
+    await sendBaleMessage(chatId, "🏪 فروشندگان من\\nفروشنده قبلی را انتخاب کن تا عرضه‌های فعال او را ببینی و خرید تازه را از داخل SARINA ثبت کنی.", {
       keyboard, resize_keyboard: true, is_persistent: true,
     });
     return true;
@@ -897,8 +952,12 @@ async function handleBaleBuyerAccount(
       await sendBaleMessage(chatId, "این فروشنده فعلاً عرضه فعال و تأییدشده‌ای ندارد. می‌توانی بعداً دوباره بررسی کنی.", MARKET_KEYBOARD);
       return true;
     }
-    await sendBaleMessage(chatId, "عرضه‌های فعال فروشنده انتخاب‌شده؛ برای خرید تازه از مسیر «سفارش جدید» اقدام کن.", MARKET_KEYBOARD);
     await sendProductCards(chatId, products);
+    const keyboard = products.map((product: any) => [{ text: "🛒 سفارش " + String(product.id).slice(0, 8) + " · " + String(product.seller?.display_name || "کشاورز").slice(0, 28) }]);
+    keyboard.push([{ text: "↩️ بازگشت به بازار" }]);
+    await sendBaleMessage(chatId, "عرضه‌های فعال فروشندهٔ قبلی؛ برای خرید تازه، دکمهٔ سفارش همان عرضه را انتخاب کن:", {
+      keyboard, resize_keyboard: true, is_persistent: true,
+    });
     return true;
   }
   return false;
