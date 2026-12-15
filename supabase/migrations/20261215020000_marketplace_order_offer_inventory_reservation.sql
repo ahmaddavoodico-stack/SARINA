@@ -40,7 +40,7 @@ create or replace function public.guard_marketplace_offer_reserved_quantity()
 returns trigger
 language plpgsql
 set search_path = public, pg_temp
-as $
+as $guard$
 begin
   if current_user not in ('service_role', 'postgres', 'supabase_admin') then
     if tg_op = 'INSERT' and coalesce(new.reserved_quantity, 0) <> 0 then
@@ -52,7 +52,7 @@ begin
   end if;
   return new;
 end;
-$;
+$guard$;
 
 revoke all on function public.guard_marketplace_offer_reserved_quantity() from public, anon, authenticated;
 drop trigger if exists marketplace_produce_offers_reserved_quantity_guard on public.marketplace_produce_offers;
