@@ -10,6 +10,13 @@ create index if not exists marketplace_order_items_produce_offer_idx
 alter table public.marketplace_orders
   add column if not exists offer_quantity_reserved_at timestamptz;
 
+alter table public.marketplace_produce_offers
+  add column if not exists reserved_quantity numeric not null default 0;
+
+alter table public.marketplace_produce_offers
+  add constraint marketplace_produce_offers_reserved_quantity_check
+  check (reserved_quantity >= 0 and (expected_quantity is null or reserved_quantity <= expected_quantity));
+
 update public.marketplace_order_items oi
 set produce_offer_id = o.id
 from public.marketplace_orders mo
@@ -88,12 +95,12 @@ begin
       end if;
 
       if v_offer.expected_quantity is null
-         or v_offer.expected_quantity < v_quantity then
+         or v_offer.expected_quantity - coalesce(v_offer.reserved_quantity, 0) < v_quantity then
         raise exception 'INSUFFICIENT_PRODUCE_QUANTITY';
       end if;
 
       update public.marketplace_produce_offers
-      set expected_quantity = expected_quantity - v_quantity,
+      set reserved_quantity = coalesce(reserved_quantity, 0) + v_quantity,
           updated_at = now()
       where id = v_offer.id;
 
@@ -135,7 +142,7 @@ begin
     if old.offer_quantity_reserved_at is not null
        and v_item.produce_offer_id is not null then
       update public.marketplace_produce_offers
-      set expected_quantity = coalesce(expected_quantity, 0) + v_quantity,
+      set reserved_quantity = greatest(0, coalesce(reserved_quantity, 0) - v_quantity),
           updated_at = now()
       where id = v_item.produce_offer_id
         and seller_id = old.seller_id
@@ -164,12 +171,7 @@ when (old.status is distinct from new.status)
 execute function public.sync_marketplace_order_inventory();
 
 
--- Zero is a valid remaining quantity after the last units are reserved.
-alter table public.marketplace_produce_offers
-  drop constraint if exists marketplace_produce_offers_expected_quantity_check;
-alter table public.marketplace_produce_offers
-  add constraint marketplace_produce_offers_expected_quantity_check
-  check (expected_quantity is null or expected_quantity >= 0);
+-- Keep the farmer's total production estimate intact; reserved_quantity tracks committed stock.
 
 -- Replace the older expiry routine: inventory is released by the status trigger above.
 create or replace function public.expire_public_marketplace_orders()
