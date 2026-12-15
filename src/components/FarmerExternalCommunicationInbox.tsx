@@ -29,11 +29,11 @@ export default function FarmerExternalCommunicationInbox({userId,channel,onBack}
     if(channel==="all"||channel==="buyers"){
      const {data:buyerInbox,error:buyerInboxError}=await supabase.functions.invoke("farmer-marketplace-buyer-inbox",{body:{action:"list"}});
      if(buyerInboxError||!buyerInbox?.ok)throw buyerInboxError||new Error("دریافت صندوق سفارش‌های خریداران انجام نشد.");
-     publicOrderInbox=buyerInbox.orders||[];
+     publicOrderInbox=[...(buyerInbox.orders||[]),...(buyerInbox.leads||[])];
     }
     const [q,l,c,o]=await Promise.all([
      db.from("marketplace_quote_requests").select("id,seller_id,product_id,buyer_user_id,quantity,unit_label,message,status,seller_response,created_at,updated_at").in("seller_id",sellerIds).order("updated_at",{ascending:false}).limit(100),
-     db.from("marketplace_sales_leads").select("id,seller_id,product_id,buyer_name,buyer_type,country,region,city,need_description,target_quantity,unit_label,contact_method,verification_status,stage,created_at").in("seller_id",sellerIds).order("created_at",{ascending:false}).limit(100),
+     db.from("marketplace_sales_leads").select("id,seller_id,product_id,buyer_name,buyer_type,country,region,city,need_description,target_quantity,unit_label,contact_method,verification_status,stage,buyer_profile_id,buyer_inbox_thread_id,created_at").in("seller_id",sellerIds).order("created_at",{ascending:false}).limit(100),
      db.from("marketplace_conversations").select("id,produce_offer_id,buyer_requirement_id,buyer_user_id,seller_id,updated_at,created_at").in("seller_id",sellerIds).not("produce_offer_id","is",null).order("updated_at",{ascending:false}).limit(100),
      db.from("marketplace_external_outreach").select("id,offer_id,seller_id,recipient_name,channel,destination,subject,message_draft,status,reply_text,created_at,updated_at").in("seller_id",sellerIds).order("updated_at",{ascending:false}).limit(100)
     ]);
@@ -54,7 +54,7 @@ export default function FarmerExternalCommunicationInbox({userId,channel,onBack}
    }
    if(channel==="all"||channel==="buyers"){
     items.push(...sellerQuotes.filter((x:any)=>x.buyer_user_id!==userId).map((x:any)=>({...x,channel:"buyers",kind:"quote",direction:"incoming"})));
-    items.push(...leads.map((x:any)=>({...x,channel:"buyers",kind:"lead"})));
+    items.push(...leads.filter((x:any)=>!x.buyer_profile_id||!x.buyer_inbox_thread_id).map((x:any)=>({...x,channel:"buyers",kind:"lead"})));
     items.push(...publicOrderInbox.map((x:any)=>({...x,channel:"buyers",kind:"public_order_inbox"})));
     items.push(...sellerConversations.map((x:any)=>({...x,channel:"buyers",kind:"produce_conversation",direction:"farmer"})));
     items.push(...(buyerConversations.data||[]).map((x:any)=>({...x,channel:"buyers",kind:"produce_conversation",direction:sellerIds.includes(x.seller_id)?"farmer":"buyer"})));
@@ -116,7 +116,7 @@ export default function FarmerExternalCommunicationInbox({userId,channel,onBack}
    }else if(active.kind==="produce_conversation"){
     const {error}=await db.rpc("send_marketplace_produce_message",{p_conversation_id:active.id,p_message:draft.trim()});if(error)throw error;
    }else if(active.kind==="public_order_inbox"){
-    const {data,error}=await db.functions.invoke("farmer-marketplace-buyer-inbox",{body:{action:"send",order_id:active.id,message:draft.trim()}});
+    const {data,error}=await db.functions.invoke("farmer-marketplace-buyer-inbox",{body:{action:"send",order_id:active.is_lead?null:active.id,lead_id:active.is_lead?active.id:null,thread_id:active.thread_id||null,message:draft.trim()}});
     if(error||!data?.ok)throw error||new Error("ثبت پیام انجام نشد.");
     setMessages(current=>[...current,data.message]);
    }else if(active.kind==="external_outreach"){
