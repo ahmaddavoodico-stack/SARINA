@@ -164,7 +164,7 @@ function PlacementPreview({ geometry }) {
   );
 }
 
-export default function Experience({ shadowMapSize, infrastructureApproved = false }) {
+export default function Experience({ shadowMapSize, infrastructureApproved = false, buildingSignature = null }) {
   const model = useFarmStore((s) => s.model);
   const farmLocation = useFarmStore((s) => s.farmLocation);
   const layers = useFarmStore((s) => s.layers);
@@ -192,7 +192,7 @@ export default function Experience({ shadowMapSize, infrastructureApproved = fal
       {on('plot') && on('species:date_palm') && <SoilBasins geometry={model.plants.basins} />}
       {on('roads') && <Roads roads={model.roads} />}
       {on('waterways') && <Waterways waterways={model.waterways} />}
-      {on('waterways') && infrastructureApproved && <BuriedPipes pipes={model.buriedPipes || []} />}
+      {on('waterways') && infrastructureApproved && <BuriedPipes pipes={(model.buriedPipes || []).filter((pipe) => pipe.approvedBuildingSignature && pipe.approvedBuildingSignature === buildingSignature)} />}
       <SurroundingVegetation model={model} showRoads={on('roads')} showWaterways={on('waterways')} />
       {on('structures') && <Structures structures={model.structures} />}
       {on('sensors') && <Sensors sensors={model.sensors} />}
