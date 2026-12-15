@@ -221,7 +221,7 @@ Deno.serve(async (req: Request) => {
       const { error: buyerUpdateError } = await admin.from("marketplace_buyer_profiles")
         .update({
           preferred_reply_channel: replyChannel,
-          ...(verifiedBuyerEmail ? { identity_status: "verified", contact_phone: phone } : {}),
+          contact_phone: phone,
           updated_at: new Date().toISOString()
         })
         .eq("id", buyerProfileId);
@@ -229,7 +229,7 @@ Deno.serve(async (req: Request) => {
     } else {
       const { data: createdBuyer, error: buyerCreateError } = await admin.from("marketplace_buyer_profiles")
         .insert({ display_name: buyerName, contact_phone: phone, phone_normalized: normalizedPhone,
-          identity_status: verifiedBuyerEmail ? "verified" : "unverified",
+          identity_status: "unverified",
           preferred_reply_channel: replyChannel })
         .select("id").maybeSingle();
       if (buyerCreateError || !createdBuyer?.id) {
