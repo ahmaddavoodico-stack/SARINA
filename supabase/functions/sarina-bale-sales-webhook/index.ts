@@ -257,7 +257,7 @@ async function routeBaleOrderMessage(
   // The most recently linked order is the active Bale chat context.
   const conversation = conversations[0];
   const { data: order, error: orderError } = await admin.from("marketplace_orders")
-    .select("id,buyer_inbox_thread_id")
+    .select("id,order_number,seller_id,status,buyer_inbox_thread_id")
     .eq("id", conversation.source_order_id)
     .eq("order_source", "public_site")
     .maybeSingle();
@@ -284,6 +284,41 @@ async function routeBaleOrderMessage(
     if (retryEventError) throw new Error("BALE_EVENT_RETRY_RESET_FAILED");
   } else if (eventError) {
     throw new Error("BALE_EVENT_DEDUP_SAVE_FAILED");
+  }
+
+  const normalizedOrderCommand = text.trim().normalize("NFKC");
+  if (/^(لغو سفارش|لغو|cancel order)$/iu.test(normalizedOrderCommand)) {
+    if (!["awaiting_invoice_confirmation", "pending_seller_confirmation", "awaiting_payment"].includes(order.status)) {
+      await admin.from("marketplace_channel_events").update({ processing_status: "processed", processed_at: new Date().toISOString() })
+        .eq("channel", "bale").eq("external_event_id", String(updateId));
+      await sendBaleMessage(chatId, "این سفارش در وضعیت فعلی قابل لغو نیست. اگر نیاز به پیگیری داری، همین‌جا پیام بفرست.");
+      return true;
+    }
+    const { data: cancelled, error: cancelError } = await admin.from("marketplace_orders")
+      .update({ status: "cancelled", fulfillment_status: "not_arranged", seller_note: "خریدار سفارش را از ربات بله لغو کرد." })
+      .eq("id", order.id).eq("status", order.status).select("id").maybeSingle();
+    if (cancelError) throw new Error("BALE_ORDER_CANCELLATION_FAILED");
+    if (!cancelled) {
+      await admin.from("marketplace_channel_events").update({ processing_status: "processed", processed_at: new Date().toISOString() })
+        .eq("channel", "bale").eq("external_event_id", String(updateId));
+      await sendBaleMessage(chatId, "وضعیت سفارش هم‌زمان تغییر کرده است؛ لطفاً وضعیت جدید را بررسی کن.");
+      return true;
+    }
+    const { data: seller } = await admin.from("marketplace_sellers").select("owner_user_id").eq("id", order.seller_id).maybeSingle();
+    if (seller?.owner_user_id) {
+      await admin.from("sarina_companion_notifications").update({
+        title: "سفارش توسط خریدار لغو شد",
+        message_text: "خریدار سفارش " + order.order_number + " را لغو کرد. مقدار رزروشده محصول به موجودی قابل‌عرضه بازگشت.",
+        payload: { order_id: order.id, order_number: order.order_number, status: "cancelled", buyer_response: "cancelled" }
+      }).eq("source_order_id", order.id).eq("recipient_user_id", seller.owner_user_id);
+    }
+    await admin.from("marketplace_channel_conversations").update({
+      last_message_at: new Date().toISOString(), updated_at: new Date().toISOString()
+    }).eq("id", conversation.id);
+    await admin.from("marketplace_channel_events").update({ processing_status: "processed", processed_at: new Date().toISOString() })
+      .eq("channel", "bale").eq("external_event_id", String(updateId));
+    await sendBaleMessage(chatId, "سفارش " + order.order_number + " لغو شد. مقدار رزروشده محصول به موجودی قابل‌عرضه کشاورز بازگشت.");
+    return true;
   }
 
   const { error: messageError } = await admin.from("marketplace_buyer_inbox_messages").insert({
