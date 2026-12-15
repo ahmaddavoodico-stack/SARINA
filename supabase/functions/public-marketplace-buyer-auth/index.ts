@@ -49,7 +49,7 @@ Deno.serve(async(req:Request)=>{
    profile=created;
   }
   const sessionToken=crypto.randomUUID()+crypto.randomUUID().replaceAll("-","")+crypto.randomUUID().replaceAll("-","");
-  const tokenHash=await sha256(sessionToken),expiresAt=new Date(Date.now()+24*60*60*1000).toISOString();
+  const tokenHash=await sha256(sessionToken),expiresAt=new Date(Date.now()+30*24*60*60*1000).toISOString();
   const {error:sessionError}=await admin.from("marketplace_buyer_sessions").insert({token_hash:tokenHash,buyer_profile_id:profile.id,expires_at:expiresAt});
   if(sessionError)return respond(503,{ok:false,error:"ایجاد نشست خریدار انجام نشد."},origin);
   return respond(200,{ok:true,session_token:sessionToken,buyer:profile,identity_status:"unverified",test_verification:true},origin);
