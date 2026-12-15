@@ -540,6 +540,11 @@ async function routeBaleOrderMessage(
     .maybeSingle();
   if (orderError || !order?.buyer_inbox_thread_id) throw new Error("BALE_ORDER_THREAD_UNAVAILABLE");
 
+  if (isMessagePrompt) {
+    await sendBaleMessage(chatId, "برای ارسال پیام به کشاورز، پیام خود را به این شکل بنوی:\\nپیام به کشاورز: متن پیام");
+    return true;
+  }
+
   const { error: eventError } = await admin.from("marketplace_channel_events").insert({
     channel: "bale",
     external_event_id: String(updateId),
