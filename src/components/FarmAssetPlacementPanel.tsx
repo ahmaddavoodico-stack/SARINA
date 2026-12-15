@@ -144,7 +144,7 @@ export default function FarmAssetPlacementPanel({ farmId, fields }: { farmId: st
     const loadSavedAssets = async () => {
       try {
         const [assetsResult, draftResult] = await Promise.all([
-          db.from("farm_assets").select("asset_name").eq("farm_id", farmId).limit(1000),
+          db.from("farm_assets").select("asset_name,is_location_confirmed,status").eq("farm_id", farmId).eq("is_location_confirmed", true).eq("status", "active").limit(1000),
           db.from("sarina_farm_registration_drafts").select("draft").eq("farm_id", farmId).order("updated_at", { ascending: false }).limit(1).maybeSingle(),
         ]);
         if (!active) return;
