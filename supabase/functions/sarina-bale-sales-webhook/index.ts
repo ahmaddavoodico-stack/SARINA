@@ -568,12 +568,7 @@ async function routeBaleOrderMessage(
     throw new Error("BALE_EVENT_DEDUP_SAVE_FAILED");
   }
 
-  if (isMessagePrompt) {
-    await sendBaleMessage(chatId, "برای ارسال پیام به کشاورز، پیام خود را به این شکل بنویس:\nپیام به کشاورز: متن پیام");
-    return true;
-  }
-
-  if (isOrderCancellation) {
+    if (isOrderCancellation) {
     if (!["awaiting_invoice_confirmation", "pending_seller_confirmation", "awaiting_payment"].includes(order.status)) {
       await admin.from("marketplace_channel_events").update({ processing_status: "processed", processed_at: new Date().toISOString() })
         .eq("channel", "bale").eq("external_event_id", String(updateId));
@@ -1029,11 +1024,11 @@ async function handleBaleOrderDraft(
     }));
     delete data.category_candidates;
     await save("awaiting_product_choice", data);
-    return await ask("مسیر سفارش به‌روزرسانی شد. فقط محصولات تأییدشده مزارع:\n" +
+    return await ask("مسیر سفارش به‌روزرسانی شد. فقط محصولات تأییدشده مزارع:\\n" +
       (data.candidate_products as any[]).map((p: any, index: number) =>
         (index + 1) + ") " + p.name + " — " + Number(p.price).toLocaleString("fa-IR") +
         " " + String(p.currency || "") + " / " + String(p.unit_label)
-      ).join("\n") + "\n\nشماره محصول موردنظرت را بفرست.");
+      ).join("\\n") + "\\n\\nشماره محصول موردنظرت را بفرست.");
   }
 
   if (draft.state === "awaiting_product") {
