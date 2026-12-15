@@ -29,6 +29,33 @@ where oi.order_id = mo.id
 -- Historical reservations remain product-level only; new farmer-offer reservations
 -- are tracked separately and are created only after this migration is active.
 
+-- The reserved counter is server-managed; farmer clients may edit only the total estimate.
+create or replace function public.guard_marketplace_offer_reserved_quantity()
+returns trigger
+language plpgsql
+set search_path = public, pg_temp
+as $
+begin
+  if current_user not in ('service_role', 'postgres', 'supabase_admin') then
+    if tg_op = 'INSERT' and coalesce(new.reserved_quantity, 0) <> 0 then
+      raise exception 'OFFER_RESERVED_QUANTITY_SERVER_MANAGED';
+    end if;
+    if tg_op = 'UPDATE' and new.reserved_quantity is distinct from old.reserved_quantity then
+      raise exception 'OFFER_RESERVED_QUANTITY_SERVER_MANAGED';
+    end if;
+  end if;
+  return new;
+end;
+$;
+
+revoke all on function public.guard_marketplace_offer_reserved_quantity() from public, anon, authenticated;
+drop trigger if exists marketplace_produce_offers_reserved_quantity_guard on public.marketplace_produce_offers;
+create trigger marketplace_produce_offers_reserved_quantity_guard
+before insert or update of reserved_quantity on public.marketplace_produce_offers
+for each row execute function public.guard_marketplace_offer_reserved_quantity();
+
+grant select (reserved_quantity) on public.marketplace_produce_offers to anon, authenticated;
+
 create or replace function public.sync_marketplace_order_inventory()
 returns trigger
 language plpgsql
