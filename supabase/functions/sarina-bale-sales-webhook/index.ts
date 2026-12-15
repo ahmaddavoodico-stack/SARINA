@@ -816,7 +816,7 @@ async function handleBaleBuyerAccount(
   const invoiceConfirmMatch = /^(?:تأیید فاکتور|تایید فاکتور)\s+(SAR-[A-Z0-9-]{5,80})$/iu.exec(normalized);
   const orderNumberCommand = /^SAR-[A-Z0-9-]{5,80}$/iu.test(normalized);
   const sellerChoice = /^فروشگاه\s+([a-f0-9-]{8,36})$/iu.exec(normalized);
-  if (!sellersCommand && !invoicesCommand && !orderNumberCommand && !invoiceConfirmMatch && !sellerChoice) return false;
+  if (!sellersCommand && !invoicesCommand && !orderNumberCommand && !invoiceConfirmMatch && !invoiceRejectMatch && !sellerChoice) return false;
 
   const admin = getAdminClient();
   const orders = await getBaleBuyerOrders(admin, senderId, chatId);
@@ -908,6 +908,44 @@ async function handleBaleBuyerAccount(
     return true;
   }
 
+  if (invoiceRejectMatch) {
+    const orderNumber = invoiceRejectMatch[1];
+    const order = orders.find((row: any) => String(row.order_number).toUpperCase() === orderNumber.toUpperCase());
+    if (!order) {
+      await sendBaleMessage(chatId, "این سفارش در سوابق همین حساب بله پیدا نشد.", MARKET_KEYBOARD);
+      return true;
+    }
+    if (order.status !== "awaiting_invoice_confirmation" || order.buyer_invoice_confirmed_at) {
+      await sendBaleMessage(chatId, "این صورت سفارش دیگر در وضعیت قابل رد نیست. وضعیت فعلی: " + baleOrderStatusLabel(order.status), MARKET_KEYBOARD);
+      return true;
+    }
+    const { data: seller } = await admin.from("marketplace_sellers")
+      .select("owner_user_id").eq("id", order.seller_id).maybeSingle();
+    const { data: cancelled, error: cancelError } = await admin.from("marketplace_orders")
+      .update({ status: "cancelled", fulfillment_status: "not_arranged", seller_note: "خریدار صورت سفارش را در بله نپذیرفت." })
+      .eq("id", order.id).eq("status", "awaiting_invoice_confirmation")
+      .is("buyer_invoice_confirmed_at", null).select("id").maybeSingle();
+    if (cancelError) throw new Error("BALE_INVOICE_REJECTION_FAILED");
+    if (!cancelled) {
+      await sendBaleMessage(chatId, "وضعیت سفارش هم‌زمان تغییر کرده است؛ فاکتورهای من را دوباره بررسی کن.", MARKET_KEYBOARD);
+      return true;
+    }
+    await admin.from("marketplace_invoices").update({ status: "void" })
+      .eq("order_id", order.id).eq("status", "issued").is("buyer_confirmed_at", null);
+    if (seller?.owner_user_id) {
+      const { data: notice } = await admin.from("sarina_companion_notifications")
+        .select("payload").eq("source_order_id", order.id)
+        .eq("recipient_user_id", seller.owner_user_id).maybeSingle();
+      await admin.from("sarina_companion_notifications").update({
+        title: "خریدار صورت سفارش را نپذیرفت",
+        message_text: "خریدار سفارش " + String(order.order_number) + " را نپذیرفت؛ رزرو موجودی آزاد شد.",
+        payload: { ...(notice?.payload && typeof notice.payload === "object" ? notice.payload : {}), status: "cancelled", buyer_response: "invoice_rejected" },
+      }).eq("source_order_id", order.id).eq("recipient_user_id", seller.owner_user_id);
+    }
+    await sendBaleMessage(chatId, "صورت سفارش " + String(order.order_number) + " رد شد و رزرو موجودی به عرضهٔ کشاورز بازگشت. اگر خواستی، می‌توانی درخواست خرید تازه‌ای ثبت کنی.", MARKET_KEYBOARD);
+    return true;
+  }
+
   if (orderNumberCommand) {
     const order = orders.find((row: any) => String(row.order_number).toUpperCase() === normalized.toUpperCase());
     if (!order) {
@@ -936,7 +974,7 @@ async function handleBaleBuyerAccount(
       "\nوضعیت: " + baleOrderStatusLabel(order.status) +
       "\n\nجزئیات این سفارش طبق توافق طرفین ثبت شده است. این صورت سفارش تضمین پرداخت یا تحویل از سوی SARINA نیست.\n━━━━━━━━━━━━━━━━━━";
     const invoiceKeyboard = order.status === "awaiting_invoice_confirmation"
-      ? { keyboard: [[{ text: "تأیید فاکتور " + String(order.order_number) }], [{ text: "↩️ بازگشت به بازار" }]], resize_keyboard: true, is_persistent: true }
+      ? { keyboard: [[{ text: "تأیید فاکتور " + String(order.order_number) }], [{ text: "رد فاکتور " + String(order.order_number) }], [{ text: "↩️ بازگشت به بازار" }]], resize_keyboard: true, is_persistent: true }
       : MARKET_KEYBOARD;
     await sendBaleMessage(chatId, invoiceText, invoiceKeyboard);
     return true;
