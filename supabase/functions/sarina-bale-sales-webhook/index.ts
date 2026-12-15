@@ -1460,6 +1460,9 @@ async function handleBaleOrderDraft(
       return await ask("برای ادامه ثبت سفارش، «موافقم» یا برای انصراف «لغو سفارش» را بفرست.");
     }
     if (typeof data.product_id === "string" && typeof data.produce_offer_id === "string") {
+      data.buyer_name = [sender.first_name, sender.last_name].filter((value) => typeof value === "string").join(" ").trim() ||
+        (typeof sender.username === "string" ? sender.username : "خریدار بله");
+      data.buyer_type = data.buyer_type || "other";
       const current = (await getApprovedFarmerProducts(admin)).find((product: any) =>
         product.id === data.product_id && product.produce_offer_id === data.produce_offer_id);
       if (!current) return await ask("عرضه‌ای که انتخاب کرده بودی دیگر فعال نیست. لطفاً از فهرست بازار یک عرضهٔ تازه انتخاب کن.");
