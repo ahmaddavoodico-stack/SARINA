@@ -28,6 +28,7 @@ Deno.serve(async (req: Request) => {
   if (clean(body.company_website, 200)) return respond({ ok: true });
 
   const productId = clean(body.product_id, 80);
+  const buyerSessionToken = clean(body.buyer_session_token, 160);
   const buyerName = clean(body.buyer_name, 120);
   const buyerType = clean(body.buyer_type, 40);
   const phone = clean(body.contact_phone, 40);
@@ -57,6 +58,16 @@ Deno.serve(async (req: Request) => {
   const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
   if (!supabaseUrl || !serviceRoleKey) return respond({ error: "سرویس موقتاً در دسترس نیست." }, 500);
   const admin = createClient(supabaseUrl, serviceRoleKey, { auth: { persistSession: false, autoRefreshToken: false } });
+  if (buyerSessionToken.length < 60) return respond({ error: "ابتدا وارد حساب خریدار شوید." }, 401);
+  const sessionHash = await sha256(buyerSessionToken);
+  const { data: buyerSession, error: buyerSessionError } = await admin.from("marketplace_buyer_sessions")
+    .select("buyer_profile_id").eq("token_hash", sessionHash).gt("expires_at", new Date().toISOString()).maybeSingle();
+  if (buyerSessionError || !buyerSession) return respond({ error: "نشست خریدار معتبر نیست؛ دوباره وارد شوید." }, 401);
+  const { data: buyerProfile, error: buyerProfileError } = await admin.from("marketplace_buyer_profiles")
+    .select("id,display_name,contact_phone,phone_normalized").eq("id", buyerSession.buyer_profile_id).maybeSingle();
+  if (buyerProfileError || !buyerProfile || buyerProfile.display_name !== buyerName || buyerProfile.phone_normalized !== normalizedPhone) {
+    return respond({ error: "اطلاعات خریدار با حساب واردشده مطابقت ندارد؛ دوباره وارد شوید." }, 403);
+  }
 
   const { data: product, error: productError } = await admin.from("marketplace_products")
     .select("id, seller_id, name, status, market_section").eq("id", productId).eq("status", "published").maybeSingle();
@@ -75,9 +86,8 @@ Deno.serve(async (req: Request) => {
     return respond({ error: "این نوع محصول در بازار عمومی قابل درخواست نیست." }, 400);
   }
 
-  // Anonymous phase-one inquiries keep contact details on the lead only.
-  // Do not merge an unverified phone number into a buyer identity profile.
-  const buyerProfileId: string | null = null;
+  // Link the inquiry to the buyer profile from the browser-scoped test session.
+  const buyerProfileId: string = buyerProfile.id;
 
   const contactColumn = phone ? "contact_phone" : "contact_email";
   const contactValue = phone || email;
