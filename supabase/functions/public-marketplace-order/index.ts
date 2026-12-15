@@ -162,6 +162,9 @@ Deno.serve(async (req: Request) => {
   const offerQuantity = offer?.expected_quantity === null || offer?.expected_quantity === undefined
     ? null
     : Math.max(0, Number(offer.expected_quantity) - Number(offer.reserved_quantity || 0));
+  if (isFarmerProduce && offerQuantity === null) {
+    return json({ error: "مقدار قابل عرضه این محصول هنوز توسط کشاورز مشخص نشده است.", code: "OFFER_QUANTITY_UNAVAILABLE" }, 409, origin);
+  }
   if (!Number.isFinite(unitPrice) || unitPrice < 0 || quantity < minimum) return json({ error: "مقدار سفارش کمتر از حداقل سفارش یا قیمت نامعتبر است." }, 400, origin);
   const reserved = Number(product.reserved_qty || 0);
   if (stock !== null && quantity > Math.max(0, stock - reserved)) return json({ error: "موجودی آزاد ثبت‌شده برای این مقدار کافی نیست." }, 409, origin);
