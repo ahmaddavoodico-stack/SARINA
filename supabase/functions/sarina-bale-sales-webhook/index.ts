@@ -88,6 +88,72 @@ async function sendBaleMessage(chatId: number | string, message: string, replyMa
   if (!response.ok || result.ok !== true) throw new Error("BALE_SEND_FAILED");
 }
 
+const WELCOME_AUDIO_BUCKET = "sarina-shared-audio";
+const WELCOME_AUDIO_PATH = "bale/parisa-welcome-fa.wav";
+const WELCOME_AUDIO_TEXT =
+  "سلام، من سارینا هستم. خوشحالم که به جمع ما پیوستی. از امروز در کنار تو هستم تا در مدیریت مزرعه، شناخت فرصت‌های بهتر، افزایش بهره‌وری و فروش محصولاتت همراهت باشم. اینجا هیچ کشاورزی تنها نیست. به سارینا خوش آمدی.";
+
+async function sendBaleAudio(chatId: number | string, audio: Blob): Promise<void> {
+  const token = getBotToken();
+  const form = new FormData();
+  form.set("chat_id", String(chatId));
+  form.set("audio", audio, "sarina-welcome-parisa.wav");
+  const response = await fetch(`${BALE_API}/bot${token}/sendAudio`, {
+    method: "POST",
+    body: form,
+    signal: AbortSignal.timeout(20_000),
+  });
+  let result: Record<string, unknown> = {};
+  try { result = await response.json(); } catch { throw new Error("BALE_AUDIO_INVALID_RESPONSE"); }
+  if (!response.ok || result.ok !== true) throw new Error("BALE_AUDIO_SEND_FAILED");
+}
+
+async function generateWelcomeAudio(): Promise<{ created: boolean; bytes?: number }> {
+  const admin = getAdminClient();
+  const storage = admin.storage.from(WELCOME_AUDIO_BUCKET);
+  const existing = await storage.download(WELCOME_AUDIO_PATH);
+  if (existing.data) return { created: false, bytes: existing.data.size };
+
+  const apiBase = (Deno.env.get("SARINA_VOICE_API_BASE_URL") ?? "").replace(/\/$/, "");
+  const internalSecret = Deno.env.get("SARINA_VOICE_INTERNAL_SECRET") ?? "";
+  if (!apiBase || internalSecret.length < 32) throw new Error("SARINA_WELCOME_VOICE_NOT_CONFIGURED");
+  const response = await fetch(apiBase + "/v1/synthesize", {
+    method: "POST",
+    headers: { "content-type": "application/json", "x-sarina-voice-secret": internalSecret },
+    body: JSON.stringify({ text: WELCOME_AUDIO_TEXT, language: "fa" }),
+    signal: AbortSignal.timeout(55_000),
+  });
+  if (!response.ok) throw new Error("SARINA_WELCOME_VOICE_SYNTHESIS_FAILED");
+  const audio = await response.blob();
+  if (audio.size < 1024 || audio.size > 10 * 1024 * 1024 || audio.type !== "audio/wav") {
+    throw new Error("SARINA_WELCOME_VOICE_INVALID_AUDIO");
+  }
+  const header = new Uint8Array(await audio.slice(0, 12).arrayBuffer());
+  if (String.fromCharCode(...header.slice(0, 4)) !== "RIFF" ||
+      String.fromCharCode(...header.slice(8, 12)) !== "WAVE") {
+    throw new Error("SARINA_WELCOME_VOICE_INVALID_WAV");
+  }
+  const { error } = await storage.upload(WELCOME_AUDIO_PATH, audio, {
+    contentType: "audio/wav", cacheControl: "31536000", upsert: true,
+  });
+  if (error) throw new Error("SARINA_WELCOME_VOICE_STORAGE_FAILED");
+  return { created: true, bytes: audio.size };
+}
+
+async function sendWelcomeAudio(chatId: number | string): Promise<boolean> {
+  try {
+    const admin = getAdminClient();
+    const { data, error } = await admin.storage.from(WELCOME_AUDIO_BUCKET).download(WELCOME_AUDIO_PATH);
+    if (error || !data) return false;
+    await sendBaleAudio(chatId, data);
+    return true;
+  } catch (error) {
+    const code = error instanceof Error ? error.message : "UNKNOWN";
+    console.warn("SARINA_BALE_WELCOME_AUDIO_UNAVAILABLE", code.slice(0, 80));
+    return false;
+  }
+}
+
 async function createBaleSalesSession(token: string): Promise<void> {
   const admin = getAdminClient();
   const { error } = await admin.rpc("sarina_sales_gateway_create_session", {
@@ -1094,19 +1160,19 @@ Deno.serve(async (req: Request) => {
   const isWebhookPath =
     (pathname === expectedPath || pathname === expectedPath + "/") ||
     querySecret === pathSecret;
-  const registerViaHeader =
-    body.action === "register_webhook" &&
-    req.headers.get("x-sarina-webhook-secret") === pathSecret;
+  const adminHeaderAuthorized = req.headers.get("x-sarina-webhook-secret") === pathSecret;
+  const registerViaHeader = body.action === "register_webhook" && adminHeaderAuthorized;
+  const generateWelcomeViaHeader = body.action === "generate_welcome_audio" && adminHeaderAuthorized;
 
   // One-time migration from the old path-style webhook URL.
   const looksLikeBaleUpdate =
     (typeof body.update_id === "number" || typeof body.update_id === "string") &&
     Boolean(body.message && typeof body.message === "object");
-  if (!isWebhookPath && !registerViaHeader && looksLikeBaleUpdate) {
+  if (!isWebhookPath && !registerViaHeader && !generateWelcomeViaHeader && looksLikeBaleUpdate) {
     await registerWebhook(pathSecret);
     return json({ ok: true, webhook_migrated: true });
   }
-  if (!isWebhookPath && !registerViaHeader) {
+  if (!isWebhookPath && !registerViaHeader && !generateWelcomeViaHeader) {
     console.warn("SARINA_BALE_WEBHOOK_AUTH_MISMATCH", JSON.stringify({
       configured: pathSecret.length >= 32,
       configuredLength: pathSecret.length,
@@ -1120,6 +1186,11 @@ Deno.serve(async (req: Request) => {
 
   try {
     if (body.action === "register_webhook") return await registerWebhook(pathSecret);
+    if (body.action === "generate_welcome_audio") {
+      if (!generateWelcomeViaHeader) return json({ error: "Not found" }, 404);
+      const result = await generateWelcomeAudio();
+      return json({ ok: true, welcome_audio: result.created ? "created" : "already_exists", bytes: result.bytes ?? null });
+    }
 
     const updateId = body.update_id;
     const message = body.message as Record<string, unknown> | undefined;
@@ -1145,8 +1216,15 @@ Deno.serve(async (req: Request) => {
     }
 
     if (isStartCommand(text)) {
-      await sendBaleMessage(chatId, "سلام به بازار مزرعه 🌱\nمحصولات مزارع و نهاده‌های کشاورزی را ببین، سفارش ثبت کن یا برای خرید عمده مذاکره کن.\n\n" + CONSENT_PROMPT + "\n\nبرای شروع، یکی از گزینه‌های منو را انتخاب کن.", MARKET_KEYBOARD);
-      return json({ ok: true, consent_required: true });
+      const welcomeAudioSent = await sendWelcomeAudio(chatId);
+      await sendBaleMessage(
+        chatId,
+        "سلام به بازار مزرعه 🌱\\nمحصولات مزارع و نهاده‌های کشاورزی را ببین، سفارش ثبت کن یا برای خرید عمده مذاکره کن.\\n\\n" +
+          (welcomeAudioSent ? "" : WELCOME_AUDIO_TEXT + "\\n\\n") +
+          CONSENT_PROMPT + "\\n\\nبرای شروع، یکی از گزینه‌های منو را انتخاب کن.",
+        MARKET_KEYBOARD,
+      );
+      return json({ ok: true, consent_required: true, welcome_audio_sent: welcomeAudioSent });
     }
 
     const linkMatch = text.match(/^پیوند\s+([a-z0-9-]{60,100})$/iu);
