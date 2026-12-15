@@ -61,6 +61,20 @@ function Canal({ w }) {
   );
 }
 
+function BuriedPipe({ pipe }) {
+  const geometry = useMemo(() => {
+    const points = (pipe.path || []).map((point) => new THREE.Vector3(Number(point[0]), 1.02, Number(point[2])));
+    if (points.length < 2) return new THREE.BufferGeometry();
+    return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points), Math.max(24, points.length * 12), Number(pipe.radius) || 0.075, 8, false);
+  }, [pipe]);
+  useEffect(() => () => geometry.dispose(), [geometry]);
+  return <mesh geometry={geometry} renderOrder={2}><meshStandardMaterial color="#176b91" roughness={0.38} metalness={0.25} /></mesh>;
+}
+
+export function BuriedPipes({ pipes }) {
+  return <group>{(pipes || []).map((pipe) => <BuriedPipe key={pipe.id} pipe={pipe} />)}</group>;
+}
+
 export function Waterways({ waterways }) {
   return <group>{waterways.map((w) => <Canal key={w.id} w={w} />)}</group>;
 }
