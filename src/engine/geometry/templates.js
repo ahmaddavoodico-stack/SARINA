@@ -112,7 +112,7 @@ export function templatesFor(model, quality = 'high') {
     case 'palm':
       return {
         trunk: tube({ rBottom: 1.18, rTop: 0.82, segments: hi ? 10 : 6 }),
-        frond: frondRibbon({ length: 4.4, width: 0.42, droop: 0.42, segments: hi ? 9 : 5 }),
+        frond: frondRibbon({ length: 4.7, width: 0.52, droop: 0.34, segments: hi ? 11 : 6 }),
         fruit: fruitBunch({ rings: hi ? 4 : 3, segments: hi ? 6 : 4 }),
       };
     case 'banana':
