@@ -244,7 +244,8 @@ Deno.serve(async (req: Request) => {
     expected_quantity: offer?.expected_quantity || null,
   };
   const { error: itemError } = await admin.from("marketplace_order_items").insert({
-    order_id: order.id, product_id: product.id, product_name_snapshot: product.name,
+    order_id: order.id, product_id: product.id, produce_offer_id: typeof offer?.id === "string" ? offer.id : null,
+    product_name_snapshot: product.name,
     quantity, unit_label: String(offer?.unit_label || product.unit_label || "unit"),
     unit_price: unitPrice, line_total: productAmount, product_snapshot: productSnapshot,
     packaging_option_id: packagingOption?.id || null, packaging_type: packagingOption?.packaging_type || null,
