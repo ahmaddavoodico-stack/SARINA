@@ -1414,12 +1414,23 @@ async function handleBaleOrderDraft(
   }
 
   if (draft.state === "awaiting_quantity") {
+    const freshOffer = (await getApprovedFarmerProducts(admin)).find((product: any) =>
+      product.id === data.product_id && product.produce_offer_id === data.produce_offer_id);
+    if (!freshOffer) return await ask("عرضه انتخاب‌شده دیگر فعال یا تأییدشده نیست. لطفاً سفارش تازه‌ای از بازار شروع کن.");
+    data.minimum_order_qty = Math.max(1, Number(freshOffer.minimum_order_qty || 1));
+    data.available_quantity = Number(freshOffer.available_quantity);
+    data.unit_price = Number(freshOffer.price);
+    data.currency = freshOffer.currency || "IRR";
     const numeric = normalizeOrderDigits(normalized).replace(",", ".");
     const quantity = Number(numeric);
-    if (!/^\d+(?:\.\d+)?$/.test(numeric) || !Number.isFinite(quantity) || quantity <= 0) {
+    if (!/^\\d+(?:\\.\\d+)?$/.test(numeric) || !Number.isFinite(quantity) || quantity <= 0) {
       return await ask("مقدار معتبر نیست. لطفاً فقط عدد مثبت را وارد کن.");
     }
-    const minimumOrder = Math.max(0, Number(data.minimum_order_qty || 1));
+    const minimumOrder = Math.max(1, Number(data.minimum_order_qty || 1));
+    if (quantity > Number(data.available_quantity)) {
+      return await ask("موجودی آزاد این عرضه اکنون " + Number(data.available_quantity).toLocaleString("fa-IR") +
+        " " + String(data.unit_label || "واحد") + " است. لطفاً مقدار کمتری وارد کن.");
+    }
     if (quantity < minimumOrder) {
       return await ask("حداقل مقدار سفارش این عرضه " +
         minimumOrder.toLocaleString("fa-IR") + " " + String(data.unit_label || "واحد") +
