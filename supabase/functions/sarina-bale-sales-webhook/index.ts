@@ -1560,32 +1560,36 @@ async function handleBaleOrderDraft(
   if (draft.state === "awaiting_order_submit" || draft.state === "submitting") {
     // A stale/legacy draft must never reach the order endpoint without a real product and quantity.
     if (!isCompleteBaleOrderDraft(data)) {
-      if (!data.product_id || !data.seller_id || !data.product_name) {
-        const products = await getApprovedFarmerProducts(admin);
-        if (!products.length) {
-          await admin.from("marketplace_channel_order_drafts").delete().eq("id", draft.id);
-          return await ask("هنوز محصولی برای سفارش انتخاب نشده و محصول تأییدشده‌ای هم برای نمایش وجود ندارد. سفارشی ثبت نشد؛ بعداً دوباره تلاش کن.");
-        }
-        data.candidate_products = products.slice(0, 8).map((p: any) => ({
-          id: p.id, seller_id: p.seller_id, name: p.name, price: p.price,
-          currency: p.currency, unit_label: p.unit_label || "واحد",
-          minimum_order_qty: p.minimum_order_qty || 1,
-          seller_name: p.seller?.display_name || "مزرعه",
-        }));
-        await save("awaiting_product_choice", data);
-        return await ask("برای ادامه، ابتدا یک محصول را انتخاب کن. هنوز هیچ سفارشی ثبت نشده است:\n" +
-          (data.candidate_products as any[]).map((p: any, index: number) =>
-            (index + 1) + ") " + p.name + " — " + Number(p.price).toLocaleString("fa-IR") +
-            " " + String(p.currency || "") + " / " + String(p.unit_label)
-          ).join("\n") + "\nشماره محصول را بفرست.");
+      if (!data.product_id || !data.seller_id || !data.produce_offer_id || !data.product_name) {
+        const categories = await getBuyerCategories(admin);
+        await save("awaiting_category_choice", {});
+        return await askWithKeyboard("برای ادامه، یک دسته و سپس عرضهٔ مشخص را انتخاب کن. هنوز سفارشی ثبت نشده است.", buyerCategoryKeyboard(categories));
       }
       const quantity = Number(data.target_quantity);
       if (!Number.isFinite(quantity) || quantity <= 0) {
         await save("awaiting_quantity", data);
-        return await ask("محصول «" + String(data.product_name) + "» انتخاب شده، اما مقدار سفارش ثبت نشده است. لطفاً مقدار را به عدد مثبت وارد کن.");
+        return await ask("محصول انتخاب شده، اما مقدار سفارش معتبر نیست. لطفاً مقدار را دوباره وارد کن.");
       }
       await save("awaiting_quantity", data);
       return await ask("اطلاعات سفارش کامل نیست. لطفاً مقدار معتبر را دوباره وارد کن؛ هنوز سفارشی ثبت نشده است.");
+    }
+    const freshOfferAtSubmit = (await getApprovedFarmerProducts(admin)).find((product: any) =>
+      product.id === data.product_id && product.produce_offer_id === data.produce_offer_id);
+    if (!freshOfferAtSubmit) {
+      await save("awaiting_category_choice", {});
+      return await askWithKeyboard("عرضه انتخاب‌شده دیگر فعال نیست. لطفاً از دسته‌ها یک عرضهٔ تازه انتخاب کن.", buyerCategoryKeyboard(await getBuyerCategories(admin)));
+    }
+    const finalQuantity = Number(data.target_quantity);
+    const finalMinimum = Math.max(1, Number(freshOfferAtSubmit.minimum_order_qty || 1));
+    const finalAvailable = Number(freshOfferAtSubmit.available_quantity);
+    if (!Number.isFinite(finalQuantity) || finalQuantity < finalMinimum || finalQuantity > finalAvailable) {
+      data.minimum_order_qty = finalMinimum;
+      data.available_quantity = finalAvailable;
+      await save("awaiting_quantity", data);
+      return await ask("پیش از ثبت، موجودی و حداقل سفارش دوباره بررسی شد. حداقل مجاز: " +
+        finalMinimum.toLocaleString("fa-IR") + " " + String(data.unit_label || "واحد") +
+        "؛ موجودی آزاد: " + finalAvailable.toLocaleString("fa-IR") + " " + String(data.unit_label || "واحد") +
+        ". لطفاً مقدار را اصلاح کن.");
     }
     if (draft.state === "awaiting_order_submit" && !/^(تأیید سفارش|تایید سفارش|ثبت سفارش)$/iu.test(normalized)) {
       return await ask("برای ثبت همین سفارش «تأیید سفارش» را بفرست؛ برای انصراف «لغو سفارش».");
@@ -1606,6 +1610,7 @@ async function handleBaleOrderDraft(
       signal: AbortSignal.timeout(35_000),
       body: JSON.stringify({
         product_id: data.product_id,
+        produce_offer_id: data.produce_offer_id,
         buyer_name: data.buyer_name,
         buyer_type: data.buyer_type,
         contact_method: "bale",
