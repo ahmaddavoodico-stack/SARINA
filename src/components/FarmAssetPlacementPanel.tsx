@@ -91,6 +91,8 @@ export default function FarmAssetPlacementPanel({ farmId, fields }: { farmId: st
   const sceneGeometry = useFarmStore((s: any) => s.model?.geometry);
   const modelCenter = useFarmStore((s: any) => s.model?.geometry?.centroid);
   const addPlacedStructure = useFarmStore((s: any) => s.addPlacedStructure);
+  const registerExpectedStructureNames = useFarmStore((s: any) => s.registerExpectedStructureNames);
+  const setExpectedStructureInventoryLoaded = useFarmStore((s: any) => s.setExpectedStructureInventoryLoaded);
   const updatePlacedStructure = useFarmStore((s: any) => s.updatePlacedStructure);
   const placementLocked = useFarmStore((s: any) => s.placementLocked);
   const beginPlacement = useFarmStore((s: any) => s.beginPlacement);
@@ -114,8 +116,11 @@ export default function FarmAssetPlacementPanel({ farmId, fields }: { farmId: st
   useEffect(() => {
     let active = true;
     let savedAssetsLoaded = false;
+    let inventoryVerified = false;
     let pendingIntents: AssetIntent[] = [];
+    setExpectedStructureInventoryLoaded(false);
     const enqueue = (incoming: AssetIntent[]) => {
+      registerExpectedStructureNames(incoming.map((asset) => String(asset.name || '').trim()));
       const fresh = incoming.filter((asset) => {
         const name = String(asset.name || "").trim();
         const key = name.toLowerCase() + "|" + String(asset.asset_type || "").toLowerCase();
@@ -139,20 +144,23 @@ export default function FarmAssetPlacementPanel({ farmId, fields }: { farmId: st
     const loadSavedAssets = async () => {
       try {
         const [assetsResult, draftResult] = await Promise.all([
-          db.from("farm_assets").select("asset_name").eq("farm_id", farmId).limit(1000),
+          db.from("farm_assets").select("asset_name,is_location_confirmed,status").eq("farm_id", farmId).eq("is_location_confirmed", true).eq("status", "active").limit(1000),
           db.from("sarina_farm_registration_drafts").select("draft").eq("farm_id", farmId).order("updated_at", { ascending: false }).limit(1).maybeSingle(),
         ]);
         if (!active) return;
+        if (assetsResult.error || draftResult.error) throw assetsResult.error || draftResult.error;
         savedAssetNamesRef.current = new Set((assetsResult.data || []).map((item: any) => String(item.asset_name || "").trim().toLowerCase()));
         const recovered = recoverPlacementIntents(draftResult.data?.draft || {});
         if (recovered.length) enqueue(recovered);
-      } catch { /* Existing conversation intents remain usable if draft recovery is unavailable. */ }
+        inventoryVerified = true;
+      } catch (error) { console.error('Could not verify the farm structure inventory before infrastructure design:', error); }
       savedAssetsLoaded = true;
       if (pendingIntents.length) {
         const queued = pendingIntents;
         pendingIntents = [];
         enqueue(queued);
       }
+      if (inventoryVerified) setExpectedStructureInventoryLoaded(true);
     };
     void loadSavedAssets();
     return () => { active = false; window.removeEventListener("sarina:place-farm-asset", receiveIntent); };
