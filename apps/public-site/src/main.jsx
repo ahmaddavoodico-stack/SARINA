@@ -348,9 +348,10 @@ function App() {
   const [buyerAuthOpen, setBuyerAuthOpen] = useState(false);
   const [buyerSessionToken, setBuyerSessionToken] = useState(()=>{try{return sessionStorage.getItem("sarina_buyer_session_v1")||"";}catch{return "";}});
   const [buyer, setBuyer] = useState(null);
+  const [buyerSessionChecking,setBuyerSessionChecking]=useState(()=>{try{return Boolean(sessionStorage.getItem("sarina_buyer_session_v1"));}catch{return false;}});
   const requestProduct = (product) => {
     if (buyer && buyerSessionToken) setSelectedProduct(product);
-    else { setPendingProduct(product); setBuyerAuthOpen(true); }
+    else { setPendingProduct(product); if(!buyerSessionChecking)setBuyerAuthOpen(true); }
   };
   const handleBuyerAuthSuccess = (data) => {
     setBuyer(data.buyer);setBuyerSessionToken(data.session_token);
@@ -367,15 +368,23 @@ function App() {
 
   useEffect(() => {
     let alive=true;
-    if(!buyerSessionToken){setBuyer(null);return ()=>{alive=false;};}
+    if(!buyerSessionToken){setBuyer(null);setBuyerSessionChecking(false);return ()=>{alive=false;};}
+    setBuyerSessionChecking(true);
     supabase?.functions.invoke("public-marketplace-buyer-auth",{body:{action:"get",session_token:buyerSessionToken}})
       .then(({data,error})=>{
         if(!alive)return;
         if(error||!data?.ok){setBuyer(null);setBuyerSessionToken("");try{sessionStorage.removeItem("sarina_buyer_session_v1");}catch{}}
         else setBuyer(data.buyer);
+        setBuyerSessionChecking(false);
       });
     return ()=>{alive=false;};
   },[buyerSessionToken]);
+
+  useEffect(()=>{
+    if(buyerSessionChecking||!pendingProduct)return;
+    if(buyer){setSelectedProduct(pendingProduct);setPendingProduct(null);}
+    else setBuyerAuthOpen(true);
+  },[buyerSessionChecking,buyer,pendingProduct]);
 
   useEffect(() => {
     let alive = true;
