@@ -70,7 +70,6 @@ Deno.serve(async (req: Request) => {
   if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email) || authenticatedEmail !== email) {
     return respond({ error: "ایمیل درخواست باید همان ایمیل حساب واردشده باشد." }, 403);
   }
-  const verifiedBuyerEmail = authenticatedEmail;
   const admin = createClient(supabaseUrl, serviceRoleKey, { auth: { persistSession: false, autoRefreshToken: false } });
 
   const { data: product, error: productError } = await admin.from("marketplace_products")
