@@ -4,12 +4,8 @@ import { createClient } from "npm:@supabase/supabase-js@2.119.2";
 const MAX_BODY_BYTES = 8_192;
 const BALE_API = "https://tapi.bale.ai";
 const CONSENT_PROMPT =
-  "برای استفاده از گفت‌وگوی فروش سارینا، پردازش متن پیام‌ها برای پاسخ‌گویی لازم است. " +
-  "اطلاعات این گفت‌وگو در زیرساخت سارینا ذخیره می‌شود.\n\n" +
-  "برای شروع، بنویس: «موافقم»\n" +
-  "اجازه ارجاع درخواست به فروشنده اختیاری و جداگانه است. اگر این اجازه را هم می‌دهی، بنویس: " +
-  "«موافقم و اجازه پیگیری فروشنده را می‌دهم».\n\n" +
-  "بدون اجازه پیگیری، درخواستت به فروشنده ارجاع نمی‌شود.";
+  "برای نمایش محصولات و ثبت سفارش، پردازش پیام‌های مربوط به خرید در زیرساخت سارینا انجام می‌شود. " +
+  "برای ادامه بنویس: «موافقم». ثبت هر سفارش پیش از ارسال به کشاورز، تأیید جداگانه تو را می‌خواهد.";
 
 function json(body: Record<string, unknown>, status = 200): Response {
   return new Response(JSON.stringify(body), {
@@ -316,7 +312,7 @@ async function routeBaleOrderMessage(
 const MARKET_KEYBOARD = {
   keyboard: [
     [{ text: "🛍 محصولات مزرعه" }, { text: "🔥 حراجی و خرید عمده" }],
-    [{ text: "📦 همه محصولات" }, { text: "🧾 سفارش جدید" }],
+    [{ text: "↩️ فهرست محصولات" }, { text: "🧾 سفارش جدید" }],
   ],
   resize_keyboard: true,
   is_persistent: true,
@@ -350,7 +346,7 @@ async function getApprovedFarmerProducts(admin: ReturnType<typeof getAdminClient
 
 async function handleBaleCatalog(chatId: number | string, text: string): Promise<boolean> {
   const normalized = text.trim().normalize("NFKC");
-  const isMenu = /^(بازار محصولات|بازار مزرعه|محصولات|محصولات مزرعه|🛍 محصولات مزرعه|📦 همه محصولات|همه محصولات|\/market)$/iu.test(normalized);
+  const isMenu = /^(بازار محصولات|بازار مزرعه|محصولات|محصولات مزرعه|🛍 محصولات مزرعه|↩️ فهرست محصولات|📦 همه محصولات|همه محصولات|\/market)$/iu.test(normalized);
   if (!isMenu) return false;
   const products = await getApprovedFarmerProducts(getAdminClient());
   if (!products.length) {
@@ -647,19 +643,24 @@ async function handleBaleOrderDraft(
       ).join("\\n") + "\\n\\nشماره محصول موردنظرت را بفرست.");
   }
 
-  if (draft.state === "awaiting_category_choice") {
-    const choice = Number(normalizeOrderDigits(normalized));
-    const candidates = Array.isArray(data.category_candidates) ? data.category_candidates as any[] : [];
-    if (!Number.isInteger(choice) || choice < 1 || choice > candidates.length) {
-      return await ask("لطفاً فقط شماره یکی از دسته‌های فهرست‌شده را بفرست.");
+  if (draft.state === "awaiting_category_choice" || draft.state === "awaiting_product") {
+    const products = await getApprovedFarmerProducts(admin);
+    if (!products.length) {
+      await admin.from("marketplace_channel_order_drafts").delete().eq("id", draft.id);
+      return await ask("در حال حاضر محصول تأییدشده و آماده عرضه‌ای از مزارع وجود ندارد؛ امکان ثبت سفارش نیست.");
     }
-    const selected = candidates[choice - 1];
-    data.category_code = selected.code;
-    data.category_name = selected.name_fa;
-    data.category_source_codes = selected.source_category_codes;
+    data.candidate_products = products.slice(0, 8).map((p: any) => ({
+      id: p.id, seller_id: p.seller_id, name: p.name, price: p.price,
+      currency: p.currency, unit_label: p.unit_label || "واحد",
+      minimum_order_qty: p.minimum_order_qty || 1, seller_name: p.seller?.display_name || "مزرعه",
+    }));
     delete data.category_candidates;
-    await save("awaiting_product", data);
-    return await ask("نام محصول موردنظرت را در دسته «" + selected.name_fa + "» بنویس.");
+    await save("awaiting_product_choice", data);
+    return await ask("مسیر سفارش به‌روزرسانی شد. فقط محصولات تأییدشده مزارع:\\n" +
+      data.candidate_products.map((p: any, index: number) =>
+        (index + 1) + ") " + p.name + " — " + Number(p.price).toLocaleString("fa-IR") +
+        " " + String(p.currency || "") + " / " + String(p.unit_label)
+      ).join("\\n") + "\\n\\nشماره محصول موردنظرت را بفرست.");
   }
 
   if (draft.state === "awaiting_product") {
@@ -834,48 +835,26 @@ async function handleBaleOrderDraft(
   }
 
   if (draft.state === "awaiting_buyer_name") {
-    if (normalized.length < 2 || normalized.length > 120) return await ask("نام خریدار باید حداقل دو نویسه باشد. دوباره بنویس.");
-    data.buyer_name = normalized;
-    data.buyer_type = "other";
+    data.buyer_name = [sender.first_name, sender.last_name].filter((v) => typeof v === "string").join(" ").trim() ||
+      (typeof sender.username === "string" ? sender.username : "خریدار بله");
+    data.buyer_type = data.buyer_type || "other";
     await save("awaiting_order_submit", data);
-    return await ask(
-      "خلاصه سفارش:\nمحصول: " + String(data.product_name) +
-      "\nمقدار: " + String(data.target_quantity) + " " + String(data.unit_label) +
-      "\nقیمت واحد ثبت‌شده: " + Number(data.unit_price || 0).toLocaleString("fa-IR") + " " + String(data.currency || "") +
-      "\nمبلغ محصول: " + (Number(data.unit_price || 0) * Number(data.target_quantity || 0)).toLocaleString("fa-IR") + " " + String(data.currency || "") +
-      "\nهزینه بسته‌بندی: " + (Number(data.package_count || 0) * Number(data.packaging_unit_cost || 0)).toLocaleString("fa-IR") + " " + String(data.currency || "") +
-      "\nدستمزد بسته‌بندی: " + (Number(data.package_count || 0) * Number(data.labor_cost_per_package || 0)).toLocaleString("fa-IR") + " " + String(data.currency || "") +
-      "\nجمع اولیه: " + (Number(data.unit_price || 0) * Number(data.target_quantity || 0) + Number(data.package_count || 0) * (Number(data.packaging_unit_cost || 0) + Number(data.labor_cost_per_package || 0))).toLocaleString("fa-IR") + " " + String(data.currency || "") +
-      "\nروش بسته‌بندی: " + String(data.packaging_name || "فله") +
-      "\nخریدار: " + String(data.buyer_name) +
-      "\nشناسه ارتباطی: حساب بله (خودکار)" +
-      "\n\nنشانی تحویل در این مرحله دریافت نمی‌شود و پس از تأیید فروشنده، خریدار و کشاورز هماهنگ می‌کنند." +
-      "\nبرای ثبت درخواست «تأیید سفارش» را بفرست؛ برای انصراف «لغو سفارش»."
-    );
+    return await ask("نام خریدار از مشخصات حساب بله ثبت شد. برای ادامه «تأیید سفارش» را بفرست؛ برای انصراف «لغو سفارش».");
   }
 
   if (draft.state === "awaiting_buyer_type") {
-    // Compatibility for drafts created before the optional buyer-activity question was removed.
     data.buyer_type = "other";
-    await save("awaiting_country", data);
-    return await ask("کشور محل تحویل کجاست؟");
-    const value = normalized.toLocaleLowerCase();
-    const buyerType = value.includes("عمده") ? "wholesaler"
-      : value.includes("خرده") ? "retailer"
-      : value.includes("صادر") ? "exporter"
-      : value.includes("وارد") ? "importer"
-      : value.includes("فرآور") || value.includes("فرآوری") ? "processor"
-      : /^(سایر|دیگر)$/u.test(value) ? "other" : null;
-    if (!buyerType) return await ask("یکی از این موارد را انتخاب کن: عمده‌فروش، خرده‌فروش، صادرکننده، واردکننده، فرآوری‌کننده یا سایر.");
-    data.buyer_type = buyerType;
-    await save("awaiting_country", data);
-    return await ask("کشور محل تحویل کجاست؟");
+    data.buyer_name = [sender.first_name, sender.last_name].filter((v) => typeof v === "string").join(" ").trim() ||
+      (typeof sender.username === "string" ? sender.username : "خریدار بله");
+    await save("awaiting_order_submit", data);
+    return await ask("اطلاعات خریدار از حساب بله تکمیل شد؛ دیگر نیازی به پرسش نوع فعالیت نیست. برای ادامه «تأیید سفارش» را بفرست.");
   }
 
   if (draft.state === "awaiting_phone") {
-    // Legacy drafts are advanced without collecting a phone number; Bale already identifies the buyer.
-    await save("awaiting_country", data);
-    return await ask("کشور محل تحویل کجاست؟");
+    data.buyer_name = data.buyer_name || [sender.first_name, sender.last_name].filter((v) => typeof v === "string").join(" ").trim() ||
+      (typeof sender.username === "string" ? sender.username : "خریدار بله");
+    await save("awaiting_order_submit", data);
+    return await ask("شماره تماس جداگانه لازم نیست؛ حساب بله برای ادامه ارتباط استفاده می‌شود. برای ادامه «تأیید سفارش» را بفرست.");
   }
 
   if (draft.state === "awaiting_country" || draft.state === "awaiting_city" || draft.state === "awaiting_address") {
@@ -1103,23 +1082,10 @@ Deno.serve(async (req: Request) => {
       return json({ ok: true, session_started: true });
     }
 
-    const token = await deriveSessionToken(String(chatId), String(senderId));
-    const consentChange = followUpConsentChange(text);
-    if (consentChange !== null) {
-      const changed = await setFollowUpConsent(token, consentChange);
-      if (!changed) {
-        await sendBaleMessage(chatId, CONSENT_PROMPT);
-        return json({ ok: true, consent_required: true });
-      }
-      await sendBaleMessage(
-        chatId,
-        consentChange
-          ? "اجازهٔ پیگیری فروشنده ثبت شد. از این پس فقط در صورت درخواست صریح تو، درخواست مناسب به فروشنده ارجاع می‌شود."
-          : "اجازهٔ پیگیری فروشنده لغو شد. گفت‌وگو ادامه دارد، اما درخواست جدیدی به فروشنده ارجاع نخواهد شد.",
-      );
-      return json({ ok: true, follow_up_consent_updated: true });
-    }
-
+    await sendBaleMessage(chatId,
+      "برای ادامه از منوی بازار مزرعه استفاده کن. اجازه پیگیری فروشنده فقط در مرحله تأیید سفارش و به‌صورت جداگانه گرفته می‌شود.",
+      MARKET_KEYBOARD);
+    return json({ ok: true, market_menu_prompted: true });
     await sendBaleMessage(chatId,
       "برای ادامه از منوی بازار مزرعه استفاده کن. فقط محصولات تأییدشده مزارع نمایش داده می‌شوند.\n\n«🛍 محصولات مزرعه» برای دیدن فهرست و «🧾 سفارش جدید» برای ثبت سفارش.",
       MARKET_KEYBOARD);
