@@ -413,25 +413,17 @@ export default function FarmSceneEngineView({ farm, fields, crops, height = "cla
       )}
       {infrastructureStageActive && <FarmAssetPlacementPanel farmId={farm.id} fields={fields} />}
       {infrastructureStageActive && <div dir="rtl" style={{ position: "absolute", right: 10, top: 10, width: "min(270px, calc(100% - 20px))", zIndex: 2, pointerEvents: "auto", background: "#ffffffed", border: "1px solid #cbd9c8", borderRadius: 12, padding: 9, color: "#294a34", boxShadow: "0 3px 14px #203b2820" }}>
-        <div style={{ fontSize: 11, fontWeight: 800, marginBottom: 5 }}>مرحله ۱ · جانمایی بناها</div>
-        <div style={{ fontSize: 10, lineHeight: 1.6, color: "#607a63" }}>{structures.length} سازه روی نقشه ثبت شده است. ابتدا همه بناها را جانمایی و از نظر محل، اندازه و زاویه بررسی کنید.</div>
         {!buildingsApproved ? <>
-          <div style={{ fontSize: 10, lineHeight: 1.6, color: '#8a5a21', marginTop: 6 }}>{!expectedStructureInventoryLoaded ? 'در حال بررسی فهرست بناها و استخرهای ثبت‌شده در گفت‌وگو…' : missingExpectedStructures.length ? `هنوز ${missingExpectedStructures.length} مورد از فهرست بناها و استخرها جانمایی نشده است: ${missingExpectedStructures.slice(0, 4).join('، ')}` : 'فهرست بناها کامل است؛ موقعیت و ابعاد را بازبینی و تأیید کنید.'}</div>
           <button type="button" disabled={!buildingsComplete || workflowBusy} onClick={() => void approveBuildings()} style={{ ...controlStyle, width: "100%", marginTop: 7, background: buildingsComplete ? "#238447" : "#e7ece6", color: buildingsComplete ? "white" : "#788578", border: 0 }}>{workflowBusy ? "در حال ثبت…" : !expectedStructureInventoryLoaded ? "در انتظار بررسی فهرست" : missingExpectedStructures.length ? "ابتدا همه بناها و استخرها را جانمایی کنید" : "تأیید نهایی جانمایی بناها و استخرها"}</button>
           </> : <>
-          <div style={{ fontSize: 10, color: "#238447", fontWeight: 800, marginTop: 4 }}>✓ جانمایی بناها تأیید شده</div>
-          <div style={{ fontSize: 11, fontWeight: 800, marginTop: 7 }}>مرحله ۲ · لوله‌کشی زیرزمینی</div>
           {!pipeDrawingMode ? <button type="button" onClick={() => setPipeDrawingMode(true)} style={{ ...controlStyle, width: "100%", marginTop: 6, background: "#176b91", color: "white", border: 0 }}>شروع ترسیم مسیر لوله</button> : <>
-            <div style={{ fontSize: 10, lineHeight: 1.6, marginTop: 4 }}>روی زمین مزرعه لمس کنید تا نقاط مسیر ثبت شوند؛ مسیر از زیر بناهای نیمه‌شفاف عبور می‌کند.</div>
             <div style={{ display: "flex", gap: 5, marginTop: 7 }}>
               <button type="button" disabled={pipeDraftPoints.length === 0 || workflowBusy} onClick={undoPipeDraftPoint} style={controlStyle}>بازگشت نقطه</button>
               <button type="button" disabled={pipeDraftPoints.length < 2 || workflowBusy} onClick={() => void saveBuriedPipe()} style={{ ...controlStyle, background: "#238447", color: "white" }}>ذخیره مسیر</button>
               <button type="button" onClick={() => { clearPipeDraft(); setPipeDrawingMode(false); }} style={controlStyle}>پایان</button>
             </div>
-            <div style={{ fontSize: 9, color: "#607a63", marginTop: 5 }}>{pipeDraftPoints.length} نقطه ثبت شده · عمق نمایشی ۵۵ سانتی‌متر</div>
           </>}
         </>}
-        {workflowNotice && <div role="status" style={{ fontSize: 9, marginTop: 6, color: "#526b56" }}>{workflowNotice}</div>}
       </div>}
       <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer" style={{ position: "absolute", right: 10, bottom: 8, padding: "3px 6px", borderRadius: 6, background: "#ffffffc9", color: "#52675a", fontSize: 9, textDecoration: "none", zIndex: 1 }}>© OpenStreetMap contributors</a>
       <div style={{ position: "absolute", left: 10, top: 10, display: "flex", gap: 5, pointerEvents: "auto" }}>
@@ -452,6 +444,7 @@ export default function FarmSceneEngineView({ farm, fields, crops, height = "cla
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 6 }}>{inspector.fields.map((f: any, i: number) => <div key={i} style={{ background: "#f0f5ed", borderRadius: 7, padding: 6 }}><div style={{ fontSize: 9, color: "#718472" }}>{f.label}</div><b style={{ fontSize: 10 }}>{f.value == null ? "ثبت نشده" : String(f.value)}</b></div>)}</div>
       </div>}
     </div>
+      {workflowNotice && <div role="status" aria-live="polite" style={{ marginTop: 6, padding: "8px 10px", borderRadius: 9, background: "#eef5ec", color: "#526b56", fontSize: 11 }}>{workflowNotice}</div>}
     </div>
   );
 }
