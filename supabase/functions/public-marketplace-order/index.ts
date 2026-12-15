@@ -141,7 +141,7 @@ Deno.serve(async (req: Request) => {
   let offer: Record<string, unknown> | null = null;
   if (product.market_section === "farmer_products") {
     const { data, error } = await admin.from("marketplace_produce_offers")
-      .select("id,farm_id,expected_quantity,unit_label,availability_state")
+      .select("id,farm_id,expected_quantity,reserved_quantity,unit_label,availability_state")
       .eq("product_id", product.id).eq("seller_id", seller.id)
       .eq("offer_status", "published").not("farmer_approved_at", "is", null)
       .order("updated_at", { ascending: false }).limit(1).maybeSingle();
@@ -159,7 +159,9 @@ Deno.serve(async (req: Request) => {
   const unitPrice = Number(product.price);
   const minimum = Number(product.minimum_order_qty || 1);
   const stock = product.stock_qty === null ? null : Number(product.stock_qty);
-  const offerQuantity = offer?.expected_quantity === null || offer?.expected_quantity === undefined ? null : Number(offer.expected_quantity);
+  const offerQuantity = offer?.expected_quantity === null || offer?.expected_quantity === undefined
+    ? null
+    : Math.max(0, Number(offer.expected_quantity) - Number(offer.reserved_quantity || 0));
   if (!Number.isFinite(unitPrice) || unitPrice < 0 || quantity < minimum) return json({ error: "مقدار سفارش کمتر از حداقل سفارش یا قیمت نامعتبر است." }, 400, origin);
   const reserved = Number(product.reserved_qty || 0);
   if (stock !== null && quantity > Math.max(0, stock - reserved)) return json({ error: "موجودی آزاد ثبت‌شده برای این مقدار کافی نیست." }, 409, origin);
@@ -241,7 +243,7 @@ Deno.serve(async (req: Request) => {
     origin_country: product.origin_country, origin_region: product.origin_region,
     quality_grade: product.quality_grade, seller_name: seller.display_name,
     availability_state: offer?.availability_state || null,
-    expected_quantity: offer?.expected_quantity || null,
+    expected_quantity: offerQuantity,
   };
   const { error: itemError } = await admin.from("marketplace_order_items").insert({
     order_id: order.id, product_id: product.id, produce_offer_id: typeof offer?.id === "string" ? offer.id : null,
