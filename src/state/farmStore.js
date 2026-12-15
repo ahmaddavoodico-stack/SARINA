@@ -54,6 +54,8 @@ const useFarmStore = create((set, get) => ({
       inspector: null,
       pipeDrawingMode: false,
       pipeDraftPoints: [],
+      expectedStructureNames: [],
+      expectedStructureInventoryLoaded: false,
       cameraMode: 'isometric',
       cameraSeq: s.cameraSeq + 1,
     }));
