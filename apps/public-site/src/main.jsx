@@ -213,7 +213,7 @@ function InquiryModal({ product, buyer, sessionToken, onClose, onOpenInbox }) {
             {trackingToken && <div className="buyer-inbox-confirm">
               <b>صندوق پیام سفارش شما آماده است.</b>
               <p>گفت‌وگو به حساب خریدار شما متصل شد. از دکمه «صندوق فروشگاه» می‌توانید همه پیام‌های سفارش‌هایتان را ببینید.</p>
-              <button type="button" className="secondary" onClick={onOpenInbox}>ورود به صندوق پیام</button>
+              <button type="button" className="secondary" onClick={onOpenInbox}>مشاهده فاکتورها و مکاتبات</button>
               <details><summary>نمایش کد محرمانه برای نگهداری در دستگاه دیگر</summary><code>{trackingToken}</code><small>این کد مانند کلید ورود است؛ آن را فقط نزد خود نگه دارید.</small></details>
             </div>}
             {trackingToken && form.reply_channel === "bale" && <div className="buyer-inbox-confirm">
@@ -309,43 +309,122 @@ function BuyerAuthModal({ onClose, onSuccess }) {
   </div>;
 }
 
+function escapeInvoiceText(value) {
+  return String(value ?? "").replace(/[&<>"']/g, char => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[char]));
+}
+
+function downloadInvoicePdf(order, thread, buyer) {
+  const invoice = order.invoice;
+  if (!invoice) return;
+  const printWindow = window.open("", "_blank");
+  if (!printWindow) {
+    window.alert("مرورگر اجازه بازکردن پنجره فاکتور را نداد. لطفاً پنجره‌های بازشو را برای سایت فعال کنید.");
+    return;
+  }
+  const money = value => new Intl.NumberFormat("fa-IR", { maximumFractionDigits: 2 }).format(Number(value || 0));
+  const items = Array.isArray(order.items) ? order.items : [];
+  const rows = items.map(item => `<tr><td>${escapeInvoiceText(item.product_name_snapshot || "محصول")}</td><td>${money(item.quantity)} ${escapeInvoiceText(item.unit_label || "")}</td><td>${money(item.unit_price)}</td><td>${money(item.line_total)}</td></tr>`).join("");
+  const invoiceNumber = escapeInvoiceText(invoice.invoice_number || order.order_number);
+  const html = `<!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8"><title>فاکتور ${invoiceNumber}</title><style>
+    @page{size:A4;margin:16mm}*{box-sizing:border-box}body{font-family:Tahoma,Arial,sans-serif;color:#203b2e;line-height:1.9;margin:0}
+    header{display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid #2d7652;padding-bottom:14px;margin-bottom:18px}
+    h1{font-size:22px;margin:0}small,.muted{color:#65786b;font-size:11px}.brand{font-weight:bold;color:#28714d;letter-spacing:1px}
+    .meta{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:18px 0}.meta div{background:#f4f7f1;border:1px solid #dce7dc;border-radius:6px;padding:10px}
+    table{width:100%;border-collapse:collapse;margin:18px 0}th,td{border:1px solid #dce4dc;padding:9px;text-align:right;font-size:12px}th{background:#eef4eb}
+    .total{margin-right:auto;width:48%;border:1px solid #cbdccc;padding:12px;border-radius:6px}.total strong{font-size:18px;color:#1c6946}
+    .note{margin-top:20px;padding:10px;background:#f7f8f3;border-radius:5px;font-size:11px}
+    footer{margin-top:30px;border-top:1px solid #dce4dc;padding-top:10px;font-size:10px;color:#708074}
+    @media print{button{display:none}}
+  </style></head><body>
+    <header><div><h1>فاکتور فروش</h1><small>سند ثبت‌شده در فروشگاه SARINA</small></div><div class="brand">SARINA</div></header>
+    <div class="meta">
+      <div><b>شماره فاکتور:</b> ${invoiceNumber}<br><b>شماره سفارش:</b> ${escapeInvoiceText(order.order_number)}</div>
+      <div><b>تاریخ:</b> ${escapeInvoiceText(new Date(invoice.issued_at || invoice.created_at || order.placed_at).toLocaleDateString("fa-IR"))}<br><b>وضعیت:</b> ${escapeInvoiceText(invoice.status)}</div>
+      <div><b>فروشنده:</b> ${escapeInvoiceText(thread.seller?.display_name || "فروشنده")}<br><b>شماره تماس فروشنده:</b> ${escapeInvoiceText(thread.seller?.contact_phone || "ثبت نشده")}</div>
+      <div><b>خریدار:</b> ${escapeInvoiceText(buyer.display_name)}<br><b>شماره تماس خریدار:</b> ${escapeInvoiceText(buyer.contact_phone)}</div>
+    </div>
+    <table><thead><tr><th>شرح کالا</th><th>مقدار</th><th>قیمت واحد</th><th>مبلغ</th></tr></thead><tbody>${rows || '<tr><td colspan="4">جزئیات اقلام در دسترس نیست.</td></tr>'}</tbody></table>
+    <div class="total"><div>جمع کالا و خدمات: ${money(invoice.subtotal)} ${escapeInvoiceText(invoice.currency || order.currency || "IRR")}</div><div>بسته‌بندی: ${money(invoice.packaging_amount)}</div><div>دستمزد: ${money(invoice.labor_amount)}</div><div>مالیات: ${money(invoice.tax_amount)}</div><hr><strong>مبلغ نهایی: ${money(invoice.total_amount)} ${escapeInvoiceText(invoice.currency || order.currency || "IRR")}</strong></div>
+    <div class="note">هزینه ارسال در این فاز جدا از مبلغ فاکتور است و مستقیماً میان خریدار و فروشنده هماهنگ می‌شود. این فاکتور رسید پرداخت نیست.</div>
+    <footer>این سند از اطلاعات ثبت‌شده در SARINA تهیه شده است. برای هماهنگی سفارش از گفت‌وگوی اختصاصی خریدار و فروشنده استفاده کنید.</footer>
+    <script>window.onload=()=>{window.focus();window.print();};</script>
+  </body></html>`;
+  printWindow.document.open();
+  printWindow.document.write(html);
+  printWindow.document.close();
+}
+
 function BuyerInboxPanel({ onClose, sessionToken, buyer }) {
-  const [orders,setOrders]=useState([]),[activeOrderId,setActiveOrderId]=useState("");
-  const [draft,setDraft]=useState(""),[loading,setLoading]=useState(true),[sending,setSending]=useState(false),[error,setError]=useState("");
-  const activeOrder=orders.find(item=>item.id===activeOrderId)||orders[0]||null;
+  const [threads,setThreads]=useState([]),[activeThreadId,setActiveThreadId]=useState("");
+  const [draft,setDraft]=useState(""),[replyTo,setReplyTo]=useState(null);
+  const [loading,setLoading]=useState(true),[sending,setSending]=useState(false),[error,setError]=useState("");
+  const activeThread=threads.find(item=>item.id===activeThreadId)||null;
   const load=async()=>{
     if(!sessionToken||!supabase)return;
     setLoading(true);setError("");
     const {data,error:invokeError}=await supabase.functions.invoke("public-marketplace-buyer-inbox",{body:{action:"buyer_list",buyer_session_token:sessionToken}});
     setLoading(false);
-    if(invokeError||!data?.ok){setError("دریافت صندوق پیام ممکن نشد؛ دوباره وارد شوید.");return;}
-    const next=data.orders||[];setOrders(next);setActiveOrderId(current=>next.some(item=>item.id===current)?current:(next[0]?.id||""));
+    if(invokeError||!data?.ok){setError("دریافت فاکتورها و مکاتبات ممکن نشد؛ دوباره وارد شوید.");return;}
+    const next=data.threads||[];setThreads(next);
+    setActiveThreadId(current=>next.some(item=>item.id===current)?current:"");
   };
   useEffect(()=>{load();},[sessionToken]);
   const send=async(event)=>{
-    event.preventDefault();if(!draft.trim()||!activeOrder||sending)return;
+    event.preventDefault();if(!draft.trim()||!activeThread||sending)return;
     setSending(true);setError("");
-    const {data,error:invokeError}=await supabase.functions.invoke("public-marketplace-buyer-inbox",{body:{action:"buyer_send",buyer_session_token:sessionToken,order_id:activeOrder.is_lead?null:activeOrder.id,lead_id:activeOrder.is_lead?activeOrder.id:null,thread_id:activeOrder.thread_id||null,message:draft.trim()}});
+    const {data,error:invokeError}=await supabase.functions.invoke("public-marketplace-buyer-inbox",{body:{
+      action:"buyer_send",buyer_session_token:sessionToken,seller_id:activeThread.seller_id,
+      thread_id:activeThread.thread_id,source_order_id:activeThread.orders?.[0]?.id||null,
+      reply_to_message_id:replyTo?.id||null,message:draft.trim()
+    }});
     setSending(false);
-    if(invokeError||!data?.ok){setError("ارسال پیام انجام نشد؛ دوباره تلاش کنید.");return;}
-    setOrders(current=>current.map(item=>item.id===activeOrder.id?{...item,messages:[...(item.messages||[]),data.message]}:item));setDraft("");
+    if(invokeError||!data?.ok){setError(data?.code==="MESSAGE_RATE_LIMIT"?"تعداد پیام‌های ارسالی در این ساعت به حد مجاز رسیده است.":"ارسال پیام انجام نشد؛ دوباره تلاش کنید.");return;}
+    setThreads(current=>current.map(item=>item.id===activeThread.id?{...item,messages:[...(item.messages||[]),data.message]}:item));
+    setDraft("");setReplyTo(null);
   };
+  const statusLabel={awaiting_invoice_confirmation:"در انتظار تأیید فاکتور",pending_seller_confirmation:"در انتظار تأیید فروشنده",awaiting_payment:"در انتظار پرداخت",confirmed:"تأییدشده",processing:"در حال آماده‌سازی",shipped:"ارسال‌شده",delivered:"تحویل‌شده",cancelled:"لغوشده",disputed:"در حال بررسی"};
   return <div className="inquiry-backdrop" onMouseDown={event=>{if(event.target===event.currentTarget)onClose();}}>
     <section className="inquiry-modal buyer-inbox-modal" role="dialog" aria-modal="true" aria-labelledby="buyer-inbox-title">
       <button className="inquiry-close" type="button" onClick={onClose} aria-label="بستن">×</button>
       <span className="eyebrow">SARINA MARKET · {buyer.display_name}</span>
-      <h2 id="buyer-inbox-title">صندوق فروشگاه</h2>
-      <p>همه گفت‌وگوهای سفارش‌های ثبت‌شده با حساب خریدار شما در این بخش نمایش داده می‌شوند.</p>
-      {orders.length>0&&<div className="buyer-inbox-token-list">{orders.map(item=><button key={item.id} type="button" className={activeOrder?.id===item.id?"selected":""} onClick={()=>setActiveOrderId(item.id)}>{item.order_number}</button>)}</div>}
-      {activeOrder&&<div className="buyer-inbox-order"><b>{activeOrder.order_number}</b><span>وضعیت: {activeOrder.status}</span></div>}
-      <div className="buyer-inbox-messages">
-        {loading?<p>در حال دریافت پیام‌ها...</p>:activeOrder?.messages?.length?activeOrder.messages.map(message=><article key={message.id} className={message.sender_type==="buyer"?"buyer-message":"seller-message"}><small>{message.sender_type==="buyer"?"شما":message.sender_type==="seller"?"فروشنده":"SARINA"} · {new Date(message.created_at).toLocaleString("fa-IR")}</small><p>{message.message_text}</p></article>):<p className="buyer-inbox-empty">{orders.length?"هنوز پیامی در این گفت‌وگو ثبت نشده است.":"هنوز سفارشی برای این حساب ثبت نشده است."}</p>}
-      </div>
-      <form className="buyer-inbox-compose" onSubmit={send}>
-        <textarea rows="3" maxLength="2000" value={draft} onChange={event=>setDraft(event.target.value)} placeholder="پیام خود را بنویسید..." disabled={!activeOrder}/>
-        <button type="submit" className="primary" disabled={!activeOrder||!draft.trim()||sending}>{sending?"در حال ارسال...":"ارسال پیام"}</button>
-      </form>
-      <p className="inquiry-privacy">پیام‌ها در صندوق فروشگاه ثبت می‌شوند؛ اتصال خودکار به پیام‌رسان‌های بیرونی فقط در کانال‌های پیکربندی‌شده فعال خواهد بود.</p>
+      <h2 id="buyer-inbox-title">فاکتورهای من</h2>
+      {!activeThread ? <>
+        <p>برای مشاهده فاکتورها و تمام مکاتبات، فروشنده موردنظر را انتخاب کنید.</p>
+        <div className="buyer-seller-list">
+          {loading?<p>در حال دریافت فاکتورها...</p>:threads.length?threads.map(thread=><button key={thread.id} type="button" className="buyer-seller-card" onClick={()=>{setActiveThreadId(thread.id);setReplyTo(null);setDraft("");}}>
+            <span><b>{thread.seller?.display_name||"فروشنده"}</b><small>{(thread.orders||[]).length} فاکتور · {(thread.messages||[]).length} پیام</small></span>
+            <span className="buyer-seller-arrow">←</span>
+          </button>):<p className="buyer-inbox-empty">هنوز فاکتور یا گفت‌وگویی برای این حساب ثبت نشده است.</p>}
+        </div>
+      </>:<>
+        <button type="button" className="buyer-inbox-back" onClick={()=>{setActiveThreadId("");setReplyTo(null);}}>← بازگشت به فروشندگان</button>
+        <div className="buyer-inbox-order"><b>{activeThread.seller?.display_name||"فروشنده"}</b><span>{activeThread.seller?.contact_phone||"شماره تماس ثبت نشده"}</span></div>
+        <section className="buyer-invoices">
+          <h3>فاکتورهای این فروشنده</h3>
+          {(activeThread.orders||[]).length?(activeThread.orders||[]).map(order=><article key={order.id} className="buyer-invoice-card">
+            <div><b>{order.invoice?.invoice_number||order.order_number}</b><small>سفارش {order.order_number} · {statusLabel[order.status]||order.status}</small></div>
+            {order.invoice?<button type="button" className="secondary" onClick={()=>downloadInvoicePdf(order,activeThread,buyer)}>دانلود PDF فاکتور</button>:<small>فاکتور هنوز صادر نشده است.</small>}
+          </article>):<p className="buyer-inbox-empty">برای این فروشنده فاکتوری ثبت نشده است.</p>}
+        </section>
+        <h3>مکاتبات با {activeThread.seller?.display_name||"فروشنده"}</h3>
+        <div className="buyer-inbox-messages">
+          {loading?<p>در حال دریافت پیام‌ها...</p>:activeThread.messages?.length?activeThread.messages.map(message=>{
+            const parent=activeThread.messages.find(item=>item.id===message.reply_to_message_id);
+            return <article key={message.id} className={message.sender_type==="buyer"?"buyer-message":"seller-message"}>
+              <small>{message.sender_type==="buyer"?"شما":message.sender_type==="seller"?"فروشنده":"SARINA"} · {new Date(message.created_at).toLocaleString("fa-IR")}</small>
+              {parent&&<blockquote className="buyer-message-quote">پاسخ به: {parent.message_text}</blockquote>}
+              <p>{message.message_text}</p>
+              <button type="button" className="buyer-message-reply" onClick={()=>setReplyTo(message)}>پاسخ به این پیام</button>
+            </article>;
+          }):<p className="buyer-inbox-empty">هنوز پیامی در این گفت‌وگو ثبت نشده است.</p>}
+        </div>
+        <form className="buyer-inbox-compose" onSubmit={send}>
+          {replyTo&&<div className="buyer-reply-preview"><span>پاسخ به: {replyTo.message_text}</span><button type="button" onClick={()=>setReplyTo(null)}>×</button></div>}
+          <textarea rows="3" maxLength="2000" value={draft} onChange={event=>setDraft(event.target.value)} placeholder="پیام خود را برای این فروشنده بنویسید..." />
+          <button type="submit" className="primary" disabled={!draft.trim()||sending}>{sending?"در حال ارسال...":"ارسال پیام"}</button>
+        </form>
+      </>}
+      <p className="inquiry-privacy">فاکتورها و پیام‌های همه سفارش‌های این فروشنده در یک گفت‌وگوی اختصاصی نگهداری می‌شوند.</p>
       {error&&<p className="inquiry-error" role="alert">{error}</p>}
     </section>
   </div>;
@@ -523,7 +602,7 @@ function App() {
       <header className="topbar">
         <a className="brand" href="#" aria-label="SARINA"><span className="brand-mark">S</span><span>SARINA</span></a>
         <nav><a href="#market">فروشگاه محصولات</a><a href="#wholesale">خرید عمده</a><a href="#about">درباره SARINA</a></nav>
-        <button type="button" className="inbox-nav-button" onClick={openBuyerInbox}>صندوق فروشگاه</button>
+        <button type="button" className="inbox-nav-button" onClick={openBuyerInbox}>فاکتورهای من</button>
         <button type="button" className="buyer-login-button" onClick={buyer?handleBuyerLogout:()=>setBuyerAuthOpen(true)}>{buyer?("خروج · "+(buyer.first_name||buyer.display_name)):"ورود خریدار"}</button>
         <a className="login" href="https://sarina-two.vercel.app">ورود کشاورزان <span>↗</span></a>
       </header>
