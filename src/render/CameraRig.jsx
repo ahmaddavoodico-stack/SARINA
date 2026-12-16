@@ -239,8 +239,24 @@ export default function CameraRig({ model }) {
     if (controls.current) controls.current.enabled = !placementDragging && !walking.current;
   }, [placementDragging]);
 
-  // Focus the selected asset from above without jumping back to the farm-wide overview.
-  // Preserve the user's current camera distance so a close inspection stays close.
+  // Bring a tapped structure into a comfortable, close isometric view.
+  useEffect(() => {
+    const onSelectAsset = (event) => {
+      const detail = event.detail || {};
+      const x = Number(detail.x), y = Number(detail.y), z = Number(detail.z);
+      if (![x, y, z].every(Number.isFinite) || !controls.current) return;
+      walking.current = false;
+      controls.current.enabled = true;
+      const distance = 15;
+      target.current.pos.set(x + distance * 0.62, y + distance * 0.72, z + distance * 0.62);
+      target.current.look.set(x, y + 1.8, z);
+      target.current.active = true;
+    };
+    window.addEventListener('sarina:focus-asset-select', onSelectAsset);
+    return () => window.removeEventListener('sarina:focus-asset-select', onSelectAsset);
+  }, [camera]);
+
+  // Editing uses a true overhead view with enough clearance to see and drag the asset.
   useEffect(() => {
     const onFocusAsset = (event) => {
       const detail = event.detail || {};
@@ -248,9 +264,8 @@ export default function CameraRig({ model }) {
       if (![x, y, z].every(Number.isFinite) || !controls.current) return;
       walking.current = false;
       controls.current.enabled = true;
-      const currentDistance = camera.position.distanceTo(controls.current.target);
-      const distance = THREE.MathUtils.clamp(currentDistance || 16, 8, 28);
-      target.current.pos.set(x, y + distance, z + 0.01);
+      const distance = 18;
+      target.current.pos.set(x + 0.35, y + distance, z + 0.35);
       target.current.look.set(x, y, z);
       target.current.active = true;
     };
