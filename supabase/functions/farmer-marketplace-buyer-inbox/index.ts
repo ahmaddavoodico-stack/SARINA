@@ -20,6 +20,16 @@ async function sendBaleReply(chatId:string,message:string):Promise<void>{
  let result:Record<string,unknown>={};try{result=await response.json();}catch{throw new Error("BALE_INVALID_RESPONSE");}
  if(!response.ok||result.ok!==true)throw new Error("BALE_SEND_FAILED");
 }
+async function sendBaleVoiceReply(chatId:string,audio:Blob,fileName:string):Promise<void>{
+ const token=Deno.env.get("SARINA_BALE_BOT_TOKEN")??"";
+ if(!token)throw new Error("BALE_BOT_NOT_CONFIGURED");
+ const form=new FormData();form.set("chat_id",chatId);form.set("voice",audio,fileName||"sarina-voice.ogg");
+ const response=await fetch("https://tapi.bale.ai/bot"+token+"/sendVoice",{method:"POST",body:form,signal:AbortSignal.timeout(20000)});
+ let result:Record<string,unknown>={};try{result=await response.json();}catch{throw new Error("BALE_INVALID_RESPONSE");}
+ if(!response.ok||result.ok!==true)throw new Error("BALE_VOICE_SEND_FAILED");
+}
+const mediaBucket="marketplace-message-media";
+const mediaExtension=(mime:string)=>mime.includes("ogg")?"ogg":mime.includes("mp4")?"m4a":mime.includes("mpeg")?"mp3":mime.includes("wav")?"wav":mime.includes("aac")?"aac":"webm";
 Deno.serve(async(req:Request)=>{
  const origin=allowedOrigin(req.headers.get("origin"));
  if(req.method==="OPTIONS")return new Response("ok",{headers:{"Access-Control-Allow-Origin":origin,"Access-Control-Allow-Headers":"authorization, x-client-info, apikey, content-type","Access-Control-Allow-Methods":"POST, OPTIONS","Vary":"Origin"}});
@@ -27,11 +37,18 @@ Deno.serve(async(req:Request)=>{
  if(!origin)return reply(403,{ok:false,code:"ORIGIN_NOT_ALLOWED"});
  const authorization=req.headers.get("Authorization")||"";
  if(!authorization.startsWith("Bearer "))return reply(401,{ok:false,code:"AUTH_REQUIRED"},origin);
- let body:Record<string,unknown>;try{body=await req.json();}catch{return reply(400,{ok:false,code:"INVALID_JSON"},origin);}
+ let body:Record<string,unknown>={},voiceFile:File|null=null;
+ try{
+  if((req.headers.get("content-type")||"").toLowerCase().includes("multipart/form-data")){
+   const form=await req.formData();form.forEach((value,key)=>{if(key!=="audio"&&typeof value==="string")body[key]=value;});
+   const candidate=form.get("audio");if(candidate instanceof File)voiceFile=candidate;
+  }else body=await req.json();
+ }catch{return reply(400,{ok:false,code:"INVALID_REQUEST_BODY"},origin);}
  const action=clean(body.action,12)||"list",orderId=clean(body.order_id,50),leadId=clean(body.lead_id,50);
  const threadId=clean(body.thread_id,50),message=clean(body.message,2000),replyToMessageId=clean(body.reply_to_message_id,50);
  if(action!=="list"&&action!=="send")return reply(422,{ok:false,code:"INVALID_ACTION"},origin);
- if(action==="send"&&(!message||!isUuid(threadId)))return reply(422,{ok:false,code:"INVALID_MESSAGE"},origin);
+ if(action==="send"&&((!message&&!voiceFile)||!isUuid(threadId)))return reply(422,{ok:false,code:"INVALID_MESSAGE"},origin);
+ if(voiceFile&&(!voiceFile.type.toLowerCase().startsWith("audio/")||voiceFile.size<1||voiceFile.size>20*1024*1024))return reply(422,{ok:false,code:"INVALID_VOICE_FILE"},origin);
  if(replyToMessageId&&!isUuid(replyToMessageId))return reply(422,{ok:false,code:"INVALID_REPLY_TARGET"},origin);
  const url=Deno.env.get("SUPABASE_URL"),publishable=Deno.env.get("SUPABASE_ANON_KEY")??Deno.env.get("SUPABASE_PUBLISHABLE_KEY"),service=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
  if(!url||!publishable||!service)return reply(503,{ok:false,code:"SERVER_CONFIGURATION_ERROR"},origin);
@@ -47,7 +64,7 @@ Deno.serve(async(req:Request)=>{
  if(!sellerIds.length)return reply(200,{ok:true,threads:[],orders:[],leads:[]},origin);
  if(action==="send"){
   const {data:thread,error:threadError}=await admin.from("marketplace_buyer_inbox_threads")
-   .select("id,seller_id,buyer_profile_id").eq("id",threadId).in("seller_id",sellerIds).maybeSingle();
+   .select("id,seller_id,buyer_profile_id,buyer_channel_identity_id").eq("id",threadId).in("seller_id",sellerIds).maybeSingle();
   if(threadError||!thread)return reply(404,{ok:false,code:"BUYER_SELLER_THREAD_NOT_FOUND"},origin);
   let sourceOrder:string|null=null;
   if(isUuid(orderId)){
@@ -65,42 +82,45 @@ Deno.serve(async(req:Request)=>{
     .eq("id",replyToMessageId).eq("thread_id",thread.id).maybeSingle();
    if(parentError||!parent)return reply(404,{ok:false,code:"REPLY_TARGET_NOT_FOUND"},origin);
   }
+  let mediaPath:string|null=null;
+  if(voiceFile){
+   const ext=mediaExtension(voiceFile.type.toLowerCase()),path=thread.id+"/"+crypto.randomUUID()+"."+ext;
+   const {error:uploadError}=await admin.storage.from(mediaBucket).upload(path,voiceFile,{contentType:voiceFile.type,upsert:false});
+   if(uploadError)return reply(503,{ok:false,code:"VOICE_UPLOAD_FAILED"},origin);
+   mediaPath=path;
+  }
   const {data:created,error:createError}=await admin.from("marketplace_buyer_inbox_messages").insert({
    thread_id:thread.id,source_order_id:sourceOrder,sender_type:"seller",sender_user_id:profile.id,
-   message_text:message,reply_to_message_id:replyToMessageId||null,source_type:"site",delivery_status:"site_only"
-  }).select("id,thread_id,source_order_id,sender_type,message_text,reply_to_message_id,source_type,delivery_status,created_at").single();
-  if(createError||!created)return reply(503,{ok:false,code:"MESSAGE_SAVE_FAILED"},origin);
+   message_text:voiceFile?"پیام صوتی":message,reply_to_message_id:replyToMessageId||null,
+   source_type:"site",delivery_status:"site_only",message_type:voiceFile?"voice":"text",
+   media_storage_path:mediaPath,media_mime_type:voiceFile?.type||null,media_file_name:voiceFile?.name||null
+  }).select("id,thread_id,source_order_id,sender_type,message_text,reply_to_message_id,source_type,delivery_status,created_at,message_type,media_storage_path,media_mime_type,media_file_name").single();
+  if(createError||!created){if(mediaPath)await admin.storage.from(mediaBucket).remove([mediaPath]);return reply(503,{ok:false,code:"MESSAGE_SAVE_FAILED"},origin);}
   let deliveryStatus="site_only";
-  const {data:ordersForThread}=await admin.from("marketplace_orders").select("id,buyer_reply_channel")
-   .eq("buyer_inbox_thread_id",thread.id).eq("seller_id",thread.seller_id).order("updated_at",{ascending:false});
-  const orderIds=(ordersForThread||[]).map((x:any)=>x.id);
-  const channel=String(ordersForThread?.[0]?.buyer_reply_channel||"site");
-  if(channel==="bale"&&orderIds.length){
-   const {data:conversation,error:conversationError}=await admin.from("marketplace_channel_conversations")
-    .select("id,external_chat_id").in("source_order_id",orderIds).eq("channel","bale").eq("status","open")
-    .order("last_message_at",{ascending:false}).limit(1).maybeSingle();
-   if(conversationError)deliveryStatus="failed";
-   else if(!conversation)deliveryStatus="not_connected";
-   else{
-    const {data:queued,error:queueError}=await admin.from("marketplace_channel_outbox").insert({
-     channel:"bale",conversation_id:conversation.id,source_order_id:sourceOrder,source_message_id:created.id,
-     recipient_external_chat_id:conversation.external_chat_id,message_text:message,idempotency_key:"farmer-reply:"+created.id
-    }).select("id").single();
-    if(queueError||!queued)deliveryStatus="failed";
-    else try{
-     await sendBaleReply(conversation.external_chat_id,message);
-     await admin.from("marketplace_channel_outbox").update({delivery_status:"sent",attempt_count:1,sent_at:new Date().toISOString(),updated_at:new Date().toISOString()}).eq("id",queued.id);
+  if(thread.buyer_channel_identity_id){
+   const {data:identity,error:identityError}=await admin.from("marketplace_channel_identities")
+    .select("external_chat_id,channel,identity_status").eq("id",thread.buyer_channel_identity_id).maybeSingle();
+   if(identityError)deliveryStatus="failed";
+   else if(identity?.channel==="bale"&&identity.identity_status==="active"){
+    try{
+     if(voiceFile&&mediaPath){
+      const {data:audio,error:downloadError}=await admin.storage.from(mediaBucket).download(mediaPath);
+      if(downloadError||!audio)throw new Error("VOICE_MEDIA_NOT_FOUND");
+      await sendBaleVoiceReply(identity.external_chat_id,audio,created.media_file_name||("sarina-voice."+mediaExtension(voiceFile.type)));
+     }else await sendBaleReply(identity.external_chat_id,message);
      deliveryStatus="sent";
-    }catch(error){
-     const code=error instanceof Error?error.message:"BALE_SEND_FAILED";
-     await admin.from("marketplace_channel_outbox").update({delivery_status:"failed",attempt_count:1,last_error_code:code.slice(0,80),updated_at:new Date().toISOString()}).eq("id",queued.id);
-     deliveryStatus="failed";
-    }
-   }
-  }else if(channel==="telegram"||channel==="whatsapp")deliveryStatus="not_connected";
+    }catch(error){deliveryStatus="failed";console.warn("FARMER_BALE_MESSAGE_DELIVERY_FAILED",error instanceof Error?error.message:"UNKNOWN");}
+   }else deliveryStatus="not_connected";
+  }else{
+   const {data:ordersForThread}=await admin.from("marketplace_orders").select("buyer_reply_channel")
+    .eq("buyer_inbox_thread_id",thread.id).eq("seller_id",thread.seller_id).order("updated_at",{ascending:false}).limit(1);
+   if(["telegram","whatsapp"].includes(String(ordersForThread?.[0]?.buyer_reply_channel||"")))deliveryStatus="not_connected";
+  }
   const {data:updatedMessage}=await admin.from("marketplace_buyer_inbox_messages").update({delivery_status:deliveryStatus})
-   .eq("id",created.id).select("id,thread_id,source_order_id,sender_type,message_text,reply_to_message_id,source_type,delivery_status,created_at").single();
-  return reply(200,{ok:true,message:updatedMessage||{...created,delivery_status:deliveryStatus},delivery_status:deliveryStatus},origin);
+   .eq("id",created.id).select("id,thread_id,source_order_id,sender_type,message_text,reply_to_message_id,source_type,delivery_status,created_at,message_type,media_storage_path,media_mime_type,media_file_name").single();
+  let mediaUrl:string|null=null;
+  if(mediaPath){const {data:signed}=await admin.storage.from(mediaBucket).createSignedUrl(mediaPath,3600);mediaUrl=signed?.signedUrl||null;}
+  return reply(200,{ok:true,message:{...(updatedMessage||created),media_url:mediaUrl},delivery_status:deliveryStatus},origin);
  }
  const [ordersResult,leadsResult,threadsResult]=await Promise.all([
   admin.from("marketplace_orders").select("id,order_number,status,buyer_inbox_thread_id,placed_at,updated_at,seller_id,total_amount,currency").in("seller_id",sellerIds).not("buyer_inbox_thread_id","is",null).order("updated_at",{ascending:false}).limit(200),
@@ -116,7 +136,11 @@ Deno.serve(async(req:Request)=>{
  ]);
  if(messagesResult.error||profilesResult.error)return reply(503,{ok:false,code:"BUYER_THREAD_DETAILS_LOAD_FAILED"},origin);
  const messagesByThread=new Map<string,any[]>();
- for(const item of messagesResult.data||[])messagesByThread.set(item.thread_id,[...(messagesByThread.get(item.thread_id)||[]),item]);
+ for(const item of messagesResult.data||[]){
+  let mediaUrl:string|null=null;
+  if(item.media_storage_path){const {data:signed}=await admin.storage.from(mediaBucket).createSignedUrl(item.media_storage_path,3600);mediaUrl=signed?.signedUrl||null;}
+  messagesByThread.set(item.thread_id,[...(messagesByThread.get(item.thread_id)||[]),{...item,media_url:mediaUrl}]);
+ }
  const profileById=new Map((profilesResult.data||[]).map((x:any)=>[x.id,x]));
  const ordersByThread=new Map<string,any[]>(),leadsByThread=new Map<string,any[]>();
  for(const item of ordersResult.data||[])ordersByThread.set(item.buyer_inbox_thread_id,[...(ordersByThread.get(item.buyer_inbox_thread_id)||[]),item]);
