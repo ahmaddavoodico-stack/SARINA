@@ -998,25 +998,6 @@ async function handleBaleBuyerAccount(
     return true;
   }
 
-  if (sellersCommand) {
-    const sellerIds = [...new Set(orders.map((order: any) => order.seller_id).filter(Boolean))];
-    const { data: sellers, error: sellersError } = await admin.from("marketplace_sellers")
-      .select("id,display_name").in("id", sellerIds);
-    if (sellersError) throw new Error("BALE_BUYER_SELLERS_FAILED");
-    if (!sellers?.length) {
-      await sendBaleMessage(chatId, "فروشنده‌ای در سوابق خرید تو پیدا نشد.", MARKET_KEYBOARD);
-      return true;
-    }
-    const keyboard = sellers.map((seller: any) => [{
-      text: "فروشگاه " + String(seller.id) + " · " + String(seller.display_name || "فروشنده").slice(0, 50),
-    }]);
-    keyboard.push([{ text: "↩️ بازگشت به بازار" }]);
-    await sendBaleMessage(chatId, "🏪 فروشندگان من\nفروشنده قبلی را انتخاب کن تا عرضه‌های فعال او را ببینی و خرید تازه را از داخل SARINA ثبت کنی.", {
-      keyboard, resize_keyboard: true, is_persistent: true,
-    });
-    return true;
-  }
-
   if (sellerChoice) {
     const sellerId = sellerChoice[1];
     const sellerOrders = orders.filter((order: any) => order.seller_id === sellerId);
