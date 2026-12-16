@@ -521,7 +521,6 @@ export default function SarinaCompanion({isAdmin=false,role="farmer",userId,unre
   if(open){setSpeechQueueRequest(null);setGuideSpeechRequest(null);}
   if(!open&&welcomePending){setWelcomeVisible(true);setWelcomePending(false);try{localStorage.setItem(welcomeSeenKey,"done");}catch{/* Account metadata remains the durable source. */}if(supabase&&userId)void supabase.auth.updateUser({data:{[welcomeSeenMetadataKey]:true}});}
   else if(!open){setWelcomeVisible(false);}
-  if(!open&&role==="farmer"&&userId&&unreadCount>0)setConversationMode("specialist");
   setOpen(value=>!value);
  }
  function go(target:NavTarget){closePanel();onNavigate?.(target);}
@@ -671,7 +670,7 @@ export default function SarinaCompanion({isAdmin=false,role="farmer",userId,unre
      
      <button type="button" className="sarina-chat-close" onClick={()=>{if(returnToInbox){setReturnToInbox(false);setConversationMode("inbox");}else closePanel();}} aria-label={returnToInbox?"بازگشت به فهرست گفت‌وگوها":"بستن گفتگو"}><X size={18}/></button>
     </header>
-    {conversationMode==="inbox"&&(role==="farmer"||role==="expert")&&userId?<FarmerExternalCommunicationInbox userId={userId} channel={inboxChannel} onOpenSarina={()=>{setReturnToInbox(true);setConversationMode("sarina");}} onOpenSpecialists={()=>{setReturnToInbox(true);setConversationMode("specialist");}}/>:conversationMode==="specialist"&&role==="farmer"&&userId?<div className="sarina-specialist-chat-view"><FarmerSpecialistChatInbox userId={userId} mode="farmer" compact/></div>:conversationMode==="expert"&&role==="expert"&&userId?<div className="sarina-specialist-chat-view"><FarmerSpecialistChatInbox userId={userId} mode="expert" profileId={expertChatProfile?.id} verified={expertChatProfile?.verification_status==="verified"}/></div>:<>
+    {conversationMode==="inbox"&&(role==="farmer"||role==="expert")&&userId?<FarmerExternalCommunicationInbox userId={userId} channel={inboxChannel} onOpenSarina={()=>{setReturnToInbox(true);setConversationMode("sarina");}} onOpenSpecialists={()=>{setReturnToInbox(true);setConversationMode("specialist");}} sarinaUnreadCount={messages.filter(message=>message.role==="sarina"&&!readMessageIds.includes(String(message.id))).length}/>:conversationMode==="specialist"&&role==="farmer"&&userId?<div className="sarina-specialist-chat-view"><FarmerSpecialistChatInbox userId={userId} mode="farmer" compact/></div>:conversationMode==="expert"&&role==="expert"&&userId?<div className="sarina-specialist-chat-view"><FarmerSpecialistChatInbox userId={userId} mode="expert" profileId={expertChatProfile?.id} verified={expertChatProfile?.verification_status==="verified"}/></div>:<>
     <div className="sarina-chat-body" ref={chatBodyRef} onScroll={handleChatScroll}>
      <div className="sarina-chat-bottom-spacer" aria-hidden="true"/>
      {isAdmin&&<section aria-label="آزمون دسترسی Astra" style={{margin:"12px 0 16px",padding:14,border:"1px solid #d8e6d4",borderRadius:14,background:"#f7fbf5",color:"#294b31"}}>
