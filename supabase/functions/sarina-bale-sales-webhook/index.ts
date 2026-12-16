@@ -503,6 +503,7 @@ async function routeBaleOrderMessage(
   senderId: number | string,
   updateId: number | string,
   text: string,
+  voice?: {fileId:string;mimeType:string},
 ): Promise<boolean> {
   const normalizedMessage = text.trim().normalize("NFKC");
   const farmerMessageMatch = normalizedMessage.match(
@@ -511,14 +512,10 @@ async function routeBaleOrderMessage(
   const isMessagePrompt = /^(?:پیام به کشاورز|پیام برای کشاورز|✉️\s*پیام به فروشنده|پیام به فروشنده)$/u.test(normalizedMessage);
   const isOrderCancellation = /^(لغو سفارش|لغو|cancel order)$/iu.test(normalizedMessage);
 
-  // An order link must not capture every ordinary Bale message. Only explicit
-  // farmer-message commands and order cancellation belong to the order inbox.
-  if (!farmerMessageMatch && !isMessagePrompt && !isOrderCancellation) return false;
-
   const admin = getAdminClient();
   const { data: identity, error: identityError } = await admin
     .from("marketplace_channel_identities")
-    .select("id")
+    .select("id,active_buyer_inbox_thread_id")
     .eq("channel", "bale")
     .eq("external_user_id", String(senderId))
     .eq("external_chat_id", String(chatId))
@@ -526,6 +523,8 @@ async function routeBaleOrderMessage(
     .maybeSingle();
   if (identityError) throw new Error("BALE_CHANNEL_IDENTITY_LOOKUP_FAILED");
   if (!identity?.id) return false;
+  const activeThreadId=identity.active_buyer_inbox_thread_id as string|null;
+  if (!farmerMessageMatch && !isMessagePrompt && !isOrderCancellation && !voice && !activeThreadId) return false;
 
   const { data: conversations, error: conversationError } = await admin
     .from("marketplace_channel_conversations")
@@ -537,16 +536,17 @@ async function routeBaleOrderMessage(
     .order("last_message_at", { ascending: false })
     .limit(1);
   if (conversationError) throw new Error("BALE_ORDER_CONVERSATION_LOOKUP_FAILED");
-  if (!conversations?.length) return false;
+  if (!conversations?.length && !activeThreadId) return false;
 
-  // The most recently linked order is the active Bale chat context.
-  const conversation = conversations[0];
+  // A selected seller thread takes precedence over the most recent order.
+  const conversation = conversations?.[0] || null;
   const { data: order, error: orderError } = await admin.from("marketplace_orders")
     .select("id,order_number,seller_id,status,buyer_inbox_thread_id")
-    .eq("id", conversation.source_order_id)
+    .eq("id", conversation?.source_order_id || "")
     .eq("order_source", "public_site")
     .maybeSingle();
-  if (orderError || !order?.buyer_inbox_thread_id) throw new Error("BALE_ORDER_THREAD_UNAVAILABLE");
+  if (orderError || (!order?.buyer_inbox_thread_id && !activeThreadId)) throw new Error("BALE_ORDER_THREAD_UNAVAILABLE");
+  const targetThreadId=activeThreadId||order.buyer_inbox_thread_id;
 
   if (isMessagePrompt) {
     await sendBaleMessage(chatId, "برای ارسال پیام به کشاورز، پیام خود را به این شکل بنوی:\nپیام به کشاورز: متن پیام");
@@ -577,7 +577,8 @@ async function routeBaleOrderMessage(
   }
 
   if (isOrderCancellation) {
-    if (!["awaiting_invoice_confirmation", "pending_seller_confirmation", "awaiting_payment"].includes(order.status)) {
+    if (!order?.id) { await sendBaleMessage(chatId,"سفارشی برای لغو در این گفت‌وگو پیدا نشد."); return true; }
+    if (["awaiting_invoice_confirmation", "pending_seller_confirmation", "awaiting_payment"].includes(order.status)) {
       await admin.from("marketplace_channel_events").update({ processing_status: "processed", processed_at: new Date().toISOString() })
         .eq("channel", "bale").eq("external_event_id", String(updateId));
       await sendBaleMessage(chatId, "این سفارش در وضعیت فعلی قابل لغو نیست. اگر نیاز به پیگیری داری، همین‌جا پیام بفرست.");
@@ -612,13 +613,29 @@ async function routeBaleOrderMessage(
     return true;
   }
 
+  let mediaStoragePath:string|null=null;
+  let messageText=String(farmerMessageMatch?.[1]??normalizedMessage).trim().slice(0,2000);
+  let messageType="text",mediaMimeType:string|null=null,mediaFileName:string|null=null;
+  if(voice){
+    const downloaded=await downloadBaleVoice(voice.fileId);
+    const extension=downloaded.fileName.split(".").pop()||"ogg";
+    mediaStoragePath=targetThreadId+"/"+String(updateId)+"."+extension;
+    const {error:uploadError}=await admin.storage.from("marketplace-message-media").upload(mediaStoragePath,downloaded.audio,{contentType:downloaded.mimeType,upsert:true});
+    if(uploadError)throw new Error("BALE_BUYER_VOICE_STORAGE_FAILED");
+    messageText="پیام صوتی";
+    messageType="voice";mediaMimeType=downloaded.mimeType;mediaFileName=downloaded.fileName;
+  }
   const { error: messageError } = await admin.from("marketplace_buyer_inbox_messages").insert({
-    thread_id: order.buyer_inbox_thread_id,
-    source_order_id: order.id,
+    thread_id: targetThreadId,
+    source_order_id: order?.id||null,
     sender_type: "buyer",
-    message_text: String(farmerMessageMatch?.[1] ?? "").trim().slice(0, 2000),
+    message_text: messageText,
     source_type: "bale",
     delivery_status: "sent",
+    message_type:messageType,
+    media_storage_path:mediaStoragePath,
+    media_mime_type:mediaMimeType,
+    media_file_name:mediaFileName,
   });
   if (messageError) {
     await admin.from("marketplace_channel_events").update({ processing_status: "failed" })
@@ -628,7 +645,7 @@ async function routeBaleOrderMessage(
   await admin.from("marketplace_channel_conversations").update({
     last_message_at: new Date().toISOString(),
     updated_at: new Date().toISOString(),
-  }).eq("id", conversation.id);
+  }).eq("id", conversation?.id||"");
   await admin.from("marketplace_channel_events").update({
     processing_status: "processed",
     processed_at: new Date().toISOString(),
@@ -1992,15 +2009,18 @@ Deno.serve(async (req: Request) => {
     const chatType = chat?.type;
     const chatId = chat?.id;
     const senderId = sender?.id;
-    const messageId = message.message_id;
+      const messageId = message.message_id;
     const text = typeof message.text === "string" ? message.text.trim() : "";
+    const voicePayload=message.voice&&typeof message.voice==="object"?message.voice as Record<string,unknown>:null;
+    const voiceFileId=typeof voicePayload?.file_id==="string"?voicePayload.file_id:"";
+    const voiceMimeType=typeof voicePayload?.mime_type==="string"?voicePayload.mime_type:"audio/ogg";
     if (
       chatType !== "private" ||
       !sender ||
       (typeof chatId !== "number" && typeof chatId !== "string") ||
       (typeof senderId !== "number" && typeof senderId !== "string") ||
       (typeof messageId !== "number" && typeof messageId !== "string") ||
-      !text
+      (!text&&!voiceFileId)
     ) {
       return json({ ok: true, ignored: true });
     }
@@ -2039,7 +2059,7 @@ Deno.serve(async (req: Request) => {
       return json({ ok: true, bale_order_flow: true });
     }
 
-    if (await routeBaleOrderMessage(chatId, senderId, updateId, text)) {
+    if (await routeBaleOrderMessage(chatId, senderId, updateId, text,voiceFileId?{fileId:voiceFileId,mimeType:voiceMimeType}:undefined)) {
       return json({ ok: true, buyer_order_message: true });
     }
 
