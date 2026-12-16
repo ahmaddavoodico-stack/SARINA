@@ -137,6 +137,6 @@ Deno.serve(async(req:Request)=>{
  const buyerNames=new Map((buyerProfiles||[]).map((item:any)=>[item.id,item.full_name]));
  const leadRows=(leads||[]).map((lead:any)=>({id:lead.id,buyer_profile_id:lead.buyer_profile_id,buyer_name:lead.buyer_name||buyerNames.get(lead.buyer_profile_id)||"خریدار",thread_id:lead.buyer_inbox_thread_id,is_lead:true,
   order_number:"درخواست خرید",status:lead.stage,updated_at:lead.updated_at||lead.created_at,
-  buyer_name:lead.buyer_name,messages:leadGrouped.get(lead.buyer_inbox_thread_id)||[]}));
+  messages:leadGrouped.get(lead.buyer_inbox_thread_id)||[]}));
  return reply(200,{ok:true,orders:(orders||[]).map((order:any)=>({...order,buyer_name:buyerNames.get(order.buyer_user_id)||"خریدار",messages:grouped.get(order.id)||[]})),leads:leadRows},origin);
 });
