@@ -578,7 +578,7 @@ async function routeBaleOrderMessage(
 
   if (isOrderCancellation) {
     if (!order?.id) { await sendBaleMessage(chatId,"سفارشی برای لغو در این گفت‌وگو پیدا نشد."); return true; }
-    if (["awaiting_invoice_confirmation", "pending_seller_confirmation", "awaiting_payment"].includes(order.status)) {
+    if (!["awaiting_invoice_confirmation", "pending_seller_confirmation", "awaiting_payment"].includes(order.status)) {
       await admin.from("marketplace_channel_events").update({ processing_status: "processed", processed_at: new Date().toISOString() })
         .eq("channel", "bale").eq("external_event_id", String(updateId));
       await sendBaleMessage(chatId, "این سفارش در وضعیت فعلی قابل لغو نیست. اگر نیاز به پیگیری داری، همین‌جا پیام بفرست.");
@@ -2009,7 +2009,7 @@ Deno.serve(async (req: Request) => {
     const chatType = chat?.type;
     const chatId = chat?.id;
     const senderId = sender?.id;
-      const messageId = message.message_id;
+    const messageId = message.message_id;
     const text = typeof message.text === "string" ? message.text.trim() : "";
     const voicePayload=message.voice&&typeof message.voice==="object"?message.voice as Record<string,unknown>:null;
     const voiceFileId=typeof voicePayload?.file_id==="string"?voicePayload.file_id:"";
