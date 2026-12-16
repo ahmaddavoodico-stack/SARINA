@@ -74,7 +74,25 @@ const useFarmStore = create((set, get) => ({
   setHeading(h) { if (get().heading !== h) set({ heading: h }); },
   beginPlacement(draft, initialPoint = [0, 0]) { set((s) => ({ placementMode: true, placementPoint: initialPoint, placementStartPoint: null, placementDragOffset: [0, 0], placementDraft: draft, placementDragging: false, placementLocked: false, cameraMode: s.cameraMode === 'isometric' ? s.cameraMode : 'isometric', cameraSeq: s.cameraMode === 'isometric' ? s.cameraSeq : s.cameraSeq + 1, selectedId: null, inspector: null })); },
   addPlacedStructure(structure) { set((s) => s.model ? { model: { ...s.model, structures: [...(s.model.structures || []), structure] } } : {}); },
-  updatePlacedStructure(structure) { set((s) => s.model ? { model: { ...s.model, structures: (s.model.structures || []).map((item) => item.id === structure.id ? structure : item) } } : {}); },
+  updatePlacedStructure(structure) {
+    set((s) => {
+      if (!s.model) return {};
+      const targetAssetId = String(structure.assetId || structure.id || "").replace(/^asset-/, "");
+      let replaced = false;
+      const structures = (s.model.structures || []).reduce((next, item) => {
+        const itemAssetId = String(item.assetId || item.id || "").replace(/^asset-/, "");
+        const matches = item.id === structure.id || (targetAssetId && itemAssetId === targetAssetId);
+        if (!matches) { next.push(item); return next; }
+        if (!replaced) {
+          next.push({ ...item, ...structure, id: structure.id, assetId: targetAssetId });
+          replaced = true;
+        }
+        return next;
+      }, []);
+      if (!replaced) structures.push({ ...structure, assetId: targetAssetId });
+      return { model: { ...s.model, structures } };
+    });
+  },
   lockPlacement() { set({ placementDragging: false, placementLocked: true, placementStartPoint: null, placementDragOffset: [0, 0] }); },
   updatePlacementDraft(draft) { set((s) => ({ placementDraft: s.placementDraft ? { ...s.placementDraft, ...draft } : s.placementDraft })); },
   setPlacementPreviewPoint(point) { if (get().placementMode && !get().placementDragging && !get().placementLocked) set({ placementPoint: point }); },

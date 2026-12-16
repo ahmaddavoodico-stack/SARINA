@@ -184,12 +184,12 @@ function StructureInfoControl({ s }) {
   const pipeDrawingMode = useFarmStore((st) => st.pipeDrawingMode);
   if (pipeDrawingMode) return null;
   const stop = (event) => { event.stopPropagation(); event.nativeEvent.stopImmediatePropagation?.(); };
-  const buttonStyle = { width: 36, height: 36, border: '2px solid white', borderRadius: '50%', boxShadow: '0 3px 12px #203b2860', cursor: 'pointer', touchAction: 'manipulation', display: 'grid', placeItems: 'center', padding: 0 };
+  const buttonStyle = { width: 52, height: 52, minWidth: 52, minHeight: 52, border: '3px solid white', borderRadius: '50%', boxShadow: '0 4px 14px #203b2870', cursor: 'pointer', touchAction: 'manipulation', display: 'grid', placeItems: 'center', padding: 0, fontSize: 26 };
   const assetId = String(s.id).replace(/^asset-/, '');
-  return <Html position={[s.x, s.y + (s.footprint?.height || 3) + 2.0, s.z]} center distanceFactor={18} zIndexRange={[90, 0]} style={{ pointerEvents: 'auto' }}>
-    <div dir="rtl" style={{ display: 'flex', alignItems: 'center', gap: 7, padding: 4, borderRadius: 24, background: '#ffffffd9', border: '1px solid #d5e0d1', boxShadow: '0 2px 9px #203b2825' }}>
-      <button type="button" aria-label="توضیحات دارایی" title="توضیحات" onPointerDown={stop} onClick={(event) => { event.stopPropagation(); select(s.id); }} style={{ ...buttonStyle, background: '#ffffff', color: '#176b3a', fontSize: 20, fontWeight: 900 }}>i</button>
-      {String(s.id).startsWith('asset-') && <button type="button" aria-label="ویرایش دارایی" title="ویرایش" onPointerDown={stop} onClick={(event) => { event.stopPropagation(); window.dispatchEvent(new CustomEvent('sarina:edit-farm-asset', { detail: { assetId } })); }} style={{ ...buttonStyle, background: '#176b3a', color: '#ffffff', fontSize: 19, fontWeight: 900 }}>✎</button>}
+  return <Html position={[s.x, s.y + (s.footprint?.height || 3) + 2.0, s.z]} center distanceFactor={24} zIndexRange={[90, 0]} style={{ pointerEvents: 'auto' }}>
+    <div dir="rtl" style={{ display: 'flex', alignItems: 'center', gap: 10, padding: 6, borderRadius: 28, background: '#ffffffd9', border: '1px solid #d5e0d1', boxShadow: '0 2px 9px #203b2825' }}>
+      <button type="button" aria-label="توضیحات دارایی" title="توضیحات" onPointerDown={stop} onClick={(event) => { event.stopPropagation(); select(s.id); }} style={{ ...buttonStyle, background: '#ffffff', color: '#176b3a', fontSize: 25, fontWeight: 900 }}>i</button>
+      {String(s.id).startsWith('asset-') && <button type="button" aria-label="ویرایش دارایی" title="ویرایش" onPointerDown={stop} onClick={(event) => { event.stopPropagation(); window.dispatchEvent(new CustomEvent('sarina:edit-farm-asset', { detail: { assetId } })); }} style={{ ...buttonStyle, background: '#176b3a', color: '#ffffff', fontSize: 25, fontWeight: 900 }}>✎</button>}
     </div>
   </Html>;
 }
