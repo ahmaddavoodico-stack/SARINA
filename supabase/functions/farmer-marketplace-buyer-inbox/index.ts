@@ -123,5 +123,7 @@ Deno.serve(async(req:Request)=>{
  for(const item of leadsResult.data||[])leadsByThread.set(item.buyer_inbox_thread_id,[...(leadsByThread.get(item.buyer_inbox_thread_id)||[]),item]);
  const rows=threads.map((thread:any)=>({...thread,buyer:profileById.get(thread.buyer_profile_id)||null,
   orders:ordersByThread.get(thread.id)||[],leads:leadsByThread.get(thread.id)||[],messages:messagesByThread.get(thread.id)||[]}));
- return reply(200,{ok:true,threads:rows,orders:ordersResult.data||[],leads:leadsResult.data||[]},origin);
+ const legacyOrders=(ordersResult.data||[]).map((order:any)=>({...order,messages:(messagesByThread.get(order.buyer_inbox_thread_id)||[]).filter((m:any)=>m.source_order_id===order.id)}));
+ const legacyLeads=(leadsResult.data||[]).map((lead:any)=>({...lead,messages:(messagesByThread.get(lead.buyer_inbox_thread_id)||[]).filter((m:any)=>!m.source_order_id)}));
+ return reply(200,{ok:true,threads:rows,orders:legacyOrders,leads:legacyLeads},origin);
 });
