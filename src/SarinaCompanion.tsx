@@ -195,7 +195,8 @@ export default function SarinaCompanion({isAdmin=false,role="farmer",userId,unre
   return()=>{active=false;};
  },[welcomeSeenKey,userId]);
  const[drawerOpen,setDrawerOpen]=useState(true);
- const[conversationMode,setConversationMode]=useState<"sarina"|"specialist"|"inbox"|"expert">("sarina");\n const[returnToInbox,setReturnToInbox]=useState(false);
+ const[conversationMode,setConversationMode]=useState<"sarina"|"specialist"|"inbox"|"expert">("sarina");
+ const[returnToInbox,setReturnToInbox]=useState(false);
  const[workflowContext,setWorkflowContext]=useState<"productivity"|"store"|null>(null),[workflowFarmId,setWorkflowFarmId]=useState("");
  useEffect(()=>{if(!open||conversationMode!=="sarina"){setWorkflowContext(null);setWorkflowFarmId("");}},[open,conversationMode]);
  const[expertChatProfile,setExpertChatProfile]=useState<{id:string;verification_status:string}|null>(null);
