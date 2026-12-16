@@ -67,6 +67,8 @@ const useFarmStore = create((set, get) => ({
     const inspector = farmEngine.getEntity(id);
     set({ selectedId: id, inspector, hoveredId: null });
   },
+  // Select a map asset to reveal its 3D action controls without opening the details inspector.
+  selectForActions(id) { set({ selectedId: id || null, inspector: null, hoveredId: null }); },
   clearSelection() { set({ selectedId: null, inspector: null }); },
   hover(id) { if (get().hoveredId !== id) set({ hoveredId: id }); },
   toggleLayer(key) { set((s) => ({ layers: { ...s.layers, [key]: !(s.layers[key] ?? true) } })); },
