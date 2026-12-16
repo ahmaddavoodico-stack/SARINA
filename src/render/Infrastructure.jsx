@@ -95,7 +95,11 @@ function StructureBody({ s }) {
   const hover = useFarmStore((st) => st.hover);
   const pipeDrawingMode = useFarmStore((st) => st.pipeDrawingMode);
   const pick = pipeDrawingMode ? {} : {
-    onClick: (event) => { event.stopPropagation(); selectForActions(s.id); },
+    onClick: (event) => {
+      event.stopPropagation();
+      selectForActions(s.id);
+      window.dispatchEvent(new CustomEvent('sarina:focus-asset-select', { detail: { x: s.x, y: s.y, z: s.z } }));
+    },
     onPointerOver: (event) => { event.stopPropagation(); hover(s.id); document.body.style.cursor = 'pointer'; },
     onPointerOut: () => { hover(null); document.body.style.cursor = 'default'; },
   };
@@ -240,14 +244,14 @@ function StructureInfoControl({ s }) {
           onPointerOut={() => { document.body.style.cursor = 'default'; }}>
           <mesh castShadow receiveShadow>
             <boxGeometry args={[2.15, 1.15, 0.28]} />
-            <meshStandardMaterial color="#176b3a" metalness={0.22} roughness={0.3} />
+            <meshStandardMaterial color="#39ff14" emissive="#39ff14" emissiveIntensity={1.35} metalness={0.12} roughness={0.22} />
           </mesh>
           <mesh position={[0, 0, 0.16]}>
             <boxGeometry args={[2.02, 1.02, 0.035]} />
-            <meshStandardMaterial color="#258451" roughness={0.35} />
+            <meshStandardMaterial color="#39ff14" emissive="#20ff00" emissiveIntensity={1.8} roughness={0.2} />
           </mesh>
-          <Text position={[0, 0.18, 0.19]} fontSize={0.39} color="#ffffff" anchorX="center" anchorY="middle">✎</Text>
-          <Text position={[0, -0.23, 0.19]} fontSize={0.23} color="#ffffff" anchorX="center" anchorY="middle">ویرایش</Text>
+          <Text position={[0, 0.18, 0.19]} fontSize={0.39} color="#063b16" anchorX="center" anchorY="middle">✎</Text>
+          <Text position={[0, -0.23, 0.19]} fontSize={0.23} color="#063b16" anchorX="center" anchorY="middle">ویرایش</Text>
         </group>
       )}
       {showInfo && (
@@ -255,7 +259,7 @@ function StructureInfoControl({ s }) {
           <div dir="rtl" style={{ minWidth: 190, maxWidth: 240, padding: '12px 14px', borderRadius: 15, background: 'linear-gradient(145deg,#ffffff,#f0f7f0)', border: '1px solid #c8d9cb', boxShadow: '0 8px 24px #102d2450', color: '#244634', fontFamily: 'inherit', fontSize: 13, textAlign: 'right' }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginBottom: 8 }}>
               <strong>{s.name || 'اطلاعات دارایی'}</strong>
-              <button type="button" aria-label="بستن اطلاعات" onPointerDown={stop} onClick={(event) => { stop(event); setShowInfo(false); useFarmStore.getState().clearSelection(); }}
+              <button type="button" aria-label="بستن اطلاعات" onPointerDown={stop} onClick={(event) => { stop(event); setShowInfo(false); }}
                 style={{ border: 0, borderRadius: 9, background: '#e3eee5', color: '#245a39', width: 28, height: 28, fontSize: 17, fontWeight: 900 }}>×</button>
             </div>
             {details.map(([label, value]) => <div key={label} style={{ padding: '4px 0', borderTop: '1px solid #e0e9e1' }}><span style={{ color: '#6a806f' }}>{label}: </span><strong>{value}</strong></div>)}
