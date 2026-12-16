@@ -100,6 +100,10 @@ function PlacementPreview({ geometry }) {
     event.stopPropagation();
     window.dispatchEvent(new CustomEvent('sarina:placement-rotation', { detail: Number(event.target.value) }));
   };
+  const sendKind = (event) => {
+    event.stopPropagation();
+    window.dispatchEvent(new CustomEvent('sarina:placement-kind', { detail: String(event.target.value) }));
+  };
   const sendScale = (event) => {
     event.stopPropagation();
     window.dispatchEvent(new CustomEvent('sarina:placement-scale', { detail: Number(event.target.value) }));
@@ -117,6 +121,17 @@ function PlacementPreview({ geometry }) {
           style={{ display: 'flex', alignItems: 'center', gap: 7, padding: '5px 7px', borderRadius: 22, background: '#ffffffed', border: '1px solid #c8d8c6', boxShadow: '0 3px 12px #203b2830', whiteSpace: 'nowrap' }}>
           {showControls ? <>
             <span style={{ fontSize: 10, fontWeight: 800, color: '#31543c', maxWidth: 90, overflow: 'hidden', textOverflow: 'ellipsis' }}>{draft.name || 'سازه'}</span>
+            {draft.editAssetId && <select aria-label="تغییر نوع سازه" title="تغییر نوع سازه" value={draft.kind} onChange={sendKind}
+              style={{ maxWidth: 112, minWidth: 88, border: '1px solid #c8d8c6', borderRadius: 9, padding: '4px 5px', background: '#fff', color: '#31543c', fontSize: 10, fontWeight: 700 }}>
+              <option value="house">خانه و ساختمان</option>
+              <option value="warehouse">انبار کشاورزی</option>
+              <option value="livestock_shed">دامداری و آغل</option>
+              <option value="greenhouse">گلخانه</option>
+              <option value="water_tank">مخزن آب</option>
+              <option value="water_reservoir">استخر بتنی</option>
+              <option value="fish_pond">استخر خاکی</option>
+              <option value="pump_house">ایستگاه پمپاژ</option>
+            </select>}
             <input aria-label="تنظیم اندازه ماکت" title="اندازه ماکت" type="range" min="0.5" max="8" step="0.1" value={scale}
               onChange={sendScale} style={{ width: 90, accentColor: '#39834f', margin: 0 }} />
             <span style={{ fontSize: 9, color: '#526b56' }}>{scale.toFixed(1)}×</span>

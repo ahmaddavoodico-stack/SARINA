@@ -193,6 +193,13 @@ export default function FarmAssetPlacementPanel({ farmId, fields, placementEnabl
     updatePlacementDraft({ yawRad: value * Math.PI / 180 });
   }
 
+  function changeKind(value: string) {
+    if (!catalog[value as Kind]) return;
+    const kind = value as Kind;
+    setIntent((current) => current ? { ...current, kind } : current);
+    updatePlacementDraft({ kind });
+  }
+
   async function startEditing(assetId: string) {
     if (!assetId || !projection) return;
     const { data, error } = await db.from('farm_assets').select('id,asset_type,asset_name,location,notes,metadata').eq('id', assetId).eq('farm_id', farmId).maybeSingle();
@@ -315,15 +322,18 @@ export default function FarmAssetPlacementPanel({ farmId, fields, placementEnabl
     const onScale = (event: Event) => changeScale(Number((event as CustomEvent).detail));
     const onConfirm = () => { void save(); };
     const onRotation = (event: Event) => changeRotation(Number((event as CustomEvent).detail));
+    const onKind = (event: Event) => changeKind(String((event as CustomEvent).detail || ''));
     const onEdit = (event: Event) => { const id = String((event as CustomEvent).detail?.assetId || ''); if (id) void startEditing(id); };
     window.addEventListener("sarina:placement-scale", onScale);
     window.addEventListener("sarina:placement-confirm", onConfirm);
     window.addEventListener('sarina:placement-rotation', onRotation);
+    window.addEventListener('sarina:placement-kind', onKind);
     window.addEventListener('sarina:edit-farm-asset', onEdit);
     return () => {
       window.removeEventListener("sarina:placement-scale", onScale);
       window.removeEventListener("sarina:placement-confirm", onConfirm);
       window.removeEventListener('sarina:placement-rotation', onRotation);
+      window.removeEventListener('sarina:placement-kind', onKind);
       window.removeEventListener('sarina:edit-farm-asset', onEdit);
     };
   }, [save, editingAssetId, projection]);
