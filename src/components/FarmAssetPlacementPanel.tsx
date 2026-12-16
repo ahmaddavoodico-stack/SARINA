@@ -98,6 +98,7 @@ export default function FarmAssetPlacementPanel({ farmId, fields, placementEnabl
   const registerExpectedStructureNames = useFarmStore((s: any) => s.registerExpectedStructureNames);
   const setExpectedStructureInventoryLoaded = useFarmStore((s: any) => s.setExpectedStructureInventoryLoaded);
   const updatePlacedStructure = useFarmStore((s: any) => s.updatePlacedStructure);
+  const setCameraMode = useFarmStore((s: any) => s.setCameraMode);
   const placementLocked = useFarmStore((s: any) => s.placementLocked);
   const beginPlacement = useFarmStore((s: any) => s.beginPlacement);
   const updatePlacementDraft = useFarmStore((s: any) => s.updatePlacementDraft);
@@ -196,7 +197,11 @@ export default function FarmAssetPlacementPanel({ farmId, fields, placementEnabl
   async function startEditing(assetId: string) {
     if (!assetId || !projection) return;
     const { data, error } = await db.from('farm_assets').select('id,asset_type,asset_name,location,notes,metadata').eq('id', assetId).eq('farm_id', farmId).maybeSingle();
-    if (error || !data) { console.error('Could not load farm asset for editing:', error); return; }
+    if (error || !data) {
+      console.error('Could not load farm asset for editing:', error);
+      window.dispatchEvent(new CustomEvent("sarina:placement-save-status", { detail: { message: error?.message || "اطلاعات این دارایی برای ویرایش دریافت نشد. دوباره تلاش کنید." } }));
+      return;
+    }
     const meta = data.metadata || {};
     const kind = (catalog[meta.kind as Kind] ? meta.kind : resolveKind({ name: data.asset_name, asset_type: data.asset_type })) as Kind;
     const def = catalog[kind];
@@ -214,6 +219,8 @@ export default function FarmAssetPlacementPanel({ farmId, fields, placementEnabl
     setScale(currentScale);
     beginPlacement({ kind, scale: currentScale, name: String(data.asset_name || def.label), yawRad, editAssetId: assetId }, local);
     lockPlacement();
+    // Editing always opens in a true overhead view so the farmer can reposition the asset precisely.
+    setCameraMode("overview");
   }
 
   function changeScale(value: number) {
