@@ -98,6 +98,7 @@ export default function FarmAssetPlacementPanel({ farmId, fields, placementEnabl
   const registerExpectedStructureNames = useFarmStore((s: any) => s.registerExpectedStructureNames);
   const setExpectedStructureInventoryLoaded = useFarmStore((s: any) => s.setExpectedStructureInventoryLoaded);
   const updatePlacedStructure = useFarmStore((s: any) => s.updatePlacedStructure);
+  const setCameraMode = useFarmStore((s: any) => s.setCameraMode);
   const placementLocked = useFarmStore((s: any) => s.placementLocked);
   const beginPlacement = useFarmStore((s: any) => s.beginPlacement);
   const updatePlacementDraft = useFarmStore((s: any) => s.updatePlacementDraft);
@@ -196,7 +197,11 @@ export default function FarmAssetPlacementPanel({ farmId, fields, placementEnabl
   async function startEditing(assetId: string) {
     if (!assetId || !projection) return;
     const { data, error } = await db.from('farm_assets').select('id,asset_type,asset_name,location,notes,metadata').eq('id', assetId).eq('farm_id', farmId).maybeSingle();
-    if (error || !data) { console.error('Could not load farm asset for editing:', error); return; }
+    if (error || !data) {
+      console.error('Could not load farm asset for editing:', error);
+      window.dispatchEvent(new CustomEvent("sarina:placement-save-status", { detail: { message: error?.message || "اطلاعات این دارایی برای ویرایش دریافت نشد. دوباره تلاش کنید." } }));
+      return;
+    }
     const meta = data.metadata || {};
     const kind = (catalog[meta.kind as Kind] ? meta.kind : resolveKind({ name: data.asset_name, asset_type: data.asset_type })) as Kind;
     const def = catalog[kind];
@@ -214,6 +219,8 @@ export default function FarmAssetPlacementPanel({ farmId, fields, placementEnabl
     setScale(currentScale);
     beginPlacement({ kind, scale: currentScale, name: String(data.asset_name || def.label), yawRad, editAssetId: assetId }, local);
     lockPlacement();
+    // Editing always opens in a true overhead view so the farmer can reposition the asset precisely.
+    setCameraMode("overview");
   }
 
   function changeScale(value: number) {
@@ -259,8 +266,9 @@ export default function FarmAssetPlacementPanel({ farmId, fields, placementEnabl
     try {
       let savedId = editingAssetId;
       if (editingAssetId) {
-        const { error: updateError } = await db.from('farm_assets').update(payload).eq('id', editingAssetId).eq('farm_id', farmId);
+        const { data: updated, error: updateError } = await db.from('farm_assets').update(payload).eq('id', editingAssetId).eq('farm_id', farmId).select("id").single();
         if (updateError) throw updateError;
+        if (!updated?.id) throw new Error("دارایی برای ویرایش پیدا نشد یا دسترسی ذخیره تغییرات وجود ندارد.");
       } else {
         const { data: inserted, error: insertError } = await db.from("farm_assets").insert(payload).select("id").single();
         if (insertError) throw insertError;
@@ -282,11 +290,23 @@ export default function FarmAssetPlacementPanel({ farmId, fields, placementEnabl
         footprint: { width, depth, height, diameter: width },
         details: { measurementStatus: "display_scale_only", dimensionsAreDisplayOnly: true, visualScale },
       };
-      if (editingAssetId) updatePlacedStructure(placedStructure); else addPlacedStructure(placedStructure);
+      if (editingAssetId) {
+        const replaced = updatePlacedStructure(placedStructure);
+        if (!replaced) {
+          window.dispatchEvent(new CustomEvent("sarina:placement-save-status", { detail: { message: "تغییرات در پایگاه داده ذخیره شد، اما سازهٔ قبلی در نمای فعلی پیدا نشد؛ نقشه را تازه‌سازی کنید تا نسخهٔ ذخیره‌شده بارگذاری شود." } }));
+        } else {
+          window.dispatchEvent(new CustomEvent("sarina:placement-save-status", { detail: { message: "تغییرات بنا ذخیره و در نقشه جایگزین شد." } }));
+        }
+      } else {
+        addPlacedStructure(placedStructure);
+        window.dispatchEvent(new CustomEvent("sarina:placement-save-status", { detail: { message: "جانمایی بنا ذخیره شد." } }));
+      }
       savedAssetNamesRef.current.add(intent.name.toLowerCase());
       setIntent(null); setScale(1); setEditingAssetId(null); cancelPlacement();
     } catch (error) {
+      const message = error instanceof Error ? error.message : "ذخیره تغییرات بنا انجام نشد.";
       console.error("Failed to save farm asset placement:", error);
+      window.dispatchEvent(new CustomEvent("sarina:placement-save-status", { detail: { message } }));
     }
   }
 

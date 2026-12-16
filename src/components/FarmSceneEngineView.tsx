@@ -275,8 +275,16 @@ export default function FarmSceneEngineView({ farm, fields, crops, height = "cla
       const detail = (event as CustomEvent<{ farmId?: string }>).detail;
       if (detail?.farmId === farm.id) { setInfrastructureStageActive(true); setShowInfrastructurePanel(true); }
     };
+    const placementSaveStatus = (event: Event) => {
+      const detail = (event as CustomEvent<{ message?: string }>).detail;
+      setWorkflowNotice(String(detail?.message || "وضعیت ذخیره‌سازی بنا مشخص نیست."));
+    };
     window.addEventListener("sarina:begin-infrastructure-stage", beginInfrastructureStage);
-    return () => window.removeEventListener("sarina:begin-infrastructure-stage", beginInfrastructureStage);
+    window.addEventListener("sarina:placement-save-status", placementSaveStatus);
+    return () => {
+      window.removeEventListener("sarina:begin-infrastructure-stage", beginInfrastructureStage);
+      window.removeEventListener("sarina:placement-save-status", placementSaveStatus);
+    };
   }, [farm.id]);
 
   useEffect(() => {
