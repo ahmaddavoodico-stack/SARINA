@@ -108,7 +108,7 @@ Deno.serve(async(req:Request)=>{
  }
 
  const {data:orders,error:ordersError}=await admin.from("marketplace_orders")
-  .select("id,order_number,status,buyer_inbox_thread_id,placed_at,updated_at")
+  .select("id,order_number,status,buyer_user_id,buyer_inbox_thread_id,placed_at,updated_at")
   .in("seller_id",sellerIds).not("buyer_inbox_thread_id","is",null)
   .order("updated_at",{ascending:false}).limit(100);
  if(ordersError)return reply(503,{ok:false,code:"ORDERS_LOAD_FAILED"},origin);
@@ -131,8 +131,12 @@ Deno.serve(async(req:Request)=>{
  if(leadMessagesError)return reply(503,{ok:false,code:"LEAD_MESSAGES_LOAD_FAILED"},origin);
  const leadGrouped=new Map<string,any[]>();
  for(const item of leadMessages||[]){const key=item.thread_id;leadGrouped.set(key,[...(leadGrouped.get(key)||[]),item]);}
- const leadRows=(leads||[]).map((lead:any)=>({id:lead.id,thread_id:lead.buyer_inbox_thread_id,is_lead:true,
+ const buyerIds=[...new Set([...(orders||[]).map((item:any)=>item.buyer_user_id),...(leads||[]).map((item:any)=>item.buyer_profile_id)].filter(Boolean))];
+ const {data:buyerProfiles,error:buyerProfilesError}=buyerIds.length?await admin.from("users").select("id,full_name").in("id",buyerIds):{data:[],error:null};
+ if(buyerProfilesError)return reply(503,{ok:false,code:"BUYER_PROFILES_LOAD_FAILED"},origin);
+ const buyerNames=new Map((buyerProfiles||[]).map((item:any)=>[item.id,item.full_name]));
+ const leadRows=(leads||[]).map((lead:any)=>({id:lead.id,buyer_profile_id:lead.buyer_profile_id,buyer_name:lead.buyer_name||buyerNames.get(lead.buyer_profile_id)||"خریدار",thread_id:lead.buyer_inbox_thread_id,is_lead:true,
   order_number:"درخواست خرید",status:lead.stage,updated_at:lead.updated_at||lead.created_at,
   buyer_name:lead.buyer_name,messages:leadGrouped.get(lead.buyer_inbox_thread_id)||[]}));
- return reply(200,{ok:true,orders:(orders||[]).map((order:any)=>({...order,messages:grouped.get(order.id)||[]})),leads:leadRows},origin);
+ return reply(200,{ok:true,orders:(orders||[]).map((order:any)=>({...order,buyer_name:buyerNames.get(order.buyer_user_id)||"خریدار",messages:grouped.get(order.id)||[]})),leads:leadRows},origin);
 });
