@@ -387,14 +387,14 @@ function BuyerInboxPanel({ onClose, sessionToken, buyer }) {
     <section className="inquiry-modal buyer-inbox-modal" role="dialog" aria-modal="true" aria-labelledby="buyer-inbox-title">
       <button className="inquiry-close" type="button" onClick={onClose} aria-label="بستن">×</button>
       <span className="eyebrow">SARINA MARKET · {buyer.display_name}</span>
-      <h2 id="buyer-inbox-title">فاکتورهای من</h2>
+      <h2 id="buyer-inbox-title">ارتباط با فروشندگان من</h2>
       {!activeThread ? <>
-        <p>برای مشاهده فاکتورها و تمام مکاتبات، فروشنده موردنظر را انتخاب کنید.</p>
+        <p>فروشنده را انتخاب کنید تا همه سفارش‌ها، فاکتورها و گفت‌وگوی اختصاصی او را یکجا ببینید.</p>
         <div className="buyer-seller-list">
           {loading?<p>در حال دریافت فاکتورها...</p>:threads.length?threads.map(thread=><button key={thread.id} type="button" className="buyer-seller-card" onClick={()=>{setActiveThreadId(thread.id);setReplyTo(null);setDraft("");}}>
-            <span><b>{thread.seller?.display_name||"فروشنده"}</b><small>{(thread.orders||[]).length} فاکتور · {(thread.messages||[]).length} پیام</small></span>
+            <span><b>{thread.seller?.display_name||"فروشنده"}</b><small>{(thread.orders||[]).length} سفارش / فاکتور · {(thread.leads||[]).length} درخواست · {(thread.messages||[]).length} پیام</small></span>
             <span className="buyer-seller-arrow">←</span>
-          </button>):<p className="buyer-inbox-empty">هنوز فاکتور یا گفت‌وگویی برای این حساب ثبت نشده است.</p>}
+          </button>):<p className="buyer-inbox-empty">هنوز ارتباط یا سفارشی با فروشنده‌ای برای این حساب ثبت نشده است.</p>}
         </div>
       </>:<>
         <button type="button" className="buyer-inbox-back" onClick={()=>{setActiveThreadId("");setReplyTo(null);}}>← بازگشت به فروشندگان</button>
@@ -602,7 +602,7 @@ function App() {
       <header className="topbar">
         <a className="brand" href="#" aria-label="SARINA"><span className="brand-mark">S</span><span>SARINA</span></a>
         <nav><a href="#market">فروشگاه محصولات</a><a href="#wholesale">خرید عمده</a><a href="#about">درباره SARINA</a></nav>
-        <button type="button" className="inbox-nav-button" onClick={openBuyerInbox}>فاکتورهای من</button>
+        <button type="button" className="inbox-nav-button" onClick={openBuyerInbox}>فروشندگان و فاکتورهای من</button>
         <button type="button" className="buyer-login-button" onClick={buyer?handleBuyerLogout:()=>setBuyerAuthOpen(true)}>{buyer?("خروج · "+(buyer.first_name||buyer.display_name)):"ورود خریدار"}</button>
         <a className="login" href="https://sarina-two.vercel.app">ورود کشاورزان <span>↗</span></a>
       </header>

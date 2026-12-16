@@ -94,8 +94,12 @@ Deno.serve(async(req:Request)=>{
    .eq("buyer_profile_id",session.buyer_profile_id).not("buyer_inbox_thread_id","is",null)
    .order("updated_at",{ascending:false}).limit(100);
   if(leadsError)return respond(503,{ok:false,code:"BUYER_INQUIRIES_LOAD_FAILED"},origin);
-  const threadIds=[...new Set([...(orders||[]).map((x:any)=>x.buyer_inbox_thread_id),...(leads||[]).map((x:any)=>x.buyer_inbox_thread_id)].filter(Boolean))];
-  const sellerIds=[...new Set([...(orders||[]).map((x:any)=>x.seller_id),...(leads||[]).map((x:any)=>x.seller_id)].filter(Boolean))];
+  const {data:buyerThreads,error:threadsError}=await admin.from("marketplace_buyer_inbox_threads")
+   .select("id,seller_id,buyer_profile_id,last_message_at,status")
+   .eq("buyer_profile_id",session.buyer_profile_id).order("last_message_at",{ascending:false}).limit(100);
+  if(threadsError)return respond(503,{ok:false,code:"BUYER_THREADS_LOAD_FAILED"},origin);
+  const threadIds=[...new Set([...(buyerThreads||[]).map((x:any)=>x.id),...(orders||[]).map((x:any)=>x.buyer_inbox_thread_id),...(leads||[]).map((x:any)=>x.buyer_inbox_thread_id)].filter(Boolean))];
+  const sellerIds=[...new Set([...(buyerThreads||[]).map((x:any)=>x.seller_id),...(orders||[]).map((x:any)=>x.seller_id),...(leads||[]).map((x:any)=>x.seller_id)].filter(Boolean))];
   const [sellerResult,messageResult,invoiceResult,itemResult]=await Promise.all([
    sellerIds.length?admin.from("marketplace_sellers").select("id,display_name,contact_phone,city,region").in("id",sellerIds):Promise.resolve({data:[],error:null}),
    threadIds.length?admin.from("marketplace_buyer_inbox_messages").select("id,thread_id,source_order_id,sender_type,message_text,reply_to_message_id,source_type,delivery_status,created_at").in("thread_id",threadIds).order("created_at",{ascending:true}).limit(2000):Promise.resolve({data:[],error:null}),
@@ -111,11 +115,12 @@ Deno.serve(async(req:Request)=>{
   const itemsByOrder=new Map<string,any[]>();
   for(const item of itemResult.data||[])itemsByOrder.set(item.order_id,[...(itemsByOrder.get(item.order_id)||[]),item]);
   const threadMap=new Map<string,any>();
-  const ensure=(id:string,seller_id:string)=>{if(!threadMap.has(id))threadMap.set(id,{id,thread_id:id,seller_id,seller:sellerById.get(seller_id)||null,orders:[],leads:[],messages:messagesByThread.get(id)||[]});return threadMap.get(id);};
+  const ensure=(id:string,seller_id:string,base:any={})=>{if(!threadMap.has(id))threadMap.set(id,{id,thread_id:id,seller_id,seller:sellerById.get(seller_id)||null,orders:[],leads:[],messages:messagesByThread.get(id)||[],...base});return threadMap.get(id);};
+  for(const thread of buyerThreads||[])ensure(thread.id,thread.seller_id,{status:thread.status,last_message_at:thread.last_message_at});
   for(const order of orders||[])ensure(order.buyer_inbox_thread_id,order.seller_id).orders.push({...order,invoice:invoicesByOrder.get(order.id)||null,items:itemsByOrder.get(order.id)||[]});
   for(const lead of leads||[])ensure(lead.buyer_inbox_thread_id,lead.seller_id).leads.push(lead);
   const threads=Array.from(threadMap.values()).map((thread:any)=>({...thread,
-   last_message_at:thread.messages.at(-1)?.created_at||thread.orders[0]?.updated_at||thread.leads[0]?.updated_at||null
+   last_message_at:thread.messages.at(-1)?.created_at||thread.last_message_at||thread.orders[0]?.updated_at||thread.leads[0]?.updated_at||null
   })).sort((a:any,b:any)=>new Date(b.last_message_at||0).getTime()-new Date(a.last_message_at||0).getTime());
   const messagesFor=(threadId:string)=>messagesByThread.get(threadId)||[];
   const legacyOrders=(orders||[]).map((order:any)=>({...order,seller:sellerById.get(order.seller_id)||null,
