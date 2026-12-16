@@ -85,21 +85,6 @@ async function sendBaleMessage(chatId: number | string, message: string, replyMa
   if (!response.ok || result.ok !== true) throw new Error("BALE_SEND_FAILED");
 }
 
-async function downloadBaleVoice(fileId:string):Promise<{audio:Blob;mimeType:string;fileName:string}>{
- const token=getBotToken();
- const metaResponse=await fetch(`${BALE_API}/bot${token}/getFile?file_id=${encodeURIComponent(fileId)}`,{signal:AbortSignal.timeout(10000)});
- const meta=await metaResponse.json().catch(()=>({}));
- const filePath=meta?.result?.file_path;
- if(!meta?.ok||typeof filePath!=="string"||!filePath||filePath.includes(".."))throw new Error("BALE_VOICE_FILE_LOOKUP_FAILED");
- const audioResponse=await fetch(`${BALE_API}/file/bot${token}/${filePath}`,{signal:AbortSignal.timeout(20000)});
- if(!audioResponse.ok)throw new Error("BALE_VOICE_DOWNLOAD_FAILED");
- const audio=await audioResponse.blob();
- if(!audio.size||audio.size>20*1024*1024)throw new Error("BALE_VOICE_SIZE_INVALID");
- const mimeType=audio.type||"audio/ogg";
- const extension=filePath.split(".").pop()?.toLowerCase().replace(/[^a-z0-9]/g,"")||"ogg";
- return {audio,mimeType,fileName:"bale-voice."+extension};
-}
-
 function getProductImageUrl(value: unknown): string | null {
   const candidates = Array.isArray(value) ? value : [value];
   for (const candidate of candidates) {
@@ -525,14 +510,15 @@ async function routeBaleOrderMessage(
   );
   const isMessagePrompt = /^(?:پیام به کشاورز|پیام برای کشاورز|✉️\s*پیام به فروشنده|پیام به فروشنده)$/u.test(normalizedMessage);
   const isOrderCancellation = /^(لغو سفارش|لغو|cancel order)$/iu.test(normalizedMessage);
-  const isExit = /^(?:↩️?\s*)?(?:خروج از فروشنده|خروج از گفت.?وگو|بازگشت به بازار|فهرست فروشندگان)$/u.test(normalizedMessage);
-  const hasVoice = Boolean(arguments.length); // Voice routing is handled by the dedicated update payload below.
-  if (!farmerMessageMatch && !isMessagePrompt && !isOrderCancellation && !isExit && !normalizedMessage) return false;
+
+  // An order link must not capture every ordinary Bale message. Only explicit
+  // farmer-message commands and order cancellation belong to the order inbox.
+  if (!farmerMessageMatch && !isMessagePrompt && !isOrderCancellation) return false;
 
   const admin = getAdminClient();
   const { data: identity, error: identityError } = await admin
     .from("marketplace_channel_identities")
-    .select("id,active_buyer_inbox_thread_id")
+    .select("id")
     .eq("channel", "bale")
     .eq("external_user_id", String(senderId))
     .eq("external_chat_id", String(chatId))
@@ -541,12 +527,6 @@ async function routeBaleOrderMessage(
   if (identityError) throw new Error("BALE_CHANNEL_IDENTITY_LOOKUP_FAILED");
   if (!identity?.id) return false;
 
-  if (isExit) {
-    await admin.from("marketplace_channel_identities").update({active_buyer_inbox_thread_id:null,updated_at:new Date().toISOString()}).eq("id",identity.id);
-    await sendBaleMessage(chatId,"از گفت‌وگوی این فروشنده خارج شدی. برای انتخاب فروشنده دیگر، «🤝 فروشندگان و فاکتورهای من» را بزن.",MARKET_KEYBOARD);
-    return true;
-  }
-  const activeThreadId=identity.active_buyer_inbox_thread_id as string|null;
   const { data: conversations, error: conversationError } = await admin
     .from("marketplace_channel_conversations")
     .select("id,source_order_id")
@@ -569,7 +549,7 @@ async function routeBaleOrderMessage(
   if (orderError || !order?.buyer_inbox_thread_id) throw new Error("BALE_ORDER_THREAD_UNAVAILABLE");
 
   if (isMessagePrompt) {
-    await sendBaleMessage(chatId, "گفت‌وگو با فروشنده فعال است. پیام متنی یا صوتی خود را همین‌جا ارسال کن؛ برای خروج «خروج از فروشنده» را بزن.");
+    await sendBaleMessage(chatId, "برای ارسال پیام به کشاورز، پیام خود را به این شکل بنوی:\nپیام به کشاورز: متن پیام");
     return true;
   }
 
@@ -632,16 +612,13 @@ async function routeBaleOrderMessage(
     return true;
   }
 
-  const targetThreadId=activeThreadId||order.buyer_inbox_thread_id;
-  if(!targetThreadId)return false;
   const { error: messageError } = await admin.from("marketplace_buyer_inbox_messages").insert({
-    thread_id: targetThreadId,
+    thread_id: order.buyer_inbox_thread_id,
     source_order_id: order.id,
     sender_type: "buyer",
-    message_text: String(farmerMessageMatch?.[1] ?? normalizedMessage).trim().slice(0, 2000),
+    message_text: String(farmerMessageMatch?.[1] ?? "").trim().slice(0, 2000),
     source_type: "bale",
     delivery_status: "sent",
-    message_type:"text",
   });
   if (messageError) {
     await admin.from("marketplace_channel_events").update({ processing_status: "failed" })
