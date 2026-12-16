@@ -120,3 +120,9 @@
 .sarina-answer-section-text{margin:0;padding:0 2px;color:inherit;white-space:pre-wrap;line-height:2}
 .sarina-answer-section-text+.sarina-answer-section-title{margin-top:5px}
 
+
+.sarina-inbox-reply-quote{margin:7px 0;padding:7px 10px;border-right:3px solid #86a88a;background:#f4f7f1;border-radius:4px;color:#66786b;font-size:11px;line-height:1.8}
+.sarina-inbox-reply-action{border:0;background:transparent;color:#397653;font:inherit;font-size:10px;cursor:pointer;margin-top:5px;padding:2px 0}
+.sarina-inbox-reply-preview{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;background:#f1f5ec;border:1px solid #dce8d9;border-radius:6px;color:#42664e;font-size:11px}
+.sarina-inbox-reply-preview span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sarina-inbox-reply-preview button{border:0;background:transparent;color:#8b5a4a;font-size:18px;cursor:pointer}
