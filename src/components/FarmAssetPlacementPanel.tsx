@@ -271,6 +271,7 @@ export default function FarmAssetPlacementPanel({ farmId, fields, placementEnabl
       const width = def.width * visualScale, depth = def.depth * visualScale, height = def.height * visualScale;
       const placedStructure = {
         id: "asset-" + String(savedId || Date.now()),
+        assetId: String(savedId || ""),
         name: intent.name,
         type: intent.kind,
         shape: intent.kind === "water_tank" ? "cylinder" : "box",
