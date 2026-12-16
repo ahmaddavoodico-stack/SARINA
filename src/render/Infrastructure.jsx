@@ -183,16 +183,15 @@ function StructureInfoControl({ s }) {
   const select = useFarmStore((st) => st.select);
   const pipeDrawingMode = useFarmStore((st) => st.pipeDrawingMode);
   const selectedId = useFarmStore((st) => st.selectedId);
-  const hoveredId = useFarmStore((st) => st.hoveredId);
-  const isActive = selectedId === s.id || hoveredId === s.id;
+  const isActive = selectedId === s.id;
   if (pipeDrawingMode || !isActive) return null;
   const stop = (event) => { event.stopPropagation(); event.nativeEvent.stopImmediatePropagation?.(); };
-  const buttonStyle = { width: 52, height: 52, minWidth: 52, minHeight: 52, border: '3px solid white', borderRadius: '50%', boxShadow: '0 4px 14px #203b2870', cursor: 'pointer', touchAction: 'manipulation', display: 'grid', placeItems: 'center', padding: 0, fontSize: 26 };
+  const buttonStyle = { minWidth: 104, minHeight: 48, border: '1px solid #d5e0d1', borderRadius: 14, boxShadow: '0 3px 12px #203b2830', cursor: 'pointer', touchAction: 'manipulation', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 7, padding: '0 14px', fontSize: 15, fontWeight: 800, whiteSpace: 'nowrap' };
   const assetId = String(s.id).replace(/^asset-/, '');
-  return <Html position={[s.x, s.y + (s.footprint?.height || 3) + 1.8, s.z]} center distanceFactor={64} zIndexRange={[110, 0]} style={{ pointerEvents: 'auto' }}>
-    <div dir="rtl" style={{ display: 'flex', alignItems: 'center', gap: 10, padding: 6, borderRadius: 28, background: '#ffffffd9', border: '1px solid #d5e0d1', boxShadow: '0 2px 9px #203b2825' }}>
-      <button type="button" aria-label="توضیحات دارایی" title="توضیحات" onPointerDown={stop} onClick={(event) => { event.stopPropagation(); select(s.id); }} style={{ ...buttonStyle, background: '#ffffff', color: '#176b3a', fontSize: 25, fontWeight: 900 }}>i</button>
-      {String(s.id).startsWith('asset-') && <button type="button" aria-label="ویرایش دارایی" title="ویرایش" onPointerDown={stop} onClick={(event) => { event.stopPropagation(); window.dispatchEvent(new CustomEvent('sarina:edit-farm-asset', { detail: { assetId } })); }} style={{ ...buttonStyle, background: '#176b3a', color: '#ffffff', fontSize: 25, fontWeight: 900 }}>✎</button>}
+  return <Html position={[s.x, s.y + (s.footprint?.height || 3) + 1.5, s.z]} center distanceFactor={20} zIndexRange={[130, 0]} style={{ pointerEvents: 'auto' }}>
+    <div dir="rtl" style={{ display: 'flex', alignItems: 'center', gap: 8, padding: 7, borderRadius: 18, background: '#fffffffa', border: '1px solid #cbd9c9', boxShadow: '0 5px 18px #203b2840' }}>
+      <button type="button" aria-label="اطلاعات دارایی" onPointerDown={stop} onClick={(event) => { event.stopPropagation(); select(s.id); }} style={{ ...buttonStyle, background: '#ffffff', color: '#176b3a' }}>ⓘ اطلاعات</button>
+      {String(s.id).startsWith('asset-') && <button type="button" aria-label="ویرایش دارایی" onPointerDown={stop} onClick={(event) => { event.stopPropagation(); window.dispatchEvent(new CustomEvent('sarina:edit-farm-asset', { detail: { assetId } })); }} style={{ ...buttonStyle, background: '#176b3a', color: '#ffffff', borderColor: '#176b3a' }}>✎ ویرایش</button>}
     </div>
   </Html>;
 }
