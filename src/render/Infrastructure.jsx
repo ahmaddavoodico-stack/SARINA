@@ -147,7 +147,7 @@ function StructureBody({ s }) {
   if (s.shape === 'cylinder') {
     const r = f.diameter / 2;
     return (
-      <group position={[s.x, s.y, s.z]} {...pick}>
+      <group position={[s.x, s.y, s.z]} rotation={[0, s.yawRad, 0]} {...pick}>
         <StructureNameTag s={s} y={f.height + 1.3} />
         <mesh position={[0, f.height / 2, 0]} castShadow receiveShadow>
           <cylinderGeometry args={[r, r, f.height, 32]} />
