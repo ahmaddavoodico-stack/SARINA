@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import * as THREE from 'three';
-import { Html } from '@react-three/drei';
+import { Html, Text } from '@react-three/drei';
 import { toBufferGeometry } from './geometry.js';
 import useFarmStore from '../state/farmStore.js';
 
@@ -213,21 +213,37 @@ function StructureInfoControl({ s }) {
 
   return (
     <group>
-      <Html position={[s.x - halfWidth, anchorY, s.z]} center distanceFactor={17} zIndexRange={[150, 0]} style={{ pointerEvents: 'auto' }}>
-        <button type="button" aria-label="اطلاعات دارایی" onPointerDown={stop}
-          onClick={(event) => { stop(event); setShowInfo(true); }}
-          style={{ ...buttonBase, background: 'linear-gradient(145deg,#ffffff,#dcefe1)', color: '#155b36' }}>
-          <span style={iconStyle}>ⓘ</span><span>اطلاعات</span>
-        </button>
-      </Html>
+      <group position={[s.x - halfWidth, anchorY, s.z]} onPointerDown={stop}
+        onClick={(event) => { stop(event); setShowInfo(true); }}
+        onPointerOver={() => { document.body.style.cursor = 'pointer'; }}
+        onPointerOut={() => { document.body.style.cursor = 'default'; }}>
+        <mesh castShadow receiveShadow>
+          <boxGeometry args={[2.15, 1.15, 0.28]} />
+          <meshStandardMaterial color="#dcefe1" metalness={0.18} roughness={0.32} />
+        </mesh>
+        <mesh position={[0, 0, 0.16]}>
+          <boxGeometry args={[2.02, 1.02, 0.035]} />
+          <meshStandardMaterial color="#ffffff" roughness={0.38} />
+        </mesh>
+        <Text position={[0, 0.18, 0.19]} fontSize={0.39} color="#155b36" anchorX="center" anchorY="middle">ⓘ</Text>
+        <Text position={[0, -0.23, 0.19]} fontSize={0.23} color="#155b36" anchorX="center" anchorY="middle">اطلاعات</Text>
+      </group>
       {String(s.id).startsWith('asset-') && (
-        <Html position={[s.x + halfWidth, anchorY, s.z]} center distanceFactor={17} zIndexRange={[150, 0]} style={{ pointerEvents: 'auto' }}>
-          <button type="button" aria-label="ویرایش دارایی" onPointerDown={stop}
-            onClick={(event) => { stop(event); window.dispatchEvent(new CustomEvent('sarina:edit-farm-asset', { detail: { assetId } })); }}
-            style={{ ...buttonBase, background: 'linear-gradient(145deg,#258451,#0e5734)', color: '#ffffff', boxShadow: '0 5px 0 #073b25, 0 8px 14px #102d2455' }}>
-            <span style={iconStyle}>✎</span><span>ویرایش</span>
-          </button>
-        </Html>
+        <group position={[s.x + halfWidth, anchorY, s.z]} onPointerDown={stop}
+          onClick={(event) => { stop(event); window.dispatchEvent(new CustomEvent('sarina:edit-farm-asset', { detail: { assetId } })); }}
+          onPointerOver={() => { document.body.style.cursor = 'pointer'; }}
+          onPointerOut={() => { document.body.style.cursor = 'default'; }}>
+          <mesh castShadow receiveShadow>
+            <boxGeometry args={[2.15, 1.15, 0.28]} />
+            <meshStandardMaterial color="#176b3a" metalness={0.22} roughness={0.3} />
+          </mesh>
+          <mesh position={[0, 0, 0.16]}>
+            <boxGeometry args={[2.02, 1.02, 0.035]} />
+            <meshStandardMaterial color="#258451" roughness={0.35} />
+          </mesh>
+          <Text position={[0, 0.18, 0.19]} fontSize={0.39} color="#ffffff" anchorX="center" anchorY="middle">✎</Text>
+          <Text position={[0, -0.23, 0.19]} fontSize={0.23} color="#ffffff" anchorX="center" anchorY="middle">ویرایش</Text>
+        </group>
       )}
       {showInfo && (
         <Html position={[s.x, anchorY + 1.25, s.z]} center distanceFactor={19} zIndexRange={[160, 0]} style={{ pointerEvents: 'auto' }}>
