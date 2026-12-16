@@ -21,14 +21,14 @@ Deno.serve(async(req:Request)=>{
  if(!origin)return respond(403,{ok:false,code:"ORIGIN_NOT_ALLOWED"});
  let body:Record<string,unknown>;try{body=await req.json();}catch{return respond(400,{ok:false,code:"INVALID_JSON"},origin);}
  const token=clean(body.tracking_token,120),sessionToken=clean(body.buyer_session_token,160),action=clean(body.action,16)||"list";
- const message=clean(body.message,2000),threadId=clean(body.thread_id,50),sellerId=clean(body.seller_id,50);
+ const message=clean(body.message,2000),threadId=clean(body.thread_id,50),sellerId=clean(body.seller_id,50),orderId=clean(body.order_id,50),leadId=clean(body.lead_id,50);
  const sourceOrderId=clean(body.source_order_id,50),replyToMessageId=clean(body.reply_to_message_id,50);
  const buyerAction=action==="buyer_list"||action==="buyer_send";
  if(action!=="list"&&action!=="send"&&!buyerAction)return respond(422,{ok:false,code:"INVALID_ACTION"},origin);
  if(buyerAction&&sessionToken.length<60)return respond(401,{ok:false,code:"BUYER_SESSION_REQUIRED"},origin);
  if(!buyerAction&&(token.length<60||token.length>100))return respond(422,{ok:false,code:"INVALID_TRACKING_TOKEN"},origin);
  if((action==="send"||action==="buyer_send")&&(!message||message.length>2000))return respond(422,{ok:false,code:"EMPTY_MESSAGE"},origin);
- if(action==="buyer_send"&&(!isUuid(threadId)||!isUuid(sellerId)))return respond(422,{ok:false,code:"SELLER_THREAD_REQUIRED"},origin);
+ if(action==="buyer_send"&&!isUuid(threadId)&&!isUuid(orderId)&&!isUuid(leadId))return respond(422,{ok:false,code:"SELLER_THREAD_REQUIRED"},origin);
  if(replyToMessageId&&!isUuid(replyToMessageId))return respond(422,{ok:false,code:"INVALID_REPLY_TARGET"},origin);
  const url=Deno.env.get("SUPABASE_URL"),service=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
  if(!url||!service)return respond(503,{ok:false,code:"SERVER_CONFIGURATION_ERROR"},origin);
@@ -39,16 +39,31 @@ Deno.serve(async(req:Request)=>{
    .select("buyer_profile_id").eq("token_hash",sessionHash).gt("expires_at",new Date().toISOString()).maybeSingle();
   if(sessionError||!session)return respond(401,{ok:false,code:"BUYER_SESSION_INVALID"},origin);
   if(action==="buyer_send"){
-   const {data:thread,error:threadError}=await admin.from("marketplace_buyer_inbox_threads")
-    .select("id,seller_id,buyer_profile_id").eq("id",threadId).eq("seller_id",sellerId)
-    .eq("buyer_profile_id",session.buyer_profile_id).maybeSingle();
-   if(threadError||!thread)return respond(404,{ok:false,code:"BUYER_SELLER_THREAD_NOT_FOUND"},origin);
+   let thread:any=null;
+   const sourceOrderCandidate=sourceOrderId||orderId;
+   if(isUuid(threadId)&&isUuid(sellerId)){
+    const {data,error}=await admin.from("marketplace_buyer_inbox_threads")
+     .select("id,seller_id,buyer_profile_id").eq("id",threadId).eq("seller_id",sellerId)
+     .eq("buyer_profile_id",session.buyer_profile_id).maybeSingle();
+    if(error||!data)return respond(404,{ok:false,code:"BUYER_SELLER_THREAD_NOT_FOUND"},origin);
+    thread=data;
+   }else if(isUuid(sourceOrderCandidate)){
+    const {data,error}=await admin.from("marketplace_orders").select("id,buyer_inbox_thread_id,seller_id")
+     .eq("id",sourceOrderCandidate).eq("buyer_profile_id",session.buyer_profile_id).maybeSingle();
+    if(error||!data?.buyer_inbox_thread_id||data.buyer_inbox_thread_id!==threadId)return respond(404,{ok:false,code:"BUYER_ORDER_NOT_FOUND"},origin);
+    thread={id:data.buyer_inbox_thread_id,seller_id:data.seller_id,buyer_profile_id:session.buyer_profile_id};
+   }else if(isUuid(leadId)){
+    const {data,error}=await admin.from("marketplace_sales_leads").select("id,buyer_inbox_thread_id,seller_id")
+     .eq("id",leadId).eq("buyer_profile_id",session.buyer_profile_id).maybeSingle();
+    if(error||!data?.buyer_inbox_thread_id||data.buyer_inbox_thread_id!==threadId)return respond(404,{ok:false,code:"BUYER_INQUIRY_NOT_FOUND"},origin);
+    thread={id:data.buyer_inbox_thread_id,seller_id:data.seller_id,buyer_profile_id:session.buyer_profile_id};
+   }
+   if(!thread)return respond(404,{ok:false,code:"BUYER_SELLER_THREAD_NOT_FOUND"},origin);
    let sourceOrder:string|null=null;
-   if(sourceOrderId){
-    const {data:order,error:orderError}=await admin.from("marketplace_orders")
-     .select("id,buyer_inbox_thread_id").eq("id",sourceOrderId)
-     .eq("buyer_profile_id",session.buyer_profile_id).eq("buyer_inbox_thread_id",thread.id).maybeSingle();
-    if(orderError||!order)return respond(404,{ok:false,code:"BUYER_ORDER_NOT_FOUND"},origin);
+   if(isUuid(sourceOrderCandidate)){
+    const {data:order,error}=await admin.from("marketplace_orders").select("id,buyer_inbox_thread_id")
+     .eq("id",sourceOrderCandidate).eq("buyer_profile_id",session.buyer_profile_id).eq("buyer_inbox_thread_id",thread.id).maybeSingle();
+    if(error||!order)return respond(404,{ok:false,code:"BUYER_ORDER_NOT_FOUND"},origin);
     sourceOrder=order.id;
    }
    if(replyToMessageId){
@@ -102,7 +117,13 @@ Deno.serve(async(req:Request)=>{
   const threads=Array.from(threadMap.values()).map((thread:any)=>({...thread,
    last_message_at:thread.messages.at(-1)?.created_at||thread.orders[0]?.updated_at||thread.leads[0]?.updated_at||null
   })).sort((a:any,b:any)=>new Date(b.last_message_at||0).getTime()-new Date(a.last_message_at||0).getTime());
-  return respond(200,{ok:true,threads},origin);
+  const messagesFor=(threadId:string)=>messagesByThread.get(threadId)||[];
+  const legacyOrders=(orders||[]).map((order:any)=>({...order,seller:sellerById.get(order.seller_id)||null,
+   invoice:invoicesByOrder.get(order.id)||null,items:itemsByOrder.get(order.id)||[],
+   messages:messagesFor(order.buyer_inbox_thread_id).filter((m:any)=>m.source_order_id===order.id)}));
+  const legacyLeads=(leads||[]).map((lead:any)=>({...lead,
+   messages:messagesFor(lead.buyer_inbox_thread_id).filter((m:any)=>!m.source_order_id)}));
+  return respond(200,{ok:true,threads,orders:legacyOrders,leads:legacyLeads},origin);
  }
  const hash=await sha256(token);
  const {data:order,error:orderError}=await admin.from("marketplace_orders").select("id,order_number,status,buyer_inbox_thread_id,updated_at")
