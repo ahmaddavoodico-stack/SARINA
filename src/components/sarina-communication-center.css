@@ -120,3 +120,21 @@
 .sarina-answer-section-text{margin:0;padding:0 2px;color:inherit;white-space:pre-wrap;line-height:2}
 .sarina-answer-section-text+.sarina-answer-section-title{margin-top:5px}
 
+
+/* Conversation cards: role-aware inbox lists */
+.sarina-inbox-sarina-card{border-color:#b9d9b2;background:linear-gradient(110deg,#f1f8ed,#fff);box-shadow:0 3px 12px #245a3010}
+.sarina-inbox-sarina-card>svg{color:#16834b}
+.sarina-inbox-sarina-card>strong{margin-right:auto;align-self:center;border-radius:999px;background:#e4f2df;color:#24683b;padding:4px 9px;font-size:9px}
+.sarina-external-inbox-row{align-items:center;min-height:70px;transition:border-color .15s,background .15s,transform .15s}
+.sarina-external-inbox-row:active{transform:scale(.99)}
+.sarina-external-inbox-row>svg{flex:none;color:#4f8058;margin-top:1px}
+.sarina-external-inbox-row>span{flex:1}
+.sarina-external-inbox-row b{color:#254d32}
+.sarina-external-inbox-thread>.sarina-external-inbox-row{flex:none;text-align:right}
+.chat-embedded-back{flex:none;border:1px solid #dce9d9;border-radius:9px;background:#fff;color:#35694a;padding:7px 9px;font:inherit;font-size:9px;font-weight:700}
+.chat-embedded-topic>div{flex:1;min-width:0}
+@media(max-width:600px){
+ .sarina-external-inbox-row{padding:12px 10px;min-height:66px}
+ .sarina-inbox-sarina-card>strong{font-size:8px;padding:4px 7px}
+ .chat-embedded-back{padding:6px 7px;font-size:8px}
+}
