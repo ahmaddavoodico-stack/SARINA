@@ -12,6 +12,7 @@ const respond=(status:number,body:Record<string,unknown>,origin="")=>new Respons
  "Access-Control-Allow-Headers":"authorization, x-client-info, apikey, content-type",
  "Access-Control-Allow-Methods":"POST, OPTIONS","Vary":"Origin"}});
 const clean=(v:unknown,max=2000)=>typeof v==="string"?v.trim().slice(0,max):"";
+const isUuid=(v:unknown):v is string=>typeof v==="string"&&/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(v);
 const sha256=async(value:string)=>{const digest=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(value));return Array.from(new Uint8Array(digest)).map(x=>x.toString(16).padStart(2,"0")).join("");};
 Deno.serve(async(req:Request)=>{
  const origin=allowedOrigin(req.headers.get("origin"));
@@ -19,13 +20,16 @@ Deno.serve(async(req:Request)=>{
  if(req.method!=="POST")return respond(405,{ok:false,code:"METHOD_NOT_ALLOWED"},origin);
  if(!origin)return respond(403,{ok:false,code:"ORIGIN_NOT_ALLOWED"});
  let body:Record<string,unknown>;try{body=await req.json();}catch{return respond(400,{ok:false,code:"INVALID_JSON"},origin);}
- const token=clean(body.tracking_token,120),sessionToken=clean(body.buyer_session_token,160),action=clean(body.action,12)||"list";
- const message=clean(body.message,2000),orderId=clean(body.order_id,50),leadId=clean(body.lead_id,50),threadId=clean(body.thread_id,50);
+ const token=clean(body.tracking_token,120),sessionToken=clean(body.buyer_session_token,160),action=clean(body.action,16)||"list";
+ const message=clean(body.message,2000),threadId=clean(body.thread_id,50),sellerId=clean(body.seller_id,50);
+ const sourceOrderId=clean(body.source_order_id,50),replyToMessageId=clean(body.reply_to_message_id,50);
  const buyerAction=action==="buyer_list"||action==="buyer_send";
  if(action!=="list"&&action!=="send"&&!buyerAction)return respond(422,{ok:false,code:"INVALID_ACTION"},origin);
  if(buyerAction&&sessionToken.length<60)return respond(401,{ok:false,code:"BUYER_SESSION_REQUIRED"},origin);
  if(!buyerAction&&(token.length<60||token.length>100))return respond(422,{ok:false,code:"INVALID_TRACKING_TOKEN"},origin);
- if((action==="send"||action==="buyer_send")&&!message)return respond(422,{ok:false,code:"EMPTY_MESSAGE"},origin);
+ if((action==="send"||action==="buyer_send")&&(!message||message.length>2000))return respond(422,{ok:false,code:"EMPTY_MESSAGE"},origin);
+ if(action==="buyer_send"&&(!isUuid(threadId)||!isUuid(sellerId)))return respond(422,{ok:false,code:"SELLER_THREAD_REQUIRED"},origin);
+ if(replyToMessageId&&!isUuid(replyToMessageId))return respond(422,{ok:false,code:"INVALID_REPLY_TARGET"},origin);
  const url=Deno.env.get("SUPABASE_URL"),service=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
  if(!url||!service)return respond(503,{ok:false,code:"SERVER_CONFIGURATION_ERROR"},origin);
  const admin=createClient(url,service,{auth:{persistSession:false,autoRefreshToken:false}});
@@ -35,81 +39,96 @@ Deno.serve(async(req:Request)=>{
    .select("buyer_profile_id").eq("token_hash",sessionHash).gt("expires_at",new Date().toISOString()).maybeSingle();
   if(sessionError||!session)return respond(401,{ok:false,code:"BUYER_SESSION_INVALID"},origin);
   if(action==="buyer_send"){
-   let targetThreadId="",sourceOrderId:string|null=null;
-   if(leadId){
-    const {data:lead,error:leadError}=await admin.from("marketplace_sales_leads")
-     .select("id,buyer_inbox_thread_id").eq("id",leadId).eq("buyer_profile_id",session.buyer_profile_id).maybeSingle();
-    if(leadError||!lead?.buyer_inbox_thread_id||lead.buyer_inbox_thread_id!==threadId)return respond(404,{ok:false,code:"BUYER_INQUIRY_NOT_FOUND"},origin);
-    targetThreadId=lead.buyer_inbox_thread_id;
-   }else{
+   const {data:thread,error:threadError}=await admin.from("marketplace_buyer_inbox_threads")
+    .select("id,seller_id,buyer_profile_id").eq("id",threadId).eq("seller_id",sellerId)
+    .eq("buyer_profile_id",session.buyer_profile_id).maybeSingle();
+   if(threadError||!thread)return respond(404,{ok:false,code:"BUYER_SELLER_THREAD_NOT_FOUND"},origin);
+   let sourceOrder:string|null=null;
+   if(sourceOrderId){
     const {data:order,error:orderError}=await admin.from("marketplace_orders")
-     .select("id,order_number,buyer_inbox_thread_id").eq("id",orderId).eq("buyer_profile_id",session.buyer_profile_id).maybeSingle();
-    if(orderError||!order||!order.buyer_inbox_thread_id)return respond(404,{ok:false,code:"BUYER_ORDER_NOT_FOUND"},origin);
-    targetThreadId=order.buyer_inbox_thread_id;sourceOrderId=order.id;
+     .select("id,buyer_inbox_thread_id").eq("id",sourceOrderId)
+     .eq("buyer_profile_id",session.buyer_profile_id).eq("buyer_inbox_thread_id",thread.id).maybeSingle();
+    if(orderError||!order)return respond(404,{ok:false,code:"BUYER_ORDER_NOT_FOUND"},origin);
+    sourceOrder=order.id;
+   }
+   if(replyToMessageId){
+    const {data:parent,error:parentError}=await admin.from("marketplace_buyer_inbox_messages")
+     .select("id,thread_id").eq("id",replyToMessageId).eq("thread_id",thread.id).maybeSingle();
+    if(parentError||!parent)return respond(404,{ok:false,code:"REPLY_TARGET_NOT_FOUND"},origin);
    }
    const since=new Date(Date.now()-60*60*1000).toISOString();
-   let rateQuery=admin.from("marketplace_buyer_inbox_messages").select("id",{count:"exact",head:true})
-    .eq("thread_id",targetThreadId).eq("sender_type","buyer").gte("created_at",since);
-   if(sourceOrderId)rateQuery=rateQuery.eq("source_order_id",sourceOrderId);
-   const {count,error:rateError}=await rateQuery;
+   const {count,error:rateError}=await admin.from("marketplace_buyer_inbox_messages").select("id",{count:"exact",head:true})
+    .eq("thread_id",thread.id).eq("sender_type","buyer").gte("created_at",since);
    if(rateError)return respond(503,{ok:false,code:"RATE_CHECK_FAILED"},origin);
    if((count||0)>=30)return respond(429,{ok:false,code:"MESSAGE_RATE_LIMIT"},origin);
    const {data:created,error:createError}=await admin.from("marketplace_buyer_inbox_messages").insert({
-    thread_id:targetThreadId,source_order_id:sourceOrderId,sender_type:"buyer",message_text:message,
-    source_type:"site",delivery_status:"site_only"
-   }).select("id,thread_id,sender_type,message_text,source_type,delivery_status,created_at").single();
+    thread_id:thread.id,source_order_id:sourceOrder,sender_type:"buyer",message_text:message,
+    reply_to_message_id:replyToMessageId||null,source_type:"site",delivery_status:"site_only"
+   }).select("id,thread_id,source_order_id,sender_type,message_text,reply_to_message_id,source_type,delivery_status,created_at").single();
    if(createError||!created)return respond(503,{ok:false,code:"MESSAGE_SAVE_FAILED"},origin);
    return respond(200,{ok:true,message:created},origin);
   }
   const {data:orders,error:ordersError}=await admin.from("marketplace_orders")
-   .select("id,order_number,status,buyer_inbox_thread_id,placed_at,updated_at,seller_id")
+   .select("id,order_number,status,buyer_inbox_thread_id,placed_at,updated_at,seller_id,total_amount,currency,subtotal,shipping_amount")
    .eq("buyer_profile_id",session.buyer_profile_id).not("buyer_inbox_thread_id","is",null)
    .order("updated_at",{ascending:false}).limit(100);
   if(ordersError)return respond(503,{ok:false,code:"BUYER_ORDERS_LOAD_FAILED"},origin);
   const orderIds=(orders||[]).map((item:any)=>item.id);
-  const {data:orderMessages,error:orderMessagesError}=orderIds.length?await admin.from("marketplace_buyer_inbox_messages")
-   .select("id,source_order_id,thread_id,sender_type,message_text,source_type,delivery_status,created_at")
-   .in("source_order_id",orderIds).order("created_at",{ascending:true}).limit(1000):{data:[],error:null};
-  if(orderMessagesError)return respond(503,{ok:false,code:"BUYER_MESSAGES_LOAD_FAILED"},origin);
-  const orderGrouped=new Map<string,any[]>();
-  for(const item of orderMessages||[]){const key=item.source_order_id;orderGrouped.set(key,[...(orderGrouped.get(key)||[]),item]);}
   const {data:leads,error:leadsError}=await admin.from("marketplace_sales_leads")
-   .select("id,buyer_inbox_thread_id,stage,created_at,updated_at,need_description,seller_id")
+   .select("id,buyer_inbox_thread_id,stage,created_at,updated_at,need_description,seller_id,buyer_name")
    .eq("buyer_profile_id",session.buyer_profile_id).not("buyer_inbox_thread_id","is",null)
    .order("updated_at",{ascending:false}).limit(100);
   if(leadsError)return respond(503,{ok:false,code:"BUYER_INQUIRIES_LOAD_FAILED"},origin);
-  const leadThreadIds=(leads||[]).map((item:any)=>item.buyer_inbox_thread_id).filter(Boolean);
-  const {data:leadMessages,error:leadMessagesError}=leadThreadIds.length?await admin.from("marketplace_buyer_inbox_messages")
-   .select("id,thread_id,sender_type,message_text,source_type,delivery_status,created_at")
-   .in("thread_id",leadThreadIds).order("created_at",{ascending:true}).limit(1000):{data:[],error:null};
-  if(leadMessagesError)return respond(503,{ok:false,code:"BUYER_INQUIRY_MESSAGES_LOAD_FAILED"},origin);
-  const leadGrouped=new Map<string,any[]>();
-  for(const item of leadMessages||[]){const key=item.thread_id;leadGrouped.set(key,[...(leadGrouped.get(key)||[]),item]);}
-  const orderRows=(orders||[]).map((item:any)=>({...item,messages:orderGrouped.get(item.id)||[]}));
-  const leadRows=(leads||[]).map((item:any)=>({id:item.id,thread_id:item.buyer_inbox_thread_id,is_lead:true,
-   order_number:"درخواست خرید",status:item.stage,updated_at:item.updated_at||item.created_at,
-   messages:leadGrouped.get(item.buyer_inbox_thread_id)||[]}));
-  return respond(200,{ok:true,orders:[...orderRows,...leadRows]},origin);
+  const threadIds=[...new Set([...(orders||[]).map((x:any)=>x.buyer_inbox_thread_id),...(leads||[]).map((x:any)=>x.buyer_inbox_thread_id)].filter(Boolean))];
+  const sellerIds=[...new Set([...(orders||[]).map((x:any)=>x.seller_id),...(leads||[]).map((x:any)=>x.seller_id)].filter(Boolean))];
+  const [sellerResult,messageResult,invoiceResult,itemResult]=await Promise.all([
+   sellerIds.length?admin.from("marketplace_sellers").select("id,display_name,contact_phone,city,region").in("id",sellerIds):Promise.resolve({data:[],error:null}),
+   threadIds.length?admin.from("marketplace_buyer_inbox_messages").select("id,thread_id,source_order_id,sender_type,message_text,reply_to_message_id,source_type,delivery_status,created_at").in("thread_id",threadIds).order("created_at",{ascending:true}).limit(2000):Promise.resolve({data:[],error:null}),
+   orderIds.length?admin.from("marketplace_invoices").select("id,order_id,invoice_number,status,currency,subtotal,tax_amount,tax_status,total_amount,issued_at,created_at,lines_snapshot,packaging_amount,labor_amount,shipping_amount,shipping_status,buyer_confirmed_at,seller_confirmed_at").in("order_id",orderIds):Promise.resolve({data:[],error:null}),
+   orderIds.length?admin.from("marketplace_order_items").select("id,order_id,product_name_snapshot,quantity,unit_label,unit_price,line_total,packaging_amount,labor_amount").in("order_id",orderIds):Promise.resolve({data:[],error:null})
+  ]);
+  if(sellerResult.error||messageResult.error||invoiceResult.error||itemResult.error)return respond(503,{ok:false,code:"BUYER_INBOX_DETAILS_LOAD_FAILED"},origin);
+  const sellerById=new Map((sellerResult.data||[]).map((x:any)=>[x.id,x]));
+  const messagesByThread=new Map<string,any[]>();
+  for(const item of messageResult.data||[])messagesByThread.set(item.thread_id,[...(messagesByThread.get(item.thread_id)||[]),item]);
+  const invoicesByOrder=new Map<string,any>();
+  for(const item of invoiceResult.data||[])invoicesByOrder.set(item.order_id,item);
+  const itemsByOrder=new Map<string,any[]>();
+  for(const item of itemResult.data||[])itemsByOrder.set(item.order_id,[...(itemsByOrder.get(item.order_id)||[]),item]);
+  const threadMap=new Map<string,any>();
+  const ensure=(id:string,seller_id:string)=>{if(!threadMap.has(id))threadMap.set(id,{id,thread_id:id,seller_id,seller:sellerById.get(seller_id)||null,orders:[],leads:[],messages:messagesByThread.get(id)||[]});return threadMap.get(id);};
+  for(const order of orders||[])ensure(order.buyer_inbox_thread_id,order.seller_id).orders.push({...order,invoice:invoicesByOrder.get(order.id)||null,items:itemsByOrder.get(order.id)||[]});
+  for(const lead of leads||[])ensure(lead.buyer_inbox_thread_id,lead.seller_id).leads.push(lead);
+  const threads=Array.from(threadMap.values()).map((thread:any)=>({...thread,
+   last_message_at:thread.messages.at(-1)?.created_at||thread.orders[0]?.updated_at||thread.leads[0]?.updated_at||null
+  })).sort((a:any,b:any)=>new Date(b.last_message_at||0).getTime()-new Date(a.last_message_at||0).getTime());
+  return respond(200,{ok:true,threads},origin);
  }
  const hash=await sha256(token);
  const {data:order,error:orderError}=await admin.from("marketplace_orders").select("id,order_number,status,buyer_inbox_thread_id,updated_at")
   .eq("public_tracking_token_hash",hash).eq("order_source","public_site").maybeSingle();
  if(orderError||!order||!order.buyer_inbox_thread_id)return respond(404,{ok:false,code:"ORDER_OR_INBOX_NOT_FOUND"},origin);
  if(action==="send"){
+  if(replyToMessageId){
+   const {data:parent,error:parentError}=await admin.from("marketplace_buyer_inbox_messages").select("id")
+    .eq("id",replyToMessageId).eq("thread_id",order.buyer_inbox_thread_id).maybeSingle();
+   if(parentError||!parent)return respond(404,{ok:false,code:"REPLY_TARGET_NOT_FOUND"},origin);
+  }
   const since=new Date(Date.now()-60*60*1000).toISOString();
   const {count,error:rateError}=await admin.from("marketplace_buyer_inbox_messages").select("id",{count:"exact",head:true})
-   .eq("source_order_id",order.id).eq("sender_type","buyer").gte("created_at",since);
+   .eq("thread_id",order.buyer_inbox_thread_id).eq("sender_type","buyer").gte("created_at",since);
   if(rateError)return respond(503,{ok:false,code:"RATE_CHECK_FAILED"},origin);
   if((count||0)>=30)return respond(429,{ok:false,code:"MESSAGE_RATE_LIMIT"},origin);
   const {data:created,error:createError}=await admin.from("marketplace_buyer_inbox_messages").insert({
    thread_id:order.buyer_inbox_thread_id,source_order_id:order.id,sender_type:"buyer",message_text:message,
-   source_type:"site",delivery_status:"site_only"}).select("id,sender_type,message_text,source_type,delivery_status,created_at").single();
+   reply_to_message_id:replyToMessageId||null,source_type:"site",delivery_status:"site_only"
+  }).select("id,thread_id,source_order_id,sender_type,message_text,reply_to_message_id,source_type,delivery_status,created_at").single();
   if(createError||!created)return respond(503,{ok:false,code:"MESSAGE_SAVE_FAILED"},origin);
   return respond(200,{ok:true,message:created,delivery_status:"site_only"},origin);
  }
  const {data:messages,error:messagesError}=await admin.from("marketplace_buyer_inbox_messages")
-  .select("id,sender_type,message_text,source_type,delivery_status,created_at").eq("source_order_id",order.id)
-  .order("created_at",{ascending:true}).limit(100);
+  .select("id,thread_id,source_order_id,sender_type,message_text,reply_to_message_id,source_type,delivery_status,created_at").eq("thread_id",order.buyer_inbox_thread_id)
+  .order("created_at",{ascending:true}).limit(500);
  if(messagesError)return respond(503,{ok:false,code:"MESSAGE_LOAD_FAILED"},origin);
  return respond(200,{ok:true,order:{order_number:order.order_number,status:order.status,updated_at:order.updated_at},
   messages:messages||[],reply_channel:"site",external_delivery_enabled:false},origin);
