@@ -50,7 +50,7 @@ function ProductCard({ product, categoryName, onRequest }) {
   );
 }
 
-function InquiryModal({ product, onClose, onOpenInbox }) {
+function InquiryModal({ product, buyer, sessionToken, onClose, onOpenInbox }) {
   const [form, setForm] = useState({
     buyer_name: "", buyer_type: "other", contact_method: "phone", reply_channel: "site",
     packaging_option_id: "", package_count: "1",
@@ -83,12 +83,15 @@ function InquiryModal({ product, onClose, onOpenInbox }) {
     setSending(true);
     const endpoint = isPricedOrder ? "public-marketplace-order" : "public-marketplace-inquiry";
     const body = isPricedOrder
-      ? { ...form, product_id: product.product_id || product.id,
+      ? { ...form, buyer_name: buyer.display_name, contact_phone: buyer.contact_phone, buyer_session_token: sessionToken,
+          product_id: product.product_id || product.id,
+          produce_offer_id: product.isProduceOffer ? product.id.replace(/^offer-/, "") : null,
           target_quantity: Number(form.target_quantity),
           packaging_option_id: null, package_count: null,
           country: isFarmerProduce ? "" : form.country, city: isFarmerProduce ? "" : form.city,
           address_line: isFarmerProduce ? "" : form.address_line, request_key: crypto.randomUUID() }
-      : { ...form, product_id: product.product_id || product.id };
+      : { ...form, buyer_name: buyer.display_name, contact_phone: buyer.contact_phone, buyer_session_token: sessionToken,
+          product_id: product.product_id || product.id };
     const { data, error: invokeError } = await supabase.functions.invoke(endpoint, { body });
     setSending(false);
     if (invokeError || !data?.ok) {
@@ -167,7 +170,7 @@ function InquiryModal({ product, onClose, onOpenInbox }) {
             {error && <p role="alert" className="inquiry-error">{error}</p>}
             {trackingToken && <div className="buyer-inbox-confirm">
               <b>صندوق پیام سفارش شما آماده است.</b>
-              <p>کد دسترسی محرمانه روی همین مرورگر ذخیره شد. از دکمه «صندوق پیام» بالای فروشگاه می‌توانید گفت‌وگو را ادامه دهید.</p>
+              <p>گفت‌وگو به حساب خریدار شما متصل شد. از دکمه «صندوق فروشگاه» می‌توانید همه پیام‌های سفارش‌هایتان را ببینید.</p>
               <button type="button" className="secondary" onClick={onOpenInbox}>ورود به صندوق پیام</button>
               <details><summary>نمایش کد محرمانه برای نگهداری در دستگاه دیگر</summary><code>{trackingToken}</code><small>این کد مانند کلید ورود است؛ آن را فقط نزد خود نگه دارید.</small></details>
             </div>}
@@ -196,15 +199,15 @@ function InquiryModal({ product, onClose, onOpenInbox }) {
             <form onSubmit={submit} className="inquiry-form">
               <div className="inquiry-grid">
                  {isFarmerProduce ? <>
-                   <label>نام شما<input required maxLength="120" value={form.buyer_name} onChange={e => update("buyer_name", e.target.value)} placeholder="نام و نام خانوادگی" /></label>
-                   <label>شماره تماس<input type="tel" maxLength="40" required value={form.contact_phone} onChange={e => update("contact_phone", e.target.value)} placeholder="شماره همراه" /></label>
+                   <label>نام شما<input required maxLength="120" value={buyer.display_name} readOnly /></label>
+                   <label>شماره تماس برای هماهنگی سفارش<input type="tel" maxLength="40" required value={buyer.contact_phone} readOnly dir="ltr" /></label>
                    <label>مقدار موردنیاز ({product.unit_label || "واحد"})<input type="number" required min={Math.max(Number(product.minimum_order_qty || 0.001), 0.001)} step="0.001" value={form.target_quantity} onChange={e => update("target_quantity", e.target.value)} placeholder="مثلاً ۱۰۰۰" /></label>
                  </> : <>
-                   <label>نام شما<input required maxLength="120" value={form.buyer_name} onChange={e => update("buyer_name", e.target.value)} placeholder="نام و نام خانوادگی" /></label>
+                   <label>نام شما<input required maxLength="120" value={buyer.display_name} readOnly /></label>
                    <label>روش تماس<select value={form.contact_method} onChange={e => update("contact_method", e.target.value)}><option value="whatsapp">واتساپ</option><option value="phone">تماس تلفنی</option><option value="email">ایمیل</option></select></label>
-                   <label>شماره تماس<input type="tel" maxLength="40" required value={form.contact_phone} onChange={e => update("contact_phone", e.target.value)} placeholder="+98..." /></label>
+                   <label>شماره تماس برای هماهنگی سفارش<input type="tel" maxLength="40" required value={buyer.contact_phone} readOnly dir="ltr" /><small>این شماره برای هماهنگی مستقیم سفارش با فروشنده استفاده می‌شود و روش ورود یا تأیید هویت نیست.</small></label>
                    <label>ترجیح دریافت پاسخ<select value={form.reply_channel} onChange={e => update("reply_channel", e.target.value)}><option value="site">صندوق پیام سایت SARINA</option><option value="bale">پیام‌رسان بله</option><option value="telegram">تلگرام</option><option value="whatsapp">واتساپ</option></select></label>
-                   <label>ایمیل (در صورت تمایل)<input type="email" maxLength="180" required={form.contact_method === "email"} value={form.contact_email} onChange={e => update("contact_email", e.target.value)} placeholder="name@example.com" /></label>
+                   <label>ایمیل (اختیاری)<input type="email" maxLength="180" required={form.contact_method === "email"} value={form.contact_email} onChange={e => update("contact_email", e.target.value)} placeholder="name@example.com" dir="ltr" /></label>
                    {!isFarmerProduce && <label>کشور<input required={isPricedOrder} maxLength="80" value={form.country} onChange={e => update("country", e.target.value)} placeholder="کشور" /></label>}
                    {!isFarmerProduce && <label>استان / منطقه<input maxLength="100" value={form.region} onChange={e => update("region", e.target.value)} placeholder="استان یا منطقه" /></label>}
                    {!isFarmerProduce && <label>شهر<input required={isPricedOrder} maxLength="100" value={form.city} onChange={e => update("city", e.target.value)} placeholder="شهر" /></label>}
@@ -221,7 +224,7 @@ function InquiryModal({ product, onClose, onOpenInbox }) {
               {error && <p className="inquiry-error" role="alert">{error}</p>}
               <button className="primary inquiry-submit" type="submit" disabled={sending}>{sending ? "در حال ثبت..." : isPricedOrder ? "ثبت درخواست خرید" : "ارسال درخواست خرید"}</button>
               {isPricedOrder && <p className="inquiry-privacy">ثبت سفارش به معنی پرداخت نیست. ترجیح دریافت پاسخ شما ثبت می‌شود؛ اتصال خودکار پیام‌رسان‌های بیرونی در مرحله بعد فعال خواهد شد.</p>}
-              <p className="inquiry-privacy">شماره و ایمیل شما در ویترین عمومی نمایش داده نمی‌شود. شماره تماس فعلاً تأیید پیامکی نمی‌شود و پرونده خریدار با وضعیت تأییدنشده ثبت خواهد شد.</p>
+              <p className="inquiry-privacy">اطلاعات تماس از حساب خریدار شما دریافت شده است. کد ورود این نسخه آزمایشی، مالکیت شماره تماس را اثبات نمی‌کند.</p>
             </form>
           </>
         )}
@@ -230,79 +233,80 @@ function InquiryModal({ product, onClose, onOpenInbox }) {
   );
 }
 
-function BuyerInboxPanel({ onClose }) {
-  const readTokens = () => {
-    try {
-      const value = JSON.parse(localStorage.getItem("sarina_buyer_access_tokens_v1") || "[]");
-      return Array.isArray(value) ? value.filter(token => typeof token === "string" && token.length >= 60) : [];
-    } catch { return []; }
-  };
-  const [tokens, setTokens] = useState(readTokens);
-  const [activeToken, setActiveToken] = useState(tokens[0] || "");
-  const [manualToken, setManualToken] = useState("");
-  const [messages, setMessages] = useState([]);
-  const [order, setOrder] = useState(null);
-  const [draft, setDraft] = useState("");
-  const [loading, setLoading] = useState(false);
-  const [sending, setSending] = useState(false);
-  const [error, setError] = useState("");
-  const load = async (token = activeToken) => {
-    if (!token || !supabase) return;
-    setLoading(true); setError("");
-    const { data, error: invokeError } = await supabase.functions.invoke("public-marketplace-buyer-inbox", { body: { action: "list", tracking_token: token } });
-    setLoading(false);
-    if (invokeError || !data?.ok) { setError("کد دسترسی معتبر نیست یا دریافت پیام‌ها ممکن نشد."); return; }
-    setOrder(data.order); setMessages(data.messages || []);
-  };
-  useEffect(() => { if (activeToken) load(activeToken); }, [activeToken]);
-  const addToken = () => {
-    const token = manualToken.trim();
-    if (token.length < 60 || token.length > 100) { setError("کد محرمانه کامل را وارد کنید."); return; }
-    const next = [token, ...tokens.filter(item => item !== token)].slice(0, 20);
-    setTokens(next); setActiveToken(token); setManualToken(""); setError("");
-    try { localStorage.setItem("sarina_buyer_access_tokens_v1", JSON.stringify(next)); } catch {}
-  };
-  const send = async (event) => {
-    event.preventDefault();
-    if (!draft.trim() || !activeToken || sending) return;
-    setSending(true); setError("");
-    const { data, error: invokeError } = await supabase.functions.invoke("public-marketplace-buyer-inbox", {
-      body: { action: "send", tracking_token: activeToken, message: draft.trim() }
-    });
+function BuyerAuthModal({ onClose, onSuccess }) {
+  const [form,setForm]=useState({first_name:"",last_name:"",phone:"",verification_code:""});
+  const [sending,setSending]=useState(false),[error,setError]=useState("");
+  const update=(key,value)=>setForm(current=>({...current,[key]:value}));
+  const submit=async(event)=>{
+    event.preventDefault();setError("");
+    if(!supabase){setError("ارتباط با سامانه برقرار نیست.");return;}
+    setSending(true);
+    const {data,error:invokeError}=await supabase.functions.invoke("public-marketplace-buyer-auth",{body:{action:"register",...form}});
     setSending(false);
-    if (invokeError || !data?.ok) { setError("ارسال پیام انجام نشد؛ دوباره تلاش کنید."); return; }
-    setMessages(current => [...current, data.message]); setDraft("");
+    if(invokeError||!data?.ok||!data.session_token){setError(data?.error||"ورود انجام نشد؛ دوباره تلاش کنید.");return;}
+    onSuccess(data);
   };
-  return (
-    <div className="inquiry-backdrop" onMouseDown={event => { if (event.target === event.currentTarget) onClose(); }}>
-      <section className="inquiry-modal buyer-inbox-modal" role="dialog" aria-modal="true" aria-labelledby="buyer-inbox-title">
-        <button className="inquiry-close" type="button" onClick={onClose} aria-label="بستن">×</button>
-        <span className="eyebrow">SARINA MARKET · پیام‌های خریدار</span>
-        <h2 id="buyer-inbox-title">صندوق پیام سفارش</h2>
-        <p>هر کد محرمانه فقط به گفت‌وگوی همان سفارش دسترسی می‌دهد. برای سفارش‌های دیگر، کد همان سفارش را نیز اضافه کنید.</p>
-        <div className="buyer-inbox-token-row">
-          <input value={manualToken} onChange={event => setManualToken(event.target.value)} placeholder="کد محرمانه سفارش" aria-label="کد محرمانه سفارش" />
-          <button type="button" className="secondary" onClick={addToken}>افزودن کد</button>
+  return <div className="inquiry-backdrop" onMouseDown={event=>{if(event.target===event.currentTarget)onClose();}}>
+    <section className="inquiry-modal buyer-auth-modal" role="dialog" aria-modal="true" aria-labelledby="buyer-auth-title">
+      <button className="inquiry-close" type="button" onClick={onClose} aria-label="بستن">×</button>
+      <span className="eyebrow">SARINA MARKET · حساب خریدار</span>
+      <h2 id="buyer-auth-title">ورود و ثبت‌نام خریدار</h2>
+      <p className="buyer-auth-intro">برای ادامه خرید، اطلاعات زیر را یک‌بار ثبت کنید. در این نسخه آزمایشی هر کد واردشده پذیرفته می‌شود و پیامکی ارسال نخواهد شد.</p>
+      <form className="inquiry-form" onSubmit={submit}>
+        <div className="inquiry-grid">
+          <label>نام<input required minLength="2" maxLength="80" value={form.first_name} onChange={e=>update("first_name",e.target.value)} autoComplete="given-name" /></label>
+          <label>نام خانوادگی<input required minLength="2" maxLength="80" value={form.last_name} onChange={e=>update("last_name",e.target.value)} autoComplete="family-name" /></label>
+          <label className="inquiry-full">شماره تماس<input required type="tel" maxLength="40" value={form.phone} onChange={e=>update("phone",e.target.value)} placeholder="+98..." dir="ltr" autoComplete="tel" /></label>
+          <label className="inquiry-full">کد تأیید آزمایشی<input required maxLength="120" value={form.verification_code} onChange={e=>update("verification_code",e.target.value)} placeholder="هر مقداری وارد کنید پذیرفته می‌شود" /></label>
         </div>
-        {tokens.length > 0 && <div className="buyer-inbox-token-list">
-          {tokens.map((token, index) => <button key={token} type="button" className={activeToken === token ? "selected" : ""} onClick={() => setActiveToken(token)}>سفارش ذخیره‌شده {index + 1}</button>)}
-        </div>}
-        {order && <div className="buyer-inbox-order"><b>{order.order_number}</b><span>وضعیت: {order.status}</span></div>}
-        <div className="buyer-inbox-messages">
-          {loading ? <p>در حال دریافت پیام‌ها...</p> : messages.length ? messages.map(message => <article key={message.id} className={message.sender_type === "buyer" ? "buyer-message" : "seller-message"}>
-            <small>{message.sender_type === "buyer" ? "شما" : message.sender_type === "seller" ? "فروشنده" : "SARINA"} · {new Date(message.created_at).toLocaleString("fa-IR")}</small>
-            <p>{message.message_text}</p>
-          </article>) : <p className="buyer-inbox-empty">هنوز پیامی در این گفت‌وگو ثبت نشده است. می‌توانید پیام خود را برای فروشنده بفرستید.</p>}
-        </div>
-        <form className="buyer-inbox-compose" onSubmit={send}>
-          <textarea rows="3" maxLength="2000" value={draft} onChange={event => setDraft(event.target.value)} placeholder="پیام خود را بنویسید..." disabled={!activeToken} />
-          <button type="submit" className="primary" disabled={!activeToken || !draft.trim() || sending}>{sending ? "در حال ارسال..." : "ارسال پیام"}</button>
-        </form>
-        <p className="inquiry-privacy">پیام در صندوق سایت ذخیره می‌شود. ارسال به بله، تلگرام یا واتساپ هنوز فعال نیست.</p>
-        {error && <p className="inquiry-error" role="alert">{error}</p>}
-      </section>
-    </div>
-  );
+        {error&&<p className="inquiry-error" role="alert">{error}</p>}
+        <button className="primary inquiry-submit" type="submit" disabled={sending}>{sending?"در حال ثبت اطلاعات...":"تأیید و ادامه"}</button>
+        <p className="inquiry-privacy">این ورود فقط برای آزمون فاز اول است؛ شماره تماس تأیید واقعی‌شده محسوب نمی‌شود.</p>
+      </form>
+    </section>
+  </div>;
+}
+
+function BuyerInboxPanel({ onClose, sessionToken, buyer }) {
+  const [orders,setOrders]=useState([]),[activeOrderId,setActiveOrderId]=useState("");
+  const [draft,setDraft]=useState(""),[loading,setLoading]=useState(true),[sending,setSending]=useState(false),[error,setError]=useState("");
+  const activeOrder=orders.find(item=>item.id===activeOrderId)||orders[0]||null;
+  const load=async()=>{
+    if(!sessionToken||!supabase)return;
+    setLoading(true);setError("");
+    const {data,error:invokeError}=await supabase.functions.invoke("public-marketplace-buyer-inbox",{body:{action:"buyer_list",buyer_session_token:sessionToken}});
+    setLoading(false);
+    if(invokeError||!data?.ok){setError("دریافت صندوق پیام ممکن نشد؛ دوباره وارد شوید.");return;}
+    const next=data.orders||[];setOrders(next);setActiveOrderId(current=>next.some(item=>item.id===current)?current:(next[0]?.id||""));
+  };
+  useEffect(()=>{load();},[sessionToken]);
+  const send=async(event)=>{
+    event.preventDefault();if(!draft.trim()||!activeOrder||sending)return;
+    setSending(true);setError("");
+    const {data,error:invokeError}=await supabase.functions.invoke("public-marketplace-buyer-inbox",{body:{action:"buyer_send",buyer_session_token:sessionToken,order_id:activeOrder.is_lead?null:activeOrder.id,lead_id:activeOrder.is_lead?activeOrder.id:null,thread_id:activeOrder.thread_id||null,message:draft.trim()}});
+    setSending(false);
+    if(invokeError||!data?.ok){setError("ارسال پیام انجام نشد؛ دوباره تلاش کنید.");return;}
+    setOrders(current=>current.map(item=>item.id===activeOrder.id?{...item,messages:[...(item.messages||[]),data.message]}:item));setDraft("");
+  };
+  return <div className="inquiry-backdrop" onMouseDown={event=>{if(event.target===event.currentTarget)onClose();}}>
+    <section className="inquiry-modal buyer-inbox-modal" role="dialog" aria-modal="true" aria-labelledby="buyer-inbox-title">
+      <button className="inquiry-close" type="button" onClick={onClose} aria-label="بستن">×</button>
+      <span className="eyebrow">SARINA MARKET · {buyer.display_name}</span>
+      <h2 id="buyer-inbox-title">صندوق فروشگاه</h2>
+      <p>همه گفت‌وگوهای سفارش‌های ثبت‌شده با حساب خریدار شما در این بخش نمایش داده می‌شوند.</p>
+      {orders.length>0&&<div className="buyer-inbox-token-list">{orders.map(item=><button key={item.id} type="button" className={activeOrder?.id===item.id?"selected":""} onClick={()=>setActiveOrderId(item.id)}>{item.order_number}</button>)}</div>}
+      {activeOrder&&<div className="buyer-inbox-order"><b>{activeOrder.order_number}</b><span>وضعیت: {activeOrder.status}</span></div>}
+      <div className="buyer-inbox-messages">
+        {loading?<p>در حال دریافت پیام‌ها...</p>:activeOrder?.messages?.length?activeOrder.messages.map(message=><article key={message.id} className={message.sender_type==="buyer"?"buyer-message":"seller-message"}><small>{message.sender_type==="buyer"?"شما":message.sender_type==="seller"?"فروشنده":"SARINA"} · {new Date(message.created_at).toLocaleString("fa-IR")}</small><p>{message.message_text}</p></article>):<p className="buyer-inbox-empty">{orders.length?"هنوز پیامی در این گفت‌وگو ثبت نشده است.":"هنوز سفارشی برای این حساب ثبت نشده است."}</p>}
+      </div>
+      <form className="buyer-inbox-compose" onSubmit={send}>
+        <textarea rows="3" maxLength="2000" value={draft} onChange={event=>setDraft(event.target.value)} placeholder="پیام خود را بنویسید..." disabled={!activeOrder}/>
+        <button type="submit" className="primary" disabled={!activeOrder||!draft.trim()||sending}>{sending?"در حال ارسال...":"ارسال پیام"}</button>
+      </form>
+      <p className="inquiry-privacy">پیام‌ها در صندوق فروشگاه ثبت می‌شوند؛ اتصال خودکار به پیام‌رسان‌های بیرونی فقط در کانال‌های پیکربندی‌شده فعال خواهد بود.</p>
+      {error&&<p className="inquiry-error" role="alert">{error}</p>}
+    </section>
+  </div>;
 }
 
 function ConnectionDiagram() {
@@ -339,7 +343,48 @@ function App() {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
   const [selectedProduct, setSelectedProduct] = useState(null);
+  const [pendingProduct, setPendingProduct] = useState(null);
   const [buyerInboxOpen, setBuyerInboxOpen] = useState(false);
+  const [buyerAuthOpen, setBuyerAuthOpen] = useState(false);
+  const [buyerSessionToken, setBuyerSessionToken] = useState(()=>{try{return sessionStorage.getItem("sarina_buyer_session_v1")||"";}catch{return "";}});
+  const [buyer, setBuyer] = useState(null);
+  const [buyerSessionChecking,setBuyerSessionChecking]=useState(()=>{try{return Boolean(sessionStorage.getItem("sarina_buyer_session_v1"));}catch{return false;}});
+  const requestProduct = (product) => {
+    if (buyer && buyerSessionToken) setSelectedProduct(product);
+    else { setPendingProduct(product); if(!buyerSessionChecking)setBuyerAuthOpen(true); }
+  };
+  const handleBuyerAuthSuccess = (data) => {
+    setBuyer(data.buyer);setBuyerSessionToken(data.session_token);
+    try{sessionStorage.setItem("sarina_buyer_session_v1",data.session_token);}catch{}
+    setBuyerAuthOpen(false);
+    if(pendingProduct){setSelectedProduct(pendingProduct);setPendingProduct(null);}
+  };
+  const handleBuyerLogout = async () => {
+    if(buyerSessionToken&&supabase) await supabase.functions.invoke("public-marketplace-buyer-auth",{body:{action:"logout",session_token:buyerSessionToken}});
+    try{sessionStorage.removeItem("sarina_buyer_session_v1");}catch{}
+    setBuyer(null);setBuyerSessionToken("");setBuyerInboxOpen(false);setSelectedProduct(null);setPendingProduct(null);
+  };
+  const openBuyerInbox = () => { if(buyer&&buyerSessionToken)setBuyerInboxOpen(true);else setBuyerAuthOpen(true); };
+
+  useEffect(() => {
+    let alive=true;
+    if(!buyerSessionToken){setBuyer(null);setBuyerSessionChecking(false);return ()=>{alive=false;};}
+    setBuyerSessionChecking(true);
+    supabase?.functions.invoke("public-marketplace-buyer-auth",{body:{action:"get",session_token:buyerSessionToken}})
+      .then(({data,error})=>{
+        if(!alive)return;
+        if(error||!data?.ok){setBuyer(null);setBuyerSessionToken("");try{sessionStorage.removeItem("sarina_buyer_session_v1");}catch{}}
+        else setBuyer(data.buyer);
+        setBuyerSessionChecking(false);
+      });
+    return ()=>{alive=false;};
+  },[buyerSessionToken]);
+
+  useEffect(()=>{
+    if(buyerSessionChecking||!pendingProduct)return;
+    if(buyer){setSelectedProduct(pendingProduct);setPendingProduct(null);}
+    else setBuyerAuthOpen(true);
+  },[buyerSessionChecking,buyer,pendingProduct]);
 
   useEffect(() => {
     let alive = true;
@@ -436,7 +481,8 @@ function App() {
       <header className="topbar">
         <a className="brand" href="#" aria-label="SARINA"><span className="brand-mark">S</span><span>SARINA</span></a>
         <nav><a href="#market">فروشگاه محصولات</a><a href="#wholesale">خرید عمده</a><a href="#about">درباره SARINA</a></nav>
-        <button type="button" className="inbox-nav-button" onClick={() => setBuyerInboxOpen(true)}>صندوق پیام</button>
+        <button type="button" className="inbox-nav-button" onClick={openBuyerInbox}>صندوق فروشگاه</button>
+        <button type="button" className="buyer-login-button" onClick={buyer?handleBuyerLogout:()=>setBuyerAuthOpen(true)}>{buyer?("خروج · "+(buyer.first_name||buyer.display_name)):"ورود خریدار"}</button>
         <a className="login" href="https://sarina-two.vercel.app">ورود کشاورزان <span>↗</span></a>
       </header>
 
@@ -474,7 +520,7 @@ function App() {
           </div>
           {loading ? <div className="store-state"><span className="loader" /><b>در حال دریافت محصولات فروشگاه...</b></div> :
             loadError ? <div className="store-state error-state"><b>اتصال فروشگاه برقرار نشد</b><p>{loadError}</p><button onClick={() => window.location.reload()}>تلاش دوباره</button></div> :
-            visibleProducts.length ? <div className="product-grid">{visibleProducts.map(product => <ProductCard key={product.id} product={product} categoryName={categoryNameById[product.category_id]} onRequest={setSelectedProduct} />)}</div> :
+            visibleProducts.length ? <div className="product-grid">{visibleProducts.map(product => <ProductCard key={product.id} product={product} categoryName={categoryNameById[product.category_id]} onRequest={requestProduct} />)}</div> :
             <div className="store-state empty-state"><span className="empty-icon">🌱</span><b>{products.length === 0 ? "در حال آماده‌سازی نخستین عرضه‌های فروشگاه هستیم." : "محصولی با این فیلتر پیدا نشد."}</b><p>{products.length === 0 ? "به‌محض تأیید و انتشار عرضه‌های واقعی در بازارگاه مرکزی، محصولات در همین ویترین نمایش داده می‌شوند. هیچ محصول یا موجودی ساختگی نمایش داده نمی‌شود." : "دسته یا عبارت جست‌وجو را تغییر دهید."}</p></div>}
           <div className="store-footnote">نمایش عمومی فقط برای محصولات منتشرشده و فروشندگان تأییدشده فعال است.</div>
         </div>
@@ -507,8 +553,9 @@ function App() {
         <span>هیچ کشاورزی تنها نیست</span>
         <small>© SARINA</small>
       </footer>
-      {selectedProduct && <InquiryModal product={selectedProduct} onClose={() => setSelectedProduct(null)} onOpenInbox={() => setBuyerInboxOpen(true)} />}
-      {buyerInboxOpen && <BuyerInboxPanel onClose={() => setBuyerInboxOpen(false)} />}
+      {selectedProduct && buyer && buyerSessionToken && <InquiryModal product={selectedProduct} buyer={buyer} sessionToken={buyerSessionToken} onClose={() => setSelectedProduct(null)} onOpenInbox={openBuyerInbox} />}
+      {buyerAuthOpen && <BuyerAuthModal onClose={()=>{setBuyerAuthOpen(false);setPendingProduct(null);}} onSuccess={handleBuyerAuthSuccess} />}
+      {buyerInboxOpen && buyer && buyerSessionToken && <BuyerInboxPanel sessionToken={buyerSessionToken} buyer={buyer} onClose={() => setBuyerInboxOpen(false)} />}
       <SarinaSalesChat />
     </main>
   );
