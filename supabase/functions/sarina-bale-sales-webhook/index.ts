@@ -541,26 +541,40 @@ async function routeBaleOrderMessage(
   const activeThreadId=identity.active_buyer_inbox_thread_id as string|null;
   if (!farmerMessageMatch && !isMessagePrompt && !isOrderCancellation && !voice && !activeThreadId) return false;
 
-  const { data: conversations, error: conversationError } = await admin
-    .from("marketplace_channel_conversations")
-    .select("id,source_order_id")
-    .eq("channel", "bale")
-    .eq("channel_identity_id", identity.id)
-    .eq("external_chat_id", String(chatId))
-    .eq("status", "open")
-    .order("last_message_at", { ascending: false })
-    .limit(1);
-  if (conversationError) throw new Error("BALE_ORDER_CONVERSATION_LOOKUP_FAILED");
-  if (!conversations?.length && !activeThreadId) return false;
-
-  // A selected seller thread takes precedence over the most recent order.
-  const conversation = conversations?.[0] || null;
-  const { data: order, error: orderError } = await admin.from("marketplace_orders")
-    .select("id,order_number,seller_id,status,buyer_inbox_thread_id")
-    .eq("id", conversation?.source_order_id || "")
-    .eq("order_source", "public_site")
-    .maybeSingle();
-  if (orderError || (!order?.buyer_inbox_thread_id && !activeThreadId)) throw new Error("BALE_ORDER_THREAD_UNAVAILABLE");
+  let conversation:any=null;
+  let order:any=null;
+  if(activeThreadId){
+    const {data:activeThread,error:activeThreadError}=await admin.from("marketplace_buyer_inbox_threads")
+      .select("id,seller_id").eq("id",activeThreadId).maybeSingle();
+    if(activeThreadError||!activeThread?.seller_id)throw new Error("BALE_ACTIVE_SELLER_THREAD_LOOKUP_FAILED");
+    const {data:activeOrders,error:activeOrderError}=await admin.from("marketplace_orders")
+      .select("id,order_number,seller_id,status,buyer_inbox_thread_id")
+      .eq("buyer_inbox_thread_id",activeThreadId).eq("seller_id",activeThread.seller_id)
+      .eq("order_source","public_site").order("updated_at",{ascending:false}).limit(1);
+    if(activeOrderError)throw new Error("BALE_ACTIVE_SELLER_ORDER_LOOKUP_FAILED");
+    order=activeOrders?.[0]||null;
+    if(order?.id){
+      const {data:activeConversation,error:activeConversationError}=await admin.from("marketplace_channel_conversations")
+        .select("id,source_order_id").eq("channel","bale").eq("channel_identity_id",identity.id)
+        .eq("external_chat_id",String(chatId)).eq("source_order_id",order.id).eq("status","open").maybeSingle();
+      if(activeConversationError)throw new Error("BALE_ACTIVE_SELLER_CONVERSATION_LOOKUP_FAILED");
+      conversation=activeConversation||null;
+    }
+  }else{
+    const {data:conversations,error:conversationError}=await admin.from("marketplace_channel_conversations")
+      .select("id,source_order_id").eq("channel","bale").eq("channel_identity_id",identity.id)
+      .eq("external_chat_id",String(chatId)).eq("status","open")
+      .order("last_message_at",{ascending:false}).limit(1);
+    if(conversationError)throw new Error("BALE_ORDER_CONVERSATION_LOOKUP_FAILED");
+    if(!conversations?.length)return false;
+    conversation=conversations[0];
+    const {data:linkedOrder,error:orderError}=await admin.from("marketplace_orders")
+      .select("id,order_number,seller_id,status,buyer_inbox_thread_id")
+      .eq("id",conversation.source_order_id).eq("order_source","public_site").maybeSingle();
+    if(orderError)throw new Error("BALE_ORDER_THREAD_LOOKUP_FAILED");
+    order=linkedOrder||null;
+  }
+  if (!order?.buyer_inbox_thread_id && !activeThreadId) throw new Error("BALE_ORDER_THREAD_UNAVAILABLE");
   const targetThreadId=activeThreadId||(order?.buyer_inbox_thread_id??null);
   if(!targetThreadId)throw new Error("BALE_ORDER_THREAD_UNAVAILABLE");
 
