@@ -3,7 +3,7 @@ name: SARINA code health
 on:
   workflow_dispatch:
   push:
-    branches: [main, development, "integration/field-map-sci-cycle"]
+    branches: [main, development, "integration/field-map-sci-cycle", "feature/farmer-portal-foundation"]
   pull_request:
     branches: [main, development]
 
