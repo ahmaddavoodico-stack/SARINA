@@ -49,6 +49,7 @@ export default function CameraRig({ model }) {
   const mode = useFarmStore((s) => s.cameraMode);
   const seq = useFarmStore((s) => s.cameraSeq);
   const placementDragging = useFarmStore((s) => s.placementDragging);
+  const selectedAssetId = useFarmStore((s) => s.selectedId);
   const setHeading = useFarmStore((s) => s.setHeading);
   const presets = useMemo(() => presetsFor(model), [model.geometry, model.plants]);
   const target = useRef({ pos: new THREE.Vector3(), look: new THREE.Vector3(), active: false });
@@ -247,9 +248,14 @@ export default function CameraRig({ model }) {
       if (![x, y, z].every(Number.isFinite) || !controls.current) return;
       walking.current = false;
       controls.current.enabled = true;
-      const distance = 15;
-      target.current.pos.set(x + distance * 0.62, y + distance * 0.72, z + distance * 0.62);
-      target.current.look.set(x, y + 1.8, z);
+      // Keep selection close to the asset; do not trigger the automatic walking-mode transition.
+      const distance = 9.5;
+      const direction = camera.position.clone().sub(controls.current.target);
+      direction.y = Math.max(0.55, direction.y);
+      if (direction.lengthSq() < 0.001) direction.set(1, 1, 1);
+      direction.normalize();
+      target.current.pos.set(x + direction.x * distance, y + direction.y * distance, z + direction.z * distance);
+      target.current.look.set(x, y + 1.5, z);
       target.current.active = true;
     };
     window.addEventListener('sarina:focus-asset-select', onSelectAsset);
@@ -264,7 +270,7 @@ export default function CameraRig({ model }) {
       if (![x, y, z].every(Number.isFinite) || !controls.current) return;
       walking.current = false;
       controls.current.enabled = true;
-      const distance = 18;
+      const distance = 14;
       target.current.pos.set(x + 0.35, y + distance, z + 0.35);
       target.current.look.set(x, y, z);
       target.current.active = true;
@@ -369,7 +375,7 @@ export default function CameraRig({ model }) {
   useFrame((_, delta) => {
     const c = controls.current;
     if (!c) return;
-    if (!walking.current && camera.position.distanceTo(c.target) <= walkThreshold) enterWalk();
+    if (!walking.current && !selectedAssetId && camera.position.distanceTo(c.target) <= walkThreshold) enterWalk();
     if (walking.current) {
       c.enabled = false;
       if (++frame.current % 4 === 0) {
