@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { Component, useEffect, useMemo, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { createClient } from "@supabase/supabase-js";
 import SarinaSalesChat from "./SarinaSalesChat.jsx";
@@ -23,6 +23,48 @@ const imageFrom = (images) => {
   const candidate = typeof first === "string" ? first : first?.url || first?.public_url || first?.src;
   return typeof candidate === "string" && /^https?:\/\//i.test(candidate) ? candidate : null;
 };
+
+class StorefrontErrorBoundary extends Component {
+  constructor(props) {
+    super(props);
+    this.state = { error: null };
+  }
+
+  static getDerivedStateFromError(error) {
+    return { error };
+  }
+
+  componentDidMount() {
+    window.__SARINA_BOOT_OK__ = true;
+  }
+
+  componentDidCatch(error, info) {
+    window.__SARINA_LAST_REACT_ERROR__ = {
+      message: error?.message || String(error),
+      stack: error?.stack || "",
+      componentStack: info?.componentStack || ""
+    };
+  }
+
+  render() {
+    if (this.state.error) {
+      const error = this.state.error;
+      const diagnostic = window.__SARINA_LAST_REACT_ERROR__;
+      const details = [
+        error?.stack || error?.message || String(error),
+        diagnostic?.componentStack || ""
+      ].filter(Boolean).join("\\n\\n");
+      return (
+        <main dir="rtl" style={{ maxWidth: 620, margin: "8vh auto", padding: "24px 20px", fontFamily: "Tahoma, sans-serif", lineHeight: 2, color: "#173b30", background: "#f7f8f3", border: "1px solid #d7dfd2", borderRadius: 14, overflowWrap: "anywhere" }}>
+          <h2 style={{ fontSize: 19, margin: "0 0 12px" }}>در نمایش فروشگاه سارینا خطایی رخ داد</h2>
+          <pre style={{ whiteSpace: "pre-wrap", direction: "ltr", textAlign: "left", color: "#8a352d", background: "#fff", padding: 12, borderRadius: 8, maxHeight: "45vh", overflow: "auto" }}>{details}</pre>
+          <p>لطفاً از این صفحه عکس بگیر و برای پشتیبانی SARINA بفرست. این صفحه فقط برای عیب‌یابی موقت است.</p>
+        </main>
+      );
+    }
+    return this.props.children;
+  }
+}
 
 function ProductCard({ product, categoryName, onRequest }) {
   const image = imageFrom(product.image_urls);
@@ -561,4 +603,4 @@ function App() {
   );
 }
 
-createRoot(document.getElementById("root")).render(<App />);
+createRoot(document.getElementById("root")).render(<StorefrontErrorBoundary><App /></StorefrontErrorBoundary>);
