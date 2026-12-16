@@ -72,7 +72,7 @@ const useFarmStore = create((set, get) => ({
   toggleLayer(key) { set((s) => ({ layers: { ...s.layers, [key]: !(s.layers[key] ?? true) } })); },
   setCameraMode(mode) { set((s) => ({ cameraMode: mode, cameraSeq: s.cameraSeq + 1 })); },
   setHeading(h) { if (get().heading !== h) set({ heading: h }); },
-  beginPlacement(draft, initialPoint = [0, 0]) { set((s) => ({ placementMode: true, placementPoint: initialPoint, placementStartPoint: null, placementDragOffset: [0, 0], placementDraft: draft, placementDragging: false, placementLocked: false, cameraMode: s.cameraMode === 'isometric' ? s.cameraMode : 'isometric', cameraSeq: s.cameraMode === 'isometric' ? s.cameraSeq : s.cameraSeq + 1, selectedId: null, inspector: null })); },
+  beginPlacement(draft, initialPoint = [0, 0]) { set({ placementMode: true, placementPoint: initialPoint, placementStartPoint: null, placementDragOffset: [0, 0], placementDraft: draft, placementDragging: false, placementLocked: false, selectedId: null, inspector: null }); },
   addPlacedStructure(structure) { set((s) => s.model ? { model: { ...s.model, structures: [...(s.model.structures || []), structure] } } : {}); },
   updatePlacedStructure(structure) {
     let replaced = false;
