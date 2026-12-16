@@ -91,9 +91,14 @@ function StructureNameTag({ s, y }) {
 
 /** Structures are drawn from their type and footprint; the engine owns the numbers. */
 function StructureBody({ s }) {
-  const basePick = usePick(s.id);
+  const selectForActions = useFarmStore((st) => st.selectForActions);
+  const hover = useFarmStore((st) => st.hover);
   const pipeDrawingMode = useFarmStore((st) => st.pipeDrawingMode);
-  const pick = pipeDrawingMode ? {} : basePick;
+  const pick = pipeDrawingMode ? {} : {
+    onClick: (event) => { event.stopPropagation(); selectForActions(s.id); },
+    onPointerOver: (event) => { event.stopPropagation(); hover(s.id); document.body.style.cursor = 'pointer'; },
+    onPointerOut: () => { hover(null); document.body.style.cursor = 'default'; },
+  };
   const selectedOrHovered = useFarmStore((st) => st.selectedId === s.id || st.hoveredId === s.id);
   const hl = !pipeDrawingMode && selectedOrHovered;
   const fade = pipeDrawingMode;
@@ -250,7 +255,7 @@ function StructureInfoControl({ s }) {
           <div dir="rtl" style={{ minWidth: 190, maxWidth: 240, padding: '12px 14px', borderRadius: 15, background: 'linear-gradient(145deg,#ffffff,#f0f7f0)', border: '1px solid #c8d9cb', boxShadow: '0 8px 24px #102d2450', color: '#244634', fontFamily: 'inherit', fontSize: 13, textAlign: 'right' }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginBottom: 8 }}>
               <strong>{s.name || 'اطلاعات دارایی'}</strong>
-              <button type="button" aria-label="بستن اطلاعات" onPointerDown={stop} onClick={(event) => { stop(event); setShowInfo(false); }}
+              <button type="button" aria-label="بستن اطلاعات" onPointerDown={stop} onClick={(event) => { stop(event); setShowInfo(false); useFarmStore.getState().clearSelection(); }}
                 style={{ border: 0, borderRadius: 9, background: '#e3eee5', color: '#245a39', width: 28, height: 28, fontSize: 17, fontWeight: 900 }}>×</button>
             </div>
             {details.map(([label, value]) => <div key={label} style={{ padding: '4px 0', borderTop: '1px solid #e0e9e1' }}><span style={{ color: '#6a806f' }}>{label}: </span><strong>{value}</strong></div>)}
