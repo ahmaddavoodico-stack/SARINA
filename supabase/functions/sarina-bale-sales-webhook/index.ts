@@ -713,7 +713,7 @@ function buyerCategoryKeyboard(categories: any[]) {
     rows.push(categories.slice(i, i + 2).map((category: any) => ({ text: String(category.name_fa) })));
   }
   rows.push([{ text: "📦 همه محصولات" }, { text: "🧾 سفارش جدید" }]);
-  rows.push([{ text: "↩️ فهرست دسته‌ها" }]);
+  rows.push([{ text: "⬅️ بازگشت به دسته‌بندی‌ها" }]);
   return { keyboard: rows, resize_keyboard: true, is_persistent: true };
 }
 
@@ -747,7 +747,7 @@ function sortBaleOffers(products: any[], sort: string): any[] {
 
 function baleProductNameKeyboard(groups: Array<{ name: string; products: any[] }>, categoryCode: string) {
   const rows = groups.map((group) => [{ text: "🌿 " + group.name + " · " + categoryCode }]);
-  rows.push([{ text: "↩️ فهرست دسته‌ها" }, { text: "🧾 سفارش جدید" }]);
+  rows.push([{ text: "⬅️ بازگشت به دسته‌بندی‌ها" }, { text: "🧾 سفارش جدید" }]);
   return { keyboard: rows, resize_keyboard: true, is_persistent: true };
 }
 
@@ -766,7 +766,7 @@ function baleOfferKeyboard(products: any[], categoryCode: string, productName: s
     [{ text: "مرتب‌سازی عرضه‌ها: جدیدترین | " + categoryCode + " | " + productName }],
     [{ text: "فیلتر عرضه‌ها: کیفیت مستند | " + categoryCode + " | " + productName }],
     [{ text: "نمایش همه عرضه‌ها | " + categoryCode + " | " + productName }],
-    [{ text: "↩️ فهرست دسته‌ها" }, { text: "🧾 سفارش جدید" }],
+    [{ text: "⬅️ بازگشت به دسته‌بندی‌ها" }, { text: "🧾 سفارش جدید" }],
   );
   return { keyboard: rows, resize_keyboard: true, is_persistent: true };
 }
@@ -1055,7 +1055,12 @@ async function handleBaleBuyerAccount(
 
 async function handleBaleCatalog(chatId: number | string, senderId: number | string, text: string): Promise<boolean> {
   const normalized = text.trim().normalize("NFKC");
-  const isMenu = /^(بازار محصولات|بازار مزرعه|محصولات|محصولات مزرعه|🛍 محصولات مزرعه|↩️ فهرست محصولات|↩️ فهرست دسته‌ها|\/market)$/iu.test(normalized);
+  const normalizedCommand = normalized
+    .replace(/[\u200c\u200e\u200f\uFE0F]/g, "")
+    .replace(/ي/g, "ی").replace(/ك/g, "ک")
+    .replace(/\s+/g, " ").trim();
+  const isBackToCategories = /^(?:(?:↩|⬅|🔙)\\s*)?(?:فهرست دسته‌ها|فهرست دسته ها|بازگشت به دسته‌بندی‌ها|بازگشت به دسته‌بندی محصولات|بازگشت به دسته بندی ها|بازگشت به دسته بندی محصولات|بازگشت|برگشت)$/u.test(normalizedCommand);
+  const isMenu = /^(بازار محصولات|بازار مزرعه|محصولات|محصولات مزرعه|🛍 محصولات مزرعه|↩️ فهرست محصولات|فهرست محصولات|\\/market)$/iu.test(normalized) || isBackToCategories;
   const showAll = /^(📦 همه محصولات|همه محصولات)$/iu.test(normalized);
   const offerChoice = /^🛒 سفارش ([a-f0-9]{12})/iu.exec(normalized);
   const productChoice = /^🌿 (.+) · ([a-z0-9_-]+)$/iu.exec(normalized);
@@ -1110,7 +1115,7 @@ async function handleBaleCatalog(chatId: number | string, senderId: number | str
     products = sortBaleOffers(products, sort);
     if (!products.length && qualityOnly) {
       await sendBaleMessage(chatId, "برای این محصول هنوز عرضه‌ای با شواهد کیفیت مستند یا بررسی متخصص ثبت نشده است. می‌توانی همهٔ عرضه‌ها را ببینی.", {
-        keyboard: [[{ text: "نمایش همه عرضه‌ها | " + categoryCode + " | " + productName }], [{ text: "↩️ فهرست دسته‌ها" }]], resize_keyboard: true, is_persistent: true,
+        keyboard: [[{ text: "نمایش همه عرضه‌ها | " + categoryCode + " | " + productName }], [{ text: "⬅️ بازگشت به دسته‌بندی‌ها" }]], resize_keyboard: true, is_persistent: true,
       });
       return;
     }
