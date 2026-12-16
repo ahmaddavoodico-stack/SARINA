@@ -239,6 +239,25 @@ export default function CameraRig({ model }) {
     if (controls.current) controls.current.enabled = !placementDragging && !walking.current;
   }, [placementDragging]);
 
+  // Focus the selected asset from above without jumping back to the farm-wide overview.
+  // Preserve the user's current camera distance so a close inspection stays close.
+  useEffect(() => {
+    const onFocusAsset = (event) => {
+      const detail = event.detail || {};
+      const x = Number(detail.x), y = Number(detail.y), z = Number(detail.z);
+      if (![x, y, z].every(Number.isFinite) || !controls.current) return;
+      walking.current = false;
+      controls.current.enabled = true;
+      const currentDistance = camera.position.distanceTo(controls.current.target);
+      const distance = THREE.MathUtils.clamp(currentDistance || 16, 8, 28);
+      target.current.pos.set(x, y + distance, z + 0.01);
+      target.current.look.set(x, y, z);
+      target.current.active = true;
+    };
+    window.addEventListener('sarina:focus-asset-overhead', onFocusAsset);
+    return () => window.removeEventListener('sarina:focus-asset-overhead', onFocusAsset);
+  }, [camera]);
+
   useEffect(() => {
     const p = presets[mode];
     if (!p) return;
