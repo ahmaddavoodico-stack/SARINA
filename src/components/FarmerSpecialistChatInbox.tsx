@@ -176,7 +176,6 @@ export default function FarmerSpecialistChatInbox({userId,mode,profileId,verifie
   await markConversationRead(consultationId);
  },[markConversationRead,markIncomingViewed,threads]);
 
- useEffect(()=>{if(compact&&mode==="farmer"&&!active&&threads.length>0){void loadConversation(threads[0].id);}},[compact,mode,active,threads,loadConversation]);
 
  useEffect(()=>{
   const client=supabase;
@@ -323,7 +322,7 @@ export default function FarmerSpecialistChatInbox({userId,mode,profileId,verifie
   return <section className="chat-inbox chat-inbox-embedded" dir="rtl">
    {notice&&<div className="notice">{notice}</div>}
    <div className="chat-embedded-stream">
-    {currentThread?<><div className="chat-embedded-topic"><span><MessageCircle size={15}/></span><div><b>{currentThread.subject}</b><small>{currentThread.otherParty} · گفت‌وگوی پرونده</small></div><span className="chat-secure-label"><CheckCheck size={13}/> امن</span></div>
+    {currentThread?<><div className="chat-embedded-topic"><button type="button" className="chat-embedded-back" onClick={()=>setActive(null)}>فهرست گفت‌وگوها</button><span><MessageCircle size={15}/></span><div><b>{currentThread.otherParty}</b><small>{currentThread.subject} · گفت‌وگوی پرونده</small></div><span className="chat-secure-label"><CheckCheck size={13}/> امن</span></div>
      <div className="chat-message-history chat-embedded-history">
       {currentThread&&<PartnershipPactPanel requestId={currentThread.requestId} canCreateOffer={false} canAccept partyRole="farmer"/> }
       {caseFacts.length>0&&<section className="chat-case-facts"><b>اطلاعات تأییدشده پرونده</b>{caseFacts.map(fact=><article key={fact.id}><span>{fact.fact_kind==="specialist_finding"?"یافته متخصص":fact.fact_kind==="decision"?"تصمیم تأییدشده":fact.fact_kind==="follow_up"?"پیگیری":"گزارش کشاورز"}</span><p>{fact.fact_text}</p><small>{stamp(fact.created_at)}</small></article>)}</section>}{mode==="farmer"&&recommendations.length>0&&<section className="chat-case-facts chat-approved-recommendations"><b>توصیه‌های تأییدشده متخصص</b>{recommendations.map(item=><article key={item.id}><span>اولویت {recommendationPriority(item.priority)} · {recommendationStatus(item.status)}</span><strong>{item.title}</strong><p>{item.instructions}</p><small>شروع اجرا: {dayStamp(item.starts_on)}{item.due_on?" · مهلت: "+dayStamp(item.due_on):""} · تأیید: {stamp(item.approved_at)}</small>{item.farmer_note&&<small>یادداشت کشاورز: {item.farmer_note}</small>}</article>)}</section>}
@@ -356,7 +355,7 @@ export default function FarmerSpecialistChatInbox({userId,mode,profileId,verifie
     <summary><span><MessageCircle size={16}/><b>سوابق مکالمات</b><small>{threads.length.toLocaleString("fa-IR")} پرونده</small></span><span className="chat-history-summary-end">{unreadTotal>0&&<i>{unreadTotal.toLocaleString("fa-IR")} خوانده‌نشده</i>}<ArrowDown size={15}/></span></summary>
     <div className="chat-history-content">
      <div className="chat-inbox-tools"><label><Search size={15}/><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="جست‌وجوی سوابق…"/></label><button type="button" onClick={()=>void refresh()} aria-label="تازه‌سازی"><RefreshCw size={15}/></button></div>
-     {loading?<div className="chat-empty"><LoaderCircle className="spin"/>در حال دریافت سوابق…</div>:visible.length===0?<div className="chat-empty"><b>مکالمه‌ای برای نمایش نیست</b></div>:visible.map(thread=><button type="button" key={thread.id} className={"chat-history-item"+(active===thread.id?" selected":"")} onClick={()=>void loadConversation(thread.id)}><span className="chat-thread-avatar"><MessageCircle size={16}/></span><span><b>{thread.subject}</b><small>{thread.otherParty} · {stamp(thread.createdAt)}</small></span>{thread.unread>0&&<i>{thread.unread.toLocaleString("fa-IR")}</i>}</button>)}
+     {loading?<div className="chat-empty"><LoaderCircle className="spin"/>در حال دریافت سوابق…</div>:visible.length===0?<div className="chat-empty"><b>مکالمه‌ای برای نمایش نیست</b></div>:visible.map(thread=><button type="button" key={thread.id} className={"chat-history-item"+(active===thread.id?" selected":"")} onClick={()=>void loadConversation(thread.id)}><span className="chat-thread-avatar"><MessageCircle size={16}/></span><span><b>{thread.otherParty}</b><small>{thread.subject} · {stamp(thread.createdAt)}</small></span>{thread.unread>0&&<i>{thread.unread.toLocaleString("fa-IR")}</i>}</button>)}
     </div>
    </details>
   </section>;
