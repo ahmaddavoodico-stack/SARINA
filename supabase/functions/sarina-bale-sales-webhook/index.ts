@@ -85,6 +85,21 @@ async function sendBaleMessage(chatId: number | string, message: string, replyMa
   if (!response.ok || result.ok !== true) throw new Error("BALE_SEND_FAILED");
 }
 
+async function downloadBaleVoice(fileId:string):Promise<{audio:Blob;mimeType:string;fileName:string}>{
+  const token=getBotToken();
+  const metaResponse=await fetch(`${BALE_API}/bot${token}/getFile?file_id=${encodeURIComponent(fileId)}`,{signal:AbortSignal.timeout(10000)});
+  const meta=await metaResponse.json().catch(()=>({}));
+  const filePath=meta?.result?.file_path;
+  if(!meta?.ok||typeof filePath!=="string"||!filePath||filePath.includes(".."))throw new Error("BALE_VOICE_FILE_LOOKUP_FAILED");
+  const audioResponse=await fetch(`${BALE_API}/file/bot${token}/${filePath}`,{signal:AbortSignal.timeout(20000)});
+  if(!audioResponse.ok)throw new Error("BALE_VOICE_DOWNLOAD_FAILED");
+  const audio=await audioResponse.blob();
+  if(!audio.size||audio.size>20*1024*1024)throw new Error("BALE_VOICE_SIZE_INVALID");
+  const mimeType=audio.type||"audio/ogg";
+  const extension=filePath.split(".").pop()?.toLowerCase().replace(/[^a-z0-9]/g,"")||"ogg";
+  return {audio,mimeType,fileName:"bale-voice."+extension};
+}
+
 function getProductImageUrl(value: unknown): string | null {
   const candidates = Array.isArray(value) ? value : [value];
   for (const candidate of candidates) {
@@ -546,7 +561,8 @@ async function routeBaleOrderMessage(
     .eq("order_source", "public_site")
     .maybeSingle();
   if (orderError || (!order?.buyer_inbox_thread_id && !activeThreadId)) throw new Error("BALE_ORDER_THREAD_UNAVAILABLE");
-  const targetThreadId=activeThreadId||order.buyer_inbox_thread_id;
+  const targetThreadId=activeThreadId||(order?.buyer_inbox_thread_id??null);
+  if(!targetThreadId)throw new Error("BALE_ORDER_THREAD_UNAVAILABLE");
 
   if (isMessagePrompt) {
     await sendBaleMessage(chatId, "برای ارسال پیام به کشاورز، پیام خود را به این شکل بنوی:\nپیام به کشاورز: متن پیام");
