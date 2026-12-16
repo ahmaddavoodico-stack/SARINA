@@ -98,7 +98,6 @@ export default function FarmAssetPlacementPanel({ farmId, fields, placementEnabl
   const registerExpectedStructureNames = useFarmStore((s: any) => s.registerExpectedStructureNames);
   const setExpectedStructureInventoryLoaded = useFarmStore((s: any) => s.setExpectedStructureInventoryLoaded);
   const updatePlacedStructure = useFarmStore((s: any) => s.updatePlacedStructure);
-  const setCameraMode = useFarmStore((s: any) => s.setCameraMode);
   const placementLocked = useFarmStore((s: any) => s.placementLocked);
   const beginPlacement = useFarmStore((s: any) => s.beginPlacement);
   const updatePlacementDraft = useFarmStore((s: any) => s.updatePlacementDraft);
@@ -219,8 +218,10 @@ export default function FarmAssetPlacementPanel({ farmId, fields, placementEnabl
     setScale(currentScale);
     beginPlacement({ kind, scale: currentScale, name: String(data.asset_name || def.label), yawRad, editAssetId: assetId }, local);
     lockPlacement();
-    // Editing always opens in a true overhead view so the farmer can reposition the asset precisely.
-    setCameraMode("overview");
+    // Keep the user's current zoom level, smoothly center on this asset, and rotate to overhead.
+    window.dispatchEvent(new CustomEvent("sarina:focus-asset-overhead", { detail: {
+      x: local[0], y: Number(sceneGeometry?.elevation?.baseMeters) || 0.9, z: local[1]
+    } }));
   }
 
   function changeScale(value: number) {
