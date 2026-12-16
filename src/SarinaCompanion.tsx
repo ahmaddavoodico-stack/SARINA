@@ -518,6 +518,7 @@ export default function SarinaCompanion({isAdmin=false,role="farmer",userId,unre
   function handleChatScroll(){const body=chatBodyRef.current;if(!body)return;stickToBottomRef.current=body.scrollHeight-body.scrollTop-body.clientHeight<96;}
  function closePanel(){document.querySelectorAll<HTMLAudioElement>(".sarina-chat-panel audio").forEach(audio=>audio.pause());setSpeechQueueRequest(null);setGuideSpeechRequest(null);setOpen(false);}
  function toggleOpen(){
+  if(!open&&role==="farmer"&&userId){setConversationMode("inbox");setReturnToInbox(false);}
   if(open){setSpeechQueueRequest(null);setGuideSpeechRequest(null);}
   if(!open&&welcomePending){setWelcomeVisible(true);setWelcomePending(false);try{localStorage.setItem(welcomeSeenKey,"done");}catch{/* Account metadata remains the durable source. */}if(supabase&&userId)void supabase.auth.updateUser({data:{[welcomeSeenMetadataKey]:true}});}
   else if(!open){setWelcomeVisible(false);}
