@@ -131,7 +131,7 @@ Deno.serve(async(req:Request)=>{
  const threads=threadsResult.data||[],threadIds=threads.map((x:any)=>x.id);
  const profileIds=[...new Set(threads.map((x:any)=>x.buyer_profile_id).filter(Boolean))];
  const [messagesResult,profilesResult]=await Promise.all([
-  threadIds.length?admin.from("marketplace_buyer_inbox_messages").select("id,thread_id,source_order_id,sender_type,message_text,reply_to_message_id,source_type,delivery_status,created_at").in("thread_id",threadIds).order("created_at",{ascending:true}).limit(3000):Promise.resolve({data:[],error:null}),
+  threadIds.length?admin.from("marketplace_buyer_inbox_messages").select("id,thread_id,source_order_id,sender_type,message_text,reply_to_message_id,source_type,delivery_status,created_at,message_type,media_storage_path,media_mime_type,media_file_name").in("thread_id",threadIds).order("created_at",{ascending:true}).limit(3000):Promise.resolve({data:[],error:null}),
   profileIds.length?admin.from("marketplace_buyer_profiles").select("id,display_name,contact_phone").in("id",profileIds):Promise.resolve({data:[],error:null})
  ]);
  if(messagesResult.error||profilesResult.error)return reply(503,{ok:false,code:"BUYER_THREAD_DETAILS_LOAD_FAILED"},origin);
