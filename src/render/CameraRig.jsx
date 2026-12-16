@@ -249,7 +249,7 @@ export default function CameraRig({ model }) {
       walking.current = false;
       controls.current.enabled = true;
       // Keep selection close to the asset; do not trigger the automatic walking-mode transition.
-      const distance = 9.5;
+      const distance = Math.max(24, size * 0.06);
       const direction = camera.position.clone().sub(controls.current.target);
       direction.y = Math.max(0.55, direction.y);
       if (direction.lengthSq() < 0.001) direction.set(1, 1, 1);
