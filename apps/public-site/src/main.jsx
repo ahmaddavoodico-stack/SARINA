@@ -213,7 +213,7 @@ function InquiryModal({ product, buyer, sessionToken, onClose, onOpenInbox }) {
             {trackingToken && <div className="buyer-inbox-confirm">
               <b>صندوق پیام سفارش شما آماده است.</b>
               <p>گفت‌وگو به حساب خریدار شما متصل شد. از دکمه «صندوق فروشگاه» می‌توانید همه پیام‌های سفارش‌هایتان را ببینید.</p>
-              <button type="button" className="secondary" onClick={onOpenInbox}>ورود به صندوق پیام</button>
+              <button type="button" className="secondary" onClick={onOpenInbox}>مشاهده فاکتورها و مکاتبات</button>
               <details><summary>نمایش کد محرمانه برای نگهداری در دستگاه دیگر</summary><code>{trackingToken}</code><small>این کد مانند کلید ورود است؛ آن را فقط نزد خود نگه دارید.</small></details>
             </div>}
             {trackingToken && form.reply_channel === "bale" && <div className="buyer-inbox-confirm">
@@ -316,7 +316,7 @@ function escapeInvoiceText(value) {
 function downloadInvoicePdf(order, thread, buyer) {
   const invoice = order.invoice;
   if (!invoice) return;
-  const printWindow = window.open("", "_blank", "noopener,noreferrer");
+  const printWindow = window.open("", "_blank");
   if (!printWindow) {
     window.alert("مرورگر اجازه بازکردن پنجره فاکتور را نداد. لطفاً پنجره‌های بازشو را برای سایت فعال کنید.");
     return;
@@ -602,7 +602,7 @@ function App() {
       <header className="topbar">
         <a className="brand" href="#" aria-label="SARINA"><span className="brand-mark">S</span><span>SARINA</span></a>
         <nav><a href="#market">فروشگاه محصولات</a><a href="#wholesale">خرید عمده</a><a href="#about">درباره SARINA</a></nav>
-        <button type="button" className="inbox-nav-button" onClick={openBuyerInbox}>صندوق فروشگاه</button>
+        <button type="button" className="inbox-nav-button" onClick={openBuyerInbox}>فاکتورهای من</button>
         <button type="button" className="buyer-login-button" onClick={buyer?handleBuyerLogout:()=>setBuyerAuthOpen(true)}>{buyer?("خروج · "+(buyer.first_name||buyer.display_name)):"ورود خریدار"}</button>
         <a className="login" href="https://sarina-two.vercel.app">ورود کشاورزان <span>↗</span></a>
       </header>
