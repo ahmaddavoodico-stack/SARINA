@@ -13,6 +13,7 @@ type Props={
   speechLanguage?:"fa"|"ar";
   region?:string;
   disabled?:boolean;
+  transcribeOnSend?:boolean;
   autoGenerateAudio?:boolean;
   onVoiceReplyAudio:(payload:VoicePayload,segmentIndex:number)=>void|Promise<void>;
   onAudioGenerationComplete:(success:boolean)=>void;
@@ -41,7 +42,7 @@ async function accessToken():Promise<string>{
   return data.session.access_token;
 }
 
-export default function VoiceMessageControls({onTranscription,onVoiceMessage,textToSpeak,speechMessages,speechRequestId,speechLanguage="fa",region,disabled=false,autoGenerateAudio=false,onVoiceReplyAudio,onAudioGenerationComplete}:Props){
+export default function VoiceMessageControls({onTranscription,onVoiceMessage,textToSpeak,speechMessages,speechRequestId,speechLanguage="fa",region,disabled=false,transcribeOnSend=true,autoGenerateAudio=false,onVoiceReplyAudio,onAudioGenerationComplete}:Props){
   const [recording,setRecording]=useState(false);
   const [processing,setProcessing]=useState(false);
   const [notice,setNotice]=useState("");
@@ -75,7 +76,7 @@ export default function VoiceMessageControls({onTranscription,onVoiceMessage,tex
   async function startRecording(){
     setNotice("");
     if(!onVoiceMessage){setNotice("ذخیره پیام صوتی در این گفتگو هنوز فعال نشده است.");return;}
-    if(!apiBase){setNotice("سرویس صوتی SARINA هنوز به این محیط متصل نشده است.");return;}
+    if(transcribeOnSend&&!apiBase){setNotice("سرویس صوتی SARINA هنوز به این محیط متصل نشده است.");return;}
     if(!navigator.mediaDevices?.getUserMedia||typeof MediaRecorder==="undefined"){setNotice("مرورگر این دستگاه امکان ضبط صدا را فراهم نمی‌کند.");return;}
     try{
       const stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}});
@@ -90,6 +91,7 @@ export default function VoiceMessageControls({onTranscription,onVoiceMessage,tex
         streamRef.current=null;
         if(blob.size===0){setNotice("صدایی ضبط نشد؛ دوباره تلاش کنید.");return;}
         try{await onVoiceMessage({audio:blob,mimeType:blob.type});}catch{setNotice("ذخیره پیام صوتی انجام نشد.");return;}
+        if(!transcribeOnSend){setNotice("پیام صوتی بدون پردازش هوش مصنوعی در پرونده خریدار ثبت شد.");return;}
         setProcessing(true);
         try{await transcribe(blob);setNotice("پیام صوتی دریافت و به متن تبدیل شد.");}
         catch(error){setNotice(error instanceof Error?error.message:"پردازش صدا ناموفق بود.");}
