@@ -50,7 +50,6 @@ export default function FarmerExternalCommunicationInbox({userId,channel,onOpenS
    if(channel==="all"||channel==="institutions")items.push(...(institutionResult.data||[]).map((x:any)=>({...x,channel:"institutions",kind:"institution"})));
    if(channel==="all"||channel==="sellers"){
     items.push(...(ownQuotes.data||[]).map((x:any)=>({...x,channel:"sellers",kind:"quote",direction:"outgoing"})));
-    items.push(...sellerQuotes.filter((x:any)=>x.buyer_user_id!==userId).map((x:any)=>({...x,channel:"sellers",kind:"quote",direction:"incoming"})));
    }
    if(channel==="all"||channel==="buyers"){
     items.push(...sellerQuotes.filter((x:any)=>x.buyer_user_id!==userId).map((x:any)=>({...x,channel:"buyers",kind:"quote",direction:"incoming"})));
@@ -93,6 +92,15 @@ export default function FarmerExternalCommunicationInbox({userId,channel,onOpenS
   finally{setLoading(false);}
  },[userId,channel]);
  useEffect(()=>{setRows([]);setActive(null);setActiveBuyerKey(null);setMessages([]);void refresh();},[refresh]);
+ useEffect(()=>{
+  const client=supabase;if(!client||!userId)return;
+  const live=client.channel("farmer-inbox-live-"+userId)
+   .on("postgres_changes",{event:"*",schema:"public",table:"marketplace_messages"},()=>{void refresh();})
+   .on("postgres_changes",{event:"*",schema:"public",table:"institutional_messages"},()=>{void refresh();})
+   .on("postgres_changes",{event:"*",schema:"public",table:"expert_case_notifications",filter:"recipient_user_id=eq."+userId},()=>{void refresh();})
+   .subscribe();
+  return()=>{void client.removeChannel(live);};
+ },[userId,refresh]);
 
  const loadConversation=async(conversationId:string)=>{
   const {data,error}=await db.from("marketplace_messages").select("id,sender_user_id,message_text,created_at,read_at").eq("conversation_id",conversationId).order("created_at",{ascending:true}).limit(300);
