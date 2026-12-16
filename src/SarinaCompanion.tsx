@@ -202,7 +202,7 @@ export default function SarinaCompanion({isAdmin=false,role="farmer",userId,unre
  const[expertChatProfile,setExpertChatProfile]=useState<{id:string;verification_status:string}|null>(null);
  useEffect(()=>{if(role!=="expert"||!userId||!supabase){setExpertChatProfile(null);return;}let active=true;void supabase.from("expert_profiles").select("id,verification_status").eq("user_id",userId).maybeSingle().then(({data,error})=>{if(active&&!error)setExpertChatProfile(data as {id:string;verification_status:string}|null);});return()=>{active=false;};},[role,userId]);
  useEffect(()=>{if(role!=="farmer"||!userId||!supabase){setFarmRegion(undefined);return;}let active=true;void supabase.from("farms").select("farm_province").eq("owner_user_id",userId).eq("status","active").order("created_at",{ascending:false}).limit(2).then(({data,error})=>{if(!active)return;const province=!error&&data?.length===1?data[0]?.farm_province:null;setFarmRegion(resolveVoiceRegion(province));});return()=>{active=false;};},[role,userId]);
- const[inboxChannel,setInboxChannel]=useState<InboxChannel>("all");
+ const[inboxChannel,setInboxChannel]=useState<InboxChannel>(role==="farmer"?"buyers":"all");
  const[draft,setDraft]=useState("");
  const[pendingImage,setPendingImage]=useState<PendingChatImage|null>(null);
  const[imagePreparing,setImagePreparing]=useState(false);
