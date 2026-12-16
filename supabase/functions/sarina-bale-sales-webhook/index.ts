@@ -1059,8 +1059,8 @@ async function handleBaleCatalog(chatId: number | string, senderId: number | str
     .replace(/[\u200c\u200e\u200f\uFE0F]/g, "")
     .replace(/ي/g, "ی").replace(/ك/g, "ک")
     .replace(/\s+/g, " ").trim();
-  const isBackToCategories = /^(?:(?:↩|⬅|🔙)\\s*)?(?:فهرست دسته‌ها|فهرست دسته ها|بازگشت به دسته‌بندی‌ها|بازگشت به دسته‌بندی محصولات|بازگشت به دسته بندی ها|بازگشت به دسته بندی محصولات|بازگشت|برگشت)$/u.test(normalizedCommand);
-  const isMenu = /^(بازار محصولات|بازار مزرعه|محصولات|محصولات مزرعه|🛍 محصولات مزرعه|↩️ فهرست محصولات|فهرست محصولات|\\/market)$/iu.test(normalized) || isBackToCategories;
+  const isBackToCategories = /^(?:(?:↩|⬅|🔙)\\s*)?(?:فهرست دسته.?ها|بازگشت به دسته.?بندی(?: محصولات)?|بازگشت|برگشت)$/u.test(normalizedCommand);
+  const isMenu = /^(بازار محصولات|بازار مزرعه|محصولات|محصولات مزرعه|🛍 محصولات مزرعه|(?:↩\\s*)?فهرست محصولات|\\/market)$/iu.test(normalizedCommand) || isBackToCategories;
   const showAll = /^(📦 همه محصولات|همه محصولات)$/iu.test(normalized);
   const offerChoice = /^🛒 سفارش ([a-f0-9]{12})/iu.exec(normalized);
   const productChoice = /^🌿 (.+) · ([a-z0-9_-]+)$/iu.exec(normalized);
