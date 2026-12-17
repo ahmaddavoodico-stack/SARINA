@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Html, Line, PivotControls } from '@react-three/drei';
+import { Html, Line, TransformControls } from '@react-three/drei';
 import { containsPoint } from '../engine/index.js';
 import useFarmStore from '../state/farmStore.js';
 import Environment from './Environment.jsx';
@@ -11,6 +11,7 @@ import { Roads, Waterways, BuriedPipes, Structures, Sensors } from './Infrastruc
 import Selection from './Selection.jsx';
 import SurroundingVegetation from './SurroundingVegetation.jsx';
 import { plotHeight } from './geometry.js';
+import { FarmBuildingModel, PrefabricatedPoolModel, EarthenPondModel } from './StructureArchitecture.jsx';
 
 function PipeDrawingSurface({ geometry }) {
   const active = useFarmStore((s) => s.pipeDrawingMode);
@@ -121,6 +122,13 @@ function PlacementPreview({ geometry }) {
     event.stopPropagation();
     window.dispatchEvent(new CustomEvent('sarina:placement-cancel'));
   };
+  const normalizeUniformScale = () => {
+    const target = transformTarget.current;
+    if (transformMode !== 'scale' || !target) return;
+    const uniform = Math.max(0.5, Math.min(8, Number(target.scale.x) || 1));
+    target.scale.setScalar(uniform);
+    target.updateMatrix();
+  };
   const finishTransform = () => {
     const target = transformTarget.current;
     if (!target) { setTransformDragging(false); setGizmoDragging(false); return; }
@@ -136,7 +144,7 @@ function PlacementPreview({ geometry }) {
       window.dispatchEvent(new CustomEvent('sarina:placement-save-status', { detail: { message: 'دارایی باید داخل محدوده مزرعه باقی بماند؛ جابه‌جایی خارج از مرز پذیرفته نشد.' } }));
       return;
     }
-    const factor = Math.max(0.5, Math.min(8, scale * Math.max(Number(target.scale.x) || 1, Number(target.scale.y) || 1, Number(target.scale.z) || 1)));
+    const factor = Math.max(0.5, Math.min(8, scale * (Number(target.scale.x) || 1)));
     const nextYaw = yaw + Number(target.rotation.y || 0);
     commitPlacementTransform(nextPoint, nextYaw, factor);
     window.dispatchEvent(new CustomEvent('sarina:placement-scale', { detail: factor }));
@@ -194,39 +202,18 @@ function PlacementPreview({ geometry }) {
             style={{ border: 0, borderRadius: 18, background: '#ffffffed', color: '#31543c', padding: '6px 10px', fontSize: 10, fontWeight: 800, cursor: 'pointer' }}>نمایش کنترل‌های سازه</button>}
         </div>
       </Html>
-      <PivotControls
-        enabled={Boolean(draft.editAssetId)}
-        visible={Boolean(draft.editAssetId)}
-        fixed
-        scale={86}
-        lineWidth={4}
-        activeAxes={transformMode === 'rotate' ? [false, true, false] : [true, false, true]}
-        disableAxes={transformMode !== 'translate'}
-        disableSliders={transformMode !== 'translate'}
-        disableRotations={transformMode !== 'rotate'}
-        disableScaling={transformMode !== 'scale'}
-        depthTest
-        onDragStart={() => { setTransformDragging(true); setGizmoDragging(true); }}
-        onDragEnd={finishTransform}
-      >
-        <group ref={transformTarget}>
+      <group ref={transformTarget}>
           <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.035, 0]}>
             <ringGeometry args={[Math.max(width, depth) * 0.48, Math.max(width, depth) * 0.52, 40]} />
             <meshBasicMaterial color={tint} transparent opacity={0.9} side={2} />
           </mesh>
           {draft.kind === 'water_tank'
-            ? <mesh position={[0, height / 2, 0]}><cylinderGeometry args={[width / 2, width / 2, height, 24]} /><meshStandardMaterial color="#e6a23c" transparent opacity={0.68} /></mesh>
-            : draft.kind === 'fish_pond' || draft.kind === 'water_reservoir'
-              ? <group>
-                  <mesh position={[0, 0.2, 0]}><boxGeometry args={[width, 0.4, depth]} /><meshStandardMaterial color={draft.kind === 'fish_pond' ? "#8b6b45" : "#b9c1c2"} transparent opacity={0.78} /></mesh>
-                  <mesh position={[0, 0.43, 0]}><boxGeometry args={[width * (draft.kind === 'fish_pond' ? 0.82 : 0.86), 0.05, depth * (draft.kind === 'fish_pond' ? 0.8 : 0.84)]} /><meshStandardMaterial color="#3197b1" transparent opacity={0.86} /></mesh>
-                </group>
-              : draft.kind === 'house'
-                ? <group>
-                    <mesh position={[0, height / 2, 0]}><boxGeometry args={[width, height, depth]} /><meshStandardMaterial color="#e6a23c" transparent opacity={0.58} /></mesh>
-                    <mesh position={[0, height + 0.48, 0]} rotation={[0, Math.PI / 4, 0]}><coneGeometry args={[Math.hypot(width, depth) / 1.45, 0.96, 4]} /><meshStandardMaterial color="#b76a35" transparent opacity={0.7} /></mesh>
-                  </group>
-                : <mesh position={[0, height / 2, 0]}><boxGeometry args={[width, height, depth]} /><meshStandardMaterial color="#e6a23c" transparent opacity={0.58} /></mesh>}
+            ? <mesh position={[0, height / 2, 0]}><cylinderGeometry args={[width / 2, width / 2, height, 24]} /><meshStandardMaterial color="#cbd5e1" metalness={0.45} roughness={0.38} /></mesh>
+            : draft.kind === 'water_reservoir'
+              ? <PrefabricatedPoolModel structure={{ type: draft.kind, shape: 'box', footprint: { width, depth, height } }} />
+              : draft.kind === 'fish_pond'
+                ? <EarthenPondModel structure={{ type: draft.kind, footprint: { width, depth, height } }} />
+                : <FarmBuildingModel structure={{ type: draft.kind, footprint: { width, depth, height } }} />}
           {!draft.editAssetId && <mesh
             position={[0, (height + 0.8) / 2, 0]}
             onPointerDown={start}
@@ -238,7 +225,18 @@ function PlacementPreview({ geometry }) {
             <meshBasicMaterial transparent opacity={0} depthWrite={false} side={2} />
           </mesh>}
         </group>
-      </PivotControls>
+      {draft.editAssetId && <TransformControls
+        object={transformTarget}
+        mode={transformMode}
+        space="local"
+        size={0.9}
+        showX={true}
+        showY={transformMode === 'rotate'}
+        showZ={transformMode === 'translate'}
+        onMouseDown={() => { setTransformDragging(true); setGizmoDragging(true); }}
+        onObjectChange={normalizeUniformScale}
+        onMouseUp={finishTransform}
+      />}trols>
     </group>
   );
 }
