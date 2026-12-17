@@ -174,9 +174,10 @@ function StructureInfoControl({ s }) {
   useEffect(() => { if (!isActive) setShowInfo(false); }, [isActive]);
   if (pipeDrawingMode || !isActive) return null;
 
+  // Stop only R3F scene bubbling. Do not stop the native pointer event:
+  // OrbitControls needs to receive it so the camera remains movable after tapping a control.
   const stop = (event) => {
     event.stopPropagation();
-    event.nativeEvent?.stopImmediatePropagation?.();
   };
   const assetId = String(s.id).replace(/^asset-/, '');
   const buttonBase = {
@@ -189,7 +190,8 @@ function StructureInfoControl({ s }) {
     textShadow: '0 1px 1px #00000022',
   };
   const iconStyle = { fontSize: 21, lineHeight: 1, fontWeight: 900 };
-  const anchorY = s.y + (s.footprint?.height || 3) + 1.2;
+  // Keep the action controls clearly separated from the roofline.
+  const anchorY = s.y + (s.footprint?.height || 3) + 2.5;
   const halfWidth = Math.max(2.2, (s.footprint?.width || 3) * 0.42);
   const details = [
     s.name ? ['نام', s.name] : null,
