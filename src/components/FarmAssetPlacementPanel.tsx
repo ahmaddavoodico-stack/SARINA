@@ -237,11 +237,22 @@ export default function FarmAssetPlacementPanel({ farmId, fields, placementEnabl
   }
 
   async function save() {
-    if (!intent || !primary || !projection || !placementPoint || !placementLocked) return;
-    const p = projection.toWgs84(placementPoint[0], placementPoint[1]);
+    const currentPlacement = useFarmStore.getState();
+    const activePoint = currentPlacement.placementPoint ?? placementPoint;
+    const activeDraft = currentPlacement.placementDraft ?? placementDraft;
+    const activeLocked = currentPlacement.placementLocked ?? placementLocked;
+    if (!intent || !primary || !projection || !activePoint) {
+      window.dispatchEvent(new CustomEvent("sarina:placement-save-status", { detail: { message: "اطلاعات ویرایش کامل نیست؛ نقطه بنا یا مشخصات آن دریافت نشده است." } }));
+      return;
+    }
+    if (!activeLocked && !editingAssetId) {
+      window.dispatchEvent(new CustomEvent("sarina:placement-save-status", { detail: { message: "ابتدا محل بنا را روی نقشه تثبیت کن، سپس ذخیره را بزن." } }));
+      return;
+    }
+    const p = projection.toWgs84(activePoint[0], activePoint[1]);
     const def = catalog[intent.kind];
     const visualScale = Math.max(0.5, Math.min(8, scale));
-    const yawRad = Number(placementDraft?.yawRad) || 0;
+    const yawRad = Number(activeDraft?.yawRad) || 0;
     const payload = {
       farm_id: farmId,
       field_id: primary.field.id,
