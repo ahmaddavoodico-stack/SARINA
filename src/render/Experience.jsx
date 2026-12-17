@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { Html, Line } from '@react-three/drei';
+import { useEffect, useRef, useState } from 'react';
+import { Html, Line, PivotControls } from '@react-three/drei';
 import { containsPoint } from '../engine/index.js';
 import useFarmStore from '../state/farmStore.js';
 import Environment from './Environment.jsx';
@@ -55,6 +55,11 @@ function PlacementSurface({ geometry }) {
 
 function PlacementPreview({ geometry }) {
   const [showControls, setShowControls] = useState(true);
+  const [transformMode, setTransformMode] = useState('translate');
+  const [transformDragging, setTransformDragging] = useState(false);
+  const transformTarget = useRef(null);
+  const setGizmoDragging = useFarmStore((s) => s.setGizmoDragging);
+  const commitPlacementTransform = useFarmStore((s) => s.commitPlacementTransform);
   const point = useFarmStore((s) => s.placementPoint);
   const draft = useFarmStore((s) => s.placementDraft);
   const locked = useFarmStore((s) => s.placementLocked);
@@ -65,7 +70,7 @@ function PlacementPreview({ geometry }) {
   const cancelDrag = useFarmStore((s) => s.cancelPlacementDrag);
   if (!point || !draft) return null;
   const dimensions = {
-    house: [10, 3.5, 8], warehouse: [16, 5, 12], livestock_shed: [18, 4, 10],
+    house: [10, 3.5, 8], field_shed: [5, 2.8, 4], warehouse: [16, 5, 12], livestock_shed: [18, 4, 10],
     greenhouse: [20, 4, 8], water_tank: [3, 3, 3], water_reservoir: [12, 2.5, 10],
     fish_pond: [16, 2, 12], pump_house: [3, 2.5, 3],
   }[draft.kind] || [8, 3, 6];
@@ -112,13 +117,44 @@ function PlacementPreview({ geometry }) {
     event.stopPropagation();
     window.dispatchEvent(new CustomEvent('sarina:placement-confirm'));
   };
+  const cancelEditing = (event) => {
+    event.stopPropagation();
+    window.dispatchEvent(new CustomEvent('sarina:placement-cancel'));
+  };
+  const finishTransform = () => {
+    const target = transformTarget.current;
+    if (!target) { setTransformDragging(false); setGizmoDragging(false); return; }
+    const nextPoint = [point[0] + Number(target.position.x || 0), point[1] + Number(target.position.z || 0)];
+    if (!containsPoint(geometry.ring, nextPoint)) {
+      target.position.set(0, 0, 0);
+      target.rotation.set(0, 0, 0);
+      target.scale.set(1, 1, 1);
+      target.updateMatrix();
+      setTransformDragging(false);
+      setGizmoDragging(false);
+      window.dispatchEvent(new CustomEvent('sarina:placement-save-status', { detail: { message: 'دارایی باید داخل محدوده مزرعه باقی بماند؛ جابه‌جایی خارج از مرز پذیرفته نشد.' } }));
+      return;
+    }
+    const factor = Math.max(0.5, Math.min(8, scale * Math.max(Number(target.scale.x) || 1, Number(target.scale.y) || 1, Number(target.scale.z) || 1)));
+    const nextYaw = yaw + Number(target.rotation.y || 0);
+    commitPlacementTransform(nextPoint, nextYaw, factor);
+    window.dispatchEvent(new CustomEvent('sarina:placement-scale', { detail: factor }));
+    window.dispatchEvent(new CustomEvent('sarina:placement-rotation', { detail: nextYaw * 180 / Math.PI }));
+    target.position.set(0, 0, 0);
+    target.rotation.set(0, 0, 0);
+    target.scale.set(1, 1, 1);
+    target.updateMatrix();
+    target.updateMatrixWorld(true);
+    setTransformDragging(false);
+    setGizmoDragging(false);
+  };
   return (
     <group position={[point[0], plotHeight(geometry.elevation, point[0], point[1]) + 0.14, point[1]]} rotation={[0, yaw, 0]}>
       <Html position={[0, height + 1.15, 0]} center distanceFactor={18} zIndexRange={[100, 0]} style={{ pointerEvents: 'auto' }}>
         <div dir="rtl"
           onPointerDown={(event) => { event.stopPropagation(); event.nativeEvent.stopImmediatePropagation?.(); }}
           onTouchStart={(event) => event.stopPropagation()}
-          style={{ display: 'flex', alignItems: 'center', gap: 7, padding: '5px 7px', borderRadius: 22, background: '#ffffffed', border: '1px solid #c8d8c6', boxShadow: '0 3px 12px #203b2830', whiteSpace: 'nowrap' }}>
+          style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'center', gap: 6, maxWidth: 300, padding: '7px', borderRadius: 16, background: '#ffffffed', border: '1px solid #c8d8c6', boxShadow: '0 3px 12px #203b2830' }}>
           {showControls ? <>
             <span style={{ fontSize: 10, fontWeight: 800, color: '#31543c', maxWidth: 90, overflow: 'hidden', textOverflow: 'ellipsis' }}>{draft.name || 'سازه'}</span>
             {draft.editAssetId && <select aria-label="تغییر نوع سازه" title="تغییر نوع سازه" value={draft.kind} onChange={sendKind}
@@ -132,46 +168,75 @@ function PlacementPreview({ geometry }) {
               <option value="fish_pond">استخر خاکی</option>
               <option value="pump_house">ایستگاه پمپاژ</option>
             </select>}
-            <input aria-label="تنظیم اندازه ماکت" title="اندازه ماکت" type="range" min="0.5" max="8" step="0.1" value={scale}
-              onChange={sendScale} style={{ width: 90, accentColor: '#39834f', margin: 0 }} />
-            <span style={{ fontSize: 9, color: '#526b56' }}>{scale.toFixed(1)}×</span>
-            <span style={{ fontSize: 9, color: '#526b56' }}>زاویه</span>
-            <input aria-label="تنظیم زاویه سازه" title="تنظیم زاویه" type="range" min="-180" max="180" step="1" value={Math.round(yaw * 180 / Math.PI)} onChange={sendRotation} style={{ width: 66, accentColor: '#39834f', margin: 0 }} />
-            <button type="button" aria-label="تثبیت سازه" title="تثبیت و رفتن به سازه بعدی" onClick={confirmPlacement}
-              disabled={!locked} style={{ width: 27, height: 27, border: 0, borderRadius: '50%', background: locked ? '#238447' : '#aeb9ae', color: 'white', fontSize: 17, fontWeight: 900, lineHeight: '27px', padding: 0, cursor: locked ? 'pointer' : 'not-allowed' }}>✓</button>
+            {draft.editAssetId ? <>
+              {[
+                ['translate', 'جابجایی'],
+                ['rotate', 'چرخش'],
+                ['scale', 'اندازه'],
+              ].map(([mode, label]) => <button key={mode} type="button" aria-pressed={transformMode === mode}
+                onClick={(event) => { event.stopPropagation(); setTransformMode(mode); }}
+                style={{ border: '1px solid #c8d8c6', borderRadius: 9, padding: '6px 8px', background: transformMode === mode ? '#236b3d' : '#fff', color: transformMode === mode ? '#fff' : '#31543c', fontSize: 10, fontWeight: 800 }}>{label}</button>)}
+              <span style={{ fontSize: 9, color: '#526b56' }}>{scale.toFixed(1)}×</span>
+            </> : <>
+              <input aria-label="تنظیم اندازه ماکت" title="اندازه ماکت" type="range" min="0.5" max="8" step="0.1" value={scale}
+                onChange={sendScale} style={{ width: 90, accentColor: '#39834f', margin: 0 }} />
+              <span style={{ fontSize: 9, color: '#526b56' }}>{scale.toFixed(1)}×</span>
+              <span style={{ fontSize: 9, color: '#526b56' }}>زاویه</span>
+              <input aria-label="تنظیم زاویه سازه" title="تنظیم زاویه" type="range" min="-180" max="180" step="1" value={Math.round(yaw * 180 / Math.PI)} onChange={sendRotation} style={{ width: 66, accentColor: '#39834f', margin: 0 }} />
+            </>}
+            <button type="button" aria-label={draft.editAssetId ? 'ذخیره تغییرات' : 'تثبیت سازه'} title={draft.editAssetId ? 'ذخیره تغییرات' : 'تثبیت و رفتن به سازه بعدی'} onClick={confirmPlacement}
+              disabled={!locked || transformDragging} style={{ minWidth: 30, height: 29, border: 0, borderRadius: 9, background: locked && !transformDragging ? '#238447' : '#aeb9ae', color: 'white', fontSize: 12, fontWeight: 900, padding: '0 9px', cursor: locked && !transformDragging ? 'pointer' : 'not-allowed' }}>{draft.editAssetId ? 'ذخیره' : '✓'}</button>
+            {draft.editAssetId && <button type="button" onClick={cancelEditing} style={{ height: 29, border: '1px solid #e0c8c2', borderRadius: 9, background: '#fff', color: '#8a4436', padding: '0 8px', fontSize: 10, fontWeight: 800 }}>انصراف</button>}
             <button type="button" aria-label="بستن کنترل‌های سازه" title="بستن کنترل‌ها" onClick={(event) => { event.stopPropagation(); setShowControls(false); }}
               style={{ width: 25, height: 25, border: '1px solid #d5dfd3', borderRadius: '50%', background: '#fff', color: '#526b56', fontSize: 17, lineHeight: '22px', padding: 0, cursor: 'pointer' }}>×</button>
           </> : <button type="button" onClick={(event) => { event.stopPropagation(); setShowControls(true); }}
             style={{ border: 0, borderRadius: 18, background: '#ffffffed', color: '#31543c', padding: '6px 10px', fontSize: 10, fontWeight: 800, cursor: 'pointer' }}>نمایش کنترل‌های سازه</button>}
         </div>
       </Html>
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.035, 0]}>
-        <ringGeometry args={[Math.max(width, depth) * 0.48, Math.max(width, depth) * 0.52, 40]} />
-        <meshBasicMaterial color={tint} transparent opacity={0.9} side={2} />
-      </mesh>
-      {draft.kind === 'water_tank'
-        ? <mesh position={[0, height / 2, 0]}><cylinderGeometry args={[width / 2, width / 2, height, 24]} /><meshStandardMaterial color="#e6a23c" transparent opacity={0.68} /></mesh>
-        : draft.kind === 'fish_pond' || draft.kind === 'water_reservoir'
-          ? <group>
-              <mesh position={[0, 0.2, 0]}><boxGeometry args={[width, 0.4, depth]} /><meshStandardMaterial color={draft.kind === 'fish_pond' ? "#8b6b45" : "#b9c1c2"} transparent opacity={0.78} /></mesh>
-              <mesh position={[0, 0.43, 0]}><boxGeometry args={[width * (draft.kind === 'fish_pond' ? 0.82 : 0.86), 0.05, depth * (draft.kind === 'fish_pond' ? 0.8 : 0.84)]} /><meshStandardMaterial color="#3197b1" transparent opacity={0.86} /></mesh>
-            </group>
-          : draft.kind === 'house'
-            ? <group>
-                <mesh position={[0, height / 2, 0]}><boxGeometry args={[width, height, depth]} /><meshStandardMaterial color="#e6a23c" transparent opacity={0.58} /></mesh>
-                <mesh position={[0, height + 0.48, 0]} rotation={[0, Math.PI / 4, 0]}><coneGeometry args={[Math.hypot(width, depth) / 1.45, 0.96, 4]} /><meshStandardMaterial color="#b76a35" transparent opacity={0.7} /></mesh>
-              </group>
-            : <mesh position={[0, height / 2, 0]}><boxGeometry args={[width, height, depth]} /><meshStandardMaterial color="#e6a23c" transparent opacity={0.58} /></mesh>}
-      <mesh
-        position={[0, (height + 0.8) / 2, 0]}
-        onPointerDown={start}
-        onPointerMove={move}
-        onPointerUp={finish}
-        onPointerCancel={cancelDrag}
+      <PivotControls
+        enabled={Boolean(draft.editAssetId)}
+        fixed
+        scale={86}
+        lineWidth={4}
+        activeAxes={transformMode === 'rotate' ? [false, true, false] : [true, false, true]}
+        disableAxes={transformMode !== 'translate'}
+        disableSliders={transformMode !== 'translate'}
+        disableRotations={transformMode !== 'rotate'}
+        disableScaling={transformMode !== 'scale'}
+        depthTest
+        onDragStart={() => { setTransformDragging(true); setGizmoDragging(true); }}
+        onDragEnd={finishTransform}
       >
-        <boxGeometry args={[width + 0.8, height + 1.6, depth + 0.8]} />
-        <meshBasicMaterial transparent opacity={0} depthWrite={false} side={2} />
-      </mesh>
+        <group ref={transformTarget}>
+          <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.035, 0]}>
+            <ringGeometry args={[Math.max(width, depth) * 0.48, Math.max(width, depth) * 0.52, 40]} />
+            <meshBasicMaterial color={tint} transparent opacity={0.9} side={2} />
+          </mesh>
+          {draft.kind === 'water_tank'
+            ? <mesh position={[0, height / 2, 0]}><cylinderGeometry args={[width / 2, width / 2, height, 24]} /><meshStandardMaterial color="#e6a23c" transparent opacity={0.68} /></mesh>
+            : draft.kind === 'fish_pond' || draft.kind === 'water_reservoir'
+              ? <group>
+                  <mesh position={[0, 0.2, 0]}><boxGeometry args={[width, 0.4, depth]} /><meshStandardMaterial color={draft.kind === 'fish_pond' ? "#8b6b45" : "#b9c1c2"} transparent opacity={0.78} /></mesh>
+                  <mesh position={[0, 0.43, 0]}><boxGeometry args={[width * (draft.kind === 'fish_pond' ? 0.82 : 0.86), 0.05, depth * (draft.kind === 'fish_pond' ? 0.8 : 0.84)]} /><meshStandardMaterial color="#3197b1" transparent opacity={0.86} /></mesh>
+                </group>
+              : draft.kind === 'house'
+                ? <group>
+                    <mesh position={[0, height / 2, 0]}><boxGeometry args={[width, height, depth]} /><meshStandardMaterial color="#e6a23c" transparent opacity={0.58} /></mesh>
+                    <mesh position={[0, height + 0.48, 0]} rotation={[0, Math.PI / 4, 0]}><coneGeometry args={[Math.hypot(width, depth) / 1.45, 0.96, 4]} /><meshStandardMaterial color="#b76a35" transparent opacity={0.7} /></mesh>
+                  </group>
+                : <mesh position={[0, height / 2, 0]}><boxGeometry args={[width, height, depth]} /><meshStandardMaterial color="#e6a23c" transparent opacity={0.58} /></mesh>}
+          {!draft.editAssetId && <mesh
+            position={[0, (height + 0.8) / 2, 0]}
+            onPointerDown={start}
+            onPointerMove={move}
+            onPointerUp={finish}
+            onPointerCancel={cancelDrag}
+          >
+            <boxGeometry args={[width + 0.8, height + 1.6, depth + 0.8]} />
+            <meshBasicMaterial transparent opacity={0} depthWrite={false} side={2} />
+          </mesh>}
+        </group>
+      </PivotControls>
     </group>
   );
 }
