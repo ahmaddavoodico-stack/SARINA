@@ -54,6 +54,7 @@ const useFarmStore = create((set, get) => ({
       hoveredId: null,
       inspector: null,
       pipeDrawingMode: false,
+      gizmoDragging: false,
       pipeDraftPoints: [],
       expectedStructureNames: [],
       expectedStructureInventoryLoaded: false,
