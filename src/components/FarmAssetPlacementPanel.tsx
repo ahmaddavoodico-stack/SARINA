@@ -326,17 +326,20 @@ export default function FarmAssetPlacementPanel({ farmId, fields, placementEnabl
     const onRotation = (event: Event) => changeRotation(Number((event as CustomEvent).detail));
     const onKind = (event: Event) => changeKind(String((event as CustomEvent).detail || ''));
     const onEdit = (event: Event) => { const id = String((event as CustomEvent).detail?.assetId || ''); if (id) void startEditing(id); };
+    const onCancel = () => { setIntent(null); setScale(1); setEditingAssetId(null); cancelPlacement(); };
     window.addEventListener("sarina:placement-scale", onScale);
     window.addEventListener("sarina:placement-confirm", onConfirm);
     window.addEventListener('sarina:placement-rotation', onRotation);
     window.addEventListener('sarina:placement-kind', onKind);
     window.addEventListener('sarina:edit-farm-asset', onEdit);
+    window.addEventListener('sarina:placement-cancel', onCancel);
     return () => {
       window.removeEventListener("sarina:placement-scale", onScale);
       window.removeEventListener("sarina:placement-confirm", onConfirm);
       window.removeEventListener('sarina:placement-rotation', onRotation);
       window.removeEventListener('sarina:placement-kind', onKind);
       window.removeEventListener('sarina:edit-farm-asset', onEdit);
+      window.removeEventListener('sarina:placement-cancel', onCancel);
     };
   }, [save, editingAssetId, projection]);
   return null;
