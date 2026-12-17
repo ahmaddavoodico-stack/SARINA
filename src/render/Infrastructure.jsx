@@ -99,7 +99,7 @@ function StructureBody({ s }) {
     onClick: (event) => {
       event.stopPropagation();
       selectForActions(s.id);
-      window.dispatchEvent(new CustomEvent('sarina:focus-asset-select', { detail: { x: s.x, y: s.y, z: s.z } }));
+      window.dispatchEvent(new CustomEvent('sarina:focus-asset-select', { detail: { x: s.x, y: s.y, z: s.z, width: s.footprint?.width, depth: s.footprint?.depth, height: s.footprint?.height } }));
     },
     onPointerOver: (event) => { event.stopPropagation(); hover(s.id); document.body.style.cursor = 'pointer'; },
     onPointerOut: () => { hover(null); document.body.style.cursor = 'default'; },
@@ -193,7 +193,8 @@ function StructureInfoControl({ s }) {
   // Keep the action controls clearly separated from the roofline.
   // Keep the action controls above the roofline but visually compact and
   // immediately distinguishable: round, raised controls rather than flat cards.
-  const anchorY = s.y + (s.footprint?.height || 3) + 3.8;
+  const buildingHeight = Number(s.footprint?.height) || 3;
+  const anchorY = s.y + buildingHeight + Math.max(5.4, buildingHeight * 0.9);
   const halfWidth = Math.max(1.35, (s.footprint?.width || 3) * 0.34);
   const details = [
     s.name ? ['نام', s.name] : null,
@@ -236,10 +237,10 @@ function StructureInfoControl({ s }) {
         </group>
       )}
       {showInfo && (
-        <Html position={[s.x, anchorY + 1.25, s.z]} center distanceFactor={19} zIndexRange={[160, 0]} style={{ pointerEvents: 'auto' }}>
-          <div dir="rtl" style={{ minWidth: 190, maxWidth: 240, padding: '12px 14px', borderRadius: 15, background: 'linear-gradient(145deg,#ffffff,#f0f7f0)', border: '1px solid #c8d9cb', boxShadow: '0 8px 24px #102d2450', color: '#244634', fontFamily: 'inherit', fontSize: 13, textAlign: 'right' }}>
+        <Html position={[s.x, anchorY + 1.5, s.z]} center distanceFactor={10} zIndexRange={[160, 0]} style={{ pointerEvents: 'auto' }}>
+          <div dir="rtl" style={{ width: 'min(290px, calc(100vw - 36px))', minWidth: 250, maxWidth: 310, padding: '16px 17px', borderRadius: 16, background: 'linear-gradient(145deg,#ffffff,#f0f7f0)', border: '1px solid #c8d9cb', boxShadow: '0 8px 24px #102d2450', color: '#244634', fontFamily: 'inherit', fontSize: 15, lineHeight: 1.6, textAlign: 'right' }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginBottom: 8 }}>
-              <strong>{s.name || 'اطلاعات دارایی'}</strong>
+              <strong style={{ fontSize: 16 }}>{s.name || 'اطلاعات دارایی'}</strong>
               <button type="button" aria-label="بستن اطلاعات" onPointerDown={stop} onClick={(event) => { stop(event); setShowInfo(false); }}
                 style={{ border: 0, borderRadius: 9, background: '#e3eee5', color: '#245a39', width: 28, height: 28, fontSize: 17, fontWeight: 900 }}>×</button>
             </div>
