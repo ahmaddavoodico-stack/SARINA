@@ -27,6 +27,12 @@ export default function CameraRig({ model }) {
   const placementDragging = useFarmStore((s) => s.placementDragging);
   const gizmoDragging = useFarmStore((s) => s.gizmoDragging);
   const setHeading = useFarmStore((s) => s.setHeading);
+  const selectedId = useFarmStore((s) => s.selectedId);
+  const selectedStructure = useMemo(() => (model.structures || []).find((item) => item.id === selectedId) || null, [model.structures, selectedId]);
+  const selectedSpan = selectedStructure?.footprint ? Math.max(Number(selectedStructure.footprint.width) || 0, Number(selectedStructure.footprint.depth) || 0, Number(selectedStructure.footprint.height) || 0, 4) : 0;
+  const selectedFocusDistance = selectedSpan ? Math.max(14, selectedSpan * 2.2) : 0;
+  const minDistance = selectedSpan ? Math.max(4, selectedSpan * 0.65) : 2;
+  const maxDistance = selectedSpan ? Math.max(selectedSpan * 4, selectedFocusDistance * 2.8) : size * 2.2;
   const presets = useMemo(() => presetsFor(model), [model.geometry]);
   const target = useRef({ pos: new THREE.Vector3(), look: new THREE.Vector3(), active: false });
   const size = Math.max(model.geometry.bbox.width, model.geometry.bbox.depth, 20);
@@ -60,7 +66,7 @@ export default function CameraRig({ model }) {
       const nextDistance = THREE.MathUtils.clamp(
         currentDistance * Math.exp(event.deltaY * 0.001),
         2,
-        size * 2.2,
+        maxDistance,
       );
       const scale = nextDistance / currentDistance;
       const cameraOffset = camera.position.clone().sub(anchor);
@@ -124,7 +130,7 @@ export default function CameraRig({ model }) {
           const nextDistance = THREE.MathUtils.clamp(
             currentDistance * (pinch.distance / distance),
             2,
-            size * 2.2,
+            maxDistance,
           );
           const scale = nextDistance / currentDistance;
           const cameraOffset = camera.position.clone().sub(anchor);
@@ -179,13 +185,19 @@ export default function CameraRig({ model }) {
       if (![x, y, z].every(Number.isFinite) || !controls.current) return;
       controls.current.enabled = true;
       // Keep selection close to the asset; do not trigger the automatic walking-mode transition.
-      const distance = Math.max(24, size * 0.06);
+      const width = Number(detail.width) || 0;
+      const depth = Number(detail.depth) || 0;
+      const height = Number(detail.height) || 0;
+      const span = Math.max(width, depth, height, 4);
+      // Frame the whole building, then leave a generous orbit radius around it.
+      // OrbitControls can travel from a close inspection distance to a wider overview.
+      const distance = Math.max(14, span * 2.2);
       const direction = camera.position.clone().sub(controls.current.target);
-      direction.y = Math.max(0.55, direction.y);
+      direction.y = Math.max(0.7, direction.y);
       if (direction.lengthSq() < 0.001) direction.set(1, 1, 1);
       direction.normalize();
       target.current.pos.set(x + direction.x * distance, y + direction.y * distance, z + direction.z * distance);
-      target.current.look.set(x, y + 1.5, z);
+      target.current.look.set(x, y + Math.max(1, Math.min(height * 0.48 || 1.5, span * 0.5)), z);
       target.current.active = true;
     };
     window.addEventListener('sarina:focus-asset-select', onSelectAsset);
@@ -244,8 +256,8 @@ export default function CameraRig({ model }) {
       makeDefault
       enableDamping
       dampingFactor={0.07}
-      minDistance={2}
-      maxDistance={size * 2.2}
+      minDistance={minDistance}
+      maxDistance={maxDistance}
       minPolarAngle={0.12}
       maxPolarAngle={Math.PI / 2 - 0.08}
       minAzimuthAngle={-Infinity}
