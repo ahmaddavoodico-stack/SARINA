@@ -156,3 +156,14 @@ The visual concept presented for review is the **primary art-direction reference
 - Updated tests/engine/navigation.test.mjs to assert that the 5 mm movement transition clears look deltas while preserving the approved 3 mm / 5 mm hysteresis thresholds.
 - The existing first-person navigation core already computes movement in farm-local metres and constrains it to the farm boundary and structure-clearance zones. Its pure-logic tests cover forward movement, boundary limits, safe start points, camera pitch, and obstacle clearance.
 - Verification remains incomplete: GitHub source updates were committed, but the Node test suite, TypeScript build, Vite build, and Android browser interaction have not been executed in this session. Do not describe this correction as device-verified until those checks pass.
+
+
+## Management / walking rig separation — second cleanup slice (2026-12-17)
+
+- Removed the remaining legacy walking implementation from `src/render/CameraRig.jsx`: the old `enterWalk`/`exitWalk` functions, pointer-based walk handlers, pinch-to-exit behavior, walking state, and obsolete `overview` / `ground` / `grove` camera presets.
+- `CameraRig` now exposes only the isometric management preset and retains only management navigation, ground-anchored zoom, asset focus, and heading updates. It contains no first-person movement or walking state.
+- `Experience.jsx` remains the single switch: `firstPerson` mounts `FirstPersonRig`; otherwise it mounts `CameraRig`. The dedicated `FirstPersonRig` is now the only walk-through controller.
+- Source was re-fetched after the change. A scan confirmed that the management rig contains no legacy walking functions, pointer state, or walk-mode presets.
+- GitHub Actions for this cleanup commit completed successfully: the SARINA code-health job ran the full build command with **74 tests passed, 0 failed**, then TypeScript/Vite production build succeeded; the separate SARINA PWA build also succeeded.
+- Build output still reports the existing large JavaScript chunk warning (main chunk about 1.29 MB minified; Three.js vendor about 691 KB). This did not fail the build, but remains a performance item for later mobile optimization.
+- These checks validate source, pure navigation tests, TypeScript, and production bundling. They do **not** validate touch behavior in a real Android browser; the farm walk-through still needs a device test before declaring the issue fully resolved.
