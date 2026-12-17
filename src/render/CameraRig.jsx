@@ -160,7 +160,7 @@ export default function CameraRig({ model }) {
       domElement.removeEventListener('pointercancel', onPointerUp, true);
       activeTouches.clear();
     };
-  }, [domElement, camera, model.geometry.elevation, size]);
+  }, [domElement, camera, model.geometry.elevation, minDistance, maxDistance]);
 
   useEffect(() => {
     camera.far = Math.max(1000, size * 12);
