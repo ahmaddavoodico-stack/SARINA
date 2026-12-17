@@ -229,7 +229,7 @@ function PlacementPreview({ geometry }) {
         object={transformTarget}
         mode={transformMode}
         space="local"
-        size={0.9}
+        size={1.15}
         showX={transformMode !== 'rotate'}
         showY={transformMode === 'rotate'}
         showZ={transformMode === 'translate'}
