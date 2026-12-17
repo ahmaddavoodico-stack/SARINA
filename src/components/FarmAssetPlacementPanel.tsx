@@ -310,15 +310,22 @@ export default function FarmAssetPlacementPanel({ farmId, fields, placementEnabl
         details: { measurementStatus: "display_scale_only", dimensionsAreDisplayOnly: true, visualScale },
       };
       if (editingAssetId) {
-        const replaced = updatePlacedStructure(placedStructure);
+        let replaced = updatePlacedStructure(placedStructure);
         if (!replaced) {
-          window.dispatchEvent(new CustomEvent("sarina:placement-save-status", { detail: { message: "تغییرات در پایگاه داده ذخیره شد، اما سازهٔ قبلی در نمای فعلی پیدا نشد؛ نقشه را تازه‌سازی کنید تا نسخهٔ ذخیره‌شده بارگذاری شود." } }));
-        } else {
-          window.dispatchEvent(new CustomEvent("sarina:placement-save-status", { detail: { message: "تغییرات بنا ذخیره و در نقشه جایگزین شد." } }));
+          // If the saved asset is not present in the current scene cache, add its
+          // authoritative saved version so the preview can transition to the new asset.
+          addPlacedStructure(placedStructure);
+          const visible = useFarmStore.getState().model?.structures?.some((item: any) =>
+            String(item.assetId || item.id).replace(/^asset-/, "") === String(savedId)
+          );
+          if (!visible) {
+            throw new Error("تغییرات در پایگاه داده ذخیره شد، اما نمای مزرعه به‌روز نشد. لطفاً نقشه را تازه‌سازی کنید و دوباره بررسی کنید.");
+          }
         }
+        window.dispatchEvent(new CustomEvent("sarina:placement-save-status", { detail: { message: "تغییرات با موفقیت ذخیره شد؛ وضعیت جدید بنا جایگزین شد." } }));
       } else {
         addPlacedStructure(placedStructure);
-        window.dispatchEvent(new CustomEvent("sarina:placement-save-status", { detail: { message: "جانمایی بنا ذخیره شد." } }));
+        window.dispatchEvent(new CustomEvent("sarina:placement-save-status", { detail: { message: "جانمایی بنا با موفقیت ذخیره شد." } }));
       }
       savedAssetNamesRef.current.add(intent.name.toLowerCase());
       setIntent(null); setScale(1); setEditingAssetId(null); cancelPlacement();
