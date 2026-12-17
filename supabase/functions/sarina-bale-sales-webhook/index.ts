@@ -93,13 +93,21 @@ async function downloadBaleVoice(fileId:string):Promise<{audio:Blob;mimeType:str
   if(!meta?.ok||typeof filePath!=="string"||!filePath||filePath.includes(".."))throw new Error("BALE_VOICE_FILE_LOOKUP_FAILED");
   const audioResponse=await fetch(`${BALE_API}/file/bot${token}/${filePath}`,{signal:AbortSignal.timeout(20000)});
   if(!audioResponse.ok)throw new Error("BALE_VOICE_DOWNLOAD_FAILED");
-  const audio=await audioResponse.blob();
-  if(!audio.size||audio.size>20*1024*1024)throw new Error("BALE_VOICE_SIZE_INVALID");
-  const mimeType=audio.type||"audio/ogg";
-  const extension=filePath.split(".").pop()?.toLowerCase().replace(/[^a-z0-9]/g,"")||"ogg";
+  const downloaded=await audioResponse.blob();
+  if(!downloaded.size||downloaded.size>20*1024*1024)throw new Error("BALE_VOICE_SIZE_INVALID");
+
+  // Bale can serve voice files as application/octet-stream. Normalize the
+  // transport MIME to an allowlisted audio type before uploading to private Storage.
+  const pathExtension=filePath.split(".").pop()?.toLowerCase().replace(/[^a-z0-9]/g,"")||"";
+  const extensionMime:Record<string,string>={oga:"audio/ogg",ogg:"audio/ogg",opus:"audio/opus",webm:"audio/webm",mp3:"audio/mpeg",mpeg:"audio/mpeg",m4a:"audio/mp4",mp4:"audio/mp4",aac:"audio/aac",wav:"audio/wav"};
+  const responseMime=downloaded.type.toLowerCase().split(";")[0].trim();
+  const allowedMime=new Set(["audio/ogg","audio/opus","audio/webm","audio/mpeg","audio/mp4","audio/aac","audio/wav","audio/x-wav"]);
+  const mimeType=allowedMime.has(responseMime)?responseMime:(extensionMime[pathExtension]||"audio/ogg");
+  const extensionByMime:Record<string,string>={"audio/ogg":"ogg","audio/opus":"opus","audio/webm":"webm","audio/mpeg":"mp3","audio/mp4":"m4a","audio/aac":"aac","audio/wav":"wav","audio/x-wav":"wav"};
+  const extension=extensionByMime[mimeType]||"ogg";
+  const audio=new Blob([downloaded],{type:mimeType});
   return {audio,mimeType,fileName:"bale-voice."+extension};
 }
-
 function getProductImageUrl(value: unknown): string | null {
   const candidates = Array.isArray(value) ? value : [value];
   for (const candidate of candidates) {
@@ -650,8 +658,19 @@ async function routeBaleOrderMessage(
     const downloaded=await downloadBaleVoice(voice.fileId);
     const extension=downloaded.fileName.split(".").pop()||"ogg";
     mediaStoragePath=targetThreadId+"/"+String(updateId)+"."+extension;
-    const {error:uploadError}=await admin.storage.from("marketplace-message-media").upload(mediaStoragePath,downloaded.audio,{contentType:downloaded.mimeType,upsert:true});
-    if(uploadError)throw new Error("BALE_BUYER_VOICE_STORAGE_FAILED");
+    const normalizedAudio=new Blob([downloaded.audio],{type:downloaded.mimeType});
+    const {error:uploadError}=await admin.storage.from("marketplace-message-media").upload(mediaStoragePath,normalizedAudio,{contentType:downloaded.mimeType,upsert:true});
+    if(uploadError){
+      console.warn("BALE_BUYER_VOICE_STORAGE_FAILED",JSON.stringify({
+        name:uploadError.name||"StorageError",
+        statusCode:(uploadError as any).statusCode||null,
+        message:String(uploadError.message||"").slice(0,180),
+        mimeType:downloaded.mimeType,
+        fileName:downloaded.fileName,
+        bytes:normalizedAudio.size,
+      }));
+      throw new Error("BALE_BUYER_VOICE_STORAGE_FAILED");
+    }
     messageText="پیام صوتی";
     messageType="voice";mediaMimeType=downloaded.mimeType;mediaFileName=downloaded.fileName;
   }
@@ -868,7 +887,8 @@ async function handleBaleBuyerAccount(
   const invoiceRejectMatch = /^رد فاکتور\s+(SAR-[A-Z0-9-]{5,80})$/iu.exec(normalized);
   const orderNumberCommand = /^SAR-[A-Z0-9-]{5,80}$/iu.test(normalized);
   const sellerChoice = /^فروشگاه:\s*(.+)$/u.exec(normalized);
-  const sellerExit = /^(?:↩️?\s*)?(?:خروج از فروشنده|خروج از گفت.?وگو|بازگشت به بازار)$/u.test(normalized);
+  const normalizedCommand = normalized.replace(/[\u200c\u200e\u200f\uFE0F\u200D]/g,"").replace(/\s+/g," ").trim();
+  const sellerExit = /^(?:(?:🚪|↩|⬅|🔙)\s*)?(?:خروج از فروشنده|خروج از گفت.?وگو|بازگشت به بازار)$/u.test(normalizedCommand);
   if (!sellerCenterCommand && !orderNumberCommand && !invoiceConfirmMatch && !invoiceRejectMatch && !sellerChoice && !sellerExit) return false;
 
   const admin = getAdminClient();
@@ -878,16 +898,21 @@ async function handleBaleBuyerAccount(
     .eq("external_user_id",String(senderId)).eq("external_chat_id",String(chatId))
     .eq("identity_status","active").maybeSingle();
   if(buyerIdentityError)throw new Error("BALE_BUYER_IDENTITY_LOOKUP_FAILED");
+  if(sellerExit){
+    if(buyerIdentity?.id){
+      const {error:exitError}=await admin.from("marketplace_channel_identities")
+        .update({active_buyer_inbox_thread_id:null,updated_at:new Date().toISOString()}).eq("id",buyerIdentity.id);
+      if(exitError)throw new Error("BALE_BUYER_SELLER_EXIT_FAILED");
+    }
+    await sendBaleMessage(chatId,"از گفت‌وگوی فروشنده خارج شدی. برای انتخاب فروشنده دیگر، «🤝 فروشندگان و فاکتورهای من» را انتخاب کن.",MARKET_KEYBOARD);
+    return true;
+  }
   if (!orders.length) {
     await sendBaleMessage(chatId, "هنوز سفارش ثبت‌شده‌ای در این حساب بله پیدا نکردم. پس از ثبت اولین سفارش، فروشندگان و فاکتورهای تو اینجا نمایش داده می‌شوند.", MARKET_KEYBOARD);
     return true;
   }
 
-  if(sellerExit){
-    if(buyerIdentity?.id)await admin.from("marketplace_channel_identities").update({active_buyer_inbox_thread_id:null,updated_at:new Date().toISOString()}).eq("id",buyerIdentity.id);
-    await sendBaleMessage(chatId,"از گفت‌وگوی فروشنده خارج شدی. برای انتخاب فروشنده دیگر، «🤝 فروشندگان و فاکتورهای من» را انتخاب کن.",MARKET_KEYBOARD);
-    return true;
-  }
+
   if (sellerCenterCommand) {
     const sellerIds = [...new Set(orders.map((order: any) => order.seller_id).filter(Boolean))];
     const { data: sellers, error: sellersError } = await admin.from("marketplace_sellers")
