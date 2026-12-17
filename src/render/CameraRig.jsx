@@ -32,8 +32,9 @@ export default function CameraRig({ model }) {
   const selectedStructure = useMemo(() => (model.structures || []).find((item) => item.id === selectedId) || null, [model.structures, selectedId]);
   const selectedSpan = selectedStructure?.footprint ? Math.max(Number(selectedStructure.footprint.width) || 0, Number(selectedStructure.footprint.depth) || 0, Number(selectedStructure.footprint.height) || 0, 4) : 0;
   const selectedFocusDistance = selectedSpan ? Math.max(14, selectedSpan * 2.2) : 0;
-  const minDistance = selectedSpan ? Math.max(4, selectedSpan * 0.65) : 2;
-  const maxDistance = selectedSpan ? Math.max(selectedSpan * 4, selectedFocusDistance * 2.8) : size * 2.2;
+  const minDistance = selectedSpan ? Math.max(2.5, selectedSpan * 0.45) : 2;
+  // Camera orbit is independent of the farm polygon so edge structures can be inspected from outside.
+  const maxDistance = selectedSpan ? Math.max(size * 1.4, selectedSpan * 8, selectedFocusDistance * 4) : size * 2.2;
   const presets = useMemo(() => presetsFor(model), [model.geometry]);
   const target = useRef({ pos: new THREE.Vector3(), look: new THREE.Vector3(), active: false });
   const frame = useRef(0);
