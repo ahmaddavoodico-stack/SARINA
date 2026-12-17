@@ -460,7 +460,7 @@ export default function FarmSceneEngineView({ farm, fields, crops, height = "cla
         <div style={{ fontSize: 10, color: "#607a63", margin: "4px 0 7px" }}>{inspector.subtitle || inspector.kind} · {inspector.id}</div>
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 6 }}>{inspector.fields.map((f: any, i: number) => <div key={i} style={{ background: "#f0f5ed", borderRadius: 7, padding: 6 }}><div style={{ fontSize: 9, color: "#718472" }}>{f.label}</div><b style={{ fontSize: 10 }}>{f.value == null ? "ثبت نشده" : String(f.value)}</b></div>)}</div>
       </div>}
-      {workflowNotice && <div role="status" aria-live="polite" style={{ position: "absolute", left: 10, right: 10, bottom: 34, zIndex: 5, padding: "10px 12px", borderRadius: 10, background: "#ffffffF2", border: "1px solid #b8d2bd", color: "#31543c", boxShadow: "0 3px 14px #203b2825", fontSize: 12, fontWeight: 800, textAlign: "center", pointerEvents: "none" }}>{workflowNotice}</div>}
+      {workflowNotice && <div role="alert" aria-live="assertive" style={{ position: "absolute", left: 10, right: 10, top: 10, zIndex: 10000, padding: "12px 14px", borderRadius: 12, background: "#fffef5", border: "2px solid #d5a83b", color: "#493812", boxShadow: "0 5px 20px #203b2850", fontSize: 13, lineHeight: 1.5, fontWeight: 900, textAlign: "center", pointerEvents: "none" }}>{workflowNotice}</div>}
     </div>
     </div>
   );
