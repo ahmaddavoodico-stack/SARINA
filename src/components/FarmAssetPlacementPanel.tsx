@@ -230,9 +230,11 @@ export default function FarmAssetPlacementPanel({ farmId, fields, placementEnabl
     beginPlacement({ kind, scale: currentScale, name: String(data.asset_name || def.label), yawRad, editAssetId: assetId }, local);
     lockPlacement();
     // Keep the user's current zoom level, smoothly center on this asset, and rotate to overhead.
-    window.dispatchEvent(new CustomEvent("sarina:focus-asset-overhead", { detail: {
+    const focusEditedAsset = () => window.dispatchEvent(new CustomEvent("sarina:focus-asset-overhead", { detail: {
       x: local[0], y: Number(sceneGeometry?.elevation?.baseMeters) || 0.9, z: local[1]
     } }));
+    // Wait for the isometric CameraRig to mount and apply its preset before focusing the asset.
+    window.requestAnimationFrame(() => window.requestAnimationFrame(focusEditedAsset));
   }
 
   function changeScale(value: number) {
