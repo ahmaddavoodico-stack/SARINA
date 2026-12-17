@@ -61,11 +61,16 @@ export default function FarmerStoreWorkspace({userId,enabled}:{userId:string;ena
   e.preventDefault();if(!supabase||!enabled)return;
   setBusy(true);setError("");setNotice("");
   try{
-   const {error}=await db.from("marketplace_sellers").insert({seller_type:"farmer",owner_user_id:userId,display_name:sellerForm.display_name.trim(),description:sellerForm.description.trim()||null,country_code:sellerForm.country_code.trim().toUpperCase()||null,region:sellerForm.region.trim()||null,city:sellerForm.city.trim()||null,contact_email:sellerForm.contact_email.trim()||null,contact_phone:sellerForm.contact_phone.trim()||null}).select("id").single();
-   if(error)throw error;
+   const displayName=sellerForm.display_name.trim();
+    const {data:available,error:availabilityError}=await db.rpc("marketplace_check_seller_name_available",{p_name:displayName,p_exclude_seller_id:null});
+    if(availabilityError)throw availabilityError;
+    if(available!==true)throw new Error("این نام فروشگاه قبلاً در SARINA ثبت شده است؛ لطفاً نام یکتای دیگری انتخاب کن.");
+    const {error}=await db.from("marketplace_sellers").insert({seller_type:"farmer",owner_user_id:userId,display_name:displayName,description:sellerForm.description.trim()||null,country_code:sellerForm.country_code.trim().toUpperCase()||null,region:sellerForm.region.trim()||null,city:sellerForm.city.trim()||null,contact_email:sellerForm.contact_email.trim()||null,contact_phone:sellerForm.contact_phone.trim()||null}).select("id").single();
+    if(error?.code==="23505")throw new Error("این نام فروشگاه هم‌زمان توسط حساب دیگری ثبت شد؛ لطفاً نام یکتای دیگری انتخاب کن.");
+    if(error)throw error;
    setNotice("درخواست ایجاد فروشگاه ثبت شد. پس از بررسی و تأیید فروشنده، امکان انتشار محصولات فعال می‌شود.");
    await load();
-  }catch(e){setError(e instanceof Error?e.message:"ثبت درخواست فروشگاه انجام نشد.");}
+  }catch(e){setError((e as any)?.code==="23505"?"این نام فروشگاه قبلاً ثبت شده است؛ لطفاً نام یکتای دیگری انتخاب کن.":e instanceof Error?e.message:"ثبت درخواست فروشگاه انجام نشد.");}
   finally{setBusy(false);}
  }
 
