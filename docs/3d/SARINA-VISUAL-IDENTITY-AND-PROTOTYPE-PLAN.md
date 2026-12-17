@@ -146,3 +146,13 @@ The visual concept presented for review is the **primary art-direction reference
 3. Prototype one representative palm and one representative farm building; compare Runek components against the current procedural models before copying or integrating anything.
 4. Evaluate Three Map Terrain only after its vertical datum and coordinate conversion are proven against SARINA's local projection; evaluate Worldgen vegetation only within known, bounded areas.
 5. Run the existing farm-scene tests and production build, then measure performance on a representative Android device before promotion.
+
+
+## Walking-camera separation correction — 2026-12-17
+
+- Removed the automatic close-zoom transition from the management CameraRig. Zooming in the isometric management view no longer invokes the legacy walking entry path; walking is selected only through the dedicated firstPerson camera mode.
+- Clarified the management rig's ownership: CameraRig is the management/orbit camera; FirstPersonRig is the sole owner of walk-through navigation. Experience.jsx continues to mount exactly one rig according to the two approved store modes.
+- Fixed a touch-gesture transition defect in src/engine/nav/gesture.js: when a one-finger gesture crosses from the 3 mm rotation zone into the 5 mm movement zone, accumulated look rotation/pitch is now cleared. This prevents the initial part of a forward walking swipe from carrying unintended upward camera tilt into the movement phase.
+- Updated tests/engine/navigation.test.mjs to assert that the 5 mm movement transition clears look deltas while preserving the approved 3 mm / 5 mm hysteresis thresholds.
+- The existing first-person navigation core already computes movement in farm-local metres and constrains it to the farm boundary and structure-clearance zones. Its pure-logic tests cover forward movement, boundary limits, safe start points, camera pitch, and obstacle clearance.
+- Verification remains incomplete: GitHub source updates were committed, but the Node test suite, TypeScript build, Vite build, and Android browser interaction have not been executed in this session. Do not describe this correction as device-verified until those checks pass.
