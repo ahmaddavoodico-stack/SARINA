@@ -207,8 +207,8 @@ export default function FirstPersonRig({ model }) {
     state.y = (dy * scale) / max;
     if (joystickKnob.current) joystickKnob.current.style.transform = `translate(${dx * scale}px, ${dy * scale}px)`;
   };
-  const runStart = (event) => { event.preventDefault(); event.stopPropagation(); runHeld.current = true; event.currentTarget.style.background = 'linear-gradient(145deg,#f3c66e,#d98b2b)'; };
-  const runEnd = (event) => { event.preventDefault(); event.stopPropagation(); runHeld.current = false; event.currentTarget.style.background = 'linear-gradient(145deg,#ffffffed,#dcebdc)'; };
+  const runStart = (event) => { event.preventDefault(); event.stopPropagation(); runHeld.current = true; event.currentTarget.setPointerCapture?.(event.pointerId); event.currentTarget.style.background = 'linear-gradient(145deg,#f3c66e,#d98b2b)'; };
+  const runEnd = (event) => { event.preventDefault(); event.stopPropagation(); runHeld.current = false; event.currentTarget.style.background = 'linear-gradient(145deg,#ffffffed,#dcebdc)'; if (event.currentTarget.hasPointerCapture?.(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId); };
 
   const joystickRelease = (event) => {
     const state = joystick.current;
