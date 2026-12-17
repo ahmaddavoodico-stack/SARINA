@@ -238,7 +238,7 @@ function StructureInfoControl({ s }) {
       )}
       {showInfo && (
         <Html position={[s.x, anchorY + 1.5, s.z]} center distanceFactor={10} zIndexRange={[160, 0]} style={{ pointerEvents: 'auto' }}>
-          <div dir="rtl" style={{ width: 'min(290px, calc(100vw - 36px))', minWidth: 250, maxWidth: 310, padding: '16px 17px', borderRadius: 16, background: 'linear-gradient(145deg,#ffffff,#f0f7f0)', border: '1px solid #c8d9cb', boxShadow: '0 8px 24px #102d2450', color: '#244634', fontFamily: 'inherit', fontSize: 15, lineHeight: 1.6, textAlign: 'right' }}>
+          <div dir="rtl" style={{ width: 'min(290px, calc(100vw - 36px))', minWidth: 0, maxWidth: 310, padding: '16px 17px', borderRadius: 16, background: 'linear-gradient(145deg,#ffffff,#f0f7f0)', border: '1px solid #c8d9cb', boxShadow: '0 8px 24px #102d2450', color: '#244634', fontFamily: 'inherit', fontSize: 15, lineHeight: 1.6, textAlign: 'right' }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginBottom: 8 }}>
               <strong style={{ fontSize: 16 }}>{s.name || 'اطلاعات دارایی'}</strong>
               <button type="button" aria-label="بستن اطلاعات" onPointerDown={stop} onClick={(event) => { stop(event); setShowInfo(false); }}
