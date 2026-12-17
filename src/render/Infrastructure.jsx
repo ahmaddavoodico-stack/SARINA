@@ -191,8 +191,10 @@ function StructureInfoControl({ s }) {
   };
   const iconStyle = { fontSize: 21, lineHeight: 1, fontWeight: 900 };
   // Keep the action controls clearly separated from the roofline.
-  const anchorY = s.y + (s.footprint?.height || 3) + 5;
-  const halfWidth = Math.max(2.2, (s.footprint?.width || 3) * 0.42);
+  // Keep the action controls above the roofline but visually compact and
+  // immediately distinguishable: round, raised controls rather than flat cards.
+  const anchorY = s.y + (s.footprint?.height || 3) + 3.8;
+  const halfWidth = Math.max(1.35, (s.footprint?.width || 3) * 0.34);
   const details = [
     s.name ? ['نام', s.name] : null,
     s.type ? ['نوع', s.type] : null,
@@ -205,32 +207,32 @@ function StructureInfoControl({ s }) {
         onClick={(event) => { stop(event); setShowInfo(true); }}
         onPointerOver={() => { document.body.style.cursor = 'pointer'; }}
         onPointerOut={() => { document.body.style.cursor = 'default'; }}>
-        <mesh castShadow receiveShadow>
-          <boxGeometry args={[2.15, 1.15, 0.28]} />
-          <meshStandardMaterial color="#dcefe1" metalness={0.18} roughness={0.32} />
+        <mesh rotation={[Math.PI / 2, 0, 0]} castShadow receiveShadow>
+          <cylinderGeometry args={[0.66, 0.66, 0.24, 32]} />
+          <meshStandardMaterial color="#dcefe1" metalness={0.16} roughness={0.34} />
         </mesh>
-        <mesh position={[0, 0, 0.16]}>
-          <boxGeometry args={[2.02, 1.02, 0.035]} />
-          <meshStandardMaterial color="#ffffff" roughness={0.38} />
+        <mesh rotation={[Math.PI / 2, 0, 0]} position={[0, 0, 0.14]}>
+          <cylinderGeometry args={[0.56, 0.56, 0.035, 32]} />
+          <meshStandardMaterial color="#ffffff" roughness={0.4} />
         </mesh>
-        <Text position={[0, 0.18, 0.19]} fontSize={0.39} color="#155b36" anchorX="center" anchorY="middle">ⓘ</Text>
-        <Text position={[0, -0.23, 0.19]} fontSize={0.23} color="#155b36" anchorX="center" anchorY="middle">اطلاعات</Text>
+        <Text position={[0, 0.06, 0.18]} fontSize={0.52} color="#155b36" anchorX="center" anchorY="middle">ⓘ</Text>
+        <Text position={[0, -0.82, 0.08]} fontSize={0.2} color="#155b36" anchorX="center" anchorY="middle">اطلاعات</Text>
       </group>
       {String(s.id).startsWith('asset-') && (
         <group position={[s.x + halfWidth, anchorY, s.z]} onPointerDown={stop}
           onClick={(event) => { stop(event); window.dispatchEvent(new CustomEvent('sarina:edit-farm-asset', { detail: { assetId } })); }}
           onPointerOver={() => { document.body.style.cursor = 'pointer'; }}
           onPointerOut={() => { document.body.style.cursor = 'default'; }}>
-          <mesh castShadow receiveShadow>
-            <boxGeometry args={[2.15, 1.15, 0.28]} />
-            <meshStandardMaterial color="#dcefe1" metalness={0.12} roughness={0.32} />
+          <mesh rotation={[Math.PI / 2, 0, 0]} castShadow receiveShadow>
+            <cylinderGeometry args={[0.66, 0.66, 0.24, 32]} />
+            <meshStandardMaterial color="#cde8d4" metalness={0.12} roughness={0.34} />
           </mesh>
-          <mesh position={[0, 0, 0.16]}>
-            <boxGeometry args={[2.02, 1.02, 0.035]} />
-            <meshStandardMaterial color="#ffffff" roughness={0.38} />
+          <mesh rotation={[Math.PI / 2, 0, 0]} position={[0, 0, 0.14]}>
+            <cylinderGeometry args={[0.56, 0.56, 0.035, 32]} />
+            <meshStandardMaterial color="#ffffff" roughness={0.4} />
           </mesh>
-          <Text position={[0, 0.18, 0.19]} fontSize={0.39} color="#155b36" anchorX="center" anchorY="middle">✎</Text>
-          <Text position={[0, -0.23, 0.19]} fontSize={0.23} color="#155b36" anchorX="center" anchorY="middle">ویرایش</Text>
+          <Text position={[0, 0.06, 0.18]} fontSize={0.52} color="#155b36" anchorX="center" anchorY="middle">✎</Text>
+          <Text position={[0, -0.82, 0.08]} fontSize={0.2} color="#155b36" anchorX="center" anchorY="middle">ویرایش</Text>
         </group>
       )}
       {showInfo && (
