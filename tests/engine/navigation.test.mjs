@@ -54,13 +54,18 @@ test('structure obstacles conservatively cover box footprints', () => {
   assert.equal(obstacle.r, 5);
 });
 
-test('single-finger gesture uses 5 mm enter and 3 mm return thresholds', () => {
+test('single-finger gesture uses 5 mm enter and 3 mm return thresholds without look drift on movement', () => {
   const gesture = new SingleFingerGesture({ pxPerMm: 1 });
   gesture.start(100, 100);
   gesture.move(104, 100);
-  assert.equal(gesture.output().mode, MODE.ROTATE);
+  const look = gesture.output();
+  assert.equal(look.mode, MODE.ROTATE);
+  assert.notEqual(look.turn, 0);
   gesture.move(106, 100);
-  assert.equal(gesture.output().mode, MODE.MOVE);
+  const move = gesture.output();
+  assert.equal(move.mode, MODE.MOVE);
+  assert.equal(move.turn, 0);
+  assert.equal(move.lookPitch, 0);
   gesture.move(104, 100);
   assert.equal(gesture.output().mode, MODE.MOVE);
   gesture.move(102, 100);
