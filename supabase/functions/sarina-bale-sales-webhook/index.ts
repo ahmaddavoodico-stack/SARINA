@@ -887,8 +887,8 @@ async function handleBaleBuyerAccount(
   const invoiceRejectMatch = /^رد فاکتور\s+(SAR-[A-Z0-9-]{5,80})$/iu.exec(normalized);
   const orderNumberCommand = /^SAR-[A-Z0-9-]{5,80}$/iu.test(normalized);
   const sellerChoice = /^فروشگاه:\s*(.+)$/u.exec(normalized);
-  const normalizedCommand = normalized.replace(/[\\u200c\\u200e\\u200f\\uFE0F\\u200D]/g,"").replace(/\\s+/g," ").trim();
-  const sellerExit = /^(?:(?:🚪|↩|⬅|🔙)\\s*)?(?:خروج از فروشنده|خروج از گفت.?وگو|بازگشت به بازار)$/u.test(normalizedCommand);
+  const normalizedCommand = normalized.replace(/[\u200c\u200e\u200f\uFE0F\u200D]/g,"").replace(/\s+/g," ").trim();
+  const sellerExit = /^(?:(?:🚪|↩|⬅|🔙)\s*)?(?:خروج از فروشنده|خروج از گفت.?وگو|بازگشت به بازار)$/u.test(normalizedCommand);
   if (!sellerCenterCommand && !orderNumberCommand && !invoiceConfirmMatch && !invoiceRejectMatch && !sellerChoice && !sellerExit) return false;
 
   const admin = getAdminClient();
