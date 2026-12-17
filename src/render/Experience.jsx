@@ -116,6 +116,15 @@ function PlacementPreview({ geometry }) {
   };
   const confirmPlacement = (event) => {
     event.stopPropagation();
+    // Touch input can occasionally leave TransformControls' drag flag stale.
+    // Finalize the current transform before accepting the save tap.
+    if (transformDragging) {
+      const finalized = finishTransform();
+      if (!finalized) return;
+    }
+    setTransformDragging(false);
+    setGizmoDragging(false);
+    window.dispatchEvent(new CustomEvent('sarina:placement-save-status', { detail: { message: 'در حال ذخیره تغییرات بنا…' } }));
     window.dispatchEvent(new CustomEvent('sarina:placement-confirm'));
   };
   const cancelEditing = (event) => {
@@ -131,7 +140,7 @@ function PlacementPreview({ geometry }) {
   };
   const finishTransform = () => {
     const target = transformTarget.current;
-    if (!target) { setTransformDragging(false); setGizmoDragging(false); return; }
+    if (!target) { setTransformDragging(false); setGizmoDragging(false); return true; }
     target.updateMatrixWorld(true);
     const localX = Number(target.position.x || 0), localZ = Number(target.position.z || 0);
     const nextPoint = [point[0] + Math.cos(yaw) * localX + Math.sin(yaw) * localZ, point[1] - Math.sin(yaw) * localX + Math.cos(yaw) * localZ];
@@ -143,7 +152,7 @@ function PlacementPreview({ geometry }) {
       setTransformDragging(false);
       setGizmoDragging(false);
       window.dispatchEvent(new CustomEvent('sarina:placement-save-status', { detail: { message: 'دارایی باید داخل محدوده مزرعه باقی بماند؛ جابه‌جایی خارج از مرز پذیرفته نشد.' } }));
-      return;
+      return false;
     }
     const factor = Math.max(0.5, Math.min(8, scale * (Number(target.scale.x) || 1)));
     const nextYaw = yaw + Number(target.rotation.y || 0);
@@ -157,6 +166,7 @@ function PlacementPreview({ geometry }) {
     target.updateMatrixWorld(true);
     setTransformDragging(false);
     setGizmoDragging(false);
+    return true;
   };
   return (
     <group position={[point[0], plotHeight(geometry.elevation, point[0], point[1]) + 0.14, point[1]]} rotation={[0, yaw, 0]}>
@@ -200,7 +210,7 @@ function PlacementPreview({ geometry }) {
               <input aria-label="تنظیم زاویه سازه" title="تنظیم زاویه" type="range" min="-180" max="180" step="1" value={Math.round(yaw * 180 / Math.PI)} onChange={sendRotation} style={{ width: 66, accentColor: '#39834f', margin: 0 }} />
             </>}
             <button type="button" aria-label={draft.editAssetId ? 'ذخیره تغییرات' : 'تثبیت سازه'} title={draft.editAssetId ? 'ذخیره تغییرات' : 'تثبیت و رفتن به سازه بعدی'} onClick={confirmPlacement}
-              disabled={(!locked && !draft.editAssetId) || transformDragging} style={{ minWidth: 96, minHeight: 48, border: 0, borderRadius: 11, background: (locked || draft.editAssetId) && !transformDragging ? '#238447' : '#aeb9ae', color: 'white', fontSize: 15, fontWeight: 900, padding: '0 16px', cursor: (locked || draft.editAssetId) && !transformDragging ? 'pointer' : 'not-allowed' }}>{draft.editAssetId ? 'ذخیره' : '✓'}</button>
+              disabled={!locked && !draft.editAssetId} style={{ minWidth: 96, minHeight: 48, border: 0, borderRadius: 11, background: (locked || draft.editAssetId) ? '#238447' : '#aeb9ae', color: 'white', fontSize: 15, fontWeight: 900, padding: '0 16px', cursor: (locked || draft.editAssetId) ? 'pointer' : 'not-allowed' }}>{draft.editAssetId ? 'ذخیره' : '✓'}</button>
             {draft.editAssetId && <button type="button" onClick={cancelEditing} style={{ height: 29, border: '1px solid #e0c8c2', borderRadius: 9, background: '#fff', color: '#8a4436', padding: '0 8px', fontSize: 12, fontWeight: 800 }}>انصراف</button>}
             <button type="button" aria-label="بستن کنترل‌های سازه" title="بستن کنترل‌ها" onClick={(event) => { event.stopPropagation(); setShowControls(false); }}
               style={{ width: 25, height: 25, border: '1px solid #d5dfd3', borderRadius: '50%', background: '#fff', color: '#526b56', fontSize: 17, lineHeight: '22px', padding: 0, cursor: 'pointer' }}>×</button>

@@ -237,7 +237,8 @@ export default function FarmAssetPlacementPanel({ farmId, fields, placementEnabl
   }
 
   async function save() {
-    const currentPlacement = useFarmStore.getState();
+    try {
+      const currentPlacement = useFarmStore.getState();
     const activePoint = currentPlacement.placementPoint ?? placementPoint;
     const activeDraft = currentPlacement.placementDraft ?? placementDraft;
     const activeLocked = currentPlacement.placementLocked ?? placementLocked;
@@ -282,7 +283,6 @@ export default function FarmAssetPlacementPanel({ farmId, fields, placementEnabl
         operational_status_provenance: intent.status ? "farmer_reported" : "not_reported",
       },
     };
-    try {
       let savedId = editingAssetId;
       if (editingAssetId) {
         const { data: updated, error: updateError } = await db.from('farm_assets').update(payload).eq('id', editingAssetId).eq('farm_id', farmId).select("id").single();
