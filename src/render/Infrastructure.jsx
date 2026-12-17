@@ -191,7 +191,7 @@ function StructureInfoControl({ s }) {
   };
   const iconStyle = { fontSize: 21, lineHeight: 1, fontWeight: 900 };
   // Keep the action controls clearly separated from the roofline.
-  const anchorY = s.y + (s.footprint?.height || 3) + 2.5;
+  const anchorY = s.y + (s.footprint?.height || 3) + 5;
   const halfWidth = Math.max(2.2, (s.footprint?.width || 3) * 0.42);
   const details = [
     s.name ? ['نام', s.name] : null,
