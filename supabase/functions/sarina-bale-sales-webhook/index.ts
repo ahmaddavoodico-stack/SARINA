@@ -867,7 +867,7 @@ async function handleBaleBuyerAccount(
   const invoiceConfirmMatch = /^(?:تأیید فاکتور|تایید فاکتور)\s+(SAR-[A-Z0-9-]{5,80})$/iu.exec(normalized);
   const invoiceRejectMatch = /^رد فاکتور\s+(SAR-[A-Z0-9-]{5,80})$/iu.exec(normalized);
   const orderNumberCommand = /^SAR-[A-Z0-9-]{5,80}$/iu.test(normalized);
-  const sellerChoice = /^فروشگاه\s+([a-f0-9-]{8,36})(?:\s*[·|].*)?$/iu.exec(normalized);
+  const sellerChoice = /^فروشگاه:\s*(.+)$/u.exec(normalized);
   const sellerExit = /^(?:↩️?\s*)?(?:خروج از فروشنده|خروج از گفت.?وگو|بازگشت به بازار)$/u.test(normalized);
   if (!sellerCenterCommand && !orderNumberCommand && !invoiceConfirmMatch && !invoiceRejectMatch && !sellerChoice && !sellerExit) return false;
 
@@ -899,13 +899,38 @@ async function handleBaleBuyerAccount(
     }
     const counts = new Map<string, number>();
     for (const order of orders) counts.set(order.seller_id, (counts.get(order.seller_id) || 0) + 1);
+    const threadBySeller = new Map<string, string>();
+    for (const sellerId of sellerIds) {
+      const threadId = orders.find((order: any) => order.seller_id === sellerId && order.buyer_inbox_thread_id)?.buyer_inbox_thread_id;
+      if (threadId) threadBySeller.set(sellerId, String(threadId));
+    }
+    const threadIds = [...new Set([...threadBySeller.values()])];
+    const { data: unreadMessages, error: unreadError } = threadIds.length
+      ? await admin.from("marketplace_buyer_inbox_messages").select("thread_id")
+          .in("thread_id", threadIds).eq("sender_type", "seller").is("read_at", null)
+      : { data: [], error: null };
+    if (unreadError) throw new Error("BALE_BUYER_UNREAD_MESSAGES_FAILED");
+    const unreadByThread = new Map<string, number>();
+    for (const message of unreadMessages || []) {
+      unreadByThread.set(message.thread_id, (unreadByThread.get(message.thread_id) || 0) + 1);
+    }
+    const unreadBySeller = new Map<string, number>();
+    for (const [sellerId, threadId] of threadBySeller) unreadBySeller.set(sellerId, unreadByThread.get(threadId) || 0);
+    const totalUnread = [...unreadBySeller.values()].reduce((sum, count) => sum + count, 0);
+    const sellerLines = sellers.map((seller: any) => {
+      const unread = unreadBySeller.get(seller.id) || 0;
+      return "• " + String(seller.display_name || "فروشنده") +
+        " — " + String(counts.get(seller.id) || 0) + " سفارش" +
+        " — " + unread.toLocaleString("fa-IR") + " پیام خوانده‌نشده";
+    });
     const keyboard = sellers.map((seller: any) => [{
-      text: "فروشگاه " + String(seller.id) + " · " + String(seller.display_name || "فروشنده").slice(0, 42) +
-        " · " + String(counts.get(seller.id) || 0) + " سفارش",
+      text: "فروشگاه: " + String(seller.display_name || "فروشنده"),
     }]);
     keyboard.push([{ text: "↩️ بازگشت به بازار" }]);
     await sendBaleMessage(chatId,
-      "🤝 فروشندگان و فاکتورهای من\nهر فروشنده یک پرونده ارتباطی دارد؛ با انتخاب او، فاکتورها، وضعیت سفارش‌ها و مکاتبات همان فروشنده را یکجا می‌بینی و می‌توانی پیام بدهی.",
+      "🤝 فروشندگان و فاکتورهای من\nپیام‌های خوانده‌نشده فروشندگان: " + totalUnread.toLocaleString("fa-IR") +
+      "\n\n" + sellerLines.join("\n") +
+      "\n\nبا انتخاب نام فروشگاه، فاکتورها و گفت‌وگوی همان فروشنده را یکجا می‌بینی.",
       { keyboard, resize_keyboard: true, is_persistent: true });
     return true;
   }
@@ -1057,7 +1082,17 @@ async function handleBaleBuyerAccount(
   }
 
   if (sellerChoice) {
-    const sellerId = sellerChoice[1];
+    const sellerName = sellerChoice[1].trim();
+    const sellerIds = [...new Set(orders.map((order: any) => order.seller_id).filter(Boolean))];
+    const { data: sellerOptions, error: sellerOptionsError } = await admin.from("marketplace_sellers")
+      .select("id,display_name").in("id", sellerIds);
+    if (sellerOptionsError) throw new Error("BALE_BUYER_SELLER_OPTIONS_FAILED");
+    const selectedSeller = (sellerOptions || []).find((item: any) => String(item.display_name || "") === sellerName);
+    if (!selectedSeller?.id) {
+      await sendBaleMessage(chatId, "نام فروشگاه در سوابق خرید این حساب پیدا نشد. از فهرست «فروشندگان و فاکتورهای من» انتخاب کن.", MARKET_KEYBOARD);
+      return true;
+    }
+    const sellerId = selectedSeller.id;
     const sellerOrders = orders.filter((order: any) => order.seller_id === sellerId);
     if (!sellerOrders.length) {
       await sendBaleMessage(chatId, "این فروشنده در سوابق خرید همین حساب بله نیست.", MARKET_KEYBOARD);
@@ -1065,12 +1100,16 @@ async function handleBaleBuyerAccount(
     }
     const sellerOrderIds = sellerOrders.map((order: any) => order.id);
     const threadId = sellerOrders.find((order: any) => order.buyer_inbox_thread_id)?.buyer_inbox_thread_id || null;
+    if (!buyerIdentity?.id) throw new Error("BALE_BUYER_IDENTITY_NOT_LINKED");
+    if (!threadId) throw new Error("BALE_SELLER_THREAD_NOT_AVAILABLE");
+    const { error: markReadError } = await admin.from("marketplace_buyer_inbox_messages")
+      .update({ read_at: new Date().toISOString() })
+      .eq("thread_id", threadId).eq("sender_type", "seller").is("read_at", null);
+    if (markReadError) throw new Error("BALE_BUYER_MARK_MESSAGES_READ_FAILED");
     const [{ data: seller, error: sellerError }, { data: invoices, error: invoiceError }, { data: messages, error: messageError }] = await Promise.all([
       admin.from("marketplace_sellers").select("display_name,contact_phone,contact_email,city,region").eq("id", sellerId).maybeSingle(),
       admin.from("marketplace_invoices").select("id,order_id,invoice_number,status").in("order_id", sellerOrderIds),
-      threadId
-        ? admin.from("marketplace_buyer_inbox_messages").select("id,sender_type,message_text,created_at").eq("thread_id", threadId).order("created_at", { ascending: false }).limit(5)
-        : Promise.resolve({ data: [], error: null }),
+      admin.from("marketplace_buyer_inbox_messages").select("id,sender_type,message_text,created_at,read_at").eq("thread_id", threadId).order("created_at", { ascending: false }).limit(5),
     ]);
     if (sellerError || invoiceError || messageError || !seller) throw new Error("BALE_BUYER_SELLER_CENTER_LOAD_FAILED");
     const invoiceByOrder = new Map((invoices || []).map((invoice: any) => [invoice.order_id, invoice]));
@@ -1088,8 +1127,6 @@ async function handleBaleBuyerAccount(
       (message.sender_type === "seller" ? "فروشنده" : message.sender_type === "buyer" ? "شما" : "SARINA") +
       ": " + String(message.message_text || "").slice(0, 260)
     );
-    if(!buyerIdentity?.id)throw new Error("BALE_BUYER_IDENTITY_NOT_LINKED");
-    if(!threadId)throw new Error("BALE_SELLER_THREAD_NOT_AVAILABLE");
     const {error:activeThreadError}=await admin.from("marketplace_channel_identities")
       .update({active_buyer_inbox_thread_id:threadId,updated_at:new Date().toISOString()}).eq("id",buyerIdentity.id);
     if(activeThreadError)throw new Error("BALE_BUYER_ACTIVE_THREAD_SAVE_FAILED");
