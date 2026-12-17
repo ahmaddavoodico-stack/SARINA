@@ -460,8 +460,8 @@ export default function FarmSceneEngineView({ farm, fields, crops, height = "cla
         <div style={{ fontSize: 10, color: "#607a63", margin: "4px 0 7px" }}>{inspector.subtitle || inspector.kind} · {inspector.id}</div>
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 6 }}>{inspector.fields.map((f: any, i: number) => <div key={i} style={{ background: "#f0f5ed", borderRadius: 7, padding: 6 }}><div style={{ fontSize: 9, color: "#718472" }}>{f.label}</div><b style={{ fontSize: 10 }}>{f.value == null ? "ثبت نشده" : String(f.value)}</b></div>)}</div>
       </div>}
+      {workflowNotice && <div role="status" aria-live="polite" style={{ position: "absolute", left: 10, right: 10, bottom: 34, zIndex: 5, padding: "10px 12px", borderRadius: 10, background: "#ffffffF2", border: "1px solid #b8d2bd", color: "#31543c", boxShadow: "0 3px 14px #203b2825", fontSize: 12, fontWeight: 800, textAlign: "center", pointerEvents: "none" }}>{workflowNotice}</div>}
     </div>
-      {workflowNotice && <div role="status" aria-live="polite" style={{ marginTop: 6, padding: "8px 10px", borderRadius: 9, background: "#eef5ec", color: "#526b56", fontSize: 11 }}>{workflowNotice}</div>}
     </div>
   );
 }
