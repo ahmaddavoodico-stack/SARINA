@@ -230,7 +230,7 @@ function PlacementPreview({ geometry }) {
         mode={transformMode}
         space="local"
         size={0.9}
-        showX={true}
+        showX={transformMode !== 'rotate'}
         showY={transformMode === 'rotate'}
         showZ={transformMode === 'translate'}
         onMouseDown={() => { setTransformDragging(true); setGizmoDragging(true); }}
