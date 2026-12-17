@@ -120,9 +120,26 @@ export default function FarmerProduceMarketWorkspace({userId}:{userId:string}){
  const matchingBuyers=useMemo(()=>activeOffer?buyers.map(b=>({buyer:b,score:matchNeed(activeOffer,cycleById[activeOffer.crop_cycle_id],b)})).filter(x=>x.score>=5).sort((a,b)=>b.score-a.score):[],[activeOffer,buyers,cycleById]);
 
  function beginNewOffer(){setForm({farm_id:farms[0]?.id||"",crop_cycle_id:"",category_id:categories[0]?.id||"",name:"",description:"",expected_quantity:"",unit_label:"kg",expected_ready_date:"",availability_state:"pre_harvest",quantity_source:"farmer_estimate",quantity_confidence:"low",packaging:"",quality_claims:"",quality_evidence_status:"farmer_declared",buyer_disclosure_level:"region_only",public_producer_name:"",image_url:""});setFormOpen(true);}
- async function getOrCreateSeller(){
+ async function getOrCreateSeller(farm:Farm){
   if(seller)return seller;
-  const {data,error}=await db.from("marketplace_sellers").insert({owner_user_id:userId,seller_type:"farmer",is_produce_market_profile:true,display_name:"تولیدکننده کشاورزی",verification_status:"pending"}).select("id,display_name,verification_status").single();
+  const {data:existing,error:existingError}=await db.from("marketplace_sellers")
+   .select("id,display_name,verification_status,is_produce_market_profile")
+   .eq("owner_user_id",userId).eq("seller_type","farmer").maybeSingle();
+  if(existingError)throw existingError;
+  if(existing){
+   if(!existing.is_produce_market_profile){
+    const {error:profileError}=await db.from("marketplace_sellers").update({is_produce_market_profile:true}).eq("id",existing.id);
+    if(profileError)throw profileError;
+   }
+   const next=existing as Seller;setSeller(next);return next;
+  }
+  const displayName=String(farm.farm_name||"").trim();
+  if(!displayName)throw new Error("ابتدا برای مزرعه نام مشخص و یکتا ثبت کن تا فروشگاه آن ساخته شود.");
+  const {data:available,error:availabilityError}=await db.rpc("marketplace_check_seller_name_available",{p_name:displayName,p_exclude_seller_id:null});
+  if(availabilityError)throw availabilityError;
+  if(available!==true)throw new Error("نام این مزرعه قبلاً به‌عنوان فروشگاه ثبت شده است؛ از بخش فروشگاه‌ها نام یکتایی انتخاب کن.");
+  const {data,error}=await db.from("marketplace_sellers").insert({owner_user_id:userId,seller_type:"farmer",is_produce_market_profile:true,display_name:displayName,verification_status:"pending"}).select("id,display_name,verification_status").single();
+  if(error?.code==="23505")throw new Error("نام فروشگاه هم‌زمان توسط حساب دیگری ثبت شد؛ لطفاً نام یکتایی برای فروشگاه انتخاب کن.");
   if(error)throw error;const next=data as Seller;setSeller(next);return next;
  }
  async function saveOffer(e:React.FormEvent){
@@ -133,7 +150,7 @@ export default function FarmerProduceMarketWorkspace({userId}:{userId:string}){
   if(form.image_url.trim()&&!form.image_url.trim().startsWith("https://")){setError("برای تصویر محصول فقط نشانی امن HTTPS پذیرفته می‌شود.");return;}
   setBusy(true);setError("");setNotice("");
   try{
-   const sellerAccount=await getOrCreateSeller();
+   const sellerAccount=await getOrCreateSeller(farm);
    const category=categories.find((item:any)=>item.id===form.category_id)||categories[0];
    const imageUrls=form.image_url.trim()? [form.image_url.trim()]:[];
    const specifications={crop_name:cycle.crop_label||"",variety:cycle.variety_label||"",farm_name:form.buyer_disclosure_level==="farm_name"?farm.farm_name:null};
