@@ -105,6 +105,7 @@ export default function FarmAssetPlacementPanel({ farmId, fields, placementEnabl
   const updatePlacementDraft = useFarmStore((s: any) => s.updatePlacementDraft);
   const lockPlacement = useFarmStore((s: any) => s.lockPlacement);
   const cancelPlacement = useFarmStore((s: any) => s.cancelPlacement);
+  const setCameraMode = useFarmStore((s: any) => s.setCameraMode);
   const primary = useMemo(() => fields.map((field) => ({ field, ring: ringOf(field.boundary) }))
     .filter((item) => item.ring.length >= 4)
     .sort((a, b) => (Number(b.field.area) || 0) - (Number(a.field.area) || 0))[0], [fields]);
@@ -222,6 +223,7 @@ export default function FarmAssetPlacementPanel({ farmId, fields, placementEnabl
     const local = projection.toLocal(Number(coordinates[0]), Number(coordinates[1]));
     const currentScale = Math.max(0.5, Math.min(8, Number(meta.visual_scale) || (Number(meta.width_m) / def.width) || 1));
     const yawRad = Number(meta.rotation_deg || 0) * Math.PI / 180;
+    setCameraMode("isometric");
     setIntent({ kind, name: String(data.asset_name || def.label), locationHint: String(data.notes || ''), use: String(meta.farmer_reported_use || ''), status: String(meta.farmer_reported_status || '') });
     setEditingAssetId(assetId);
     setScale(currentScale);
