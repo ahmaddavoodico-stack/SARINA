@@ -9,6 +9,7 @@
  *   ellipsoid     : centred on the origin, radii 1 along each axis
  */
 import { MeshBuilder } from '../geo/meshBuilder.js';
+import { datePalmFrond } from './datePalmFrond.js';
 
 const UP = [0, 1, 0];
 
@@ -112,7 +113,7 @@ export function templatesFor(model, quality = 'high') {
     case 'palm':
       return {
         trunk: tube({ rBottom: 1.18, rTop: 0.82, segments: hi ? 10 : 6 }),
-        frond: frondRibbon({ length: 4.7, width: 0.52, droop: 0.34, segments: hi ? 11 : 6 }),
+        frond: datePalmFrond({ length: 4.7, width: 0.52, droop: 0.34, segments: hi ? 10 : 6, leaflets: hi ? 8 : 5 }),
         fruit: fruitBunch({ rings: hi ? 4 : 3, segments: hi ? 6 : 4 }),
       };
     case 'banana':

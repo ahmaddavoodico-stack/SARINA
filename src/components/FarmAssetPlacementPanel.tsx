@@ -8,10 +8,11 @@ import { parsePostgisGeometry } from "../engine/geo/postgis.js";
 import useFarmStore from "../state/farmStore.js";
 
 type Field = { id: string; field_name: string; boundary: any; area?: number | null };
-type Kind = "house" | "warehouse" | "livestock_shed" | "greenhouse" | "water_tank" | "water_reservoir" | "fish_pond" | "pump_house";
+type Kind = "house" | "field_shed" | "warehouse" | "livestock_shed" | "greenhouse" | "water_tank" | "water_reservoir" | "fish_pond" | "pump_house";
 type AssetIntent = { name?: string; asset_type?: string; use?: string; status?: string; location_hint?: string; quantity?: number };
 const catalog: Record<Kind, { label: string; asset_type: string; width: number; depth: number; height: number }> = {
   house: { label: "خانه و ساختمان", asset_type: "other", width: 10, depth: 8, height: 3.5 },
+  field_shed: { label: "اتاقک خدمات و ابزار", asset_type: "other", width: 5, depth: 4, height: 2.8 },
   warehouse: { label: "انبار کشاورزی", asset_type: "other", width: 16, depth: 12, height: 5 },
   livestock_shed: { label: "دامداری و آغل", asset_type: "other", width: 18, depth: 10, height: 4 },
   greenhouse: { label: "گلخانه", asset_type: "other", width: 20, depth: 8, height: 4 },
@@ -70,6 +71,7 @@ function resolveKind(asset: AssetIntent): Kind {
   const raw = String(asset.asset_type || "").toLowerCase();
   const label = [asset.name, asset.use, raw].filter(Boolean).join(" ").toLowerCase();
   if (/greenhouse|گلخانه/.test(label)) return "greenhouse";
+  if (/field_shed|tool.?shed|اتاقک|ابزارخانه|اتاقک خدمات/.test(label)) return "field_shed";
   if (/warehouse|انبار|سوله|garage|گاراژ|پارکینگ/.test(label)) return "warehouse";
   if (/livestock|livestock_shed|دامداری|آغل|طویله/.test(label)) return "livestock_shed";
   if (/water_tank|مخزن|تانکر/.test(label)) return "water_tank";
@@ -220,15 +222,13 @@ export default function FarmAssetPlacementPanel({ farmId, fields, placementEnabl
     const local = projection.toLocal(Number(coordinates[0]), Number(coordinates[1]));
     const currentScale = Math.max(0.5, Math.min(8, Number(meta.visual_scale) || (Number(meta.width_m) / def.width) || 1));
     const yawRad = Number(meta.rotation_deg || 0) * Math.PI / 180;
+    // Enter edit mode without changing the camera mode, zoom, position, or viewing angle.
+    // The farmer should retain the exact scene framing they chose before tapping Edit.
     setIntent({ kind, name: String(data.asset_name || def.label), locationHint: String(data.notes || ''), use: String(meta.farmer_reported_use || ''), status: String(meta.farmer_reported_status || '') });
     setEditingAssetId(assetId);
     setScale(currentScale);
     beginPlacement({ kind, scale: currentScale, name: String(data.asset_name || def.label), yawRad, editAssetId: assetId }, local);
     lockPlacement();
-    // Keep the user's current zoom level, smoothly center on this asset, and rotate to overhead.
-    window.dispatchEvent(new CustomEvent("sarina:focus-asset-overhead", { detail: {
-      x: local[0], y: Number(sceneGeometry?.elevation?.baseMeters) || 0.9, z: local[1]
-    } }));
   }
 
   function changeScale(value: number) {
@@ -324,17 +324,20 @@ export default function FarmAssetPlacementPanel({ farmId, fields, placementEnabl
     const onRotation = (event: Event) => changeRotation(Number((event as CustomEvent).detail));
     const onKind = (event: Event) => changeKind(String((event as CustomEvent).detail || ''));
     const onEdit = (event: Event) => { const id = String((event as CustomEvent).detail?.assetId || ''); if (id) void startEditing(id); };
+    const onCancel = () => { setIntent(null); setScale(1); setEditingAssetId(null); cancelPlacement(); };
     window.addEventListener("sarina:placement-scale", onScale);
     window.addEventListener("sarina:placement-confirm", onConfirm);
     window.addEventListener('sarina:placement-rotation', onRotation);
     window.addEventListener('sarina:placement-kind', onKind);
     window.addEventListener('sarina:edit-farm-asset', onEdit);
+    window.addEventListener('sarina:placement-cancel', onCancel);
     return () => {
       window.removeEventListener("sarina:placement-scale", onScale);
       window.removeEventListener("sarina:placement-confirm", onConfirm);
       window.removeEventListener('sarina:placement-rotation', onRotation);
       window.removeEventListener('sarina:placement-kind', onKind);
       window.removeEventListener('sarina:edit-farm-asset', onEdit);
+      window.removeEventListener('sarina:placement-cancel', onCancel);
     };
   }, [save, editingAssetId, projection]);
   return null;

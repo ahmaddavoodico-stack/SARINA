@@ -70,7 +70,16 @@ export class SingleFingerGesture {
   }
 
   setMode(next) {
-    if (next !== this.mode) { this.mode = next; this.modeChanges++; }
+    if (next !== this.mode) {
+      // A swipe that crosses into MOVE must not carry the small initial look gesture
+      // into the walking camera (otherwise a forward swipe can tilt the view skyward).
+      if (this.mode === MODE.ROTATE && next === MODE.MOVE) {
+        this.turnAcc = 0;
+        this.pitchAcc = 0;
+      }
+      this.mode = next;
+      this.modeChanges++;
+    }
   }
 
   move(x, y) {

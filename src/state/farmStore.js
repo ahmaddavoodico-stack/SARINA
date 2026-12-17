@@ -24,6 +24,7 @@ const useFarmStore = create((set, get) => ({
   placementDraft: null,
   placementDragging: false,
   placementLocked: false,
+  gizmoDragging: false,
   pipeDrawingMode: false,
   pipeDraftPoints: [],
   expectedStructureNames: [],
@@ -53,6 +54,7 @@ const useFarmStore = create((set, get) => ({
       hoveredId: null,
       inspector: null,
       pipeDrawingMode: false,
+      gizmoDragging: false,
       pipeDraftPoints: [],
       expectedStructureNames: [],
       expectedStructureInventoryLoaded: false,
@@ -72,9 +74,22 @@ const useFarmStore = create((set, get) => ({
   clearSelection() { set({ selectedId: null, inspector: null }); },
   hover(id) { if (get().hoveredId !== id) set({ hoveredId: id }); },
   toggleLayer(key) { set((s) => ({ layers: { ...s.layers, [key]: !(s.layers[key] ?? true) } })); },
-  setCameraMode(mode) { set((s) => ({ cameraMode: mode, cameraSeq: s.cameraSeq + 1 })); },
+  setCameraMode(mode) {
+    if (mode !== 'isometric' && mode !== 'firstPerson') return;
+    set((s) => ({ cameraMode: mode, cameraSeq: s.cameraSeq + 1 }));
+  },
   setHeading(h) { if (get().heading !== h) set({ heading: h }); },
-  beginPlacement(draft, initialPoint = [0, 0]) { set({ placementMode: true, placementPoint: initialPoint, placementStartPoint: null, placementDragOffset: [0, 0], placementDraft: draft, placementDragging: false, placementLocked: false, selectedId: null, inspector: null }); },
+  beginPlacement(draft, initialPoint = [0, 0]) { set({ placementMode: true, placementPoint: initialPoint, placementStartPoint: null, placementDragOffset: [0, 0], placementDraft: draft, placementDragging: false, placementLocked: false, gizmoDragging: false, selectedId: null, inspector: null }); },
+  setGizmoDragging(active) { set({ gizmoDragging: Boolean(active) }); },
+  commitPlacementTransform(point, yawRad, scale) {
+    set((s) => s.placementDraft ? ({
+      placementPoint: point,
+      placementDraft: { ...s.placementDraft, yawRad, scale },
+      placementLocked: true,
+      placementDragging: false,
+      gizmoDragging: false,
+    }) : {});
+  },
   addPlacedStructure(structure) { set((s) => s.model ? { model: { ...s.model, structures: [...(s.model.structures || []), structure] } } : {}); },
   updatePlacedStructure(structure) {
     let replaced = false;
@@ -103,8 +118,8 @@ const useFarmStore = create((set, get) => ({
   movePlacementDrag(point) { if (get().placementMode && get().placementDragging) { const offset = get().placementDragOffset || [0, 0]; set({ placementPoint: [point[0] + offset[0], point[1] + offset[1]], placementLocked: false }); } },
   endPlacementDrag(point) { if (get().placementMode) { const offset = get().placementDragOffset || [0, 0]; set({ placementPoint: [point[0] + offset[0], point[1] + offset[1]], placementStartPoint: null, placementDragOffset: [0, 0], placementDragging: false, placementLocked: true }); } },
   cancelPlacementDrag() { if (get().placementMode) set({ placementStartPoint: null, placementDragOffset: [0, 0], placementDragging: false, placementLocked: false }); },
-  cancelPlacement() { set({ placementMode: false, placementPoint: null, placementStartPoint: null, placementDragOffset: [0, 0], placementDraft: null, placementDragging: false, placementLocked: false }); },
-  setPipeDrawingMode(active) { set({ pipeDrawingMode: Boolean(active), pipeDraftPoints: [], selectedId: null, inspector: null, placementMode: false, placementPoint: null, placementDraft: null, placementDragging: false, placementLocked: false }); },
+  cancelPlacement() { set({ placementMode: false, placementPoint: null, placementStartPoint: null, placementDragOffset: [0, 0], placementDraft: null, placementDragging: false, placementLocked: false, gizmoDragging: false }); },
+  setPipeDrawingMode(active) { set({ pipeDrawingMode: Boolean(active), pipeDraftPoints: [], selectedId: null, inspector: null, placementMode: false, placementPoint: null, placementDraft: null, placementDragging: false, placementLocked: false, gizmoDragging: false }); },
   registerExpectedStructureNames(names) { set((s) => { const merged = [...(s.expectedStructureNames || []), ...(Array.isArray(names) ? names : [])].map((name) => String(name || '').trim()).filter(Boolean); return { expectedStructureNames: [...new Set(merged)] }; }); },
   setExpectedStructureInventoryLoaded(loaded) { set({ expectedStructureInventoryLoaded: Boolean(loaded) }); },
   addPipeDraftPoint(point) { set((s) => s.pipeDrawingMode ? { pipeDraftPoints: [...s.pipeDraftPoints, point] } : {}); },

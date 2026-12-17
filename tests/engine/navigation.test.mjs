@@ -54,13 +54,18 @@ test('structure obstacles conservatively cover box footprints', () => {
   assert.equal(obstacle.r, 5);
 });
 
-test('single-finger gesture uses 5 mm enter and 3 mm return thresholds', () => {
+test('single-finger gesture uses 5 mm enter and 3 mm return thresholds without look drift on movement', () => {
   const gesture = new SingleFingerGesture({ pxPerMm: 1 });
   gesture.start(100, 100);
   gesture.move(104, 100);
-  assert.equal(gesture.output().mode, MODE.ROTATE);
+  const look = gesture.output();
+  assert.equal(look.mode, MODE.ROTATE);
+  assert.notEqual(look.turn, 0);
   gesture.move(106, 100);
-  assert.equal(gesture.output().mode, MODE.MOVE);
+  const move = gesture.output();
+  assert.equal(move.mode, MODE.MOVE);
+  assert.equal(move.turn, 0);
+  assert.equal(move.lookPitch, 0);
   gesture.move(104, 100);
   assert.equal(gesture.output().mode, MODE.MOVE);
   gesture.move(102, 100);
@@ -105,4 +110,16 @@ test('two-finger pinch changes field of view and midpoint drag walks', () => {
 test('wheel zoom is clamped to the supported field-of-view range', () => {
   assert.equal(wheelToFov(60, -10000), 35);
   assert.equal(wheelToFov(60, 10000), 75);
+});
+
+
+test('run mode increases walking speed without changing the normal walk default', () => {
+  let walking = createFpState({ x: 10, z: 10 });
+  let running = createFpState({ x: 10, z: 10 });
+  for (let i = 0; i < 12; i++) {
+    walking = stepFirstPerson(walking, { forward: 1 }, 0.05, square, { marginM: 0.5 });
+    running = stepFirstPerson(running, { forward: 1 }, 0.05, square, { marginM: 0.5, speedMultiplier: 1.7 });
+  }
+  assert.ok(running.z < walking.z);
+  assert.ok(running.z >= 0.5);
 });

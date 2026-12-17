@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { Html, Text } from '@react-three/drei';
 import { toBufferGeometry } from './geometry.js';
 import useFarmStore from '../state/farmStore.js';
+import { FarmBuildingModel, PrefabricatedPoolModel, EarthenPondModel } from './StructureArchitecture.jsx';
 
 const ROAD_COLOURS = { compacted_gravel: '#d2c5b0', dirt_track: '#cfc2ac', walkway: '#b8a892' };
 
@@ -114,30 +115,16 @@ function StructureBody({ s }) {
     return (
       <group position={[s.x, s.y, s.z]} rotation={[0, s.yawRad, 0]} {...pick}>
         <StructureNameTag s={s} y={Math.max(1.6, f.height + 1.1)} />
-        <mesh position={[0, 0.22, 0]} receiveShadow>
-          <boxGeometry args={[f.width, 0.44, f.depth]} />
-          <meshStandardMaterial color={hl ? "#fde047" : "#b9c1c2"} roughness={0.72} transparent={fade} opacity={fade ? 0.2 : 1} depthWrite={!fade} />
-        </mesh>
-        <mesh position={[0, 0.47, 0]}>
-          <boxGeometry args={[f.width * 0.86, 0.05, f.depth * 0.84]} />
-          <meshStandardMaterial color="#3197b1" roughness={0.18} transparent opacity={0.92} />
-        </mesh>
+        <PrefabricatedPoolModel structure={s} highlighted={hl} faded={fade} />
       </group>
     );
   }
 
-  if (s.type === 'fish_pond') {
+  if (s.type === 'fish_pond' || s.type === 'mud_pond') {
     return (
       <group position={[s.x, s.y, s.z]} rotation={[0, s.yawRad, 0]} {...pick}>
         <StructureNameTag s={s} y={Math.max(1.6, f.height + 1.1)} />
-        <mesh position={[0, 0.2, 0]} receiveShadow>
-          <boxGeometry args={[f.width, 0.4, f.depth]} />
-          <meshStandardMaterial color={hl ? "#fde047" : "#8b6b45"} roughness={0.98} transparent={fade} opacity={fade ? 0.2 : 1} depthWrite={!fade} />
-        </mesh>
-        <mesh position={[0, 0.43, 0]}>
-          <boxGeometry args={[f.width * 0.82, 0.05, f.depth * 0.8]} />
-          <meshStandardMaterial color="#3197b1" roughness={0.22} transparent opacity={0.9} />
-        </mesh>
+        <EarthenPondModel structure={s} highlighted={hl} faded={fade} />
       </group>
     );
   }
@@ -164,14 +151,8 @@ function StructureBody({ s }) {
   if (s.type === 'weather_station') {
     return (
       <group position={[s.x, s.y, s.z]} rotation={[0, s.yawRad, 0]} {...pick}>
-        <mesh position={[0, f.height / 2, 0]} castShadow>
-          <cylinderGeometry args={[0.06, 0.08, f.height, 12]} />
-          <meshStandardMaterial color="#e2e8f0" metalness={0.8} roughness={0.3} />
-        </mesh>
-        <mesh position={[0, f.height * 0.82, 0.25]} castShadow>
-          <boxGeometry args={[0.45, 0.45, 0.35]} />
-          <meshStandardMaterial color="#ffffff" roughness={0.2} />
-        </mesh>
+        <StructureNameTag s={s} y={f.height + 1.3} />
+        <FarmBuildingModel structure={s} highlighted={hl} faded={fade} />
       </group>
     );
   }
@@ -179,14 +160,10 @@ function StructureBody({ s }) {
   return (
     <group position={[s.x, s.y, s.z]} rotation={[0, s.yawRad, 0]} {...pick}>
       <StructureNameTag s={s} y={f.height + 1.3} />
-      <mesh position={[0, f.height / 2, 0]} castShadow receiveShadow>
-        <boxGeometry args={[f.width, f.height, f.depth]} />
-        <meshStandardMaterial color={wallColour} roughness={0.6} transparent={fade} opacity={fade ? 0.18 : 1} depthWrite={!fade} />
-      </mesh>
-      {(s.type === 'house' || s.type === 'field_shed' || s.type === 'warehouse' || s.type === 'livestock_shed') ? <mesh position={[0, f.height + 0.62, 0]} rotation={[0, Math.PI / 4, 0]} castShadow><coneGeometry args={[Math.hypot(f.width, f.depth) / 1.45, 1.25, 4]} /><meshStandardMaterial color={roofColour} roughness={0.56} transparent={fade} opacity={fade ? 0.14 : 1} depthWrite={!fade} /></mesh> : <mesh position={[0, f.height + 0.12, 0]} castShadow><boxGeometry args={[f.width + 0.2, 0.22, f.depth + 0.2]} /><meshStandardMaterial color={roofColour} roughness={0.5} transparent={fade} opacity={fade ? 0.14 : 1} depthWrite={!fade} /></mesh>}    </group>
+      <FarmBuildingModel structure={s} highlighted={hl} faded={fade} />
+    </group>
   );
 }
-
 
 function StructureInfoControl({ s }) {
   const selectedId = useFarmStore((st) => st.selectedId);
@@ -197,9 +174,10 @@ function StructureInfoControl({ s }) {
   useEffect(() => { if (!isActive) setShowInfo(false); }, [isActive]);
   if (pipeDrawingMode || !isActive) return null;
 
+  // Stop only R3F scene bubbling. Do not stop the native pointer event:
+  // OrbitControls needs to receive it so the camera remains movable after tapping a control.
   const stop = (event) => {
     event.stopPropagation();
-    event.nativeEvent?.stopImmediatePropagation?.();
   };
   const assetId = String(s.id).replace(/^asset-/, '');
   const buttonBase = {
@@ -212,8 +190,11 @@ function StructureInfoControl({ s }) {
     textShadow: '0 1px 1px #00000022',
   };
   const iconStyle = { fontSize: 21, lineHeight: 1, fontWeight: 900 };
-  const anchorY = s.y + (s.footprint?.height || 3) + 1.2;
-  const halfWidth = Math.max(2.2, (s.footprint?.width || 3) * 0.42);
+  // Keep the action controls clearly separated from the roofline.
+  // Keep the action controls above the roofline but visually compact and
+  // immediately distinguishable: round, raised controls rather than flat cards.
+  const anchorY = s.y + (s.footprint?.height || 3) + 3.8;
+  const halfWidth = Math.max(1.35, (s.footprint?.width || 3) * 0.34);
   const details = [
     s.name ? ['نام', s.name] : null,
     s.type ? ['نوع', s.type] : null,
@@ -226,32 +207,32 @@ function StructureInfoControl({ s }) {
         onClick={(event) => { stop(event); setShowInfo(true); }}
         onPointerOver={() => { document.body.style.cursor = 'pointer'; }}
         onPointerOut={() => { document.body.style.cursor = 'default'; }}>
-        <mesh castShadow receiveShadow>
-          <boxGeometry args={[2.15, 1.15, 0.28]} />
-          <meshStandardMaterial color="#dcefe1" metalness={0.18} roughness={0.32} />
+        <mesh rotation={[Math.PI / 2, 0, 0]} castShadow receiveShadow>
+          <cylinderGeometry args={[0.66, 0.66, 0.24, 32]} />
+          <meshStandardMaterial color="#dcefe1" metalness={0.16} roughness={0.34} />
         </mesh>
-        <mesh position={[0, 0, 0.16]}>
-          <boxGeometry args={[2.02, 1.02, 0.035]} />
-          <meshStandardMaterial color="#ffffff" roughness={0.38} />
+        <mesh rotation={[Math.PI / 2, 0, 0]} position={[0, 0, 0.14]}>
+          <cylinderGeometry args={[0.56, 0.56, 0.035, 32]} />
+          <meshStandardMaterial color="#ffffff" roughness={0.4} />
         </mesh>
-        <Text position={[0, 0.18, 0.19]} fontSize={0.39} color="#155b36" anchorX="center" anchorY="middle">ⓘ</Text>
-        <Text position={[0, -0.23, 0.19]} fontSize={0.23} color="#155b36" anchorX="center" anchorY="middle">اطلاعات</Text>
+        <Text position={[0, 0.06, 0.18]} fontSize={0.52} color="#155b36" anchorX="center" anchorY="middle">ⓘ</Text>
+        <Text position={[0, -0.82, 0.08]} fontSize={0.2} color="#155b36" anchorX="center" anchorY="middle">اطلاعات</Text>
       </group>
       {String(s.id).startsWith('asset-') && (
         <group position={[s.x + halfWidth, anchorY, s.z]} onPointerDown={stop}
           onClick={(event) => { stop(event); window.dispatchEvent(new CustomEvent('sarina:edit-farm-asset', { detail: { assetId } })); }}
           onPointerOver={() => { document.body.style.cursor = 'pointer'; }}
           onPointerOut={() => { document.body.style.cursor = 'default'; }}>
-          <mesh castShadow receiveShadow>
-            <boxGeometry args={[2.15, 1.15, 0.28]} />
-            <meshStandardMaterial color="#39ff14" emissive="#39ff14" emissiveIntensity={1.35} metalness={0.12} roughness={0.22} />
+          <mesh rotation={[Math.PI / 2, 0, 0]} castShadow receiveShadow>
+            <cylinderGeometry args={[0.66, 0.66, 0.24, 32]} />
+            <meshStandardMaterial color="#cde8d4" metalness={0.12} roughness={0.34} />
           </mesh>
-          <mesh position={[0, 0, 0.16]}>
-            <boxGeometry args={[2.02, 1.02, 0.035]} />
-            <meshStandardMaterial color="#39ff14" emissive="#20ff00" emissiveIntensity={1.8} roughness={0.2} />
+          <mesh rotation={[Math.PI / 2, 0, 0]} position={[0, 0, 0.14]}>
+            <cylinderGeometry args={[0.56, 0.56, 0.035, 32]} />
+            <meshStandardMaterial color="#ffffff" roughness={0.4} />
           </mesh>
-          <Text position={[0, 0.18, 0.19]} fontSize={0.39} color="#063b16" anchorX="center" anchorY="middle">✎</Text>
-          <Text position={[0, -0.23, 0.19]} fontSize={0.23} color="#063b16" anchorX="center" anchorY="middle">ویرایش</Text>
+          <Text position={[0, 0.06, 0.18]} fontSize={0.52} color="#155b36" anchorX="center" anchorY="middle">✎</Text>
+          <Text position={[0, -0.82, 0.08]} fontSize={0.2} color="#155b36" anchorX="center" anchorY="middle">ویرایش</Text>
         </group>
       )}
       {showInfo && (

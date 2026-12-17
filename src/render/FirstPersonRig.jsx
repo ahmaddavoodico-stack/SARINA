@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
+import { Html } from '@react-three/drei';
 import * as THREE from 'three';
 import useFarmStore from '../state/farmStore.js';
 import { containsPoint } from '../engine/geo/polygon.js';
@@ -29,6 +30,11 @@ export default function FirstPersonRig({ model }) {
   const touch = useRef(null);
   const keys = useRef({});
   const mouse = useRef({ down: false, x: 0, y: 0, turn: 0, pitch: 0 });
+  const joystick = useRef({ pointerId: null, originX: 0, originY: 0, x: 0, y: 0 });
+  const runHeld = useRef(false);
+  const runButton = useRef(null);
+  const joystickKnob = useRef(null);
+  const coarsePointer = typeof window !== 'undefined' && !!window.matchMedia?.('(pointer: coarse)').matches;
   const trans = useRef({ from: null, t: 0 });
   const frame = useRef(0);
   const geom = model.geometry;
@@ -51,6 +57,12 @@ export default function FirstPersonRig({ model }) {
       keys.current = {};
       mouse.current.down = false; mouse.current.turn = 0; mouse.current.pitch = 0;
       touch.current?.reset();
+      joystick.current.pointerId = null;
+      joystick.current.x = 0;
+      joystick.current.y = 0;
+      runHeld.current = false;
+      if (runButton.current) runButton.current.style.background = 'linear-gradient(145deg,#ffffffed,#dcebdc)';
+      if (joystickKnob.current) joystickKnob.current.style.transform = 'translate(0, 0)';
       if (nav.current) { nav.current.vx = 0; nav.current.vz = 0; }
     };
     const onVisibility = () => { if (document.visibilityState !== 'visible') resetInputs(); };
@@ -138,10 +150,11 @@ export default function FirstPersonRig({ model }) {
     const kbForward = (any(KEY_FORWARD) ? 1 : 0) - (any(KEY_BACK) ? 1 : 0);
     const kbRight = (any(KEY_RIGHT) ? 1 : 0) - (any(KEY_LEFT) ? 1 : 0);
     const kbTurn = ((k.KeyQ ? 1 : 0) - (k.KeyE ? 1 : 0)) * TURN_RATE_RAD_S;
+    const running = !!(k.ShiftLeft || k.ShiftRight || runHeld.current);
 
     const input = {
-      forward: clamp(ti.forward + kbForward, -1, 1),
-      right: clamp(ti.right + kbRight, -1, 1),
+      forward: clamp(ti.forward - joystick.current.y + kbForward, -1, 1),
+      right: clamp(ti.right + joystick.current.x + kbRight, -1, 1),
       // turn is a rate (rad/s); touch and mouse deltas are per frame, so divide by delta
       turn: (ti.turn + m.turn) / delta + kbTurn,
       lookPitch: ti.lookPitch + m.pitch,
@@ -151,6 +164,7 @@ export default function FirstPersonRig({ model }) {
 
     nav.current = stepFirstPerson(nav.current, input, delta, geom.ring, {
       obstacles: obstacles.current, marginM: DEFAULT_MARGIN_M,
+      speedMultiplier: running ? 1.7 : 1,
     });
 
     let pose = fpPose(nav.current, groundY);
@@ -169,5 +183,103 @@ export default function FirstPersonRig({ model }) {
     }
   });
 
-  return null;
+  const joystickDown = (event) => {
+    event.preventDefault();
+    event.stopPropagation();
+    const rect = event.currentTarget.getBoundingClientRect();
+    const state = joystick.current;
+    state.pointerId = event.pointerId;
+    state.originX = rect.left + rect.width / 2;
+    state.originY = rect.top + rect.height / 2;
+    event.currentTarget.setPointerCapture?.(event.pointerId);
+  };
+  const joystickMove = (event) => {
+    const state = joystick.current;
+    if (state.pointerId !== event.pointerId) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const dx = event.clientX - state.originX;
+    const dy = event.clientY - state.originY;
+    const max = 38;
+    const length = Math.hypot(dx, dy);
+    const scale = length > max ? max / length : 1;
+    state.x = (dx * scale) / max;
+    state.y = (dy * scale) / max;
+    if (joystickKnob.current) joystickKnob.current.style.transform = `translate(${dx * scale}px, ${dy * scale}px)`;
+  };
+  const runStart = (event) => { event.preventDefault(); event.stopPropagation(); runHeld.current = true; event.currentTarget.setPointerCapture?.(event.pointerId); event.currentTarget.style.background = 'linear-gradient(145deg,#f3c66e,#d98b2b)'; };
+  const runEnd = (event) => { event.preventDefault(); event.stopPropagation(); runHeld.current = false; event.currentTarget.style.background = 'linear-gradient(145deg,#ffffffed,#dcebdc)'; if (event.currentTarget.hasPointerCapture?.(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId); };
+
+  const joystickRelease = (event) => {
+    const state = joystick.current;
+    if (state.pointerId !== event.pointerId) return;
+    state.pointerId = null;
+    state.x = 0;
+    state.y = 0;
+    if (joystickKnob.current) joystickKnob.current.style.transform = 'translate(0, 0)';
+  };
+
+  return coarsePointer ? (
+    <Html fullscreen zIndexRange={[80, 0]} style={{ pointerEvents: 'none' }}>
+      <div
+        dir="rtl"
+        aria-label="کنترل حرکت در مزرعه"
+        onPointerDown={joystickDown}
+        onPointerMove={joystickMove}
+        onPointerUp={joystickRelease}
+        onPointerCancel={joystickRelease}
+        onLostPointerCapture={joystickRelease}
+        style={{
+          position: 'absolute',
+          left: 'max(18px, env(safe-area-inset-left))',
+          bottom: 'max(18px, env(safe-area-inset-bottom))',
+          width: 112,
+          height: 112,
+          borderRadius: '50%',
+          border: '1px solid rgba(255,255,255,.72)',
+          background: 'radial-gradient(circle at 35% 28%, rgba(255,255,255,.42), rgba(27,73,46,.58))',
+          boxShadow: '0 5px 18px rgba(18,45,29,.28), inset 0 1px 5px rgba(255,255,255,.3)',
+          display: 'grid',
+          placeItems: 'center',
+          pointerEvents: 'auto',
+          touchAction: 'none',
+          userSelect: 'none',
+          WebkitUserSelect: 'none',
+        }}
+      >
+        <div
+          ref={joystickKnob}
+          style={{
+            width: 46,
+            height: 46,
+            borderRadius: '50%',
+            border: '1px solid rgba(255,255,255,.9)',
+            background: 'linear-gradient(145deg,#f8fff8,#cfe4d2)',
+            boxShadow: '0 3px 8px rgba(15,48,28,.32), inset 0 1px 2px #fff',
+            transform: 'translate(0, 0)',
+            willChange: 'transform',
+          }}
+        />
+      </div>
+      <button
+        ref={runButton}
+        type="button"
+        aria-label="دویدن"
+        onPointerDown={runStart}
+        onPointerUp={runEnd}
+        onPointerCancel={runEnd}
+        onLostPointerCapture={runEnd}
+        onContextMenu={(event) => event.preventDefault()}
+        style={{
+          position: 'absolute', right: 'max(22px, env(safe-area-inset-right))',
+          bottom: 'max(30px, env(safe-area-inset-bottom))', width: 66, height: 66,
+          borderRadius: '50%', border: '1px solid rgba(255,255,255,.82)',
+          background: runHeld.current ? 'linear-gradient(145deg,#f3c66e,#d98b2b)' : 'linear-gradient(145deg,#ffffffed,#dcebdc)',
+          color: '#31543c', fontSize: 12, fontWeight: 900,
+          boxShadow: '0 5px 16px rgba(18,45,29,.28)', pointerEvents: 'auto',
+          touchAction: 'none', userSelect: 'none', WebkitUserSelect: 'none',
+        }}
+      >دویدن</button>
+    </Html>
+  ) : null;
 }
