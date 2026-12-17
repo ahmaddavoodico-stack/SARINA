@@ -236,7 +236,7 @@ function PlacementPreview({ geometry }) {
         onMouseDown={() => { setTransformDragging(true); setGizmoDragging(true); }}
         onObjectChange={normalizeUniformScale}
         onMouseUp={finishTransform}
-      />}trols>
+      />}
     </group>
   );
 }
