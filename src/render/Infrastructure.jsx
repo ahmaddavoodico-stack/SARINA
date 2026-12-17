@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { Html, Text } from '@react-three/drei';
 import { toBufferGeometry } from './geometry.js';
 import useFarmStore from '../state/farmStore.js';
+import { FarmBuildingModel, PrefabricatedPoolModel, EarthenPondModel } from './StructureArchitecture.jsx';
 
 const ROAD_COLOURS = { compacted_gravel: '#d2c5b0', dirt_track: '#cfc2ac', walkway: '#b8a892' };
 
@@ -114,30 +115,16 @@ function StructureBody({ s }) {
     return (
       <group position={[s.x, s.y, s.z]} rotation={[0, s.yawRad, 0]} {...pick}>
         <StructureNameTag s={s} y={Math.max(1.6, f.height + 1.1)} />
-        <mesh position={[0, 0.22, 0]} receiveShadow>
-          <boxGeometry args={[f.width, 0.44, f.depth]} />
-          <meshStandardMaterial color={hl ? "#fde047" : "#b9c1c2"} roughness={0.72} transparent={fade} opacity={fade ? 0.2 : 1} depthWrite={!fade} />
-        </mesh>
-        <mesh position={[0, 0.47, 0]}>
-          <boxGeometry args={[f.width * 0.86, 0.05, f.depth * 0.84]} />
-          <meshStandardMaterial color="#3197b1" roughness={0.18} transparent opacity={0.92} />
-        </mesh>
+        <PrefabricatedPoolModel structure={s} highlighted={hl} faded={fade} />
       </group>
     );
   }
 
-  if (s.type === 'fish_pond') {
+  if (s.type === 'fish_pond' || s.type === 'mud_pond') {
     return (
       <group position={[s.x, s.y, s.z]} rotation={[0, s.yawRad, 0]} {...pick}>
         <StructureNameTag s={s} y={Math.max(1.6, f.height + 1.1)} />
-        <mesh position={[0, 0.2, 0]} receiveShadow>
-          <boxGeometry args={[f.width, 0.4, f.depth]} />
-          <meshStandardMaterial color={hl ? "#fde047" : "#8b6b45"} roughness={0.98} transparent={fade} opacity={fade ? 0.2 : 1} depthWrite={!fade} />
-        </mesh>
-        <mesh position={[0, 0.43, 0]}>
-          <boxGeometry args={[f.width * 0.82, 0.05, f.depth * 0.8]} />
-          <meshStandardMaterial color="#3197b1" roughness={0.22} transparent opacity={0.9} />
-        </mesh>
+        <EarthenPondModel structure={s} highlighted={hl} faded={fade} />
       </group>
     );
   }
@@ -163,29 +150,11 @@ function StructureBody({ s }) {
 
   if (s.type === 'weather_station') {
     return (
-      <group position={[s.x, s.y, s.z]} rotation={[0, s.yawRad, 0]} {...pick}>
-        <mesh position={[0, f.height / 2, 0]} castShadow>
-          <cylinderGeometry args={[0.06, 0.08, f.height, 12]} />
-          <meshStandardMaterial color="#e2e8f0" metalness={0.8} roughness={0.3} />
-        </mesh>
-        <mesh position={[0, f.height * 0.82, 0.25]} castShadow>
-          <boxGeometry args={[0.45, 0.45, 0.35]} />
-          <meshStandardMaterial color="#ffffff" roughness={0.2} />
-        </mesh>
-      </group>
-    );
-  }
-
-  return (
     <group position={[s.x, s.y, s.z]} rotation={[0, s.yawRad, 0]} {...pick}>
       <StructureNameTag s={s} y={f.height + 1.3} />
-      <mesh position={[0, f.height / 2, 0]} castShadow receiveShadow>
-        <boxGeometry args={[f.width, f.height, f.depth]} />
-        <meshStandardMaterial color={wallColour} roughness={0.6} transparent={fade} opacity={fade ? 0.18 : 1} depthWrite={!fade} />
-      </mesh>
-      {(s.type === 'house' || s.type === 'field_shed' || s.type === 'warehouse' || s.type === 'livestock_shed') ? <mesh position={[0, f.height + 0.62, 0]} rotation={[0, Math.PI / 4, 0]} castShadow><coneGeometry args={[Math.hypot(f.width, f.depth) / 1.45, 1.25, 4]} /><meshStandardMaterial color={roofColour} roughness={0.56} transparent={fade} opacity={fade ? 0.14 : 1} depthWrite={!fade} /></mesh> : <mesh position={[0, f.height + 0.12, 0]} castShadow><boxGeometry args={[f.width + 0.2, 0.22, f.depth + 0.2]} /><meshStandardMaterial color={roofColour} roughness={0.5} transparent={fade} opacity={fade ? 0.14 : 1} depthWrite={!fade} /></mesh>}    </group>
-  );
-}
+      <FarmBuildingModel structure={s} highlighted={hl} faded={fade} />
+    </group>
+  );}
 
 
 function StructureInfoControl({ s }) {
