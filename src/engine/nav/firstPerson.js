@@ -69,7 +69,7 @@ export function findStartPoint(ring, centroid, opts = {}) {
  * @returns {object} new state, with `blocked` set when movement was cut back
  */
 export function stepFirstPerson(state, input, dt, ring, opts = {}) {
-  const { obstacles = [], marginM = DEFAULT_MARGIN_M } = opts;
+  const { obstacles = [], marginM = DEFAULT_MARGIN_M, speedMultiplier = 1 } = opts;
   const yaw = state.yaw + (input.turn ?? 0) * dt;
   const pitch = clamp(state.pitch + (input.lookPitch ?? 0), -PITCH_LIMIT_RAD, PITCH_LIMIT_RAD);
 
@@ -78,8 +78,9 @@ export function stepFirstPerson(state, input, dt, ring, opts = {}) {
   let fw = clamp(input.forward ?? 0, -1, 1), rt = clamp(input.right ?? 0, -1, 1);
   const mag = Math.hypot(fw, rt);
   if (mag > 1) { fw /= mag; rt /= mag; }
-  const wantVx = (f[0] * fw + r[0] * rt) * WALK_SPEED_MPS;
-  const wantVz = (f[1] * fw + r[1] * rt) * WALK_SPEED_MPS;
+  const speed = WALK_SPEED_MPS * clamp(Number(speedMultiplier) || 1, 1, 2);
+  const wantVx = (f[0] * fw + r[0] * rt) * speed;
+  const wantVz = (f[1] * fw + r[1] * rt) * speed;
 
   // Exponential approach to the desired velocity: no sudden starts or stops.
   const k = 1 - Math.exp(-ACCEL_RATE * dt);
