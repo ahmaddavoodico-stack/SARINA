@@ -27,6 +27,7 @@ export default function CameraRig({ model }) {
   const placementDragging = useFarmStore((s) => s.placementDragging);
   const gizmoDragging = useFarmStore((s) => s.gizmoDragging);
   const setHeading = useFarmStore((s) => s.setHeading);
+  const size = Math.max(model.geometry.bbox.width, model.geometry.bbox.depth, 20);
   const selectedId = useFarmStore((s) => s.selectedId);
   const selectedStructure = useMemo(() => (model.structures || []).find((item) => item.id === selectedId) || null, [model.structures, selectedId]);
   const selectedSpan = selectedStructure?.footprint ? Math.max(Number(selectedStructure.footprint.width) || 0, Number(selectedStructure.footprint.depth) || 0, Number(selectedStructure.footprint.height) || 0, 4) : 0;
@@ -35,7 +36,6 @@ export default function CameraRig({ model }) {
   const maxDistance = selectedSpan ? Math.max(selectedSpan * 4, selectedFocusDistance * 2.8) : size * 2.2;
   const presets = useMemo(() => presetsFor(model), [model.geometry]);
   const target = useRef({ pos: new THREE.Vector3(), look: new THREE.Vector3(), active: false });
-  const size = Math.max(model.geometry.bbox.width, model.geometry.bbox.depth, 20);
   const frame = useRef(0);
 
   // Keep aerial wheel zoom anchored to the ground point beneath the cursor.
