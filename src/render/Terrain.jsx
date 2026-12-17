@@ -41,17 +41,15 @@ function createFarmSoilTexture() {
     ctx.fill();
   }
 
-  // Subtle raised beds and shallow furrow troughs, running along the V axis.
-  for (let x = 0; x < size; x += 32) {
-    const ridge = ctx.createLinearGradient(x - 9, 0, x + 9, 0);
-    ridge.addColorStop(0, 'rgba(45,29,18,0.22)');
-    ridge.addColorStop(0.24, 'rgba(55,35,20,0.08)');
-    ridge.addColorStop(0.5, 'rgba(226,190,135,0.18)');
-    ridge.addColorStop(0.78, 'rgba(55,35,20,0.06)');
-    ridge.addColorStop(1, 'rgba(38,25,15,0.2)');
-    ctx.fillStyle = ridge;
-    ctx.fillRect(x - 9, 0, 18, size);
-  }
+  // One raised bed and its two shallow furrow edges per repeat tile.
+  const ridge = ctx.createLinearGradient(0, 0, size, 0);
+  ridge.addColorStop(0, 'rgba(38,25,15,0.24)');
+  ridge.addColorStop(0.16, 'rgba(55,35,20,0.08)');
+  ridge.addColorStop(0.5, 'rgba(226,190,135,0.16)');
+  ridge.addColorStop(0.84, 'rgba(55,35,20,0.08)');
+  ridge.addColorStop(1, 'rgba(38,25,15,0.24)');
+  ctx.fillStyle = ridge;
+  ctx.fillRect(0, 0, size, size);
 
   const texture = new THREE.CanvasTexture(canvas);
   texture.wrapS = THREE.RepeatWrapping;
