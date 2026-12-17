@@ -29,8 +29,19 @@ export default function CameraRig({ model }) {
   const setHeading = useFarmStore((s) => s.setHeading);
   const size = Math.max(model.geometry.bbox.width, model.geometry.bbox.depth, 20);
   const selectedId = useFarmStore((s) => s.selectedId);
+  const placementDraft = useFarmStore((s) => s.placementDraft);
   const selectedStructure = useMemo(() => (model.structures || []).find((item) => item.id === selectedId) || null, [model.structures, selectedId]);
-  const selectedSpan = selectedStructure?.footprint ? Math.max(Number(selectedStructure.footprint.width) || 0, Number(selectedStructure.footprint.depth) || 0, Number(selectedStructure.footprint.height) || 0, 4) : 0;
+  const editingStructure = useMemo(() => {
+    const editId = placementDraft?.editAssetId;
+    if (!editId) return null;
+    return (model.structures || []).find((item) =>
+      String(item.assetId || item.id).replace(/^asset-/, "") === String(editId).replace(/^asset-/, "")
+    ) || null;
+  }, [model.structures, placementDraft?.editAssetId]);
+  // beginPlacement clears selectedId; keep using the edited building's footprint
+  // so its wide inspection/orbit radius does not collapse during edit mode.
+  const orbitStructure = editingStructure || selectedStructure;
+  const selectedSpan = orbitStructure?.footprint ? Math.max(Number(orbitStructure.footprint.width) || 0, Number(orbitStructure.footprint.depth) || 0, Number(orbitStructure.footprint.height) || 0, 4) : 0;
   const selectedFocusDistance = selectedSpan ? Math.max(14, selectedSpan * 2.2) : 0;
   const minDistance = selectedSpan ? Math.max(2.5, selectedSpan * 0.45) : 2;
   // Camera orbit is independent of the farm polygon so edge structures can be inspected from outside.
