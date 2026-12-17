@@ -105,7 +105,6 @@ export default function FarmAssetPlacementPanel({ farmId, fields, placementEnabl
   const updatePlacementDraft = useFarmStore((s: any) => s.updatePlacementDraft);
   const lockPlacement = useFarmStore((s: any) => s.lockPlacement);
   const cancelPlacement = useFarmStore((s: any) => s.cancelPlacement);
-  const setCameraMode = useFarmStore((s: any) => s.setCameraMode);
   const primary = useMemo(() => fields.map((field) => ({ field, ring: ringOf(field.boundary) }))
     .filter((item) => item.ring.length >= 4)
     .sort((a, b) => (Number(b.field.area) || 0) - (Number(a.field.area) || 0))[0], [fields]);
