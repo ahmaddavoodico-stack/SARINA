@@ -25,6 +25,7 @@ export default function CameraRig({ model }) {
   const mode = useFarmStore((s) => s.cameraMode);
   const seq = useFarmStore((s) => s.cameraSeq);
   const placementDragging = useFarmStore((s) => s.placementDragging);
+  const gizmoDragging = useFarmStore((s) => s.gizmoDragging);
   const setHeading = useFarmStore((s) => s.setHeading);
   const presets = useMemo(() => presetsFor(model), [model.geometry]);
   const target = useRef({ pos: new THREE.Vector3(), look: new THREE.Vector3(), active: false });
@@ -249,7 +250,7 @@ export default function CameraRig({ model }) {
       maxPolarAngle={Math.PI / 2 - 0.08}
       minAzimuthAngle={-Infinity}
       maxAzimuthAngle={Infinity}
-      enableRotate={!placementDragging}
+      enableRotate={!placementDragging && !gizmoDragging}
       screenSpacePanning={false}
       rotateSpeed={coarse ? 0.85 : 1}
       zoomSpeed={coarse ? 0.9 : 1}
