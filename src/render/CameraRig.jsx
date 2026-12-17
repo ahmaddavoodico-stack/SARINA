@@ -16,8 +16,7 @@ function insideRing(ring, x, z) {
 }
 
 /**
- * Camera presets derived from the farm's bounds and species layout.
- * Close zoom transitions into a touch-first, first-person walking mode.
+ * Management-view orbit camera. First-person walking is owned exclusively by FirstPersonRig.
  */
 export function presetsFor(model) {
   const { bbox, centroid, elevation } = model.geometry;
@@ -49,12 +48,10 @@ export default function CameraRig({ model }) {
   const mode = useFarmStore((s) => s.cameraMode);
   const seq = useFarmStore((s) => s.cameraSeq);
   const placementDragging = useFarmStore((s) => s.placementDragging);
-  const selectedAssetId = useFarmStore((s) => s.selectedId);
   const setHeading = useFarmStore((s) => s.setHeading);
   const presets = useMemo(() => presetsFor(model), [model.geometry, model.plants]);
   const target = useRef({ pos: new THREE.Vector3(), look: new THREE.Vector3(), active: false });
   const size = Math.max(model.geometry.bbox.width, model.geometry.bbox.depth, 20);
-  const walkThreshold = Math.max(10, Math.min(24, size * 0.035));
   const frame = useRef(0);
   const walking = useRef(false);
   const yaw = useRef(0);
