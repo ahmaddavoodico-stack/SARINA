@@ -31,6 +31,7 @@ export default function FirstPersonRig({ model }) {
   const keys = useRef({});
   const mouse = useRef({ down: false, x: 0, y: 0, turn: 0, pitch: 0 });
   const joystick = useRef({ pointerId: null, originX: 0, originY: 0, x: 0, y: 0 });
+  const runHeld = useRef(false);
   const joystickKnob = useRef(null);
   const coarsePointer = typeof window !== 'undefined' && !!window.matchMedia?.('(pointer: coarse)').matches;
   const trans = useRef({ from: null, t: 0 });
@@ -58,6 +59,7 @@ export default function FirstPersonRig({ model }) {
       joystick.current.pointerId = null;
       joystick.current.x = 0;
       joystick.current.y = 0;
+      runHeld.current = false;
       if (joystickKnob.current) joystickKnob.current.style.transform = 'translate(0, 0)';
       if (nav.current) { nav.current.vx = 0; nav.current.vz = 0; }
     };
@@ -146,6 +148,7 @@ export default function FirstPersonRig({ model }) {
     const kbForward = (any(KEY_FORWARD) ? 1 : 0) - (any(KEY_BACK) ? 1 : 0);
     const kbRight = (any(KEY_RIGHT) ? 1 : 0) - (any(KEY_LEFT) ? 1 : 0);
     const kbTurn = ((k.KeyQ ? 1 : 0) - (k.KeyE ? 1 : 0)) * TURN_RATE_RAD_S;
+    const running = !!(k.ShiftLeft || k.ShiftRight || runHeld.current);
 
     const input = {
       forward: clamp(ti.forward - joystick.current.y + kbForward, -1, 1),
@@ -159,6 +162,7 @@ export default function FirstPersonRig({ model }) {
 
     nav.current = stepFirstPerson(nav.current, input, delta, geom.ring, {
       obstacles: obstacles.current, marginM: DEFAULT_MARGIN_M,
+      speedMultiplier: running ? 1.7 : 1,
     });
 
     let pose = fpPose(nav.current, groundY);
@@ -201,6 +205,9 @@ export default function FirstPersonRig({ model }) {
     state.y = (dy * scale) / max;
     if (joystickKnob.current) joystickKnob.current.style.transform = `translate(${dx * scale}px, ${dy * scale}px)`;
   };
+  const runStart = (event) => { event.preventDefault(); event.stopPropagation(); runHeld.current = true; };
+  const runEnd = (event) => { event.preventDefault(); event.stopPropagation(); runHeld.current = false; };
+
   const joystickRelease = (event) => {
     const state = joystick.current;
     if (state.pointerId !== event.pointerId) return;
@@ -252,6 +259,24 @@ export default function FirstPersonRig({ model }) {
           }}
         />
       </div>
+      <button
+        type="button"
+        aria-label="دویدن"
+        onPointerDown={runStart}
+        onPointerUp={runEnd}
+        onPointerCancel={runEnd}
+        onLostPointerCapture={runEnd}
+        onContextMenu={(event) => event.preventDefault()}
+        style={{
+          position: 'absolute', right: 'max(22px, env(safe-area-inset-right))',
+          bottom: 'max(30px, env(safe-area-inset-bottom))', width: 66, height: 66,
+          borderRadius: '50%', border: '1px solid rgba(255,255,255,.82)',
+          background: runHeld.current ? 'linear-gradient(145deg,#f3c66e,#d98b2b)' : 'linear-gradient(145deg,#ffffffed,#dcebdc)',
+          color: '#31543c', fontSize: 12, fontWeight: 900,
+          boxShadow: '0 5px 16px rgba(18,45,29,.28)', pointerEvents: 'auto',
+          touchAction: 'none', userSelect: 'none', WebkitUserSelect: 'none',
+        }}
+      >دویدن</button>
     </Html>
   ) : null;
 }
