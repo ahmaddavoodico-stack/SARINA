@@ -8,10 +8,11 @@ import { parsePostgisGeometry } from "../engine/geo/postgis.js";
 import useFarmStore from "../state/farmStore.js";
 
 type Field = { id: string; field_name: string; boundary: any; area?: number | null };
-type Kind = "house" | "warehouse" | "livestock_shed" | "greenhouse" | "water_tank" | "water_reservoir" | "fish_pond" | "pump_house";
+type Kind = "house" | "field_shed" | "warehouse" | "livestock_shed" | "greenhouse" | "water_tank" | "water_reservoir" | "fish_pond" | "pump_house";
 type AssetIntent = { name?: string; asset_type?: string; use?: string; status?: string; location_hint?: string; quantity?: number };
 const catalog: Record<Kind, { label: string; asset_type: string; width: number; depth: number; height: number }> = {
   house: { label: "خانه و ساختمان", asset_type: "other", width: 10, depth: 8, height: 3.5 },
+  field_shed: { label: "اتاقک خدمات و ابزار", asset_type: "other", width: 5, depth: 4, height: 2.8 },
   warehouse: { label: "انبار کشاورزی", asset_type: "other", width: 16, depth: 12, height: 5 },
   livestock_shed: { label: "دامداری و آغل", asset_type: "other", width: 18, depth: 10, height: 4 },
   greenhouse: { label: "گلخانه", asset_type: "other", width: 20, depth: 8, height: 4 },
@@ -70,6 +71,7 @@ function resolveKind(asset: AssetIntent): Kind {
   const raw = String(asset.asset_type || "").toLowerCase();
   const label = [asset.name, asset.use, raw].filter(Boolean).join(" ").toLowerCase();
   if (/greenhouse|گلخانه/.test(label)) return "greenhouse";
+  if (/field_shed|tool.?shed|اتاقک|ابزارخانه|اتاقک خدمات/.test(label)) return "field_shed";
   if (/warehouse|انبار|سوله|garage|گاراژ|پارکینگ/.test(label)) return "warehouse";
   if (/livestock|livestock_shed|دامداری|آغل|طویله/.test(label)) return "livestock_shed";
   if (/water_tank|مخزن|تانکر/.test(label)) return "water_tank";
