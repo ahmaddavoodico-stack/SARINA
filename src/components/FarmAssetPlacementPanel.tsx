@@ -223,18 +223,13 @@ export default function FarmAssetPlacementPanel({ farmId, fields, placementEnabl
     const local = projection.toLocal(Number(coordinates[0]), Number(coordinates[1]));
     const currentScale = Math.max(0.5, Math.min(8, Number(meta.visual_scale) || (Number(meta.width_m) / def.width) || 1));
     const yawRad = Number(meta.rotation_deg || 0) * Math.PI / 180;
-    setCameraMode("isometric");
+    // Enter edit mode without changing the camera mode, zoom, position, or viewing angle.
+    // The farmer should retain the exact scene framing they chose before tapping Edit.
     setIntent({ kind, name: String(data.asset_name || def.label), locationHint: String(data.notes || ''), use: String(meta.farmer_reported_use || ''), status: String(meta.farmer_reported_status || '') });
     setEditingAssetId(assetId);
     setScale(currentScale);
     beginPlacement({ kind, scale: currentScale, name: String(data.asset_name || def.label), yawRad, editAssetId: assetId }, local);
     lockPlacement();
-    // Keep the user's current zoom level, smoothly center on this asset, and rotate to overhead.
-    const focusEditedAsset = () => window.dispatchEvent(new CustomEvent("sarina:focus-asset-overhead", { detail: {
-      x: local[0], y: Number(sceneGeometry?.elevation?.baseMeters) || 0.9, z: local[1]
-    } }));
-    // Wait for the isometric CameraRig to mount and apply its preset before focusing the asset.
-    window.requestAnimationFrame(() => window.requestAnimationFrame(focusEditedAsset));
   }
 
   function changeScale(value: number) {
