@@ -65,7 +65,7 @@ export default function CameraRig({ model }) {
       if (!currentDistance) return;
       const nextDistance = THREE.MathUtils.clamp(
         currentDistance * Math.exp(event.deltaY * 0.001),
-        2,
+        minDistance,
         maxDistance,
       );
       const scale = nextDistance / currentDistance;
@@ -77,7 +77,7 @@ export default function CameraRig({ model }) {
     };
     element.addEventListener('wheel', onGroundAnchoredWheel, { capture: true, passive: false });
     return () => element.removeEventListener('wheel', onGroundAnchoredWheel, true);
-  }, [domElement, camera, model.geometry.elevation, size]);
+  }, [domElement, camera, model.geometry.elevation, minDistance, maxDistance]);
 
   // Aerial two-finger pinch: zoom toward the ground point beneath the
   // previous midpoint. OrbitControls remains responsible for midpoint pan.
