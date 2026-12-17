@@ -159,15 +159,15 @@ function PlacementPreview({ geometry }) {
   };
   return (
     <group position={[point[0], plotHeight(geometry.elevation, point[0], point[1]) + 0.14, point[1]]} rotation={[0, yaw, 0]}>
-      <Html position={[0, height + 1.15, 0]} center distanceFactor={18} zIndexRange={[100, 0]} style={{ pointerEvents: 'auto' }}>
+      <Html position={[0, height + 1.35, 0]} center distanceFactor={9} zIndexRange={[100, 0]} style={{ pointerEvents: 'auto' }}>
         <div dir="rtl"
           onPointerDown={(event) => { event.stopPropagation(); event.nativeEvent.stopImmediatePropagation?.(); }}
           onTouchStart={(event) => event.stopPropagation()}
-          style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'center', gap: 6, maxWidth: 300, padding: '7px', borderRadius: 16, background: '#ffffffed', border: '1px solid #c8d8c6', boxShadow: '0 3px 12px #203b2830' }}>
+          style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'center', gap: 8, width: 'min(340px, calc(100vw - 28px))', minWidth: 260, maxWidth: 340, padding: '12px', borderRadius: 16, background: '#ffffffed', border: '1px solid #c8d8c6', boxShadow: '0 3px 12px #203b2830', fontSize: 13 }}>
           {showControls ? <>
-            <span style={{ fontSize: 10, fontWeight: 800, color: '#31543c', maxWidth: 90, overflow: 'hidden', textOverflow: 'ellipsis' }}>{draft.name || 'سازه'}</span>
+            <span style={{ fontSize: 12, fontWeight: 800, color: '#31543c', maxWidth: 90, overflow: 'hidden', textOverflow: 'ellipsis' }}>{draft.name || 'سازه'}</span>
             {draft.editAssetId && <select aria-label="تغییر نوع سازه" title="تغییر نوع سازه" value={draft.kind} onChange={sendKind}
-              style={{ maxWidth: 112, minWidth: 88, border: '1px solid #c8d8c6', borderRadius: 9, padding: '4px 5px', background: '#fff', color: '#31543c', fontSize: 10, fontWeight: 700 }}>
+              style={{ maxWidth: 112, minWidth: 88, border: '1px solid #c8d8c6', borderRadius: 9, padding: '4px 5px', background: '#fff', color: '#31543c', fontSize: 12, fontWeight: 700 }}>
               <option value="house">خانه و ساختمان</option>
               <option value="warehouse">انبار کشاورزی</option>
               <option value="livestock_shed">دامداری و آغل</option>
@@ -184,8 +184,13 @@ function PlacementPreview({ geometry }) {
                 ['scale', 'اندازه'],
               ].map(([mode, label]) => <button key={mode} type="button" aria-pressed={transformMode === mode}
                 onClick={(event) => { event.stopPropagation(); setTransformMode(mode); }}
-                style={{ border: '1px solid #c8d8c6', borderRadius: 9, padding: '6px 8px', background: transformMode === mode ? '#236b3d' : '#fff', color: transformMode === mode ? '#fff' : '#31543c', fontSize: 10, fontWeight: 800 }}>{label}</button>)}
-              <span style={{ fontSize: 9, color: '#526b56' }}>{scale.toFixed(1)}×</span>
+                style={{ border: '1px solid #c8d8c6', borderRadius: 9, padding: '8px 10px', background: transformMode === mode ? '#236b3d' : '#fff', color: transformMode === mode ? '#fff' : '#31543c', fontSize: 12, fontWeight: 800 }}>{label}</button>)}
+              <span style={{ fontSize: 11, color: '#526b56' }}>{scale.toFixed(1)}×</span>
+              <label style={{ display: 'flex', alignItems: 'center', gap: 7, color: '#31543c', fontSize: 12, fontWeight: 800 }}>
+                زاویه
+                <input aria-label="چرخش بنا به درجه" title="چرخش بنا به درجه" type="range" min="-180" max="180" step="1" value={Math.round(yaw * 180 / Math.PI)} onChange={sendRotation} style={{ width: 112, accentColor: '#39834f', margin: 0 }} />
+                <span style={{ minWidth: 34, textAlign: 'center' }}>{Math.round(yaw * 180 / Math.PI)}°</span>
+              </label>
             </> : <>
               <input aria-label="تنظیم اندازه ماکت" title="اندازه ماکت" type="range" min="0.5" max="8" step="0.1" value={scale}
                 onChange={sendScale} style={{ width: 90, accentColor: '#39834f', margin: 0 }} />
@@ -195,11 +200,11 @@ function PlacementPreview({ geometry }) {
             </>}
             <button type="button" aria-label={draft.editAssetId ? 'ذخیره تغییرات' : 'تثبیت سازه'} title={draft.editAssetId ? 'ذخیره تغییرات' : 'تثبیت و رفتن به سازه بعدی'} onClick={confirmPlacement}
               disabled={!locked || transformDragging} style={{ minWidth: 30, height: 29, border: 0, borderRadius: 9, background: locked && !transformDragging ? '#238447' : '#aeb9ae', color: 'white', fontSize: 12, fontWeight: 900, padding: '0 9px', cursor: locked && !transformDragging ? 'pointer' : 'not-allowed' }}>{draft.editAssetId ? 'ذخیره' : '✓'}</button>
-            {draft.editAssetId && <button type="button" onClick={cancelEditing} style={{ height: 29, border: '1px solid #e0c8c2', borderRadius: 9, background: '#fff', color: '#8a4436', padding: '0 8px', fontSize: 10, fontWeight: 800 }}>انصراف</button>}
+            {draft.editAssetId && <button type="button" onClick={cancelEditing} style={{ height: 29, border: '1px solid #e0c8c2', borderRadius: 9, background: '#fff', color: '#8a4436', padding: '0 8px', fontSize: 12, fontWeight: 800 }}>انصراف</button>}
             <button type="button" aria-label="بستن کنترل‌های سازه" title="بستن کنترل‌ها" onClick={(event) => { event.stopPropagation(); setShowControls(false); }}
               style={{ width: 25, height: 25, border: '1px solid #d5dfd3', borderRadius: '50%', background: '#fff', color: '#526b56', fontSize: 17, lineHeight: '22px', padding: 0, cursor: 'pointer' }}>×</button>
           </> : <button type="button" onClick={(event) => { event.stopPropagation(); setShowControls(true); }}
-            style={{ border: 0, borderRadius: 18, background: '#ffffffed', color: '#31543c', padding: '6px 10px', fontSize: 10, fontWeight: 800, cursor: 'pointer' }}>نمایش کنترل‌های سازه</button>}
+            style={{ border: 0, borderRadius: 18, background: '#ffffffed', color: '#31543c', padding: '6px 10px', fontSize: 12, fontWeight: 800, cursor: 'pointer' }}>نمایش کنترل‌های سازه</button>}
         </div>
       </Html>
       <group ref={transformTarget}>
