@@ -221,14 +221,14 @@ function StructureInfoControl({ s }) {
           onPointerOut={() => { document.body.style.cursor = 'default'; }}>
           <mesh castShadow receiveShadow>
             <boxGeometry args={[2.15, 1.15, 0.28]} />
-            <meshStandardMaterial color="#39ff14" emissive="#39ff14" emissiveIntensity={1.35} metalness={0.12} roughness={0.22} />
+            <meshStandardMaterial color="#dcefe1" metalness={0.12} roughness={0.32} />
           </mesh>
           <mesh position={[0, 0, 0.16]}>
             <boxGeometry args={[2.02, 1.02, 0.035]} />
-            <meshStandardMaterial color="#39ff14" emissive="#20ff00" emissiveIntensity={1.8} roughness={0.2} />
+            <meshStandardMaterial color="#ffffff" roughness={0.38} />
           </mesh>
-          <Text position={[0, 0.18, 0.19]} fontSize={0.39} color="#063b16" anchorX="center" anchorY="middle">✎</Text>
-          <Text position={[0, -0.23, 0.19]} fontSize={0.23} color="#063b16" anchorX="center" anchorY="middle">ویرایش</Text>
+          <Text position={[0, 0.18, 0.19]} fontSize={0.39} color="#155b36" anchorX="center" anchorY="middle">✎</Text>
+          <Text position={[0, -0.23, 0.19]} fontSize={0.23} color="#155b36" anchorX="center" anchorY="middle">ویرایش</Text>
         </group>
       )}
       {showInfo && (
