@@ -227,6 +227,7 @@ function buildDocument(farm: Farm, fields: Field[], crops: Crop[], trees: any[],
 
 export default function FarmSceneEngineView({ farm, fields, crops, height = "clamp(300px, 58vw, 560px)" }: Props) {
   const heading = useFarmStore((s: any) => s.heading);
+  const cameraMode = useFarmStore((s: any) => s.cameraMode);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [gisStatus, setGisStatus] = useState("در حال بررسی");
@@ -392,11 +393,8 @@ export default function FarmSceneEngineView({ farm, fields, crops, height = "cla
   return (
     <div style={{ width: "100%", display: "flex", flexDirection: "column", gap: 10 }} dir="rtl">
       <div dir="rtl" aria-label="کنترل‌های نمای مزرعه" style={{ display: "flex", flexWrap: "wrap", gap: 6, alignItems: "center", padding: "2px 0 8px" }}>
-        <button type="button" onClick={() => setCameraMode("isometric")} style={controlStyle}>ایزومتریک</button>
-        <button type="button" onClick={() => setCameraMode("overview")} style={controlStyle}>نمای بالا</button>
-        <button type="button" onClick={() => setCameraMode("firstPerson")} style={controlStyle}>قدم‌زدن</button>
-        <button type="button" onClick={() => setCameraMode("ground")} style={controlStyle}>نمای زمینی</button>
-        <button type="button" onClick={() => setCameraMode("grove")} style={controlStyle}>نمای باغ</button>
+        <button type="button" aria-pressed={cameraMode === "isometric"} onClick={() => setCameraMode("isometric")} style={{ ...controlStyle, background: cameraMode === "isometric" ? "#236b3d" : "#ffffffed", color: cameraMode === "isometric" ? "#fff" : "#294a34" }}>نمای مدیریتی ایزومتریک</button>
+        <button type="button" aria-pressed={cameraMode === "firstPerson"} onClick={() => setCameraMode("firstPerson")} style={{ ...controlStyle, background: cameraMode === "firstPerson" ? "#236b3d" : "#ffffffed", color: cameraMode === "firstPerson" ? "#fff" : "#294a34" }}>قدم‌زدن در مزرعه</button>
         <button type="button" onClick={() => setShowLayers((v) => !v)} style={controlStyle}>لایه‌ها</button>
       </div>
     <div style={shell}>
