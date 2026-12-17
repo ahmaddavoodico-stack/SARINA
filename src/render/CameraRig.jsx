@@ -168,8 +168,8 @@ export default function CameraRig({ model }) {
   }, [camera, presets, size]);
 
   useEffect(() => {
-    if (controls.current) controls.current.enabled = !placementDragging;
-  }, [placementDragging]);
+    if (controls.current) controls.current.enabled = !placementDragging && !gizmoDragging;
+  }, [placementDragging, gizmoDragging]);
 
   // Bring a tapped structure into a comfortable, close isometric view.
   useEffect(() => {
