@@ -111,3 +111,15 @@ test('wheel zoom is clamped to the supported field-of-view range', () => {
   assert.equal(wheelToFov(60, -10000), 35);
   assert.equal(wheelToFov(60, 10000), 75);
 });
+
+
+test('run mode increases walking speed without changing the normal walk default', () => {
+  let walking = createFpState({ x: 10, z: 10 });
+  let running = createFpState({ x: 10, z: 10 });
+  for (let i = 0; i < 12; i++) {
+    walking = stepFirstPerson(walking, { forward: 1 }, 0.05, square, { marginM: 0.5 });
+    running = stepFirstPerson(running, { forward: 1 }, 0.05, square, { marginM: 0.5, speedMultiplier: 1.7 });
+  }
+  assert.ok(running.z < walking.z);
+  assert.ok(running.z >= 0.5);
+});
