@@ -195,6 +195,7 @@ function PlacementPreview({ geometry }) {
       </Html>
       <PivotControls
         enabled={Boolean(draft.editAssetId)}
+        visible={Boolean(draft.editAssetId)}
         fixed
         scale={86}
         lineWidth={4}
