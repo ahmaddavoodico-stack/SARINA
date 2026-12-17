@@ -32,6 +32,7 @@ export default function FirstPersonRig({ model }) {
   const mouse = useRef({ down: false, x: 0, y: 0, turn: 0, pitch: 0 });
   const joystick = useRef({ pointerId: null, originX: 0, originY: 0, x: 0, y: 0 });
   const runHeld = useRef(false);
+  const runButton = useRef(null);
   const joystickKnob = useRef(null);
   const coarsePointer = typeof window !== 'undefined' && !!window.matchMedia?.('(pointer: coarse)').matches;
   const trans = useRef({ from: null, t: 0 });
@@ -60,6 +61,7 @@ export default function FirstPersonRig({ model }) {
       joystick.current.x = 0;
       joystick.current.y = 0;
       runHeld.current = false;
+      if (runButton.current) runButton.current.style.background = 'linear-gradient(145deg,#ffffffed,#dcebdc)';
       if (joystickKnob.current) joystickKnob.current.style.transform = 'translate(0, 0)';
       if (nav.current) { nav.current.vx = 0; nav.current.vz = 0; }
     };
@@ -205,8 +207,8 @@ export default function FirstPersonRig({ model }) {
     state.y = (dy * scale) / max;
     if (joystickKnob.current) joystickKnob.current.style.transform = `translate(${dx * scale}px, ${dy * scale}px)`;
   };
-  const runStart = (event) => { event.preventDefault(); event.stopPropagation(); runHeld.current = true; };
-  const runEnd = (event) => { event.preventDefault(); event.stopPropagation(); runHeld.current = false; };
+  const runStart = (event) => { event.preventDefault(); event.stopPropagation(); runHeld.current = true; event.currentTarget.style.background = 'linear-gradient(145deg,#f3c66e,#d98b2b)'; };
+  const runEnd = (event) => { event.preventDefault(); event.stopPropagation(); runHeld.current = false; event.currentTarget.style.background = 'linear-gradient(145deg,#ffffffed,#dcebdc)'; };
 
   const joystickRelease = (event) => {
     const state = joystick.current;
@@ -260,6 +262,7 @@ export default function FirstPersonRig({ model }) {
         />
       </div>
       <button
+        ref={runButton}
         type="button"
         aria-label="دویدن"
         onPointerDown={runStart}
