@@ -114,3 +114,35 @@ The visual concept presented for review is the **primary art-direction reference
 - The target is the visual quality and composition of the approved concept, while all geometry, dimensions, coordinates, selection, and editing remain governed by SARINA data.
 
 **Reference handling:** this section records the approved art direction in text. The original rendered concept image itself has not been committed as a repository asset in this change; if an exact image file is supplied or becomes available as a reusable asset, add it under `docs/3d/references/` and link it here without replacing this written specification.
+
+## Implementation log — first execution slice
+
+### Repository audit (2026-12-17)
+
+- The existing stack already includes React 19, React Three Fiber 9.7, Drei 10.7, Three.js 0.175, and Zustand 5. No additional rendering dependency is required for the first prototype slice.
+- Date palms are already generated procedurally and rendered as instanced meshes with high/low detail batches. The current palm is a tapered trunk, ribbon fronds, and fruit bunches; this is a useful performance foundation, but its silhouette/materials need an art-direction pass before it can meet the approved reference.
+- Palm height is measured only when a `heightM` record exists; otherwise the engine estimates it from age and marks the source as estimated. The prototype must preserve that provenance and must not present estimated heights as surveyed measurements.
+- Individual confirmed tree locations are loaded separately from crop-cycle clusters. Cluster layouts are inferred from count/spacing and must remain visibly identified as approximate rather than being mistaken for individually surveyed tree coordinates.
+- Structures are currently rendered from generic procedural primitives and recorded footprints/heights. The next asset pass should replace or enrich representative structure geometry without changing its SARINA identity, dimensions, or transform.
+- The current terrain scene uses a raised plot with material colour and furrow texture; no verified elevation surface is yet connected. Terrain relief must not be invented and labelled as real elevation.
+
+### Completed code slice
+
+- The farm view now exposes only the two approved camera experiences: **Management Isometric** and **Walk-through Farm**.
+- The shared Zustand store now rejects unsupported camera modes, so old mode names cannot be reactivated through this setter.
+- The layer control remains separate from the two camera choices.
+- Changes are confined to `src/components/FarmSceneEngineView.tsx` and `src/state/farmStore.js` on `feature/farmer-portal-foundation`.
+
+### Verification status
+
+- Both changed files were fetched again from the target branch and the two-mode UI/store guard were confirmed present.
+- No dependency was installed, no database or farm record was changed, and no deployment was made.
+- A local TypeScript/build/device test has **not** yet been run. This slice is source-verified, not build-verified.
+
+### Next implementation slice
+
+1. Create an isolated visual sandbox using the existing scene document and renderer; do not route it into the farmer's production-facing map until reviewed.
+2. Establish a Khuzestan-inspired material/lighting palette and improve the ground, water, palm silhouette, and structure surfaces while retaining real dimensions.
+3. Prototype one representative palm and one representative farm building; compare Runek components against the current procedural models before copying or integrating anything.
+4. Evaluate Three Map Terrain only after its vertical datum and coordinate conversion are proven against SARINA's local projection; evaluate Worldgen vegetation only within known, bounded areas.
+5. Run the existing farm-scene tests and production build, then measure performance on a representative Android device before promotion.
