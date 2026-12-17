@@ -375,7 +375,7 @@ export default function CameraRig({ model }) {
   useFrame((_, delta) => {
     const c = controls.current;
     if (!c) return;
-    if (!walking.current && !selectedAssetId && camera.position.distanceTo(c.target) <= walkThreshold) enterWalk();
+    // Walking is owned exclusively by FirstPersonRig; zooming in the management view must never switch modes.
     if (walking.current) {
       c.enabled = false;
       if (++frame.current % 4 === 0) {
