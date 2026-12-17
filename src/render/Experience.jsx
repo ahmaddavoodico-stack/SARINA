@@ -163,7 +163,7 @@ function PlacementPreview({ geometry }) {
         <div dir="rtl"
           onPointerDown={(event) => { event.stopPropagation(); event.nativeEvent.stopImmediatePropagation?.(); }}
           onTouchStart={(event) => event.stopPropagation()}
-          style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'center', gap: 8, width: 'min(340px, calc(100vw - 28px))', minWidth: 260, maxWidth: 340, padding: '12px', borderRadius: 16, background: '#ffffffed', border: '1px solid #c8d8c6', boxShadow: '0 3px 12px #203b2830', fontSize: 13 }}>
+          style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'center', gap: 8, width: 'min(340px, calc(100vw - 28px))', minWidth: 0, maxWidth: 340, padding: '12px', borderRadius: 16, background: '#ffffffed', border: '1px solid #c8d8c6', boxShadow: '0 3px 12px #203b2830', fontSize: 13 }}>
           {showControls ? <>
             <span style={{ fontSize: 12, fontWeight: 800, color: '#31543c', maxWidth: 90, overflow: 'hidden', textOverflow: 'ellipsis' }}>{draft.name || 'سازه'}</span>
             {draft.editAssetId && <select aria-label="تغییر نوع سازه" title="تغییر نوع سازه" value={draft.kind} onChange={sendKind}
