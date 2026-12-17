@@ -83,3 +83,34 @@ Start with a self-contained **visual prototype route/component**, not a wholesal
 - do not install all three candidate libraries at once.
 
 The prototype is not complete until it has been built, tested, and reviewed on a real mobile device.
+
+## Approved visual reference — paired farm experience
+
+The visual concept presented for review is the **primary art-direction reference** for the prototype. Reproduce its visual language in a live, data-driven scene rather than treating it as a static screenshot.
+
+### A. Management isometric composition
+
+- Show the farm as a complete, raised, readable miniature landscape, viewed from an elevated three-quarter/isometric camera.
+- Retain recognisable farm context: date-palm rows and clusters, naturally varied ground, farm tracks, water bodies/reservoirs, drainage or irrigation lines, and farm buildings.
+- Palms must read as tall mature trees, not short decorative shrubs. Building heights and footprints must remain proportional to their real dimensions.
+- Use warm natural soil, layered greens, restrained water blues, soft daylight, ambient occlusion, and soft cast shadows. Avoid a dark, flat, black-looking ground plane or cartoon-like toy materials.
+- Keep the composition calm and legible. Important assets must remain individually selectable even when close together.
+- Editing controls and information labels should be compact, consistent, and positioned so they do not obscure the farm.
+
+### B. Human-scale walk-through composition
+
+- Reuse exactly the same scene data and asset identities as the isometric view.
+- Place the camera at a believable human eye height among mature palms. Their trunks and crowns should convey real height and scale.
+- Show natural ground texture, palm shadows, paths, nearby buildings, water and vegetation with believable perspective and depth.
+- Near objects may use richer models and textures; distant rows should use lower-cost representations without changing their apparent real-world scale.
+- The scene should feel like being physically present in the farm, not like navigating a game level.
+
+### C. Shared visual language
+
+- The two views are two camera experiences over one farm, not separate illustrations or independently authored maps.
+- Keep a consistent natural agricultural palette and lighting identity across both.
+- Preserve the official SARINA green identity in controls and interface chrome; do not tint the whole landscape in saturated brand green.
+- Prioritise trustworthy representation over decorative density. Unknown or estimated assets must retain their provenance and must not be visually presented as surveyed facts.
+- The target is the visual quality and composition of the approved concept, while all geometry, dimensions, coordinates, selection, and editing remain governed by SARINA data.
+
+**Reference handling:** this section records the approved art direction in text. The original rendered concept image itself has not been committed as a repository asset in this change; if an exact image file is supplied or becomes available as a reusable asset, add it under `docs/3d/references/` and link it here without replacing this written specification.
