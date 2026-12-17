@@ -150,12 +150,20 @@ function StructureBody({ s }) {
 
   if (s.type === 'weather_station') {
     return (
+      <group position={[s.x, s.y, s.z]} rotation={[0, s.yawRad, 0]} {...pick}>
+        <StructureNameTag s={s} y={f.height + 1.3} />
+        <FarmBuildingModel structure={s} highlighted={hl} faded={fade} />
+      </group>
+    );
+  }
+
+  return (
     <group position={[s.x, s.y, s.z]} rotation={[0, s.yawRad, 0]} {...pick}>
       <StructureNameTag s={s} y={f.height + 1.3} />
       <FarmBuildingModel structure={s} highlighted={hl} faded={fade} />
     </group>
-  );}
-
+  );
+}
 
 function StructureInfoControl({ s }) {
   const selectedId = useFarmStore((st) => st.selectedId);
