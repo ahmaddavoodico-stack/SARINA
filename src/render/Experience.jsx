@@ -59,7 +59,23 @@ function PlacementPreview({ geometry }) {
   const [transformMode, setTransformMode] = useState('translate');
   const [transformDragging, setTransformDragging] = useState(false);
   const transformTarget = useRef(null);
+  const transformDraggingRef = useRef(false);
+  const finishTransformRef = useRef(null);
   const setGizmoDragging = useFarmStore((s) => s.setGizmoDragging);
+  useEffect(() => {
+    const releaseTransform = () => {
+      if (!transformDraggingRef.current) return;
+      finishTransformRef.current?.();
+    };
+    window.addEventListener('pointerup', releaseTransform);
+    window.addEventListener('pointercancel', releaseTransform);
+    window.addEventListener('blur', releaseTransform);
+    return () => {
+      window.removeEventListener('pointerup', releaseTransform);
+      window.removeEventListener('pointercancel', releaseTransform);
+      window.removeEventListener('blur', releaseTransform);
+    };
+  }, []);
   const commitPlacementTransform = useFarmStore((s) => s.commitPlacementTransform);
   const point = useFarmStore((s) => s.placementPoint);
   const draft = useFarmStore((s) => s.placementDraft);
@@ -122,6 +138,7 @@ function PlacementPreview({ geometry }) {
       const finalized = finishTransform();
       if (!finalized) return;
     }
+    transformDraggingRef.current = false;
     setTransformDragging(false);
     setGizmoDragging(false);
     window.dispatchEvent(new CustomEvent('sarina:placement-save-status', { detail: { message: 'در حال ذخیره تغییرات بنا…' } }));
@@ -140,7 +157,7 @@ function PlacementPreview({ geometry }) {
   };
   const finishTransform = () => {
     const target = transformTarget.current;
-    if (!target) { setTransformDragging(false); setGizmoDragging(false); return true; }
+    if (!target) { transformDraggingRef.current = false; setTransformDragging(false); setGizmoDragging(false); return true; }
     target.updateMatrixWorld(true);
     const localX = Number(target.position.x || 0), localZ = Number(target.position.z || 0);
     const nextPoint = [point[0] + Math.cos(yaw) * localX + Math.sin(yaw) * localZ, point[1] - Math.sin(yaw) * localX + Math.cos(yaw) * localZ];
@@ -149,6 +166,7 @@ function PlacementPreview({ geometry }) {
       target.rotation.set(0, 0, 0);
       target.scale.set(1, 1, 1);
       target.updateMatrix();
+      transformDraggingRef.current = false;
       setTransformDragging(false);
       setGizmoDragging(false);
       window.dispatchEvent(new CustomEvent('sarina:placement-save-status', { detail: { message: 'دارایی باید داخل محدوده مزرعه باقی بماند؛ جابه‌جایی خارج از مرز پذیرفته نشد.' } }));
@@ -164,10 +182,12 @@ function PlacementPreview({ geometry }) {
     target.scale.set(1, 1, 1);
     target.updateMatrix();
     target.updateMatrixWorld(true);
+    transformDraggingRef.current = false;
     setTransformDragging(false);
     setGizmoDragging(false);
     return true;
   };
+  finishTransformRef.current = finishTransform;
   return (
     <group position={[point[0], plotHeight(geometry.elevation, point[0], point[1]) + 0.14, point[1]]} rotation={[0, yaw, 0]}>
       <Html position={[0, height + 1.7, 0]} center distanceFactor={7} zIndexRange={[100, 0]} style={{ pointerEvents: 'auto' }}>
@@ -249,7 +269,7 @@ function PlacementPreview({ geometry }) {
         showX={transformMode !== 'rotate'}
         showY={transformMode === 'rotate'}
         showZ={transformMode === 'translate'}
-        onMouseDown={() => { setTransformDragging(true); setGizmoDragging(true); }}
+        onMouseDown={() => { transformDraggingRef.current = true; setTransformDragging(true); setGizmoDragging(true); }}
         onObjectChange={normalizeUniformScale}
         onMouseUp={finishTransform}
       />}
