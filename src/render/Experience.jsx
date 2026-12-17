@@ -124,7 +124,8 @@ function PlacementPreview({ geometry }) {
   const finishTransform = () => {
     const target = transformTarget.current;
     if (!target) { setTransformDragging(false); setGizmoDragging(false); return; }
-    const nextPoint = [point[0] + Number(target.position.x || 0), point[1] + Number(target.position.z || 0)];
+    const localX = Number(target.position.x || 0), localZ = Number(target.position.z || 0);
+    const nextPoint = [point[0] + Math.cos(yaw) * localX + Math.sin(yaw) * localZ, point[1] - Math.sin(yaw) * localX + Math.cos(yaw) * localZ];
     if (!containsPoint(geometry.ring, nextPoint)) {
       target.position.set(0, 0, 0);
       target.rotation.set(0, 0, 0);
