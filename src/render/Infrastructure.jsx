@@ -95,6 +95,9 @@ function StructureBody({ s }) {
   const selectForActions = useFarmStore((st) => st.selectForActions);
   const hover = useFarmStore((st) => st.hover);
   const pipeDrawingMode = useFarmStore((st) => st.pipeDrawingMode);
+  const placementDraft = useFarmStore((st) => st.placementDraft);
+  const currentAssetId = String(s.assetId || s.id).replace(/^asset-/, '');
+  const isBeingEdited = Boolean(placementDraft?.editAssetId && currentAssetId === String(placementDraft.editAssetId));
   const pick = pipeDrawingMode ? {} : {
     onClick: (event) => {
       event.stopPropagation();
@@ -106,7 +109,7 @@ function StructureBody({ s }) {
   };
   const selectedOrHovered = useFarmStore((st) => st.selectedId === s.id || st.hoveredId === s.id);
   const hl = !pipeDrawingMode && selectedOrHovered;
-  const fade = pipeDrawingMode;
+  const fade = pipeDrawingMode || isBeingEdited;
   const f = s.footprint;
   const wallColour = hl ? '#fde047' : (s.colors.wall ?? '#e7e0cf');
   const roofColour = s.colors.roof ?? '#475569';
@@ -238,7 +241,7 @@ function StructureInfoControl({ s }) {
       )}
       {showInfo && (
         <Html position={[s.x, anchorY + 1.5, s.z]} center distanceFactor={10} zIndexRange={[160, 0]} style={{ pointerEvents: 'auto' }}>
-          <div dir="rtl" style={{ width: 'min(290px, calc(100vw - 36px))', minWidth: 0, maxWidth: 310, padding: '16px 17px', borderRadius: 16, background: 'linear-gradient(145deg,#ffffff,#f0f7f0)', border: '1px solid #c8d9cb', boxShadow: '0 8px 24px #102d2450', color: '#244634', fontFamily: 'inherit', fontSize: 15, lineHeight: 1.6, textAlign: 'right' }}>
+          <div dir="rtl" style={{ width: 'min(360px, calc(100vw - 24px))', minWidth: 0, maxWidth: 360, padding: '20px 21px', borderRadius: 18, background: 'linear-gradient(145deg,#ffffff,#f0f7f0)', border: '2px solid #c8d9cb', boxShadow: '0 10px 28px #102d2450', color: '#244634', fontFamily: 'inherit', fontSize: 17, lineHeight: 1.75, textAlign: 'right' }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginBottom: 8 }}>
               <strong style={{ fontSize: 16 }}>{s.name || 'اطلاعات دارایی'}</strong>
               <button type="button" aria-label="بستن اطلاعات" onPointerDown={stop} onClick={(event) => { stop(event); setShowInfo(false); }}
