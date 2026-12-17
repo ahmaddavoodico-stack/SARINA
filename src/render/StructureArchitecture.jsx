@@ -1,0 +1,241 @@
+import React from 'react';
+
+/**
+ * Procedural, metre-scaled farm architecture for SARINA.
+ * Geometry is deliberately lightweight and parameterised by the farm record;
+ * it never invents a footprint, position, height, or orientation.
+ */
+function Surface({ color, roughness = 0.78, metalness = 0, transparent = false, opacity = 1 }) {
+  return <meshStandardMaterial color={color} roughness={roughness} metalness={metalness} transparent={transparent} opacity={opacity} depthWrite={opacity >= 0.98} />;
+}
+
+function Window({ x, y, z, width = 0.85, height = 0.65, faded = false }) {
+  return (
+    <group position={[x, y, z]}>
+      <mesh>
+        <boxGeometry args={[width + 0.12, height + 0.12, 0.08]} />
+        <Surface color="#e7e2d5" transparent={faded} opacity={faded ? 0.2 : 1} />
+      </mesh>
+      <mesh position={[0, 0, 0.052]}>
+        <boxGeometry args={[width, height, 0.025]} />
+        <meshStandardMaterial color="#8bb9c4" roughness={0.22} metalness={0.12} transparent opacity={faded ? 0.12 : 0.72} />
+      </mesh>
+      <mesh position={[0, 0, 0.07]}>
+        <boxGeometry args={[0.045, height, 0.035]} />
+        <Surface color="#e8e4d8" transparent={faded} opacity={faded ? 0.2 : 1} />
+      </mesh>
+      <mesh position={[0, 0, 0.07]}>
+        <boxGeometry args={[width, 0.045, 0.035]} />
+        <Surface color="#e8e4d8" transparent={faded} opacity={faded ? 0.2 : 1} />
+      </mesh>
+    </group>
+  );
+}
+
+function Door({ x = 0, y, z, width = 1.25, height = 2.25, color = '#66513d', faded = false }) {
+  return (
+    <group position={[x, y + height / 2, z]}>
+      <mesh>
+        <boxGeometry args={[width + 0.16, height + 0.12, 0.12]} />
+        <Surface color="#d5c9b3" transparent={faded} opacity={faded ? 0.2 : 1} />
+      </mesh>
+      <mesh position={[0, 0, 0.075]}>
+        <boxGeometry args={[width, height, 0.06]} />
+        <Surface color={color} transparent={faded} opacity={faded ? 0.18 : 1} />
+      </mesh>
+      <mesh position={[width * 0.34, 0, 0.115]}>
+        <sphereGeometry args={[0.045, 8, 6]} />
+        <Surface color="#d8b66d" metalness={0.7} roughness={0.28} transparent={faded} opacity={faded ? 0.2 : 1} />
+      </mesh>
+    </group>
+  );
+}
+
+function GableRoof({ width, depth, y, color, faded = false, metal = false }) {
+  const panelWidth = width * 0.56;
+  const angle = 0.48;
+  return (
+    <group position={[0, y, 0]}>
+      <mesh position={[-width * 0.245, 0, 0]} rotation={[0, 0, -angle]} castShadow>
+        <boxGeometry args={[panelWidth, 0.16, depth + 0.5]} />
+        <Surface color={color} roughness={metal ? 0.42 : 0.72} metalness={metal ? 0.58 : 0.04} transparent={faded} opacity={faded ? 0.18 : 1} />
+      </mesh>
+      <mesh position={[width * 0.245, 0, 0]} rotation={[0, 0, angle]} castShadow>
+        <boxGeometry args={[panelWidth, 0.16, depth + 0.5]} />
+        <Surface color={color} roughness={metal ? 0.42 : 0.72} metalness={metal ? 0.58 : 0.04} transparent={faded} opacity={faded ? 0.18 : 1} />
+      </mesh>
+      <mesh position={[0, 0.12, 0]} castShadow>
+        <boxGeometry args={[0.16, 0.2, depth + 0.58]} />
+        <Surface color={metal ? '#64727b' : color} metalness={metal ? 0.55 : 0.04} transparent={faded} opacity={faded ? 0.18 : 1} />
+      </mesh>
+    </group>
+  );
+}
+
+export function FarmBuildingModel({ structure, highlighted = false, faded = false }) {
+  const f = structure.footprint || {};
+  const width = Math.max(1, Number(f.width) || 5);
+  const depth = Math.max(1, Number(f.depth) || 4);
+  const height = Math.max(1.8, Number(f.height) || 3);
+  const type = structure.type || 'house';
+  const wall = highlighted ? '#fde047' : (structure.colors?.wall || (type === 'livestock_shed' ? '#b7a78a' : '#d8d0bf'));
+  const roof = structure.colors?.roof || (type === 'livestock_shed' || type === 'warehouse' ? '#53636b' : '#8a7660');
+  const opacity = faded ? 0.18 : 1;
+  const doorZ = depth / 2 + 0.075;
+
+  if (type === 'livestock_shed') {
+    const post = Math.max(0.16, Math.min(0.28, width * 0.018));
+    const postXs = [-width / 2 + post, width / 2 - post];
+    const postZs = [-depth / 2 + post, depth / 2 - post];
+    return (
+      <group>
+        {postXs.flatMap((x) => postZs.map((z, i) => (
+          <mesh key={`post-${x}-${i}`} position={[x, height / 2, z]} castShadow>
+            <boxGeometry args={[post, height, post]} />
+            <Surface color="#76614a" transparent={faded} opacity={opacity} />
+          </mesh>
+        )))}
+        <mesh position={[0, 0.12, 0]} receiveShadow>
+          <boxGeometry args={[width, 0.22, depth]} />
+          <Surface color="#b49a72" transparent={faded} opacity={opacity} />
+        </mesh>
+        <GableRoof width={width + 0.35} depth={depth + 0.25} y={height + 0.12} color={roof} faded={faded} metal />
+        <mesh position={[0, height * 0.48, -depth / 2 + 0.08]}>
+          <boxGeometry args={[width * 0.72, 0.08, 0.12]} />
+          <Surface color="#8e795d" transparent={faded} opacity={opacity} />
+        </mesh>
+        <mesh position={[0, height * 0.48 + 0.5, -depth / 2 + 0.08]}>
+          <boxGeometry args={[width * 0.72, 0.08, 0.12]} />
+          <Surface color="#8e795d" transparent={faded} opacity={opacity} />
+        </mesh>
+      </group>
+    );
+  }
+
+  return (
+    <group>
+      <mesh position={[0, height / 2, 0]} castShadow receiveShadow>
+        <boxGeometry args={[width, height, depth]} />
+        <Surface color={wall} transparent={faded} opacity={opacity} />
+      </mesh>
+      <mesh position={[0, 0.12, 0]} receiveShadow>
+        <boxGeometry args={[width + 0.16, 0.24, depth + 0.16]} />
+        <Surface color="#a99b83" transparent={faded} opacity={opacity} />
+      </mesh>
+      {type === 'warehouse' ? (
+        <>
+          <GableRoof width={width} depth={depth} y={height + 0.24} color={roof} faded={faded} metal />
+          <Door x={0} y={0.18} z={doorZ} width={Math.min(width * 0.48, 4.2)} height={Math.min(height * 0.78, 3.6)} color="#65737a" faded={faded} />
+          {Array.from({ length: Math.max(3, Math.min(12, Math.floor(width / 1.5))) }, (_, i) => (
+            <mesh key={i} position={[-width / 2 + (i + 0.5) * width / Math.max(3, Math.min(12, Math.floor(width / 1.5))), height * 0.55, -depth / 2 - 0.012]}>
+              <boxGeometry args={[0.045, height * 0.84, 0.035]} />
+              <Surface color="#b5b5aa" transparent={faded} opacity={opacity} />
+            </mesh>
+          ))}
+        </>
+      ) : type === 'pump_house' ? (
+        <>
+          <mesh position={[0, height + 0.14, 0]} castShadow>
+            <boxGeometry args={[width + 0.28, 0.24, depth + 0.28]} />
+            <Surface color="#68747a" metalness={0.35} transparent={faded} opacity={opacity} />
+          </mesh>
+          <Door x={0} y={0.12} z={doorZ} width={Math.min(1.05, width * 0.38)} height={Math.min(2.05, height * 0.76)} color="#64727b" faded={faded} />
+          <mesh position={[width * 0.28, height * 0.78, doorZ - 0.02]}>
+            <boxGeometry args={[0.55, 0.34, 0.1]} />
+            <Surface color="#71858a" transparent={faded} opacity={opacity} />
+          </mesh>
+          <mesh position={[0, height + 0.52, -depth * 0.22]}>
+            <cylinderGeometry args={[0.12, 0.12, 0.72, 12]} />
+            <Surface color="#477d8b" metalness={0.62} transparent={faded} opacity={opacity} />
+          </mesh>
+        </>
+      ) : type === 'field_shed' ? (
+        <>
+          <GableRoof width={width} depth={depth} y={height + 0.18} color={roof} faded={faded} />
+          <Door x={-width * 0.18} y={0.12} z={doorZ} width={Math.min(1.1, width * 0.28)} height={Math.min(2.15, height * 0.8)} faded={faded} />
+          <Window x={width * 0.24} y={height * 0.68} z={doorZ} width={0.7} height={0.52} faded={faded} />
+        </>
+      ) : (
+        <>
+          <GableRoof width={width} depth={depth} y={height + 0.2} color={roof} faded={faded} />
+          <Door x={0} y={0.12} z={doorZ} width={Math.min(1.2, width * 0.22)} height={Math.min(2.2, height * 0.76)} faded={faded} />
+          <Window x={-width * 0.28} y={height * 0.68} z={doorZ} faded={faded} />
+          <Window x={width * 0.28} y={height * 0.68} z={doorZ} faded={faded} />
+        </>
+      )}
+    </group>
+  );
+}
+
+export function PrefabricatedPoolModel({ structure, highlighted = false, faded = false }) {
+  const f = structure.footprint || {};
+  const width = Math.max(1, Number(f.width) || Number(f.diameter) || 6);
+  const depth = Math.max(1, Number(f.depth) || width);
+  const height = Math.max(0.65, Number(f.height) || 1.2);
+  const color = highlighted ? '#fde047' : '#9aa8ac';
+  const round = structure.shape === 'cylinder';
+  return (
+    <group>
+      {round ? (
+        <>
+          <mesh position={[0, height / 2, 0]} receiveShadow>
+            <cylinderGeometry args={[width / 2, width / 2, height, 32, 1, true]} />
+            <Surface color={color} metalness={0.42} roughness={0.52} transparent={faded} opacity={faded ? 0.2 : 1} />
+          </mesh>
+          <mesh position={[0, height - 0.08, 0]}>
+            <torusGeometry args={[width / 2, 0.09, 8, 32]} />
+            <Surface color="#d8e0df" metalness={0.48} transparent={faded} opacity={faded ? 0.2 : 1} />
+          </mesh>
+          <mesh position={[0, height * 0.72, 0]}>
+            <cylinderGeometry args={[width * 0.47, width * 0.47, 0.035, 32]} />
+            <meshStandardMaterial color="#3197b1" roughness={0.18} transparent opacity={0.82} />
+          </mesh>
+        </>
+      ) : (
+        <>
+          <mesh position={[0, height / 2, 0]} receiveShadow>
+            <boxGeometry args={[width, height, depth]} />
+            <Surface color={color} metalness={0.32} roughness={0.56} transparent={faded} opacity={faded ? 0.2 : 1} />
+          </mesh>
+          <mesh position={[0, height - 0.06, 0]}>
+            <boxGeometry args={[width + 0.16, 0.14, depth + 0.16]} />
+            <Surface color="#d7dedd" metalness={0.38} transparent={faded} opacity={faded ? 0.2 : 1} />
+          </mesh>
+          <mesh position={[0, height * 0.72, 0]}>
+            <boxGeometry args={[width * 0.94, 0.035, depth * 0.94]} />
+            <meshStandardMaterial color="#3197b1" roughness={0.18} transparent opacity={0.82} />
+          </mesh>
+          {[-1, 1].map((side) => (
+            <mesh key={side} position={[side * (width / 2 + 0.06), height * 0.5, 0]}>
+              <boxGeometry args={[0.09, height * 0.86, 0.12]} />
+              <Surface color="#69787d" metalness={0.4} transparent={faded} opacity={faded ? 0.2 : 1} />
+            </mesh>
+          ))}
+        </>
+      )}
+    </group>
+  );
+}
+
+export function EarthenPondModel({ structure, highlighted = false, faded = false }) {
+  const f = structure.footprint || {};
+  const width = Math.max(2, Number(f.width) || 10);
+  const depth = Math.max(2, Number(f.depth) || 8);
+  const bankHeight = Math.max(0.45, Number(f.height) || 1.2);
+  return (
+    <group>
+      <mesh position={[0, bankHeight * 0.18, 0]} receiveShadow>
+        <boxGeometry args={[width, bankHeight * 0.36, depth]} />
+        <Surface color={highlighted ? '#fde047' : '#92704c'} transparent={faded} opacity={faded ? 0.2 : 1} />
+      </mesh>
+      <mesh position={[0, bankHeight * 0.48, 0]}>
+        <boxGeometry args={[width * 0.78, 0.035, depth * 0.78]} />
+        <meshStandardMaterial color="#3197b1" roughness={0.2} transparent opacity={0.82} />
+      </mesh>
+      <mesh position={[0, bankHeight * 0.32, 0]}>
+        <boxGeometry args={[width * 0.86, bankHeight * 0.2, depth * 0.86]} />
+        <meshStandardMaterial color="#72543a" roughness={0.98} transparent opacity={faded ? 0.12 : 1} />
+      </mesh>
+    </group>
+  );
+}
