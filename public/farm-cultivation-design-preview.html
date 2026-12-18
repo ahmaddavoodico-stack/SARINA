@@ -19,8 +19,13 @@ button{border:1px solid #cbd9ce;border-radius:10px;padding:9px 12px;background:#
 button.primary{background:#1e6540;color:white;border-color:#1e6540}
 #status{position:absolute;z-index:4;top:112px;left:12px;max-width:min(310px,calc(100% - 24px));padding:8px 11px;border-radius:10px;background:#17251de8;color:#fff;font-size:10px;line-height:1.8}
 .legend{display:flex;gap:8px;flex-wrap:wrap;margin-top:7px;font-size:10px;color:#42564a}
+#pondTools{position:absolute;z-index:4;top:112px;right:12px;width:min(270px,calc(100% - 24px));padding:10px 12px;border:1px solid var(--line);border-radius:13px;background:#fffffff2;box-shadow:0 5px 20px #163c2520}
+#pondTools b{font-size:12px}#pondTools p{font-size:10px;color:var(--muted);margin:4px 0 7px;line-height:1.7}
+#pondSelect{width:100%;padding:8px;border:1px solid #cbd9ce;border-radius:8px;background:#fff;color:#174b35;font:11px Tahoma;margin-bottom:7px}
+.pondButtons{display:grid;grid-template-columns:1fr 1fr;gap:6px}.pondButtons button{padding:7px 5px}
+#pondSize{font-size:10px;color:#174b35;margin-top:7px;font-weight:bold}
 .dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-left:4px}
-@media(max-width:600px){header{padding:10px 12px}header p{font-size:10px}#scene{padding-top:96px}.panel{bottom:66px;right:8px;padding:9px 11px}.actions{left:8px;bottom:8px;gap:5px}button{padding:8px 9px;font-size:10px}#status{top:103px;left:8px;font-size:9px}}
+@media(max-width:600px){header{padding:10px 12px}header p{font-size:10px}#scene{padding-top:96px}.panel{bottom:66px;right:8px;padding:9px 11px}#pondTools{top:103px;right:8px;width:220px;padding:8px 9px}#pondTools p{font-size:9px}.actions{left:8px;bottom:8px;gap:5px}button{padding:8px 9px;font-size:10px}#status{top:103px;left:8px;font-size:9px;max-width:calc(100% - 245px)}}
 </style>
 <script type="importmap">
 {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}
@@ -29,15 +34,25 @@ button.primary{background:#1e6540;color:white;border-color:#1e6540}
 <body>
 <header>
 <h1>پیش‌نمایش سه‌بعدی کرت‌بندی و زه‌کشی SARINA</h1>
-<p>طرح آزمایشی پنج‌قسمتی: قطعه ۲ جوی‌وپشته، قطعه ۳ خاک شخم‌خورده و زه‌کش ذوزنقه‌ای در پیرامون زمین. مدل‌ها قابل چرخش و بزرگ‌نمایی هستند؛ این طرح هنوز به نقشه GIS یا پرونده مزرعه ذخیره نشده است.</p>
+<p>طرح آزمایشی پنج‌قسمتی: قطعه ۲ جوی‌وپشته، قطعه ۳ خاک شخم‌خورده و قطعات ۴ و ۵ دارای چهار استخر خاکی قابل تغییر اندازه و زمین بدون کشت هستند. زه‌کش ذوزنقه‌ای پیرامونی نیز نمایش داده می‌شود؛ هیچ‌چیز به GIS یا پرونده مزرعه ذخیره نشده است.</p>
 </header>
 <div id="scene"><canvas id="viewport" aria-label="نمای سه‌بعدی طرح کرت‌بندی و زه‌کشی"></canvas></div>
 <div id="status">در حال آماده‌سازی صحنه سه‌بعدی…</div>
 <div class="panel">
 <b>تقسیم‌بندی پیشنهادی</b>
-<p>قطعه ۱ و ۵: بدون کشت · قطعه ۲: جوی‌وپشته · قطعه ۳: خاک شخم‌خورده · قطعه ۴: فعلاً بدون تصمیم اجرایی</p>
+<p>قطعه ۱: بدون کشت · قطعه ۲: جوی‌وپشته · قطعه ۳: خاک شخم‌خورده · قطعات ۴ و ۵: چهار استخر خاکی و بخش‌های آزاد بدون کشت</p>
 <p>زه‌کش پیرامونی با مقطع ذوزنقه‌ای طراحی شده؛ ابعاد آن در این ماکت صرفاً نمایشی است و باید با نقشه‌برداری و محاسبات شیب/دبی نهایی شود.</p>
 <div class="legend"><span><i class="dot" style="background:#a87545"></i>جوی‌وپشته</span><span><i class="dot" style="background:#765039"></i>خاک شخم‌خورده</span><span><i class="dot" style="background:#554332"></i>زه‌کش خاکی</span></div>
+</div>
+<div id="pondTools">
+<b>تنظیم چهار استخر خاکی</b>
+<p>یک استخر را انتخاب کنید و طول یا عرض آن را جداگانه تغییر دهید. خاک اطراف استخرها بدون کشت باقی می‌ماند.</p>
+<select id="pondSelect" aria-label="انتخاب استخر">
+<option value="0">استخر ۱ · قطعه ۴</option><option value="1">استخر ۲ · قطعه ۴</option>
+<option value="2">استخر ۳ · قطعه ۵</option><option value="3">استخر ۴ · قطعه ۵</option>
+</select>
+<div class="pondButtons"><button id="lengthDown">کاهش طول −</button><button id="lengthUp">افزایش طول +</button><button id="widthDown">کاهش عرض −</button><button id="widthUp">افزایش عرض +</button></div>
+<div id="pondSize">ابعاد داخلی: ۷٫۲ × ۵٫۴ متر</div>
 </div>
 <div class="actions">
 <button id="water" type="button">نمایش آب در زه‌کش</button>
@@ -76,8 +91,8 @@ const labels=[
  makeLabel("قطعه ۱ · بدون کشت",0,.65,-16),
  makeLabel("قطعه ۲ · جوی و پشته",0,.8,-8),
  makeLabel("قطعه ۳ · خاک شخم‌خورده",0,.85,0),
- makeLabel("قطعه ۴ · تعیین‌نشده",0,.65,8),
- makeLabel("قطعه ۵ · بدون کشت",0,.65,16)
+ makeLabel("قطعه ۴ · دو استخر خاکی + زمین آزاد",0,.9,8),
+ makeLabel("قطعه ۵ · دو استخر خاکی + زمین آزاد",0,.9,16)
 ];
 const dividerMat=new THREE.MeshStandardMaterial({color:"#6f573d",roughness:1});
 for(let i=0;i<=5;i++){const line=new THREE.Mesh(new THREE.BoxGeometry(20,.08,.08),dividerMat);line.position.set(0,.12,-20+i*8);farm.add(line);}
@@ -96,6 +111,73 @@ addDitch([-10.7,-20.7],[10.7,-20.7]);addDitch([10.7,-20.7],[10.7,20.7]);addDitch
 const waterGroup=new THREE.Group();farm.add(waterGroup);
 function addWater(a,b){const len=Math.hypot(b[0]-a[0],b[1]-a[1]),mesh=new THREE.Mesh(new THREE.BoxGeometry(.36,.025,len),new THREE.MeshStandardMaterial({color:"#4c9fbd",transparent:true,opacity:.78,roughness:.2}));mesh.position.set((a[0]+b[0])/2,-.18,(a[1]+b[1])/2);mesh.rotation.y=-Math.atan2(b[1]-a[1],b[0]-a[0]);waterGroup.add(mesh);}
 addWater([-10.7,-20.7],[10.7,-20.7]);addWater([10.7,-20.7],[10.7,20.7]);addWater([10.7,20.7],[-10.7,20.7]);addWater([-10.7,20.7],[-10.7,-20.7]);waterGroup.visible=false;
+
+const pondGroup=new THREE.Group();farm.add(pondGroup);
+const pondSpecs=[
+ {id:1,section:4,x:-5,z:8,length:7.2,width:5.4,depth:.8,bank:.85},
+ {id:2,section:4,x:5,z:8,length:7.2,width:5.4,depth:.8,bank:.85},
+ {id:3,section:5,x:-5,z:16,length:7.2,width:5.4,depth:.8,bank:.85},
+ {id:4,section:5,x:5,z:16,length:7.2,width:5.4,depth:.8,bank:.85}
+];
+const pondSoil=new THREE.MeshStandardMaterial({color:"#98704a",roughness:1,side:THREE.DoubleSide});
+const pondWater=new THREE.MeshStandardMaterial({color:"#398eaa",transparent:true,opacity:.84,roughness:.22,metalness:.05,side:THREE.DoubleSide});
+const pondMeshes=[];
+let selectedPond=0;
+function pondGeometry(spec){
+ const L=spec.length,W=spec.width,d=spec.depth,b=spec.bank,h=.34;
+ const floorL=L-d*.8,floorW=W-d*.8;
+ const rings=[
+  {l:L+2*b,w:W+2*b,y:.08},
+  {l:L+b*.55,w:W+b*.55,y:.08+h},
+  {l:L,w:W,y:.08+h},
+  {l:floorL,w:floorW,y:.08+h-d}
+ ];
+ const pos=[],idx=[];
+ const corners=(l,w,y)=>[[-l/2,y,-w/2],[l/2,y,-w/2],[l/2,y,w/2],[-l/2,y,w/2]];
+ rings.forEach(r=>corners(r.l,r.w,r.y).forEach(v=>pos.push(...v)));
+ for(let ring=0;ring<rings.length-1;ring++){
+  const a=ring*4,b0=(ring+1)*4;
+  for(let side=0;side<4;side++){const next=(side+1)%4;idx.push(a+side,a+next,b0+side,a+next,b0+next,b0+side);}
+ }
+ const floorStart=(rings.length-1)*4;pos.push(0,.08+h-d,0);const center=floorStart+4;
+ for(let side=0;side<4;side++)idx.push(floorStart+side,floorStart+(side+1)%4,center);
+ const geo=new THREE.BufferGeometry();geo.setAttribute("position",new THREE.Float32BufferAttribute(pos,3));geo.setIndex(idx);geo.computeVertexNormals();
+ return {earth:geo,floorY:.08+h-d,waterL:floorL,waterW:floorW};
+}
+function rebuildPonds(){
+ pondGroup.clear();pondMeshes.length=0;
+ pondSpecs.forEach((spec,index)=>{
+  const built=pondGeometry(spec),group=new THREE.Group();group.position.set(spec.x,0,spec.z);
+  const earth=new THREE.Mesh(built.earth,pondSoil.clone());earth.castShadow=true;earth.receiveShadow=true;earth.userData.pondIndex=index;group.add(earth);
+  const water=new THREE.Mesh(new THREE.PlaneGeometry(built.waterL,built.waterW),pondWater);water.rotation.x=-Math.PI/2;water.position.y=built.floorY+.48;water.userData.pondIndex=index;group.add(water);
+  const outline=new THREE.Mesh(new THREE.BoxGeometry(spec.length+2*spec.bank+.16,.035,spec.width+2*spec.bank+.16),new THREE.MeshBasicMaterial({color:"#e5c27c",wireframe:true,transparent:true,opacity:index===selectedPond?.9:0}));
+  outline.position.y=.12;group.add(outline);
+  pondMeshes.push({group,earth,water,outline});pondGroup.add(group);
+ });
+ updatePondControls();
+}
+function updatePondControls(){
+ const s=pondSpecs[selectedPond];document.querySelector("#pondSelect").value=String(selectedPond);
+ document.querySelector("#pondSize").textContent="ابعاد داخلی: "+s.length.toFixed(1)+" × "+s.width.toFixed(1)+" متر · عمق نمایشی "+s.depth.toFixed(1)+" متر";
+ pondMeshes.forEach((m,i)=>{m.outline.material.opacity=i===selectedPond?.9:0;m.earth.material.color.set(i===selectedPond?"#aa8054":"#98704a");});
+}
+function resizeSelected(key,delta,min,max){
+ const s=pondSpecs[selectedPond];s[key]=Math.max(min,Math.min(max,Math.round((s[key]+delta)*10)/10));rebuildPonds();
+}
+rebuildPonds();
+const pondRaycaster=new THREE.Raycaster(),pondPointer=new THREE.Vector2();let pondDown=null;
+canvas.addEventListener("pointerdown",e=>{pondDown={x:e.clientX,y:e.clientY};});
+canvas.addEventListener("pointerup",e=>{
+ if(!pondDown||Math.hypot(e.clientX-pondDown.x,e.clientY-pondDown.y)>5){pondDown=null;return;}
+ pondDown=null;const rect=canvas.getBoundingClientRect();pondPointer.set(((e.clientX-rect.left)/rect.width)*2-1,-((e.clientY-rect.top)/rect.height)*2+1);pondRaycaster.setFromCamera(pondPointer,camera);
+ const hits=pondRaycaster.intersectObjects(pondMeshes.flatMap(m=>[m.earth,m.water]),false);
+ if(hits.length){selectedPond=hits[0].object.userData.pondIndex;updatePondControls();}
+});
+document.querySelector("#pondSelect").addEventListener("change",e=>{selectedPond=Number(e.target.value);updatePondControls();});
+document.querySelector("#lengthDown").addEventListener("click",()=>resizeSelected("length",-.5,4,8.5));
+document.querySelector("#lengthUp").addEventListener("click",()=>resizeSelected("length",.5,4,8.5));
+document.querySelector("#widthDown").addEventListener("click",()=>resizeSelected("width",-.5,3.2,6.5));
+document.querySelector("#widthUp").addEventListener("click",()=>resizeSelected("width",.5,3.2,6.5));
 
 const loader=new GLTFLoader();let loaded=0,failed=0;
 function normalizeTile(root,targetW,targetD,centerX,centerZ){
