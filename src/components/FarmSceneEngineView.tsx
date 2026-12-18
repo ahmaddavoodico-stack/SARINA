@@ -129,7 +129,7 @@ function buildDocument(farm: Farm, fields: Field[], crops: Crop[], trees: any[],
   const gridRotationRad = longestBoundaryEdge.rotationRad;
   const dossierCrops = Array.isArray(registrationDraft?.draft?.crops) ? registrationDraft.draft.crops : [];
   const cropInputs = crops.map((stored) => {
-    const dossier = dossierCrops.find((item: any) => /خرما|نخل|date.?palm|palm/i.test(String(item.crop_name || item.crop_label || item.variety || "")));
+    const dossier = speciesFor(stored) === "date_palm" ? dossierCrops.find((item: any) => /خرما|نخل|date.?palm|palm/i.test(String(item.crop_name || item.crop_label || item.variety || ""))) : null;
     if (!dossier) return stored;
     return {
       ...stored,
@@ -163,6 +163,7 @@ function buildDocument(farm: Farm, fields: Field[], crops: Crop[], trees: any[],
   const notes: string[] = [];
   if (usable.length > 1) notes.push("نمای سه‌بعدی فعلاً روی قطعه اصلی «" + field.field_name + "» ساخته شده است؛ قطعات دیگر در پرونده حفظ شده‌اند.");
   if (trees.length) notes.push("فقط درختان دارای موقعیت تأییدشده و وضعیت زنده وارد نقشه شده‌اند.");
+  if (cropInputs.some((crop) => Number(crop.tree_count) > 0 && Number(crop.plant_spacing_m) > 0)) notes.push("چیدمان درختان از پرونده ثبت مزرعه بازسازی شده است؛ موقعیت‌های تولیدشده تا تأیید مکانی کشاورز پیشنهادی محسوب می‌شوند.");
   for (const crop of cropInputs) {
     if (crop.status !== "active" && crop.status !== "planned") continue;
     if (representedCycles.has(String(crop.id))) continue;
@@ -180,7 +181,7 @@ function buildDocument(farm: Farm, fields: Field[], crops: Crop[], trees: any[],
       id: "crop-cycle-" + safeId(crop.id, "crop"),
       species,
       attributes: { variety: crop.variety_label || undefined, ageYears: Number(crop.tree_age_years) > 0 ? Number(crop.tree_age_years) : undefined, heightM: Number(crop.plant_height_m) > 0 ? Number(crop.plant_height_m) : undefined },
-      layout: { kind: "cluster", center: [0, 0], radius, count, spacing, rotationRad: gridRotationRad, pattern: /row|line|ردیف/.test(String(crop.planting_pattern || "").toLowerCase()) ? "regular" : "irregular" },
+      layout: { kind: "cluster", center: [0, 0], radius, count, spacing, rotationRad: gridRotationRad, pattern: /regular|row|line|ردیف|منظم/.test(String(crop.planting_pattern || "").toLowerCase()) ? "regular" : "irregular" },
     });
   }
 
