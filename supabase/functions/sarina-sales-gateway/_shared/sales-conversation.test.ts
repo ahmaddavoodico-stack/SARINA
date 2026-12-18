@@ -33,8 +33,8 @@ Deno.test("matches without forcing optional buyer type", () => {
   }
   if (!isReadyForProductMatching(profile)) throw new Error("Profile should be ready");
   const optionalType = applySalesAnswer({}, "buyerType", "wholesaler");
-  if (!optionalType.ok || getNextSalesStep(optionalType.profile).kind !== "ask" ||
-      getNextSalesStep(optionalType.profile).field !== "productNeed") {
+  const optionalStep = optionalType.ok ? getNextSalesStep(optionalType.profile) : null;
+  if (!optionalStep || optionalStep.kind !== "ask" || optionalStep.field !== "productNeed") {
     throw new Error("Optional buyer type must not block product discovery");
   }
 });
