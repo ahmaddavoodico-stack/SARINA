@@ -77,12 +77,9 @@ async function verifyTurnstile(token: string, origin: string): Promise<boolean> 
 async function createSession(body: Record<string, unknown>, req: Request, origin: string): Promise<Response> {
   const channel = cleanGatewayText(body.channel, 12);
   if (channel !== "web" && channel !== "bale") return json({ error: "Unsupported channel" }, 400, origin);
-  if (body.data_processing_consent !== true) {
-    return json({ error: "برای شروع گفت‌وگو، موافقت با پردازش اطلاعات لازم است." }, 400, origin);
-  }
   const expectedConsentVersion = Deno.env.get("SALES_GATEWAY_CONSENT_VERSION") ?? "sales-v1";
-  const consentVersion = cleanGatewayText(body.consent_version, 40);
-  if (consentVersion !== expectedConsentVersion) return json({ error: "Consent text version is outdated. Refresh and try again." }, 409, origin);
+  const consentVersion = channel === "bale" ? cleanGatewayText(body.consent_version, 40) : "";
+  if (channel === "bale" && consentVersion !== expectedConsentVersion) return json({ error: "Bale session consent metadata is invalid." }, 409);
 
   if (channel === "web") {
     if (!origin) return json({ error: "Origin not allowed" }, 403);
@@ -100,7 +97,7 @@ async function createSession(body: Record<string, unknown>, req: Request, origin
   const { data, error } = await admin.rpc("sarina_sales_gateway_create_session", {
     p_channel: channel,
     p_token_hash: await hashSessionToken(token),
-    p_consent_version: consentVersion,
+    p_consent_version: channel === "bale" ? consentVersion : null,
     p_follow_up_consent: body.follow_up_consent === true,
     p_attribution: sanitizeSalesAttribution(body.attribution),
   });
