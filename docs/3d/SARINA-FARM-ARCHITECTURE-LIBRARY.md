@@ -25,6 +25,28 @@ All geometry is parameterised from the structure record's footprint and rotation
 The renderer does not change or invent geographic coordinates, dimensions, elevations,
 or asset counts.
 
+## Vegetation model coverage
+
+- Date palm (`tree` / `crop`, labels including date palm, Barhi, and other recognised
+  Persian/English date-palm names): an existing procedural Three.js model in
+  `src/components/FarmTerrain3D.tsx`. It includes a ringed tapered trunk, a feathered
+  frond crown, and small date clusters at high detail. The model is generated locally
+  from reusable geometry; it is not a flat emoji or a downloaded third-party GLB.
+- Detail levels currently reduce the crown from nine fronds at high detail to five at
+  medium and two at low detail. Date clusters are only drawn at high detail.
+- The approved visual direction for the SARINA farm asset catalogue is a natural,
+  recognisable three-dimensional date palm: warm brown ringed trunk, full green
+  feathered canopy, and restrained visible date clusters. The recently reviewed palm
+  image is a visual style reference for this existing procedural asset, not a separate
+  bitmap asset stored in the repository.
+- Tree placement, count, species, lifecycle, and geographic position remain driven by
+  canonical farm records and the planting engine. The model catalogue must never create
+  tree records or infer confirmed positions.
+- Overview rendering should use the lightweight detail level/instancing path; higher
+  detail is reserved for closer views so repeated palms remain legible without
+  overwhelming mobile rendering.
+
+
 ## Sabz Nasehi inventory intent
 
 The known pilot inventory includes six prefabricated pools, one earthen pool,
