@@ -359,3 +359,22 @@ Focused checks of the two primary catalogues found the following leads; none has
 - **Prefabricated pools — LibreriaCAD:** current search surfaced rectangular reservoir DWG drawings, not a confirmed ready-made 3D pool mesh. No suitable runtime asset is approved yet.
 
 Do not purchase or import any paid item without the user's explicit approval. Keep the affected objects hidden in the preview until a matching model file, its license, mobile suitability and dimensions are verified.
+
+
+## Farmer-approved rural livestock shelter and date-palm references — 2026-12-19
+
+The farmer approved using these visual asset choices in the five-section mockup:
+
+- **Small livestock shelter — Poly Molly Stable Block:** https://polymolly.dev/model/stable-block
+  - Ready-made low-poly model with a closed stable and open field-shelter configuration.
+  - 2,084 triangles at LOD 0; 1,520 at LOD 1; 980 at LOD 2.
+  - Stable footprint 9.6 × 5.4 m (about 51.8 m²); open shelter variant 9.6 × 4.63 m (about 44.4 m²); 3.24 m high.
+  - GLB is available without an account. Poly Molly Free License 1.2 permits commercial use, modification and embedding in a finished product without attribution, but does not permit standalone model redistribution.
+  - **Important fit constraint:** the approved model is suitable as a small rural livestock shelter, but its published footprint is not 100 m². Preserve its proportions; do not non-uniformly stretch it to claim a 100 m² building. If the 100 m² requirement remains, resolve the footprint with a second compatible bay or a different approved model before final placement.
+  - Source listing and license reviewed; the actual GLB file has not yet been downloaded, checked into SARINA storage or runtime-tested. It remains a source candidate, not an installed runtime asset.
+
+- **Date palm — LibreriaCAD 3D palm-tree collection:** https://libreriacad.com/en/blocks/palm-trees-in-3d/
+  - Farmer approved the visual reference for the mockup.
+  - The collection contains multiple models and formats; the exact file/species match to Phoenix dactylifera, conversion rights and item-specific commercial license still require verification. Do not treat the visual approval as permission to import an unverified file.
+
+The preview exposes direct buttons to inspect the two approved source references. Those buttons open the source model pages; they do not imply that either mesh is already rendered in the farm scene. Keep the 100 m² livestock footprint, date-palm row, and all service placements as editable design intent until the correct model files, dimensions and farmer-confirmed GIS positions are available. No farm GIS records are created or changed by this preview.
