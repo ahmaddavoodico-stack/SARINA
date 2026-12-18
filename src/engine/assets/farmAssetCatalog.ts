@@ -281,6 +281,17 @@ export const SARINA_FARM_ASSET_BANK: FarmAssetRecord[] = [
     notes: "Reusable metre-scaled farmhouse component with ridge at the centre and eaves sloping down outwards. Existing farm asset IDs, GIS position, orientation and display-only scale remain authoritative.",
   },
   {
+    id: "sarina.agriculture.prefab-farm-pool.parametric.v1",
+    category: "water_tank",
+    title: "Parametric prefabricated rectangular farm water pool",
+    runtimePath: "src/engine/assets/prefabFarmPoolGeometry.ts",
+    source: "sarina",
+    runtimeFormat: "procedural",
+    licenseStatus: "verified",
+    reviewStatus: "approved",
+    notes: "Reusable lightweight shell, rim, reinforcement ribs and optional water surface. Preview instances are schematic; final dimensions, structural support, water capacity and GIS placement require confirmation.",
+  },
+  {
     id: "sarina.agriculture.earthen-pond.parametric.v1",
     category: "water_pool",
     title: "Parametric earthen farm pond with sloped basin and soil berm",
