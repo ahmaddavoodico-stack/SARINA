@@ -85,7 +85,7 @@ for(const [x,z,w,d] of [
  const wall=new THREE.Mesh(new THREE.BoxGeometry(w,wallHeight,d),wallMat);
  wall.position.set(x,wallY,z);wall.castShadow=true;wall.receiveShadow=true;enclosure.add(wall);
 }
-makeEnclosureLabel();
+const enclosureLabel=makeEnclosureLabel();
 function makeEnclosureLabel(){
  const c=document.createElement("canvas");c.width=512;c.height=128;
  const ctx=c.getContext("2d");ctx.fillStyle="rgba(255,255,255,.94)";
@@ -94,7 +94,7 @@ function makeEnclosureLabel(){
  ctx.fillText("محوطه دامداری · ۱۰۰ مترمربع",256,64);
  const tex=new THREE.CanvasTexture(c);tex.colorSpace=THREE.SRGBColorSpace;
  const sprite=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,transparent:true,depthTest:false}));
- sprite.position.set(0,1.05,enclosureCenterZ);sprite.scale.set(7.5,1.875,1);farm.add(sprite);
+ sprite.position.set(0,1.05,enclosureCenterZ);sprite.scale.set(7.5,1.875,1);farm.add(sprite);return sprite;
 }
 function makeLabel(text,x,y,z,color="#244332"){
  const c=document.createElement("canvas");c.width=512;c.height=128;const ctx=c.getContext("2d");ctx.fillStyle="rgba(255,255,255,.92)";ctx.strokeStyle="rgba(23,75,53,.35)";ctx.lineWidth=5;roundRect(ctx,8,8,496,112,22);ctx.fill();ctx.stroke();ctx.fillStyle=color;ctx.font="bold 42px Tahoma";ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText(text,256,64);
@@ -102,6 +102,7 @@ function makeLabel(text,x,y,z,color="#244332"){
 }
 function roundRect(ctx,x,y,w,h,r){ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath();}
 const labels=[
+ enclosureLabel,
  makeLabel("قطعه ۱ · بدون کشت",0,.65,-21),
  makeLabel("قطعه ۲ · جوی‌وپشته؛ مدل خدماتی در انتظار",0,.8,-19),
  makeLabel("قطعه ۳ · نوار شخم‌خورده",0,.85,5),
