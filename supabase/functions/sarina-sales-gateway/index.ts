@@ -272,7 +272,9 @@ async function receiveMessage(body: Record<string, unknown>, req: Request, origi
   let createdLeadId: string | null = null;
 
   if (isExplicitSalesLeadConfirmation(messageText)) {
-    if (!products.length) {
+    if (channel === "bale" && !context.follow_up_consent) {
+      finalAnswer = "برای ثبت درخواست و ارجاع آن به فروشنده، لازم است اجازه پیگیری از طریق همین کانال را تأیید کنی. هنوز هیچ درخواستی ثبت نشده است.";
+    } else if (!products.length) {
       finalAnswer = "در حال حاضر محصول تأییدشده و منطبق برای ثبت درخواست پیدا نکردم؛ نمی‌خواهم درخواستت را به فروشنده نامرتبط بفرستم. اگر محصول دیگری مدنظرت است نامش را بگو.";
     } else {
       const normalizedMessage = messageText.normalize("NFKC").toLocaleLowerCase();
