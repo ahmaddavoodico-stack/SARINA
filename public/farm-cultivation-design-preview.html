@@ -203,7 +203,8 @@ function loadTile(url,section,title,columns,rows,targetTileW,targetTileD){
   const original=gltf.scene;const box=new THREE.Box3().setFromObject(original),size=box.getSize(new THREE.Vector3());
   for(let row=0;row<rows;row++)for(let col=0;col<columns;col++){
    const clone=original.clone(true);const width=targetTileW,depth=targetTileD;
-   const sectionStart=section===1?-20:section===2?4:-20+section*8;\n   normalizeTile(clone,width,depth,-10+width/2+col*width,sectionStart+depth/2+row*depth);
+   const sectionStart=section===1?-20:section===2?4:-20+section*8;
+   normalizeTile(clone,width,depth,-10+width/2+col*width,sectionStart+depth/2+row*depth);
   }
   loaded++;resolve(true);
  },undefined,error=>{failed++;console.warn("Model load failed",title,error);resolve(false);}));
