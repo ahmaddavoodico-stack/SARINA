@@ -102,12 +102,16 @@ export default function FarmerExternalCommunicationInbox({userId,channel,onOpenS
   const client=supabase;if(!client||!userId)return;
   const live=client.channel("farmer-inbox-live-"+userId)
    .on("postgres_changes",{event:"*",schema:"public",table:"marketplace_messages"},()=>{void refresh(true);})
-   .on("postgres_changes",{event:"*",schema:"public",table:"marketplace_buyer_inbox_messages"},()=>{void refresh(true);})
    .on("postgres_changes",{event:"*",schema:"public",table:"institutional_messages"},()=>{void refresh(true);})
    .on("postgres_changes",{event:"*",schema:"public",table:"expert_case_notifications",filter:"recipient_user_id=eq."+userId},()=>{void refresh(true);})
    .subscribe();
   return()=>{void client.removeChannel(live);};
  },[userId,refresh]);
+ useEffect(()=>{
+  if(channel!=="buyers"&&channel!=="all")return;
+  const timer=window.setInterval(()=>{void refresh(true);},60000);
+  return()=>window.clearInterval(timer);
+ },[userId,channel,refresh]);
 
  const loadConversation=async(conversationId:string)=>{
   const {data,error}=await db.from("marketplace_messages").select("id,sender_user_id,message_text,created_at,read_at").eq("conversation_id",conversationId).order("created_at",{ascending:true}).limit(300);
