@@ -15,7 +15,7 @@ import useFarmStore from "../state/farmStore.js";
 
 type Farm = { id: string; farm_name: string; total_area?: number | null; area_unit?: string | null; registration_profile?: any };
 type Field = { id: string; field_name: string; boundary: any; area?: number | null; area_unit?: string | null };
-type Crop = { id: string; crop_id: string; crop_label: string | null; variety_label: string | null; crop_role: string; tree_age_years: number | null; tree_count: number | null; plant_height_m?: number | null; plant_spacing_m: number | null; row_spacing_m: number | null; planting_pattern: string | null; planted_area: number | null; area_unit?: string | null; status: string };
+type Crop = { id: string; crop_id: string; crop_label: string | null; variety_label: string | null; crop_role: string; tree_age_years: number | null; tree_count: number | null; plant_height_m?: number | null; plant_spacing_m: number | null; row_spacing_m: number | null; planting_pattern: string | null; planted_area: number | null; spatial_layout?: any; area_unit?: string | null; status: string };
 type Props = { farm: Farm; fields: Field[]; crops: Crop[]; height?: number | string };
 const db = supabase as any;
 const EMPTY_STRUCTURES: any[] = [];
