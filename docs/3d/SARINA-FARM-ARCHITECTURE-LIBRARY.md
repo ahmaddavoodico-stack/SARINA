@@ -378,3 +378,13 @@ The farmer approved using these visual asset choices in the five-section mockup:
   - The collection contains multiple models and formats; the exact file/species match to Phoenix dactylifera, conversion rights and item-specific commercial license still require verification. Do not treat the visual approval as permission to import an unverified file.
 
 The preview exposes direct buttons to inspect the two approved source references. Those buttons open the source model pages; they do not imply that either mesh is already rendered in the farm scene. Keep the 100 m² livestock footprint, date-palm row, and all service placements as editable design intent until the correct model files, dimensions and farmer-confirmed GIS positions are available. No farm GIS records are created or changed by this preview.
+
+
+## Farmer-approved pool and livestock enclosure refinement — 2026-12-19
+
+- **Circular prefabricated pool candidate — Fab / Round Water Tank (Francesco Milanese):** https://www.fab.com/listings/0f60594f-3b80-4c0b-a52a-4a2516d9978c
+  - The farmer approved this first visual candidate for the approximately 25 m² circular pool.
+  - Target surface area 25 m² corresponds to an ideal circular diameter of about 5.64 m.
+  - The listing reports FBX/OBJ and GLB-format availability, about 55,766 vertices and 55,012 quad faces (roughly 110k triangles), and PBR 2K textures. Exact package contents, actual dimensions, price and applicable Fab license still require verification.
+  - It is recorded as a farmer-approved source candidate only. Do not mark it installed, render it, or purchase it until the exact file, dimensions, license and mobile optimization are checked.
+- **Livestock building enclosure:** retain the approved Poly Molly Stable Block at its native 9.6 × 5.4 m proportions (about 51.8 m²) and centre it inside a 10 × 10 m (100 m²) designated compound. Add a low perimeter wall around the full 10 × 10 m compound. The wall defines the 100 m² site boundary; it does not enlarge or distort the building mesh. In the 20 × 44 m schematic, the compound is positioned at the beginning of section 2. Until the GLB is imported and runtime-tested, keep the building mesh itself unrendered; the low boundary wall may be shown as the farmer-requested site feature.
