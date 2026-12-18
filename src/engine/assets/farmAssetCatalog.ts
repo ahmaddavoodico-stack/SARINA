@@ -270,6 +270,17 @@ export const FARM_ASSET_COVERAGE_GAPS: Array<{
 /** Approved local SARINA geometry plus any individually licensed imported GLB/glTF assets. */
 export const SARINA_FARM_ASSET_BANK: FarmAssetRecord[] = [
   {
+    id: "sarina.agriculture.farmhouse.gable.v1",
+    category: "farm_building",
+    title: "SARINA farmhouse with correctly oriented gable roof",
+    runtimePath: "src/render/StructureArchitecture.jsx",
+    source: "sarina",
+    runtimeFormat: "procedural",
+    licenseStatus: "verified",
+    reviewStatus: "approved",
+    notes: "Reusable metre-scaled farmhouse component with ridge at the centre and eaves sloping down outwards. Existing farm asset IDs, GIS position, orientation and display-only scale remain authoritative.",
+  },
+  {
     id: "sarina.agriculture.earthen-pond.parametric.v1",
     category: "water_pool",
     title: "Parametric earthen farm pond with sloped basin and soil berm",
