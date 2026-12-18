@@ -3051,3 +3051,31 @@ button.green-credit-ribbon:active{background:#eaf4e7}
 @media(prefers-reduced-motion:reduce){
  .marketplace-product-card,.marketplace-product-media img{transition:none!important}
 }
+
+
+/* Unified WhatsApp-style SARINA composer */
+.sarina-chat-panel .sarina-chat-compose-unified{display:flex;flex-direction:column;align-items:stretch;gap:7px;padding:10px 12px!important;border-top:1px solid #e6eee1;background:#fff}
+.sarina-chat-compose-unified .sarina-chat-compose-row{display:flex;align-items:flex-end;gap:7px;min-width:0;padding:6px;border:1px solid #cfe0cc;border-radius:22px;background:#fbfdf9;box-shadow:0 2px 8px rgba(34,83,48,.06)}
+.sarina-chat-compose-unified textarea{flex:1 1 auto;min-width:0;min-height:40px;max-height:112px;resize:vertical;border:0!important;outline:none!important;box-shadow:none!important;background:transparent!important;padding:9px 7px!important;color:#294b38;font:inherit;font-size:13px;line-height:1.7}
+.sarina-chat-compose-unified textarea::placeholder{color:#8b9b8e}
+.sarina-chat-compose-unified .sarina-voice-controls,.sarina-chat-compose-unified .sarina-voice-actions{display:contents}
+.sarina-chat-compose-unified .sarina-voice-button,.sarina-chat-compose-unified .sarina-chat-attach,.sarina-chat-compose-unified .sarina-chat-send{display:grid;place-items:center;flex:0 0 40px;width:40px!important;height:40px!important;min-height:40px;padding:0!important;border:0;border-radius:50%!important;background:#edf5e9;color:#287044;box-shadow:none}
+.sarina-chat-compose-unified .sarina-voice-button span{display:none}
+.sarina-chat-compose-unified .sarina-voice-button.is-recording{background:#fff0ed;color:#b43e32;box-shadow:0 0 0 3px #fce2de}
+.sarina-chat-compose-unified .sarina-chat-send{background:#247447;color:#fff}
+.sarina-chat-compose-unified .sarina-chat-send:disabled,.sarina-chat-compose-unified .sarina-chat-attach:disabled{opacity:.42}
+.sarina-chat-compose-unified .sarina-voice-status,.sarina-chat-compose-unified .sarina-voice-notice{flex:1 0 100%;width:100%;margin:0;padding:5px 10px;border-radius:10px;background:#f1f7ed;color:#41694d;font-size:11px;line-height:1.7}
+.sarina-chat-compose-unified .sarina-voice-notice{background:#f8f6ee;color:#786a45}
+.sarina-chat-compose-status,.sarina-chat-inline-error{padding:5px 10px;border-radius:10px;background:#f1f7ed;color:#41694d;font-size:11px;line-height:1.7}
+.sarina-chat-inline-error{background:#fff2ef;color:#a33}
+.sarina-chat-image-preview{display:flex;align-items:center;gap:9px;padding:7px 10px;border:1px solid #dce9d7;border-radius:13px;background:#f5faf2;color:#48634b;font-size:11px}
+.sarina-chat-image-preview img{width:48px;height:48px;object-fit:cover;border-radius:9px}
+.sarina-chat-image-preview span{flex:1}
+.sarina-chat-image-preview button{display:grid;place-items:center;width:32px!important;height:32px!important;min-height:32px;padding:0;border:0;border-radius:50%;background:#e8f1e4;color:#536c55}
+.sarina-chat-compose-unified .sarina-chat-spinner{width:17px;height:17px;border:2px solid #ffffff80;border-top-color:#fff;border-radius:50%;animation:sarina-spin 1s linear infinite}
+@media(max-width:520px){
+ .sarina-chat-panel .sarina-chat-compose-unified{padding:8px 7px!important}
+ .sarina-chat-compose-unified .sarina-chat-compose-row{gap:4px;padding:5px}
+ .sarina-chat-compose-unified textarea{font-size:12px;padding:8px 4px!important}
+ .sarina-chat-compose-unified .sarina-voice-button,.sarina-chat-compose-unified .sarina-chat-attach,.sarina-chat-compose-unified .sarina-chat-send{flex-basis:36px;width:36px!important;height:36px!important;min-height:36px}
+}
