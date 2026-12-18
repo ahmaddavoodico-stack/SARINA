@@ -127,6 +127,13 @@ function buildDocument(farm: Farm, fields: Field[], crops: Crop[], trees: any[],
     return length > best.length ? { length, rotationRad: Math.atan2(dz, dx) } : best;
   }, { length: 0, rotationRad: 0 });
   const gridRotationRad = longestBoundaryEdge.rotationRad;
+  const axisCos = Math.cos(gridRotationRad), axisSin = Math.sin(gridRotationRad);
+  const longitudinal = localBoundary.map(([x, z]) => x * axisCos + z * axisSin);
+  const transverse = localBoundary.map(([x, z]) => -x * axisSin + z * axisCos);
+  const axisBounds = {
+    minX: Math.min(...longitudinal), maxX: Math.max(...longitudinal),
+    minZ: Math.min(...transverse), maxZ: Math.max(...transverse),
+  };
   const dossierCrops = Array.isArray(registrationDraft?.draft?.crops) ? registrationDraft.draft.crops : [];
   const cropInputs = crops.map((stored) => {
     const dossier = speciesFor(stored) === "date_palm" ? dossierCrops.find((item: any) => /خرما|نخل|date.?palm|palm/i.test(String(item.crop_name || item.crop_label || item.variety || ""))) : null;
@@ -139,6 +146,7 @@ function buildDocument(farm: Farm, fields: Field[], crops: Crop[], trees: any[],
       plant_spacing_m: stored.plant_spacing_m ?? (Number(dossier.plant_spacing_m) || null),
       row_spacing_m: stored.row_spacing_m ?? (Number(dossier.row_spacing_m ?? dossier.plant_spacing_m) || null),
       planting_pattern: stored.planting_pattern || dossier.planting_pattern || "regular",
+      spatial_layout: dossier.spatial_layout || stored.spatial_layout || null,
     };
   });
   const plantings: any[] = [];
@@ -177,10 +185,35 @@ function buildDocument(farm: Farm, fields: Field[], crops: Crop[], trees: any[],
     const radius = plantedArea
       ? Math.max(spacing * 1.5, Math.sqrt(plantedArea / Math.PI) * 0.82)
       : Math.max(spacing * 1.5, Math.sqrt(count / Math.PI) * spacing * 1.35);
+    const attributes = { variety: crop.variety_label || undefined, ageYears: Number(crop.tree_age_years) > 0 ? Number(crop.tree_age_years) : undefined, heightM: Number(crop.plant_height_m) > 0 ? Number(crop.plant_height_m) : undefined };
+    const spatialPlan = crop.spatial_layout;
+    if (species === "date_palm" && spatialPlan?.type === "longitudinal_sections" && Number(spatialPlan.section_count) === 5) {
+      const sectionLength = (axisBounds.maxX - axisBounds.minX) / 5;
+      const plantedSections = Array.isArray(spatialPlan.planted_sections) ? spatialPlan.planted_sections : [2, 3];
+      const sectionCounts = Array.isArray(spatialPlan.section_counts) ? spatialPlan.section_counts : [Math.ceil(count / 2), Math.floor(count / 2)];
+      plantedSections.forEach((sectionNumber: number, index: number) => {
+        const sectionStart = axisBounds.minX + (sectionNumber - 1) * sectionLength;
+        const sectionEnd = axisBounds.minX + sectionNumber * sectionLength;
+        const sectionCount = Math.max(0, Math.floor(Number(sectionCounts[index]) || 0));
+        if (!sectionCount) return;
+        plantings.push({
+          id: "crop-cycle-" + safeId(crop.id, "crop") + "-section-" + sectionNumber,
+          species,
+          attributes,
+          layout: {
+            kind: "cluster", center: [0, 0], radius, count: sectionCount, spacing,
+            rotationRad: gridRotationRad, pattern: "regular",
+            gridBounds: { minX: sectionStart, maxX: sectionEnd, minZ: axisBounds.minZ, maxZ: axisBounds.maxZ },
+          },
+        });
+      });
+      notes.push("چیدمان نخل‌ها در دو بخش میانی از پنج بخش طولی مزرعه انجام می‌شود؛ بخش‌های ۱، ۴ و ۵ بدون کاشت می‌مانند.");
+      continue;
+    }
     plantings.push({
       id: "crop-cycle-" + safeId(crop.id, "crop"),
       species,
-      attributes: { variety: crop.variety_label || undefined, ageYears: Number(crop.tree_age_years) > 0 ? Number(crop.tree_age_years) : undefined, heightM: Number(crop.plant_height_m) > 0 ? Number(crop.plant_height_m) : undefined },
+      attributes,
       layout: { kind: "cluster", center: [0, 0], radius, count, spacing, rotationRad: gridRotationRad, pattern: /regular|row|line|ردیف|منظم/.test(String(crop.planting_pattern || "").toLowerCase()) ? "regular" : "irregular" },
     });
   }
