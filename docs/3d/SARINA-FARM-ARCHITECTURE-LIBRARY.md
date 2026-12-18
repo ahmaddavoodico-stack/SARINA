@@ -346,3 +346,16 @@ The farmer explicitly requires ready-made, high-quality models for all farm obje
 - Ready-made plowed-soil and furrow/ridge GLBs from the authorised supplemental 3DAssets.dev source remain preview candidates; they must be runtime-tested and then copied into SARINA-controlled storage before production use.
 - For date palms, livestock facilities, warehouses and prefabricated pools, search the user's two primary sources (3D Molier and LibreriaCAD). If no suitable licensed runtime model is found, leave the object unrendered and report it as pending; do not draw a replacement.
 - The preview is schematic and does not imply that omitted objects have been removed from the farm plan or GIS records.
+
+
+### Asset search results for the corrected 20 × 44 m preview — 2026-12-19
+
+Focused checks of the two primary catalogues found the following leads; none has been downloaded, purchased, converted or approved as a SARINA runtime asset:
+
+- **Livestock building — 3D Molier:** [Modern Dairy Farm Shed Red](https://3dmolier.com/3d-model/modern-dairy-farm-shed-red) is listed at USD 89 and offers FBX/OBJ plus native DCC formats. It is a visual candidate, but its high polygon count (313,689) and solar-roof styling need review against the small 100 m² pilot building and mobile performance.
+- **General barn — 3D Molier:** [Modern Style Barn House](https://3dmolier.com/3d-model/modern-style-barn-house) is listed at USD 49 with FBX/OBJ formats. It is a storage/barn-style candidate, not an approved livestock-building match.
+- **Date palms — LibreriaCAD:** [3D palm trees](https://libreriacad.com/en/blocks/palm-trees-in-3d/) lists realistic palm entries in MAX and 3DS as well as DWG drawings. Exact file, species match (Phoenix dactylifera), conversion rights and license must be checked before adoption.
+- **Warehouse — LibreriaCAD:** [Agricultural Warehouse with Metal Structure](https://www.libreriacad.com/en/dwg/agricultural-warehouse-with-metal-structure/) is a DWG plan set (about 46 m²), not a ready runtime mesh. It does not directly fit the 20 m² target without design adaptation and is not approved.
+- **Prefabricated pools — LibreriaCAD:** current search surfaced rectangular reservoir DWG drawings, not a confirmed ready-made 3D pool mesh. No suitable runtime asset is approved yet.
+
+Do not purchase or import any paid item without the user's explicit approval. Keep the affected objects hidden in the preview until a matching model file, its license, mobile suitability and dimensions are verified.
