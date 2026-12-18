@@ -34,19 +34,19 @@ button.primary{background:#1e6540;color:white;border-color:#1e6540}
 <body>
 <header>
 <h1>پیش‌نمایش سه‌بعدی کرت‌بندی و زه‌کشی SARINA</h1>
-<p>طرح آزمایشی پنج‌قسمتی: قطعه ۲ جوی‌وپشته، قطعه ۳ خاک شخم‌خورده و قطعات ۴ و ۵ دارای چهار استخر خاکی قابل تغییر اندازه و زمین بدون کشت هستند. زه‌کش ذوزنقه‌ای پیرامونی نیز نمایش داده می‌شود؛ هیچ‌چیز به GIS یا پرونده مزرعه ذخیره نشده است.</p>
+<p>ماکت شماتیک ۲۰×۴۴ متر: قطعه ۲ به طول ۲۴ متر شامل دامداری ۱۰۰ مترمربع، انبار ۲۰ مترمربع، پنج استخر پیش‌ساخته در یک ردیف، جاده ۳ متری و ردیف نخل پشت استخرهاست. قطعه ۳ نوار شخم‌خورده ۲ متری است؛ قطعات ۴ و ۵ چهار استخر خاکی قابل تنظیم دارند. این ابعاد نقشه‌برداری واقعی نیست و هیچ داده‌ای به GIS یا پرونده مزرعه ذخیره نمی‌شود.</p>
 </header>
 <div id="scene"><canvas id="viewport" aria-label="نمای سه‌بعدی طرح کرت‌بندی و زه‌کشی"></canvas></div>
 <div id="status">در حال آماده‌سازی صحنه سه‌بعدی…</div>
 <div class="panel">
-<b>تقسیم‌بندی پیشنهادی</b>
-<p>قطعه ۱: بدون کشت · قطعه ۲: جوی‌وپشته · قطعه ۳: خاک شخم‌خورده · قطعات ۴ و ۵: چهار استخر خاکی و بخش‌های آزاد بدون کشت</p>
+<b>چیدمان شماتیک ۲۰×۴۴ متر</b>
+<p>قطعه ۱: ۲ متر بدون کشت · قطعه ۲: ۲۴ متر خدمات/جوی‌وپشته · قطعه ۳: نوار ۲ متری شخم‌خورده · قطعات ۴ و ۵: چهار استخر خاکی و زمین آزاد</p>
 <p>زه‌کش پیرامونی با مقطع ذوزنقه‌ای طراحی شده؛ ابعاد آن در این ماکت صرفاً نمایشی است و باید با نقشه‌برداری و محاسبات شیب/دبی نهایی شود.</p>
 <div class="legend"><span><i class="dot" style="background:#a87545"></i>جوی‌وپشته</span><span><i class="dot" style="background:#765039"></i>خاک شخم‌خورده</span><span><i class="dot" style="background:#554332"></i>زه‌کش خاکی</span></div>
 </div>
 <div id="pondTools">
 <b>تنظیم چهار استخر خاکی</b>
-<p>یک استخر را انتخاب کنید و طول یا عرض آن را جداگانه تغییر دهید. خاک اطراف استخرها بدون کشت باقی می‌ماند.</p>
+<p>استخرهای خاکی قطعات ۴ و ۵ را جداگانه تنظیم کنید. پنج استخر پیش‌ساخته قطعه ۲ در این مرحله مدل شماتیک ثابت هستند.</p>
 <select id="pondSelect" aria-label="انتخاب استخر">
 <option value="0">استخر ۱ · قطعه ۴</option><option value="1">استخر ۲ · قطعه ۴</option>
 <option value="2">استخر ۳ · قطعه ۵</option><option value="3">استخر ۴ · قطعه ۵</option>
@@ -67,7 +67,7 @@ import {GLTFLoader} from "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/js
 const canvas=document.querySelector("#viewport"),status=document.querySelector("#status");
 const scene=new THREE.Scene();scene.background=new THREE.Color("#e7efe8");
 scene.fog=new THREE.Fog("#e7efe8",65,130);
-const camera=new THREE.PerspectiveCamera(42,1,.1,220);camera.position.set(34,31,43);
+const camera=new THREE.PerspectiveCamera(42,1,.1,240);camera.position.set(36,34,48);
 const renderer=new THREE.WebGLRenderer({canvas,antialias:true,alpha:false});
 renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2));renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
 renderer.outputColorSpace=THREE.SRGBColorSpace;tone();
@@ -77,25 +77,37 @@ scene.add(new THREE.HemisphereLight(0xffffff,0x806b4e,2.0));
 const sun=new THREE.DirectionalLight(0xfff0d7,2.3);sun.position.set(-22,38,18);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.camera.left=-35;sun.shadow.camera.right=35;sun.shadow.camera.top=55;sun.shadow.camera.bottom=-55;scene.add(sun);
 const farm=new THREE.Group();scene.add(farm);
 const groundMat=new THREE.MeshStandardMaterial({color:"#98764f",roughness:1});
-const ground=new THREE.Mesh(new THREE.BoxGeometry(20,.35,40),groundMat);ground.position.set(0,-.18,0);ground.receiveShadow=true;ground.castShadow=true;farm.add(ground);
+const ground=new THREE.Mesh(new THREE.BoxGeometry(20,.35,44),groundMat);ground.position.set(0,-.18,0);ground.receiveShadow=true;ground.castShadow=true;farm.add(ground);
 const soilMat=new THREE.MeshStandardMaterial({color:"#a17b51",roughness:1});
-for(let i=0;i<5;i++){
- const z=-16+i*8;const pad=new THREE.Mesh(new THREE.BoxGeometry(19.8,.035,7.92),soilMat);pad.position.set(0,.015,z);pad.receiveShadow=true;farm.add(pad);
-}
+const sectionSpecs=[{name:"قطعه ۱ · بدون کشت",start:-22,end:-20},{name:"قطعه ۲ · خدمات و جوی‌وپشته",start:-20,end:4},{name:"قطعه ۳ · خاک شخم‌خورده",start:4,end:6},{name:"قطعه ۴ · دو استخر خاکی + زمین آزاد",start:6,end:14},{name:"قطعه ۵ · دو استخر خاکی + زمین آزاد",start:14,end:22}];
+for(const sec of sectionSpecs){const pad=new THREE.Mesh(new THREE.BoxGeometry(19.8,.035,sec.end-sec.start-.08),soilMat);pad.position.set(0,.015,(sec.start+sec.end)/2);pad.receiveShadow=true;farm.add(pad);}
+// Farm service buildings and the five prefabricated pools share one longitudinal row in section 2.
+const service=new THREE.Group();farm.add(service);
+function block(x,z,w,d,h,color){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),new THREE.MeshStandardMaterial({color,roughness:.88}));m.position.set(x,.12+h/2,z);m.castShadow=true;m.receiveShadow=true;service.add(m);return m;}
+function roof(x,z,w,d,h){const m=new THREE.Mesh(new THREE.BoxGeometry(w+0.35,.35,d+0.35),new THREE.MeshStandardMaterial({color:"#7d4b32",roughness:.9}));m.position.set(x,.12+h+.17,z);m.castShadow=true;service.add(m);}
+// Barn: 10 × 10 m = 100 m²; warehouse: 5 × 4 m = 20 m².
+block(0,-15,9.7,9.7,3.2,"#d4c3a0");roof(0,-15,9.7,9.7,3.2);
+block(0,-7.3,4.8,4,2.7,"#c7b995");roof(0,-7.3,4.8,4,2.7);
+function prefabPool(z,index){const g=new THREE.Group();g.position.set(0,0,z);const shell=new THREE.Mesh(new THREE.BoxGeometry(2.15,1.05,1.18),new THREE.MeshStandardMaterial({color:"#9da9a4",metalness:.35,roughness:.55}));shell.position.set(0,.65,0);shell.castShadow=true;shell.receiveShadow=true;g.add(shell);const rim=new THREE.Mesh(new THREE.BoxGeometry(2.22,.12,1.25),new THREE.MeshStandardMaterial({color:"#d4ded9",metalness:.4,roughness:.45}));rim.position.set(0,1.22,0);g.add(rim);const water=new THREE.Mesh(new THREE.BoxGeometry(1.95,.025,.98),new THREE.MeshStandardMaterial({color:"#4c9fbd",transparent:true,opacity:.72,roughness:.2}));water.position.set(0,.99,0);g.add(water);service.add(g);makeLabel("استخر پیش‌ساخته "+(index+1),-2.7,1.6,z,"#244332");}
+[-3.1,-1.55,0,1.55,3.1].forEach((z,i)=>prefabPool(z,i));
+// A 3 m access road runs along the eastern boundary; palms are behind the pool row.
+const road=new THREE.Mesh(new THREE.BoxGeometry(3,.08,24),new THREE.MeshStandardMaterial({color:"#b9aa8c",roughness:1}));road.position.set(8.35,.09,-8);road.receiveShadow=true;service.add(road);
+for(let i=0;i<5;i++){const z=-18+i*4.8;const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.16,.22,2.3,8),new THREE.MeshStandardMaterial({color:"#765137"}));trunk.position.set(-5.4,1.25,z);service.add(trunk);const crown=new THREE.Mesh(new THREE.SphereGeometry(1.25,8,6),new THREE.MeshStandardMaterial({color:"#39734a",roughness:1}));crown.scale.set(1.35,.5,1.1);crown.position.set(-5.4,2.55,z);service.add(crown);}
+makeLabel("دامداری ۱۰۰ م²",0,4,-15);makeLabel("انبار ۲۰ م²",0,3.4,-7.3);makeLabel("جاده دسترسی ۳ متری",8.3,.55,-8);
 function makeLabel(text,x,y,z,color="#244332"){
  const c=document.createElement("canvas");c.width=512;c.height=128;const ctx=c.getContext("2d");ctx.fillStyle="rgba(255,255,255,.92)";ctx.strokeStyle="rgba(23,75,53,.35)";ctx.lineWidth=5;roundRect(ctx,8,8,496,112,22);ctx.fill();ctx.stroke();ctx.fillStyle=color;ctx.font="bold 42px Tahoma";ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText(text,256,64);
  const tex=new THREE.CanvasTexture(c);tex.colorSpace=THREE.SRGBColorSpace;const mat=new THREE.SpriteMaterial({map:tex,transparent:true,depthTest:false});const sprite=new THREE.Sprite(mat);sprite.position.set(x,y,z);sprite.scale.set(6.5,1.62,1);farm.add(sprite);return sprite;
 }
 function roundRect(ctx,x,y,w,h,r){ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath();}
 const labels=[
- makeLabel("قطعه ۱ · بدون کشت",0,.65,-16),
- makeLabel("قطعه ۲ · جوی و پشته",0,.8,-8),
- makeLabel("قطعه ۳ · خاک شخم‌خورده",0,.85,0),
- makeLabel("قطعه ۴ · دو استخر خاکی + زمین آزاد",0,.9,8),
- makeLabel("قطعه ۵ · دو استخر خاکی + زمین آزاد",0,.9,16)
+ makeLabel("قطعه ۱ · بدون کشت",0,.65,-21),
+ makeLabel("قطعه ۲ · خدمات + جوی‌وپشته",0,.8,-19),
+ makeLabel("قطعه ۳ · نوار شخم‌خورده",0,.85,5),
+ makeLabel("قطعه ۴ · دو استخر خاکی + زمین آزاد",0,.9,10),
+ makeLabel("قطعه ۵ · دو استخر خاکی + زمین آزاد",0,.9,18)
 ];
 const dividerMat=new THREE.MeshStandardMaterial({color:"#6f573d",roughness:1});
-for(let i=0;i<=5;i++){const line=new THREE.Mesh(new THREE.BoxGeometry(20,.08,.08),dividerMat);line.position.set(0,.12,-20+i*8);farm.add(line);}
+for(const z of [-22,-20,4,6,14,22]){const line=new THREE.Mesh(new THREE.BoxGeometry(20,.08,.08),dividerMat);line.position.set(0,.12,z);farm.add(line);}
 const ditchGroup=new THREE.Group();farm.add(ditchGroup);
 function addDitch(a,b){
  const start=new THREE.Vector2(a[0],a[1]),end=new THREE.Vector2(b[0],b[1]),dir=end.clone().sub(start).normalize(),perp=new THREE.Vector2(-dir.y,dir.x);
@@ -114,10 +126,10 @@ addWater([-10.7,-20.7],[10.7,-20.7]);addWater([10.7,-20.7],[10.7,20.7]);addWater
 
 const pondGroup=new THREE.Group();farm.add(pondGroup);
 const pondSpecs=[
- {id:1,section:4,x:-5,z:8,length:7.2,width:5.4,depth:.8,bank:.85},
- {id:2,section:4,x:5,z:8,length:7.2,width:5.4,depth:.8,bank:.85},
- {id:3,section:5,x:-5,z:16,length:7.2,width:5.4,depth:.8,bank:.85},
- {id:4,section:5,x:5,z:16,length:7.2,width:5.4,depth:.8,bank:.85}
+ {id:1,section:4,x:-5,z:10,length:7.2,width:5.4,depth:.8,bank:.85},
+ {id:2,section:4,x:5,z:10,length:7.2,width:5.4,depth:.8,bank:.85},
+ {id:3,section:5,x:-5,z:18,length:7.2,width:5.4,depth:.8,bank:.85},
+ {id:4,section:5,x:5,z:18,length:7.2,width:5.4,depth:.8,bank:.85}
 ];
 const pondSoil=new THREE.MeshStandardMaterial({color:"#98704a",roughness:1,side:THREE.DoubleSide});
 const pondWater=new THREE.MeshStandardMaterial({color:"#398eaa",transparent:true,opacity:.84,roughness:.22,metalness:.05,side:THREE.DoubleSide});
@@ -199,14 +211,14 @@ function loadTile(url,section,title,columns,rows,targetTileW,targetTileD){
 const dugUrl="https://cdn.3dassets.dev/assets/35130/v1/model.glb";
 const plowedUrl="https://cdn.3dassets.dev/assets/16871/v1/model.glb";
 const results=await Promise.all([
- loadTile(dugUrl,1,"جوی‌وپشته",5,2,4,4),
- loadTile(plowedUrl,2,"خاک شخم‌خورده",2,1,10,8)
+ loadTile(dugUrl,1,"جوی‌وپشته",5,6,4,4),
+ loadTile(plowedUrl,2,"خاک شخم‌خورده",5,1,4,2)
 ]);
 status.textContent=failed===0?"هر دو مدل کشاورزی بارگذاری شدند. با یک انگشت بچرخانید و با دو انگشت بزرگ‌نمایی کنید.":(loaded?"بخشی از مدل‌ها بارگذاری شد؛ وضعیت اتصال به منبع را بررسی کنید.":"مدل‌های مرجع از منبع بیرونی بارگذاری نشدند؛ اتصال اینترنت یا دسترسی منبع را بررسی کنید.");
-const groundGrid=new THREE.GridHelper(44,22,"#8d9b8e","#c5cec5");groundGrid.position.y=.025;groundGrid.material.transparent=true;groundGrid.material.opacity=.22;farm.add(groundGrid);
+const groundGrid=new THREE.GridHelper(48,24,"#8d9b8e","#c5cec5");groundGrid.position.y=.025;groundGrid.material.transparent=true;groundGrid.material.opacity=.22;farm.add(groundGrid);
 document.querySelector("#water").addEventListener("click",()=>{waterGroup.visible=!waterGroup.visible;document.querySelector("#water").textContent=waterGroup.visible?"پنهان‌کردن آب زه‌کش":"نمایش آب در زه‌کش";});
 document.querySelector("#labels").addEventListener("click",()=>{const visible=!labels[0].visible;labels.forEach(x=>x.visible=visible);document.querySelector("#labels").textContent=visible?"پنهان‌کردن برچسب‌ها":"نمایش برچسب‌ها";});
-document.querySelector("#reset").addEventListener("click",()=>{camera.position.set(34,31,43);controls.target.set(0,0,0);controls.update();});
+document.querySelector("#reset").addEventListener("click",()=>{camera.position.set(36,34,48);controls.target.set(0,0,0);controls.update();});
 function resize(){const w=canvas.clientWidth,h=canvas.clientHeight;renderer.setSize(w,h,false);camera.aspect=w/Math.max(1,h);camera.updateProjectionMatrix();}
 new ResizeObserver(resize).observe(canvas);resize();
 function animate(){requestAnimationFrame(animate);controls.update();renderer.render(scene,camera);}animate();
