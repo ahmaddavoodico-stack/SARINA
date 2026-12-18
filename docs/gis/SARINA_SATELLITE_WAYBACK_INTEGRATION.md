@@ -162,3 +162,73 @@ The first frontend integration has now been committed on `feature/farmer-portal-
 - No Supabase schema or production database changes were made.
 
 The first CI run confirmed `npm ci` and all 78 existing tests pass, but TypeScript build failed on an optional Esri `layerIdentifier` type and an unused `centroid` variable in `FarmWorkspace.tsx`. Both have been corrected in follow-up commits. A new CI run and live preview verification are pending; do not mark the integration complete until those checks pass and real Esri tiles plus metadata are confirmed in the browser.
+
+
+## 13. Canonical GIS-to-3D asset architecture — normative rules
+
+This section defines the contract for future farm-asset registration, scene generation, editing and rendering. It is an architecture rule, not a claim that the 3D asset pipeline is already implemented.
+
+### 13.1 One source of truth
+
+**Canonical GIS geometry and its stable database identity are the source of truth. A 3D object is a derived visual representation of that GIS feature, never a second independent location record.**
+
+- Each confirmed farm asset resolves to one stable canonical asset/feature identity in the existing SARINA data model.
+- Its authoritative geographic position and footprint/shape remain in the canonical spatial record (WGS84 / EPSG:4326).
+- The isometric scene references that identity and derives placement from canonical geometry.
+- Do not create a separately editable 3D coordinate that can drift away from GIS geometry.
+- A real-world location or footprint change is made through the GIS asset workflow; the scene is then regenerated or updated from that change.
+- Camera movement, zoom, rotation, scene scale, mesh origin, animation and visual styling never write back to canonical GIS coordinates.
+
+### 13.2 Geographic coordinates versus scene coordinates
+
+The rendering engine may require local metric coordinates, a scene origin and vertical values. These are derived at the GIS-to-scene boundary:
+
+1. Read canonical geographic geometry from the spatial database.
+2. Transform it deterministically into an appropriate local metric coordinate frame for the farm scene.
+3. Apply the scene's documented origin and axis convention.
+4. Build or position the 3D representation from transformed geometry and verified asset dimensions.
+5. Retain the canonical feature ID and a reversible transform/reference so every rendered object can be traced to its GIS source.
+
+The chosen local projection/coordinate frame must suit the farm's geographic extent and be documented in code. Longitude/latitude degrees are not metres. Screen pixels and Web Mercator display coordinates are not engineering dimensions. The vertical datum and elevation source must be explicit; if height/elevation is unknown, represent it as unknown or as a clearly identified visual default, never as surveyed fact.
+
+### 13.3 Geometry-to-representation contract
+
+- Point features (for example, an individually registered tree) become positioned scene instances.
+- Line features (for example, roads, canals or irrigation lines) become scene paths or extruded representations derived from canonical lines and verified width/depth attributes.
+- Polygon features (for example, buildings, pools or field boundaries) become footprints and, only where verified height/level data exists, volumetric representations.
+- A model's dimensions, orientation, category and visual asset may be stored as presentation attributes linked by canonical ID; they do not replace source geometry.
+- Missing dimensions remain unknown or are explicitly marked as estimated; visual defaults must not be mistaken for measured farm data.
+
+### 13.4 Editing and synchronization
+
+The existing building-editing interaction is a presentation/editing aid, not permission to create a parallel spatial truth.
+
+- Reuse the established placement/editing interaction where appropriate, but commit confirmed real-world location or footprint changes through the canonical GIS write path.
+- Keep unconfirmed placement as a draft overlay with no effect on canonical geometry.
+- On save, validate farm ownership, geometry validity, coordinate reference and authorization before updating the canonical record.
+- After a canonical update, refresh the corresponding scene object using its stable feature ID.
+- If the scene object and GIS record disagree, GIS wins; rebuild or reposition the scene object from GIS.
+- Never move a real asset silently because a user dragged a mesh while rotating or arranging the scene.
+
+### 13.5 Identity and provenance carried into the scene
+
+Every rendered asset must retain a reference to:
+- canonical farm ID and canonical feature/asset ID;
+- feature category and source geometry type;
+- source/review status (draft, proposed, confirmed, corrected or rejected);
+- geometry provenance (farmer, GPS survey, existing GIS, imagery-assisted, or future model suggestion);
+- optional presentation/model identifier and verified or estimated dimensions.
+
+The scene must not render an unconfirmed suggestion as a verified farm asset. Draft/proposed assets must be visually distinguishable from confirmed assets.
+
+### 13.6 Acceptance tests for a GIS-linked isometric map
+
+1. A confirmed asset appears at the position derived from its canonical GIS geometry.
+2. Moving or rotating the camera does not alter any stored GIS coordinate.
+3. Editing and confirming an asset's real-world location updates canonical geometry and refreshes the same scene object by stable ID.
+4. Reloading the farm scene reproduces asset placement from canonical records.
+5. A scene object without a valid canonical identity cannot be saved as a confirmed farm asset.
+6. Unknown heights/widths are not presented as measured values.
+7. Any disagreement between scene and GIS resolves in favor of canonical GIS geometry.
+
+**Implementation boundary:** apply this contract in the upcoming asset-registration and isometric-scene phases. It does not claim that automatic vision detection, full asset digitization, or the final 3D scene is already available.
