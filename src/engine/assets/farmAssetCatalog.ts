@@ -27,7 +27,7 @@ export type FarmAssetCategory =
   | "harvester"
   | "packing_equipment";
 
-export type FarmAssetSource = "3d-molier" | "libreria-cad";
+export type FarmAssetSource = "3d-molier" | "libreria-cad" | "3dassets.dev" | "fab";
 
 export type FarmAssetRecord = {
   id: string;
@@ -64,6 +64,8 @@ export type SourceCandidate = {
 export const APPROVED_FARM_ASSET_SOURCES = {
   "3d-molier": "https://3dmolier.com/3d-models/farm-equipment",
   "libreria-cad": "https://www.libreriacad.com/en/blocks/construcciones-agropecuarias/",
+  "3dassets.dev": "https://3dassets.dev/",
+  fab: "https://www.fab.com/",
 } as const;
 
 /**
@@ -72,6 +74,57 @@ export const APPROVED_FARM_ASSET_SOURCES = {
  * conversion rights, commercial use and redistribution terms are verified.
  */
 export const FARM_ASSET_SOURCE_CANDIDATES: Partial<Record<FarmAssetCategory, SourceCandidate[]>> = {
+  plowed_soil: [
+    {
+      source: "3dassets.dev",
+      title: "Field tile, ploughed — Arable Fields and Farm Machinery",
+      url: "https://3dassets.dev/assets/arable-fields-and-farm-machinery-field-tile-ploughed-20bd5f25",
+      format: "GLB",
+      availability: "catalogue-listed",
+      licenseNote: "CC0 1.0 Universal; commercial use and redistribution permitted per asset page.",
+      notes: "8 × 0.627 × 8 m; 664 triangles; 17 raised furrows/ridges; 32.1 KB. Direct model: https://cdn.3dassets.dev/assets/16871/v1/model.glb. Strong low-poly candidate for SARINA's lightweight farm terrain.",
+    },
+    {
+      source: "3dassets.dev",
+      title: "Dug Earth Plot Tile — Allotments and Community Garden",
+      url: "https://3dassets.dev/assets/allotments-and-community-garden-dug-earth-plot-tile-80677fdc",
+      format: "GLB",
+      availability: "catalogue-listed",
+      licenseNote: "CC0 1.0 Universal; commercial use and redistribution permitted per asset page.",
+      notes: "4 × 0.24 × 4 m; 108 triangles; five furrows with turned soil clods. Direct model: https://cdn.3dassets.dev/assets/35130/v1/model.glb.",
+    },
+  ],
+  furrow_ridge: [
+    {
+      source: "3dassets.dev",
+      title: "Field tile, ploughed — 17 raised ridges",
+      url: "https://3dassets.dev/assets/arable-fields-and-farm-machinery-field-tile-ploughed-20bd5f25",
+      format: "GLB",
+      availability: "catalogue-listed",
+      licenseNote: "CC0 1.0 Universal; commercial use and redistribution permitted per asset page.",
+      notes: "8 m field tile with 17 parallel ridges/furrows, 664 triangles. Direct model: https://cdn.3dassets.dev/assets/16871/v1/model.glb.",
+    },
+    {
+      source: "3dassets.dev",
+      title: "Dug Earth Plot Tile — five furrows",
+      url: "https://3dassets.dev/assets/allotments-and-community-garden-dug-earth-plot-tile-80677fdc",
+      format: "GLB",
+      availability: "catalogue-listed",
+      licenseNote: "CC0 1.0 Universal; commercial use and redistribution permitted per asset page.",
+      notes: "4 m plot tile with five furrows and turned soil clods, 108 triangles. Direct model: https://cdn.3dassets.dev/assets/35130/v1/model.glb.",
+    },
+  ],
+  drainage_channel: [
+    {
+      source: "fab",
+      title: "Irrigation Furrow Channel Dirt Trench",
+      url: "https://www.fab.com/listings/f55efa5e-8a1b-4633-b8ae-730f6b211220",
+      format: "GLB",
+      availability: "catalogue-listed",
+      licenseNote: "Fab license terms were not verified in this review; do not download/import until license is checked.",
+      notes: "Agricultural earth channel with rounded trough and raised banks; 40,000 triangles, PBR 2K textures. Visual match for a small earthen irrigation/drainage channel, but relatively heavy for mobile.",
+    },
+  ],
   irrigation: [
     {
       source: "3d-molier",
