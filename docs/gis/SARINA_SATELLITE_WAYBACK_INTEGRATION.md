@@ -1,6 +1,6 @@
 # SARINA Satellite & Farm GIS — Esri Wayback Integration
 
-**Status:** Design baseline approved for implementation planning; runtime integration not yet deployed.
+**Status:** Initial frontend integration committed on the feature branch; browser-level imagery and metadata verification remains pending.
 **Repository:** `ahmaddavoodico-stack/SARINA`
 **Work branch:** `feature/farmer-portal-foundation`
 **Pilot:** Sabz Nasehi farm, Khuzestan, Iran
@@ -148,3 +148,17 @@ Computer vision is a separate future capability. It may propose features, but fa
 - Wayback Core README/API: https://github.com/Esri/wayback-core/blob/main/README.md
 - Esri imagery layer display guide: https://developers.arcgis.com/documentation/portal-and-data-services/data-services/image-services/display-an-image-layer/
 - Esri image-service data types: https://developers.arcgis.com/documentation/portal-and-data-services/data-services/image-services/types-of-service-data/
+
+
+## 12. Implementation record — 2026-12-18
+
+The first frontend integration has now been committed on `feature/farmer-portal-foundation`:
+
+- Added `@esri/wayback-core@2.0.0` to package dependencies and lockfile.
+- Added `src/lib/wayback.ts` as a typed adapter around Esri's release catalogue and location metadata APIs.
+- Updated `src/FarmMap.tsx` to render the selected Esri Wayback release as the imagery layer, expose historical release selection, and display acquisition metadata for the active map center.
+- Kept the existing GPS capture and boundary drawing/editing workflow intact.
+- Added a street-map fallback if the Wayback release catalogue cannot be loaded.
+- No Supabase schema or production database changes were made.
+
+The first CI run confirmed `npm ci` and all 78 existing tests pass, but TypeScript build failed on an optional Esri `layerIdentifier` type and an unused `centroid` variable in `FarmWorkspace.tsx`. Both have been corrected in follow-up commits. A new CI run and live preview verification are pending; do not mark the integration complete until those checks pass and real Esri tiles plus metadata are confirmed in the browser.
