@@ -223,20 +223,20 @@ function StructureInfoControl({ s }) {
         <Text position={[0, -0.82, 0.08]} fontSize={0.2} color="#155b36" anchorX="center" anchorY="middle">اطلاعات</Text>
       </group>
       {String(s.id).startsWith('asset-') && (
-        <group position={[s.x + halfWidth, anchorY, s.z]} onPointerDown={stop}
+        <group position={[s.x + halfWidth, anchorY, s.z]} scale={1.35} onPointerDown={stop}
           onClick={(event) => { stop(event); window.dispatchEvent(new CustomEvent('sarina:edit-farm-asset', { detail: { assetId } })); }}
           onPointerOver={() => { document.body.style.cursor = 'pointer'; }}
           onPointerOut={() => { document.body.style.cursor = 'default'; }}>
           <mesh rotation={[Math.PI / 2, 0, 0]} castShadow receiveShadow>
-            <cylinderGeometry args={[0.66, 0.66, 0.24, 32]} />
-            <meshStandardMaterial color="#cde8d4" metalness={0.12} roughness={0.34} />
+            <cylinderGeometry args={[0.82, 0.82, 0.28, 32]} />
+            <meshStandardMaterial color="#39ff14" emissive="#22dd00" emissiveIntensity={1.15} metalness={0.08} roughness={0.28} />
           </mesh>
-          <mesh rotation={[Math.PI / 2, 0, 0]} position={[0, 0, 0.14]}>
-            <cylinderGeometry args={[0.56, 0.56, 0.035, 32]} />
-            <meshStandardMaterial color="#ffffff" roughness={0.4} />
+          <mesh rotation={[Math.PI / 2, 0, 0]} position={[0, 0, 0.17]}>
+            <cylinderGeometry args={[0.69, 0.69, 0.04, 32]} />
+            <meshStandardMaterial color="#f4fff0" emissive="#b6ff9e" emissiveIntensity={0.28} roughness={0.28} />
           </mesh>
-          <Text position={[0, 0.06, 0.18]} fontSize={0.52} color="#155b36" anchorX="center" anchorY="middle">✎</Text>
-          <Text position={[0, -0.82, 0.08]} fontSize={0.2} color="#155b36" anchorX="center" anchorY="middle">ویرایش</Text>
+          <Text position={[0, 0.08, 0.22]} fontSize={0.68} color="#075b19" anchorX="center" anchorY="middle">✎</Text>
+          <Text position={[0, -0.98, 0.1]} fontSize={0.25} color="#075b19" anchorX="center" anchorY="middle" outlineWidth={0.012} outlineColor="#ffffff">ویرایش</Text>
         </group>
       )}
       {showInfo && (
