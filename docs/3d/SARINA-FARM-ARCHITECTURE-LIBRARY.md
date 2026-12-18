@@ -213,6 +213,25 @@ soil/furrow models. A focused search found suitable GLB candidates on 3DAssets.d
   catalogue now treats 3DAssets.dev as a narrowly scoped supplemental source for
   missing field-surface assets, without reopening broad asset discovery.
 
+### SARINA-owned drainage channel geometry
+
+No fully suitable, license-cleared agricultural drainage-channel mesh was confirmed
+among the reviewed source candidates. To avoid substituting an urban drain cover or
+an unverified Fab model, SARINA now has an original engineering geometry module:
+
+- `src/engine/assets/drainageChannelGeometry.ts`
+- Builds an open trapezoidal earthen ditch with configurable length, crest width,
+  bed width, depth and longitudinal segments.
+- Optionally creates a water-surface mesh at a specified water depth.
+- Uses real metre dimensions; placement, rotation and geographic alignment remain
+  the responsibility of canonical farm GIS records.
+- This is a functional terrain/infrastructure mesh generator, not an icon generator
+  or a per-farm decorative model.
+- Registered as `sarina.agriculture.drainage-channel.trapezoid.v1` in the shared
+  asset catalogue. It is SARINA-owned code and can be parameterised for each ditch
+  while reusing the same geometry function.
+- Runtime rendering integration and visual/geometry tests are still pending.
+
 ### Required SARINA asset-bank behaviour
 
 1. **One shared bank, not per-farm generation.** Store each approved model once in a
