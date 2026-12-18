@@ -29,13 +29,13 @@ button.primary{background:#1e6540;color:white;border-color:#1e6540}
 <body>
 <header>
 <h1>پیش‌نمایش سه‌بعدی کرت‌بندی و زه‌کشی SARINA</h1>
-<p>ماکت شماتیک ۲۰×۴۴ متر. مدل کم‌حجم دامداری روستایی و مدل نخل برای استفاده انتخاب شده‌اند؛ پیش‌نمایش تعاملی منبع آن‌ها از دکمه‌های پایین باز می‌شود. فایل‌های اجرایی GLB هنوز باید دریافت و در بانک دارایی SARINA ثبت شوند. برای انبار و استخرها تا یافتن مدل تأییدشده هیچ جایگزین هندسی نمایش داده نمی‌شود. زه‌کش تنها مدل اختصاصی این ماکت است.</p>
+<p>ماکت شماتیک ۲۰×۴۴ متر. محدوده دامداری در ابتدای قطعه ۲، یک محوطه ۱۰×۱۰ متر با دیوار کوتاه پیرامونی است؛ مدل آماده دامداری در مرکز و با ابعاد اصلی ۹٫۶×۵٫۴ متر قرار می‌گیرد و کشیده نمی‌شود. تا زمان دریافت و آزمون GLB، خود مدل دامداری نمایش داده نمی‌شود. گزینه نخست استخر گرد نیز فقط در بانک دارایی به‌عنوان نامزد تأییدشده ثبت می‌شود و هنوز وارد صحنه نشده است.</p>
 </header>
 <div id="scene"><canvas id="viewport" aria-label="نمای سه‌بعدی طرح کرت‌بندی و زه‌کشی"></canvas></div>
 <div id="status">در حال آماده‌سازی صحنه سه‌بعدی…</div>
 <div class="panel">
 <b>چیدمان شماتیک ۲۰×۴۴ متر</b>
-<p>قطعه ۱: ۲ متر بدون کشت · قطعه ۲: ۲۴ متر؛ ردیف خدماتی در انتظار جانمایی مدل دامداری و نخل · قطعه ۳: نوار ۲ متری شخم‌خورده · قطعات ۴ و ۵: زمین آزاد تا تأمین مدل آماده استخر خاکی</p>
+<p>قطعه ۱: ۲ متر بدون کشت · قطعه ۲: ۲۴ متر؛ محوطه دامداری ۱۰×۱۰ متر با دیوار کوتاه در ابتدای قطعه و مدل آماده در مرکز (GLB در انتظار ورود) · قطعه ۳: نوار ۲ متری شخم‌خورده · قطعات ۴ و ۵: زمین آزاد تا تأمین مدل آماده استخر خاکی</p>
 <p>زه‌کش پیرامونی با مقطع ذوزنقه‌ای طراحی شده؛ ابعاد آن در این ماکت صرفاً نمایشی است و باید با نقشه‌برداری و محاسبات شیب/دبی نهایی شود.</p>
 <div class="legend"><span><i class="dot" style="background:#a87545"></i>جوی‌وپشته</span><span><i class="dot" style="background:#765039"></i>خاک شخم‌خورده</span><span><i class="dot" style="background:#554332"></i>زه‌کش خاکی</span></div>
 </div>
@@ -68,8 +68,34 @@ const ground=new THREE.Mesh(new THREE.BoxGeometry(20,.35,44),groundMat);ground.p
 const soilMat=new THREE.MeshStandardMaterial({color:"#a17b51",roughness:1});
 const sectionSpecs=[{name:"قطعه ۱ · بدون کشت",start:-22,end:-20},{name:"قطعه ۲ · خدمات و جوی‌وپشته",start:-20,end:4},{name:"قطعه ۳ · خاک شخم‌خورده",start:4,end:6},{name:"قطعه ۴ · زمین آزاد؛ مدل استخر در انتظار",start:6,end:14},{name:"قطعه ۵ · زمین آزاد؛ مدل استخر در انتظار",start:14,end:22}];
 for(const sec of sectionSpecs){const pad=new THREE.Mesh(new THREE.BoxGeometry(19.8,.035,sec.end-sec.start-.08),soilMat);pad.position.set(0,.015,(sec.start+sec.end)/2);pad.receiveShadow=true;farm.add(pad);}
-// Non-drainage service models are intentionally omitted until approved high-quality assets are acquired.
+// Farmer-requested 100 m² livestock compound at the beginning of section 2.
+ // The approved ready-made stable mesh remains hidden until its GLB is imported;
+ // this low boundary wall defines the 10 × 10 m site without stretching that mesh.
 const service=new THREE.Group();farm.add(service);
+const enclosure=new THREE.Group();service.add(enclosure);
+const wallMat=new THREE.MeshStandardMaterial({color:"#c8b99a",roughness:.95});
+const enclosureCenterZ=-14, enclosureSize=10, wallThickness=.18, wallHeight=.72;
+const wallY=.015+wallHeight/2;
+for(const [x,z,w,d] of [
+ [0,enclosureCenterZ-enclosureSize/2,enclosureSize,wallThickness],
+ [0,enclosureCenterZ+enclosureSize/2,enclosureSize,wallThickness],
+ [-enclosureSize/2,enclosureCenterZ,wallThickness,enclosureSize],
+ [enclosureSize/2,enclosureCenterZ,wallThickness,enclosureSize]
+]){
+ const wall=new THREE.Mesh(new THREE.BoxGeometry(w,wallHeight,d),wallMat);
+ wall.position.set(x,wallY,z);wall.castShadow=true;wall.receiveShadow=true;enclosure.add(wall);
+}
+makeEnclosureLabel();
+function makeEnclosureLabel(){
+ const c=document.createElement("canvas");c.width=512;c.height=128;
+ const ctx=c.getContext("2d");ctx.fillStyle="rgba(255,255,255,.94)";
+ ctx.strokeStyle="rgba(23,75,53,.35)";ctx.lineWidth=5;roundRect(ctx,8,8,496,112,22);ctx.fill();ctx.stroke();
+ ctx.fillStyle="#244332";ctx.font="bold 38px Tahoma";ctx.textAlign="center";ctx.textBaseline="middle";
+ ctx.fillText("محوطه دامداری · ۱۰۰ مترمربع",256,64);
+ const tex=new THREE.CanvasTexture(c);tex.colorSpace=THREE.SRGBColorSpace;
+ const sprite=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,transparent:true,depthTest:false}));
+ sprite.position.set(0,1.05,enclosureCenterZ);sprite.scale.set(7.5,1.875,1);farm.add(sprite);
+}
 function makeLabel(text,x,y,z,color="#244332"){
  const c=document.createElement("canvas");c.width=512;c.height=128;const ctx=c.getContext("2d");ctx.fillStyle="rgba(255,255,255,.92)";ctx.strokeStyle="rgba(23,75,53,.35)";ctx.lineWidth=5;roundRect(ctx,8,8,496,112,22);ctx.fill();ctx.stroke();ctx.fillStyle=color;ctx.font="bold 42px Tahoma";ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText(text,256,64);
  const tex=new THREE.CanvasTexture(c);tex.colorSpace=THREE.SRGBColorSpace;const mat=new THREE.SpriteMaterial({map:tex,transparent:true,depthTest:false});const sprite=new THREE.Sprite(mat);sprite.position.set(x,y,z);sprite.scale.set(6.5,1.62,1);farm.add(sprite);return sprite;
