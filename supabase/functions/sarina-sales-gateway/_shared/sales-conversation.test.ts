@@ -8,17 +8,16 @@ import {
   type SalesProfile,
 } from "./sales-conversation.ts";
 
-Deno.test("asks only one missing discovery question at a time", () => {
+Deno.test("starts with product need and asks only one missing question at a time", () => {
   const step = getNextSalesStep({});
-  if (step.kind !== "ask" || step.field !== "buyerType") {
-    throw new Error("Expected buyer type as the first question");
+  if (step.kind !== "ask" || step.field !== "productNeed") {
+    throw new Error("Expected product need as the first question");
   }
 });
 
-Deno.test("moves through required discovery fields in order", () => {
+Deno.test("matches without forcing optional buyer type", () => {
   let profile: SalesProfile = {};
   const answers: Array<[string, unknown, string]> = [
-    ["buyerType", "wholesaler", "productNeed"],
     ["productNeed", "Barhi dates", "quantity"],
     ["quantity", 1000, "destination"],
     ["destination", "Dubai, UAE", "ready_for_matching"],
@@ -33,6 +32,11 @@ Deno.test("moves through required discovery fields in order", () => {
     if (actual !== expected) throw new Error(`Expected ${expected}, received ${actual}`);
   }
   if (!isReadyForProductMatching(profile)) throw new Error("Profile should be ready");
+  const optionalType = applySalesAnswer({}, "buyerType", "wholesaler");
+  if (!optionalType.ok || getNextSalesStep(optionalType.profile).kind !== "ask" ||
+      getNextSalesStep(optionalType.profile).field !== "productNeed") {
+    throw new Error("Optional buyer type must not block product discovery");
+  }
 });
 
 Deno.test("rejects invalid quantities and unsupported buyer types", () => {
