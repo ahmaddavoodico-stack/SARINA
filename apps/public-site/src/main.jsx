@@ -456,6 +456,7 @@ function ConnectionDiagram() {
 }
 
 function App() {
+  const [menuOpen, setMenuOpen] = useState(false);
   const [products, setProducts] = useState([]);
   const [categories, setCategories] = useState([]);
   const [activeSection, setActiveSection] = useState("all");
@@ -600,12 +601,30 @@ function App() {
   return (
     <main>
       <header className="topbar">
+        <button type="button" className="menu-toggle" aria-label="باز کردن منوی اصلی" aria-expanded={menuOpen} aria-controls="sarina-site-drawer" onClick={() => setMenuOpen(true)}><span></span><span></span><span></span></button>
         <a className="brand" href="#" aria-label="SARINA"><span className="brand-mark">S</span><span>SARINA</span></a>
-        <nav><a href="#market">فروشگاه محصولات</a><a href="#wholesale">خرید عمده</a><a href="#about">درباره SARINA</a></nav>
-        <button type="button" className="inbox-nav-button" onClick={openBuyerInbox}>فروشندگان و فاکتورهای من</button>
-        <button type="button" className="buyer-login-button" onClick={buyer?handleBuyerLogout:()=>setBuyerAuthOpen(true)}>{buyer?("خروج · "+(buyer.first_name||buyer.display_name)):"ورود خریدار"}</button>
-        <a className="login" href="https://sarina-two.vercel.app">ورود کشاورزان <span>↗</span></a>
       </header>
+      {menuOpen && <div className="site-menu-layer" onMouseDown={event => { if (event.target === event.currentTarget) setMenuOpen(false); }}>
+        <aside className="site-drawer" id="sarina-site-drawer" role="dialog" aria-modal="true" aria-label="منوی اصلی SARINA">
+          <div className="site-drawer-head">
+            <a className="brand" href="#" onClick={() => setMenuOpen(false)} aria-label="SARINA"><span className="brand-mark">S</span><span>SARINA</span></a>
+            <button type="button" className="site-drawer-close" aria-label="بستن منو" onClick={() => setMenuOpen(false)}>×</button>
+          </div>
+          <p className="site-drawer-kicker">هیچ کشاورزی تنها نیست</p>
+          <nav className="site-drawer-links" aria-label="بخش‌های سایت">
+            <a href="#market" onClick={() => setMenuOpen(false)}><span>فروشگاه محصولات</span><b>←</b></a>
+            <a href="#wholesale" onClick={() => setMenuOpen(false)}><span>خرید عمده و تأمین</span><b>←</b></a>
+            <a href="#about" onClick={() => setMenuOpen(false)}><span>درباره SARINA</span><b>←</b></a>
+            <a href="#how" onClick={() => setMenuOpen(false)}><span>چشم‌انداز ما</span><b>←</b></a>
+          </nav>
+          <div className="site-drawer-actions">
+            <button type="button" className="drawer-action-primary" onClick={() => { setMenuOpen(false); openBuyerInbox(); }}>فاکتورها و مکاتبات من</button>
+            <button type="button" className="drawer-action-secondary" onClick={() => { setMenuOpen(false); buyer ? handleBuyerLogout() : setBuyerAuthOpen(true); }}>{buyer ? "خروج از حساب خریدار" : "ورود خریدار"}</button>
+            <a className="drawer-farmer-link" href="https://sarina-two.vercel.app">ورود کشاورزان به SARINA <span>↗</span></a>
+          </div>
+          <div className="site-drawer-foot"><span>THE HUMAN FIRST</span><small>SARINA · انسان، پیش از فناوری</small></div>
+        </aside>
+      </div>}
 
       <section className="hero">
         <div className="hero-copy">
