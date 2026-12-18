@@ -189,7 +189,9 @@ export function resolveFarmAsset(
     (asset) =>
       asset.category === category &&
       asset.reviewStatus === "approved" &&
-      asset.licenseStatus === "verified" || false,
+      (asset.licenseStatus === "verified" || asset.licenseStatus === "purchased") &&
+      Boolean(asset.runtimePath) &&
+      asset.runtimeFormat === "glb",
   );
   if (local) return { status: "local", asset: local };
 
