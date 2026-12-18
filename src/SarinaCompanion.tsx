@@ -763,7 +763,6 @@ export default function SarinaCompanion({isAdmin=false,role="farmer",userId,unre
      </section>}
      {role==="farmer"&&farmRegistration?.draft?.commercial_plan?.expert_collaboration_interest===true&&<FarmerSpecialistRecommendationPanel sarinaUserId={userId||""} farmId={farmRegistration.farm_id||null} specialistNeeds={Array.isArray(farmRegistration.draft?.commercial_plan?.specialist_needs)?farmRegistration.draft.commercial_plan.specialist_needs:[]}/>}
      {showNotice&&<div className="sarina-prototype-note">{role==="farmer"?"پیامت در این پیش‌نمایش ثبت شد. اتصال پاسخ‌گوی هوشمند برای این نقش هنوز فعال نشده است.":"گفت‌وگوی عمومی این نقش هنوز به منبع پیام‌رسانی تأییدشده متصل نشده است؛ از نمایش یا ثبت پیام غیرواقعی خودداری می‌شود."}</div>}
-     {status&&<div className="sarina-prototype-note" role="status">{status}</div>}
     </div>
     <form className={"sarina-chat-compose sarina-chat-compose-unified"+(isAdmin?" sarina-chat-compose-admin":"")} onSubmit={send}>
      {canAttachFarmImage&&pendingImage&&<div className="sarina-chat-image-preview"><img src={pendingImage.previewUrl} alt="پیش‌نمایش تصویر انتخاب‌شده"/><span>تصویر آماده ارسال است</span><button type="button" onClick={()=>setPendingImage(null)} aria-label="حذف تصویر انتخاب‌شده"><X size={16}/></button></div>}
