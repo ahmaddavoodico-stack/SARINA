@@ -82,59 +82,83 @@ If a later iteration adopts any downloaded GLB, its exact model, measured size,
 triangle count, license and attribution must be recorded individually before use.
 
 
-## External 3D asset catalogue — Pixcap candidate
+## SARINA curated agricultural 3D asset bank — approved source scope
 
-The approximately 15,000-asset catalogue recalled during the farm-map design review
-most closely matches **Pixcap**:
+The user has selected exactly these two external catalogues as the source scope for
+SARINA's reusable agricultural asset bank. Do not expand asset discovery to other
+catalogues unless the user explicitly changes this decision.
 
-- Website: https://pixcap.com/
-- Public catalogue description: 15,000+ customizable 3D icons, illustrations and
-  characters, organised by category and style.
-- Supported export formats reported for the platform include GLB/GLTF and rendered
-  formats. The Webflow app listing states that free access is limited to smaller PNGs;
-  Pro/Elite plans provide commercial licensing for graphics in all formats.
-- Catalogue source / feature reference:
-  https://webflow.com/apps/detail/pixcap---customizable-3d-icons-illustrations
+### Approved source A — 3D Molier International
 
-**Integration status: external source identified; assets have not yet been imported.**
-The public listing does not establish that all 15,000 assets are agricultural, that
-every item is available as a 3D mesh, or that SARINA has a redistribution/embedding
-right for the full catalogue. Do not bulk-copy the catalogue or hotlink private
-download URLs.
+- Website: https://3dmolier.com/3d-models/farm-equipment
+- Agricultural categories include tractors, harvesters, irrigation systems, sprayers,
+  mowers, cultivators, trailers, balers and related farm equipment.
+- Example reviewed model: Irrigation System
+  (https://3dmolier.com/3d-model/irrigation-system), listed at USD 24 when reviewed.
+  Its product page describes a detailed, textured model and lists FBX/OBJ and native
+  DCC formats; it does not list GLB/GLTF on that page.
+- Most models are paid. Each item must be individually selected and purchased or
+  otherwise obtained under its actual license before it is imported. Do not scrape,
+  bulk-download, or redistribute the catalogue.
 
-The SARINA asset-bank workflow should be a curated, reusable catalogue:
-1. Search the external source by agricultural categories and terms (date palm, fruit
-   tree, crop, tractor, harvester, irrigation, pump, greenhouse, barn, livestock,
-   tools, soil, water, weather, and sensors).
-2. Review visual consistency and actual 3D format for each selected item.
-3. Record provider item ID, source URL, format, dimensions, polygon/triangle count,
-   license tier, attribution requirement, and local storage path.
-4. Import only selected, licensed GLB/glTF assets into versioned storage; retain PNG
-   previews for the asset picker. Never generate a new model per farm.
-5. SARINA selects an existing catalogue asset by semantic type and farm context,
-   then places it using the farm's canonical GIS record. The selected model is only
-   the visual representation; it does not create or alter farm geometry or records.
+### Approved source B — LibreriaCAD
 
-Pixcap is therefore recorded as a promising catalogue source, not as a connected API
-or a fully imported 15,000-file local library. A real import requires an authorised
-Pixcap account/export and a per-asset license review.
+- Website: https://www.libreriacad.com/en/blocks/construcciones-agropecuarias/
+- Agricultural categories include cages/pens, special constructions, irrigation
+  facilities, silos/warehouses, farm equipment and agricultural machinery.
+- Its wider catalogue also has separate categories for tanks, pumping equipment,
+  valves/pipes, food-industry equipment, 3D trees, 3D palm trees and vegetation.
+- It advertises free downloads after account registration and lists formats including
+  DWG, SKP, RVT, MAX and 3DS. Many entries are CAD/BIM drawings rather than ready-to-use
+  real-time 3D meshes. Inspect each item; convert only when the file and its terms
+  permit that conversion and use.
+- Do not assume that a free download automatically grants unrestricted commercial
+  redistribution or bundling inside SARINA. Check the site's current terms and the
+  individual asset's rights before import.
 
-## GIS identity and placement contract
+### Required SARINA asset-bank behaviour
 
-The spatial database is authoritative; this model library is a renderer.
+1. **One shared bank, not per-farm generation.** Store each approved model once in a
+   central, versioned asset catalogue. Farm records refer to an asset ID; they do not
+   contain duplicated model files.
+2. **Asset-first selection.** When SARINA needs a tree, pool, water tank, irrigation
+   component, pump, greenhouse, farm building, machine, processing/packing equipment
+   or other farm object, it searches the local bank first and selects a suitable
+   existing asset by semantic category, visual quality, scale and level of detail.
+3. **Two-source fallback only.** If the local bank has no suitable item, SARINA searches
+   only the two approved source catalogues above, presents matching candidates and
+   their formats/licensing status, and requests/uses an authorised download. It does
+   not silently scrape or import paid/unlicensed files.
+4. **No AI-generated replacement icons/models.** If neither source has a suitable
+   authorised asset, SARINA reports that the asset is unavailable and leaves a clear
+   placeholder/pending state for human selection. Do not generate a substitute icon
+   or procedural decorative model as a fallback. Existing procedural renderers may
+   remain temporarily for compatibility until each category has an approved asset
+   replacement; do not expand them with new generated-looking assets.
+5. **GIS remains authoritative.** The asset bank supplies only the visual mesh.
+   Placement, coordinates, dimensions, identity, counts and confirmation status come
+   from canonical farm GIS/asset records and the existing farmer-confirmation flow.
+6. **Compatibility pipeline.** Prefer GLB/glTF for the Three.js runtime. When a
+   licensed source provides FBX/OBJ/3DS/SKP/MAX/DWG instead, inspect and convert it
+   offline to optimised GLB only where permitted. Preserve materials/textures, set
+   real-world scale, correct origin/orientation, generate LODs, compress geometry and
+   textures, and test mobile performance before publishing it to the bank.
+7. **Asset manifest.** Each entry must record: stable SARINA asset ID, source provider,
+   source item ID and URL, display name, semantic tags, original format, runtime
+   format, dimensions/scale, triangle count, texture sizes, LODs, license evidence,
+   purchase/download evidence, attribution requirements, review status, storage path
+   and checksum.
+8. **ZIP packaging.** Do not attempt to archive either entire external website. Save
+   the two source catalogue references and the SARINA manifest in the repository.
+   Package only the selected, authorised asset files and their previews/metadata into
+   versioned ZIP archives for backup and transfer. Never include a whole site's
+   copyrighted catalogue or files without redistribution rights.
+9. **Retrieval before creation.** The map asset resolver must follow this order:
+   local bank lookup -> approved-source catalogue lookup -> authorised import and
+   optimisation -> otherwise unavailable/pending. It must not call an image/model
+   generation service to invent an icon.
 
-- Every placed structure must resolve to its existing canonical farm asset/structure record and stable ID. A renderer-only object is not a registered farm asset.
-- Geographic position and footprint are read from canonical GIS geometry (WGS84 / EPSG:4326). The scene derives its local metric position from that geometry through one documented farm-local coordinate transform.
-- Scene transforms (local x/y/z, mesh origin, rotation, scale and camera transforms) are presentation/runtime values. They are never written back as longitude/latitude or used as a second source of truth.
-- A confirmed location or footprint edit must pass through the canonical GIS editing and persistence path; after save, the scene refreshes the same object by canonical ID.
-- Draft placement remains temporary until farmer confirmation. If a rendered model and its GIS record disagree, canonical GIS geometry wins and the model is repositioned from it.
-- Asset dimensions and elevations must come from verified record attributes or be explicitly marked estimated/visual-only. A model's default dimensions are not evidence of the real structure's measurements.
-- The same canonical asset identity and geographic placement feed both approved views: isometric management and first-/third-person walking. Camera mode must not fork or duplicate spatial records.
-
-### Placement acceptance checks
-
-1. Reloading either view derives the same asset placement from the same canonical record.
-2. Camera pan, orbit, zoom and view switching leave stored geographic coordinates unchanged.
-3. A confirmed GIS edit updates the corresponding model by stable ID in both views.
-4. A model with no canonical asset identity cannot be saved as a confirmed structure.
-5. Unknown or estimated dimensions/elevations are not presented as measured facts.
+**Current implementation status:** source scope and retrieval-first policy documented.
+No external binary assets have yet been downloaded, licensed, converted, zipped or
+integrated into the runtime. Actual asset acquisition requires selection of individual
+items and the corresponding authorised files/rights.
