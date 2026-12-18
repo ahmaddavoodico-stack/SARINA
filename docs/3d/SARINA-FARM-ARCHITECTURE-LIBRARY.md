@@ -116,6 +116,40 @@ catalogues unless the user explicitly changes this decision.
   redistribution or bundling inside SARINA. Check the site's current terms and the
   individual asset's rights before import.
 
+### First-pass catalogue shortlist (not yet imported)
+
+The following specific categories/items were confirmed during the catalogue review and
+should be evaluated first when acquiring the initial bank:
+
+- **Date palms and vegetation — LibreriaCAD:** 3D palm-tree collection
+  (https://libreriacad.com/en/blocks/palm-trees-in-3d/) lists realistic, tropical,
+  isometric and other palm-tree entries; the broader 3D-tree collection includes
+  leafy trees, tropical palms and outdoor tree collections. These are candidates only:
+  inspect each download's actual file extension and mesh quality before treating it as
+  a runtime asset.
+- **Irrigation and water — LibreriaCAD:** irrigation collection
+  (https://libreriacad.com/en/blocks/irrigation-facilities/) lists reservoir plans,
+  valve/filter boxes, sprinkler systems, canals, pumps, drainage networks, irrigation
+  channels and related infrastructure. Many are DWG technical plans, not 3D meshes.
+- **Water reservoir — LibreriaCAD:** the reviewed rectangular irrigation reservoir
+  (https://libreriacad.com/en/dwg/rectangular-irrigation-reservoir/) is explicitly DWG
+  and described as plans; it is a design reference, not a ready-made Three.js model.
+- **Farm buildings and storage — LibreriaCAD:** the agricultural warehouse entry
+  (https://libreriacad.com/en/dwg/agricultural-warehouse-with-metal-structure/) is
+  explicitly DWG and includes plans/elevations/sections; silos, hoppers, storage and
+  collection-centre entries are also listed in the same catalogue.
+- **Farm machinery — LibreriaCAD:** agricultural machinery listings include a silage
+  harvester, tractor, grain auger, wheelbarrow and implement-storage entries. Verify
+  each format; many entries are DWG.
+- **Machinery and realistic equipment — 3D Molier:** farm-equipment catalogue
+  (https://3dmolier.com/3d-models/farm-equipment) includes tractors, harvesters,
+  sprayers, mowers, cultivators, trailers and irrigation equipment. This is the
+  stronger source for ready-to-use detailed 3D meshes, but many entries are paid and
+  need individual purchase/licence checks.
+- **Packing/processing — LibreriaCAD:** the food-industry and machinery categories are
+  candidate sources for processing and packing equipment; no specific packing-line
+  mesh has yet been confirmed, so do not mark this category as covered.
+
 ### Required SARINA asset-bank behaviour
 
 1. **One shared bank, not per-farm generation.** Store each approved model once in a
