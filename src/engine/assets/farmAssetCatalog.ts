@@ -253,13 +253,13 @@ export const FARM_ASSET_COVERAGE_GAPS: Array<{
   },
   {
     category: "plowed_soil",
-    status: "no-verified-3d-match",
-    detail: "No matching plowed agricultural soil mesh was found in the two approved catalogues.",
+    status: "partial-match",
+    detail: "A lightweight CC0 GLB plowed-field tile with 17 ridges was found on 3DAssets.dev; it is catalogued but not yet copied into SARINA storage or runtime-tested.",
   },
   {
     category: "furrow_ridge",
-    status: "no-verified-3d-match",
-    detail: "No matching agricultural furrow-and-ridge field mesh was found; architectural/road ridges are not substitutes.",
+    status: "partial-match",
+    detail: "Two CC0 GLB candidates with real agricultural furrows/ridges were found on 3DAssets.dev; catalogued but not yet copied into SARINA storage or runtime-tested.",
   },
 ];
 
