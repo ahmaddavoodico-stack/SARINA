@@ -278,3 +278,15 @@ an unverified Fab model, SARINA now has an original engineering geometry module:
 No external binary assets have yet been downloaded, licensed, converted, zipped or
 integrated into the runtime. Actual asset acquisition requires selection of individual
 items and the corresponding authorised files/rights.
+
+
+### Basin / field-division comparison shortlist — 2026-12-19
+
+A visual comparison page is available at `/farm-asset-comparison.html` (source: `public/farm-asset-comparison.html`). It places four candidate references side by side:
+
+1. **Footpaths — Rice Terraces (1DesignTool):** 4 × 4 m GLB, 2,620 triangles, 201 KB; raised earth path separating two flooded plots. Free commercial use is advertised on the item page.
+2. **Terrace Tiles in Curves — Rice Terraces (1DesignTool):** 4 × 4 m GLB, 5,848 triangles, 421 KB; three curved contour plots with earth bunds. Free commercial use is advertised on the item page.
+3. **Paddy Bund Path Tile 01 (threejsassets):** 27,822 triangles, 210 KB; walkable raised bund between flooded paddies. The page advertises a free commercial license; download requires sign-in. Do not redistribute the source file outside the license.
+4. **Four Plot Allotment Site (3DAssets.dev):** 20.235 × 3.319 × 24.86 m, about 20.4k triangles; four separate cultivated plots divided by paths. The page declares CC0 1.0. This is the additional selected reference because it communicates the overall multi-plot layout, although it includes garden props and is not a clean Iranian agricultural basin asset.
+
+These are comparison references only. None is approved as a final SARINA runtime asset yet. In particular, the rice-terrace models include standing water and should not be copied literally for dry-field krating. The preferred final SARINA implementation remains a clean, reusable, GIS-driven basin-and-earth-bund component with farmer-confirmed geometry and no decorative props.
