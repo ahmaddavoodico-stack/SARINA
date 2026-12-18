@@ -178,6 +178,38 @@ export const FARM_ASSET_SOURCE_CANDIDATES: Partial<Record<FarmAssetCategory, Sou
   ],
 };
 
+/**
+ * Coverage gaps are explicit so SARINA never silently substitutes a visually
+ * unrelated model. Drainage is currently represented by technical drawings and
+ * drain-cover meshes only; no verified complete farm ditch mesh is imported.
+ */
+export const FARM_ASSET_COVERAGE_GAPS: Array<{
+  category: FarmAssetCategory;
+  status: "no-verified-3d-match" | "technical-drawing-only" | "partial-match";
+  detail: string;
+}> = [
+  {
+    category: "drainage_channel",
+    status: "technical-drawing-only",
+    detail: "Drainage ditch references exist as DWG; no licensed, optimised farm drainage-channel GLB is imported.",
+  },
+  {
+    category: "french_drain",
+    status: "technical-drawing-only",
+    detail: "French drain reference is a DWG trench detail; no runtime mesh is verified.",
+  },
+  {
+    category: "plowed_soil",
+    status: "no-verified-3d-match",
+    detail: "No matching plowed agricultural soil mesh was found in the two approved catalogues.",
+  },
+  {
+    category: "furrow_ridge",
+    status: "no-verified-3d-match",
+    detail: "No matching agricultural furrow-and-ridge field mesh was found; architectural/road ridges are not substitutes.",
+  },
+];
+
 /** Empty until individual licensed GLB/glTF assets are actually imported. */
 export const SARINA_FARM_ASSET_BANK: FarmAssetRecord[] = [];
 
