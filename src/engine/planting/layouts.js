@@ -96,9 +96,11 @@ export function expandPlanting(planting, ctx) {
       }
       cand.sort((a, b) => a.d - b.d || a.dx - b.dx || a.dz - b.dz);
       const plants = [];
+      const angle = Number.isFinite(L.rotationRad) ? L.rotationRad : 0;
+      const cos = Math.cos(angle), sin = Math.sin(angle);
       for (const c of cand) {
         if (plants.length >= count) break;
-        const p = [cx + c.dx, cz + c.dz];
+        const p = [cx + c.dx * cos - c.dz * sin, cz + c.dx * sin + c.dz * cos];
         if (!accept(p)) continue;
         plants.push({ id: `${prefix}${pad(plants.length + 1)}`, x: p[0], z: p[1], overrides: {}, explicit: false });
       }
