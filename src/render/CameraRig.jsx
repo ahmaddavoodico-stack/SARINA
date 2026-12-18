@@ -178,10 +178,15 @@ export default function CameraRig({ model }) {
   // Updating a building changes the scene model but must not reset the farmer's
   // chosen camera position, zoom, or orbit angle.
   const presetKey = [...presets.isometric.position, ...presets.isometric.target].join(",");
+  // Keep the clipping range in sync with farm extent without moving the camera.
   useEffect(() => {
     camera.far = Math.max(1000, size * 12);
     camera.near = 0.2;
     camera.updateProjectionMatrix();
+  }, [camera, size]);
+
+  // Reframe only when the farm's actual isometric preset changes.
+  useEffect(() => {
     const p = presets.isometric;
     camera.position.set(...p.position);
     if (controls.current) { controls.current.target.set(...p.target); controls.current.update(); }
