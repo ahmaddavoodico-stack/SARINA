@@ -27,7 +27,7 @@ export type FarmAssetCategory =
   | "harvester"
   | "packing_equipment";
 
-export type FarmAssetSource = "3d-molier" | "libreria-cad" | "3dassets.dev" | "fab";
+export type FarmAssetSource = "3d-molier" | "libreria-cad" | "3dassets.dev" | "fab" | "poly-molly";
 
 export type FarmAssetRecord = {
   id: string;
@@ -65,7 +65,7 @@ export const APPROVED_FARM_ASSET_SOURCES = {
   "3d-molier": "https://3dmolier.com/3d-models/farm-equipment",
   "libreria-cad": "https://www.libreriacad.com/en/blocks/construcciones-agropecuarias/",
   "3dassets.dev": "https://3dassets.dev/",
-  fab: "https://www.fab.com/",
+  fab: "https://www.fab.com/",\n  "poly-molly": "https://polymolly.dev/library",
 } as const;
 
 /**
@@ -203,7 +203,7 @@ export const FARM_ASSET_SOURCE_CANDIDATES: Partial<Record<FarmAssetCategory, Sou
       format: "Mixed formats; inspect each item",
       availability: "catalogue-listed",
       licenseNote: "Review item-specific license and commercial redistribution rights.",
-      notes: "Candidate palm-tree collection; exact mesh and runtime suitability not yet verified.",
+      notes: "Farmer approved the visual candidate for the mockup. The exact Phoenix dactylifera file, GLB conversion rights and item-specific commercial license remain unverified; do not import until cleared.",
     },
   ],
   farm_building: [
