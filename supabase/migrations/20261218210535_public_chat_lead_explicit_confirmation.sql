@@ -33,7 +33,7 @@ begin
     return pg_catalog.jsonb_build_object('ok', false, 'status', 401, 'error', 'Session unavailable');
   end if;
 
-  if v_session.follow_up_consent_at is null then
+  if v_session.channel = 'bale' and v_session.follow_up_consent_at is null then
     return pg_catalog.jsonb_build_object('ok', false, 'status', 403, 'error', 'Explicit customer follow-up permission required');
   end if;
 
