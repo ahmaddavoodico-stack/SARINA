@@ -181,6 +181,38 @@ the local bank is intentionally empty until individually licensed files are impo
 The resolver accepts only approved, licensed GLB assets with a runtime path; otherwise
 it returns source candidates or a pending state. No model-generation fallback exists.
 
+### Supplemental source discovered for field soil, furrows and irrigation channels
+
+The user explicitly asked to search beyond the original two catalogues for the missing
+soil/furrow models. A focused search found suitable GLB candidates on 3DAssets.dev:
+
+- **Field tile, ploughed (Arable Fields and Farm Machinery):**
+  https://3dassets.dev/assets/arable-fields-and-farm-machinery-field-tile-ploughed-20bd5f25
+  Direct GLB:
+  https://cdn.3dassets.dev/assets/16871/v1/model.glb
+  8 × 0.627 × 8 m, 664 triangles, 17 parallel ridges/furrows, 32.1 KB.
+  The asset page declares CC0 1.0 Universal and states commercial use and
+  redistribution are permitted without attribution.
+- **Dug Earth Plot Tile (Allotments and Community Garden):**
+  https://3dassets.dev/assets/allotments-and-community-garden-dug-earth-plot-tile-80677fdc
+  Direct GLB:
+  https://cdn.3dassets.dev/assets/35130/v1/model.glb
+  4 × 0.24 × 4 m, 108 triangles, five furrows and turned soil clods. The asset page
+  declares CC0 1.0 Universal.
+- These two assets are strong candidates for both plowed soil and the requested
+  furrow/ridge field surface. They are static GLB meshes and need to be copied into
+  SARINA-controlled storage, inspected, tested for scale/orientation/materials and
+  mobile performance before runtime use.
+- **Irrigation Furrow Channel Dirt Trench** on Fab:
+  https://www.fab.com/listings/f55efa5e-8a1b-4633-b8ae-730f6b211220
+  A 40,000-triangle GLB with a rounded earthen water channel and raised banks.
+  This visually matches an earthen irrigation furrow, but Fab's applicable license
+  was not verified in this review; do not import until rights are confirmed.
+- The 3DAssets.dev candidates were added to the shared source catalogue and resolver.
+  They are not yet copied into SARINA's binary asset storage or runtime. The source
+  catalogue now treats 3DAssets.dev as a narrowly scoped supplemental source for
+  missing field-surface assets, without reopening broad asset discovery.
+
 ### Required SARINA asset-bank behaviour
 
 1. **One shared bank, not per-farm generation.** Store each approved model once in a
