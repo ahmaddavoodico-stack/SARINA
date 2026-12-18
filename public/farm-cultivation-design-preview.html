@@ -100,8 +100,8 @@ addWater([-10.7,-20.7],[10.7,-20.7]);addWater([10.7,-20.7],[10.7,20.7]);addWater
 const loader=new GLTFLoader();let loaded=0,failed=0;
 function normalizeTile(root,targetW,targetD,centerX,centerZ){
  const box=new THREE.Box3().setFromObject(root),size=box.getSize(new THREE.Vector3()),center=box.getCenter(new THREE.Vector3());
- const sx=targetW/Math.max(size.x,1e-5),sz=targetD/Math.max(size.z,1e-5),scale=Math.min(sx,sz);
- root.scale.setScalar(scale);root.position.x=centerX-center.x*scale;root.position.z=centerZ-center.z*scale;root.position.y=.08-box.min.y*scale;
+ const sx=targetW/Math.max(size.x,1e-5),sz=targetD/Math.max(size.z,1e-5),sy=Math.min(sx,sz);
+ root.scale.set(sx,sy,sz);root.position.x=centerX-center.x*sx;root.position.z=centerZ-center.z*sz;root.position.y=.08-box.min.y*sy;
  root.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});farm.add(root);
 }
 function loadTile(url,section,title,columns,rows,targetTileW,targetTileD){
