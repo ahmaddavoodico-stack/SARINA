@@ -82,6 +82,43 @@ If a later iteration adopts any downloaded GLB, its exact model, measured size,
 triangle count, license and attribution must be recorded individually before use.
 
 
+## External 3D asset catalogue — Pixcap candidate
+
+The approximately 15,000-asset catalogue recalled during the farm-map design review
+most closely matches **Pixcap**:
+
+- Website: https://pixcap.com/
+- Public catalogue description: 15,000+ customizable 3D icons, illustrations and
+  characters, organised by category and style.
+- Supported export formats reported for the platform include GLB/GLTF and rendered
+  formats. The Webflow app listing states that free access is limited to smaller PNGs;
+  Pro/Elite plans provide commercial licensing for graphics in all formats.
+- Catalogue source / feature reference:
+  https://webflow.com/apps/detail/pixcap---customizable-3d-icons-illustrations
+
+**Integration status: external source identified; assets have not yet been imported.**
+The public listing does not establish that all 15,000 assets are agricultural, that
+every item is available as a 3D mesh, or that SARINA has a redistribution/embedding
+right for the full catalogue. Do not bulk-copy the catalogue or hotlink private
+download URLs.
+
+The SARINA asset-bank workflow should be a curated, reusable catalogue:
+1. Search the external source by agricultural categories and terms (date palm, fruit
+   tree, crop, tractor, harvester, irrigation, pump, greenhouse, barn, livestock,
+   tools, soil, water, weather, and sensors).
+2. Review visual consistency and actual 3D format for each selected item.
+3. Record provider item ID, source URL, format, dimensions, polygon/triangle count,
+   license tier, attribution requirement, and local storage path.
+4. Import only selected, licensed GLB/glTF assets into versioned storage; retain PNG
+   previews for the asset picker. Never generate a new model per farm.
+5. SARINA selects an existing catalogue asset by semantic type and farm context,
+   then places it using the farm's canonical GIS record. The selected model is only
+   the visual representation; it does not create or alter farm geometry or records.
+
+Pixcap is therefore recorded as a promising catalogue source, not as a connected API
+or a fully imported 15,000-file local library. A real import requires an authorised
+Pixcap account/export and a per-asset license review.
+
 ## GIS identity and placement contract
 
 The spatial database is authoritative; this model library is a renderer.
