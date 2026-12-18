@@ -300,3 +300,13 @@ These are comparison references only. None is approved as a final SARINA runtime
 - The preview is intentionally isolated from farm records: it does not write GIS geometry, create `farm_map_features`, or confirm any field division or hydraulic dimensions.
 - The page currently uses a schematic rectangular 20 × 40 scene solely to compare appearance. It is not a surveyed representation of Sabz Nasehi. Before integration into the farm map, derive the five segments and perimeter channel from the authoritative field polygon, preserve GIS coordinates, and obtain farmer confirmation.
 - Runtime GLBs are loaded from their source CDN for this preview only. The files have not yet been copied into SARINA-controlled asset storage.
+
+
+## Adjustable earthen ponds in the five-part preview — 2026-12-19
+
+- Added `src/engine/assets/earthenPondGeometry.ts` and registered it as the SARINA-owned `water_pool` asset `sarina.agriculture.earthen-pond.parametric.v1`.
+- The reusable geometry has a raised soil berm, sloped inner basin, flat floor and optional water surface. Inner length, width, basin depth and bank width are independent metre-based parameters.
+- The interactive design preview now shows four conceptual earthen ponds: two in section 4 and two in section 5. The remaining ground in both sections is intentionally left bare / uncropped.
+- Each preview pond can be selected and resized independently in length and width. The preview values are illustrative only; they do not represent surveyed dimensions or approved construction dimensions.
+- The pond model is SARINA-owned parametric geometry, not a third-party icon/GLB. The existing generic `pond` renderer remains a simplified visual and is not treated as the final earthen-pond model.
+- No pond structures, counts or locations are written to the farm record. GIS-derived placement, soil suitability, embankment stability, water supply, overflow and safe access still require engineering review and farmer confirmation.
