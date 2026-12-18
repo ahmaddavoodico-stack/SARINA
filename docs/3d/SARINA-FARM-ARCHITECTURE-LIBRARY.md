@@ -58,3 +58,24 @@ asset-budget expectations. No third-party binary model files were copied into SA
 
 If a later iteration adopts any downloaded GLB, its exact model, measured size,
 triangle count, license and attribution must be recorded individually before use.
+
+
+## GIS identity and placement contract
+
+The spatial database is authoritative; this model library is a renderer.
+
+- Every placed structure must resolve to its existing canonical farm asset/structure record and stable ID. A renderer-only object is not a registered farm asset.
+- Geographic position and footprint are read from canonical GIS geometry (WGS84 / EPSG:4326). The scene derives its local metric position from that geometry through one documented farm-local coordinate transform.
+- Scene transforms (local x/y/z, mesh origin, rotation, scale and camera transforms) are presentation/runtime values. They are never written back as longitude/latitude or used as a second source of truth.
+- A confirmed location or footprint edit must pass through the canonical GIS editing and persistence path; after save, the scene refreshes the same object by canonical ID.
+- Draft placement remains temporary until farmer confirmation. If a rendered model and its GIS record disagree, canonical GIS geometry wins and the model is repositioned from it.
+- Asset dimensions and elevations must come from verified record attributes or be explicitly marked estimated/visual-only. A model's default dimensions are not evidence of the real structure's measurements.
+- The same canonical asset identity and geographic placement feed both approved views: isometric management and first-/third-person walking. Camera mode must not fork or duplicate spatial records.
+
+### Placement acceptance checks
+
+1. Reloading either view derives the same asset placement from the same canonical record.
+2. Camera pan, orbit, zoom and view switching leave stored geographic coordinates unchanged.
+3. A confirmed GIS edit updates the corresponding model by stable ID in both views.
+4. A model with no canonical asset identity cannot be saved as a confirmed structure.
+5. Unknown or estimated dimensions/elevations are not presented as measured facts.
