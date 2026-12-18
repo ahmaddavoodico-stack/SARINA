@@ -15,7 +15,7 @@ import useFarmStore from "../state/farmStore.js";
 
 type Farm = { id: string; farm_name: string; total_area?: number | null; area_unit?: string | null; registration_profile?: any };
 type Field = { id: string; field_name: string; boundary: any; area?: number | null; area_unit?: string | null };
-type Crop = { id: string; crop_id: string; crop_label: string | null; variety_label: string | null; crop_role: string; tree_age_years: number | null; tree_count: number | null; plant_spacing_m: number | null; row_spacing_m: number | null; planting_pattern: string | null; planted_area: number | null; area_unit?: string | null; status: string };
+type Crop = { id: string; crop_id: string; crop_label: string | null; variety_label: string | null; crop_role: string; tree_age_years: number | null; tree_count: number | null; plant_height_m?: number | null; plant_spacing_m: number | null; row_spacing_m: number | null; planting_pattern: string | null; planted_area: number | null; area_unit?: string | null; status: string };
 type Props = { farm: Farm; fields: Field[]; crops: Crop[]; height?: number | string };
 const db = supabase as any;
 const EMPTY_STRUCTURES: any[] = [];
@@ -107,7 +107,7 @@ function areaToSqM(value: any, unit: any) {
   if (["acre", "acres", "ac"].includes(u)) return n * 4046.8564224;
   return n;
 }
-function buildDocument(farm: Farm, fields: Field[], crops: Crop[], trees: any[], assets: any[], features: any[], osmFeatures: any = null) {
+function buildDocument(farm: Farm, fields: Field[], crops: Crop[], trees: any[], assets: any[], features: any[], osmFeatures: any = null, registrationDraft: any = null) {
   const usable = fields.map((f) => ({ field: f, ring: outerRing(f.boundary) })).filter((x) => x.ring.length >= 4);
   if (!usable.length) throw new Error("مرز معتبر قطعه برای ساخت نقشه پیدا نشد.");
   usable.sort((a, b) => (Number(b.field.area) || 0) - (Number(a.field.area) || 0));
@@ -119,6 +119,28 @@ function buildDocument(farm: Farm, fields: Field[], crops: Crop[], trees: any[],
   const latitude = open.reduce((sum, p) => sum + p[1], 0) / open.length;
   const projection = createProjection({ latitude, longitude });
   const toLocal = (p: [number, number]) => projection.toLocal(p[0], p[1]);
+  const localBoundary = open.map(toLocal);
+  const longestBoundaryEdge = localBoundary.reduce((best, point, index) => {
+    const next = localBoundary[(index + 1) % localBoundary.length];
+    const dx = next[0] - point[0], dz = next[1] - point[1];
+    const length = Math.hypot(dx, dz);
+    return length > best.length ? { length, rotationRad: Math.atan2(dz, dx) } : best;
+  }, { length: 0, rotationRad: 0 });
+  const gridRotationRad = longestBoundaryEdge.rotationRad;
+  const dossierCrops = Array.isArray(registrationDraft?.draft?.crops) ? registrationDraft.draft.crops : [];
+  const cropInputs = crops.map((stored) => {
+    const dossier = dossierCrops.find((item: any) => /خرما|نخل|date.?palm|palm/i.test(String(item.crop_name || item.crop_label || item.variety || "")));
+    if (!dossier) return stored;
+    return {
+      ...stored,
+      tree_count: stored.tree_count ?? Number(dossier.tree_count) || null,
+      tree_age_years: stored.tree_age_years ?? Number(dossier.tree_age_years) || null,
+      plant_height_m: stored.plant_height_m ?? Number(dossier.tree_height_m) || null,
+      plant_spacing_m: stored.plant_spacing_m ?? Number(dossier.plant_spacing_m) || null,
+      row_spacing_m: stored.row_spacing_m ?? Number(dossier.row_spacing_m ?? dossier.plant_spacing_m) || null,
+      planting_pattern: stored.planting_pattern || dossier.planting_pattern || "regular",
+    };
+  });
   const plantings: any[] = [];
   const representedCycles = new Set<string>();
   const confirmedByCycle = new Map<string, { species: string; plants: any[] }>();
@@ -141,7 +163,7 @@ function buildDocument(farm: Farm, fields: Field[], crops: Crop[], trees: any[],
   const notes: string[] = [];
   if (usable.length > 1) notes.push("نمای سه‌بعدی فعلاً روی قطعه اصلی «" + field.field_name + "» ساخته شده است؛ قطعات دیگر در پرونده حفظ شده‌اند.");
   if (trees.length) notes.push("فقط درختان دارای موقعیت تأییدشده و وضعیت زنده وارد نقشه شده‌اند.");
-  for (const crop of crops) {
+  for (const crop of cropInputs) {
     if (crop.status !== "active" && crop.status !== "planned") continue;
     if (representedCycles.has(String(crop.id))) continue;
     const count = Math.floor(Number(crop.tree_count) || 0);
@@ -151,12 +173,14 @@ function buildDocument(farm: Farm, fields: Field[], crops: Crop[], trees: any[],
     const spacing = spacingValue > 0 ? spacingValue : fallbackSpacing[species];
     if (!(spacingValue > 0)) notes.push("فاصله‌گذاری " + (crop.crop_label || species) + " تخمینی است؛ تعداد ثبت‌شده حفظ شده اما آرایش مکانی هنوز تأیید نشده است.");
     const plantedArea = areaToSqM(crop.planted_area, crop.area_unit || "ha");
-    const radius = Math.max(spacing * 1.5, Math.sqrt((plantedArea || (areaSqM || 10000) * 0.45) / Math.PI) * 0.82);
+    const radius = plantedArea
+      ? Math.max(spacing * 1.5, Math.sqrt(plantedArea / Math.PI) * 0.82)
+      : Math.max(spacing * 1.5, Math.sqrt(count / Math.PI) * spacing * 1.35);
     plantings.push({
       id: "crop-cycle-" + safeId(crop.id, "crop"),
       species,
-      attributes: { variety: crop.variety_label || undefined, ageYears: Number(crop.tree_age_years) > 0 ? Number(crop.tree_age_years) : undefined },
-      layout: { kind: "cluster", center: [0, 0], radius, count, spacing, pattern: /row|line|ردیف/.test(String(crop.planting_pattern || "").toLowerCase()) ? "regular" : "irregular" },
+      attributes: { variety: crop.variety_label || undefined, ageYears: Number(crop.tree_age_years) > 0 ? Number(crop.tree_age_years) : undefined, heightM: Number(crop.plant_height_m) > 0 ? Number(crop.plant_height_m) : undefined },
+      layout: { kind: "cluster", center: [0, 0], radius, count, spacing, rotationRad: gridRotationRad, pattern: /row|line|ردیف/.test(String(crop.planting_pattern || "").toLowerCase()) ? "regular" : "irregular" },
     });
   }
 
@@ -366,14 +390,15 @@ export default function FarmSceneEngineView({ farm, fields, crops, height = "cla
           ? fetchFarmOpenStreetMapFeatures({ farmId: farm.id, boundary: primaryField.ring })
             .catch((error: unknown) => ({ roads: [], waterways: [], structures: [], counts: { roads: 0, waterways: 0, structures: 0 }, error }))
           : Promise.resolve({ roads: [], waterways: [], structures: [], counts: { roads: 0, waterways: 0, structures: 0 }, error: new Error("Farm boundary unavailable") });
-        const [treeResult, assetResult, featureResult, osmFeatures] = await Promise.all([
+        const [treeResult, assetResult, featureResult, osmFeatures, registrationDraftResult] = await Promise.all([
           db.from("farm_trees").select("id,crop_cycle_id,tree_code,location,age_years,lifecycle_status,metadata,is_location_confirmed").eq("farm_id", farm.id).eq("is_location_confirmed", true).eq("lifecycle_status", "alive").limit(5000),
           db.from("farm_assets").select("id,asset_type,asset_name,location,is_location_confirmed,status,metadata").eq("farm_id", farm.id).eq("is_location_confirmed", true).eq("status", "active").limit(1000),
           db.from("farm_map_features").select("id,feature_type,geometry,is_geometry_confirmed,status,width_m,depth_m,attributes").eq("farm_id", farm.id).eq("is_geometry_confirmed", true).eq("status", "active").limit(1000),
           osmRequest,
+          db.from("sarina_farm_registration_drafts").select("draft").eq("farm_id", farm.id).eq("status", "ready_for_review").order("updated_at", { ascending: false }).limit(1).maybeSingle(),
         ]);
         if (!active) return;
-        const built = buildDocument(farm, fields, crops, treeResult.data || [], assetResult.data || [], featureResult.data || [], osmFeatures);
+        const built = buildDocument(farm, fields, crops, treeResult.data || [], assetResult.data || [], featureResult.data || [], osmFeatures, registrationDraftResult.data);
         const gisTotal = osmFeatures.counts.roads + osmFeatures.counts.waterways;
         setGisStatus(gisTotal > 0 ? `دریافت شد: ${osmFeatures.counts.roads} راه، ${osmFeatures.counts.waterways} آبراه` : osmFeatures.error ? `خطای GIS: ${(osmFeatures.error instanceof Error ? osmFeatures.error.message : String(osmFeatures.error)).slice(0, 260)}` : "پاسخ معتبر، بدون عارضه در محدوده جست‌وجو");
         const result = loadFarm(built.document);
