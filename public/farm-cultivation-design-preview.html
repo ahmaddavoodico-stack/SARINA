@@ -40,7 +40,9 @@ button.primary{background:#1e6540;color:white;border-color:#1e6540}
 <div class="legend"><span><i class="dot" style="background:#a87545"></i>جوی‌وپشته</span><span><i class="dot" style="background:#765039"></i>خاک شخم‌خورده</span><span><i class="dot" style="background:#554332"></i>زه‌کش خاکی</span></div>
 </div>
 <div class="actions">
-<button id="livestockAsset" type="button">مشاهده مدل دامداری روستایی</button>\n<button id="palmAsset" type="button">مشاهده مدل نخل</button>\n<button id="water" type="button">نمایش آب در زه‌کش</button>
+<button id="livestockAsset" type="button">مشاهده مدل دامداری روستایی</button>
+<button id="palmAsset" type="button">مشاهده مدل نخل</button>
+<button id="water" type="button">نمایش آب در زه‌کش</button>
 <button id="labels" type="button">پنهان‌کردن برچسب‌ها</button>
 <button id="reset" class="primary" type="button">بازنشانی زاویه دید</button>
 </div>
@@ -66,7 +68,9 @@ const ground=new THREE.Mesh(new THREE.BoxGeometry(20,.35,44),groundMat);ground.p
 const soilMat=new THREE.MeshStandardMaterial({color:"#a17b51",roughness:1});
 const sectionSpecs=[{name:"قطعه ۱ · بدون کشت",start:-22,end:-20},{name:"قطعه ۲ · خدمات و جوی‌وپشته",start:-20,end:4},{name:"قطعه ۳ · خاک شخم‌خورده",start:4,end:6},{name:"قطعه ۴ · زمین آزاد؛ مدل استخر در انتظار",start:6,end:14},{name:"قطعه ۵ · زمین آزاد؛ مدل استخر در انتظار",start:14,end:22}];
 for(const sec of sectionSpecs){const pad=new THREE.Mesh(new THREE.BoxGeometry(19.8,.035,sec.end-sec.start-.08),soilMat);pad.position.set(0,.015,(sec.start+sec.end)/2);pad.receiveShadow=true;farm.add(pad);}
-// Non-drainage service models are intentionally omitted until approved high-quality assets are acquired.\nconst service=new THREE.Group();farm.add(service);\nfunction makeLabel(text,x,y,z,color="#244332"){
+// Non-drainage service models are intentionally omitted until approved high-quality assets are acquired.
+const service=new THREE.Group();farm.add(service);
+function makeLabel(text,x,y,z,color="#244332"){
  const c=document.createElement("canvas");c.width=512;c.height=128;const ctx=c.getContext("2d");ctx.fillStyle="rgba(255,255,255,.92)";ctx.strokeStyle="rgba(23,75,53,.35)";ctx.lineWidth=5;roundRect(ctx,8,8,496,112,22);ctx.fill();ctx.stroke();ctx.fillStyle=color;ctx.font="bold 42px Tahoma";ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText(text,256,64);
  const tex=new THREE.CanvasTexture(c);tex.colorSpace=THREE.SRGBColorSpace;const mat=new THREE.SpriteMaterial({map:tex,transparent:true,depthTest:false});const sprite=new THREE.Sprite(mat);sprite.position.set(x,y,z);sprite.scale.set(6.5,1.62,1);farm.add(sprite);return sprite;
 }
@@ -96,7 +100,8 @@ const waterGroup=new THREE.Group();farm.add(waterGroup);
 function addWater(a,b){const len=Math.hypot(b[0]-a[0],b[1]-a[1]),mesh=new THREE.Mesh(new THREE.BoxGeometry(.36,.025,len),new THREE.MeshStandardMaterial({color:"#4c9fbd",transparent:true,opacity:.78,roughness:.2}));mesh.position.set((a[0]+b[0])/2,-.18,(a[1]+b[1])/2);mesh.rotation.y=-Math.atan2(b[1]-a[1],b[0]-a[0]);waterGroup.add(mesh);}
 addWater([-10.7,-20.7],[10.7,-20.7]);addWater([10.7,-20.7],[10.7,20.7]);addWater([10.7,20.7],[-10.7,20.7]);addWater([-10.7,20.7],[-10.7,-20.7]);waterGroup.visible=false;
 
-// Earthen pond models and their resize controls are withheld until a suitable ready-made asset is approved.\nconst loader=new GLTFLoader();let loaded=0,failed=0;
+// Earthen pond models and their resize controls are withheld until a suitable ready-made asset is approved.
+const loader=new GLTFLoader();let loaded=0,failed=0;
 function normalizeTile(root,targetW,targetD,centerX,centerZ){
  const box=new THREE.Box3().setFromObject(root),size=box.getSize(new THREE.Vector3()),center=box.getCenter(new THREE.Vector3());
  const sx=targetW/Math.max(size.x,1e-5),sz=targetD/Math.max(size.z,1e-5),sy=Math.min(sx,sz);
@@ -122,7 +127,9 @@ const results=await Promise.all([
 ]);
 status.textContent=failed===0?"مدل‌های آماده خاک بارگذاری شدند؛ برای مشاهده مدل‌های انتخاب‌شده دامداری و نخل از دکمه‌های پایین استفاده کنید. فایل‌های GLB آن‌ها هنوز وارد بانک محلی نشده‌اند.":"مدل آماده خاک بارگذاری نشد؛ اتصال منبع را بررسی کنید. مدل‌های انتخاب‌شده دامداری و نخل هنوز در انتظار ورود فایل GLB هستند.";
 const groundGrid=new THREE.GridHelper(48,24,"#8d9b8e","#c5cec5");groundGrid.position.y=.025;groundGrid.material.transparent=true;groundGrid.material.opacity=.22;farm.add(groundGrid);
-document.querySelector("#livestockAsset").addEventListener("click",()=>window.open("https://polymolly.dev/model/stable-block","_blank","noopener,noreferrer"));\ndocument.querySelector("#palmAsset").addEventListener("click",()=>window.open("https://libreriacad.com/en/blocks/palm-trees-in-3d/","_blank","noopener,noreferrer"));\ndocument.querySelector("#water").addEventListener("click",()=>{waterGroup.visible=!waterGroup.visible;document.querySelector("#water").textContent=waterGroup.visible?"پنهان‌کردن آب زه‌کش":"نمایش آب در زه‌کش";});
+document.querySelector("#livestockAsset").addEventListener("click",()=>window.open("https://polymolly.dev/model/stable-block","_blank","noopener,noreferrer"));
+document.querySelector("#palmAsset").addEventListener("click",()=>window.open("https://libreriacad.com/en/blocks/palm-trees-in-3d/","_blank","noopener,noreferrer"));
+document.querySelector("#water").addEventListener("click",()=>{waterGroup.visible=!waterGroup.visible;document.querySelector("#water").textContent=waterGroup.visible?"پنهان‌کردن آب زه‌کش":"نمایش آب در زه‌کش";});
 document.querySelector("#labels").addEventListener("click",()=>{const visible=!labels[0].visible;labels.forEach(x=>x.visible=visible);document.querySelector("#labels").textContent=visible?"پنهان‌کردن برچسب‌ها":"نمایش برچسب‌ها";});
 document.querySelector("#reset").addEventListener("click",()=>{camera.position.set(36,34,48);controls.target.set(0,0,0);controls.update();});
 function resize(){const w=canvas.clientWidth,h=canvas.clientHeight;renderer.setSize(w,h,false);camera.aspect=w/Math.max(1,h);camera.updateProjectionMatrix();}
