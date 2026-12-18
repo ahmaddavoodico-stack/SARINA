@@ -85,19 +85,40 @@ export function expandPlanting(planting, ctx) {
     const [cx, cz] = L.center;
     if (L.pattern === 'regular') {
       // Regular grid, nearest-to-centre first, deterministic tie-break.
-      const k = Math.ceil(R / spacing) + 1;
-      const cand = [];
-      for (let i = -k; i <= k; i++) {
-        for (let j = -k; j <= k; j++) {
-          const dx = i * spacing, dz = j * spacing;
-          const d = Math.hypot(dx, dz);
-          if (d <= R) cand.push({ d, dx, dz });
-        }
-      }
-      cand.sort((a, b) => a.d - b.d || a.dx - b.dx || a.dz - b.dz);
       const plants = [];
       const angle = Number.isFinite(L.rotationRad) ? L.rotationRad : 0;
       const cos = Math.cos(angle), sin = Math.sin(angle);
+      let cand = [];
+      if (L.gridBounds) {
+        // A bounded, globally aligned 6 m lattice for section-based orchard plans.
+        const b = L.gridBounds;
+        const minI = Math.ceil(b.minX / spacing), maxI = Math.floor(b.maxX / spacing);
+        const minJ = Math.ceil(b.minZ / spacing), maxJ = Math.floor(b.maxZ / spacing);
+        for (let i = minI; i <= maxI; i++) {
+          for (let j = minJ; j <= maxJ; j++) cand.push({ dx: i * spacing, dz: j * spacing });
+        }
+        cand.sort((a, b) => a.dx - b.dx || a.dz - b.dz);
+        // Spread the requested trees across the whole section before filling any spare slots.
+        if (cand.length > count) {
+          const selected = [];
+          const used = new Set();
+          for (let i = 0; i < count; i++) {
+            const index = Math.min(cand.length - 1, Math.floor((i + 0.5) * cand.length / count));
+            if (!used.has(index)) { used.add(index); selected.push(cand[index]); }
+          }
+          cand = selected.concat(cand.filter((_, index) => !used.has(index)));
+        }
+      } else {
+        const k = Math.ceil(R / spacing) + 1;
+        for (let i = -k; i <= k; i++) {
+          for (let j = -k; j <= k; j++) {
+            const dx = i * spacing, dz = j * spacing;
+            const d = Math.hypot(dx, dz);
+            if (d <= R) cand.push({ d, dx, dz });
+          }
+        }
+        cand.sort((a, b) => a.d - b.d || a.dx - b.dx || a.dz - b.dz);
+      }
       for (const c of cand) {
         if (plants.length >= count) break;
         const p = [cx + c.dx * cos - c.dz * sin, cz + c.dx * sin + c.dz * cos];
