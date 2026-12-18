@@ -1,0 +1,204 @@
+/**
+ * SARINA shared agricultural 3D asset catalogue.
+ *
+ * The catalogue is farm-independent. Farm GIS records reference asset IDs;
+ * catalogue entries never create farm features or geographic placements.
+ *
+ * Retrieval order: local licensed asset -> approved source candidates -> pending.
+ * This module intentionally contains no model-generation fallback and performs
+ * no scraping or unauthorised downloads.
+ */
+
+export type FarmAssetCategory =
+  | "date_palm"
+  | "tree"
+  | "water_pool"
+  | "water_tank"
+  | "irrigation"
+  | "pump"
+  | "drainage_channel"
+  | "french_drain"
+  | "drain_grate"
+  | "plowed_soil"
+  | "furrow_ridge"
+  | "greenhouse"
+  | "farm_building"
+  | "tractor"
+  | "harvester"
+  | "packing_equipment";
+
+export type FarmAssetSource = "3d-molier" | "libreria-cad";
+
+export type FarmAssetRecord = {
+  id: string;
+  category: FarmAssetCategory;
+  title: string;
+  runtimePath?: string;
+  previewPath?: string;
+  source: FarmAssetSource | "sarina";
+  sourceUrl?: string;
+  sourceItemUrl?: string;
+  sourceFormat?: string;
+  runtimeFormat?: "glb" | "gltf";
+  licenseStatus: "pending" | "verified" | "purchased" | "not-cleared";
+  attribution?: string;
+  reviewStatus: "candidate" | "approved" | "rejected";
+  notes?: string;
+};
+
+export type FarmAssetResolution =
+  | { status: "local"; asset: FarmAssetRecord }
+  | { status: "source_candidates"; category: FarmAssetCategory; candidates: SourceCandidate[] }
+  | { status: "pending"; category: FarmAssetCategory; message: string };
+
+export type SourceCandidate = {
+  source: FarmAssetSource;
+  title: string;
+  url: string;
+  format: string;
+  availability: "catalogue-listed" | "format-not-verified" | "no-match-confirmed";
+  licenseNote: string;
+  notes: string;
+};
+
+export const APPROVED_FARM_ASSET_SOURCES = {
+  "3d-molier": "https://3dmolier.com/3d-models/farm-equipment",
+  "libreria-cad": "https://www.libreriacad.com/en/blocks/construcciones-agropecuarias/",
+} as const;
+
+/**
+ * Verified catalogue leads from the two approved sources.
+ * These are NOT imported meshes. They remain candidates until the exact file,
+ * conversion rights, commercial use and redistribution terms are verified.
+ */
+export const FARM_ASSET_SOURCE_CANDIDATES: Partial<Record<FarmAssetCategory, SourceCandidate[]>> = {
+  irrigation: [
+    {
+      source: "3d-molier",
+      title: "Irrigation System",
+      url: "https://3dmolier.com/3d-model/irrigation-system",
+      format: "3ds Max / FBX / OBJ variants (GLB not listed)",
+      availability: "catalogue-listed",
+      licenseNote: "Paid model; individual purchase and license review required.",
+      notes: "Detailed textured irrigation model; listed at USD 24 when reviewed.",
+    },
+    {
+      source: "libreria-cad",
+      title: "Irrigation facilities collection",
+      url: "https://libreriacad.com/en/blocks/irrigation-facilities/",
+      format: "Mixed CAD formats; inspect each item",
+      availability: "catalogue-listed",
+      licenseNote: "Review item-specific terms before commercial use or redistribution.",
+      notes: "Includes irrigation networks, pumps, filters, valves, channels and reservoirs; many entries are technical DWG drawings.",
+    },
+  ],
+  drainage_channel: [
+    {
+      source: "libreria-cad",
+      title: "Drainage ditches",
+      url: "https://www.libreriacad.com/en/dwg/drainage-ditches/",
+      format: "DWG",
+      availability: "catalogue-listed",
+      licenseNote: "Download and conversion rights require review.",
+      notes: "Drainage ditch drawing; not a ready-made real-time 3D mesh.",
+    },
+    {
+      source: "libreria-cad",
+      title: "Ditch detail for rural roads",
+      url: "https://libreriacad.com/en/dwg/ditch-detail-for-rural-roads/",
+      format: "DWG",
+      availability: "catalogue-listed",
+      licenseNote: "Download and conversion rights require review.",
+      notes: "Rural drainage ditch technical detail.",
+    },
+  ],
+  french_drain: [
+    {
+      source: "libreria-cad",
+      title: "French drain",
+      url: "https://www.libreriacad.com/en/dwg/french-drain/",
+      format: "DWG",
+      availability: "catalogue-listed",
+      licenseNote: "Download and conversion rights require review.",
+      notes: "Drainage trench filled with rocks for infiltration; technical drawing, not confirmed 3D mesh.",
+    },
+  ],
+  drain_grate: [
+    {
+      source: "3d-molier",
+      title: "Roadside Drain Cover Iron",
+      url: "https://3dmolier.com/3d-model/roadside-drain-cover-iron",
+      format: "3ds Max / FBX / OBJ variants",
+      availability: "catalogue-listed",
+      licenseNote: "Paid model; individual purchase and license review required.",
+      notes: "3D drainage cover/grate; urban detail rather than a full agricultural drain channel.",
+    },
+    {
+      source: "3d-molier",
+      title: "Storm Water Drain Grate Square",
+      url: "https://3dmolier.com/3d-model/storm-water-drain-grate-square",
+      format: "3ds Max / FBX / OBJ variants",
+      availability: "catalogue-listed",
+      licenseNote: "Paid model; individual purchase and license review required.",
+      notes: "3D stormwater grate; use only for matching drain inlet details.",
+    },
+  ],
+  date_palm: [
+    {
+      source: "libreria-cad",
+      title: "3D palm trees collection",
+      url: "https://libreriacad.com/en/blocks/palm-trees-in-3d/",
+      format: "Mixed formats; inspect each item",
+      availability: "catalogue-listed",
+      licenseNote: "Review item-specific license and commercial redistribution rights.",
+      notes: "Candidate palm-tree collection; exact mesh and runtime suitability not yet verified.",
+    },
+  ],
+  farm_building: [
+    {
+      source: "libreria-cad",
+      title: "Agricultural constructions",
+      url: "https://www.libreriacad.com/en/blocks/construcciones-agropecuarias/",
+      format: "Mixed CAD/BIM formats",
+      availability: "catalogue-listed",
+      licenseNote: "Review item-specific terms.",
+      notes: "Buildings, silos, warehouses and agricultural infrastructure; many entries are drawings.",
+    },
+  ],
+  packing_equipment: [
+    {
+      source: "libreria-cad",
+      title: "Food industry and processing equipment categories",
+      url: "https://www.libreriacad.com/en/",
+      format: "Mixed; item not yet verified",
+      availability: "format-not-verified",
+      licenseNote: "Review item-specific terms.",
+      notes: "Category lead only; no specific packing-line 3D mesh confirmed yet.",
+    },
+  ],
+};
+
+/** Empty until individual licensed GLB/glTF assets are actually imported. */
+export const SARINA_FARM_ASSET_BANK: FarmAssetRecord[] = [];
+
+export function resolveFarmAsset(
+  category: FarmAssetCategory,
+  localBank: readonly FarmAssetRecord[] = SARINA_FARM_ASSET_BANK,
+): FarmAssetResolution {
+  const local = localBank.find(
+    (asset) =>
+      asset.category === category &&
+      asset.reviewStatus === "approved" &&
+      asset.licenseStatus === "verified" || false,
+  );
+  if (local) return { status: "local", asset: local };
+
+  const candidates = FARM_ASSET_SOURCE_CANDIDATES[category] ?? [];
+  if (candidates.length) return { status: "source_candidates", category, candidates };
+
+  return {
+    status: "pending",
+    category,
+    message: "No approved local asset or verified candidate exists. Keep the map item pending; do not generate a replacement model.",
+  };
+}
