@@ -400,6 +400,7 @@ footer{background:#fbfaf5;border-top:1px solid #e7e8df}
 .sarina-sales-chat.is-open .sarina-sales-chat-launch{display:none}
 @media(max-width:600px){
   .sarina-sales-chat{inset:0;left:auto;bottom:auto;width:100%;width:100dvw;height:0;z-index:2000;pointer-events:none}
+  .sarina-sales-chat-launch{position:fixed;left:12px;bottom:calc(12px + env(safe-area-inset-bottom));}
   .sarina-sales-chat-panel{
     inset:0!important;
     left:0!important;right:0!important;top:0!important;bottom:0!important;
