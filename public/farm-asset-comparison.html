@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>بررسی تطبیقی مدل‌های کرت‌بندی | SARINA</title>
+<script type="module" src="https://unpkg.com/@google/model-viewer/dist/model-viewer.min.js"></script>
+<style>
+:root{color-scheme:light;--green:#174b35;--muted:#66736c;--line:#dce5df;--paper:#f5f8f5}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:#1b2921;font-family:Tahoma,Arial,sans-serif}
+header{padding:24px clamp(16px,4vw,48px);background:linear-gradient(120deg,#174b35,#327b4e);color:#fff}
+h1{font-size:clamp(20px,3vw,30px);margin:0 0 8px}header p{margin:0;line-height:1.9;max-width:900px;color:#e8f3eb}
+main{max-width:1500px;margin:auto;padding:22px clamp(12px,3vw,32px) 40px}
+.notice{background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px 16px;line-height:1.9;margin-bottom:18px}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.card{background:#fff;border:1px solid var(--line);border-radius:16px;overflow:hidden;min-width:0;box-shadow:0 4px 16px #173c2510}
+.card h2{font-size:17px;margin:0 0 6px}.meta{font-size:12px;color:var(--muted);line-height:1.8}
+model-viewer,.external{width:100%;height:330px;background:linear-gradient(#e9f0e9,#dce8df);display:block}
+.external{border:0}
+.info{padding:14px 16px 16px;line-height:1.8}.tag{display:inline-block;background:#e8f3eb;color:#174b35;border-radius:20px;padding:2px 9px;font-size:11px;margin:4px 0}
+a{color:#17643e;font-weight:bold;text-decoration:none}a:hover{text-decoration:underline}
+small{display:block;color:var(--muted);font-size:11px;margin-top:8px;line-height:1.8}
+footer{padding:16px;color:var(--muted);font-size:12px;line-height:1.8}
+@media(max-width:760px){.grid{grid-template-columns:1fr}.card model-viewer,.external{height:290px}}
+</style>
+</head>
+<body>
+<header><h1>مقایسه سه‌بعدی گزینه‌های کرت‌بندی</h1><p>چهار نمونه را کنار هم بررسی کنید. روی هر مدل لمس کنید و با کشیدن انگشت بچرخانید؛ با دو انگشت بزرگ‌نمایی کنید. این صفحه فقط برای ارزیابی بصری است و هیچ عارضه‌ای را به نقشه یا پرونده مزرعه اضافه نمی‌کند.</p></header>
+<main>
+<div class="notice"><b>نکته ارزیابی:</b> سه مدل اول با الگوی شالیزار و آب ایستاده ساخته شده‌اند. گزینه چهارم یک محوطه چهارقطعه‌ای با مسیرهای جداکننده است و از نظر نمایش تقسیم‌بندی زمین مفیدتر است، اما جزئیات آن معادل کرت‌بندی سنتی ایران نیست.</div>
+<section class="grid">
+<article class="card">
+<model-viewer src="https://assets.stoicsoft.com/1designtool/3d/models/rice-terraces-footpaths/23c7ac2964/model.glb" camera-controls auto-rotate rotation-per-second="12deg" shadow-intensity="0.8" exposure="1" alt="مدل مسیر پشته‌ای میان دو کرت"></model-viewer>
+<div class="info"><h2>۱. Footpaths — پشته و مسیر بین کرت‌ها</h2><span class="tag">۴ × ۴ متر · ۲٬۶۲۰ مثلث · ۲۰۱ KB</span><div class="meta">پشته خاکی برجسته با مسیر عبور، جوی ورودی و پل کوچک. نزدیک‌ترین نمونه به مرز مشترک دو کرت، ولی همراه با آب شالیزاری.</div><a href="https://1designtool.com/3d/models/rice-terraces-footpaths" target="_blank" rel="noreferrer">صفحه اصلی و دریافت مدل</a></div>
+</article>
+<article class="card">
+<model-viewer src="https://assets.stoicsoft.com/1designtool/3d/models/rice-terraces-terrace-tiles-in-curves/dfbc764dfd/model.glb" camera-controls auto-rotate rotation-per-second="12deg" shadow-intensity="0.8" exposure="1" alt="مدل کرت‌های منحنی و پشته‌های خاکی"></model-viewer>
+<div class="info"><h2>۲. Terrace Tiles in Curves — کرت‌های منحنی</h2><span class="tag">۴ × ۴ متر · ۵٬۸۴۸ مثلث · ۴۲۱ KB</span><div class="meta">سه سطح کرت منحنی با پشته‌های خاکی. برای زمین‌های شیب‌دار و تقسیم‌بندی کانتوری مناسب‌تر است؛ بافت شالیزاری دارد.</div><a href="https://1designtool.com/3d/models/rice-terraces-terrace-tiles-in-curves" target="_blank" rel="noreferrer">صفحه اصلی و دریافت مدل</a></div>
+</article>
+<article class="card">
+<iframe class="external" src="https://threejsassets.com/assets/paddy-bund-path-tile-01" title="نمایشگر مدل Paddy Bund Path" loading="lazy" allow="fullscreen"></iframe>
+<div class="info"><h2>۳. Paddy Bund Path Tile — پشته قابل عبور</h2><span class="tag">۲۷٬۸۲۲ مثلث · ۲۱۰ KB</span><div class="meta">پشته‌ای با تاج کوبیده‌شده، کناره‌های سبز، آب و مسیر عبور. مجوز تجاری رایگان اعلام شده؛ دانلود رایگان نیازمند ورود به سایت است.</div><a href="https://threejsassets.com/assets/paddy-bund-path-tile-01" target="_blank" rel="noreferrer">بازکردن نمایشگر و صفحه مدل</a></div>
+</article>
+<article class="card">
+<model-viewer src="https://cdn.3dassets.dev/assets/35180/v1/model.glb" camera-controls auto-rotate rotation-per-second="10deg" shadow-intensity="0.8" exposure="1" alt="مدل محوطه چهار قطعه کشاورزی با مسیرهای جداکننده"></model-viewer>
+<div class="info"><h2>۴. Four Plot Allotment Site — گزینه افزوده‌شده</h2><span class="tag">حدود ۲۰ × ۲۴ متر · ۲۰٬۴۰۰ مثلث</span><div class="meta">چهار قطعه مستقل با مسیر اصلی و مسیر فرعی جداکننده. برای دیدن منطق تقسیم زمین و ارتباط قطعات مناسب است؛ اما دارای سازه‌ها و جزئیات باغچه‌ای است که در پیاده‌سازی نهایی SARINA لازم نیست.</div><a href="https://3dassets.dev/assets/allotments-and-community-garden-four-plo-4119e8f0-starter-scene" target="_blank" rel="noreferrer">صفحه مدل و دریافت GLB</a><small>مجوز اعلام‌شده: CC0 1.0؛ استفاده و تغییر و توزیع مجاز.</small></div>
+</article>
+</section>
+<footer>این‌ها نمونه‌های مرجع برای انتخاب سبک و هندسه‌اند؛ هیچ‌کدام هنوز به بانک runtime سارینا وارد یا در نقشه مزرعه جانمایی نشده‌اند. مدل چهارم یک صحنه کامل است، نه یک قطعه ماژولار خالص؛ در صورت انتخاب، فقط منطق تقسیم‌بندی آن را ملاک قرار می‌دهیم.</footer>
+</main>
+</body></html>
