@@ -208,6 +208,15 @@ export const FARM_ASSET_SOURCE_CANDIDATES: Partial<Record<FarmAssetCategory, Sou
   ],
   farm_building: [
     {
+      source: "poly-molly",
+      title: "Stable Block — configurable Stable / Field Shelter",
+      url: "https://polymolly.dev/model/stable-block",
+      format: "GLB (free download; USDZ; FBX/OBJ with free account)",
+      availability: "catalogue-listed",
+      licenseNote: "Poly Molly Free License 1.2: commercial use and modification permitted; no attribution required; do not redistribute the standalone model.",
+      notes: "Farmer-approved small rural livestock-shelter candidate. Low-poly 2,084 tris; stable form 9.6 × 5.4 × 3.24 m, open field-shelter variant 9.6 × 4.63 × 3.24 m. This is about 52 m² in stable form, not the requested 100 m² footprint; preserve proportions and do not stretch. Actual GLB download, mobile validation and import into SARINA storage remain pending.",
+    },
+    {
       source: "libreria-cad",
       title: "Agricultural constructions",
       url: "https://www.libreriacad.com/en/blocks/construcciones-agropecuarias/",
