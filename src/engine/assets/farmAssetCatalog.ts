@@ -39,7 +39,7 @@ export type FarmAssetRecord = {
   sourceUrl?: string;
   sourceItemUrl?: string;
   sourceFormat?: string;
-  runtimeFormat?: "glb" | "gltf";
+  runtimeFormat?: "glb" | "gltf" | "procedural";
   licenseStatus: "pending" | "verified" | "purchased" | "not-cleared";
   attribution?: string;
   reviewStatus: "candidate" | "approved" | "rejected";
@@ -264,7 +264,19 @@ export const FARM_ASSET_COVERAGE_GAPS: Array<{
 ];
 
 /** Empty until individual licensed GLB/glTF assets are actually imported. */
-export const SARINA_FARM_ASSET_BANK: FarmAssetRecord[] = [];
+export const SARINA_FARM_ASSET_BANK: FarmAssetRecord[] = [
+  {
+    id: "sarina.agriculture.drainage-channel.trapezoid.v1",
+    category: "drainage_channel",
+    title: "Parametric earthen agricultural drainage ditch",
+    runtimePath: "src/engine/assets/drainageChannelGeometry.ts",
+    source: "sarina",
+    runtimeFormat: "procedural",
+    licenseStatus: "verified",
+    reviewStatus: "approved",
+    notes: "SARINA-owned measurable trapezoidal channel geometry. GIS supplies placement and dimensions; optional water surface supported.",
+  },
+];
 
 export function resolveFarmAsset(
   category: FarmAssetCategory,
@@ -276,7 +288,7 @@ export function resolveFarmAsset(
       asset.reviewStatus === "approved" &&
       (asset.licenseStatus === "verified" || asset.licenseStatus === "purchased") &&
       Boolean(asset.runtimePath) &&
-      asset.runtimeFormat === "glb",
+      (asset.runtimeFormat === "glb" || (asset.source === "sarina" && asset.runtimeFormat === "procedural")),
   );
   if (local) return { status: "local", asset: local };
 
