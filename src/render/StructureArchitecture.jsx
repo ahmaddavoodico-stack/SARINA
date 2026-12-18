@@ -56,11 +56,12 @@ function GableRoof({ width, depth, y, color, faded = false, metal = false }) {
   const angle = 0.48;
   return (
     <group position={[0, y, 0]}>
-      <mesh position={[-width * 0.245, 0, 0]} rotation={[0, 0, -angle]} castShadow>
+      {/* The eaves slope down outwards; the ridge is the highest line at x=0. */}
+      <mesh position={[-width * 0.245, 0, 0]} rotation={[0, 0, angle]} castShadow>
         <boxGeometry args={[panelWidth, 0.16, depth + 0.5]} />
         <Surface color={color} roughness={metal ? 0.42 : 0.72} metalness={metal ? 0.58 : 0.04} transparent={faded} opacity={faded ? 0.18 : 1} />
       </mesh>
-      <mesh position={[width * 0.245, 0, 0]} rotation={[0, 0, angle]} castShadow>
+      <mesh position={[width * 0.245, 0, 0]} rotation={[0, 0, -angle]} castShadow>
         <boxGeometry args={[panelWidth, 0.16, depth + 0.5]} />
         <Surface color={color} roughness={metal ? 0.42 : 0.72} metalness={metal ? 0.58 : 0.04} transparent={faded} opacity={faded ? 0.18 : 1} />
       </mesh>
