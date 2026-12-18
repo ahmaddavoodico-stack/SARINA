@@ -84,9 +84,11 @@ triangle count, license and attribution must be recorded individually before use
 
 ## SARINA curated agricultural 3D asset bank — approved source scope
 
-The user has selected exactly these two external catalogues as the source scope for
-SARINA's reusable agricultural asset bank. Do not expand asset discovery to other
-catalogues unless the user explicitly changes this decision.
+The two primary catalogues selected by the user remain 3D Molier and LibreriaCAD.
+A later, explicitly authorised focused search added narrowly scoped supplemental
+references for plowed soil and furrow/ridge surfaces (3DAssets.dev) and an unlicensed
+candidate for an earthen irrigation channel (Fab). These supplemental references do
+not reopen broad asset discovery and must not be treated as imported runtime assets.
 
 ### Approved source A — 3D Molier International
 
@@ -167,19 +169,22 @@ A focused search of the two approved catalogues found the following:
   full agricultural drainage channel:
   https://3dmolier.com/3d-model/roadside-drain-cover-iron
   https://3dmolier.com/3d-model/storm-water-drain-grate-square
-- **Plowed soil and agricultural furrows/ridges:** no matching, verified 3D agricultural
-  model was found in the focused searches of either approved catalogue. Keep
-  `plowed_soil` and `furrow_ridge` as explicit unmet catalogue categories. Do not
-  substitute architectural "ridges", road gutters, or generic soil props.
+- **Plowed soil and agricultural furrows/ridges:** no matching model was found in the
+  two primary catalogues. A later user-authorised focused search found two lightweight
+  CC0 GLB candidates on 3DAssets.dev; they are catalogued but have not yet been copied
+  into SARINA storage or runtime-tested. Do not substitute architectural "ridges",
+  road gutters, or generic soil props.
 - **Irrigation:** 3D Molier's Irrigation System is a paid detailed 3D model (listed at
   USD 24 when reviewed) with 3ds Max/FBX/OBJ variants; GLB is not listed on its page:
   https://3dmolier.com/3d-model/irrigation-system
 
 The initial source leads and their statuses are recorded in
-`src/engine/assets/farmAssetCatalog.ts`. This is a catalogue/resolver foundation only:
-the local bank is intentionally empty until individually licensed files are imported.
-The resolver accepts only approved, licensed GLB assets with a runtime path; otherwise
-it returns source candidates or a pending state. No model-generation fallback exists.
+`src/engine/assets/farmAssetCatalog.ts`. The SARINA-owned bank now contains reusable
+parametric geometry for earthen ponds and drainage channels, plus the corrected gable-
+roof farmhouse component. External GLB candidates remain catalogued but are not yet
+copied into SARINA storage or runtime-tested. The resolver accepts only approved,
+licensed GLB assets or approved SARINA-owned procedural components; otherwise it
+returns source candidates or a pending state. No unapproved model-generation fallback exists.
 
 ### Supplemental source discovered for field soil, furrows and irrigation channels
 
@@ -295,10 +300,12 @@ These are comparison references only. None is approved as a final SARINA runtime
 ## Five-part cultivation and perimeter drainage preview — 2026-12-19
 
 - Interactive preview page: `public/farm-cultivation-design-preview.html`.
-- The page presents a five-section conceptual field: sections 1 and 5 are left uncropped, section 2 uses the CC0 Dug Earth Plot Tile as a juy-and-ridge reference, section 3 uses the CC0 ploughed-field tile, and section 4 remains undecided.
+- The current concept is five longitudinal sections: section 1 remains uncropped; section 2 is reserved for furrows/ridges and the farm-service row; section 3 uses the ploughed-field tile; sections 4 and 5 contain four adjustable earthen-pond concepts and uncropped ground.
+- The farm-service row requested for section 2 comprises a 100 m² livestock building, a 20 m² warehouse, five prefabricated pools, a 3 m access road along the boundary, and date palms behind the pools. The section length must be checked against actual footprints and safe clearances before the mockup is finalised.
 - A reusable trapezoidal earthen drainage channel is shown around the perimeter, with an optional water surface toggle.
 - The preview is intentionally isolated from farm records: it does not write GIS geometry, create `farm_map_features`, or confirm any field division or hydraulic dimensions.
-- The page currently uses a schematic rectangular 20 × 40 scene solely to compare appearance. It is not a surveyed representation of Sabz Nasehi. Before integration into the farm map, derive the five segments and perimeter channel from the authoritative field polygon, preserve GIS coordinates, and obtain farmer confirmation.
+- The current 20 × 40 scene is schematic only and is not a surveyed representation of Sabz Nasehi. The farmer approved taking 6 m from section 1 and 6 m from section 3 to lengthen section 2; this gives section 2 20 m in the existing 40 m mockup, which still requires a fit check for the entire same-row facility arrangement.
+- Before integration into the farm map, derive the five segments and perimeter channel from the authoritative field polygon, preserve GIS coordinates, and obtain farmer confirmation.
 - Runtime GLBs are loaded from their source CDN for this preview only. The files have not yet been copied into SARINA-controlled asset storage.
 
 
@@ -310,3 +317,11 @@ These are comparison references only. None is approved as a final SARINA runtime
 - Each preview pond can be selected and resized independently in length and width. The preview values are illustrative only; they do not represent surveyed dimensions or approved construction dimensions.
 - The pond model is SARINA-owned parametric geometry, not a third-party icon/GLB. The existing generic `pond` renderer remains a simplified visual and is not treated as the final earthen-pond model.
 - No pond structures, counts or locations are written to the farm record. GIS-derived placement, soil suitability, embankment stability, water supply, overflow and safe access still require engineering review and farmer confirmation.
+
+
+## Corrected farmhouse model and asset-bank registration — 2026-12-19
+
+- Corrected the two roof-panel rotations in `src/render/StructureArchitecture.jsx`: the gable ridge is now the highest central line and both eaves slope down outwards. The prior sign pairing made the roof valley-shaped / visually inverted.
+- Registered the reusable SARINA-owned farmhouse component as `sarina.agriculture.farmhouse.gable.v1` in `src/engine/assets/farmAssetCatalog.ts`.
+- The Sabz Nasehi residence is the existing confirmed farm asset record; its stable asset ID and GIS point must be preserved. Only its rendered model is being corrected. The current record's dimensions are explicitly display-scale-only and must not be treated as surveyed building measurements.
+- This component is reused by the farm-scene structure renderer; the bank entry does not create a second house record or move the residence.
