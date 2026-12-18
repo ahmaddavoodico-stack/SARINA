@@ -325,3 +325,12 @@ These are comparison references only. None is approved as a final SARINA runtime
 - Registered the reusable SARINA-owned farmhouse component as `sarina.agriculture.farmhouse.gable.v1` in `src/engine/assets/farmAssetCatalog.ts`.
 - The Sabz Nasehi residence is the existing confirmed farm asset record; its stable asset ID and GIS point must be preserved. Only its rendered model is being corrected. The current record's dimensions are explicitly display-scale-only and must not be treated as surveyed building measurements.
 - This component is reused by the farm-scene structure renderer; the bank entry does not create a second house record or move the residence.
+
+
+## Approved 44 m schematic layout and prefabricated farm pools — 2026-12-19
+
+- The farmer approved extending the schematic preview from 40 m to 44 m so section 2 can be 24 m long. The five section lengths are now 2 m, 24 m, 2 m, 8 m and 8 m (total 44 m); the preview width remains 20 m.
+- Section 2's service row is ordered from its beginning: a 10 × 10 m livestock building (100 m²), a 5 × 4 m warehouse (20 m²), then five prefabricated pool representations in one longitudinal row. A 3 m access road runs along the field boundary, with a row of date palms behind the pools.
+- The five preview pool bodies are compact visual placeholders, not approved construction specifications. A reusable SARINA-owned parametric pool asset has also been created at `src/engine/assets/prefabFarmPoolGeometry.ts` and registered as `sarina.agriculture.prefab-farm-pool.parametric.v1` in the shared asset bank.
+- Section 2 retains its furrow/ridge surface; section 3 is now a narrow 2 m ploughed strip because the farmer's approved 6 m reduction is retained. Sections 1, 4 and 5 retain their approved uncropped / earthen-pond roles.
+- The preview remains a schematic 20 × 44 m layout, not the actual 7.434 ha farm's surveyed geometry. It writes no GIS or farm-record data. Actual placement, footprints, clearances, road alignment, pool capacities, structural details and tree coordinates must be derived from authoritative GIS and confirmed by the farmer before field implementation.
