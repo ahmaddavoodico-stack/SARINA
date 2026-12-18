@@ -133,10 +133,10 @@ function buildDocument(farm: Farm, fields: Field[], crops: Crop[], trees: any[],
     if (!dossier) return stored;
     return {
       ...stored,
-      tree_count: stored.tree_count ?? Number(dossier.tree_count) || null,
-      tree_age_years: stored.tree_age_years ?? Number(dossier.tree_age_years) || null,
-      plant_height_m: stored.plant_height_m ?? Number(dossier.tree_height_m) || null,
-      plant_spacing_m: stored.plant_spacing_m ?? Number(dossier.plant_spacing_m) || null,
+      tree_count: stored.tree_count ?? (Number(dossier.tree_count) || null),
+      tree_age_years: stored.tree_age_years ?? (Number(dossier.tree_age_years) || null),
+      plant_height_m: stored.plant_height_m ?? (Number(dossier.tree_height_m) || null),
+      plant_spacing_m: stored.plant_spacing_m ?? (Number(dossier.plant_spacing_m) || null),
       row_spacing_m: stored.row_spacing_m ?? Number(dossier.row_spacing_m ?? dossier.plant_spacing_m) || null,
       planting_pattern: stored.planting_pattern || dossier.planting_pattern || "regular",
     };
