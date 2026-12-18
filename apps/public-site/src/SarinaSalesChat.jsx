@@ -70,7 +70,7 @@ export default function SarinaSalesChat() {
 
   async function send() {
     const text = draft.trim();
-    if (!text || !token || busy) return;
+    if (!text || busy) return;
     setBusy(true);
     setError("");
     try {
