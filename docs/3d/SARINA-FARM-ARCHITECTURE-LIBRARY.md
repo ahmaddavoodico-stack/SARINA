@@ -290,3 +290,13 @@ A visual comparison page is available at `/farm-asset-comparison.html` (source: 
 4. **Four Plot Allotment Site (3DAssets.dev):** 20.235 × 3.319 × 24.86 m, about 20.4k triangles; four separate cultivated plots divided by paths. The page declares CC0 1.0. This is the additional selected reference because it communicates the overall multi-plot layout, although it includes garden props and is not a clean Iranian agricultural basin asset.
 
 These are comparison references only. None is approved as a final SARINA runtime asset yet. In particular, the rice-terrace models include standing water and should not be copied literally for dry-field krating. The preferred final SARINA implementation remains a clean, reusable, GIS-driven basin-and-earth-bund component with farmer-confirmed geometry and no decorative props.
+
+
+## Five-part cultivation and perimeter drainage preview — 2026-12-19
+
+- Interactive preview page: `public/farm-cultivation-design-preview.html`.
+- The page presents a five-section conceptual field: sections 1 and 5 are left uncropped, section 2 uses the CC0 Dug Earth Plot Tile as a juy-and-ridge reference, section 3 uses the CC0 ploughed-field tile, and section 4 remains undecided.
+- A reusable trapezoidal earthen drainage channel is shown around the perimeter, with an optional water surface toggle.
+- The preview is intentionally isolated from farm records: it does not write GIS geometry, create `farm_map_features`, or confirm any field division or hydraulic dimensions.
+- The page currently uses a schematic rectangular 20 × 40 scene solely to compare appearance. It is not a surveyed representation of Sabz Nasehi. Before integration into the farm map, derive the five segments and perimeter channel from the authoritative field polygon, preserve GIS coordinates, and obtain farmer confirmation.
+- Runtime GLBs are loaded from their source CDN for this preview only. The files have not yet been copied into SARINA-controlled asset storage.
