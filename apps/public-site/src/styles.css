@@ -424,3 +424,11 @@ footer{background:#fbfaf5;border-top:1px solid #e7e8df}
   .sarina-sales-chat-panel{max-height:min(680px,calc(100dvh - 112px))}
   .sarina-sales-chat-messages{min-height:0;flex:1}
 }
+
+
+/* Compact consent beside the always-visible free-text sales composer */
+.sarina-sales-chat-consent{display:grid;gap:8px;padding:10px 13px 0;border-top:1px solid #e6ecdf}
+.sarina-sales-chat-consent label{display:flex;align-items:flex-start;gap:8px;color:#65766a;font-size:10px;line-height:1.8}
+.sarina-sales-chat-consent input[type=checkbox]{flex:0 0 auto;margin-top:4px;accent-color:#176b3a}
+.sarina-sales-chat-consent [data-sitekey],.sarina-sales-chat-consent iframe{max-width:100%}
+.sarina-sales-chat-consent .sarina-sales-chat-error{margin:0}
