@@ -246,6 +246,11 @@ export const FARM_ASSET_COVERAGE_GAPS: Array<{
     detail: "SARINA has an approved reusable parametric trapezoidal earthen ditch geometry; exact GIS placement, dimensions and field-specific hydraulic design remain pending. External Fab/DWG candidates are not imported.",
   },
   {
+    category: "water_pool",
+    status: "partial-match",
+    detail: "SARINA has a reusable parametric earthen pond geometry with adjustable basin length, width, depth and bank width. Four preview instances are conceptual only; GIS placement, water balance, safety slopes and farmer confirmation remain pending.",
+  },
+  {
     category: "french_drain",
     status: "technical-drawing-only",
     detail: "French drain reference is a DWG trench detail; no runtime mesh is verified.",
@@ -264,6 +269,17 @@ export const FARM_ASSET_COVERAGE_GAPS: Array<{
 
 /** Approved local SARINA geometry plus any individually licensed imported GLB/glTF assets. */
 export const SARINA_FARM_ASSET_BANK: FarmAssetRecord[] = [
+  {
+    id: "sarina.agriculture.earthen-pond.parametric.v1",
+    category: "water_pool",
+    title: "Parametric earthen farm pond with sloped basin and soil berm",
+    runtimePath: "src/engine/assets/earthenPondGeometry.ts",
+    source: "sarina",
+    runtimeFormat: "procedural",
+    licenseStatus: "verified",
+    reviewStatus: "approved",
+    notes: "Reusable metre-scaled geometry. Each pond has independently adjustable inner length, width, depth, bank width and optional water depth; placement and dimensions must come from confirmed farm design.",
+  },
   {
     id: "sarina.agriculture.drainage-channel.trapezoid.v1",
     category: "drainage_channel",
