@@ -5,7 +5,7 @@ export type WaybackRelease = {
   itemTitle: string;
   itemURL: string;
   metadataLayerUrl: string;
-  layerIdentifier: string;
+  layerIdentifier?: string;
   releaseNum: number;
   releaseDateLabel: string;
   releaseDatetime: number;
