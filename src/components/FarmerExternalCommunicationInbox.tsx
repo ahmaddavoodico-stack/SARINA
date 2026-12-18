@@ -34,7 +34,7 @@ export default function FarmerExternalCommunicationInbox({userId,channel,onOpenS
     if(channel==="all"||channel==="buyers"){
      const {data:buyerInbox,error:buyerInboxError}=await supabase.functions.invoke("farmer-marketplace-buyer-inbox",{body:{action:"list"}});
      if(buyerInboxError||!buyerInbox?.ok)throw buyerInboxError||new Error("دریافت صندوق سفارش‌های خریداران انجام نشد.");
-     publicOrderInbox=(buyerInbox.threads||[]).map((thread:any)=>({...thread,id:thread.id,thread_id:thread.id,kind:"public_order_inbox",order_number:thread.orders?.[0]?.order_number||"گفت‌وگو",buyer_name:thread.buyer?.display_name||"خریدار",buyer_profile_id:thread.buyer_profile_id,placed_at:thread.orders?.[0]?.placed_at||thread.last_message_at,messages:[]}));
+     publicOrderInbox=(buyerInbox.threads||[]).map((thread:any)=>({...thread,id:thread.id,thread_id:thread.id,kind:"public_order_inbox",order_number:thread.orders?.[0]?.order_number||"گفت‌وگو",buyer_name:thread.buyer?.display_name||"خریدار",buyer_profile_id:thread.buyer_profile_id,updated_at:thread.last_message_at,created_at:thread.last_message_at,placed_at:thread.orders?.[0]?.placed_at||thread.last_message_at,messages:[]}));
     }
     const [q,l,c,o]=await Promise.all([
      db.from("marketplace_quote_requests").select("id,seller_id,product_id,buyer_user_id,quantity,unit_label,message,status,seller_response,created_at,updated_at").in("seller_id",sellerIds).order("updated_at",{ascending:false}).limit(100),
