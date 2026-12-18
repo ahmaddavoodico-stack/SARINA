@@ -134,8 +134,17 @@ export default function SarinaSalesChat() {
     return () => { alive = false; window.clearInterval(timer); };
   }, [token, after]);
 
-  return <div className="sarina-sales-chat" dir="rtl">
-    {open && <section className="sarina-sales-chat-panel" aria-label="گفت‌وگوی فروش سارینا">
+  useEffect(() => {
+    if (!open) return;
+    const onKeyDown = event => {
+      if (event.key === "Escape") setOpen(false);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [open]);
+
+  return <div className={"sarina-sales-chat" + (open ? " is-open" : "")} dir="rtl">
+    {open && <section className="sarina-sales-chat-panel" role="dialog" aria-modal="true" aria-label="گفت‌وگوی خرید با سارینا">
       <header><span><span aria-hidden="true">◉</span> همراه خرید سارینا</span><button type="button" onClick={() => setOpen(false)} aria-label="بستن">×</button></header>
       {!initialized ? <div className="sarina-sales-chat-start">
         <span aria-hidden="true">✓</span><strong>برای انتخاب آگاهانه کنارتم</strong>
@@ -144,7 +153,7 @@ export default function SarinaSalesChat() {
         <label><input type="checkbox" checked={followConsent} onChange={e => setFollowConsent(e.target.checked)} /> اجازه می‌دهم در صورت درخواست خودم، فروشنده از همین گفت‌وگو پیگیری کند. (اختیاری)</label>
         {siteKey ? <><div ref={mountRef} /><button type="button" disabled={!consent || !verified || busy} onClick={() => void start()}>{busy ? "در حال اتصال…" : "شروع گفت‌وگو"}</button></> : <p className="sarina-sales-chat-error">راه‌اندازی بررسی امنیتی هنوز کامل نشده است.</p>}
       </div> : <>
-        <div className="sarina-sales-chat-messages">{messages.map((m, i) => <div key={i} className={"sarina-sales-chat-message " + m.role}><small>{m.role === "customer" ? "شما" : m.role === "seller" ? "فروشنده" : "سارینا"}</small><p>{m.text}</p></div>)}{busy && <span className="sarina-sales-chat-typing">سارینا در حال بررسی…</span>}</div>
+        <div className="sarina-sales-chat-messages" aria-live="polite" aria-relevant="additions">{messages.map((m, i) => <div key={i} className={"sarina-sales-chat-message " + m.role}><small>{m.role === "customer" ? "شما" : m.role === "seller" ? "فروشنده" : "سارینا"}</small><p>{m.text}</p></div>)}{busy && <span className="sarina-sales-chat-typing">سارینا در حال بررسی…</span>}</div>
         {products.length > 0 && <div className="sarina-sales-chat-products"><strong>محصولات منطبق از کاتالوگ تأییدشده</strong>{products.map(p => <article key={p.id}><b>{p.name}</b><span>{p.seller_name}</span><small>{p.price === null ? "قیمت نیازمند استعلام" : Number(p.price).toLocaleString("fa-IR") + " " + p.currency + " / " + p.unit_label}</small><small>حداقل سفارش: {p.minimum_order_qty} {p.unit_label}</small><small>{[p.origin_region, p.origin_country].filter(Boolean).join("، ") || "مبدأ اعلام نشده"}</small></article>)}</div>}
         <form onSubmit={e => { e.preventDefault(); void send(); }}><input value={draft} onChange={e => setDraft(e.target.value)} placeholder="نیازت رو برام بنویس…" maxLength={4000} /><button type="submit" disabled={!draft.trim() || busy} aria-label="ارسال">➤</button></form>
       </>}

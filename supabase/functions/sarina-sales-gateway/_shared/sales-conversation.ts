@@ -61,9 +61,6 @@ function cleanText(value: unknown, maxLength: number): string | undefined {
 
 /** Return exactly one next question; never present a long intake form. */
 export function getNextSalesStep(profile: SalesProfile): SalesNextStep {
-  if (!profile.buyerType) {
-    return { kind: "ask", field: "buyerType", promptKey: "sales.discovery.buyer_type" };
-  }
   if (!profile.productNeed?.trim()) {
     return { kind: "ask", field: "productNeed", promptKey: "sales.discovery.product_need" };
   }
