@@ -150,6 +150,37 @@ should be evaluated first when acquiring the initial bank:
   candidate sources for processing and packing equipment; no specific packing-line
   mesh has yet been confirmed, so do not mark this category as covered.
 
+### Drainage, plowed soil and furrow/ridge coverage review
+
+A focused search of the two approved catalogues found the following:
+
+- **Drainage ditch:** LibreriaCAD lists drainage-ditch drawings and rural-road ditch
+  details in DWG. These are useful engineering references, but not confirmed ready-made
+  3D meshes:
+  https://www.libreriacad.com/en/dwg/drainage-ditches/
+  https://libreriacad.com/en/dwg/ditch-detail-for-rural-roads/
+- **French drain:** LibreriaCAD lists a French drain trench filled with rocks for
+  infiltration, in DWG format:
+  https://www.libreriacad.com/en/dwg/french-drain/
+- **Drain inlets/grates:** 3D Molier lists 3D roadside drain covers and storm-water
+  grates, including FBX/OBJ variants. These represent inlet covers/grates, not the
+  full agricultural drainage channel:
+  https://3dmolier.com/3d-model/roadside-drain-cover-iron
+  https://3dmolier.com/3d-model/storm-water-drain-grate-square
+- **Plowed soil and agricultural furrows/ridges:** no matching, verified 3D agricultural
+  model was found in the focused searches of either approved catalogue. Keep
+  `plowed_soil` and `furrow_ridge` as explicit unmet catalogue categories. Do not
+  substitute architectural "ridges", road gutters, or generic soil props.
+- **Irrigation:** 3D Molier's Irrigation System is a paid detailed 3D model (listed at
+  USD 24 when reviewed) with 3ds Max/FBX/OBJ variants; GLB is not listed on its page:
+  https://3dmolier.com/3d-model/irrigation-system
+
+The initial source leads and their statuses are recorded in
+`src/engine/assets/farmAssetCatalog.ts`. This is a catalogue/resolver foundation only:
+the local bank is intentionally empty until individually licensed files are imported.
+The resolver accepts only approved, licensed GLB assets with a runtime path; otherwise
+it returns source candidates or a pending state. No model-generation fallback exists.
+
 ### Required SARINA asset-bank behaviour
 
 1. **One shared bank, not per-farm generation.** Store each approved model once in a
