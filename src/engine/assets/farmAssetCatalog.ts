@@ -65,7 +65,8 @@ export const APPROVED_FARM_ASSET_SOURCES = {
   "3d-molier": "https://3dmolier.com/3d-models/farm-equipment",
   "libreria-cad": "https://www.libreriacad.com/en/blocks/construcciones-agropecuarias/",
   "3dassets.dev": "https://3dassets.dev/",
-  fab: "https://www.fab.com/",\n  "poly-molly": "https://polymolly.dev/library",
+  fab: "https://www.fab.com/",
+  "poly-molly": "https://polymolly.dev/library",
 } as const;
 
 /**
@@ -141,6 +142,17 @@ export const FARM_ASSET_SOURCE_CANDIDATES: Partial<Record<FarmAssetCategory, Sou
       availability: "catalogue-listed",
       licenseNote: "Download and conversion rights require review.",
       notes: "Rural drainage ditch technical detail.",
+    },
+  ],
+  water_tank: [
+    {
+      source: "fab",
+      title: "Round Water Tank — Francesco Milanese",
+      url: "https://www.fab.com/listings/0f60594f-3b80-4c0b-a52a-4a2516d9978c",
+      format: "FBX / OBJ / GLB listing formats; exact downloadable package to verify",
+      availability: "catalogue-listed",
+      licenseNote: "Fab license and purchase terms have not yet been verified; do not download/import until checked.",
+      notes: "Farmer approved this visual candidate for the approximately 25 m² circular prefabricated pool. Target water-surface diameter is about 5.64 m. Published exact dimensions and final package contents remain unverified; inspect the purchased/downloaded mesh and preserve its proportions. Listed geometry is about 55,766 vertices / 55,012 quad faces (roughly 110k triangles), so mobile LOD/optimization is required before runtime use. Candidate only, not installed.",
     },
   ],
   irrigation: [
