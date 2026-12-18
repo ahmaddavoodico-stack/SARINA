@@ -122,7 +122,25 @@ export const FARM_ASSET_SOURCE_CANDIDATES: Partial<Record<FarmAssetCategory, Sou
       format: "GLB",
       availability: "catalogue-listed",
       licenseNote: "Fab license terms were not verified in this review; do not download/import until license is checked.",
-      notes: "Agricultural earth channel with rounded trough and raised banks; 40,000 triangles, PBR 2K textures. Visual match for a small earthen irrigation/drainage channel, but relatively heavy for mobile.",
+      notes: "Agricultural earth channel with rounded trough and raised banks; 40,000 triangles, PBR 2K textures. Visual candidate only; license must be checked before import.",
+    },
+    {
+      source: "libreria-cad",
+      title: "Drainage ditches",
+      url: "https://www.libreriacad.com/en/dwg/drainage-ditches/",
+      format: "DWG",
+      availability: "catalogue-listed",
+      licenseNote: "Download and conversion rights require review.",
+      notes: "Drainage ditch drawing; not a ready-made real-time 3D mesh.",
+    },
+    {
+      source: "libreria-cad",
+      title: "Ditch detail for rural roads",
+      url: "https://libreriacad.com/en/dwg/ditch-detail-for-rural-roads/",
+      format: "DWG",
+      availability: "catalogue-listed",
+      licenseNote: "Download and conversion rights require review.",
+      notes: "Rural drainage ditch technical detail.",
     },
   ],
   irrigation: [
@@ -145,26 +163,7 @@ export const FARM_ASSET_SOURCE_CANDIDATES: Partial<Record<FarmAssetCategory, Sou
       notes: "Includes irrigation networks, pumps, filters, valves, channels and reservoirs; many entries are technical DWG drawings.",
     },
   ],
-  drainage_channel: [
-    {
-      source: "libreria-cad",
-      title: "Drainage ditches",
-      url: "https://www.libreriacad.com/en/dwg/drainage-ditches/",
-      format: "DWG",
-      availability: "catalogue-listed",
-      licenseNote: "Download and conversion rights require review.",
-      notes: "Drainage ditch drawing; not a ready-made real-time 3D mesh.",
-    },
-    {
-      source: "libreria-cad",
-      title: "Ditch detail for rural roads",
-      url: "https://libreriacad.com/en/dwg/ditch-detail-for-rural-roads/",
-      format: "DWG",
-      availability: "catalogue-listed",
-      licenseNote: "Download and conversion rights require review.",
-      notes: "Rural drainage ditch technical detail.",
-    },
-  ],
+
   french_drain: [
     {
       source: "libreria-cad",
@@ -233,8 +232,8 @@ export const FARM_ASSET_SOURCE_CANDIDATES: Partial<Record<FarmAssetCategory, Sou
 
 /**
  * Coverage gaps are explicit so SARINA never silently substitutes a visually
- * unrelated model. Drainage is currently represented by technical drawings and
- * drain-cover meshes only; no verified complete farm ditch mesh is imported.
+ * unrelated model. The farm drainage ditch is available as SARINA-owned parametric
+ * geometry; external drainage candidates remain pending license/runtime review.
  */
 export const FARM_ASSET_COVERAGE_GAPS: Array<{
   category: FarmAssetCategory;
@@ -243,8 +242,8 @@ export const FARM_ASSET_COVERAGE_GAPS: Array<{
 }> = [
   {
     category: "drainage_channel",
-    status: "technical-drawing-only",
-    detail: "Drainage ditch references exist as DWG; no licensed, optimised farm drainage-channel GLB is imported.",
+    status: "partial-match",
+    detail: "SARINA has an approved reusable parametric trapezoidal earthen ditch geometry; exact GIS placement, dimensions and field-specific hydraulic design remain pending. External Fab/DWG candidates are not imported.",
   },
   {
     category: "french_drain",
@@ -263,7 +262,7 @@ export const FARM_ASSET_COVERAGE_GAPS: Array<{
   },
 ];
 
-/** Empty until individual licensed GLB/glTF assets are actually imported. */
+/** Approved local SARINA geometry plus any individually licensed imported GLB/glTF assets. */
 export const SARINA_FARM_ASSET_BANK: FarmAssetRecord[] = [
   {
     id: "sarina.agriculture.drainage-channel.trapezoid.v1",
