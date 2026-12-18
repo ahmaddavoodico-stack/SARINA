@@ -5,7 +5,8 @@ import VoiceMessageControls from "./VoiceMessageControls";
 
 type Channel="sellers"|"buyers"|"institutions"|"all";
 type Props={userId:string;channel:Channel;onOpenSarina?:()=>void;onOpenSpecialists?:()=>void;sarinaUnreadCount?:number};
-const db=supabase as any;\nconst inboxSnapshotCache=new Map<string,{rows:any[];savedAt:number}>();
+const db=supabase as any;
+const inboxSnapshotCache=new Map<string,{rows:any[];savedAt:number}>();
 const stamp=(v:string)=>new Date(v).toLocaleString("fa-IR",{dateStyle:"short",timeStyle:"short"});
 const labels:Record<Channel,{title:string;hint:string;icon:any}>={
  sellers:{title:"پیام شرکت‌ها و تأمین‌کنندگان",hint:"گفت‌وگو درباره درخواست‌های قیمت و سفارش‌های شما",icon:Store},
@@ -16,8 +17,11 @@ const labels:Record<Channel,{title:string;hint:string;icon:any}>={
 export default function FarmerExternalCommunicationInbox({userId,channel,onOpenSarina,onOpenSpecialists,sarinaUnreadCount=0}:Props){
  const[rows,setRows]=useState<any[]>([]);const[active,setActive]=useState<any|null>(null);const[activeBuyerKey,setActiveBuyerKey]=useState<string|null>(null);const[messages,setMessages]=useState<any[]>([]);
  const[draft,setDraft]=useState("");const[replyTo,setReplyTo]=useState<any|null>(null);const[loading,setLoading]=useState(true);const[sending,setSending]=useState(false);const[notice,setNotice]=useState("");const[specialistUnread,setSpecialistUnread]=useState(0);
- const refresh=useCallback(async()=>{
-  if(!supabase||!userId)return;setLoading(true);setNotice("");
+ const refresh=useCallback(async(force=false)=>{
+  if(!supabase||!userId)return;
+  const cacheKey=userId+":"+channel;const cached=inboxSnapshotCache.get(cacheKey);
+  if(!force&&cached&&Date.now()-cached.savedAt<45000){setRows(cached.rows);setLoading(false);return;}
+  setLoading(true);setNotice("");
   try{
    const [sellerResult,buyerConversations]=await Promise.all([
     db.from("marketplace_sellers").select("id").eq("owner_user_id",userId),
@@ -88,7 +92,8 @@ export default function FarmerExternalCommunicationInbox({userId,channel,onOpenS
     const conversationId=x.kind==="quote"?quoteConversationMap.get(x.id):x.kind==="produce_conversation"?x.id:null;
     const unreadCount=x.kind==="institution"?(institutionUnreadMap.get(x.id)||0):conversationId?(marketUnreadMap.get(conversationId)||0):x.kind==="public_order_inbox"?(x.unread_count||0):0;
     return {...x,buyer_name:x.buyer_name||buyerNameMap.get(x.buyer_profile_id||x.buyer_user_id)||"خریدار",seller_name:sellerNameMap.get(x.seller_id)||"شرکت یا تأمین‌کننده",unread_count:unreadCount};
-   }));
+   });
+   inboxSnapshotCache.set(cacheKey,{rows:nextRows,savedAt:Date.now()});setRows(nextRows);
   }catch(e){setNotice(e instanceof Error?e.message:"دریافت پیام‌ها انجام نشد.");}
   finally{setLoading(false);}
  },[userId,channel]);
@@ -96,9 +101,10 @@ export default function FarmerExternalCommunicationInbox({userId,channel,onOpenS
  useEffect(()=>{
   const client=supabase;if(!client||!userId)return;
   const live=client.channel("farmer-inbox-live-"+userId)
-   .on("postgres_changes",{event:"*",schema:"public",table:"marketplace_messages"},()=>{void refresh();})
-   .on("postgres_changes",{event:"*",schema:"public",table:"institutional_messages"},()=>{void refresh();})
-   .on("postgres_changes",{event:"*",schema:"public",table:"expert_case_notifications",filter:"recipient_user_id=eq."+userId},()=>{void refresh();})
+   .on("postgres_changes",{event:"*",schema:"public",table:"marketplace_messages"},()=>{void refresh(true);})
+   .on("postgres_changes",{event:"*",schema:"public",table:"marketplace_buyer_inbox_messages"},()=>{void refresh(true);})
+   .on("postgres_changes",{event:"*",schema:"public",table:"institutional_messages"},()=>{void refresh(true);})
+   .on("postgres_changes",{event:"*",schema:"public",table:"expert_case_notifications",filter:"recipient_user_id=eq."+userId},()=>{void refresh(true);})
    .subscribe();
   return()=>{void client.removeChannel(live);};
  },[userId,refresh]);
@@ -138,7 +144,11 @@ export default function FarmerExternalCommunicationInbox({userId,channel,onOpenS
     const {data,error}=await db.rpc("sarina_sales_gateway_get_seller_thread",{p_lead_id:row.id});
     if(error)throw error;setMessages(data||[]);
    }else if(row.kind==="public_order_inbox"){
-    setMessages(row.messages||[]);setReplyTo(null);
+    const {data,error}=await db.functions.invoke("farmer-marketplace-buyer-inbox",{body:{action:"thread",thread_id:row.thread_id||row.id}});
+    if(error||!data?.ok)throw error||new Error("دریافت پیام‌های این خریدار انجام نشد.");
+    const detail=data.thread||{};setMessages(detail.messages||[]);
+    setActive((current:any)=>current?.id===row.id?{...current,...detail,orders:detail.orders||row.orders||[]}:current);
+    setReplyTo(null);
    }
   }catch(e){setNotice(e instanceof Error?e.message:"دریافت متن گفت‌وگو ممکن نشد.");}
  };
@@ -177,7 +187,7 @@ export default function FarmerExternalCommunicationInbox({userId,channel,onOpenS
    const {data,error}=await db.functions.invoke("farmer-marketplace-buyer-inbox",{body:form});
    if(error||!data?.ok)throw error||new Error("ارسال پیام صوتی انجام نشد.");
    setMessages(current=>[...current,data.message]);setReplyTo(null);
-   await refresh();
+   await refresh(true);
   }catch(e){setNotice(e instanceof Error?e.message:"ارسال پیام صوتی انجام نشد.");}
   finally{setSending(false);}
  };
