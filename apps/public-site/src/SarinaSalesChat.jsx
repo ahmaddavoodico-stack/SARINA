@@ -2,11 +2,9 @@ import React, { useEffect, useRef, useState } from "react";
 
 const endpoint = (import.meta.env.VITE_SUPABASE_URL || "").replace(/\/$/, "") + "/functions/v1/sarina-sales-gateway";
 const siteKey = import.meta.env.VITE_TURNSTILE_SITE_KEY;
-const consentVersion = "sales-v1";
 
 export default function SarinaSalesChat() {
   const [open, setOpen] = useState(false);
-  const [consent, setConsent] = useState(false);
   const [verified, setVerified] = useState("");
   const [token, setToken] = useState("");
   const [draft, setDraft] = useState("");
@@ -76,14 +74,10 @@ export default function SarinaSalesChat() {
     try {
       let activeToken = token;
       if (!activeToken) {
-        if (!consent) throw new Error("برای پاسخ‌گویی، لطفاً رضایت پردازش پیام را تأیید کن.");
         if (!verified) throw new Error("لطفاً بررسی امنیتی را تکمیل کن.");
         const session = await call({
           action: "create_session",
           channel: "web",
-          data_processing_consent: true,
-          follow_up_consent: false,
-          consent_version: consentVersion,
           turnstile_token: verified,
           attribution: { source: "sarina_store", referrer_host: location.hostname }
         });
@@ -142,10 +136,8 @@ export default function SarinaSalesChat() {
         {busy && <span className="sarina-sales-chat-typing">سارینا در حال بررسی…</span>}
       </div>
       {products.length > 0 && <div className="sarina-sales-chat-products"><strong>محصولات منطبق از کاتالوگ تأییدشده</strong>{products.map(p => <article key={p.id}><b>{p.name}</b><span>{p.seller_name}</span><small>{p.price === null ? "قیمت نیازمند استعلام" : Number(p.price).toLocaleString("fa-IR") + " " + p.currency + " / " + p.unit_label}</small><small>حداقل سفارش: {p.minimum_order_qty} {p.unit_label}</small><small>{[p.origin_region, p.origin_country].filter(Boolean).join("، ") || "مبدأ اعلام نشده"}</small></article>)}</div>}
-      {!token && <div className="sarina-sales-chat-consent">
-        <label><input type="checkbox" checked={consent} onChange={e => setConsent(e.target.checked)} /> با پردازش پیامم برای پاسخ‌گویی سارینا موافقم.</label>
-        {siteKey && <div ref={mountRef} />}
-        {!siteKey && <small className="sarina-sales-chat-error">بررسی امنیتی هنوز پیکربندی نشده است.</small>}
+      {!token && <div className="sarina-sales-chat-security">
+        {siteKey ? <div ref={mountRef} /> : <small className="sarina-sales-chat-error">سرویس امنیتی موقتاً در دسترس نیست.</small>}
       </div>}
       <form onSubmit={e => { e.preventDefault(); void send(); }}>
         <input value={draft} onChange={e => setDraft(e.target.value)} placeholder="پیامت رو همین‌جا بنویس…" maxLength={4000} aria-label="پیام شما به سارینا" />
