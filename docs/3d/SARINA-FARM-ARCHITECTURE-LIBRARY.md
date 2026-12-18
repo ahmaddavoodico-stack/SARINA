@@ -334,3 +334,15 @@ These are comparison references only. None is approved as a final SARINA runtime
 - The five preview pool bodies are compact visual placeholders, not approved construction specifications. A reusable SARINA-owned parametric pool asset has also been created at `src/engine/assets/prefabFarmPoolGeometry.ts` and registered as `sarina.agriculture.prefab-farm-pool.parametric.v1` in the shared asset bank.
 - Section 2 retains its furrow/ridge surface; section 3 is now a narrow 2 m ploughed strip because the farmer's approved 6 m reduction is retained. Sections 1, 4 and 5 retain their approved uncropped / earthen-pond roles.
 - The preview remains a schematic 20 × 44 m layout, not the actual 7.434 ha farm's surveyed geometry. It writes no GIS or farm-record data. Actual placement, footprints, clearances, road alignment, pool capacities, structural details and tree coordinates must be derived from authoritative GIS and confirmed by the farmer before field implementation.
+
+
+## Asset-quality correction — 2026-12-19
+
+The farmer explicitly requires ready-made, high-quality models for all farm objects; custom geometry is permitted only for SARINA's drainage channel. This policy supersedes earlier notes that described procedural prefabricated-pool or earthen-pond geometry as approved assets.
+
+- The cultivation preview no longer renders primitive stand-ins for the livestock building, warehouse, five prefabricated pools, date palms, or earthen ponds. Their locations remain design intent only; no low-quality substitute is displayed.
+- The procedural prefabricated-pool and earthen-pond catalogue entries are downgraded to candidates with pending clearance. They are not approved for farmer-facing rendering.
+- The custom trapezoidal drainage channel remains the sole bespoke farm-object geometry in this preview.
+- Ready-made plowed-soil and furrow/ridge GLBs from the authorised supplemental 3DAssets.dev source remain preview candidates; they must be runtime-tested and then copied into SARINA-controlled storage before production use.
+- For date palms, livestock facilities, warehouses and prefabricated pools, search the user's two primary sources (3D Molier and LibreriaCAD). If no suitable licensed runtime model is found, leave the object unrendered and report it as pending; do not draw a replacement.
+- The preview is schematic and does not imply that omitted objects have been removed from the farm plan or GIS records.
