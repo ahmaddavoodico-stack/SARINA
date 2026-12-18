@@ -13,17 +13,20 @@ const reply=(status:number,body:Record<string,unknown>,origin="")=>new Response(
  "Access-Control-Allow-Methods":"POST, OPTIONS","Vary":"Origin"}});
 const clean=(v:unknown,max=2000)=>typeof v==="string"?v.trim().slice(0,max):"";
 const isUuid=(v:unknown):v is string=>typeof v==="string"&&/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(v);
-const BALE_BUYER_INBOX_KEYBOARD={
- keyboard:[[{text:"🤝 فروشندگان و فاکتورهای من"}]],
- resize_keyboard:true,
- is_persistent:true,
-};
-async function sendBaleReply(chatId:string,message:string,replyMarkup?:Record<string,unknown>):Promise<void>{
+async function sendBaleReply(chatId:string,message:string):Promise<void>{
  const token=Deno.env.get("SARINA_BALE_BOT_TOKEN")??"";
  if(!token)throw new Error("BALE_BOT_NOT_CONFIGURED");
- const response=await fetch("https://tapi.bale.ai/bot"+token+"/sendMessage",{method:"POST",headers:{"content-type":"application/json"},signal:AbortSignal.timeout(10000),body:JSON.stringify({chat_id:chatId,text:message.slice(0,3500),...(replyMarkup?{reply_markup:replyMarkup}:{})})});
+ const response=await fetch("https://tapi.bale.ai/bot"+token+"/sendMessage",{method:"POST",headers:{"content-type":"application/json"},signal:AbortSignal.timeout(10000),body:JSON.stringify({chat_id:chatId,text:message.slice(0,3500)})});
  let result:Record<string,unknown>={};try{result=await response.json();}catch{throw new Error("BALE_INVALID_RESPONSE");}
  if(!response.ok||result.ok!==true)throw new Error("BALE_SEND_FAILED");
+}
+async function sendBaleVoiceReply(chatId:string,audio:Blob,fileName:string):Promise<void>{
+ const token=Deno.env.get("SARINA_BALE_BOT_TOKEN")??"";
+ if(!token)throw new Error("BALE_BOT_NOT_CONFIGURED");
+ const form=new FormData();form.set("chat_id",chatId);form.set("voice",audio,fileName||"sarina-voice.ogg");
+ const response=await fetch("https://tapi.bale.ai/bot"+token+"/sendVoice",{method:"POST",body:form,signal:AbortSignal.timeout(20000)});
+ let result:Record<string,unknown>={};try{result=await response.json();}catch{throw new Error("BALE_INVALID_RESPONSE");}
+ if(!response.ok||result.ok!==true)throw new Error("BALE_VOICE_SEND_FAILED");
 }
 const mediaBucket="marketplace-message-media";
 const mediaExtension=(mime:string)=>mime.includes("ogg")?"ogg":mime.includes("mp4")?"m4a":mime.includes("mpeg")?"mp3":mime.includes("wav")?"wav":mime.includes("aac")?"aac":"webm";
@@ -122,15 +125,13 @@ Deno.serve(async(req:Request)=>{
    if(identityError)deliveryStatus="failed";
    else if(identity?.channel==="bale"&&identity.identity_status==="active"){
     try{
-     // Keep the actual text/voice content in the seller-specific inbox thread.
-     // Bale receives only a neutral notification and a route back to the seller center.
-     await sendBaleReply(
-      identity.external_chat_id,
-      "پیام جدیدی از یکی از فروشندگان داری. برای مشاهده، وارد «🤝 فروشندگان و فاکتورهای من» شو و فروشنده موردنظر را انتخاب کن.",
-      BALE_BUYER_INBOX_KEYBOARD,
-     );
+     if(voiceFile&&mediaPath){
+      const {data:audio,error:downloadError}=await admin.storage.from(mediaBucket).download(mediaPath);
+      if(downloadError||!audio)throw new Error("VOICE_MEDIA_NOT_FOUND");
+      await sendBaleVoiceReply(identity.external_chat_id,audio,created.media_file_name||("sarina-voice."+mediaExtension(voiceFile.type)));
+     }else await sendBaleReply(identity.external_chat_id,message);
      deliveryStatus="sent";
-    }catch(error){deliveryStatus="failed";console.warn("FARMER_BALE_MESSAGE_NOTIFICATION_FAILED",error instanceof Error?error.message:"UNKNOWN");}
+    }catch(error){deliveryStatus="failed";console.warn("FARMER_BALE_MESSAGE_DELIVERY_FAILED",error instanceof Error?error.message:"UNKNOWN");}
    }else deliveryStatus="not_connected";
   }else{
    const {data:ordersForThread}=await admin.from("marketplace_orders").select("buyer_reply_channel")
