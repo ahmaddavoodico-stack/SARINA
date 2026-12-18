@@ -174,6 +174,10 @@ export default function CameraRig({ model }) {
     };
   }, [domElement, camera, model.geometry.elevation, minDistance, maxDistance]);
 
+  // Reframe only when the farm's actual isometric preset changes.
+  // Updating a building changes the scene model but must not reset the farmer's
+  // chosen camera position, zoom, or orbit angle.
+  const presetKey = [...presets.isometric.position, ...presets.isometric.target].join(",");
   useEffect(() => {
     camera.far = Math.max(1000, size * 12);
     camera.near = 0.2;
@@ -183,7 +187,7 @@ export default function CameraRig({ model }) {
     if (controls.current) { controls.current.target.set(...p.target); controls.current.update(); }
     target.current.active = false;
     if (controls.current) controls.current.enabled = true;
-  }, [camera, presets, size]);
+  }, [camera, presetKey]);
 
   useEffect(() => {
     if (controls.current) controls.current.enabled = !placementDragging && !gizmoDragging;
