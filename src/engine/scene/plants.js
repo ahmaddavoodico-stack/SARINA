@@ -38,6 +38,7 @@ export function buildPlants(farm, surface) {
         plantingId: pl.id,
         speciesId: sp.id,
         model: sp.model,
+        assetId: sp.assetId ?? null,
         x: p.x,
         z: p.z,
         y: surface.groundY(p.x, p.z),
@@ -194,7 +195,7 @@ function partOf(part, template, bucket, color) {
 }
 
 function finishBatch(sp, plantIds, count, parts) {
-  return { speciesId: sp.id, model: sp.model, label: sp.label, count, plantIds, parts };
+  return { speciesId: sp.id, model: sp.model, assetId: sp.assetId ?? null, label: sp.label, count, plantIds, parts };
 }
 
 /** Mulch basin discs around each palm (a flat annulus-like disc at the root zone). */
