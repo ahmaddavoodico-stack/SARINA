@@ -77,12 +77,9 @@ async function verifyTurnstile(token: string, origin: string): Promise<boolean> 
 async function createSession(body: Record<string, unknown>, req: Request, origin: string): Promise<Response> {
   const channel = cleanGatewayText(body.channel, 12);
   if (channel !== "web" && channel !== "bale") return json({ error: "Unsupported channel" }, 400, origin);
-  if (body.data_processing_consent !== true) {
-    return json({ error: "برای شروع گفت‌وگو، موافقت با پردازش اطلاعات لازم است." }, 400, origin);
-  }
   const expectedConsentVersion = Deno.env.get("SALES_GATEWAY_CONSENT_VERSION") ?? "sales-v1";
-  const consentVersion = cleanGatewayText(body.consent_version, 40);
-  if (consentVersion !== expectedConsentVersion) return json({ error: "Consent text version is outdated. Refresh and try again." }, 409, origin);
+  const consentVersion = channel === "bale" ? cleanGatewayText(body.consent_version, 40) : "";
+  if (channel === "bale" && consentVersion !== expectedConsentVersion) return json({ error: "Bale session consent metadata is invalid." }, 409);
 
   if (channel === "web") {
     if (!origin) return json({ error: "Origin not allowed" }, 403);
@@ -100,7 +97,7 @@ async function createSession(body: Record<string, unknown>, req: Request, origin
   const { data, error } = await admin.rpc("sarina_sales_gateway_create_session", {
     p_channel: channel,
     p_token_hash: await hashSessionToken(token),
-    p_consent_version: consentVersion,
+    p_consent_version: channel === "bale" ? consentVersion : null,
     p_follow_up_consent: body.follow_up_consent === true,
     p_attribution: sanitizeSalesAttribution(body.attribution),
   });
@@ -187,7 +184,7 @@ async function generateSalesReply(
     "Only describe product facts present in the supplied approved catalog. Never invent price, stock, certification, delivery, quality, seller identity, or availability. If unknown, say it is not confirmed.",
     "Only extract a profile field when the latest customer message explicitly states it. Do not infer missing values. Use canonical buyerType values: wholesaler, exporter, importer, retailer, processor, producer, institution, consumer, other.",
     "Required for product matching: productNeed, quantity, destination. buyerType is optional; capture it when explicitly stated, but do not block matching or ask it merely to complete a profile. Optional fields: unit, deliveryWindow, qualityRequirements, packagingRequirements, certificationRequirements, logisticsRequirements.",
-    "If required fields are missing, ask exactly one concise question for the most decision-relevant missing detail; do not use a fixed sequence. If all required fields exist, compare relevant catalog candidates, explain the fit and meaningful trade-offs, and ask a useful next question only if needed. Never claim a lead or quote has been registered. Explain that the customer can explicitly say ثبت درخواست قیمت برای [نام محصول] when ready; SARINA will register a seller follow-up only after that explicit request and separate follow-up consent.",
+    "If required fields are missing, ask exactly one concise question for the most decision-relevant missing detail; do not use a fixed sequence. If all required fields exist, compare relevant catalog candidates, explain the fit and meaningful trade-offs, and ask a useful next question only if needed. Never claim a lead or quote has been registered. Explain that the customer can explicitly say ثبت درخواست قیمت برای [نام محصول] when ready; that explicit request authorizes SARINA to register the seller follow-up. Never ask for a separate processing-consent checkbox.",
     "Return ONLY JSON: { \"answer\": string, \"updates\": [{ \"field\": string, \"value\": any }] }. Include every allowed profile field explicitly stated in the latest customer message (up to 8); do not infer missing values. Use an empty updates array when none.",
     "Reply in the language of the latest customer message. For Persian, use natural conversational Persian. Channel: " + channel + ".",
     "Current confirmed customer profile: " + JSON.stringify(profile),
@@ -275,8 +272,8 @@ async function receiveMessage(body: Record<string, unknown>, req: Request, origi
   let createdLeadId: string | null = null;
 
   if (isExplicitSalesLeadConfirmation(messageText)) {
-    if (!context.follow_up_consent) {
-      finalAnswer = "برای ثبت درخواست و ارجاع آن به فروشنده، لازم است جداگانه اجازه پیگیری از طریق همین کانال را تأیید کنی. هنوز هیچ درخواستی ثبت نشده است.";
+    if (channel === "bale" && !context.follow_up_consent) {
+      finalAnswer = "برای ثبت درخواست و ارجاع آن به فروشنده، لازم است اجازه پیگیری از طریق همین کانال را تأیید کنی. هنوز هیچ درخواستی ثبت نشده است.";
     } else if (!products.length) {
       finalAnswer = "در حال حاضر محصول تأییدشده و منطبق برای ثبت درخواست پیدا نکردم؛ نمی‌خواهم درخواستت را به فروشنده نامرتبط بفرستم. اگر محصول دیگری مدنظرت است نامش را بگو.";
     } else {
@@ -294,7 +291,7 @@ async function receiveMessage(body: Record<string, unknown>, req: Request, origi
           p_confirmation_message_id: accepted.message_id,
         });
         if (leadError || !leadResult || leadResult.ok !== true) {
-          throw new Error("Unable to create consent-checked sales lead");
+          throw new Error("Unable to create sales lead");
         }
         createdLeadId = String(leadResult.lead_id);
         state = "human_handoff";

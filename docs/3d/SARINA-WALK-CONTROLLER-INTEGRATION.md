@@ -24,7 +24,9 @@ SARINA keeps its existing farm-native navigation core in `src/engine/nav/firstPe
 ## Current implementation
 
 - Left virtual joystick moves the farmer viewpoint within the farm boundary.
+- A dedicated right-side drag surface controls yaw and pitch; it is positioned inside the farm viewport rather than against the device viewport, and clipped to the scene frame.
 - A press-and-hold **Run** button is available on touch devices; Shift enables running on keyboard.
+- The walk camera uses a 58° field of view while preserving the 1.65 m eye-height and metre-based farm geometry. The wider view is a presentation choice only; GIS boundaries, tree coordinates, and declared planting distances are not scaled or altered.
 - Normal walking remains the default. Running is capped at 1.7x the normal walking speed.
 - Existing one-finger look gesture, two-finger pinch/FOV behavior, farm-edge margin, and structure avoidance remain in place.
 - Edit mode remains a separate placement/transform workflow and does not hand camera ownership to the walking controller.

@@ -35,8 +35,8 @@ begin
     return pg_catalog.jsonb_build_object('ok', false, 'status', 401, 'error', 'Session unavailable');
   end if;
 
-  if v_session.data_processing_consent_at is null or v_session.follow_up_consent_at is null then
-    return pg_catalog.jsonb_build_object('ok', false, 'status', 403, 'error', 'Customer follow-up consent required');
+  if v_session.follow_up_consent_at is null then
+    return pg_catalog.jsonb_build_object('ok', false, 'status', 403, 'error', 'Explicit customer follow-up permission required');
   end if;
 
   if v_session.marketplace_lead_id is not null then

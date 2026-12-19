@@ -50,6 +50,9 @@ export default function FirstPersonRig({ model }) {
     const el = gl.domElement;
     // the aerial view's field of view is restored when leaving walk mode
     const entryFov = camera.fov;
+    const walkFov = 58;
+    camera.fov = walkFov;
+    camera.updateProjectionMatrix();
     const previousTouchAction = el.style.touchAction;
 
     // Focus loss: clear every pressed key, mouse, touch, gesture and movement state.
@@ -76,7 +79,7 @@ export default function FirstPersonRig({ model }) {
     window.addEventListener('blur', resetInputs);
     document.addEventListener('visibilitychange', onVisibility);
     el.addEventListener('wheel', onWheel, { passive: false });
-    touch.current = new TouchNavigator({ width: el.clientWidth || window.innerWidth });
+    touch.current = new TouchNavigator({ width: el.clientWidth || window.innerWidth, fov: walkFov });
     el.style.touchAction = 'none';
 
     // capture the camera's current pose so the switch to walking starts from the same view
@@ -207,6 +210,25 @@ export default function FirstPersonRig({ model }) {
     state.y = (dy * scale) / max;
     if (joystickKnob.current) joystickKnob.current.style.transform = `translate(${dx * scale}px, ${dy * scale}px)`;
   };
+  const lookStart = (event) => {
+    event.preventDefault(); event.stopPropagation();
+    mouse.current.pointerId = event.pointerId;
+    mouse.current.x = event.clientX; mouse.current.y = event.clientY;
+    event.currentTarget.setPointerCapture?.(event.pointerId);
+  };
+  const lookMove = (event) => {
+    if (mouse.current.pointerId !== event.pointerId) return;
+    event.preventDefault(); event.stopPropagation();
+    mouse.current.turn += -(event.clientX - mouse.current.x) * LOOK_RAD_PER_PX;
+    mouse.current.pitch += -(event.clientY - mouse.current.y) * PITCH_RAD_PER_PX;
+    mouse.current.x = event.clientX; mouse.current.y = event.clientY;
+  };
+  const lookEnd = (event) => {
+    if (mouse.current.pointerId !== event.pointerId) return;
+    mouse.current.pointerId = null;
+    if (event.currentTarget.hasPointerCapture?.(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);
+  };
+
   const runStart = (event) => { event.preventDefault(); event.stopPropagation(); runHeld.current = true; event.currentTarget.setPointerCapture?.(event.pointerId); event.currentTarget.style.background = 'linear-gradient(145deg,#f3c66e,#d98b2b)'; };
   const runEnd = (event) => { event.preventDefault(); event.stopPropagation(); runHeld.current = false; event.currentTarget.style.background = 'linear-gradient(145deg,#ffffffed,#dcebdc)'; if (event.currentTarget.hasPointerCapture?.(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId); };
 
@@ -221,6 +243,7 @@ export default function FirstPersonRig({ model }) {
 
   return coarsePointer ? (
     <Html fullscreen zIndexRange={[80, 0]} style={{ pointerEvents: 'none' }}>
+      <div dir="rtl" aria-label="کنترل‌های قدم‌زدن سارینا" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', overflow: 'hidden', pointerEvents: 'none', touchAction: 'none' }}>
       <div
         dir="rtl"
         aria-label="کنترل حرکت در مزرعه"
@@ -231,8 +254,8 @@ export default function FirstPersonRig({ model }) {
         onLostPointerCapture={joystickRelease}
         style={{
           position: 'absolute',
-          left: 'max(18px, env(safe-area-inset-left))',
-          bottom: 'max(18px, env(safe-area-inset-bottom))',
+          left: 'max(12px, env(safe-area-inset-left))',
+          bottom: 'max(12px, env(safe-area-inset-bottom))',
           width: 112,
           height: 112,
           borderRadius: '50%',
@@ -261,6 +284,18 @@ export default function FirstPersonRig({ model }) {
           }}
         />
       </div>
+      <div
+        role="group"
+        aria-label="نگاه به اطراف"
+        onPointerDown={lookStart}
+        onPointerMove={lookMove}
+        onPointerUp={lookEnd}
+        onPointerCancel={lookEnd}
+        onLostPointerCapture={lookEnd}
+        style={{ position: 'absolute', top: '12%', right: '8px', bottom: '104px', width: '43%', maxWidth: 230, minWidth: 112, border: '1px solid rgba(255,255,255,.16)', borderRadius: 18, background: 'linear-gradient(135deg,rgba(255,255,255,.035),rgba(22,65,41,.07))', color: 'rgba(255,255,255,.72)', display: 'flex', alignItems: 'flex-start', justifyContent: 'center', paddingTop: 12, fontSize: 10, fontWeight: 800, letterSpacing: '.02em', pointerEvents: 'auto', touchAction: 'none', userSelect: 'none', WebkitUserSelect: 'none' }}
+      >
+        <span style={{ padding: '5px 9px', borderRadius: 20, background: 'rgba(18,43,29,.48)', border: '1px solid rgba(255,255,255,.12)' }}>برای نگاه‌کردن، بکشید</span>
+      </div>
       <button
         ref={runButton}
         type="button"
@@ -271,8 +306,8 @@ export default function FirstPersonRig({ model }) {
         onLostPointerCapture={runEnd}
         onContextMenu={(event) => event.preventDefault()}
         style={{
-          position: 'absolute', right: 'max(22px, env(safe-area-inset-right))',
-          bottom: 'max(30px, env(safe-area-inset-bottom))', width: 66, height: 66,
+          position: 'absolute', right: 'max(12px, env(safe-area-inset-right))',
+          bottom: 'max(12px, env(safe-area-inset-bottom))', width: 58, height: 58,
           borderRadius: '50%', border: '1px solid rgba(255,255,255,.82)',
           background: runHeld.current ? 'linear-gradient(145deg,#f3c66e,#d98b2b)' : 'linear-gradient(145deg,#ffffffed,#dcebdc)',
           color: '#31543c', fontSize: 12, fontWeight: 900,
@@ -280,6 +315,7 @@ export default function FirstPersonRig({ model }) {
           touchAction: 'none', userSelect: 'none', WebkitUserSelect: 'none',
         }}
       >دویدن</button>
+      </div>
     </Html>
   ) : null;
 }

@@ -50,6 +50,7 @@ export default function VoiceMessageControls({onTranscription,onVoiceMessage,tex
   const streamRef=useRef<MediaStream|null>(null);
   const chunksRef=useRef<BlobPart[]>([]);
   const cancelledRef=useRef(false);
+  const cancelledRecordingRef=useRef(false);
 
   useEffect(()=>{
     cancelledRef.current=false;
@@ -86,6 +87,7 @@ export default function VoiceMessageControls({onTranscription,onVoiceMessage,tex
       chunksRef.current=[];
       recorder.ondataavailable=event=>{if(event.data.size>0)chunksRef.current.push(event.data);};
       recorder.onstop=async()=>{
+        if(cancelledRecordingRef.current){chunksRef.current=[];stream.getTracks().forEach(track=>track.stop());streamRef.current=null;recorderRef.current=null;setRecording(false);setNotice("ضبط پیام لغو شد.");return;}
         const blob=new Blob(chunksRef.current,{type:recorder.mimeType||"audio/webm"});
         stream.getTracks().forEach(track=>track.stop());
         streamRef.current=null;
@@ -98,6 +100,7 @@ export default function VoiceMessageControls({onTranscription,onVoiceMessage,tex
         finally{setProcessing(false);}
       };
       recorderRef.current=recorder;
+      cancelledRecordingRef.current=false;
       recorder.start(250);
       setRecording(true);
     }catch(error){setNotice(error instanceof Error?error.message:"دسترسی به میکروفون ممکن نشد.");}
@@ -105,6 +108,10 @@ export default function VoiceMessageControls({onTranscription,onVoiceMessage,tex
 
   function stopRecording(){
     if(recorderRef.current?.state==="recording"){recorderRef.current.stop();setRecording(false);}
+  }
+
+  function cancelRecording(){
+    if(recorderRef.current?.state==="recording"){cancelledRecordingRef.current=true;recorderRef.current.stop();setRecording(false);}
   }
 
   async function generateReplyAudio(messages:string[]){
@@ -147,8 +154,9 @@ export default function VoiceMessageControls({onTranscription,onVoiceMessage,tex
     <div className="sarina-voice-actions">
       <button type="button" className={"sarina-voice-button"+(recording?" is-recording":"")} onClick={recording?stopRecording:()=>void startRecording()} disabled={disabled||processing} aria-label={recording?"پایان ضبط":"ضبط پیام صوتی"} title={recording?"پایان ضبط":"ارسال پیام صوتی"}>
         {recording?<Square size={17}/>:<Mic size={19}/>}
-        <span>{recording?"پایان ضبط":"پیام صوتی"}</span>
+        <span>{recording?"پایان و ارسال":"پیام صوتی"}</span>
       </button>
+      {recording&&<button type="button" className="sarina-voice-cancel" onClick={cancelRecording} aria-label="لغو ضبط پیام" title="لغو ضبط"><span>لغو</span></button>}
       {processing&&<span className="sarina-voice-status"><LoaderCircle size={15} className="is-spinning"/> در حال پردازش پیام صوتی...</span>}
     </div>
     {notice&&<p className="sarina-voice-notice" role="status">{notice}</p>}
