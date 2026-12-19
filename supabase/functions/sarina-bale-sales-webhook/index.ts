@@ -792,19 +792,65 @@ const BALE_CATEGORY_IMAGES: Record<string, string> = {
   local_tomato_paste: "https://images.unsplash.com/photo-1592924357228-91a4daadcfea?auto=format&fit=crop&w=960&q=80",
 };
 
+const BALE_CATEGORY_LABELS: Record<string, string> = {
+  fresh_produce: "میوه و تره‌بار مزرعه",
+  vegetables: "سبزیجات مزرعه",
+  dried_goods: "خشکبار بومی",
+  dairy: "لبنیات محلی",
+  local_eggs: "تخم‌مرغ محلی",
+  local_tomato_paste: "رب گوجه محلی",
+};
+
+async function sendBaleMediaGroup(chatId: number | string, media: Array<Record<string, unknown>>): Promise<void> {
+  const token = getBotToken();
+  const response = await fetch(`${BALE_API}/bot${token}/sendMediaGroup`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    signal: AbortSignal.timeout(20_000),
+    body: JSON.stringify({ chat_id: chatId, media }),
+  });
+  const result = await response.json().catch(() => ({}));
+  if (!response.ok || result?.ok !== true) throw new Error("BALE_MEDIA_GROUP_SEND_FAILED");
+}
+
 async function sendBaleCategoryCards(chatId: number | string, categories: any[]): Promise<void> {
-  for (const category of categories) {
+  const orderedCodes = ["fresh_produce", "vegetables", "dried_goods", "dairy", "local_eggs", "local_tomato_paste"];
+  const byCode = new Map(categories.map((category: any) => [String(category.code || ""), category]));
+  const ordered = orderedCodes.map((code) => byCode.get(code)).filter(Boolean) as any[];
+
+  await sendBaleMessage(chatId,
+    "خدمات اصلی بازار مزرعه",
+    { inline_keyboard: [[
+      { text: "🔥 حراج و خرید عمده", callback_data: "service:wholesale" },
+      { text: "🧾 فروشندگان و فاکتورهای من", callback_data: "service:sellers" },
+    ]] },
+  );
+
+  const media = ordered.flatMap((category: any) => {
     const code = String(category.code || "");
     const imageUrl = BALE_CATEGORY_IMAGES[code];
-    if (!imageUrl) continue;
-    const name = String(category.name_fa || "دسته محصولات").slice(0, 120);
-    const keyboard = { inline_keyboard: [[{ text: "مشاهده محصولات", callback_data: "category:" + code }]] };
-    try {
-      await sendBalePhoto(chatId, imageUrl, "🌱 " + name, keyboard);
-    } catch {
-      await sendBaleMessage(chatId, "🌱 " + name, keyboard);
-    }
+    if (!imageUrl) return [];
+    const name = BALE_CATEGORY_LABELS[code] || String(category.name_fa || "دسته محصولات");
+    return [{ type: "photo", media: imageUrl, caption: "🌱 " + name }];
+  });
+  const categoryRows: Array<Array<{ text: string; callback_data: string }>> = [];
+  for (let i = 0; i < ordered.length; i += 2) {
+    categoryRows.push(ordered.slice(i, i + 2).map((category: any) => {
+      const code = String(category.code || "");
+      return { text: BALE_CATEGORY_LABELS[code] || String(category.name_fa || "محصولات"), callback_data: "category:" + code };
+    }));
   }
+
+  if (media.length >= 2) {
+    try {
+      await sendBaleMediaGroup(chatId, media);
+    } catch {
+      await sendBaleMessage(chatId, "🌱 دسته‌بندی محصولات");
+    }
+  } else {
+    await sendBaleMessage(chatId, "🌱 دسته‌بندی محصولات");
+  }
+  await sendBaleMessage(chatId, "دسته موردنظرت را انتخاب کن:", { inline_keyboard: categoryRows });
 }
 
 async function answerBaleCallback(callbackId: string): Promise<void> {
@@ -2144,6 +2190,14 @@ Deno.serve(async (req: Request) => {
         return json({ ok: true, ignored: true });
       }
       await answerBaleCallback(callbackId);
+      if (callbackData === "service:wholesale") {
+        await handleBaleOrderDraft(callbackChatId, callbackSenderId, updateId, "🔥 حراجی و خرید عمده", callbackSender || {});
+        return json({ ok: true, bale_wholesale_service_callback: true });
+      }
+      if (callbackData === "service:sellers") {
+        await handleBaleBuyerAccount(callbackChatId, callbackSenderId, "🤝 فروشندگان و فاکتورهای من");
+        return json({ ok: true, bale_seller_invoices_callback: true });
+      }
       if (callbackData.startsWith("category:")) {
         const code = callbackData.slice("category:".length);
         const categories = await getBuyerCategories(getAdminClient());
