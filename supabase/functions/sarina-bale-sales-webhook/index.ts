@@ -1017,6 +1017,7 @@ async function handleBaleBuyerAccount(
 ): Promise<boolean> {
   const normalized = text.trim().normalize("NFKC");
   const sellerCenterCommand = /^(?:🧾 )?سوابق خرید(?: \(\d+\))?$|^(?:🏪 فروشندگان من|فروشندگان من|🧾 فاکتورهای من|فاکتورهای من)$/u.test(normalized);
+  const backToMarketCommand = /^(?:⬅️?\s*)?بازگشت به بازار محصولات$/u.test(normalized.replace(/[\u200c\u200e\u200f\uFE0F]/g, "").replace(/\s+/g, " ").trim());
   const invoiceConfirmMatch = /^(?:تأیید فاکتور|تایید فاکتور)\s+(SAR-[A-Z0-9-]{5,80})$/iu.exec(normalized);
   const invoiceRejectMatch = /^رد فاکتور\s+(SAR-[A-Z0-9-]{5,80})$/iu.exec(normalized);
   const orderNumberCommand = /^SAR-[A-Z0-9-]{5,80}$/iu.test(normalized);
@@ -1024,7 +1025,7 @@ async function handleBaleBuyerAccount(
   const normalizedCommand = normalized.replace(/[\u200c\u200e\u200f\uFE0F\u200D]/g,"").replace(/\s+/g," ").trim();
   const sellerExit = /^(?:(?:🚪|↩|⬅|🔙)\s*)?(?:خروج از فروشنده|خروج از گفت.?وگو|بازگشت به بازار)$/u.test(normalizedCommand);
   const startsNewSellerOrder = /^(?:🧾 )?سفارش جدید$/u.test(normalizedCommand);
-  if (!sellerCenterCommand && !orderNumberCommand && !invoiceConfirmMatch && !invoiceRejectMatch && !sellerChoice && !sellerExit && !startsNewSellerOrder) return false;
+  if (!sellerCenterCommand && !backToMarketCommand && !orderNumberCommand && !invoiceConfirmMatch && !invoiceRejectMatch && !sellerChoice && !sellerExit && !startsNewSellerOrder) return false;
 
   const admin = getAdminClient();
   const orders = await getBaleBuyerOrders(admin, senderId, chatId);
@@ -1033,6 +1034,10 @@ async function handleBaleBuyerAccount(
     .eq("external_user_id",String(senderId)).eq("external_chat_id",String(chatId))
     .eq("identity_status","active").maybeSingle();
   if(buyerIdentityError)throw new Error("BALE_BUYER_IDENTITY_LOOKUP_FAILED");
+  if (backToMarketCommand) {
+    await sendBaleCategoryCards(chatId, senderId, await getBuyerCategories(admin));
+    return true;
+  }
   if(sellerExit){
     if(buyerIdentity?.id){
       const {error:exitError}=await admin.from("marketplace_channel_identities")
@@ -1051,6 +1056,7 @@ async function handleBaleBuyerAccount(
     const keyboard = sellers.map((seller: any) => [{
       text: "فروشگاه: " + String(seller.display_name || "فروشنده"),
     }]);
+    keyboard.push([{ text: "⬅️ بازگشت به بازار محصولات" }]);
     await sendBaleMessage(
       chatId,
       "فروشگاهی که از آن خرید کردید را انتخاب کنید",
@@ -1086,6 +1092,7 @@ async function handleBaleBuyerAccount(
     const keyboard = sellers.map((seller: any) => [{
       text: "فروشگاه: " + String(seller.display_name || "فروشنده"),
     }]);
+    keyboard.push([{ text: "⬅️ بازگشت به بازار محصولات" }]);
     await sendBaleMessage(
       chatId,
       "فروشگاهی که از آن خرید کردید را انتخاب کنید",
