@@ -394,14 +394,29 @@ export default function SarinaCompanion({isAdmin=false,role="farmer",userId,unre
    });
    const pending=sellerVisibleNotifications.filter(item=>!item.read_at);
    setUnreadMarketCount(pending.length);
+   const orderIds=[...new Set(sellerVisibleNotifications
+    .filter(item=>item.notification_type==="order_received")
+    .map(item=>item.payload&&typeof item.payload==="object"?String((item.payload as Record<string,unknown>).order_id||""):"")
+    .filter(Boolean))];
+   const orderItemByOrder=new Map<string,{quantity:number;unit_label:string;product_name_snapshot:string}>();
+   if(orderIds.length){
+    const{data:orderItems,error:orderItemsError}=await (supabase as any).from("marketplace_order_items")
+     .select("order_id,quantity,unit_label,product_name_snapshot").in("order_id",orderIds);
+    if(!orderItemsError)for(const item of orderItems||[])orderItemByOrder.set(String(item.order_id),{
+     quantity:Number(item.quantity||0),unit_label:String(item.unit_label||"واحد"),
+     product_name_snapshot:String(item.product_name_snapshot||"محصول")
+    });
+   }
    const marketMessages:ChatMessage[]=sellerVisibleNotifications.map(item=>{
     const payload=item.payload&&typeof item.payload==="object"?item.payload:{};
+    const orderItem=typeof payload.order_id==="string"?orderItemByOrder.get(payload.order_id):undefined;
+    const payloadQuantity=Number(payload.quantity||0);
     const order=item.notification_type==="order_received"&&typeof payload.order_id==="string"?{
      orderId:payload.order_id,
      orderNumber:String(payload.order_number||""),
-     productName:String(payload.product_name||"محصول"),
-     quantity:Number(payload.quantity||0),
-     unitLabel:String(payload.unit_label||"واحد"),
+     productName:String(payload.product_name||orderItem?.product_name_snapshot||"محصول"),
+     quantity:Number.isFinite(payloadQuantity)&&payloadQuantity>0?payloadQuantity:Number(orderItem?.quantity||0),
+     unitLabel:String(payload.unit_label||orderItem?.unit_label||"واحد"),
      totalAmount:Number(payload.total_amount||0),
      currency:String(payload.currency||""),
      buyerName:String(payload.buyer_name||"خریدار"),
@@ -738,7 +753,7 @@ export default function SarinaCompanion({isAdmin=false,role="farmer",userId,unre
       {message.role==="farmer"?(currentAvatarUrl?<img src={currentAvatarUrl} alt="" style={{width:32,height:32,borderRadius:"50%",objectFit:"cover"}}/>:<span style={{width:32,height:32,borderRadius:"50%",display:"grid",placeItems:"center",background:"#edf4eb",color:"#47734e"}}><UserRound size={17}/></span>):<img src="/sarina-logo.svg" alt="سارینا" style={{width:32,height:32,borderRadius:"50%",objectFit:"contain",background:"#f0f7ed",padding:3}}/>}
       <span style={{display:"grid",gap:2}}><b className="sarina-message-sender">{message.role==="farmer"?(currentDisplayName||"شما"):"SARINA"}</b><small style={{fontSize:10,color:"#718174"}}>{message.role==="farmer"?(role==="expert"?"متخصص":role==="admin"?"مدیر سامانه":role==="organization"?"نماینده سازمان":"کشاورز"):"همراه هوشمند"}</small></span>
      </div>{message.imageUrl&&<img src={message.imageUrl} alt="تصویر ارسال‌شده در گفتگو" style={{display:"block",maxWidth:"min(100%,320px)",maxHeight:280,objectFit:"contain",borderRadius:12,margin:"6px 0"}}/>}{(message.audioUrls?.length?message.audioUrls:message.audioUrl?[message.audioUrl]:[]).map((audioUrl,index)=><audio key={String(message.id)+"-audio-"+index} controls preload="metadata" src={audioUrl} aria-label={"پیام صوتی "+(index+1)+" از "+(message.role==="farmer"?"شما":"SARINA")} onPlay={event=>{const current=event.currentTarget;current.closest(".sarina-chat-panel")?.querySelectorAll("audio").forEach(other=>{if(other!==current)other.pause();});}}/>)}{message.role==="sarina"?renderSarinaAnswer(message.text):message.text}{message.order&&role==="farmer"&&<section aria-label="جزئیات سفارش کشاورز" style={{marginTop:12,padding:12,border:"1px solid #dce9d9",borderRadius:12,background:"#f7fbf5",display:"grid",gap:8}}>
-       <div style={{fontSize:12,lineHeight:1.9}}><b>جزئیات سفارش {message.order.orderNumber}</b><div>{message.order.productName} · {new Intl.NumberFormat("fa-IR",{maximumFractionDigits:3}).format(message.order.quantity)} {message.order.unitLabel}</div><div>خریدار: {message.order.buyerName}{message.order.buyerCity?" · "+message.order.buyerCity:""}</div>{(message.order.buyerContactPhone||message.order.buyerContactEmail)&&<div>راه تماس: {message.order.buyerContactPhone||message.order.buyerContactEmail} ({message.order.buyerContactMethod})</div>}{message.order.deliveryAddress&&<div>نشانی تحویل: {message.order.deliveryAddress}</div>}<div>مبلغ کالا: {new Intl.NumberFormat("fa-IR",{maximumFractionDigits:2}).format(message.order.totalAmount)} {message.order.currency}</div></div>
+       <div style={{fontSize:12,lineHeight:1.9}}><b>جزئیات سفارش {message.order.orderNumber}</b><div>{message.order.productName}</div><div><b>مقدار سفارش:</b> {new Intl.NumberFormat("fa-IR",{maximumFractionDigits:3}).format(message.order.quantity)} {message.order.unitLabel}</div><div>خریدار: {message.order.buyerName}{message.order.buyerCity?" · "+message.order.buyerCity:""}</div>{(message.order.buyerContactPhone||message.order.buyerContactEmail)&&<div>راه تماس: {message.order.buyerContactPhone||message.order.buyerContactEmail} ({message.order.buyerContactMethod})</div>}{message.order.deliveryAddress&&<div>نشانی تحویل: {message.order.deliveryAddress}</div>}<div>مبلغ کالا: {new Intl.NumberFormat("fa-IR",{maximumFractionDigits:2}).format(message.order.totalAmount)} {message.order.currency}</div></div>
        {message.order.status==="pending_seller_confirmation"&&<div style={{display:"flex",gap:8,flexWrap:"wrap"}}><button type="button" disabled={orderActionBusyId===message.order.orderId} onClick={()=>void respondToMarketOrder(message.order!.orderId,"accept")} style={{border:0,borderRadius:9,padding:"9px 12px",background:"#2f7548",color:"#fff",font:"inherit",cursor:"pointer"}}>{orderActionBusyId===message.order.orderId?"در حال ثبت…":"پذیرش سفارش و ایجاد مأموریت ارسال"}</button><button type="button" disabled={orderActionBusyId===message.order.orderId} onClick={()=>void respondToMarketOrder(message.order!.orderId,"decline")} style={{border:"1px solid #d5dfd3",borderRadius:9,padding:"9px 12px",background:"#fff",color:"#6b3f3f",font:"inherit",cursor:"pointer"}}>عدم امکان تأمین</button></div>}
       </section>}{message.order&&message.order.status!=="pending_seller_confirmation"&&role==="farmer"&&<small className="sarina-read-receipt">وضعیت سفارش: {message.order.status==="awaiting_payment"?"پذیرفته‌شده؛ در انتظار پرداخت":message.order.status==="confirmed"?"پذیرفته‌شده":message.order.status==="cancelled"?"پذیرفته‌نشده":message.order.status}</small>}{message.role==="sarina"&&<small className="sarina-read-receipt">{readMessageIds.includes(String(message.id))?"خوانده‌شده":"خوانده‌نشده"}</small>}</div>)}
      {role==="farmer"&&farmRegistration&&<section aria-label="پیشرفت ثبت مزرعه با سارینا" style={{margin:"12px 0",padding:"12px 14px",border:"1px solid #dce9d9",borderRadius:14,background:"#f7fbf5",color:"#294b31"}}>
