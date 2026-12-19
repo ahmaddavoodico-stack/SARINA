@@ -784,12 +784,12 @@ function buyerCategoryKeyboard(categories: any[]) {
 }
 
 const BALE_CATEGORY_IMAGES: Record<string, string> = {
-  fresh_produce: "https://images.unsplash.com/photo-1619566636858-adf3ef46400b?auto=format&fit=crop&w=960&q=80",
-  vegetables: "https://images.unsplash.com/photo-1540420773420-3366772f4999?auto=format&fit=crop&w=960&q=80",
-  dried_goods: "https://images.unsplash.com/photo-1505576399273-565b52d4ac71?auto=format&fit=crop&w=960&q=80",
-  dairy: "https://images.unsplash.com/photo-1550583724-b2692b85b150?auto=format&fit=crop&w=960&q=80",
-  local_eggs: "https://images.unsplash.com/photo-1506976785307-8732e854ad03?auto=format&fit=crop&w=960&q=80",
-  local_tomato_paste: "https://images.unsplash.com/photo-1592924357228-91a4daadcfea?auto=format&fit=crop&w=960&q=80",
+  fresh_produce: "https://images.unsplash.com/photo-1619566636858-adf3ef46400b?auto=format&fit=crop&w=480&h=320&q=78",
+  vegetables: "https://images.unsplash.com/photo-1540420773420-3366772f4999?auto=format&fit=crop&w=480&h=320&q=78",
+  dried_goods: "https://images.unsplash.com/photo-1505576399273-565b52d4ac71?auto=format&fit=crop&w=480&h=320&q=78",
+  dairy: "https://images.unsplash.com/photo-1550583724-b2692b85b150?auto=format&fit=crop&w=480&h=320&q=78",
+  local_eggs: "https://images.unsplash.com/photo-1506976785307-8732e854ad03?auto=format&fit=crop&w=480&h=320&q=78",
+  local_tomato_paste: "https://images.unsplash.com/photo-1592924357228-91a4daadcfea?auto=format&fit=crop&w=480&h=320&q=78",
 };
 
 const BALE_CATEGORY_LABELS: Record<string, string> = {
@@ -818,56 +818,40 @@ async function sendBaleCategoryCards(chatId: number | string, categories: any[])
   const byCode = new Map(categories.map((category: any) => [String(category.code || ""), category]));
   const ordered = orderedCodes.map((code) => byCode.get(code)).filter(Boolean) as any[];
 
-  // Keep the two service cards visually first; no explanatory heading.
+  // Keep the service choices above the product categories, with one full row per service.
   await sendBaleMessage(chatId, "\u200b", {
-    inline_keyboard: [[
-      { text: "🔥 حراج و خرید عمده", callback_data: "service:wholesale" },
-      { text: "🧾 فروشندگان و فاکتورهای من", callback_data: "service:sellers" },
-    ]],
+    inline_keyboard: [
+      [{ text: "🔥 حراج و خرید عمده", callback_data: "service:wholesale" }],
+      [{ text: "🧾 فروشندگان و فاکتورهای من", callback_data: "service:sellers" }],
+    ],
   });
 
-  const media = ordered.flatMap((category: any) => {
+  // Send each category as its own compact, cropped photo card. The caption sits
+  // directly beneath its image; the action button belongs to that same card.
+  for (const category of ordered) {
     const code = String(category.code || "");
     const imageUrl = BALE_CATEGORY_IMAGES[code];
-    if (!imageUrl) return [];
+    if (!imageUrl) continue;
     const name = BALE_CATEGORY_LABELS[code] || String(category.name_fa || "دسته محصولات");
-    return [{ type: "photo", media: imageUrl, caption: name }];
-  });
-
-  const categoryRows: Array<Array<{ text: string; callback_data: string }>> = [];
-  for (let i = 0; i < ordered.length; i += 2) {
-    categoryRows.push(ordered.slice(i, i + 2).map((category: any) => {
-      const code = String(category.code || "");
-      return { text: BALE_CATEGORY_LABELS[code] || String(category.name_fa || "محصولات"), callback_data: "category:" + code };
-    }));
-  }
-
-  let albumSent = false;
-  if (media.length >= 2) {
     try {
-      await sendBaleMediaGroup(chatId, media);
-      albumSent = true;
+      await sendBalePhoto(chatId, imageUrl, name, {
+        inline_keyboard: [[{
+          text: "مشاهده محصولات",
+          callback_data: "category:" + code,
+        }]],
+      });
     } catch (error) {
-      console.error("BALE_CATEGORY_ALBUM_FAILED", error instanceof Error ? error.message.slice(0, 180) : "unknown");
+      console.error("BALE_CATEGORY_PHOTO_FAILED", error instanceof Error ? error.message.slice(0, 180) : "unknown");
+      // Preserve category access if its image host cannot be reached.
+      await sendBaleMessage(chatId, name, {
+        inline_keyboard: [[{
+          text: "مشاهده محصولات",
+          callback_data: "category:" + code,
+        }]],
+      });
     }
-  }
-
-  // Bale may reject an album for some image hosts; retain the photos instead of replacing them with text.
-  if (!albumSent) {
-    for (const item of media) {
-      try {
-        await sendBalePhoto(chatId, String(item.media), String(item.caption || ""));
-      } catch (error) {
-        console.error("BALE_CATEGORY_PHOTO_FAILED", error instanceof Error ? error.message.slice(0, 180) : "unknown");
-      }
-    }
-  }
-
-  if (categoryRows.length) {
-    await sendBaleMessage(chatId, "\u200b", { inline_keyboard: categoryRows });
   }
 }
-
 async function answerBaleCallback(callbackId: string): Promise<void> {
   const token = getBotToken();
   const response = await fetch(`${BALE_API}/bot${token}/answerCallbackQuery`, {
