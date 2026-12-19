@@ -2,7 +2,9 @@ import React, { Component, useEffect, useMemo, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { createClient } from "@supabase/supabase-js";
 import SarinaSalesChat from "./SarinaSalesChat.jsx";
+import { applyLanguage, getInitialLanguage } from "./localization.js";
 import "./styles.css";
+import "./storefront-theme.css";
 
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
 const supabaseKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
@@ -11,7 +13,7 @@ const supabase = supabaseUrl && supabaseKey ? createClient(supabaseUrl, supabase
 const formatPrice = (price, currency, unit) => {
   if (price === null || price === undefined) return "استعلام قیمت";
   try {
-    const formatted = new Intl.NumberFormat("fa-IR", { maximumFractionDigits: 2 }).format(Number(price));
+    const formatted = new Intl.NumberFormat(window.__SARINA_LOCALE__ || "fa-IR", { maximumFractionDigits: 2 }).format(Number(price));
     return `${formatted} ${currency === "IRR" ? "ریال" : currency} / ${unit || "واحد"}`;
   } catch {
     return `${price} ${currency || ""} / ${unit || "واحد"}`;
@@ -456,6 +458,8 @@ function ConnectionDiagram() {
 }
 
 function App() {
+  const [language, setLanguage] = useState(getInitialLanguage);
+  useEffect(() => { applyLanguage(language); }, [language]);
   const [menuOpen, setMenuOpen] = useState(false);
   const [products, setProducts] = useState([]);
   const [categories, setCategories] = useState([]);
@@ -603,6 +607,16 @@ function App() {
       <header className="topbar">
         <button type="button" className="menu-toggle" aria-label="باز کردن منوی اصلی" aria-expanded={menuOpen} aria-controls="sarina-site-drawer" onClick={() => setMenuOpen(true)}><span></span><span></span><span></span></button>
         <a className="brand" href="#" aria-label="SARINA"><span className="brand-mark">S</span><span>SARINA</span></a>
+        <label className="language-picker" data-no-translate>
+          <span aria-hidden="true">◎</span>
+          <select aria-label="Choose language" value={language} onChange={event => setLanguage(event.target.value)}>
+            <option value="fa">فارسی</option>
+            <option value="en">English</option>
+            <option value="ar">العربية</option>
+            <option value="fr">Français</option>
+            <option value="ru">Русский</option>
+          </select>
+        </label>
       </header>
       {menuOpen && <div className="site-menu-layer" onMouseDown={event => { if (event.target === event.currentTarget) setMenuOpen(false); }}>
         <aside className="site-drawer" id="sarina-site-drawer" role="dialog" aria-modal="true" aria-label="منوی اصلی SARINA">
