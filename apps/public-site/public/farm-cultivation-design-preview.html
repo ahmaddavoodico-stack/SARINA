@@ -69,8 +69,7 @@ const soilMat=new THREE.MeshStandardMaterial({color:"#a17b51",roughness:1});
 const sectionSpecs=[{name:"قطعه ۱ · بدون کشت",start:-22,end:-20},{name:"قطعه ۲ · خدمات و جوی‌وپشته",start:-20,end:4},{name:"قطعه ۳ · خاک شخم‌خورده",start:4,end:6},{name:"قطعه ۴ · زمین آزاد؛ مدل استخر در انتظار",start:6,end:14},{name:"قطعه ۵ · زمین آزاد؛ مدل استخر در انتظار",start:14,end:22}];
 for(const sec of sectionSpecs){const pad=new THREE.Mesh(new THREE.BoxGeometry(19.8,.035,sec.end-sec.start-.08),soilMat);pad.position.set(0,.015,(sec.start+sec.end)/2);pad.receiveShadow=true;farm.add(pad);}
 // Farmer-requested 100 m² livestock compound at the beginning of section 2.
- // The approved ready-made stable mesh remains hidden until its GLB is imported;
- // this low boundary wall defines the 10 × 10 m site without stretching that mesh.
+ // The stable building is physically placed fully inside the 10 × 10 m enclosure.
 const service=new THREE.Group();farm.add(service);
 const enclosure=new THREE.Group();service.add(enclosure);
 const wallMat=new THREE.MeshStandardMaterial({color:"#c8b99a",roughness:.95});
@@ -84,6 +83,28 @@ for(const [x,z,w,d] of [
 ]){
  const wall=new THREE.Mesh(new THREE.BoxGeometry(w,wallHeight,d),wallMat);
  wall.position.set(x,wallY,z);wall.castShadow=true;wall.receiveShadow=true;enclosure.add(wall);
+}
+// Stable building: 5.8 × 5.8 m footprint, fully inside the 10 × 10 m yard.
+const stable=new THREE.Group();enclosure.add(stable);
+const stableWallMat=new THREE.MeshStandardMaterial({color:"#d9c7a6",roughness:.92});
+const stableRoofMat=new THREE.MeshStandardMaterial({color:"#80563a",roughness:.9});
+const stableTrimMat=new THREE.MeshStandardMaterial({color:"#60432f",roughness:.95});
+const stableFloor=new THREE.Mesh(new THREE.BoxGeometry(5.8,.12,5.8),new THREE.MeshStandardMaterial({color:"#b69a72",roughness:1}));
+stableFloor.position.set(0,.10,-14.5);stableFloor.receiveShadow=true;stable.add(stableFloor);
+const stableBody=new THREE.Mesh(new THREE.BoxGeometry(5.8,2.45,5.8),stableWallMat);
+stableBody.position.set(0,1.38,-14.5);stableBody.castShadow=true;stableBody.receiveShadow=true;stable.add(stableBody);
+const stableRoof=new THREE.Mesh(new THREE.ConeGeometry(4.35,1.55,4),stableRoofMat);
+stableRoof.rotation.y=Math.PI/4;stableRoof.position.set(0,3.38,-14.5);stableRoof.castShadow=true;stable.add(stableRoof);
+const stableDoor=new THREE.Mesh(new THREE.BoxGeometry(1.65,2.05,.12),stableTrimMat);
+stableDoor.position.set(0,1.13,-11.57);stable.add(stableDoor);
+for(const x of [-1.9,1.9]){
+ const windowMesh=new THREE.Mesh(new THREE.BoxGeometry(.78,.58,.08),new THREE.MeshStandardMaterial({color:"#8fb4a0",roughness:.55}));
+ windowMesh.position.set(x,1.75,-11.56);stable.add(windowMesh);
+}
+const stallDividerMat=new THREE.MeshStandardMaterial({color:"#8a765d",roughness:1});
+for(const x of [-1.35,1.35]){
+ const divider=new THREE.Mesh(new THREE.BoxGeometry(.12,1.25,2.0),stallDividerMat);
+ divider.position.set(x,.76,-16.0);stable.add(divider);
 }
 const enclosureLabel=makeEnclosureLabel();
 function makeEnclosureLabel(){
@@ -121,8 +142,8 @@ function addDitch(a,b){
  const m=new THREE.Mesh(g,new THREE.MeshStandardMaterial({color:"#594532",roughness:1,side:THREE.DoubleSide}));m.castShadow=true;m.receiveShadow=true;ditchGroup.add(m);
  const bankMat=new THREE.MeshStandardMaterial({color:"#9a754d",roughness:1}),grassMat=new THREE.MeshStandardMaterial({color:"#548b43",roughness:1});
  for(const side of [-1,1]){
-  const bank=new THREE.Mesh(new THREE.BoxGeometry(.34,.24,len),bankMat);bank.position.set((start.x+end.x)/2+perp.x*side*.67,base+.10,(start.y+end.y)/2+perp.y*side*.67);bank.rotation.y=-Math.atan2(dir.y,dir.x);bank.castShadow=true;ditchGroup.add(bank);
-  const turf=new THREE.Mesh(new THREE.BoxGeometry(.34,.10,len),grassMat);turf.position.set((start.x+end.x)/2+perp.x*side*.67,base+.27,(start.y+end.y)/2+perp.y*side*.67);turf.rotation.y=-Math.atan2(dir.y,dir.x);turf.castShadow=true;ditchGroup.add(turf);
+  const bank=new THREE.Mesh(new THREE.BoxGeometry(.34,.24,len),bankMat);bank.position.set((start.x+end.x)/2+perp.x*side*.67,base+.10,(start.y+end.y)/2+perp.y*side*.67);bank.rotation.y=Math.atan2(dir.x,dir.y);bank.castShadow=true;ditchGroup.add(bank);
+  const turf=new THREE.Mesh(new THREE.BoxGeometry(.34,.10,len),grassMat);turf.position.set((start.x+end.x)/2+perp.x*side*.67,base+.27,(start.y+end.y)/2+perp.y*side*.67);turf.rotation.y=Math.atan2(dir.x,dir.y);turf.castShadow=true;ditchGroup.add(turf);
   for(let i=0;i<Math.floor(len/.42);i++){const tuft=new THREE.Mesh(new THREE.ConeGeometry(.055,.20,4),grassMat);const t=(i+.5)/Math.floor(len/.42);tuft.position.set(start.x+(end.x-start.x)*t+perp.x*side*.67,base+.40,start.y+(end.y-start.y)*t+perp.y*side*.67);ditchGroup.add(tuft);}
  }
 }
@@ -180,7 +201,7 @@ for(const x of [-8,-4,0,4,8]){addPalm(x,7,.82);addPalm(x,15,.9);}
 status.textContent=failed===0?"چیدمان سه‌بعدی بارگذاری شد: ۵ استخر پیش‌ساخته، دامداری، انبار، نخل‌ها، جوی‌وپشته و زه‌کش آب‌دار.":"بخشی از مدل‌های خاک بارگذاری نشد؛ سازه‌ها و جانمایی‌های ماکت نمایش داده می‌شوند.";
 document.querySelector("#water").textContent="پنهان‌کردن آب زه‌کش";
 const groundGrid=new THREE.GridHelper(48,24,"#8d9b8e","#c5cec5");groundGrid.position.y=.025;groundGrid.material.transparent=true;groundGrid.material.opacity=.22;farm.add(groundGrid);
-document.querySelector("#livestockAsset").textContent="دامداری جانمایی شد";document.querySelector("#livestockAsset").disabled=true;
+document.querySelector("#livestockAsset").textContent="دامداری داخل محوطه مستقر شد";document.querySelector("#livestockAsset").disabled=true;
 document.querySelector("#palmAsset").textContent="نخل‌ها در ماکت مستقر شدند";document.querySelector("#palmAsset").disabled=true;
 document.querySelector("#water").addEventListener("click",()=>{waterGroup.visible=!waterGroup.visible;document.querySelector("#water").textContent=waterGroup.visible?"پنهان‌کردن آب زه‌کش":"نمایش آب در زه‌کش";});
 document.querySelector("#labels").addEventListener("click",()=>{const visible=!labels[0].visible;labels.forEach(x=>x.visible=visible);document.querySelector("#labels").textContent=visible?"پنهان‌کردن برچسب‌ها":"نمایش برچسب‌ها";});
