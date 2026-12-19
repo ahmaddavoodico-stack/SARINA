@@ -224,12 +224,29 @@ async function receiveMessage(body: Record<string, unknown>, req: Request, origi
   const { data: context, error: contextError } = await admin.rpc("sarina_sales_gateway_load_context", { p_token_hash: tokenHash });
   if (contextError || !context || context.ok !== true) return json({ error: "Session context unavailable" }, 401, origin);
 
-  // A repeated delivery returns the existing assistant response instead of charging for another model call.
+  // A repeated delivery reads only the response attached to this exact inbound mission.
   if (accepted.duplicate === true) {
-    const prior = Array.isArray(context.messages)
-      ? context.messages.find((m: any) => m.direction === "outbound")
-      : null;
-    return json({ ok: true, accepted: true, duplicate: true, assistant_reply: prior?.content ?? null }, 200, origin);
+    const { data: priorMission, error: priorMissionError } = await admin.rpc("sarina_sales_gateway_get_mission", {
+      p_token_hash: tokenHash,
+      p_inbound_message_id: accepted.message_id,
+    });
+    if (priorMissionError) throw new Error("Unable to load Sales Gateway mission");
+    return json({
+      ok: true,
+      accepted: true,
+      duplicate: true,
+      assistant_reply: priorMission?.assistant_reply ?? null,
+      mission_id: priorMission?.mission_id ?? null,
+      mission_status: priorMission?.status ?? "not_tracked",
+    }, 200, origin);
+  }
+
+  const { data: missionStart, error: missionStartError } = await admin.rpc("sarina_sales_gateway_start_mission", {
+    p_token_hash: tokenHash,
+    p_inbound_message_id: accepted.message_id,
+  });
+  if (missionStartError || !missionStart || missionStart.ok !== true) {
+    throw new Error("Unable to start durable Sales Gateway mission");
   }
 
   let profile = (context.profile && typeof context.profile === "object" ? context.profile : {}) as SalesProfile;
@@ -290,8 +307,19 @@ async function receiveMessage(body: Record<string, unknown>, req: Request, origi
   });
   if (saveError || !saved || saved.ok !== true) throw new Error("Unable to persist Sales Gateway response");
 
+  const { data: missionFinish, error: missionFinishError } = await admin.rpc("sarina_sales_gateway_finish_mission", {
+    p_token_hash: tokenHash,
+    p_inbound_message_id: accepted.message_id,
+    p_result_message_id: saved.message_id,
+  });
+  if (missionFinishError || !missionFinish || missionFinish.ok !== true) {
+    throw new Error("Unable to complete durable Sales Gateway mission");
+  }
+
   return json({
     ok: true, accepted: true, duplicate: false,
+    mission_id: missionFinish.mission_id,
+    mission_status: missionFinish.status,
     assistant_reply: finalAnswer,
     conversation_state: state,
     next_step: getNextSalesStep(profile),
