@@ -14,6 +14,8 @@ export type FarmBuildingOptions = {
   wallThicknessM?: number;
   roofHeightM?: number;
   kind?: "livestock" | "warehouse";
+  highlighted?: boolean;
+  faded?: boolean;
 };
 
 /** Reusable metre-scaled rural building inspired by SARINA's approved farm mockup. */
@@ -21,6 +23,7 @@ export function createFarmBuilding(options: FarmBuildingOptions): Group {
   const {
     widthM, depthM, wallHeightM, wallThicknessM = 0.16,
     roofHeightM = Math.max(0.9, wallHeightM * 0.42), kind = "warehouse",
+    highlighted = false, faded = false,
   } = options;
   if (![widthM, depthM, wallHeightM, wallThicknessM, roofHeightM].every(Number.isFinite) ||
       widthM <= wallThicknessM * 2 || depthM <= wallThicknessM * 2 ||
@@ -29,13 +32,14 @@ export function createFarmBuilding(options: FarmBuildingOptions): Group {
   }
 
   const group = new Group();
-  const wall = new MeshStandardMaterial({ color: kind === "livestock" ? "#d9c7a6" : "#c8d0c8", roughness: 0.94 });
-  const roof = new MeshStandardMaterial({ color: kind === "livestock" ? "#80563a" : "#65766f", roughness: 0.88 });
-  const trim = new MeshStandardMaterial({ color: "#60432f", roughness: 0.92 });
-  const glass = new MeshStandardMaterial({ color: "#8fb4a0", roughness: 0.42, metalness: 0.08 });
+  const materialState = { transparent: faded, opacity: faded ? 0.18 : 1, depthWrite: !faded };
+  const wall = new MeshStandardMaterial({ color: highlighted ? "#fde047" : (kind === "livestock" ? "#d9c7a6" : "#c8d0c8"), roughness: 0.94, ...materialState });
+  const roof = new MeshStandardMaterial({ color: kind === "livestock" ? "#80563a" : "#65766f", roughness: 0.88, ...materialState });
+  const trim = new MeshStandardMaterial({ color: "#60432f", roughness: 0.92, ...materialState });
+  const glass = new MeshStandardMaterial({ color: "#8fb4a0", roughness: 0.42, metalness: 0.08, ...materialState });
 
   const floor = new Mesh(new BoxGeometry(widthM, 0.12, depthM),
-    new MeshStandardMaterial({ color: "#ad9878", roughness: 1 }));
+    new MeshStandardMaterial({ color: "#ad9878", roughness: 1, ...materialState }));
   floor.position.y = 0.06;
   floor.receiveShadow = true;
   group.add(floor);
