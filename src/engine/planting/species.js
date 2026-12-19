@@ -19,6 +19,7 @@ export function registerSpecies(id, def) {
     label: def.label ?? id,
     latin: def.latin ?? '',
     model: def.model,
+    assetId: def.assetId ?? null,
     growth: { base: 1, perYear: 0.3, max: 5, ...(def.growth ?? {}) },
     frondCount: def.frondCount ?? 14,
     leafCount: def.leafCount ?? 8,
@@ -48,6 +49,7 @@ export function estimateHeight(species, ageYears) {
 // Built-in species. Colours are presentation defaults, not agronomic data.
 registerSpecies('date_palm', {
   label: 'Date Palm', latin: 'Phoenix dactylifera', model: 'palm',
+  assetId: 'sarina.agriculture.date-palm.phoenix-dactylifera.v1',
   growth: { base: 1.2, perYear: 0.65, max: 12 }, frondCount: 14, trunkRadiusM: 0.36,
   crownSpreadM: 4.6, bunchesPerPlant: 3,
   colors: { trunk: '#6e543c', frond: '#2e6b36', fruit: '#d97706' },
