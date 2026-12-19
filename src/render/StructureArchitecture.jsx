@@ -217,8 +217,9 @@ export function PrefabricatedPoolModel({ structure, highlighted = false, faded =
   return (
     <group>
       {round ? (
-        <primitive object={reusableRoundPool} />
         <>
+          <primitive object={reusableRoundPool} />
+          <>
           <mesh position={[0, height / 2, 0]} receiveShadow>
             <cylinderGeometry args={[width / 2, width / 2, height, 32, 1, true]} />
             <Surface color={color} metalness={0.42} roughness={0.52} transparent={faded} opacity={faded ? 0.2 : 1} />
@@ -231,6 +232,7 @@ export function PrefabricatedPoolModel({ structure, highlighted = false, faded =
             <cylinderGeometry args={[width * 0.47, width * 0.47, 0.035, 32]} />
             <meshStandardMaterial color="#3197b1" roughness={0.18} transparent opacity={0.82} />
           </mesh>
+          </>
         </>
       ) : (
         <>
