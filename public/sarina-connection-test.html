@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>SARINA secure connection test</title>
+<style>
+:root{color-scheme:light}
+body{font-family:system-ui,sans-serif;background:#f2f7f1;color:#183b2b;margin:0;padding:24px}
+main{max-width:620px;margin:24px auto;background:#fff;border:1px solid #dce8dc;border-radius:18px;padding:22px;box-shadow:0 8px 28px #173b1b12}
+h1{font-size:22px;margin-top:0}p{line-height:1.7;color:#52665a}
+label{display:block;font-weight:650;margin:18px 0 8px}
+input,button{box-sizing:border-box;width:100%;padding:14px;border-radius:10px;font:inherit}
+input{border:1px solid #9aafa0}button{margin-top:14px;border:0;background:#236b43;color:white;font-weight:700}
+button:disabled{opacity:.6}#status{font-weight:650}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#14231a;color:#e4f5e8;padding:14px;border-radius:10px;min-height:50px}
+</style>
+</head>
+<body>
+<main>
+<h1>SARINA secure connection test</h1>
+<p>Enter only the private SARINA access token (48+ characters). Never enter the owner ID. The token is sent directly to the SARINA MCP endpoint and is not stored.</p>
+<label for="token">SARINA access token</label>
+<input id="token" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Paste the private access token">
+<button id="run" type="button">Run connection test</button>
+<p id="status" role="status">Waiting for token.</p>
+<pre id="result">The connection result will appear here.</pre>
+</main>
+<script>
+(()=> {
+const field=document.getElementById("token"),button=document.getElementById("run"),status=document.getElementById("status"),output=document.getElementById("result");
+const endpoint="https://wwgkiclcpgpdktneovrx.supabase.co/functions/v1/sarina-chatgpt-mcp";
+async function request(token,method,params={}) {
+ const response=await fetch(endpoint,{method:"POST",cache:"no-store",headers:{"authorization":"Bearer "+token,"content-type":"application/json","accept":"application/json, text/event-stream"},body:JSON.stringify({jsonrpc:"2.0",id:1,method,params})});
+ const raw=await response.text();
+ if(!response.ok) throw new Error("HTTP "+response.status+": "+raw.slice(0,300));
+ let parsed;
+ if((response.headers.get("content-type")||"").includes("text/event-stream")) {
+  const data=raw.split(/\r?\n/).filter(x=>x.startsWith("data:")).map(x=>x.slice(5).trim()).filter(Boolean).pop();
+  parsed=data?JSON.parse(data):{};
+ } else parsed=raw?JSON.parse(raw):{};
+ if(parsed.error) throw new Error(parsed.error.message||"MCP request failed");
+ return parsed.result;
+}
+button.addEventListener("click",async()=>{
+ const token=field.value.trim();field.value="";
+ if(token.length<32){status.textContent="Token is too short. Check that you copied the full token.";return;}
+ button.disabled=true;status.textContent="Testing connection...";
+ try{
+  const init=await request(token,"initialize",{protocolVersion:"2025-03-26",capabilities:{},clientInfo:{name:"SARINA-browser-test",version:"1.0"}});
+  await request(token,"notifications/initialized",{});
+  const check=await request(token,"tools/call",{name:"sarina_connection_check",arguments:{}});
+  output.textContent=JSON.stringify({initialize:init,connection_check:check},null,2);
+  status.textContent="Connection test completed. Review the result.";
+ }catch(error){output.textContent=String(error);status.textContent="Connection test failed.";}
+ finally{button.disabled=false;}
+});
+addEventListener("pagehide",()=>{field.value="";});
+})();
+</script>
+</body>
+</html>
