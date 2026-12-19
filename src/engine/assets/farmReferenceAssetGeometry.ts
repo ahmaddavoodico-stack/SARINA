@@ -1,8 +1,6 @@
 import {
   BoxGeometry,
-  BufferGeometry,
   CylinderGeometry,
-  Float32BufferAttribute,
   Group,
   Mesh,
   MeshStandardMaterial,
@@ -105,72 +103,6 @@ export function createFarmBuilding(options: FarmBuildingOptions): Group {
   return group;
 }
 
-export type DatePalmOptions = {
-  heightM: number;
-  crownRadiusM?: number;
-  leafCount?: number;
-};
-
-/** Lightweight Phoenix-dactylifera-inspired palm, suitable for instancing at orchard scale. */
-export function createDatePalmGeometry(options: DatePalmOptions): Group {
-  const { heightM, crownRadiusM = heightM * 0.34, leafCount = 12 } = options;
-  if (![heightM, crownRadiusM, leafCount].every(Number.isFinite) ||
-      heightM <= 1 || crownRadiusM <= 0 || !Number.isInteger(leafCount) || leafCount < 6 || leafCount > 20) {
-    throw new Error("Date palm dimensions and leafCount are invalid.");
-  }
-
-  const group = new Group();
-  const trunkMaterial = new MeshStandardMaterial({ color: "#76513a", roughness: 1 });
-  const frondMaterial = new MeshStandardMaterial({ color: "#397448", roughness: 0.88, side: 2 });
-  const trunk = new Mesh(new CylinderGeometry(heightM * 0.055, heightM * 0.085, heightM * 0.78, 9, 1), trunkMaterial);
-  trunk.position.y = heightM * 0.39;
-  trunk.castShadow = true;
-  group.add(trunk);
-
-  // Short raised trunk rings make the palm read as a date palm without dense geometry.
-  for (let ring = 1; ring <= 9; ring += 1) {
-    const y = heightM * (0.08 + ring * 0.068);
-    const band = new Mesh(new TorusGeometry(heightM * (0.071 - ring * 0.0015), heightM * 0.009, 3, 9), trunkMaterial);
-    band.rotation.x = Math.PI / 2;
-    band.position.y = y;
-    group.add(band);
-  }
-
-  const crownY = heightM * 0.77;
-  for (let leaf = 0; leaf < leafCount; leaf += 1) {
-    const angle = (leaf / leafCount) * Math.PI * 2;
-    const length = crownRadiusM * (0.82 + (leaf % 3) * 0.08);
-    const directionX = Math.cos(angle);
-    const directionZ = Math.sin(angle);
-    const points: number[] = [];
-    const indices: number[] = [];
-    const steps = 7;
-    for (let step = 0; step <= steps; step += 1) {
-      const t = step / steps;
-      const radial = length * t;
-      const y = crownY + heightM * (0.12 * Math.sin(Math.PI * t) - 0.19 * t * t);
-      const width = Math.sin(Math.PI * t) * crownRadiusM * 0.095 + 0.012;
-      const cx = directionX * radial;
-      const cz = directionZ * radial;
-      points.push(cx - directionZ * width, y, cz + directionX * width);
-      points.push(cx + directionZ * width, y, cz - directionX * width);
-    }
-    for (let step = 0; step < steps; step += 1) {
-      const a = step * 2;
-      indices.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
-    }
-    const geometry = new BufferGeometry();
-    geometry.setAttribute("position", new Float32BufferAttribute(points, 3));
-    geometry.setIndex(indices);
-    geometry.computeVertexNormals();
-    const mesh = new Mesh(geometry, frondMaterial);
-    mesh.castShadow = true;
-    mesh.receiveShadow = true;
-    group.add(mesh);
-  }
-  return group;
-}
-
 /** Round, ribbed prefabricated tank matching the five-tank row in the approved mockup. */
 export function createRoundPrefabricatedPool(options: {
   diameterM: number;
@@ -178,17 +110,19 @@ export function createRoundPrefabricatedPool(options: {
   wallThicknessM?: number;
   waterDepthM?: number;
   ribCount?: number;
+  highlighted?: boolean;
+  faded?: boolean;
 }): Group {
-  const { diameterM, heightM, wallThicknessM = 0.1, waterDepthM = 0, ribCount = 5 } = options;
+  const { diameterM, heightM, wallThicknessM = 0.1, waterDepthM = 0, ribCount = 5, highlighted = false, faded = false } = options;
   if (![diameterM, heightM, wallThicknessM, waterDepthM, ribCount].every(Number.isFinite) ||
       diameterM <= wallThicknessM * 2 || heightM <= 0 || wallThicknessM <= 0 ||
       waterDepthM < 0 || waterDepthM > heightM || !Number.isInteger(ribCount) || ribCount < 0) {
     throw new Error("Round prefabricated pool dimensions are invalid.");
   }
   const group = new Group();
-  const shellMaterial = new MeshStandardMaterial({ color: "#d5ded8", metalness: 0.42, roughness: 0.4 });
-  const rimMaterial = new MeshStandardMaterial({ color: "#8eaaa0", metalness: 0.48, roughness: 0.32 });
-  const waterMaterial = new MeshStandardMaterial({ color: "#3b9fc0", transparent: true, opacity: 0.78, roughness: 0.18 });
+  const shellMaterial = new MeshStandardMaterial({ color: highlighted ? "#fde047" : "#d5ded8", metalness: 0.42, roughness: 0.4, transparent: faded, opacity: faded ? 0.2 : 1, depthWrite: !faded });
+  const rimMaterial = new MeshStandardMaterial({ color: highlighted ? "#fde047" : "#8eaaa0", metalness: 0.48, roughness: 0.32, transparent: faded, opacity: faded ? 0.2 : 1, depthWrite: !faded });
+  const waterMaterial = new MeshStandardMaterial({ color: "#3b9fc0", transparent: true, opacity: faded ? 0.16 : 0.78, roughness: 0.18, depthWrite: !faded });
   const radius = diameterM / 2;
   const shell = new Mesh(new CylinderGeometry(radius, radius, heightM, 24, 1, true), shellMaterial);
   shell.position.y = heightM / 2;
