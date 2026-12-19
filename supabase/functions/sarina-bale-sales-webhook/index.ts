@@ -2184,8 +2184,8 @@ Deno.serve(async (req: Request) => {
     if (isStartCommand(text)) {
       await sendBaleMessage(
         chatId,
-        "سلام، به بازار مزرعه SARINA خوش آمدی. 🌱\\nاینجا می‌توانی محصولات عرضه‌شده توسط کشاورزان را ببینی، فروشنده و شرایط عرضه را مقایسه کنی و درخواست خریدت را ثبت کنی.\\n\\n" +
-          CONSENT_PROMPT + "\\n\\nدسته موردنظرت را از کارت‌های تصویری زیر انتخاب کن.",
+        "سلام، به بازار مزرعه SARINA خوش آمدی. 🌱\nاینجا می‌توانی محصولات عرضه‌شده توسط کشاورزان را ببینی، فروشنده و شرایط عرضه را مقایسه کنی و درخواست خریدت را ثبت کنی.\n\n" +
+          CONSENT_PROMPT + "\n\nدسته موردنظرت را از کارت‌های تصویری زیر انتخاب کن.",
       );
       await sendBaleCategoryCards(chatId, await getBuyerCategories(getAdminClient()));
       return json({ ok: true, consent_required: true, buyer_welcome: true, category_cards_sent: true });
@@ -2222,9 +2222,9 @@ Deno.serve(async (req: Request) => {
     const consent = consentChoice(text);
     if (consent.accepted) {
       await sendBaleMessage(chatId,
-        "موافقتت ثبت شد. 🌱\\nدسته محصول موردنظرت را از کارت‌های تصویری بالای گفتگو انتخاب کن. برای سفارش‌های قبلی و فروشندگان، هر زمان نام بخش را برایم بنویس.");
+        "موافقتت ثبت شد. 🌱\nدسته محصول موردنظرت را از کارت‌های تصویری بالای گفتگو انتخاب کن. برای سفارش‌های قبلی و فروشندگان، هر زمان نام بخش را برایم بنویس.");
       await sendBaleCategoryCards(chatId, await getBuyerCategories(getAdminClient()));
-    return json({ ok: true, session_started: true });
+      return json({ ok: true, session_started: true });
     }
 
     await sendBaleMessage(chatId,
