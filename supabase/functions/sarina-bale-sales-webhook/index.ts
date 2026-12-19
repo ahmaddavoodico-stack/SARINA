@@ -784,11 +784,11 @@ function buyerCategoryKeyboard(categories: any[]) {
 }
 
 const BALE_CATEGORY_IMAGES: Record<string, string> = {
-  fresh_produce: "https://images.unsplash.com/photo-1610832958506-aa56368176cf?auto=format&fit=crop&w=960&q=80",
-  vegetables: "https://images.unsplash.com/photo-1518977676601-b53f82aba655?auto=format&fit=crop&w=960&q=80",
-  dried_goods: "https://images.unsplash.com/photo-1596591606975-97ee5cef3a1e?auto=format&fit=crop&w=960&q=80",
+  fresh_produce: "https://images.unsplash.com/photo-1619566636858-adf3ef46400b?auto=format&fit=crop&w=960&q=80",
+  vegetables: "https://images.unsplash.com/photo-1540420773420-3366772f4999?auto=format&fit=crop&w=960&q=80",
+  dried_goods: "https://images.unsplash.com/photo-1505576399273-565b52d4ac71?auto=format&fit=crop&w=960&q=80",
   dairy: "https://images.unsplash.com/photo-1550583724-b2692b85b150?auto=format&fit=crop&w=960&q=80",
-  local_eggs: "https://images.unsplash.com/photo-1582722872445-44dc5f7e3c8f?auto=format&fit=crop&w=960&q=80",
+  local_eggs: "https://images.unsplash.com/photo-1506976785307-8732e854ad03?auto=format&fit=crop&w=960&q=80",
   local_tomato_paste: "https://images.unsplash.com/photo-1592924357228-91a4daadcfea?auto=format&fit=crop&w=960&q=80",
 };
 
