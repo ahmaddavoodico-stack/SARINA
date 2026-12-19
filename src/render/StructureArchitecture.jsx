@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo } from 'react';
-import { createFarmBuilding, createRoundPrefabricatedPool } from '../engine/assets/farmReferenceAssetGeometry.ts';
+import { createFarmBuilding, createRoundPrefabricatedPool } from '../engine/assets/farmReferenceAssetGeometry.js';
 
 /**
  * Procedural, metre-scaled farm architecture for SARINA.
