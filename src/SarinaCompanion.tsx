@@ -779,7 +779,7 @@ export default function SarinaCompanion({isAdmin=false,role="farmer",userId,unre
        {farmRegistration.status==="confirmed"&&<div style={{marginTop:6,fontWeight:600}}>پرونده اولیه ثبت شده است؛ مرز و موقعیت دقیق اجزای مزرعه در مرحله نقشه تکمیل می‌شود.</div>}
       </div>
      </section>}
-     {role==="farmer"&&farmRegistration?.draft?.commercial_plan?.expert_collaboration_interest===true&&<FarmerSpecialistRecommendationPanel sarinaUserId={userId||""} farmId={farmRegistration.farm_id||null} specialistNeeds={Array.isArray(farmRegistration.draft?.commercial_plan?.specialist_needs)?farmRegistration.draft.commercial_plan.specialist_needs:[]}/>}
+     {role==="farmer"&&farmRegistration?.status==="confirmed"&&(farmRegistration.missing_fields?.length??0)===0&&farmRegistration.farm_id&&farmRegistration.draft?.commercial_plan?.expert_collaboration_interest===true&&<FarmerSpecialistRecommendationPanel sarinaUserId={userId||""} farmId={farmRegistration.farm_id} specialistNeeds={Array.isArray(farmRegistration.draft?.commercial_plan?.specialist_needs)?farmRegistration.draft.commercial_plan.specialist_needs:[]}/>}
      {showNotice&&<div className="sarina-prototype-note">{role==="farmer"?"پیامت در این پیش‌نمایش ثبت شد. اتصال پاسخ‌گوی هوشمند برای این نقش هنوز فعال نشده است.":"گفت‌وگوی عمومی این نقش هنوز به منبع پیام‌رسانی تأییدشده متصل نشده است؛ از نمایش یا ثبت پیام غیرواقعی خودداری می‌شود."}</div>}
     </div>
     <form className={"sarina-chat-compose sarina-chat-compose-unified"+(isAdmin?" sarina-chat-compose-admin":"")} onSubmit={send}>
