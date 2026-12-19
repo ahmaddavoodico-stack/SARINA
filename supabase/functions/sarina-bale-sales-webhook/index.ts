@@ -149,13 +149,13 @@ function productCaption(product: Record<string, unknown>): string {
     (description ? "\n" + description : "");
 }
 
-async function sendBalePhoto(chatId: number | string, photoUrl: string, caption: string): Promise<void> {
+async function sendBalePhoto(chatId: number | string, photoUrl: string, caption: string, replyMarkup?: Record<string, unknown>): Promise<void> {
   const token = getBotToken();
   const response = await fetch("https://tapi.bale.ai/bot" + token + "/sendPhoto", {
     method: "POST",
     headers: { "content-type": "application/json" },
     signal: AbortSignal.timeout(15_000),
-    body: JSON.stringify({ chat_id: chatId, photo: photoUrl, caption: caption.slice(0, 1000) }),
+    body: JSON.stringify({ chat_id: chatId, photo: photoUrl, caption: caption.slice(0, 1000), ...(replyMarkup ? { reply_markup: replyMarkup } : {}) }),
   });
   let result: Record<string, unknown> = {};
   try { result = await response.json(); } catch { throw new Error("BALE_PHOTO_INVALID_RESPONSE"); }
@@ -781,6 +781,42 @@ function buyerCategoryKeyboard(categories: any[]) {
   rows.push([{ text: "📦 همه محصولات" }, { text: "🧾 سفارش جدید" }]);
   rows.push([{ text: "⬅️ بازگشت به دسته‌بندی‌ها" }]);
   return { keyboard: rows, resize_keyboard: true, is_persistent: true };
+}
+
+const BALE_CATEGORY_IMAGES: Record<string, string> = {
+  fresh_produce: "https://images.unsplash.com/photo-1610832958506-aa56368176cf?auto=format&fit=crop&w=960&q=80",
+  vegetables: "https://images.unsplash.com/photo-1518977676601-b53f82aba655?auto=format&fit=crop&w=960&q=80",
+  dried_goods: "https://images.unsplash.com/photo-1596591606975-97ee5cef3a1e?auto=format&fit=crop&w=960&q=80",
+  dairy: "https://images.unsplash.com/photo-1550583724-b2692b85b150?auto=format&fit=crop&w=960&q=80",
+  local_eggs: "https://images.unsplash.com/photo-1582722872445-44dc5f7e3c8f?auto=format&fit=crop&w=960&q=80",
+  local_tomato_paste: "https://images.unsplash.com/photo-1592924357228-91a4daadcfea?auto=format&fit=crop&w=960&q=80",
+};
+
+async function sendBaleCategoryCards(chatId: number | string, categories: any[]): Promise<void> {
+  for (const category of categories) {
+    const code = String(category.code || "");
+    const imageUrl = BALE_CATEGORY_IMAGES[code];
+    if (!imageUrl) continue;
+    const name = String(category.name_fa || "دسته محصولات").slice(0, 120);
+    const keyboard = { inline_keyboard: [[{ text: "مشاهده محصولات", callback_data: "category:" + code }]] };
+    try {
+      await sendBalePhoto(chatId, imageUrl, "🌱 " + name, keyboard);
+    } catch {
+      await sendBaleMessage(chatId, "🌱 " + name, keyboard);
+    }
+  }
+}
+
+async function answerBaleCallback(callbackId: string): Promise<void> {
+  const token = getBotToken();
+  const response = await fetch(`${BALE_API}/bot${token}/answerCallbackQuery`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    signal: AbortSignal.timeout(10_000),
+    body: JSON.stringify({ callback_query_id: callbackId }),
+  });
+  const result = await response.json().catch(() => ({}));
+  if (!response.ok || result?.ok !== true) throw new Error("BALE_CALLBACK_ACK_FAILED");
 }
 
 function groupBaleProductsByName(products: any[]): Array<{ name: string; products: any[] }> {
@@ -2008,7 +2044,7 @@ async function registerWebhook(pathSecret: string): Promise<Response> {
     method: "POST",
     headers: { "content-type": "application/json" },
     signal: AbortSignal.timeout(10_000),
-    body: JSON.stringify({ url: webhookUrl, allowed_updates: ["message"] }),
+    body: JSON.stringify({ url: webhookUrl, allowed_updates: ["message", "callback_query"] }),
   });
   let result: Record<string, unknown> = {};
   try {
@@ -2091,11 +2127,39 @@ Deno.serve(async (req: Request) => {
     }
 
     const updateId = body.update_id;
-    const message = body.message as Record<string, unknown> | undefined;
-    if ((typeof updateId !== "number" && typeof updateId !== "string") || !message) {
-      return json({ ok: true, ignored: true });
+    if (typeof updateId !== "number" && typeof updateId !== "string") return json({ ok: true, ignored: true });
+
+    const callback = body.callback_query as Record<string, unknown> | undefined;
+    if (callback) {
+      const callbackMessage = callback.message as Record<string, unknown> | undefined;
+      const callbackChat = callbackMessage?.chat as Record<string, unknown> | undefined;
+      const callbackSender = callback.from as Record<string, unknown> | undefined;
+      const callbackChatId = callbackChat?.id;
+      const callbackSenderId = callbackSender?.id;
+      const callbackId = typeof callback.id === "string" ? callback.id : "";
+      const callbackData = typeof callback.data === "string" ? callback.data : "";
+      if (callbackChat?.type !== "private" ||
+          (typeof callbackChatId !== "number" && typeof callbackChatId !== "string") ||
+          (typeof callbackSenderId !== "number" && typeof callbackSenderId !== "string") || !callbackId) {
+        return json({ ok: true, ignored: true });
+      }
+      await answerBaleCallback(callbackId);
+      if (callbackData.startsWith("category:")) {
+        const code = callbackData.slice("category:".length);
+        const categories = await getBuyerCategories(getAdminClient());
+        const selected = categories.find((item: any) => String(item.code) === code);
+        if (!selected) {
+          await sendBaleMessage(callbackChatId, "این دسته در حال حاضر فعال نیست. لطفاً دسته دیگری را انتخاب کن.");
+          return json({ ok: true, category_unavailable: true });
+        }
+        await handleBaleCatalog(callbackChatId, callbackSenderId, String(selected.name_fa));
+        return json({ ok: true, bale_category_callback: true });
+      }
+      return json({ ok: true, callback_ignored: true });
     }
 
+    const message = body.message as Record<string, unknown> | undefined;
+    if (!message) return json({ ok: true, ignored: true });
     const chat = message.chat as Record<string, unknown> | undefined;
     const sender = message.from as Record<string, unknown> | undefined;
     const chatType = chat?.type;
@@ -2120,11 +2184,11 @@ Deno.serve(async (req: Request) => {
     if (isStartCommand(text)) {
       await sendBaleMessage(
         chatId,
-        "سلام، به بازار مزرعه SARINA خوش آمدی. 🌱\nاینجا می‌توانی محصولات عرضه‌شده توسط کشاورزان را ببینی، فروشنده و شرایط عرضه را مقایسه کنی و درخواست خریدت را ثبت کنی.\n\n" +
-          CONSENT_PROMPT + "\n\nبرای شروع، یکی از گزینه‌های منو را انتخاب کن.",
-        MARKET_KEYBOARD,
+        "سلام، به بازار مزرعه SARINA خوش آمدی. 🌱\\nاینجا می‌توانی محصولات عرضه‌شده توسط کشاورزان را ببینی، فروشنده و شرایط عرضه را مقایسه کنی و درخواست خریدت را ثبت کنی.\\n\\n" +
+          CONSENT_PROMPT + "\\n\\nدسته موردنظرت را از کارت‌های تصویری زیر انتخاب کن.",
       );
-      return json({ ok: true, consent_required: true, buyer_welcome: true });
+      await sendBaleCategoryCards(chatId, await getBuyerCategories(getAdminClient()));
+      return json({ ok: true, consent_required: true, buyer_welcome: true, category_cards_sent: true });
     }
 
     const linkMatch = text.match(/^پیوند\s+([a-z0-9-]{60,100})$/iu);
@@ -2158,15 +2222,15 @@ Deno.serve(async (req: Request) => {
     const consent = consentChoice(text);
     if (consent.accepted) {
       await sendBaleMessage(chatId,
-        "موافقتت ثبت شد. 🌱\nاز اینجا به بعد فقط مسیر کوتاه خرید را دنبال می‌کنیم؛ لازم نیست نوع فعالیت یا اطلاعات تکراری وارد کنی.\n\nبرای دیدن محصولات تأییدشده مزارع، «🛍 محصولات مزرعه» را انتخاب کن. برای شروع سفارش «🧾 سفارش جدید» را بفرست.",
-        MARKET_KEYBOARD);
-      return json({ ok: true, session_started: true });
+        "موافقتت ثبت شد. 🌱\\nدسته محصول موردنظرت را از کارت‌های تصویری بالای گفتگو انتخاب کن. برای سفارش‌های قبلی و فروشندگان، هر زمان نام بخش را برایم بنویس.");
+      await sendBaleCategoryCards(chatId, await getBuyerCategories(getAdminClient()));
+    return json({ ok: true, session_started: true });
     }
 
     await sendBaleMessage(chatId,
-      "برای ادامه از منوی بازار مزرعه استفاده کن. اجازه پیگیری فروشنده فقط در مرحله تأیید سفارش و به‌صورت جداگانه گرفته می‌شود.",
-      MARKET_KEYBOARD);
-    return json({ ok: true, market_menu_prompted: true });
+      "برای دیدن محصولات، یکی از دسته‌های تصویری را انتخاب کن. اجازه پیگیری فروشنده فقط در مرحله تأیید سفارش و به‌صورت جداگانه گرفته می‌شود.");
+    await sendBaleCategoryCards(chatId, await getBuyerCategories(getAdminClient()));
+    return json({ ok: true, market_menu_prompted: true, category_cards_sent: true });
   } catch (error) {
     const code = error instanceof Error ? error.message : "UNKNOWN";
     console.error("SARINA Bale Sales webhook failed", code.slice(0, 80));
