@@ -154,6 +154,18 @@ const rows = [
 ["بذر","Seeds","البذور","Semences","Семена"],
 ["کود","Fertilizer","الأسمدة","Engrais","Удобрения"],
 ["تجهیزات","Equipment","المعدات","Équipements","Оборудование"],
+["سبد خرید","Shopping cart","سلة التسوق","Panier","Корзина"],
+["افزودن به سبد","Add to cart","أضف إلى السلة","Ajouter au panier","В корзину"],
+["سبد خرید خالی است","Your cart is empty","سلة التسوق فارغة","Votre panier est vide","Корзина пуста"],
+["محصول موردنظرت را به سبد اضافه کن.","Add products to your cart.","أضف المنتجات إلى سلتك.","Ajoutez des produits à votre panier.","Добавьте товары в корзину."],
+["تعداد","Quantity","الكمية","Quantité","Количество"],
+["حذف","Remove","حذف","Supprimer","Удалить"],
+["ادامه با این محصول","Continue with this item","المتابعة بهذا المنتج","Continuer avec ce produit","Продолжить с этим товаром"],
+["جمع محصولات","Products total","إجمالي المنتجات","Total des produits","Итого за товары"],
+["چند ارز","Multiple currencies","عملات متعددة","Plusieurs devises","Несколько валют"],
+["قیمت بعضی محصولات پس از استعلام مشخص می‌شود.","Some products require a price enquiry.","تتطلب بعض المنتجات الاستفسار عن السعر.","Le prix de certains produits est sur demande.","Для некоторых товаров цену нужно уточнить."],
+["هزینه بسته‌بندی و ارسال پس از تأیید فروشنده جداگانه هماهنگ می‌شود.","Packaging and shipping are arranged separately after seller confirmation.","يتم تنسيق التعبئة والشحن بشكل منفصل بعد تأكيد البائع.","L’emballage et la livraison sont convenus séparément après confirmation du vendeur.","Упаковка и доставка согласуются отдельно после подтверждения продавца."],
+["پرداخت آنلاین · در حال ساخت","Online payment · coming soon","الدفع الإلكتروني · قيد التطوير","Paiement en ligne · en cours","Онлайн-оплата · в разработке"]
 ];
 
 const translations = {};
