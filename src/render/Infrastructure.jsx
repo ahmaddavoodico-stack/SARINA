@@ -129,16 +129,18 @@ function CanalGates({ w }) {
   ));
 }
 
-function Canal({ w }) {
+function EarthenCanal({ w }) {
   const pick = usePick(w.id);
-  if (w.type === 'earthen_rill') {
-    return (
-      <group>
-        <DrainageChannelAsset w={w} pick={pick} />
-        <CanalGates w={w} />
-      </group>
-    );
-  }
+  return (
+    <group>
+      <DrainageChannelAsset w={w} pick={pick} />
+      <CanalGates w={w} />
+    </group>
+  );
+}
+
+function ConcreteCanal({ w }) {
+  const pick = usePick(w.id);
   const chan = useMemo(() => toBufferGeometry(w.channel), [w]);
   const water = useMemo(() => toBufferGeometry(w.water), [w]);
   useEffect(() => () => { chan.dispose(); water.dispose(); }, [chan, water]);
@@ -153,6 +155,12 @@ function Canal({ w }) {
       <CanalGates w={w} />
     </group>
   );
+}
+
+function Canal({ w }) {
+  return w.type === 'earthen_rill'
+    ? <EarthenCanal w={w} />
+    : <ConcreteCanal w={w} />;
 }
 function BuriedPipe({ pipe }) {
   const geometry = useMemo(() => {
