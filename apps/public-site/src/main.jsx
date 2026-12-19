@@ -387,7 +387,7 @@ function BuyerInboxPanel({ onClose, sessionToken, buyer }) {
     <section className="inquiry-modal buyer-inbox-modal" role="dialog" aria-modal="true" aria-labelledby="buyer-inbox-title">
       <button className="inquiry-close" type="button" onClick={onClose} aria-label="بستن">×</button>
       <span className="eyebrow">SARINA MARKET · {buyer.display_name}</span>
-      <h2 id="buyer-inbox-title">ارتباط با فروشندگان من</h2>
+      <h2 id="buyer-inbox-title">فروشندگان و فاکتورهای من</h2>
       {!activeThread ? <>
         <p>فروشنده را انتخاب کنید تا همه سفارش‌ها، فاکتورها و گفت‌وگوی اختصاصی او را یکجا ببینید.</p>
         <div className="buyer-seller-list">
@@ -696,7 +696,7 @@ function App() {
       {selectedProduct && buyer && buyerSessionToken && <InquiryModal product={selectedProduct} buyer={buyer} sessionToken={buyerSessionToken} onClose={() => setSelectedProduct(null)} onOpenInbox={openBuyerInbox} />}
       {buyerAuthOpen && <BuyerAuthModal onClose={()=>{setBuyerAuthOpen(false);setPendingProduct(null);}} onSuccess={handleBuyerAuthSuccess} />}
       {buyerInboxOpen && buyer && buyerSessionToken && <BuyerInboxPanel sessionToken={buyerSessionToken} buyer={buyer} onClose={() => setBuyerInboxOpen(false)} />}
-      <SarinaSalesChat />
+      <SarinaSalesChat onOpenInbox={openBuyerInbox} />
     </main>
   );
 }
