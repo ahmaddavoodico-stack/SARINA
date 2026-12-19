@@ -302,6 +302,50 @@ export const SARINA_FARM_ASSET_BANK: FarmAssetRecord[] = [
     notes: "Reusable metre-scaled farmhouse component with ridge at the centre and eaves sloping down outwards. Existing farm asset IDs, GIS position, orientation and display-only scale remain authoritative.",
   },
   {
+    id: "sarina.agriculture.livestock-shelter.parametric.v1",
+    category: "farm_building",
+    title: "SARINA parametric livestock shelter based on approved mockup",
+    runtimePath: "src/engine/assets/farmReferenceAssetGeometry.ts#createFarmBuilding",
+    source: "sarina",
+    runtimeFormat: "procedural",
+    licenseStatus: "verified",
+    reviewStatus: "candidate",
+    notes: "Original SARINA procedural geometry; configurable metre dimensions, gable roof, front door, windows and internal stall dividers. Visual reference: approved farm cultivation mockup. Candidate pending renderer integration and mobile runtime validation.",
+  },
+  {
+    id: "sarina.agriculture.warehouse.parametric.v1",
+    category: "farm_building",
+    title: "SARINA parametric agricultural warehouse based on approved mockup",
+    runtimePath: "src/engine/assets/farmReferenceAssetGeometry.ts#createFarmBuilding",
+    source: "sarina",
+    runtimeFormat: "procedural",
+    licenseStatus: "verified",
+    reviewStatus: "candidate",
+    notes: "Original SARINA procedural geometry; configurable metre dimensions, gable roof, wide front loading door and wall panels. Candidate pending renderer integration and mobile runtime validation.",
+  },
+  {
+    id: "sarina.agriculture.date-palm.phoenix-dactylifera.v1",
+    category: "date_palm",
+    title: "SARINA lightweight date palm with radial fronds",
+    runtimePath: "src/engine/geometry/templates.js#palm",
+    source: "sarina",
+    runtimeFormat: "procedural",
+    licenseStatus: "verified",
+    reviewStatus: "approved",
+    notes: "Uses SARINA existing feathered Phoenix dactylifera geometry through the palm species template and PlantLayer instancing with high/low LOD. Existing engine tests verify deterministic palm batches and one instance per frond; no duplicate per-tree mesh is introduced.",
+  },
+  {
+    id: "sarina.agriculture.prefab-round-water-tank.v1",
+    category: "water_tank",
+    title: "SARINA round ribbed prefabricated farm water tank",
+    runtimePath: "src/engine/assets/farmReferenceAssetGeometry.ts#createRoundPrefabricatedPool",
+    source: "sarina",
+    runtimeFormat: "procedural",
+    licenseStatus: "verified",
+    reviewStatus: "candidate",
+    notes: "Original lightweight circular tank geometry based on the five aligned tanks in the approved mockup; configurable diameter, height, wall thickness, water depth and rib count. Candidate pending renderer integration and mobile runtime validation.",
+  },
+  {
     id: "sarina.agriculture.prefab-farm-pool.parametric.v1",
     category: "water_tank",
     title: "Parametric prefabricated rectangular farm water pool",
@@ -335,6 +379,14 @@ export const SARINA_FARM_ASSET_BANK: FarmAssetRecord[] = [
     notes: "SARINA-owned measurable trapezoidal channel geometry. GIS supplies placement and dimensions; optional water surface supported.",
   },
 ];
+
+/** Resolve an exact reusable asset without category-first ambiguity. */
+export function resolveFarmAssetById(
+  assetId: string,
+  localBank: readonly FarmAssetRecord[] = SARINA_FARM_ASSET_BANK,
+): FarmAssetRecord | null {
+  return localBank.find((asset) => asset.id === assetId) ?? null;
+}
 
 export function resolveFarmAsset(
   category: FarmAssetCategory,

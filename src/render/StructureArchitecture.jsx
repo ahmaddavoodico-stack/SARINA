@@ -1,4 +1,5 @@
-import React from 'react';
+import React, { useEffect, useMemo } from 'react';
+import { createFarmBuilding, createRoundPrefabricatedPool } from '../engine/assets/farmReferenceAssetGeometry.js';
 
 /**
  * Procedural, metre-scaled farm architecture for SARINA.
@@ -83,6 +84,28 @@ export function FarmBuildingModel({ structure, highlighted = false, faded = fals
   const roof = structure.colors?.roof || (type === 'livestock_shed' || type === 'warehouse' ? '#53636b' : '#8a7660');
   const opacity = faded ? 0.18 : 1;
   const doorZ = depth / 2 + 0.075;
+  const reusableBuilding = useMemo(() => {
+    if (type !== 'livestock_shed' && type !== 'warehouse') return null;
+    return createFarmBuilding({
+      widthM: width,
+      depthM: depth,
+      wallHeightM: height,
+      kind: type === 'livestock_shed' ? 'livestock' : 'warehouse',
+      highlighted,
+      faded,
+    });
+  }, [type, width, depth, height, highlighted, faded]);
+  useEffect(() => () => {
+    reusableBuilding?.traverse((object) => {
+      if (object.geometry) object.geometry.dispose();
+      if (object.material) {
+        const materials = Array.isArray(object.material) ? object.material : [object.material];
+        materials.forEach((material) => material.dispose());
+      }
+    });
+  }, [reusableBuilding]);
+
+  if (reusableBuilding) return <primitive object={reusableBuilding} />;
 
   if (type === 'livestock_shed') {
     const post = Math.max(0.16, Math.min(0.28, width * 0.018));
@@ -175,9 +198,26 @@ export function PrefabricatedPoolModel({ structure, highlighted = false, faded =
   const height = Math.max(0.65, Number(f.height) || 1.2);
   const color = highlighted ? '#fde047' : '#9aa8ac';
   const round = structure.shape === 'cylinder';
+  const reusableRoundPool = useMemo(() => round ? createRoundPrefabricatedPool({
+    diameterM: width,
+    heightM: height,
+    waterDepthM: height * 0.72,
+    highlighted,
+    faded,
+  }) : null, [round, width, height, highlighted, faded]);
+  useEffect(() => () => {
+    reusableRoundPool?.traverse((object) => {
+      if (object.geometry) object.geometry.dispose();
+      if (object.material) {
+        const materials = Array.isArray(object.material) ? object.material : [object.material];
+        materials.forEach((material) => material.dispose());
+      }
+    });
+  }, [reusableRoundPool]);
   return (
     <group>
       {round ? (
+        <primitive object={reusableRoundPool} />
         <>
           <mesh position={[0, height / 2, 0]} receiveShadow>
             <cylinderGeometry args={[width / 2, width / 2, height, 32, 1, true]} />
