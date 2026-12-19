@@ -411,12 +411,15 @@ export default function SarinaCompanion({isAdmin=false,role="farmer",userId,unre
     const payload=item.payload&&typeof item.payload==="object"?item.payload:{};
     const orderItem=typeof payload.order_id==="string"?orderItemByOrder.get(payload.order_id):undefined;
     const payloadQuantity=Number(payload.quantity||0);
+    const quantityTextMatch=/مقدار\\s*[:：]\\s*([\\d۰-۹٠-٩٬,٫.]+)\\s*([^\\s؛.]+)/u.exec(item.message_text||"");
+    const quantityTextValue=quantityTextMatch?.[1]?.replace(/[۰-۹]/g,d=>String(d.charCodeAt(0)-0x06f0)).replace(/[٠-٩]/g,d=>String(d.charCodeAt(0)-0x0660)).replace(/[٬,]/g,"").replace(/٫/g,".")||"";
+    const parsedTextQuantity=Number(quantityTextValue);
     const order=item.notification_type==="order_received"&&typeof payload.order_id==="string"?{
      orderId:payload.order_id,
      orderNumber:String(payload.order_number||""),
      productName:String(payload.product_name||orderItem?.product_name_snapshot||"محصول"),
-     quantity:Number.isFinite(payloadQuantity)&&payloadQuantity>0?payloadQuantity:Number(orderItem?.quantity||0),
-     unitLabel:String(payload.unit_label||orderItem?.unit_label||"واحد"),
+     quantity:Number.isFinite(payloadQuantity)&&payloadQuantity>0?payloadQuantity:Number(orderItem?.quantity||0)>0?Number(orderItem?.quantity):Number.isFinite(parsedTextQuantity)?parsedTextQuantity:0,
+     unitLabel:String(payload.unit_label||orderItem?.unit_label||quantityTextMatch?.[2]||"واحد"),
      totalAmount:Number(payload.total_amount||0),
      currency:String(payload.currency||""),
      buyerName:String(payload.buyer_name||"خریدار"),
