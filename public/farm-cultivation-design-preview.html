@@ -29,13 +29,13 @@ button.primary{background:#1e6540;color:white;border-color:#1e6540}
 <body>
 <header>
 <h1>پیش‌نمایش سه‌بعدی کرت‌بندی و زه‌کشی SARINA</h1>
-<p>ماکت شماتیک ۲۰×۴۴ متر. محدوده دامداری در ابتدای قطعه ۲، یک محوطه ۱۰×۱۰ متر با دیوار کوتاه پیرامونی است؛ مدل آماده دامداری در مرکز و با ابعاد اصلی ۹٫۶×۵٫۴ متر قرار می‌گیرد و کشیده نمی‌شود. تا زمان دریافت و آزمون GLB، خود مدل دامداری نمایش داده نمی‌شود. گزینه نخست استخر گرد نیز فقط در بانک دارایی به‌عنوان نامزد تأییدشده ثبت می‌شود و هنوز وارد صحنه نشده است.</p>
+<p>ماکت شماتیک ۲۰×۴۴ متر با دامداری، انبار، پنج مخزن پیش‌ساخته، نخلستان، جوی‌وپشته برجسته و زه‌کش آب‌دار. جانمایی‌ها نمایشی و قابل بازبینی‌اند.</p>
 </header>
 <div id="scene"><canvas id="viewport" aria-label="نمای سه‌بعدی طرح کرت‌بندی و زه‌کشی"></canvas></div>
 <div id="status">در حال آماده‌سازی صحنه سه‌بعدی…</div>
 <div class="panel">
 <b>چیدمان شماتیک ۲۰×۴۴ متر</b>
-<p>قطعه ۱: ۲ متر بدون کشت · قطعه ۲: ۲۴ متر؛ محوطه دامداری ۱۰×۱۰ متر با دیوار کوتاه در ابتدای قطعه و مدل آماده در مرکز (GLB در انتظار ورود) · قطعه ۳: نوار ۲ متری شخم‌خورده · قطعات ۴ و ۵: زمین آزاد تا تأمین مدل آماده استخر خاکی</p>
+<p>قطعه ۲: دامداری ۱۰۰ مترمربع، انبار ۲۰ مترمربع، پنج استخر پیش‌ساخته در یک ردیف و نخل‌ها؛ قطعه ۳: خاک شخم‌خورده؛ زه‌کش با آب و لبه‌های مرتفع چمن‌کاری‌شده.</p>
 <p>زه‌کش پیرامونی با مقطع ذوزنقه‌ای طراحی شده؛ ابعاد آن در این ماکت صرفاً نمایشی است و باید با نقشه‌برداری و محاسبات شیب/دبی نهایی شود.</p>
 <div class="legend"><span><i class="dot" style="background:#a87545"></i>جوی‌وپشته</span><span><i class="dot" style="background:#765039"></i>خاک شخم‌خورده</span><span><i class="dot" style="background:#554332"></i>زه‌کش خاکی</span></div>
 </div>
@@ -113,19 +113,23 @@ const dividerMat=new THREE.MeshStandardMaterial({color:"#6f573d",roughness:1});
 for(const z of [-22,-20,4,6,14,22]){const line=new THREE.Mesh(new THREE.BoxGeometry(20,.08,.08),dividerMat);line.position.set(0,.12,z);farm.add(line);}
 const ditchGroup=new THREE.Group();farm.add(ditchGroup);
 function addDitch(a,b){
- const start=new THREE.Vector2(a[0],a[1]),end=new THREE.Vector2(b[0],b[1]),dir=end.clone().sub(start).normalize(),perp=new THREE.Vector2(-dir.y,dir.x);
- const top=.62,bed=.19,depth=.34,profile=[[-top,0],[-bed,-depth],[bed,-depth],[top,0]],verts=[],indices=[];
- for(const p of [start,end])for(const [offset,y] of profile){verts.push(p.x+perp.x*offset,y+.13,p.y+perp.y*offset);}
+ const start=new THREE.Vector2(a[0],a[1]),end=new THREE.Vector2(b[0],b[1]),dir=end.clone().sub(start).normalize(),perp=new THREE.Vector2(-dir.y,dir.x),len=start.distanceTo(end);
+ const top=.68,bed=.22,depth=.42,base=.18,profile=[[-top,0],[-bed,-depth],[bed,-depth],[top,0]],verts=[],indices=[];
+ for(const p of [start,end])for(const [offset,y] of profile)verts.push(p.x+perp.x*offset,base+y,p.y+perp.y*offset);
  for(let k=0;k<3;k++){const a0=k,b0=k+1,c0=4+k,d0=4+k+1;indices.push(a0,c0,b0,b0,c0,d0);}
  const g=new THREE.BufferGeometry();g.setAttribute("position",new THREE.Float32BufferAttribute(verts,3));g.setIndex(indices);g.computeVertexNormals();
  const m=new THREE.Mesh(g,new THREE.MeshStandardMaterial({color:"#594532",roughness:1,side:THREE.DoubleSide}));m.castShadow=true;m.receiveShadow=true;ditchGroup.add(m);
- const bankMat=new THREE.MeshStandardMaterial({color:"#8c6947",roughness:1});
- for(const side of [-1,1]){const edge=new THREE.Mesh(new THREE.BoxGeometry(.13,.1,Math.hypot(end.x-start.x,end.y-start.y)),bankMat);edge.position.set((start.x+end.x)/2+perp.x*side*.62,.13,(start.y+end.y)/2+perp.y*side*.62);edge.rotation.y=-Math.atan2(dir.y,dir.x);ditchGroup.add(edge);}
+ const bankMat=new THREE.MeshStandardMaterial({color:"#9a754d",roughness:1}),grassMat=new THREE.MeshStandardMaterial({color:"#548b43",roughness:1});
+ for(const side of [-1,1]){
+  const bank=new THREE.Mesh(new THREE.BoxGeometry(.34,.24,len),bankMat);bank.position.set((start.x+end.x)/2+perp.x*side*.67,base+.10,(start.y+end.y)/2+perp.y*side*.67);bank.rotation.y=-Math.atan2(dir.y,dir.x);bank.castShadow=true;ditchGroup.add(bank);
+  const turf=new THREE.Mesh(new THREE.BoxGeometry(.34,.10,len),grassMat);turf.position.set((start.x+end.x)/2+perp.x*side*.67,base+.27,(start.y+end.y)/2+perp.y*side*.67);turf.rotation.y=-Math.atan2(dir.y,dir.x);turf.castShadow=true;ditchGroup.add(turf);
+  for(let i=0;i<Math.floor(len/.42);i++){const tuft=new THREE.Mesh(new THREE.ConeGeometry(.055,.20,4),grassMat);const t=(i+.5)/Math.floor(len/.42);tuft.position.set(start.x+(end.x-start.x)*t+perp.x*side*.67,base+.40,start.y+(end.y-start.y)*t+perp.y*side*.67);ditchGroup.add(tuft);}
+ }
 }
 addDitch([-10.7,-20.7],[10.7,-20.7]);addDitch([10.7,-20.7],[10.7,20.7]);addDitch([10.7,20.7],[-10.7,20.7]);addDitch([-10.7,20.7],[-10.7,-20.7]);
 const waterGroup=new THREE.Group();farm.add(waterGroup);
-function addWater(a,b){const len=Math.hypot(b[0]-a[0],b[1]-a[1]),mesh=new THREE.Mesh(new THREE.BoxGeometry(.36,.025,len),new THREE.MeshStandardMaterial({color:"#4c9fbd",transparent:true,opacity:.78,roughness:.2}));mesh.position.set((a[0]+b[0])/2,-.18,(a[1]+b[1])/2);mesh.rotation.y=-Math.atan2(b[1]-a[1],b[0]-a[0]);waterGroup.add(mesh);}
-addWater([-10.7,-20.7],[10.7,-20.7]);addWater([10.7,-20.7],[10.7,20.7]);addWater([10.7,20.7],[-10.7,20.7]);addWater([-10.7,20.7],[-10.7,-20.7]);waterGroup.visible=false;
+function addWater(a,b){const len=Math.hypot(b[0]-a[0],b[1]-a[1]),mesh=new THREE.Mesh(new THREE.BoxGeometry(.40,.035,len),new THREE.MeshStandardMaterial({color:"#3b9fc0",transparent:true,opacity:.88,roughness:.16,metalness:.05}));mesh.position.set((a[0]+b[0])/2,-.205,(a[1]+b[1])/2);mesh.rotation.y=-Math.atan2(b[1]-a[1],b[0]-a[0]);waterGroup.add(mesh);}
+addWater([-10.7,-20.7],[10.7,-20.7]);addWater([10.7,-20.7],[10.7,20.7]);addWater([10.7,20.7],[-10.7,20.7]);addWater([-10.7,20.7],[-10.7,-20.7]);waterGroup.visible=true;
 
 // Earthen pond models and their resize controls are withheld until a suitable ready-made asset is approved.
 const loader=new GLTFLoader();let loaded=0,failed=0;
@@ -135,13 +139,11 @@ function normalizeTile(root,targetW,targetD,centerX,centerZ){
  root.scale.set(sx,sy,sz);root.position.x=centerX-center.x*sx;root.position.z=centerZ-center.z*sz;root.position.y=.08-box.min.y*sy;
  root.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});farm.add(root);
 }
-function loadTile(url,section,title,columns,rows,targetTileW,targetTileD){
+function loadTile(url,title,columns,rows,tileSize,startX,startZ){
  return new Promise(resolve=>loader.load(url,gltf=>{
-  const original=gltf.scene;const box=new THREE.Box3().setFromObject(original),size=box.getSize(new THREE.Vector3());
+  const original=gltf.scene;
   for(let row=0;row<rows;row++)for(let col=0;col<columns;col++){
-   const clone=original.clone(true);const width=targetTileW,depth=targetTileD;
-   const sectionStart=section===1?-20:section===2?4:-20+section*8;
-   normalizeTile(clone,width,depth,-10+width/2+col*width,sectionStart+depth/2+row*depth);
+   const clone=original.clone(true);normalizeTile(clone,tileSize,tileSize,startX+tileSize/2+col*tileSize,startZ+tileSize/2+row*tileSize);
   }
   loaded++;resolve(true);
  },undefined,error=>{failed++;console.warn("Model load failed",title,error);resolve(false);}));
@@ -149,13 +151,37 @@ function loadTile(url,section,title,columns,rows,targetTileW,targetTileD){
 const dugUrl="https://cdn.3dassets.dev/assets/35130/v1/model.glb";
 const plowedUrl="https://cdn.3dassets.dev/assets/16871/v1/model.glb";
 const results=await Promise.all([
- loadTile(dugUrl,1,"جوی‌وپشته",5,6,4,4),
- loadTile(plowedUrl,2,"خاک شخم‌خورده",5,1,4,2)
+ loadTile(plowedUrl,"جوی‌وپشته برجسته",5,5,4,-10,-10),
+ loadTile(dugUrl,"خاک شخم‌خورده",1,1,2,-1,4)
 ]);
-status.textContent=failed===0?"مدل‌های آماده خاک بارگذاری شدند؛ برای مشاهده مدل‌های انتخاب‌شده دامداری و نخل از دکمه‌های پایین استفاده کنید. فایل‌های GLB آن‌ها هنوز وارد بانک محلی نشده‌اند.":"مدل آماده خاک بارگذاری نشد؛ اتصال منبع را بررسی کنید. مدل‌های انتخاب‌شده دامداری و نخل هنوز در انتظار ورود فایل GLB هستند.";
+// Five prefabricated water tanks: round, ribbed, closed-top units in one aligned row.
+const tanks=new THREE.Group();farm.add(tanks);
+const tankMat=new THREE.MeshStandardMaterial({color:"#d5ded8",metalness:.48,roughness:.38}),rimMat=new THREE.MeshStandardMaterial({color:"#8eaaa0",metalness:.55,roughness:.3});
+for(let i=0;i<5;i++){
+ const x=-8+i*4,z=0;const body=new THREE.Mesh(new THREE.CylinderGeometry(1.05,1.05,1.18,32,1,true),tankMat);body.position.set(x,.62,z);body.castShadow=true;body.receiveShadow=true;tanks.add(body);
+ const bottom=new THREE.Mesh(new THREE.CylinderGeometry(1.05,1.05,.10,32),rimMat);bottom.position.set(x,.08,z);tanks.add(bottom);
+ const top=new THREE.Mesh(new THREE.CylinderGeometry(1.05,1.05,.12,32),rimMat);top.position.set(x,1.22,z);tanks.add(top);
+ for(let y=.22;y<1.12;y+=.22){const ring=new THREE.Mesh(new THREE.TorusGeometry(1.055,.035,6,32),rimMat);ring.rotation.x=Math.PI/2;ring.position.set(x,y,z);tanks.add(ring);}
+ const lid=new THREE.Mesh(new THREE.CylinderGeometry(.96,.96,.08,32),tankMat);lid.position.set(x,1.31,z);tanks.add(lid);
+}
+// Simple but recognisable farm structures and palms, all placed at scale.
+const warehouse=new THREE.Group();farm.add(warehouse);warehouse.position.set(-7,.06,-7.2);
+const whBody=new THREE.Mesh(new THREE.BoxGeometry(4,2.4,4.5),new THREE.MeshStandardMaterial({color:"#d8c8a9",roughness:.9}));whBody.position.y=1.2;whBody.castShadow=true;warehouse.add(whBody);
+const roof=new THREE.Mesh(new THREE.ConeGeometry(3.3,1.35,4),new THREE.MeshStandardMaterial({color:"#8a6040",roughness:.85}));roof.rotation.y=Math.PI/4;roof.position.y=3.05;roof.scale.z=.92;roof.castShadow=true;warehouse.add(roof);
+const door=new THREE.Mesh(new THREE.BoxGeometry(1.1,1.8,.08),new THREE.MeshStandardMaterial({color:"#65452f"}));door.position.set(0,.92,2.29);warehouse.add(door);
+function addPalm(x,z,scale=1){const g=new THREE.Group();g.position.set(x,0,z);g.scale.setScalar(scale);farm.add(g);
+ const trunkMat=new THREE.MeshStandardMaterial({color:"#805331",roughness:1}),leafMat=new THREE.MeshStandardMaterial({color:"#347a3d",roughness:.88,side:THREE.DoubleSide}),fruitMat=new THREE.MeshStandardMaterial({color:"#d59a32",roughness:.7});
+ const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.22,.38,4.2,10),trunkMat);trunk.position.y=2.1;trunk.castShadow=true;g.add(trunk);
+ for(let k=0;k<11;k++){const a=k*Math.PI*2/11;const leaf=new THREE.Mesh(new THREE.ConeGeometry(.22,3.3,7),leafMat);leaf.position.set(Math.cos(a)*1.25,4.35+Math.sin(k*2)*.12,Math.sin(a)*1.25);leaf.rotation.z=-Math.cos(a)*.95;leaf.rotation.x=Math.sin(a)*.95;leaf.castShadow=true;g.add(leaf);}
+ const crown=new THREE.Mesh(new THREE.SphereGeometry(.48,10,8),leafMat);crown.position.y=4.25;g.add(crown);
+ for(let j=0;j<7;j++){const f=new THREE.Mesh(new THREE.SphereGeometry(.12,7,6),fruitMat);const a=j*2.4;f.position.set(Math.cos(a)*.38,3.85+Math.sin(j)*.18,Math.sin(a)*.38);g.add(f);}
+}
+for(const x of [-8,-4,0,4,8]){addPalm(x,7,.82);addPalm(x,15,.9);}
+status.textContent=failed===0?"چیدمان سه‌بعدی بارگذاری شد: ۵ استخر پیش‌ساخته، دامداری، انبار، نخل‌ها، جوی‌وپشته و زه‌کش آب‌دار.":"بخشی از مدل‌های خاک بارگذاری نشد؛ سازه‌ها و جانمایی‌های ماکت نمایش داده می‌شوند.";
+document.querySelector("#water").textContent="پنهان‌کردن آب زه‌کش";
 const groundGrid=new THREE.GridHelper(48,24,"#8d9b8e","#c5cec5");groundGrid.position.y=.025;groundGrid.material.transparent=true;groundGrid.material.opacity=.22;farm.add(groundGrid);
-document.querySelector("#livestockAsset").addEventListener("click",()=>window.open("https://polymolly.dev/model/stable-block","_blank","noopener,noreferrer"));
-document.querySelector("#palmAsset").addEventListener("click",()=>window.open("https://libreriacad.com/en/blocks/palm-trees-in-3d/","_blank","noopener,noreferrer"));
+document.querySelector("#livestockAsset").textContent="دامداری جانمایی شد";document.querySelector("#livestockAsset").disabled=true;
+document.querySelector("#palmAsset").textContent="نخل‌ها در ماکت مستقر شدند";document.querySelector("#palmAsset").disabled=true;
 document.querySelector("#water").addEventListener("click",()=>{waterGroup.visible=!waterGroup.visible;document.querySelector("#water").textContent=waterGroup.visible?"پنهان‌کردن آب زه‌کش":"نمایش آب در زه‌کش";});
 document.querySelector("#labels").addEventListener("click",()=>{const visible=!labels[0].visible;labels.forEach(x=>x.visible=visible);document.querySelector("#labels").textContent=visible?"پنهان‌کردن برچسب‌ها":"نمایش برچسب‌ها";});
 document.querySelector("#reset").addEventListener("click",()=>{camera.position.set(36,34,48);controls.target.set(0,0,0);controls.update();});
