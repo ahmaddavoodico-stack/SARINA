@@ -798,7 +798,7 @@ async function sendBaleMediaGroup(chatId: number | string, media: Array<Record<s
   if (!response.ok || result?.ok !== true) throw new Error("BALE_MEDIA_GROUP_SEND_FAILED");
 }
 
-async function sendBaleCategoryCards(chatId: number | string, categories: any[]): Promise<void> {
+async function sendBaleCategoryCards(chatId: number | string, senderId: number | string, categories: any[]): Promise<void> {
   // Only the two categories approved for the buyer storefront are shown.
   const orderedCodes = [
     "fresh_produce",
@@ -807,12 +807,19 @@ async function sendBaleCategoryCards(chatId: number | string, categories: any[])
   const byCode = new Map(categories.map((category: any) => [String(category.code || ""), category]));
   const ordered = orderedCodes.map((code) => byCode.get(code)).filter(Boolean) as any[];
 
-  // Keep the two buyer service cards, without a separate heading above them.
-  // Bale requires non-empty message text; this invisible character creates a clean button row.
+  // Refresh the unread badge whenever the buyer marketplace menu is shown.
+  const badgeAdmin = getAdminClient();
+  const { data: badgeIdentity, error: badgeIdentityError } = await badgeAdmin.from("marketplace_channel_identities")
+    .select("id").eq("channel", "bale").eq("external_user_id", String(senderId))
+    .eq("external_chat_id", String(chatId)).eq("identity_status", "active").maybeSingle();
+  if (badgeIdentityError) throw new Error("BALE_BUYER_BADGE_IDENTITY_FAILED");
+  const unreadCount = badgeIdentity?.id
+    ? await getBaleBuyerHistoryUnreadCount(badgeAdmin, badgeIdentity.id, chatId)
+    : 0;
   await sendBaleMessage(chatId, "\u200f", {
     inline_keyboard: [[
       { text: "🔥 حراج و خرید عمده 🔥", callback_data: "service:wholesale" },
-      { text: "🧾 سوابق خرید 🧾", callback_data: "service:sellers" },
+      { text: unreadCount ? "🧾 سوابق خرید (" + unreadCount + ")" : "🧾 سوابق خرید 🧾", callback_data: "service:sellers" },
     ]],
   });
 
@@ -945,6 +952,50 @@ async function getBaleBuyerOrders(
   return orders || [];
 }
 
+async function getBaleBuyerHistoryUnreadCount(
+  admin: ReturnType<typeof getAdminClient>,
+  identityId: string,
+  chatId: number | string,
+): Promise<number> {
+  const { data: identity, error: identityError } = await admin.from("marketplace_channel_identities")
+    .select("buyer_history_last_viewed_at").eq("id", identityId).maybeSingle();
+  if (identityError || !identity) throw new Error("BALE_BUYER_BADGE_STATE_FAILED");
+  const lastViewedAt = identity.buyer_history_last_viewed_at || new Date(0).toISOString();
+  const { data: threads, error: threadsError } = await admin.from("marketplace_buyer_inbox_threads")
+    .select("id").eq("buyer_channel_identity_id", identityId);
+  if (threadsError) throw new Error("BALE_BUYER_BADGE_THREADS_FAILED");
+  const threadIds = (threads || []).map((row: any) => row.id).filter(Boolean);
+  let unreadMessages = 0;
+  if (threadIds.length) {
+    const { count, error } = await admin.from("marketplace_buyer_inbox_messages")
+      .select("id", { count: "exact", head: true }).in("thread_id", threadIds)
+      .eq("sender_type", "seller").is("read_at", null);
+    if (error) throw new Error("BALE_BUYER_BADGE_MESSAGES_FAILED");
+    unreadMessages = count || 0;
+  }
+  const { data: conversations, error: conversationsError } = await admin.from("marketplace_channel_conversations")
+    .select("source_order_id").eq("channel", "bale").eq("channel_identity_id", identityId)
+    .eq("external_chat_id", String(chatId)).not("source_order_id", "is", null);
+  if (conversationsError) throw new Error("BALE_BUYER_BADGE_ORDERS_FAILED");
+  const orderIds = [...new Set((conversations || []).map((row: any) => row.source_order_id).filter(Boolean))];
+  let newOrders = 0;
+  if (orderIds.length) {
+    const { count, error } = await admin.from("marketplace_orders")
+      .select("id", { count: "exact", head: true }).in("id", orderIds)
+      .eq("order_source", "public_site").gt("placed_at", lastViewedAt);
+    if (error) throw new Error("BALE_BUYER_BADGE_ORDER_COUNT_FAILED");
+    newOrders = count || 0;
+  }
+  return unreadMessages + newOrders;
+}
+
+function baleBuyerHistoryInlineKeyboard(unreadCount: number): Record<string, unknown> {
+  return { inline_keyboard: [[{
+    text: unreadCount ? "🧾 سوابق خرید (" + unreadCount + ")" : "🧾 سوابق خرید",
+    callback_data: "service:sellers",
+  }]] };
+}
+
 function baleOrderStatusLabel(status: unknown): string {
   const labels: Record<string, string> = {
     pending_seller_confirmation: "در انتظار پاسخ فروشنده",
@@ -965,7 +1016,7 @@ async function handleBaleBuyerAccount(
   text: string,
 ): Promise<boolean> {
   const normalized = text.trim().normalize("NFKC");
-  const sellerCenterCommand = /^(🧾 سوابق خرید|سوابق خرید|🏪 فروشندگان من|فروشندگان من|🧾 فاکتورهای من|فاکتورهای من)$/u.test(normalized);
+  const sellerCenterCommand = /^(?:🧾 )?سوابق خرید(?: \(\d+\))?$|^(?:🏪 فروشندگان من|فروشندگان من|🧾 فاکتورهای من|فاکتورهای من)$/u.test(normalized);
   const invoiceConfirmMatch = /^(?:تأیید فاکتور|تایید فاکتور)\s+(SAR-[A-Z0-9-]{5,80})$/iu.exec(normalized);
   const invoiceRejectMatch = /^رد فاکتور\s+(SAR-[A-Z0-9-]{5,80})$/iu.exec(normalized);
   const orderNumberCommand = /^SAR-[A-Z0-9-]{5,80}$/iu.test(normalized);
@@ -978,7 +1029,7 @@ async function handleBaleBuyerAccount(
   const admin = getAdminClient();
   const orders = await getBaleBuyerOrders(admin, senderId, chatId);
   const {data:buyerIdentity,error:buyerIdentityError}=await admin.from("marketplace_channel_identities")
-    .select("id,active_buyer_inbox_thread_id").eq("channel","bale")
+    .select("id,active_buyer_inbox_thread_id,buyer_history_last_viewed_at").eq("channel","bale")
     .eq("external_user_id",String(senderId)).eq("external_chat_id",String(chatId))
     .eq("identity_status","active").maybeSingle();
   if(buyerIdentityError)throw new Error("BALE_BUYER_IDENTITY_LOOKUP_FAILED");
@@ -1005,6 +1056,10 @@ async function handleBaleBuyerAccount(
       "فروشگاهی که از آن خرید کردید را انتخاب کنید",
       { keyboard, resize_keyboard: true, is_persistent: true },
     );
+    const remainingUnread = buyerIdentity?.id
+      ? await getBaleBuyerHistoryUnreadCount(admin, buyerIdentity.id, chatId)
+      : 0;
+    await sendBaleMessage(chatId, "\u200f", baleBuyerHistoryInlineKeyboard(remainingUnread));
     return true;
   }
   if (!orders.length) {
@@ -1014,6 +1069,12 @@ async function handleBaleBuyerAccount(
 
 
   if (sellerCenterCommand) {
+    if (buyerIdentity?.id) {
+      const { error: viewedError } = await admin.from("marketplace_channel_identities")
+        .update({ buyer_history_last_viewed_at: new Date().toISOString(), updated_at: new Date().toISOString() })
+        .eq("id", buyerIdentity.id);
+      if (viewedError) throw new Error("BALE_BUYER_HISTORY_VIEW_SAVE_FAILED");
+    }
     const sellerIds = [...new Set(orders.map((order: any) => order.seller_id).filter(Boolean))];
     const { data: sellers, error: sellersError } = await admin.from("marketplace_sellers")
       .select("id,display_name").in("id", sellerIds);
@@ -1030,6 +1091,10 @@ async function handleBaleBuyerAccount(
       "فروشگاهی که از آن خرید کردید را انتخاب کنید",
       { keyboard, resize_keyboard: true, is_persistent: true },
     );
+    const remainingUnread = buyerIdentity?.id
+      ? await getBaleBuyerHistoryUnreadCount(admin, buyerIdentity.id, chatId)
+      : 0;
+    await sendBaleMessage(chatId, "\u200f", baleBuyerHistoryInlineKeyboard(remainingUnread));
     return true;
   }
 
@@ -1320,10 +1385,15 @@ async function handleBaleBuyerAccount(
       await flushTranscript();
     }
 
+    const remainingUnread = await getBaleBuyerHistoryUnreadCount(admin, buyerIdentity.id, chatId);
     await sendBaleMessage(chatId,
       "گفت‌وگوی کامل این فروشگاه نمایش داده شد. برای ادامه، پیام خودت را در کادر نوشتن بفرست.",
       {
-        keyboard: [[{ text: "🧾 سفارش جدید" }], [{ text: "🚪 خروج از فروشنده" }]],
+        keyboard: [
+          [{ text: remainingUnread ? "🧾 سوابق خرید (" + remainingUnread + ")" : "🧾 سوابق خرید" }],
+          [{ text: "🧾 سفارش جدید" }],
+          [{ text: "🚪 خروج از فروشنده" }],
+        ],
         resize_keyboard: true,
         is_persistent: true,
       });
@@ -2127,6 +2197,11 @@ async function handleBaleOrderDraft(
     if (persistedOrderError || !persistedOrder) throw new Error("BALE_ORDER_AMOUNT_LOOKUP_FAILED");
     const displayAmount = Number(persistedOrder.total_amount);
     if (!Number.isFinite(displayAmount) || displayAmount < 0) throw new Error("BALE_ORDER_AMOUNT_INVALID");
+    const { data: orderBadgeIdentity, error: orderBadgeIdentityError } = await admin.from("marketplace_channel_identities")
+      .select("id").eq("channel", "bale").eq("external_user_id", String(senderId))
+      .eq("external_chat_id", String(chatId)).eq("identity_status", "active").maybeSingle();
+    if (orderBadgeIdentityError || !orderBadgeIdentity?.id) throw new Error("BALE_ORDER_BADGE_IDENTITY_FAILED");
+    const orderUnreadCount = await getBaleBuyerHistoryUnreadCount(admin, orderBadgeIdentity.id, chatId);
     await sendBaleMessage(chatId,
       "سفارش " + linkedOrderNumber + " با موفقیت در مرکز سفارش SARINA ثبت شد و برای تأیید به فروشنده ارجاع شد.\nمحصول: " +
       String(result.product_name || data.product_name) + "\nمقدار: " + String(result.quantity || data.target_quantity) +
@@ -2136,7 +2211,8 @@ async function handleBaleOrderDraft(
         ? "\nپیش‌فاکتور بر اساس قیمت فله است؛ هزینه بسته‌بندی و دستمزد ثبت نشده و در مبلغ نیامده است."
         : "") +
       "\nپرداخت هزینه ارسال بر عهده خریدار است؛ مبلغ جداگانه پس از هماهنگی اعلام می‌شود و در مبلغ کالا محاسبه نشده است." +
-      "\nهنوز پرداختی انجام نشده است. پاسخ فروشنده و ادامه گفت‌وگو از همین بله و صندوق پیام SARINA انجام می‌شود."
+      "\nهنوز پرداختی انجام نشده است. پاسخ فروشنده و ادامه گفت‌وگو از همین بله و صندوق پیام SARINA انجام می‌شود.",
+      baleBuyerHistoryInlineKeyboard(orderUnreadCount)
     );
     await markEventProcessed();
     await admin.from("marketplace_channel_order_drafts").delete().eq("id", draft.id);
@@ -2308,7 +2384,7 @@ Deno.serve(async (req: Request) => {
         chatId,
         "سلام، به بازار مزرعه SARINA خوش آمدی. 🌱\nاینجا می‌توانی محصولات عرضه‌شده توسط کشاورزان را ببینی، فروشنده و شرایط عرضه را مقایسه کنی و درخواست خریدت را ثبت کنی.\n\nدسته موردنظرت را از کارت‌های تصویری زیر انتخاب کن.",
       );
-      await sendBaleCategoryCards(chatId, await getBuyerCategories(getAdminClient()));
+      await sendBaleCategoryCards(chatId, senderId, await getBuyerCategories(getAdminClient()));
       return json({ ok: true, buyer_welcome: true, category_cards_sent: true });
     }
 
@@ -2342,7 +2418,7 @@ Deno.serve(async (req: Request) => {
 
     await sendBaleMessage(chatId,
       "برای دیدن محصولات، یکی از دسته‌های تصویری را انتخاب کن. اجازه پیگیری فروشنده فقط در مرحله تأیید سفارش و به‌صورت جداگانه گرفته می‌شود.");
-    await sendBaleCategoryCards(chatId, await getBuyerCategories(getAdminClient()));
+    await sendBaleCategoryCards(chatId, senderId, await getBuyerCategories(getAdminClient()));
     return json({ ok: true, market_menu_prompted: true, category_cards_sent: true });
   } catch (error) {
     const code = error instanceof Error ? error.message : "UNKNOWN";
