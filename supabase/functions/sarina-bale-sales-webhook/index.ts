@@ -1606,20 +1606,32 @@ async function handleBaleOrderDraft(
     if (error) throw new Error("BALE_ORDER_EVENT_COMPLETE_FAILED");
   };
   const claimEvent = async (): Promise<boolean> => {
+    const now = new Date();
+    const staleBefore = new Date(now.getTime() - 90_000).toISOString();
     const { error } = await admin.from("marketplace_channel_events").insert({
       channel: "bale", external_event_id: String(updateId),
       event_type: "order_draft_message", processing_status: "received",
     });
     if (error?.code === "23505") {
       const { data: prior, error: lookupError } = await admin.from("marketplace_channel_events")
-        .select("processing_status").eq("channel", "bale")
+        .select("processing_status,created_at").eq("channel", "bale")
         .eq("external_event_id", String(updateId)).maybeSingle();
       if (lookupError) throw new Error("BALE_ORDER_EVENT_LOOKUP_FAILED");
-      if (prior?.processing_status === "processed") return false;
-      const { error: resetError } = await admin.from("marketplace_channel_events")
-        .update({ processing_status: "received", processed_at: null })
+      if (prior?.processing_status === "processed" || prior?.processing_status === "ignored") return false;
+      const createdAt = typeof prior?.created_at === "string" ? Date.parse(prior.created_at) : 0;
+      if (prior?.processing_status === "received" && Number.isFinite(createdAt) && createdAt > Date.parse(staleBefore)) {
+        // Another delivery is still handling this update. Ask Bale to retry instead of
+        // resetting the active delivery and allowing both requests to mutate the draft.
+        throw new Error("BALE_ORDER_EVENT_PROCESSING_IN_PROGRESS");
+      }
+      let reset = admin.from("marketplace_channel_events")
+        .update({ processing_status: "received", processed_at: null, created_at: now.toISOString() })
         .eq("channel", "bale").eq("external_event_id", String(updateId));
+      if (prior?.processing_status === "received") reset = reset.lt("created_at", staleBefore);
+      else reset = reset.in("processing_status", ["failed", "ignored"]);
+      const { data: reclaimed, error: resetError } = await reset.select("id").maybeSingle();
       if (resetError) throw new Error("BALE_ORDER_EVENT_RESET_FAILED");
+      if (!reclaimed?.id) throw new Error("BALE_ORDER_EVENT_PROCESSING_IN_PROGRESS");
       return true;
     }
     if (error) throw new Error("BALE_ORDER_EVENT_CLAIM_FAILED");
@@ -1676,8 +1688,10 @@ async function handleBaleOrderDraft(
   if (!await claimEvent()) return true;
 
   if (/^لغو سفارش$/iu.test(normalized)) {
-    await admin.from("marketplace_channel_order_drafts").delete().eq("id", draft.id);
+    const { error: deleteError } = await admin.from("marketplace_channel_order_drafts").delete().eq("id", draft.id);
+    if (deleteError) throw new Error("BALE_ORDER_DRAFT_CANCEL_FAILED");
     await sendBaleMessage(chatId, "پیش‌نویس سفارش حذف شد؛ سفارشی ثبت نشده است.");
+    await markEventProcessed();
     return true;
   }
 
