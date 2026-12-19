@@ -380,6 +380,14 @@ export const SARINA_FARM_ASSET_BANK: FarmAssetRecord[] = [
   },
 ];
 
+/** Resolve an exact reusable asset without category-first ambiguity. */
+export function resolveFarmAssetById(
+  assetId: string,
+  localBank: readonly FarmAssetRecord[] = SARINA_FARM_ASSET_BANK,
+): FarmAssetRecord | null {
+  return localBank.find((asset) => asset.id === assetId) ?? null;
+}
+
 export function resolveFarmAsset(
   category: FarmAssetCategory,
   localBank: readonly FarmAssetRecord[] = SARINA_FARM_ASSET_BANK,
