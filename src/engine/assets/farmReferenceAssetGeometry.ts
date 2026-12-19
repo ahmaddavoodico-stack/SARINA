@@ -1,10 +1,11 @@
 import {
   BoxGeometry,
+  BufferGeometry,
   CylinderGeometry,
+  Float32BufferAttribute,
   Group,
   Mesh,
   MeshStandardMaterial,
-  PlaneGeometry,
   TorusGeometry,
 } from "three";
 
@@ -158,10 +159,8 @@ export function createDatePalmGeometry(options: DatePalmOptions): Group {
       const a = step * 2;
       indices.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
     }
-    const blade = new PlaneGeometry(1, 1);
-    blade.dispose();
-    const geometry = new (awaitlessBufferGeometry())();
-    geometry.setAttribute("position", new (awaitlessFloat32Attribute())(points, 3));
+    const geometry = new BufferGeometry();
+    geometry.setAttribute("position", new Float32BufferAttribute(points, 3));
     geometry.setIndex(indices);
     geometry.computeVertexNormals();
     const mesh = new Mesh(geometry, frondMaterial);
@@ -171,15 +170,6 @@ export function createDatePalmGeometry(options: DatePalmOptions): Group {
   }
   return group;
 }
-
-function awaitlessBufferGeometry(): typeof import("three").BufferGeometry {
-  return requireThreeBufferGeometry;
-}
-function awaitlessFloat32Attribute(): typeof import("three").Float32BufferAttribute {
-  return requireThreeFloat32BufferAttribute;
-}
-const requireThreeBufferGeometry = Object as unknown as typeof import("three").BufferGeometry;
-const requireThreeFloat32BufferAttribute = Object as unknown as typeof import("three").Float32BufferAttribute;
 
 /** Round, ribbed prefabricated tank matching the five-tank row in the approved mockup. */
 export function createRoundPrefabricatedPool(options: {
