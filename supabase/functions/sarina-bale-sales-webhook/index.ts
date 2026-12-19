@@ -4,10 +4,6 @@ import { isCompleteBaleOrderDraft, normalizeBaleCategoryLabel } from "./bale-ord
 
 const MAX_BODY_BYTES = 8_192;
 const BALE_API = "https://tapi.bale.ai";
-const CONSENT_PROMPT =
-  "برای نمایش محصولات و ثبت سفارش، پردازش پیام‌های مربوط به خرید در زیرساخت سارینا انجام می‌شود. " +
-  "برای ادامه بنویس: «موافقم». ثبت هر سفارش پیش از ارسال به کشاورز، تأیید جداگانه تو را می‌خواهد.";
-
 function json(body: Record<string, unknown>, status = 200): Response {
   return new Response(JSON.stringify(body), {
     status,
@@ -348,17 +344,6 @@ function followUpConsentChange(text: string): boolean | null {
   if (/^(اجازه پیگیری فروشنده را می.?دهم|اجازه پیگیری را می.?دهم)$/iu.test(normalized)) return true;
   if (/^(لغو اجازه پیگیری|اجازه پیگیری فروشنده را لغو می.?کنم)$/iu.test(normalized)) return false;
   return null;
-}
-
-function consentChoice(text: string): { accepted: boolean; followUp: boolean } {
-  const normalized = text.normalize("NFKC")
-    .replace(/[،,.!؟؛]/g, " ")
-    .replace(/\s+/g, " ")
-    .trim()
-    .toLocaleLowerCase();
-  const accepted = /^(موافقم|بله موافقم|i agree)(?: و اجازه پیگیری(?: فروشنده)? را می.?دهم)?$/iu.test(normalized);
-  const followUp = accepted && /اجازه پیگیری/u.test(normalized);
-  return { accepted, followUp };
 }
 
 function isStartCommand(text: string): boolean {
@@ -1482,9 +1467,11 @@ async function handleBaleCatalog(chatId: number | string, senderId: number | str
     }, { onConflict: "channel,external_user_id" });
     if (error) throw new Error("BALE_CATALOG_ORDER_DRAFT_FAILED");
     await sendBaleMessage(chatId,
-      "انتخاب تو: " + String(product.name) + " از " + String(product.seller?.display_name || "کشاورز") +
-      "\nبرای ادامهٔ ثبت درخواست این عرضه، با پردازش اطلاعات سفارش موافقت کن و بنویس «موافقم». برای انصراف «لغو سفارش» را بفرست.",
-      MARKET_KEYBOARD);
+      "عرضهٔ «" + String(product.name) + "» از " + String(product.seller?.display_name || "کشاورز") +
+      " انتخاب شد. حداقل سفارش: " + Number(draftData.minimum_order_qty).toLocaleString("fa-IR") +
+      " " + String(draftData.unit_label) + "؛ موجودی آزاد: " +
+      Number(draftData.available_quantity).toLocaleString("fa-IR") + " " +
+      String(draftData.unit_label) + ". چه مقدار می‌خواهی؟");
     return true;
   }
   if (productChoice) {
@@ -1589,13 +1576,13 @@ async function handleBaleOrderDraft(
       channel: "bale",
       external_user_id: String(senderId),
       external_chat_id: String(chatId),
-      state: "awaiting_order_consent",
+      state: "awaiting_category_choice",
       draft_data: {},
       expires_at: new Date(Date.now() + 2 * 60 * 60 * 1000).toISOString(),
       updated_at: new Date().toISOString(),
     }, { onConflict: "channel,external_user_id" });
     if (error) throw new Error("BALE_ORDER_DRAFT_START_FAILED");
-    await sendBaleMessage(chatId, "برای ثبت سفارش، اطلاعات محصول و تحویل در SARINA پردازش و برای فروشنده مربوط ارسال می‌شود. اگر موافقی بنویس «موافقم». برای انصراف بنویس «لغو سفارش».");
+    await sendBaleMessage(chatId, "برای شروع سفارش، ابتدا دسته محصول و سپس عرضهٔ موردنظرت را انتخاب کن.", buyerCategoryKeyboard(await getBuyerCategories(admin)));
     await markEventProcessed();
     return true;
   }
@@ -1784,20 +1771,16 @@ async function handleBaleOrderDraft(
   }
 
   if (draft.state === "awaiting_order_consent") {
-    if (!/^(موافقم|بله موافقم|بله)$/iu.test(normalized)) {
-      if (/^(نه|موافق نیستم)$/iu.test(normalized)) {
-        await admin.from("marketplace_channel_order_drafts").delete().eq("id", draft.id);
-        return await ask("بدون موافقت، اطلاعاتی برای سفارش ذخیره نمی‌شود. هر زمان خواستی می‌توانی دوباره «سفارش جدید» را بفرستی.");
-      }
-      return await ask("برای ادامه ثبت سفارش، «موافقم» یا برای انصراف «لغو سفارش» را بفرست.");
-    }
     if (typeof data.product_id === "string" && typeof data.produce_offer_id === "string") {
+      const current = (await getApprovedFarmerProducts(admin)).find((product: any) =>
+        product.id === data.product_id && product.produce_offer_id === data.produce_offer_id);
+      if (!current) {
+        await save("awaiting_category_choice", {});
+        return await askWithKeyboard("عرضه‌ای که انتخاب کرده بودی دیگر فعال نیست. لطفاً یک عرضهٔ تازه انتخاب کن.", buyerCategoryKeyboard(await getBuyerCategories(admin)));
+      }
       data.buyer_name = [sender.first_name, sender.last_name].filter((value) => typeof value === "string").join(" ").trim() ||
         (typeof sender.username === "string" ? sender.username : "خریدار بله");
       data.buyer_type = data.buyer_type || "other";
-      const current = (await getApprovedFarmerProducts(admin)).find((product: any) =>
-        product.id === data.product_id && product.produce_offer_id === data.produce_offer_id);
-      if (!current) return await ask("عرضه‌ای که انتخاب کرده بودی دیگر فعال نیست. لطفاً از فهرست بازار یک عرضهٔ تازه انتخاب کن.");
       data.minimum_order_qty = Math.max(1, Number(current.minimum_order_qty || 1));
       data.available_quantity = Number(current.available_quantity);
       data.unit_price = Number(current.price);
@@ -1809,9 +1792,8 @@ async function handleBaleOrderDraft(
         "؛ موجودی آزاد: " + Number(data.available_quantity).toLocaleString("fa-IR") + " " + String(data.unit_label) +
         ". چه مقدار می‌خواهی؟");
     }
-    const categories = await getBuyerCategories(admin);
     await save("awaiting_category_choice", data);
-    return await askWithKeyboard("موافقت ثبت شد. ابتدا دستهٔ محصول را انتخاب کن؛ سپس نام محصول و عرضه‌های همان محصول را می‌بینی.", buyerCategoryKeyboard(categories));
+    return await askWithKeyboard("ابتدا دستهٔ محصول و سپس عرضهٔ موردنظرت را انتخاب کن.", buyerCategoryKeyboard(await getBuyerCategories(admin)));
   }
 
   if (draft.state === "awaiting_category_choice" || draft.state === "awaiting_product") {
@@ -2324,11 +2306,10 @@ Deno.serve(async (req: Request) => {
       await registerWebhook(pathSecret);
       await sendBaleMessage(
         chatId,
-        "سلام، به بازار مزرعه SARINA خوش آمدی. 🌱\nاینجا می‌توانی محصولات عرضه‌شده توسط کشاورزان را ببینی، فروشنده و شرایط عرضه را مقایسه کنی و درخواست خریدت را ثبت کنی.\n\n" +
-          CONSENT_PROMPT + "\n\nدسته موردنظرت را از کارت‌های تصویری زیر انتخاب کن.",
+        "سلام، به بازار مزرعه SARINA خوش آمدی. 🌱\nاینجا می‌توانی محصولات عرضه‌شده توسط کشاورزان را ببینی، فروشنده و شرایط عرضه را مقایسه کنی و درخواست خریدت را ثبت کنی.\n\nدسته موردنظرت را از کارت‌های تصویری زیر انتخاب کن.",
       );
       await sendBaleCategoryCards(chatId, await getBuyerCategories(getAdminClient()));
-      return json({ ok: true, consent_required: true, buyer_welcome: true, category_cards_sent: true });
+      return json({ ok: true, buyer_welcome: true, category_cards_sent: true });
     }
 
     const linkMatch = text.match(/^پیوند\s+([a-z0-9-]{60,100})$/iu);
@@ -2357,14 +2338,6 @@ Deno.serve(async (req: Request) => {
 
     if (await routeBaleOrderMessage(chatId, senderId, updateId, text,voiceFileId?{fileId:voiceFileId,mimeType:voiceMimeType}:undefined)) {
       return json({ ok: true, buyer_order_message: true });
-    }
-
-    const consent = consentChoice(text);
-    if (consent.accepted) {
-      await sendBaleMessage(chatId,
-        "موافقتت ثبت شد. 🌱\nدسته محصول موردنظرت را از کارت‌های تصویری بالای گفتگو انتخاب کن. برای سفارش‌های قبلی و فروشندگان، هر زمان نام بخش را برایم بنویس.");
-      await sendBaleCategoryCards(chatId, await getBuyerCategories(getAdminClient()));
-      return json({ ok: true, session_started: true });
     }
 
     await sendBaleMessage(chatId,
