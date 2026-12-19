@@ -31,12 +31,12 @@ export default function FarmerSpecialistRecommendationPanel({sarinaUserId,farmId
    if(!active)return;setSelectedFarmId(resolvedFarmId);
    if(!resolvedFarmId){if(active)setExperts([]);return;}
    const [{data:fields,error:fieldsError},{data:cycles,error:cyclesError}]=await Promise.all([
-    db.from("farm_fields").select("id,boundary").eq("farm_id",resolvedFarmId).limit(500),
+    db.from("farm_fields").select("id,boundary,boundary_confirmed_at").eq("farm_id",resolvedFarmId).limit(500),
     db.from("crop_cycles").select("id").eq("farm_id",resolvedFarmId).in("status",["active","planned"]).limit(1)
    ]);
    if(fieldsError)throw fieldsError;if(cyclesError)throw cyclesError;
-   const hasRegisteredBoundary=(fields||[]).some((field:any)=>Boolean(field.boundary));
-   if(!hasRegisteredBoundary||!(cycles||[]).length){if(active)setExperts([]);return;}
+   const hasConfirmedBoundary=(fields||[]).some((field:any)=>Boolean(field.boundary)&&Boolean(field.boundary_confirmed_at));
+   if(!hasConfirmedBoundary||!(cycles||[]).length){if(active)setExperts([]);return;}
    {
     const {data:existing,error:existingError}=await db.from("expert_requests").select("id,status,created_at").eq("requester_user_id",sarinaUserId).eq("farm_id",resolvedFarmId).eq("referral_source","sarina_suggested").in("status",["submitted","accepted","in_progress"]).order("created_at",{ascending:false}).limit(1).maybeSingle();
     if(existingError)throw existingError;if(existing)setRequest({id:existing.id,status:existing.status});
