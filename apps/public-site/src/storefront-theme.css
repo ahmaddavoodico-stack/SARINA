@@ -6,7 +6,7 @@ body{background:var(--sarina-cream);color:var(--sarina-ink)}
 .brand{gap:12px;font-size:20px;letter-spacing:2.4px}
 .brand-mark{width:38px;height:38px;border-radius:13px 13px 13px 4px;background:linear-gradient(145deg,#9abf72,#1d6048);box-shadow:0 6px 16px #1d604822}
 .language-picker{display:flex;align-items:center;gap:8px;margin-inline-start:auto;border:1px solid #e0e7dc;background:#fff;border-radius:999px;padding:8px 13px;color:var(--sarina-leaf);font-size:13px}
-.language-picker select{border:0;outline:0;background:transparent;color:var(--sarina-forest);font:600 12px/1.5 inherit;cursor:pointer;min-width:76px}
+.language-picker select{border:0;outline:0;background:transparent;color:var(--sarina-forest);font:inherit;font-size:12px;font-weight:600;cursor:pointer;min-width:76px}
 .hero{min-height:560px;padding:90px clamp(24px,9vw,140px);display:flex;align-items:center;background:linear-gradient(90deg,rgba(7,37,27,.82),rgba(7,37,27,.28)),url("https://images.unsplash.com/photo-1500382017468-9049fed747ef?auto=format&fit=crop&w=2200&q=88") center 48%/cover no-repeat;color:#fff;position:relative}
 .hero-copy{max-width:660px}
 .hero .eyebrow{color:#e6d39e;font-size:12px;letter-spacing:.8px}

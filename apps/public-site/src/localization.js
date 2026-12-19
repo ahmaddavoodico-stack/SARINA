@@ -132,7 +132,9 @@ for (const row of rows) {
 }
 const keys = Object.keys(translations).sort((a, b) => b.length - a.length);
 const textSources = new WeakMap();
+const lastTextOutput = new WeakMap();
 const attributeSources = new WeakMap();
+const lastAttributeOutput = new WeakMap();
 let activeLanguage = "fa";
 let observer = null;
 
@@ -152,13 +154,14 @@ function updateTextNode(node) {
     source = current;
     textSources.set(node, source);
   } else {
-    const prior = translateText(source, activeLanguage);
-    if (current !== prior && current !== source) {
+    const lastOutput = lastTextOutput.get(node);
+    if (current !== lastOutput && current !== source) {
       source = current;
       textSources.set(node, source);
     }
   }
   const next = translateText(source, activeLanguage);
+  lastTextOutput.set(node, next);
   if (current !== next) node.nodeValue = next;
 }
 
@@ -177,13 +180,20 @@ function updateAttributes(element) {
       source = current;
       sourceMap.set(attr, source);
     } else {
-      const prior = translateText(source, activeLanguage);
-      if (current !== prior && current !== source) {
+      const lastMap = lastAttributeOutput.get(element);
+      const lastOutput = lastMap?.get(attr);
+      if (current !== lastOutput && current !== source) {
         source = current;
         sourceMap.set(attr, source);
       }
     }
     const next = translateText(source, activeLanguage);
+    let lastMap = lastAttributeOutput.get(element);
+    if (!lastMap) {
+      lastMap = new Map();
+      lastAttributeOutput.set(element, lastMap);
+    }
+    lastMap.set(attr, next);
     if (current !== next) element.setAttribute(attr, next);
   }
 }
@@ -196,8 +206,9 @@ function walk(node) {
   }
   if (node.nodeType !== Node.ELEMENT_NODE && node.nodeType !== Node.DOCUMENT_NODE) return;
   if (node.nodeType === Node.ELEMENT_NODE) {
-    if (node.matches("script,style,textarea,input,select,option,[data-no-translate]")) return;
+    if (node.matches("script,style,select,option,[data-no-translate]")) return;
     updateAttributes(node);
+    if (node.matches("textarea,input")) return;
   }
   for (const child of node.childNodes) walk(child);
 }
