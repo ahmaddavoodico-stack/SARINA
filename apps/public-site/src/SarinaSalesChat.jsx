@@ -2,7 +2,9 @@ import React, { useEffect, useState } from "react";
 
 const endpoint = (import.meta.env.VITE_SUPABASE_URL || "").replace(/\/$/, "") + "/functions/v1/sarina-sales-gateway";
 
-export default function SarinaSalesChat() {
+const BUYER_CATEGORIES = ["میوه و تره‌بار", "سبزیجات", "خشکبار", "لبنیات", "تخم‌مرغ محلی", "رب گوجه محلی"];
+
+export default function SarinaSalesChat({ onOpenInbox = () => {} }) {
   const [open, setOpen] = useState(false);
   const [token, setToken] = useState("");
   const [draft, setDraft] = useState("");
@@ -28,8 +30,8 @@ export default function SarinaSalesChat() {
     return data;
   }
 
-  async function send() {
-    const text = draft.trim();
+  async function send(messageOverride = "") {
+    const text = (messageOverride || draft).trim();
     if (!text || busy) return;
     setBusy(true);
     setError("");
@@ -55,6 +57,10 @@ export default function SarinaSalesChat() {
     } finally {
       setBusy(false);
     }
+  }
+
+  function restartConversation() {
+    setToken(""); setDraft(""); setMessages([]); setProducts([]); setAfter(""); setError("");
   }
 
   useEffect(() => {
@@ -96,12 +102,24 @@ export default function SarinaSalesChat() {
         {busy && <span className="sarina-sales-chat-typing">سارینا در حال بررسی…</span>}
       </div>
       {products.length > 0 && <div className="sarina-sales-chat-products"><strong>محصولات منطبق از کاتالوگ تأییدشده</strong>{products.map(p => <article key={p.id}><b>{p.name}</b><span>{p.seller_name}</span><small>{p.price === null ? "قیمت نیازمند استعلام" : Number(p.price).toLocaleString("fa-IR") + " " + p.currency + " / " + p.unit_label}</small><small>حداقل سفارش: {p.minimum_order_qty} {p.unit_label}</small><small>{[p.origin_region, p.origin_country].filter(Boolean).join("، ") || "مبدأ اعلام نشده"}</small></article>)}</div>}
+      <nav className="sarina-buyer-services" aria-label="خدمات خریدار">
+        <span className="sarina-buyer-services-title">از کجا شروع کنیم؟</span>
+        <div className="sarina-buyer-category-grid">
+          {BUYER_CATEGORIES.map(category => <button key={category} type="button" disabled={busy} onClick={() => void send("می‌خواهم محصولات دسته «" + category + "» را پیدا کنم و برای خرید راهنمایی بگیرم.")}>{category}</button>)}
+        </div>
+        <div className="sarina-buyer-service-links">
+          <button type="button" disabled={busy} onClick={() => void send("لطفاً به‌عنوان دستیار خرید، برای انتخاب محصول مناسب راهنمایی‌ام کن.")}>دستیار هوشمند خرید</button>
+          <button type="button" disabled={busy} onClick={() => void send("پرسش‌های متداول خریداران را همراه پاسخ کوتاه نمایش بده.")}>سؤالات متداول</button>
+          <button type="button" disabled={busy} onClick={() => void send("قوانین و مقررات خرید در بازار SARINA را برایم توضیح بده.")}>قوانین و مقررات</button>
+          <button type="button" onClick={onOpenInbox}>فروشندگان و فاکتورهای من</button>
+        </div>
+      </nav>
       <form onSubmit={e => { e.preventDefault(); void send(); }}>
-        <input value={draft} onChange={e => setDraft(e.target.value)} placeholder="پیامت رو همین‌جا بنویس…" maxLength={4000} aria-label="پیام شما به سارینا" />
+        <input value={draft} onChange={e => setDraft(e.target.value)} placeholder="پیام یا درخواست خریدت رو بنویس…" maxLength={4000} aria-label="پیام شما به سارینا" />
         <button type="submit" disabled={!draft.trim() || busy} aria-label="ارسال">➤</button>
       </form>
       {error && <p className="sarina-sales-chat-error" role="alert">{error}</p>}
-      <footer>قیمت، موجودی و تحویل فقط پس از تأیید فروشنده قطعی است.</footer>
+      <footer><span>قیمت، موجودی و تحویل پس از تأیید فروشنده قطعی است.</span><button type="button" onClick={restartConversation}>شروع مجدد</button></footer>
     </section>}
     <button type="button" className="sarina-sales-chat-launch" onClick={() => setOpen(v => !v)} aria-label={open ? "بستن گفت‌وگو" : "گفت‌وگو با سارینا"}><span aria-hidden="true">◉</span><span>از سارینا بپرس</span></button>
   </div>;
