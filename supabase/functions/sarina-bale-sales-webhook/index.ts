@@ -2182,6 +2182,7 @@ Deno.serve(async (req: Request) => {
     }
 
     if (isStartCommand(text)) {
+      await registerWebhook(pathSecret);
       await sendBaleMessage(
         chatId,
         "سلام، به بازار مزرعه SARINA خوش آمدی. 🌱\nاینجا می‌توانی محصولات عرضه‌شده توسط کشاورزان را ببینی، فروشنده و شرایط عرضه را مقایسه کنی و درخواست خریدت را ثبت کنی.\n\n" +
