@@ -163,7 +163,8 @@ const TEST_PAGE = "<!doctype html>\n<html lang=\"fa\" dir=\"rtl\"><head><meta ch
 
 Deno.serve(async (req: Request) => {
   const url = new URL(req.url);
-  if (req.method === "GET" && url.pathname.endsWith("/test")) {
+  const wantsTestPage = url.pathname.endsWith("/test") || url.searchParams.get("test") === "1" || (req.headers.get("accept") ?? "").includes("text/html");
+  if (req.method === "GET" && wantsTestPage) {
     return new Response(TEST_PAGE, { status: 200, headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store, max-age=0", "x-content-type-options": "nosniff", "referrer-policy": "no-referrer", "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'" } });
   }
 
