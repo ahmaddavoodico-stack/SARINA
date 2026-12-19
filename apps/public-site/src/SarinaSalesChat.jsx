@@ -2,15 +2,6 @@ import React, { useEffect, useState } from "react";
 
 const endpoint = (import.meta.env.VITE_SUPABASE_URL || "").replace(/\/$/, "") + "/functions/v1/sarina-sales-gateway";
 
-const BUYER_CATEGORIES = [
-  { label: "میوه و تره‌بار مزرعه", image: "https://images.unsplash.com/photo-1619566636858-adf3ef46400b?auto=format&fit=crop&w=640&q=80" },
-  { label: "سبزیجات مزرعه", image: "https://images.unsplash.com/photo-1540420773420-3366772f4999?auto=format&fit=crop&w=640&q=80" },
-  { label: "خشکبار بومی", image: "https://images.unsplash.com/photo-1505576399273-565b52d4ac71?auto=format&fit=crop&w=640&q=80" },
-  { label: "لبنیات محلی", image: "https://images.unsplash.com/photo-1550583724-b2692b85b150?auto=format&fit=crop&w=640&q=80" },
-  { label: "تخم‌مرغ محلی", image: "https://images.unsplash.com/photo-1506976785307-8732e854ad03?auto=format&fit=crop&w=640&q=80" },
-  { label: "رب گوجه محلی", image: "https://images.unsplash.com/photo-1592924357228-91a4daadcfea?auto=format&fit=crop&w=640&q=80" }
-];
-
 export default function SarinaSalesChat({ onOpenInbox = () => {} }) {
   const [open, setOpen] = useState(false);
   const [token, setToken] = useState("");
@@ -109,7 +100,7 @@ export default function SarinaSalesChat({ onOpenInbox = () => {} }) {
         {busy && <span className="sarina-sales-chat-typing">سارینا در حال بررسی…</span>}
       </div>
       {products.length > 0 && <div className="sarina-sales-chat-products"><strong>محصولات منطبق از کاتالوگ تأییدشده</strong>{products.map(p => <article key={p.id}><b>{p.name}</b><span>{p.seller_name}</span><small>{p.price === null ? "قیمت نیازمند استعلام" : Number(p.price).toLocaleString("fa-IR") + " " + p.currency + " / " + p.unit_label}</small><small>حداقل سفارش: {p.minimum_order_qty} {p.unit_label}</small><small>{[p.origin_region, p.origin_country].filter(Boolean).join("، ") || "مبدأ اعلام نشده"}</small></article>)}</div>}
-      <nav className="sarina-buyer-services" aria-label="خدمات و محصولات خریدار">
+      <nav className="sarina-buyer-services" aria-label="خدمات خریدار">
         <span className="sarina-buyer-services-title">خدمات خریدار</span>
         <div className="sarina-buyer-service-cards">
           <button type="button" className="sarina-buyer-service-card" onClick={onOpenInbox}>
@@ -120,16 +111,6 @@ export default function SarinaSalesChat({ onOpenInbox = () => {} }) {
             <span className="sarina-buyer-service-icon" aria-hidden="true">٪</span>
             <span><b>حراج و خرید عمده</b><small>پیشنهادهای ویژه و عرضه عمده</small></span>
           </button>
-        </div>
-        <div className="sarina-buyer-products-heading">
-          <b>محصولات مزارع</b>
-          <small>برای دیدن محصولات هر گروه، تصویر آن را انتخاب کن.</small>
-        </div>
-        <div className="sarina-buyer-category-grid">
-          {BUYER_CATEGORIES.map(category => <button key={category.label} type="button" disabled={busy} onClick={() => void send("می‌خواهم محصولات دسته «" + category.label + "» را از مزارع پیدا کنم و برای خرید راهنمایی بگیرم.")}>
-            <img src={category.image} alt={category.label} loading="lazy" />
-            <span>{category.label}</span>
-          </button>)}
         </div>
       </nav>
       <form onSubmit={e => { e.preventDefault(); void send(); }}>
