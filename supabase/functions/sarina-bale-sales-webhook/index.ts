@@ -818,21 +818,22 @@ async function sendBaleCategoryCards(chatId: number | string, categories: any[])
   const byCode = new Map(categories.map((category: any) => [String(category.code || ""), category]));
   const ordered = orderedCodes.map((code) => byCode.get(code)).filter(Boolean) as any[];
 
-  await sendBaleMessage(chatId,
-    "خدمات اصلی بازار مزرعه",
-    { inline_keyboard: [[
+  // Keep the two service cards visually first; no explanatory heading.
+  await sendBaleMessage(chatId, "\u200b", {
+    inline_keyboard: [[
       { text: "🔥 حراج و خرید عمده", callback_data: "service:wholesale" },
       { text: "🧾 فروشندگان و فاکتورهای من", callback_data: "service:sellers" },
-    ]] },
-  );
+    ]],
+  });
 
   const media = ordered.flatMap((category: any) => {
     const code = String(category.code || "");
     const imageUrl = BALE_CATEGORY_IMAGES[code];
     if (!imageUrl) return [];
     const name = BALE_CATEGORY_LABELS[code] || String(category.name_fa || "دسته محصولات");
-    return [{ type: "photo", media: imageUrl, caption: "🌱 " + name }];
+    return [{ type: "photo", media: imageUrl, caption: name }];
   });
+
   const categoryRows: Array<Array<{ text: string; callback_data: string }>> = [];
   for (let i = 0; i < ordered.length; i += 2) {
     categoryRows.push(ordered.slice(i, i + 2).map((category: any) => {
@@ -841,16 +842,30 @@ async function sendBaleCategoryCards(chatId: number | string, categories: any[])
     }));
   }
 
+  let albumSent = false;
   if (media.length >= 2) {
     try {
       await sendBaleMediaGroup(chatId, media);
-    } catch {
-      await sendBaleMessage(chatId, "🌱 دسته‌بندی محصولات");
+      albumSent = true;
+    } catch (error) {
+      console.error("BALE_CATEGORY_ALBUM_FAILED", error instanceof Error ? error.message.slice(0, 180) : "unknown");
     }
-  } else {
-    await sendBaleMessage(chatId, "🌱 دسته‌بندی محصولات");
   }
-  await sendBaleMessage(chatId, "دسته موردنظرت را انتخاب کن:", { inline_keyboard: categoryRows });
+
+  // Bale may reject an album for some image hosts; retain the photos instead of replacing them with text.
+  if (!albumSent) {
+    for (const item of media) {
+      try {
+        await sendBalePhoto(chatId, String(item.media), String(item.caption || ""));
+      } catch (error) {
+        console.error("BALE_CATEGORY_PHOTO_FAILED", error instanceof Error ? error.message.slice(0, 180) : "unknown");
+      }
+    }
+  }
+
+  if (categoryRows.length) {
+    await sendBaleMessage(chatId, "\u200b", { inline_keyboard: categoryRows });
+  }
 }
 
 async function answerBaleCallback(callbackId: string): Promise<void> {
