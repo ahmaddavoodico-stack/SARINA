@@ -4,6 +4,8 @@ import { Html, Text } from '@react-three/drei';
 import { toBufferGeometry } from './geometry.js';
 import useFarmStore from '../state/farmStore.js';
 import { FarmBuildingModel, PrefabricatedPoolModel, EarthenPondModel } from './StructureArchitecture.jsx';
+import { createDrainageChannelGeometry } from '../engine/assets/drainageChannelGeometry.ts';
+import { resolveFarmAssetById } from '../engine/assets/farmAssetCatalog.ts';
 
 const ROAD_COLOURS = { compacted_gravel: '#d2c5b0', dirt_track: '#cfc2ac', walkway: '#b8a892' };
 
@@ -33,31 +35,78 @@ export function Roads({ roads }) {
   return <group>{roads.map((r) => <Road key={r.id} road={r} />)}</group>;
 }
 
-function Canal({ w }) {
-  const chan = useMemo(() => toBufferGeometry(w.channel), [w]);
-  const banks = useMemo(() => w.banks ? toBufferGeometry(w.banks) : null, [w]);
-  const water = useMemo(() => toBufferGeometry(w.water), [w]);
-  useEffect(() => () => { chan.dispose(); banks?.dispose(); water.dispose(); }, [chan, banks, water]);
-  const pick = usePick(w.id);
-  const concrete = w.type === 'concrete_flume';
+const DRAINAGE_ASSET_ID = 'sarina.agriculture.drainage-channel.trapezoid.v1';
+
+function DrainageChannelAsset({ w, pick }) {
+  const segments = useMemo(() => {
+    const asset = resolveFarmAssetById(w.drainageAssetId || DRAINAGE_ASSET_ID);
+    if (!asset || asset.reviewStatus !== 'approved' || asset.licenseStatus !== 'verified') return [];
+    const path = w.path || [];
+    const crest = w.crestPath || [];
+    const topWidthM = Math.max(0.3, Number(w.width) || 0.6);
+    const depthM = Math.max(0.12, Number(w.depth) || 0.25);
+    const bedWidthM = Math.max(0.08, Math.min(topWidthM * 0.45, topWidthM - 0.08));
+    const requestedWaterDepth = Number(w.waterLevel);
+    const waterDepthM = Number.isFinite(requestedWaterDepth)
+      ? Math.max(0, Math.min(requestedWaterDepth, depthM * 0.85))
+      : Math.min(0.08, depthM * 0.35);
+    const result = [];
+    for (let i = 0; i < path.length - 1; i += 1) {
+      const [x0, z0] = path[i];
+      const [x1, z1] = path[i + 1];
+      const dx = x1 - x0;
+      const dz = z1 - z0;
+      const length = Math.hypot(dx, dz);
+      if (length < 0.05) continue;
+      const y0 = Number(crest[i]?.[2]) || 0;
+      const y1 = Number(crest[i + 1]?.[2]) || y0;
+      const geometry = createDrainageChannelGeometry({
+        lengthM: length + 0.16,
+        topWidthM,
+        bedWidthM,
+        depthM,
+        segments: Math.max(2, Math.ceil(length / 1.5)),
+        waterDepthM,
+      });
+      result.push({
+        id: `${w.id}-drainage-${i}`,
+        earth: geometry.earth,
+        water: geometry.water,
+        position: [(x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2],
+        rotation: [-Math.atan2(y1 - y0, length), Math.atan2(dx, dz), 0],
+        length: length + 0.16,
+        topWidthM,
+      });
+    }
+    return result;
+  }, [w]);
+
+  useEffect(() => () => {
+    segments.forEach((segment) => {
+      segment.earth.dispose();
+      segment.water?.dispose();
+    });
+  }, [segments]);
+
   return (
     <group>
-      {banks && <mesh geometry={banks} receiveShadow castShadow><meshStandardMaterial color="#b89a70" roughness={0.96} side={THREE.DoubleSide} /></mesh>}
-      <mesh geometry={chan} receiveShadow castShadow {...pick}>
-        <meshStandardMaterial color={concrete ? '#c2beaf' : '#2c1a0e'} roughness={0.7} side={THREE.DoubleSide} />
-      </mesh>
-      <mesh geometry={water} {...pick}>
-        <meshStandardMaterial color="#289cb8" roughness={0.1} metalness={0.3} transparent opacity={0.88} side={THREE.DoubleSide} />
-      </mesh>
-      {w.gates.map((g) => (
-        <group key={g.id} position={[g.x, g.y, g.z]} rotation={[0, g.yaw, 0]}>
-          <mesh position={[0, 0.45, 0]} castShadow>
-            <boxGeometry args={[0.3, 0.9, g.canalWidth + 0.8]} />
-            <meshStandardMaterial color="#374151" metalness={0.8} roughness={0.3} />
+      {segments.map((segment) => (
+        <group key={segment.id} position={segment.position} rotation={segment.rotation} {...pick}>
+          <mesh geometry={segment.earth} receiveShadow castShadow>
+            <meshStandardMaterial color="#8b7557" roughness={0.96} side={THREE.DoubleSide} />
           </mesh>
-          <mesh position={[0, 0.95, 0]} rotation={[Math.PI / 2, 0, 0]}>
-            <torusGeometry args={[0.18, 0.03, 8, 16]} />
-            <meshStandardMaterial color="#ef4444" roughness={0.3} />
+          {segment.water && (
+            <mesh geometry={segment.water}>
+              <meshStandardMaterial color="#289cb8" roughness={0.12} metalness={0.18} transparent opacity={0.9} side={THREE.DoubleSide} />
+            </mesh>
+          )}
+          <mesh position={[-segment.topWidthM / 2 + 0.11, 0.025, 0]} receiveShadow>
+            <boxGeometry args={[0.22, 0.05, segment.length]} />
+            <meshStandardMaterial color="#64834b" roughness={1} />
+          </mesh>
+          <mesh position={[segment.topWidthM / 2 - 0.11, 0.025, 0]} receiveShadow>
+            <boxGeometry args={[0.22, 0.05, segment.length]} />
+            <meshStandardMaterial color="#64834b" roughness={1} />
           </mesh>
         </group>
       ))}
@@ -65,6 +114,46 @@ function Canal({ w }) {
   );
 }
 
+function CanalGates({ w }) {
+  return w.gates.map((g) => (
+    <group key={g.id} position={[g.x, g.y, g.z]} rotation={[0, g.yaw, 0]}>
+      <mesh position={[0, 0.45, 0]} castShadow>
+        <boxGeometry args={[0.3, 0.9, g.canalWidth + 0.8]} />
+        <meshStandardMaterial color="#374151" metalness={0.8} roughness={0.3} />
+      </mesh>
+      <mesh position={[0, 0.95, 0]} rotation={[Math.PI / 2, 0, 0]}>
+        <torusGeometry args={[0.18, 0.03, 8, 16]} />
+        <meshStandardMaterial color="#ef4444" roughness={0.3} />
+      </mesh>
+    </group>
+  ));
+}
+
+function Canal({ w }) {
+  const pick = usePick(w.id);
+  if (w.type === 'earthen_rill') {
+    return (
+      <group>
+        <DrainageChannelAsset w={w} pick={pick} />
+        <CanalGates w={w} />
+      </group>
+    );
+  }
+  const chan = useMemo(() => toBufferGeometry(w.channel), [w]);
+  const water = useMemo(() => toBufferGeometry(w.water), [w]);
+  useEffect(() => () => { chan.dispose(); water.dispose(); }, [chan, water]);
+  return (
+    <group>
+      <mesh geometry={chan} receiveShadow castShadow {...pick}>
+        <meshStandardMaterial color="#c2beaf" roughness={0.7} side={THREE.DoubleSide} />
+      </mesh>
+      <mesh geometry={water} {...pick}>
+        <meshStandardMaterial color="#289cb8" roughness={0.1} metalness={0.3} transparent opacity={0.88} side={THREE.DoubleSide} />
+      </mesh>
+      <CanalGates w={w} />
+    </group>
+  );
+}
 function BuriedPipe({ pipe }) {
   const geometry = useMemo(() => {
     const points = (pipe.path || []).map((point) => new THREE.Vector3(Number(point[0]), 1.02, Number(point[2])));
