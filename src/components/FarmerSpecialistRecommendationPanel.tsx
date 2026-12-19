@@ -35,8 +35,8 @@ export default function FarmerSpecialistRecommendationPanel({sarinaUserId,farmId
     db.from("crop_cycles").select("id").eq("farm_id",resolvedFarmId).in("status",["active","planned"]).limit(1)
    ]);
    if(fieldsError)throw fieldsError;if(cyclesError)throw cyclesError;
-   const hasConfirmedBoundary=(fields||[]).some((field:any)=>Boolean(field.boundary));
-   if(!hasConfirmedBoundary||!(cycles||[]).length){if(active)setExperts([]);return;}
+   const hasRegisteredBoundary=(fields||[]).some((field:any)=>Boolean(field.boundary));
+   if(!hasRegisteredBoundary||!(cycles||[]).length){if(active)setExperts([]);return;}
    {
     const {data:existing,error:existingError}=await db.from("expert_requests").select("id,status,created_at").eq("requester_user_id",sarinaUserId).eq("farm_id",resolvedFarmId).eq("referral_source","sarina_suggested").in("status",["submitted","accepted","in_progress"]).order("created_at",{ascending:false}).limit(1).maybeSingle();
     if(existingError)throw existingError;if(existing)setRequest({id:existing.id,status:existing.status});
@@ -64,7 +64,8 @@ export default function FarmerSpecialistRecommendationPanel({sarinaUserId,farmId
   }catch(e){if(active)setError(e instanceof Error?e.message:"دریافت پیشنهاد متخصص انجام نشد.");}
   finally{if(active)setLoading(false);}
  }void load();return()=>{active=false;};},[sarinaUserId,farmId,neededCategories.join("|"),specialistNeeds.join("|")]);
- const recommended=neededCategories.length>0?experts.find(x=>x.availability?.availability_status==="available"&&!x.availability.pause_new_cases&&x.specialties.some(s=>neededCategories.includes(s.category_code))):undefined;
+ const matchesNeed=(x:Expert)=>x.specialties.some(s=>neededCategories.includes(s.category_code))||(neededCategories.includes("agri_economics")&&x.support_domains.includes("sales_marketing"))||(neededCategories.includes("product_standards")&&x.support_domains.includes("product_standards"));
+ const recommended=neededCategories.length>0?experts.find(x=>x.availability?.availability_status==="available"&&!x.availability.pause_new_cases&&matchesNeed(x)):undefined;
  async function confirmStudy(){
   if(!supabase||!recommended||!selectedFarmId||busy||request)return;
   setBusy(true);setError("");setNotice("");
