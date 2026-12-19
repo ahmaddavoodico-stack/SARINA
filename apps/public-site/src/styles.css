@@ -447,3 +447,34 @@ footer{background:#fbfaf5;border-top:1px solid #e7e8df}
 .sarina-sales-chat-panel>footer span{font-size:9px;line-height:1.7}
 .sarina-sales-chat-panel>footer button{flex:0 0 auto;border:1px solid #dce7d7;border-radius:6px;background:#fff;color:#286246;padding:7px 10px;font:inherit;font-size:10px;font-weight:700;cursor:pointer}
 @media(max-width:600px){.sarina-buyer-services{padding:9px 11px;gap:8px}.sarina-buyer-category-grid button,.sarina-buyer-service-links button{padding:8px 4px;font-size:9px}.sarina-sales-chat-panel>footer span{max-width:70%}}
+
+
+/* Buyer services: seller inbox and wholesale first, farm categories below */
+.sarina-buyer-services{display:grid;gap:14px;padding:14px;background:#fbfcf8;border-top:1px solid #e6ecdf}
+.sarina-buyer-services-title{font-size:12px;font-weight:800;color:#315b43}
+.sarina-buyer-service-cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.sarina-buyer-service-card{display:flex;align-items:center;gap:10px;min-width:0;text-align:right;border:1px solid #dce7d7;border-radius:9px;background:#fff;color:#315b43;padding:12px 10px;font:inherit;cursor:pointer}
+.sarina-buyer-service-card:hover{border-color:#9bb98a;background:#f7faf4}
+.sarina-buyer-service-icon{display:grid;place-items:center;flex:0 0 38px;width:38px;height:38px;border-radius:9px;background:#edf4e8;color:#39734e;font-size:23px;font-weight:800}
+.sarina-buyer-service-card b,.sarina-buyer-service-card small{display:block}
+.sarina-buyer-service-card b{font-size:11px;line-height:1.7}
+.sarina-buyer-service-card small{font-size:9px;line-height:1.7;color:#829084;margin-top:3px}
+.sarina-buyer-products-heading{display:grid;gap:3px;padding-top:3px}
+.sarina-buyer-products-heading b{font-size:12px;color:#315b43}
+.sarina-buyer-products-heading small{font-size:9px;color:#829084}
+.sarina-buyer-category-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
+.sarina-buyer-category-grid button{display:flex;flex-direction:column;overflow:hidden;min-width:0;padding:0;border:1px solid #e1e9dc;border-radius:8px;background:#fff;color:#315b43;font:inherit;cursor:pointer;text-align:center}
+.sarina-buyer-category-grid button:hover{border-color:#9bb98a;transform:translateY(-1px)}
+.sarina-buyer-category-grid button img{display:block;width:100%;height:76px;object-fit:cover;background:#edf2e8}
+.sarina-buyer-category-grid button span{display:block;width:100%;padding:8px 4px;font-size:10px;font-weight:700;line-height:1.5}
+.sarina-buyer-category-grid button:disabled,.sarina-buyer-service-card:disabled{opacity:.55;cursor:wait}
+@media(max-width:480px){
+ .sarina-buyer-services{padding:11px;gap:11px}
+ .sarina-buyer-service-cards{gap:7px}
+ .sarina-buyer-service-card{gap:7px;padding:9px 7px}
+ .sarina-buyer-service-icon{flex-basis:32px;width:32px;height:32px;font-size:19px}
+ .sarina-buyer-service-card b{font-size:10px}
+ .sarina-buyer-service-card small{font-size:8px}
+ .sarina-buyer-category-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ .sarina-buyer-category-grid button img{height:88px}
+}
