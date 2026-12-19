@@ -56,24 +56,6 @@ function allowedWebOrigin(value: string | null): string {
   }
 }
 
-async function verifyTurnstile(token: string, origin: string): Promise<boolean> {
-  const secret = Deno.env.get("TURNSTILE_SECRET_KEY");
-  if (!secret || !token || token.length > 2048) return false;
-  try {
-    const form = new FormData();
-    form.set("secret", secret);
-    form.set("response", token);
-    const response = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", {
-      method: "POST", body: form, signal: AbortSignal.timeout(5_000),
-    });
-    if (!response.ok) return false;
-    const result = await response.json();
-    return result.success === true && result.hostname === new URL(origin).hostname;
-  } catch {
-    return false;
-  }
-}
-
 async function createSession(body: Record<string, unknown>, req: Request, origin: string): Promise<Response> {
   const channel = cleanGatewayText(body.channel, 12);
   if (channel !== "web" && channel !== "bale") return json({ error: "Unsupported channel" }, 400, origin);
@@ -82,10 +64,9 @@ async function createSession(body: Record<string, unknown>, req: Request, origin
   if (channel === "bale" && consentVersion !== expectedConsentVersion) return json({ error: "Bale session consent metadata is invalid." }, 409);
 
   if (channel === "web") {
+    // Temporary pilot mode: Turnstile is disabled because the store operator
+    // currently has no access to Cloudflare. Keep the exact-origin CORS allowlist.
     if (!origin) return json({ error: "Origin not allowed" }, 403);
-    if (!await verifyTurnstile(cleanGatewayText(body.turnstile_token, 2048), origin)) {
-      return json({ error: "Human verification required" }, 403, origin);
-    }
   } else {
     const provided = req.headers.get("x-sarina-bale-ingress-secret") ?? "";
     const expected = Deno.env.get("SARINA_BALE_INGRESS_SECRET") ?? "";

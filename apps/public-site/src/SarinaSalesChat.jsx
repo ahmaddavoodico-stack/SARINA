@@ -1,11 +1,9 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useState } from "react";
 
 const endpoint = (import.meta.env.VITE_SUPABASE_URL || "").replace(/\/$/, "") + "/functions/v1/sarina-sales-gateway";
-const siteKey = import.meta.env.VITE_TURNSTILE_SITE_KEY;
 
 export default function SarinaSalesChat() {
   const [open, setOpen] = useState(false);
-  const [verified, setVerified] = useState("");
   const [token, setToken] = useState("");
   const [draft, setDraft] = useState("");
   const [messages, setMessages] = useState([]);
@@ -13,42 +11,6 @@ export default function SarinaSalesChat() {
   const [error, setError] = useState("");
   const [after, setAfter] = useState("");
   const [products, setProducts] = useState([]);
-  const widgetRef = useRef(null);
-  const mountRef = useRef(null);
-
-  useEffect(() => {
-    if (!open || !siteKey || !mountRef.current) return;
-    let disposed = false;
-    const render = () => {
-      if (disposed || !window.turnstile || !mountRef.current) return;
-      widgetRef.current = window.turnstile.render(mountRef.current, {
-        sitekey: siteKey,
-        callback: value => setVerified(value),
-        "expired-callback": () => setVerified(""),
-        "error-callback": () => setError("بررسی امنیتی انجام نشد؛ دوباره تلاش کن.")
-      });
-    };
-    if (window.turnstile) render();
-    else {
-      let script = document.querySelector('script[data-sarina-turnstile]');
-      if (!script) {
-        script = document.createElement("script");
-        script.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
-        script.async = true;
-        script.defer = true;
-        script.dataset.sarinaTurnstile = "true";
-        document.head.appendChild(script);
-      }
-      script.addEventListener("load", render);
-    }
-    return () => {
-      disposed = true;
-      if (widgetRef.current && window.turnstile) {
-        window.turnstile.remove(widgetRef.current);
-        widgetRef.current = null;
-      }
-    };
-  }, [open]);
 
   async function call(body, auth, idempotency) {
     if (!endpoint || endpoint.startsWith("undefined")) throw new Error("نشانی سرویس گفت‌وگوی سارینا پیکربندی نشده است.");
@@ -74,11 +36,9 @@ export default function SarinaSalesChat() {
     try {
       let activeToken = token;
       if (!activeToken) {
-        if (!verified) throw new Error("لطفاً بررسی امنیتی را تکمیل کن.");
         const session = await call({
           action: "create_session",
           channel: "web",
-          turnstile_token: verified,
           attribution: { source: "sarina_store", referrer_host: location.hostname }
         });
         activeToken = session.session_token;
@@ -136,9 +96,6 @@ export default function SarinaSalesChat() {
         {busy && <span className="sarina-sales-chat-typing">سارینا در حال بررسی…</span>}
       </div>
       {products.length > 0 && <div className="sarina-sales-chat-products"><strong>محصولات منطبق از کاتالوگ تأییدشده</strong>{products.map(p => <article key={p.id}><b>{p.name}</b><span>{p.seller_name}</span><small>{p.price === null ? "قیمت نیازمند استعلام" : Number(p.price).toLocaleString("fa-IR") + " " + p.currency + " / " + p.unit_label}</small><small>حداقل سفارش: {p.minimum_order_qty} {p.unit_label}</small><small>{[p.origin_region, p.origin_country].filter(Boolean).join("، ") || "مبدأ اعلام نشده"}</small></article>)}</div>}
-      {!token && <div className="sarina-sales-chat-security">
-        {siteKey ? <div ref={mountRef} /> : <small className="sarina-sales-chat-error">سرویس امنیتی موقتاً در دسترس نیست.</small>}
-      </div>}
       <form onSubmit={e => { e.preventDefault(); void send(); }}>
         <input value={draft} onChange={e => setDraft(e.target.value)} placeholder="پیامت رو همین‌جا بنویس…" maxLength={4000} aria-label="پیام شما به سارینا" />
         <button type="submit" disabled={!draft.trim() || busy} aria-label="ارسال">➤</button>
