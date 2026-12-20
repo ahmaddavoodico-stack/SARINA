@@ -10,6 +10,15 @@ const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
 const supabaseKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
 const supabase = supabaseUrl && supabaseKey ? createClient(supabaseUrl, supabaseKey) : null;
 
+const FARMER_PUBLIC_CATEGORY_GROUPS = [
+  { id: "farmer-group:fresh-produce", code: "fresh-produce", name_fa: "میوه و تره‌بار مزرعه", categoryCodes: ["fruits"] },
+  { id: "farmer-group:vegetables", code: "vegetables", name_fa: "سبزیجات و صیفی‌جات مزرعه", categoryCodes: ["vegetables"] },
+  { id: "farmer-group:local-preserves", code: "local-preserves", name_fa: "انواع رب و ترشیجات محلی", categoryCodes: ["local_tomato_paste", "dates"] },
+  { id: "farmer-group:local-eggs", code: "local-eggs", name_fa: "تخم‌مرغ محلی", categoryCodes: ["local_eggs"] },
+  { id: "farmer-group:local-dairy", code: "local-dairy", name_fa: "لبنیات محلی", categoryCodes: ["dairy"] },
+  { id: "farmer-group:dry-farm", code: "dry-farm", name_fa: "خشکبار مزرعه", categoryCodes: ["grains", "nuts_dried"] }
+];
+
 const formatPrice = (price, currency, unit) => {
   if (price === null || price === undefined) return "استعلام قیمت";
   try {
@@ -658,14 +667,27 @@ function App() {
     return () => { alive = false; };
   }, []);
 
-  const visibleCategories = useMemo(() => categories.filter(category => activeSection === "all" || category.market_section === activeSection), [categories, activeSection]);
+  const farmerPublicCategories = useMemo(() => FARMER_PUBLIC_CATEGORY_GROUPS.map(group => ({
+    ...group,
+    market_section: "farmer_products",
+    categoryIds: categories.filter(category => category.market_section === "farmer_products" && group.categoryCodes.includes(category.code)).map(category => category.id)
+  })).filter(group => group.categoryIds.length > 0), [categories]);
+  const visibleCategories = useMemo(() => {
+    const companyCategories = categories.filter(category => category.market_section === "company_supplies");
+    if (activeSection === "company_supplies") return companyCategories;
+    if (activeSection === "farmer_products") return farmerPublicCategories;
+    return [...farmerPublicCategories, ...companyCategories];
+  }, [categories, activeSection, farmerPublicCategories]);
   const visibleProducts = useMemo(() => products.filter(product => {
     const sectionMatch = activeSection === "all" || product.market_section === activeSection;
-    const categoryMatch = activeCategory === "all" || product.category_id === activeCategory;
+    const selectedFarmerGroup = farmerPublicCategories.find(group => group.id === activeCategory);
+    const categoryMatch = activeCategory === "all" || (selectedFarmerGroup
+      ? selectedFarmerGroup.categoryIds.includes(product.category_id)
+      : product.category_id === activeCategory);
     const query = search.trim().toLocaleLowerCase("fa");
     const searchMatch = !query || [product.name, product.description, product.origin_region, product.origin_country].filter(Boolean).join(" ").toLocaleLowerCase("fa").includes(query);
     return sectionMatch && categoryMatch && searchMatch;
-  }), [products, activeSection, activeCategory, search]);
+  }), [products, activeSection, activeCategory, search, farmerPublicCategories]);
   const categoryNameById = useMemo(() => Object.fromEntries(categories.map(c => [c.id, c.name_fa])), [categories]);
   const changeSection = (section) => { setActiveSection(section); setActiveCategory("all"); };
 
