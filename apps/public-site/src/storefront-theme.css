@@ -144,3 +144,18 @@ html[dir="ltr"] .principles>div{border-right:0;border-left:1px solid #d5dfd0;pad
 html[dir="ltr"] .cart-drawer{direction:ltr}
 html[dir="ltr"] .cart-overlay{justify-content:flex-end}
 @media(max-width:760px){.cart-header-button{padding:7px 9px}.cart-drawer-head{padding:18px}.cart-items{padding:10px 14px}.cart-summary{padding:16px}}
+
+/* Unified image-frame architecture for farmer products and company supplies */
+.category-browser{padding:16px 0 8px}
+.category-all-chip{border:1px solid #dfe7dc;background:#fff;border-radius:999px;padding:9px 16px;color:#315b43;font:inherit;font-size:12px;cursor:pointer;margin-bottom:14px}
+.category-all-chip.selected{background:var(--sarina-forest);border-color:var(--sarina-forest);color:#fff}
+.category-card-grid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:13px}
+.category-card{min-width:0;display:flex;flex-direction:column;gap:9px;padding:8px;border:1px solid #e1e9dc;border-radius:15px;background:#fff;color:#214b38;text-align:center;cursor:pointer;transition:border-color .2s,box-shadow .2s,transform .2s}
+.category-card:hover{transform:translateY(-2px);box-shadow:0 8px 22px rgba(27,65,46,.08)}
+.category-card.selected{border:2px solid #43845b;padding:7px;background:#f7faf4;box-shadow:0 0 0 3px #43845b16}
+.category-image-frame{position:relative;display:grid;place-items:center;overflow:hidden;width:100%;aspect-ratio:4/3;border:1px solid #dce7d7;border-radius:10px;background:linear-gradient(145deg,#f5f8ef,#e9f0e3);box-shadow:inset 0 0 0 4px rgba(255,255,255,.72)}
+.category-image-placeholder{display:grid;place-items:center;width:54px;height:54px;border:1px dashed #b6c9ad;border-radius:50%;background:#ffffffa8;font-size:27px}
+.category-image-hint{position:absolute;bottom:6px;left:6px;right:6px;color:#81917d;font-size:9px;line-height:1.4}
+.category-card-title{display:block;min-height:34px;align-content:center;font-size:12px;font-weight:750;line-height:1.65}
+@media(max-width:1050px){.category-card-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(max-width:760px){.category-card-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.category-card{padding:6px;border-radius:12px;gap:6px}.category-card.selected{padding:5px}.category-image-frame{aspect-ratio:1/1;border-radius:8px}.category-image-placeholder{width:43px;height:43px;font-size:23px}.category-image-hint{font-size:8px;bottom:4px}.category-card-title{font-size:10px;min-height:38px}}
