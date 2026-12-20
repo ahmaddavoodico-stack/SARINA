@@ -134,22 +134,44 @@ async function handleCountry(callback: TelegramCallback, updateId: number) {
     await telegram("answerCallbackQuery", { callback_query_id: callback.id, text: "انتخاب کشور معتبر نیست.", show_alert: true });
     return;
   }
+
+  const admin = getAdmin();
+  const eventId = String(updateId);
+  const { data: priorEvent, error: priorError } = await admin.from("marketplace_channel_events")
+    .select("processing_status")
+    .eq("channel", "telegram")
+    .eq("external_event_id", eventId)
+    .maybeSingle();
+  if (priorError) throw new Error("TELEGRAM_EVENT_LOOKUP_FAILED");
+  if (priorEvent?.processing_status === "processed" || priorEvent?.processing_status === "ignored") {
+    await telegram("answerCallbackQuery", { callback_query_id: callback.id, text: "این انتخاب قبلاً پردازش شده است." });
+    return;
+  }
+
+  const { error: eventError } = await admin.from("marketplace_channel_events").upsert({
+    channel: "telegram",
+    external_event_id: eventId,
+    event_type: "country_selected",
+    processing_status: "received",
+  }, { onConflict: "channel,external_event_id", ignoreDuplicates: true });
+  if (eventError) throw new Error("TELEGRAM_EVENT_SAVE_FAILED");
+
   const identity = await upsertIdentity(callback.from, chatId, selected[0], selected[2]);
   if (identity.identity_status !== "active") {
+    await admin.from("marketplace_channel_events")
+      .update({ processing_status: "ignored", processed_at: new Date().toISOString() })
+      .eq("channel", "telegram").eq("external_event_id", eventId);
     await telegram("answerCallbackQuery", { callback_query_id: callback.id, text: "این حساب فعال نیست.", show_alert: true });
     return;
   }
-  const admin = getAdmin();
-  const { error } = await admin.from("marketplace_channel_events").upsert({
-    channel: "telegram",
-    external_event_id: String(updateId),
-    event_type: "country_selected",
-    processing_status: "processed",
-    processed_at: new Date().toISOString(),
-  }, { onConflict: "channel,external_event_id", ignoreDuplicates: true });
-  if (error) throw new Error("TELEGRAM_EVENT_SAVE_FAILED");
+
+  const { error: processedError } = await admin.from("marketplace_channel_events")
+    .update({ processing_status: "processed", processed_at: new Date().toISOString() })
+    .eq("channel", "telegram").eq("external_event_id", eventId);
+  if (processedError) throw new Error("TELEGRAM_EVENT_PROCESSING_FAILED");
+
   await telegram("answerCallbackQuery", { callback_query_id: callback.id, text: "کشور ثبت شد." });
-  await sendMessage(chatId, `کشور انتخابی: ${selected[1]}\nزبان آغازین: ${selected[2]}\n\nثبت شد. زبان را بعداً می‌توانی مستقل از کشور در تنظیمات تغییر بدهی.\n\nاتصال کاتالوگ و سفارش‌ها در مرحله بعد تکمیل می‌شود.`);
+  await sendMessage(chatId, `کشور انتخابی: ${selected[1]}\\nزبان آغازین: ${selected[2]}\\n\\nثبت شد. زبان را بعداً می‌توانی مستقل از کشور در تنظیمات تغییر بدهی.\\n\\nاتصال کاتالوگ و سفارش‌ها در مرحله بعد تکمیل می‌شود.`);
 }
 
 async function registerWebhook() {
