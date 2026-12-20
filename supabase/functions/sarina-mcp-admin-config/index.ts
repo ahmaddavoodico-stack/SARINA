@@ -16,7 +16,7 @@ Deno.serve(async(req:Request)=>{
  const adminClient=createClient(url,serviceKey,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}});
  if(body.action==="status"){const {data,error}=await adminClient.from("sarina_mcp_access_config").select("updated_at").eq("id",1).maybeSingle();if(error)return reply(503,{ok:false,code:"STATUS_READ_FAILED"});return reply(200,{ok:true,configured:Boolean(data),updated_at:data?.updated_at??null});}
  if(body.action!=="configure"||typeof body.token!=="string")return reply(422,{ok:false,code:"INVALID_REQUEST"});
- const token=body.token.trim();if(token.length<32||token.length>512||/\\s/.test(token))return reply(422,{ok:false,code:"TOKEN_FORMAT_INVALID"});
+ const token=body.token.trim();if(token.length<32||token.length>512)return reply(422,{ok:false,code:"TOKEN_FORMAT_INVALID"});
  const tokenHash=await sha256Hex(token);const {error:saveError}=await adminClient.from("sarina_mcp_access_config").upsert({id:1,token_sha256:tokenHash,updated_by:authData.user.id,updated_at:new Date().toISOString()},{onConflict:"id"});
  if(saveError){console.error("SARINA MCP credential hash save failed",saveError.message);return reply(503,{ok:false,code:"TOKEN_SAVE_FAILED"});}
  return reply(200,{ok:true,configured:true,updated_at:new Date().toISOString()});
