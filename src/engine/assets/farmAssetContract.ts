@@ -48,7 +48,7 @@ export function resolveFarmAssetIdentity(kind: string, label = ""): FarmAssetDef
   const name = label.toLowerCase();
   const id = kind === "tree" && (!name || /نخل|خرما|palm|date|برحی|استعمران/.test(name))
     ? "sarina.agriculture.date-palm.phoenix-dactylifera.v1"
-    : kind === "tree" && /موز|banana/.test(name)
+    : (kind === "tree" && /موز|banana/.test(name)) || kind === "crop"
       ? "sarina.agriculture.tree.banana.v1"
       : kind === "tree" || kind === "crop"
         ? "sarina.agriculture.tree.generic.v1"
