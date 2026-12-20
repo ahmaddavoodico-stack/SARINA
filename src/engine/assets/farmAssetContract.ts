@@ -26,7 +26,7 @@ export const SARINA_ASSET_CONTRACT_VERSION = "1.0.0";
 
 export const SARINA_ASSET_DEFINITIONS: readonly FarmAssetDefinition[] = [
   { id: "sarina.agriculture.date-palm.phoenix-dactylifera.v1", category: "date_palm", title: "Date palm", axis: "Y_UP", anchor: "ground_center", dimensionUnit: "metre", scalePolicy: "uniform_display_scale", mobileLod: { low: 0, medium: 1, high: 2 }, rendererKeys: { farmTerrain3D: "tree" }, approval: "approved" },
-  { id: "sarina.agriculture.tree.banana.v1", category: "tree", title: "Banana plant", axis: "Y_UP", anchor: "ground_center", dimensionUnit: "metre", scalePolicy: "uniform_display_scale", mobileLod: { low: 0, medium: 1, high: 2 }, rendererKeys: { farmTerrain3D: "crop" }, approval: "approved" },
+  { id: "sarina.agriculture.tree.banana.v1", category: "tree", title: "Banana plant", axis: "Y_UP", anchor: "ground_center", dimensionUnit: "metre", scalePolicy: "uniform_display_scale", mobileLod: { low: 0, medium: 1, high: 2 }, rendererKeys: { farmTerrain3D: "crop" }, approval: "candidate" },
   { id: "sarina.agriculture.tree.generic.v1", category: "tree", title: "Generic orchard tree", axis: "Y_UP", anchor: "ground_center", dimensionUnit: "metre", scalePolicy: "uniform_display_scale", mobileLod: { low: 0, medium: 1, high: 2 }, rendererKeys: { farmTerrain3D: "tree" }, approval: "candidate" },
   { id: "sarina.agriculture.building.house.v1", category: "farm_building", title: "Farm building", axis: "Y_UP", anchor: "ground_center", dimensionUnit: "metre", scalePolicy: "measured_dimensions", mobileLod: { low: 0, medium: 1, high: 2 }, rendererKeys: { farmTerrain3D: "house" }, approval: "candidate" },
   { id: "sarina.agriculture.building.warehouse.v1", category: "farm_building", title: "Agricultural warehouse", axis: "Y_UP", anchor: "ground_center", dimensionUnit: "metre", scalePolicy: "measured_dimensions", mobileLod: { low: 0, medium: 1, high: 2 }, rendererKeys: { farmTerrain3D: "warehouse" }, approval: "candidate" },
@@ -46,7 +46,7 @@ export function getFarmAssetDefinition(id: string): FarmAssetDefinition | null {
 
 export function resolveFarmAssetIdentity(kind: string, label = ""): FarmAssetDefinition | null {
   const name = label.toLowerCase();
-  const id = kind === "tree" && /نخل|خرما|palm|date|برحی|استعمران/.test(name)
+  const id = kind === "tree" && (!name || /نخل|خرما|palm|date|برحی|استعمران/.test(name))
     ? "sarina.agriculture.date-palm.phoenix-dactylifera.v1"
     : kind === "tree" && /موز|banana/.test(name)
       ? "sarina.agriculture.tree.banana.v1"
