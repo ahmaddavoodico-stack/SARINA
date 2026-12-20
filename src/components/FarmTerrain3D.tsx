@@ -250,6 +250,8 @@ function addDrainageSegment(tri:(a:P3,b:P3,c:P3,color:[number,number,number])=>v
  }
  quad(point(a,-bedWidth/2+.002,waterY),point(b,-bedWidth/2+.002,waterY),point(b,bedWidth/2-.002,waterY),point(a,bedWidth/2-.002,waterY),[.12,.43,.69]);
 }
+function pointInsideRing2D(p:P2,ring:P2[]){let inside=false;for(let i=0,j=ring.length-1;i<ring.length;j=i++){const a=ring[i],b=ring[j];if(((a.z>p.z)!==(b.z>p.z))&&(p.x<(b.x-a.x)*(p.z-a.z)/(b.z-a.z)+a.x))inside=!inside;}return inside;}
+function distanceToPath(p:P2,path:P2[]){let best=Infinity;for(let i=0;i<path.length-1;i++){const a=path[i],b=path[i+1],dx=b.x-a.x,dz=b.z-a.z,t=Math.max(0,Math.min(1,((p.x-a.x)*dx+(p.z-a.z)*dz)/(dx*dx+dz*dz||1))),x=a.x+t*dx,z=a.z+t*dz;best=Math.min(best,Math.hypot(p.x-x,p.z-z));}return best;}
 function makeMesh(rings:P2[][],assets:AssetPlacement[],lines:{kind:string;points:{x:number;z:number}[]}[],showImageryContext=false,solar:SolarState={altitude:Math.PI/2,azimuth:Math.PI,daylight:1},cloudCover=0,detailLevel=0,selectedId?:string|null){
  const positions:number[]=[],colors:number[]=[],uvs:number[]=[],textureMix:number[]=[];
  const tri=(a:P3,b:P3,c:P3,color:[number,number,number],uv?:[[number,number],[number,number],[number,number]],useTexture=false)=>{[a,b,c].forEach((p,i)=>{positions.push(...p);colors.push(...color);uvs.push(...(uv?.[i]||[0,0]));textureMix.push(useTexture?1:0);});};
@@ -280,9 +282,19 @@ function makeMesh(rings:P2[][],assets:AssetPlacement[],lines:{kind:string;points
  const padRatio=Math.min(padBaseW,padBaseD)/Math.max(padBaseW,padBaseD,1e-8),padTargetRatio=.94,padStretch=Math.max(1,padTargetRatio/Math.max(padRatio,1e-8));
  const padW=padBaseW<padBaseD?padBaseW*padStretch:padBaseW,padD=padBaseD<padBaseW?padBaseD*padStretch:padBaseD;
  addBox(tri,(minRX+maxRX)/2,(minRZ+maxRZ)/2,padW,padD,.12,.30,[.49,.37,.235]);
+ const drainagePaths=lines.filter(line=>line.kind==="drainage").map(line=>line.points).filter(path=>path.length>1);
  rings.forEach((ring)=>{
-  const ids=triangulate(ring);
-  for(let i=0;i<ids.length;i+=3){const a=ring[ids[i]],b=ring[ids[i+1]],c=ring[ids[i+2]];tri([a.x,.302,a.z],[b.x,.302,b.z],[c.x,.302,c.z],top,[uv(a),uv(b),uv(c)],true);}
+  if(!drainagePaths.length){
+   const ids=triangulate(ring);
+   for(let i=0;i<ids.length;i+=3){const a=ring[ids[i]],b=ring[ids[i+1]],c=ring[ids[i+2]];tri([a.x,.302,a.z],[b.x,.302,b.z],[c.x,.302,c.z],top,[uv(a),uv(b),uv(c)],true);}
+  }else{
+   // Subdivide the parcel surface and omit the narrow corridor occupied by the drainage channel.
+   // This creates a real opening in the continuous field surface instead of painting a ditch over soil.
+   const minX=Math.min(...ring.map(p=>p.x)),maxX=Math.max(...ring.map(p=>p.x)),minZ=Math.min(...ring.map(p=>p.z)),maxZ=Math.max(...ring.map(p=>p.z));
+   const cells=Math.max(72,Math.min(120,Math.ceil(Math.max(maxX-minX,maxZ-minZ)*30))),stepX=(maxX-minX)/cells,stepZ=(maxZ-minZ)/cells,cutRadius=.158;
+   const emitSurface=(a:P2,b:P2,c:P2)=>{const center={x:(a.x+b.x+c.x)/3,z:(a.z+b.z+c.z)/3};if(!pointInsideRing2D(center,ring))return;if(drainagePaths.some(path=>Math.min(distanceToPath(a,path),distanceToPath(b,path),distanceToPath(c,path),distanceToPath(center,path))<cutRadius))return;tri([a.x,.302,a.z],[b.x,.302,b.z],[c.x,.302,c.z],top,[uv(a),uv(b),uv(c)],true);};
+   for(let iz=0;iz<cells;iz++)for(let ix=0;ix<cells;ix++){const x=minX+ix*stepX,z=minZ+iz*stepZ,a={x,z},b={x:x+stepX,z},c={x:x+stepX,z:z+stepZ},d={x,z:z+stepZ};emitSurface(a,b,c);emitSurface(a,c,d);}
+  }
   for(let i=0;i<ring.length;i++){
    const a=ring[i],b=ring[(i+1)%ring.length],dx=b.x-a.x,dz=b.z-a.z,len=Math.hypot(dx,dz)||1,nx=-dz/len*.012,nz=dx/len*.012;
    const p0:P3=[a.x+nx,.304,a.z+nz],p1:P3=[a.x-nx,.304,a.z-nz],p2:P3=[b.x-nx,.304,b.z-nz],p3:P3=[b.x+nx,.304,b.z+nz];
