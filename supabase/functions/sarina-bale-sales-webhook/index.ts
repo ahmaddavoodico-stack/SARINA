@@ -769,12 +769,12 @@ function buyerCategoryKeyboard(categories: any[]) {
 }
 
 const BALE_CATEGORY_IMAGES: Record<string, string> = {
-  fresh_produce: "https://images.unsplash.com/photo-1619566636858-adf3ef46400b?auto=format&fit=crop&w=640&h=400&crop=entropy&q=88",
+  fresh_produce: "https://wwgkiclcpgpdktneovrx.supabase.co/storage/v1/object/public/bale-fresh-produce/file_0000000067388246a67f97c8306ec67c.png",
   vegetables: "https://images.unsplash.com/photo-1540420773420-3366772f4999?auto=format&fit=max&w=240&q=90",
   dried_goods: "https://images.unsplash.com/photo-1505576399273-565b52d4ac71?auto=format&fit=max&w=240&q=90",
   dairy: "https://images.unsplash.com/photo-1550583724-b2692b85b150?auto=format&fit=max&w=240&q=90",
   local_eggs: "https://images.unsplash.com/photo-1506976785307-8732e854ad03?auto=format&fit=max&w=240&q=90",
-  local_tomato_paste: "https://images.unsplash.com/photo-1592924357228-91a4daadcfea?auto=format&fit=crop&w=640&h=400&crop=entropy&q=88",
+  local_tomato_paste: "https://wwgkiclcpgpdktneovrx.supabase.co/storage/v1/object/public/bale-local-preserves/file_00000000da50824691d5559318d0e421.png",
 };
 
 const BALE_CATEGORY_LABELS: Record<string, string> = {
