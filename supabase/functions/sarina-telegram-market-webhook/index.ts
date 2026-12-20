@@ -83,7 +83,7 @@ async function handleMiniAppSelection(body: Record<string, unknown>): Promise<Re
   if (!verified) return miniAppJson({ ok: false, error: "INVALID_TELEGRAM_SESSION" }, 401);
   const locale = DEFAULT_LOCALES[code] ?? "en";
   const admin = getAdmin();
-  const eventId = "webapp:" + verified.hash;
+  const eventId = "webapp:" + verified.hash + ":" + code;
   const { data: priorEvent, error: priorError } = await admin.from("marketplace_channel_events").select("processing_status").eq("channel", "telegram").eq("external_event_id", eventId).maybeSingle();
   if (priorError) throw new Error("TELEGRAM_EVENT_LOOKUP_FAILED");
   if (priorEvent?.processing_status === "processed") return miniAppJson({ ok: true, country_code: code, locale, already_saved: true });
