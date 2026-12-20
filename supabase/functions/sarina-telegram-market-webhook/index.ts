@@ -6,6 +6,9 @@ const SUPABASE_URL = Deno.env.get("SUPABASE_URL") ?? "";
 const SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
 const MAX_BODY_BYTES = 64 * 1024;
 const API = "https://api.telegram.org";
+const WEB_APP_URL = "https://sarina-public-site-git-feature-farmer-portal-foundation-sarina6.vercel.app/telegram-market/";
+const ISO_COUNTRY_CODES = new Set("AD AE AF AG AI AL AM AO AQ AR AS AT AU AW AX AZ BA BB BD BE BF BG BH BI BJ BL BM BN BO BQ BR BS BT BV BW BY BZ CA CC CD CF CG CH CI CK CL CM CN CO CR CU CV CW CX CY CZ DE DJ DK DM DO DZ EC EE EH ER ES ET FI FJ FK FM FO FR GA GB GD GE GF GG GH GI GL GM GN GP GQ GR GS GT GU GW GY HK HM HN HR HT HU ID IE IL IM IN IO IQ IR IS IT JE JM JO JP KE KG KH KI KM KN KP KR KW KY KZ LA LB LC LI LK LR LS LT LU LV LY MA MC MD ME MF MG MH MK ML MM MN MO MP MQ MR MS MT MU MV MW MX MY MZ NA NC NE NF NG NI NL NO NP NR NU NZ OM PA PE PF PG PH PK PL PM PN PR PS PT PW PY QA RE RO RS SA SB SC SD SE SG SH SI SJ SK SL SM SN SO SR SS ST SV SX SY SZ TC TD TF TG TH TJ TK TL TM TN TO TR TT TV TW TZ UA UG UM US UY UZ VA VC VE VG VI VN VU WF WS YE YT ZA ZM ZW XK".split(" "));
+const DEFAULT_LOCALES: Record<string, string> = { IR:"fa", IQ:"ar-IQ", AZ:"az", RU:"ru", CN:"zh-CN", MY:"ms", IN:"hi", PK:"ur", TJ:"tg", AF:"fa", SA:"ar", AE:"ar", EG:"ar", TR:"tr", DE:"de", AT:"de", CH:"de", FR:"fr", ES:"es", MX:"es", BR:"pt-BR", PT:"pt", IT:"it", JP:"ja", KR:"ko", TH:"th", VN:"vi", ID:"id", NL:"nl", PL:"pl", UA:"uk", SE:"sv", NO:"no", DK:"da", FI:"fi", GR:"el", IL:"he", BD:"bn", LK:"si", NP:"ne", KH:"km", MM:"my", KE:"sw", TZ:"sw", UZ:"uz", GE:"ka", AM:"hy" };
 
 const COUNTRIES = [
   ["IR", "ایران", "fa"],
@@ -22,7 +25,7 @@ const COUNTRIES = [
 ] as const;
 
 type TelegramUser = { id: number; first_name?: string; last_name?: string; username?: string };
-type TelegramMessage = { message_id: number; chat: { id: number; type?: string }; from?: TelegramUser; text?: string };
+type TelegramMessage = { message_id: number; chat: { id: number; type?: string }; from?: TelegramUser; text?: string; web_app_data?: { data?: string; button_text?: string } };
 type TelegramCallback = { id: string; from: TelegramUser; data?: string; message?: TelegramMessage };
 type TelegramUpdate = { update_id: number; message?: TelegramMessage; callback_query?: TelegramCallback };
 
@@ -116,14 +119,16 @@ async function handleStart(message: TelegramMessage) {
   if (!user || message.chat.type && message.chat.type !== "private") return;
   const identity = await upsertIdentity(user, message.chat.id, null, null);
   if (identity.identity_status !== "active") {
-    await sendMessage(message.chat.id, "این حساب در حال حاضر امکان استفاده از بازار را ندارد.");
+    await sendMessage(message.chat.id, "This account cannot access the SARINA marketplace at the moment.");
     return;
   }
   if (identity.country_code && identity.locale) {
-    await sendMessage(message.chat.id, "خوش آمدی به بازار سارینا 🌱\n\nبخش بازار خریداران آماده ورود است. اتصال کاتالوگ در مرحله بعد فعال می‌شود.");
+    await sendMessage(message.chat.id, "Welcome back to SARINA 🌱\n\nYour marketplace country is saved. Your language can be changed independently in settings.");
     return;
   }
-  await sendMessage(message.chat.id, "به بازار سارینا خوش آمدی 🌱\n\nبرای نمایش بازار و اطلاعات متناسب با منطقه‌ات، ابتدا کشور محل فعالیتت را انتخاب کن:", countryKeyboard());
+  await sendMessage(message.chat.id, "Welcome to SARINA 🌱\n\nNo farmer is alone. Choose your country or territory to begin:", {
+    inline_keyboard: [[{ text: "🌍 Choose country / territory", web_app: { url: WEB_APP_URL } }]],
+  });
 }
 
 async function handleCountry(callback: TelegramCallback, updateId: number) {
@@ -174,6 +179,43 @@ async function handleCountry(callback: TelegramCallback, updateId: number) {
   await sendMessage(chatId, `کشور انتخابی: ${selected[1]}\nزبان آغازین: ${selected[2]}\n\nثبت شد. زبان را بعداً می‌توانی مستقل از کشور در تنظیمات تغییر بدهی.\n\nاتصال کاتالوگ و سفارش‌ها در مرحله بعد تکمیل می‌شود.`);
 }
 
+async function handleWebAppCountry(message: TelegramMessage, updateId: number) {
+  const user = message.from;
+  if (!user || !message.chat?.id || message.chat.type && message.chat.type !== "private") return;
+  let payload: Record<string, unknown>;
+  try {
+    const parsed: unknown = JSON.parse(message.web_app_data?.data ?? "");
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error("INVALID_DATA");
+    payload = parsed as Record<string, unknown>;
+  } catch {
+    await sendMessage(message.chat.id, "We could not read that country selection. Please open the country picker and try again.");
+    return;
+  }
+  const code = typeof payload.country_code === "string" ? payload.country_code.toUpperCase() : "";
+  if (payload.type !== "country_selected" || !ISO_COUNTRY_CODES.has(code)) {
+    await sendMessage(message.chat.id, "That country selection is not valid. Please choose from the list.");
+    return;
+  }
+  const locale = DEFAULT_LOCALES[code] ?? "en";
+  const admin = getAdmin();
+  const eventId = String(updateId);
+  const { data: priorEvent, error: priorError } = await admin.from("marketplace_channel_events").select("processing_status").eq("channel", "telegram").eq("external_event_id", eventId).maybeSingle();
+  if (priorError) throw new Error("TELEGRAM_EVENT_LOOKUP_FAILED");
+  if (priorEvent?.processing_status === "processed" || priorEvent?.processing_status === "ignored") return;
+  const { error: eventError } = await admin.from("marketplace_channel_events").upsert({ channel: "telegram", external_event_id: eventId, event_type: "country_selected", processing_status: "received" }, { onConflict: "channel,external_event_id", ignoreDuplicates: true });
+  if (eventError) throw new Error("TELEGRAM_EVENT_SAVE_FAILED");
+  const identity = await upsertIdentity(user, message.chat.id, code, locale);
+  if (identity.identity_status !== "active") {
+    await admin.from("marketplace_channel_events").update({ processing_status: "ignored", processed_at: new Date().toISOString() }).eq("channel", "telegram").eq("external_event_id", eventId);
+    await sendMessage(message.chat.id, "This account cannot access the SARINA marketplace at the moment.");
+    return;
+  }
+  const { error: processedError } = await admin.from("marketplace_channel_events").update({ processing_status: "processed", processed_at: new Date().toISOString() }).eq("channel", "telegram").eq("external_event_id", eventId);
+  if (processedError) throw new Error("TELEGRAM_EVENT_PROCESSING_FAILED");
+  let countryName = code;
+  try { countryName = new Intl.DisplayNames(["en"], { type: "region" }).of(code) ?? code; } catch { /* use ISO code */ }
+  await sendMessage(message.chat.id, "Welcome to SARINA 🌱\n\nCountry saved: " + countryName + "\nStarting language: " + locale + "\n\nYou can change your language independently later. Your marketplace setup will continue in the next step.");
+}
 async function registerWebhook() {
   if (WEBHOOK_SECRET.length < 32) throw new Error("TELEGRAM_WEBHOOK_SECRET_INVALID");
   const webhookUrl = `${SUPABASE_URL}/functions/v1/sarina-telegram-market-webhook`;
@@ -218,6 +260,10 @@ Deno.serve(async (req: Request) => {
   try {
     if (update.message?.text?.trim().split(/\s+/)[0].toLowerCase() === "/start") {
       await handleStart(update.message);
+    } else if (update.message?.web_app_data?.data) {
+      await handleWebAppCountry(update.message, update.update_id);
+    } else if (update.callback_query?.data?.startsWith("country:")) {
+      await handleCountry(update.callback_query, update.update_id);
     } else if (update.callback_query?.data?.startsWith("country:")) {
       await handleCountry(update.callback_query, update.update_id);
     }
