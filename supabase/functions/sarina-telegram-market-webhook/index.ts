@@ -188,7 +188,22 @@ async function handleStart(message: TelegramMessage) {
     return;
   }
   if (identity.country_code && identity.locale) {
-    await sendMessage(message.chat.id, "Welcome back to SARINA 🌱\n\nYour marketplace country is saved. Your language can be changed independently in settings.");
+    const code = identity.country_code;
+    let countryName = code;
+    try {
+      countryName = new Intl.DisplayNames([identity.locale], { type: "region" }).of(code) ??
+        new Intl.DisplayNames(["en"], { type: "region" }).of(code) ?? code;
+    } catch { /* use ISO code */ }
+    const flag = code.length === 2
+      ? String.fromCodePoint(...Array.from(code).map(char => 127397 + char.charCodeAt(0)))
+      : "🌍";
+    await sendMessage(
+      message.chat.id,
+      "Welcome back to SARINA 🌱\n\nYour marketplace country: " + flag + " " + countryName +
+        " (" + code + ").\nYour language: " + identity.locale +
+        ". You can change your language independently in settings.",
+      { inline_keyboard: [[{ text: "🌍 Change country / territory", web_app: { url: WEB_APP_URL } }]] },
+    );
     return;
   }
   await sendMessage(message.chat.id, "Welcome to SARINA 🌱\n\nNo farmer is alone. Choose your country or territory to begin:", {
