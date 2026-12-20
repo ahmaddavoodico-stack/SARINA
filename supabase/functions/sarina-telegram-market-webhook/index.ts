@@ -7,6 +7,7 @@ const SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
 const MAX_BODY_BYTES = 64 * 1024;
 const API = "https://api.telegram.org";
 const WEB_APP_URL = "https://sarina-public-site-git-feature-farmer-portal-foundation-sarina6.vercel.app/telegram-market/";
+const MINI_APP_ORIGIN = "https://sarina-public-site-git-feature-farmer-portal-foundation-sarina6.vercel.app";
 const ISO_COUNTRY_CODES = new Set("AD AE AF AG AI AL AM AO AQ AR AS AT AU AW AX AZ BA BB BD BE BF BG BH BI BJ BL BM BN BO BQ BR BS BT BV BW BY BZ CA CC CD CF CG CH CI CK CL CM CN CO CR CU CV CW CX CY CZ DE DJ DK DM DO DZ EC EE EG EH ER ES ET FI FJ FK FM FO FR GA GB GD GE GF GG GH GI GL GM GN GP GQ GR GS GT GU GW GY HK HM HN HR HT HU ID IE IL IM IN IO IQ IR IS IT JE JM JO JP KE KG KH KI KM KN KP KR KW KY KZ LA LB LC LI LK LR LS LT LU LV LY MA MC MD ME MF MG MH MK ML MM MN MO MP MQ MR MS MT MU MV MW MX MY MZ NA NC NE NF NG NI NL NO NP NR NU NZ OM PA PE PF PG PH PK PL PM PN PR PS PT PW PY QA RE RO RS RU RW SA SB SC SD SE SG SH SI SJ SK SL SM SN SO SR SS ST SV SX SY SZ TC TD TF TG TH TJ TK TL TM TN TO TR TT TV TW TZ UA UG UM US UY UZ VA VC VE VG VI VN VU WF WS YE YT ZA ZM ZW XK".split(" "));
 const DEFAULT_LOCALES: Record<string, string> = { IR:"fa", IQ:"ar-IQ", AZ:"az", RU:"ru", CN:"zh-CN", MY:"ms", IN:"hi", PK:"ur", TJ:"tg", AF:"fa", SA:"ar", AE:"ar", EG:"ar", TR:"tr", DE:"de", AT:"de", CH:"de", FR:"fr", ES:"es", MX:"es", BR:"pt-BR", PT:"pt", IT:"it", JP:"ja", KR:"ko", TH:"th", VN:"vi", ID:"id", NL:"nl", PL:"pl", UA:"uk", SE:"sv", NO:"no", DK:"da", FI:"fi", GR:"el", IL:"he", BD:"bn", LK:"si", NP:"ne", KH:"km", MM:"my", KE:"sw", TZ:"sw", UZ:"uz", GE:"ka", AM:"hy" };
 
@@ -36,6 +37,70 @@ function json(body: Record<string, unknown>, status = 200): Response {
   });
 }
 
+function miniAppJson(body: Record<string, unknown>, status = 200): Response {
+  return new Response(JSON.stringify(body), { status, headers: {
+    "content-type": "application/json; charset=utf-8",
+    "cache-control": "no-store",
+    "access-control-allow-origin": MINI_APP_ORIGIN,
+    "access-control-allow-methods": "POST, OPTIONS",
+    "access-control-allow-headers": "content-type, x-sarina-miniapp-action",
+    "access-control-max-age": "600",
+    "vary": "Origin",
+  } });
+}
+
+async function verifyTelegramInitData(initData: string): Promise<{ user: TelegramUser; hash: string } | null> {
+  if (!BOT_TOKEN || !initData || initData.length > 8192) return null;
+  const params = new URLSearchParams(initData);
+  const receivedHash = (params.get("hash") ?? "").toLowerCase();
+  if (!/^[a-f0-9]{64}$/.test(receivedHash)) return null;
+  const authDate = Number(params.get("auth_date"));
+  const now = Math.floor(Date.now() / 1000);
+  if (!Number.isSafeInteger(authDate) || authDate > now + 60 || now - authDate > 86400) return null;
+  const rawUser = params.get("user");
+  if (!rawUser) return null;
+  let user: TelegramUser;
+  try { user = JSON.parse(rawUser) as TelegramUser; } catch { return null; }
+  if (!Number.isSafeInteger(user?.id) || user.id <= 0) return null;
+  const encoder = new TextEncoder();
+  const botTokenKey = await crypto.subtle.importKey("raw", encoder.encode(BOT_TOKEN), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const secretKey = new Uint8Array(await crypto.subtle.sign("HMAC", botTokenKey, encoder.encode("WebAppData")));
+  const checkString = Array.from(params.entries()).filter(([key]) => key !== "hash").sort(([a], [b]) => a.localeCompare(b)).map(([key, value]) => key + "=" + value).join("\n");
+  const checkKey = await crypto.subtle.importKey("raw", secretKey, { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const signature = new Uint8Array(await crypto.subtle.sign("HMAC", checkKey, encoder.encode(checkString)));
+  const calculatedHash = Array.from(signature).map(byte => byte.toString(16).padStart(2, "0")).join("");
+  let mismatch = calculatedHash.length ^ receivedHash.length;
+  for (let i = 0; i < Math.min(calculatedHash.length, receivedHash.length); i++) mismatch |= calculatedHash.charCodeAt(i) ^ receivedHash.charCodeAt(i);
+  if (mismatch !== 0) return null;
+  return { user, hash: receivedHash };
+}
+
+async function handleMiniAppSelection(body: Record<string, unknown>): Promise<Response> {
+  const initData = typeof body.init_data === "string" ? body.init_data : "";
+  const code = typeof body.country_code === "string" ? body.country_code.toUpperCase() : "";
+  if (!ISO_COUNTRY_CODES.has(code)) return miniAppJson({ ok: false, error: "INVALID_COUNTRY" }, 400);
+  const verified = await verifyTelegramInitData(initData);
+  if (!verified) return miniAppJson({ ok: false, error: "INVALID_TELEGRAM_SESSION" }, 401);
+  const locale = DEFAULT_LOCALES[code] ?? "en";
+  const admin = getAdmin();
+  const eventId = "webapp:" + verified.hash;
+  const { data: priorEvent, error: priorError } = await admin.from("marketplace_channel_events").select("processing_status").eq("channel", "telegram").eq("external_event_id", eventId).maybeSingle();
+  if (priorError) throw new Error("TELEGRAM_EVENT_LOOKUP_FAILED");
+  if (priorEvent?.processing_status === "processed") return miniAppJson({ ok: true, country_code: code, locale, already_saved: true });
+  const { error: eventError } = await admin.from("marketplace_channel_events").upsert({ channel: "telegram", external_event_id: eventId, event_type: "country_selected", processing_status: "received" }, { onConflict: "channel,external_event_id", ignoreDuplicates: true });
+  if (eventError) throw new Error("TELEGRAM_EVENT_SAVE_FAILED");
+  const identity = await upsertIdentity(verified.user, verified.user.id, code, locale);
+  if (identity.identity_status !== "active") {
+    await admin.from("marketplace_channel_events").update({ processing_status: "ignored", processed_at: new Date().toISOString() }).eq("channel", "telegram").eq("external_event_id", eventId);
+    return miniAppJson({ ok: false, error: "ACCOUNT_INACTIVE" }, 403);
+  }
+  const { error: processedError } = await admin.from("marketplace_channel_events").update({ processing_status: "processed", processed_at: new Date().toISOString() }).eq("channel", "telegram").eq("external_event_id", eventId);
+  if (processedError) throw new Error("TELEGRAM_EVENT_PROCESSING_FAILED");
+  let countryName = code;
+  try { countryName = new Intl.DisplayNames(["en"], { type: "region" }).of(code) ?? code; } catch { /* use ISO code */ }
+  await sendMessage(verified.user.id, "Welcome to SARINA 🌱\n\nCountry saved: " + countryName + "\nStarting language: " + locale + "\n\nYou can change your language independently later. Your marketplace setup will continue in the next step.");
+  return miniAppJson({ ok: true, country_code: code, locale });
+}
 function getAdmin() {
   if (!SUPABASE_URL || !SERVICE_ROLE_KEY) throw new Error("SUPABASE_ENV_MISSING");
   return createClient(SUPABASE_URL, SERVICE_ROLE_KEY, {
@@ -229,7 +294,25 @@ async function registerWebhook() {
 }
 
 Deno.serve(async (req: Request) => {
+  const origin = req.headers.get("origin") ?? "";
+  if (req.method === "OPTIONS") {
+    if (origin !== MINI_APP_ORIGIN) return new Response(null, { status: 403 });
+    return new Response(null, { status: 204, headers: { "access-control-allow-origin": MINI_APP_ORIGIN, "access-control-allow-methods": "POST, OPTIONS", "access-control-allow-headers": "content-type, x-sarina-miniapp-action", "access-control-max-age": "600", "vary": "Origin" } });
+  }
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
+  if (req.headers.get("x-sarina-miniapp-action") === "select_country") {
+    if (origin !== MINI_APP_ORIGIN) return miniAppJson({ ok: false, error: "ORIGIN_NOT_ALLOWED" }, 403);
+    if (!(req.headers.get("content-type") ?? "").toLowerCase().includes("application/json")) return miniAppJson({ ok: false, error: "INVALID_CONTENT_TYPE" }, 415);
+    try {
+      const body: unknown = await req.json();
+      if (!body || typeof body !== "object" || Array.isArray(body)) return miniAppJson({ ok: false, error: "INVALID_BODY" }, 400);
+      return await handleMiniAppSelection(body as Record<string, unknown>);
+    } catch (error) {
+      const code = error instanceof Error ? error.message : "MINI_APP_SELECTION_FAILED";
+      console.error("SARINA_TELEGRAM_MINI_APP_FAILED", code);
+      return miniAppJson({ ok: false, error: "SELECTION_FAILED" }, 500);
+    }
+  }
   const adminAction = req.headers.get("x-sarina-telegram-admin-secret") ?? "";
   if (adminAction && WEBHOOK_SECRET.length >= 32 && adminAction === WEBHOOK_SECRET) {
     let actionBody: Record<string, unknown> = {};
