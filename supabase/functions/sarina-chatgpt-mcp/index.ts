@@ -23,12 +23,27 @@ function constantTimeEqual(left: string, right: string): boolean {
   return difference === 0;
 }
 
-function authorized(req: Request): boolean {
-  const expected = Deno.env.get("SARINA_CHATGPT_MCP_ACCESS_TOKEN") ?? "";
-  if (expected.length < 32) return false;
+async function sha256Hex(value: string): Promise<string> {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
+  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+async function authorized(req: Request): Promise<boolean> {
   const header = req.headers.get("authorization") ?? "";
   if (!header.startsWith("Bearer ")) return false;
-  return constantTimeEqual(header.slice(7).trim(), expected);
+  const supplied = header.slice(7).trim();
+  if (supplied.length < 32 || supplied.length > 512) return false;
+  try {
+    const { data, error } = await getAdminClient()
+      .from("sarina_mcp_access_config")
+      .select("token_sha256")
+      .eq("id", 1)
+      .maybeSingle();
+    if (error || !data?.token_sha256) return false;
+    return constantTimeEqual(await sha256Hex(supplied), data.token_sha256);
+  } catch {
+    return false;
+  }
 }
 
 function getAllowedOwnerId(): string {
@@ -178,11 +193,10 @@ Deno.serve(async (req: Request) => {
   if (req.method !== "GET" && req.method !== "POST" && req.method !== "DELETE") {
     return jsonResponse(405, { ok: false, error: "METHOD_NOT_ALLOWED" });
   }
-  const configuredToken = Deno.env.get("SARINA_CHATGPT_MCP_ACCESS_TOKEN") ?? "";
-  if (configuredToken.length < 32 || !Deno.env.get("SARINA_CHATGPT_ALLOWED_OWNER_ID")) {
+  if (!Deno.env.get("SARINA_CHATGPT_ALLOWED_OWNER_ID")) {
     return jsonResponse(503, { ok: false, error: "INTEGRATION_NOT_CONFIGURED" });
   }
-  if (!authorized(req)) return jsonResponse(401, { ok: false, error: "UNAUTHORIZED" });
+  if (!(await authorized(req))) return jsonResponse(401, { ok: false, error: "UNAUTHORIZED" });
 
   const declaredLength = Number(req.headers.get("content-length") ?? "0");
   if (Number.isFinite(declaredLength) && declaredLength > MAX_REQUEST_BYTES) {
