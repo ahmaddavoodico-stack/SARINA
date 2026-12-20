@@ -18,7 +18,7 @@ const COUNTRIES = [
   ["PK", "پاکستان", "ur"],
   ["SG", "سنگاپور", "en"],
   ["TJ", "تاجیکستان", "tg"],
-  ["OTHER", "سایر کشورها", "en"],
+  ["ZZ", "سایر کشورها", "en"],
 ] as const;
 
 type TelegramUser = { id: number; first_name?: string; last_name?: string; username?: string };
@@ -85,18 +85,24 @@ function displayName(user?: TelegramUser) {
 
 async function upsertIdentity(user: TelegramUser, chatId: number, countryCode: string | null, locale: string | null) {
   const admin = getAdmin();
+  const { data: existing, error: lookupError } = await admin.from("marketplace_channel_identities")
+    .select("country_code,locale,identity_status")
+    .eq("channel", "telegram")
+    .eq("external_user_id", String(user.id))
+    .maybeSingle();
+  if (lookupError) throw new Error("TELEGRAM_IDENTITY_LOOKUP_FAILED");
   const now = new Date().toISOString();
   const row: Record<string, unknown> = {
     channel: "telegram",
     external_user_id: String(user.id),
     external_chat_id: String(chatId),
     display_name: displayName(user),
-    identity_status: "active",
+    identity_status: existing?.identity_status ?? "active",
+    country_code: countryCode ?? existing?.country_code ?? null,
+    locale: locale ?? existing?.locale ?? null,
     last_seen_at: now,
     updated_at: now,
   };
-  if (countryCode) row.country_code = countryCode;
-  if (locale) row.locale = locale;
   const { data, error } = await admin.from("marketplace_channel_identities")
     .upsert(row, { onConflict: "channel,external_user_id" })
     .select("id,country_code,locale,identity_status")
