@@ -1943,8 +1943,7 @@ async function handleBaleOrderDraft(
 
   if (draft.state === "awaiting_order_offer_choice" || draft.state === "awaiting_product_choice") {
     if (!/^🛒 سفارش /iu.test(normalized)) return await ask("برای انتخاب عرضه، یکی از دکمه‌های «سفارش» را لمس کن؛ انتخاب شماره‌ای لازم نیست.");
-    const current = (await getApprovedFarmerProducts(admin)).filter((product: any) =>
-      String(product.id).toLowerCase().startsWith(choice[1].toLowerCase()));
+    const current = await getApprovedFarmerProducts(admin);
     const candidates = Array.isArray(data.candidate_offers) ? data.candidate_offers as any[] : [];
     const candidateIds = new Set(candidates.map((item: any) => item.id));
     const selected = matchBaleOfferButton(current, normalized)
