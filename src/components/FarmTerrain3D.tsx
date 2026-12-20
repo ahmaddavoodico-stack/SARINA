@@ -1,10 +1,11 @@
 import {useEffect,useMemo,useRef,useState} from "react";
 import {X} from "lucide-react";
+import { adaptFarmAssetToTerrain3D } from "../engine/assets/farmTerrain3DAdapter";
 
 type FieldLike={field_name:string;boundary:any};
 type FarmItem={id:string;kind:string;label:string;x:number;y:number;size:number;rotation:number;geo?:{type:"Point";coordinates:[number,number]};source?:string;placement_status?:"proposed"|"confirmed";location_hint?:string;source_record_table?:"farm_assets"|"farm_map_features"|"farm_trees";source_record_id?:string;treeCode?:string;treeLifecycleStatus?:string;treeAgeYears?:number|null;treeFieldId?:string|null};
 type FarmFeature={id:string;kind:string;label:string;points?:{x:number;y:number}[];x?:number;y?:number;w?:number;h?:number;geo?:{type:"LineString"|"MultiLineString"|"Polygon"|"MultiPolygon";coordinates:any};source?:string;placement_status?:"proposed"|"confirmed";location_hint?:string};
-type AssetPlacement={id?:string;kind:string;label?:string;x:number;z:number;size:number;rotation:number};
+type AssetPlacement={id?:string;assetId?:string;kind:string;label?:string;x:number;z:number;size:number;rotation:number};
 type P2={x:number;z:number};
 type P3=[number,number,number];
 const FARM_MAP_SCALE=3.7;
@@ -281,7 +282,7 @@ function makeMesh(rings:P2[][],assets:AssetPlacement[],lines:{kind:string;points
  const effectiveDetail=assets.length>450?0:assets.length>180?Math.min(detailLevel,1):detailLevel,shadowStride=assets.length>900?7:assets.length>420?4:assets.length>180?2:1;
  assets.forEach((item,index)=>{if(index%shadowStride===0)addGroundShadow(tri,item,solar,cloudCover,effectiveDetail);});
  if(effectiveDetail>=1)assets.filter(item=>item.kind==="tree"||item.kind==="crop").forEach(item=>addTreeGroundDetail(tri,item,effectiveDetail));
- assets.forEach(item=>addAsset(tri,item,effectiveDetail));
+ assets.forEach(item=>{const adapted=adaptFarmAssetToTerrain3D(item,effectiveDetail);addAsset(tri,{...adapted,kind:adapted.rendererKey},adapted.lod);});
  if(selectedId)assets.filter(item=>item.id===selectedId).forEach(item=>addSelectionRing(tri,item));
  // Roads, irrigation and drainage remain thin, ground-level ribbons rather than raised objects.
  lines.forEach(line=>{const width=line.kind==="road"?.028:line.kind==="dirt_road"?.024:line.kind==="fence"?.004:.006;for(let i=0;i<line.points.length-1;i++){const a=line.points[i],b=line.points[i+1],dx=b.x-a.x,dz=b.z-a.z,len=Math.hypot(dx,dz)||1,nx=-dz/len*width,nz=dx/len*width,y=.306;const p0:P3=[a.x+nx,y,a.z+nz],p1:P3=[a.x-nx,y,a.z-nz],p2:P3=[b.x-nx,y,b.z-nz],p3:P3=[b.x+nx,y,b.z+nz];const color:[number,number,number]=line.kind==="irrigation"?[.18,.48,.70]:line.kind==="drainage"?[.35,.39,.37]:line.kind==="dirt_road"?[.55,.37,.22]:line.kind==="fence"?[.49,.31,.16]:[.43,.39,.32];tri(p0,p1,p2,color);tri(p0,p2,p3,color);}});
