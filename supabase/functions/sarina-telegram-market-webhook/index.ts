@@ -171,7 +171,7 @@ async function handleCountry(callback: TelegramCallback, updateId: number) {
   if (processedError) throw new Error("TELEGRAM_EVENT_PROCESSING_FAILED");
 
   await telegram("answerCallbackQuery", { callback_query_id: callback.id, text: "کشور ثبت شد." });
-  await sendMessage(chatId, `کشور انتخابی: ${selected[1]}\\nزبان آغازین: ${selected[2]}\\n\\nثبت شد. زبان را بعداً می‌توانی مستقل از کشور در تنظیمات تغییر بدهی.\\n\\nاتصال کاتالوگ و سفارش‌ها در مرحله بعد تکمیل می‌شود.`);
+  await sendMessage(chatId, `کشور انتخابی: ${selected[1]}\nزبان آغازین: ${selected[2]}\n\nثبت شد. زبان را بعداً می‌توانی مستقل از کشور در تنظیمات تغییر بدهی.\n\nاتصال کاتالوگ و سفارش‌ها در مرحله بعد تکمیل می‌شود.`);
 }
 
 async function registerWebhook() {
