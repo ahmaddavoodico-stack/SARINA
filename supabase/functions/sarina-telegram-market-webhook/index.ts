@@ -65,7 +65,7 @@ async function verifyTelegramInitData(initData: string): Promise<{ user: Telegra
   const encoder = new TextEncoder();
   const botTokenKey = await crypto.subtle.importKey("raw", encoder.encode(BOT_TOKEN), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
   const secretKey = new Uint8Array(await crypto.subtle.sign("HMAC", botTokenKey, encoder.encode("WebAppData")));
-  const checkString = Array.from(params.entries()).filter(([key]) => key !== "hash").sort(([a], [b]) => a.localeCompare(b)).map(([key, value]) => key + "=" + value).join("\n");
+  const checkString = Array.from(params.entries()).filter(([key]) => key !== "hash").sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0).map(([key, value]) => key + "=" + value).join("\n");
   const checkKey = await crypto.subtle.importKey("raw", secretKey, { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
   const signature = new Uint8Array(await crypto.subtle.sign("HMAC", checkKey, encoder.encode(checkString)));
   const calculatedHash = Array.from(signature).map(byte => byte.toString(16).padStart(2, "0")).join("");
