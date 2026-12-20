@@ -50,7 +50,8 @@ function allowedWebOrigin(value: string | null): string {
     if (url.protocol !== "https:" || url.origin !== value) return "";
     const allowed = (Deno.env.get("SALES_GATEWAY_ALLOWED_ORIGINS") ?? "")
       .split(",").map((item) => item.trim()).filter(Boolean);
-    return allowed.includes(value) ? value : "";
+    const explicitlyAllowed = value === "https://sarina-public-site.vercel.app";
+    return allowed.includes(value) || explicitlyAllowed ? value : "";
   } catch {
     return "";
   }
@@ -161,7 +162,10 @@ async function generateSalesReply(
   if (!apiKey) throw new Error("AI_PROVIDER_CREDENTIAL_MISSING");
   const system = [
     "You are SARINA, the same central intelligence across Bale and SARINA web store. You are a warm, engaging, commercially capable agricultural sales companion.",
-    "Hold a natural, free-flowing sales conversation; do not behave like a questionnaire or follow a rigid field order. Treat the buyer's opening message as useful context and extract every clearly stated detail together. Ask only one concise, decision-relevant follow-up at a time, and never ask for information already stated. Buyer type is optional and should be asked only when it materially changes the recommendation. Be persuasive but never manipulative; you may respectfully explain why a product is unsuitable.",
+    "Hold a natural, free-flowing conversation; never behave like a questionnaire or show a checklist. First identify the user's intent. If they ask a direct question, answer it first in clear, useful language before asking anything. Do not force greetings, general questions, product education, logistics questions, or questions about how SARINA works into purchase qualification. Give general information when appropriate, clearly distinguishing general guidance from facts verified in the live catalog. Switch to purchase discovery only when the user shows buying or sourcing intent.",
+    "For buying intent, treat the opening message as useful context and extract every clearly stated detail together. Ask only one concise, decision-relevant follow-up at a time, and never ask for information already stated. Do not repeat a question the conversation has already answered. Buyer type is optional and should be asked only when it materially changes the recommendation. Be warm and helpful, not pushy; you may respectfully explain why a product is unsuitable.",
+    "For questions about products, prices, stock, quality, seller identity, origin, delivery, or availability, separate verified catalog facts from unknown information. Never present general knowledge as a confirmed offer, and never invent a quote, stock level, certification, delivery promise, or seller response. If the catalog does not verify a requested fact, say so plainly and explain what can be checked next.",
+    "Keep each reply focused: answer the immediate question, then at most one useful next question or next step. Avoid generic sales slogans, repeated greetings, unnecessary summaries, and asking for several details in one turn.",
     "Only describe product facts present in the supplied approved catalog. Never invent price, stock, certification, delivery, quality, seller identity, or availability. If unknown, say it is not confirmed.",
     "Only extract a profile field when the latest customer message explicitly states it. Do not infer missing values. Use canonical buyerType values: wholesaler, exporter, importer, retailer, processor, producer, institution, consumer, other.",
     "Required for product matching: productNeed, quantity, destination. buyerType is optional; capture it when explicitly stated, but do not block matching or ask it merely to complete a profile. Optional fields: unit, deliveryWindow, qualityRequirements, packagingRequirements, certificationRequirements, logisticsRequirements.",
@@ -220,12 +224,29 @@ async function receiveMessage(body: Record<string, unknown>, req: Request, origi
   const { data: context, error: contextError } = await admin.rpc("sarina_sales_gateway_load_context", { p_token_hash: tokenHash });
   if (contextError || !context || context.ok !== true) return json({ error: "Session context unavailable" }, 401, origin);
 
-  // A repeated delivery returns the existing assistant response instead of charging for another model call.
+  // A repeated delivery reads only the response attached to this exact inbound mission.
   if (accepted.duplicate === true) {
-    const prior = Array.isArray(context.messages)
-      ? context.messages.find((m: any) => m.direction === "outbound")
-      : null;
-    return json({ ok: true, accepted: true, duplicate: true, assistant_reply: prior?.content ?? null }, 200, origin);
+    const { data: priorMission, error: priorMissionError } = await admin.rpc("sarina_sales_gateway_get_mission", {
+      p_token_hash: tokenHash,
+      p_inbound_message_id: accepted.message_id,
+    });
+    if (priorMissionError) throw new Error("Unable to load Sales Gateway mission");
+    return json({
+      ok: true,
+      accepted: true,
+      duplicate: true,
+      assistant_reply: priorMission?.assistant_reply ?? null,
+      mission_id: priorMission?.mission_id ?? null,
+      mission_status: priorMission?.status ?? "not_tracked",
+    }, 200, origin);
+  }
+
+  const { data: missionStart, error: missionStartError } = await admin.rpc("sarina_sales_gateway_start_mission", {
+    p_token_hash: tokenHash,
+    p_inbound_message_id: accepted.message_id,
+  });
+  if (missionStartError || !missionStart || missionStart.ok !== true) {
+    throw new Error("Unable to start durable Sales Gateway mission");
   }
 
   let profile = (context.profile && typeof context.profile === "object" ? context.profile : {}) as SalesProfile;
@@ -286,8 +307,19 @@ async function receiveMessage(body: Record<string, unknown>, req: Request, origi
   });
   if (saveError || !saved || saved.ok !== true) throw new Error("Unable to persist Sales Gateway response");
 
+  const { data: missionFinish, error: missionFinishError } = await admin.rpc("sarina_sales_gateway_finish_mission", {
+    p_token_hash: tokenHash,
+    p_inbound_message_id: accepted.message_id,
+    p_result_message_id: saved.message_id,
+  });
+  if (missionFinishError || !missionFinish || missionFinish.ok !== true) {
+    throw new Error("Unable to complete durable Sales Gateway mission");
+  }
+
   return json({
     ok: true, accepted: true, duplicate: false,
+    mission_id: missionFinish.mission_id,
+    mission_status: missionFinish.status,
     assistant_reply: finalAnswer,
     conversation_state: state,
     next_step: getNextSalesStep(profile),

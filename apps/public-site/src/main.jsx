@@ -2,7 +2,9 @@ import React, { Component, useEffect, useMemo, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { createClient } from "@supabase/supabase-js";
 import SarinaSalesChat from "./SarinaSalesChat.jsx";
+import { applyLanguage, getInitialLanguage } from "./localization.js";
 import "./styles.css";
+import "./storefront-theme.css";
 
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
 const supabaseKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
@@ -11,7 +13,7 @@ const supabase = supabaseUrl && supabaseKey ? createClient(supabaseUrl, supabase
 const formatPrice = (price, currency, unit) => {
   if (price === null || price === undefined) return "استعلام قیمت";
   try {
-    const formatted = new Intl.NumberFormat("fa-IR", { maximumFractionDigits: 2 }).format(Number(price));
+    const formatted = new Intl.NumberFormat(window.__SARINA_LOCALE__ || "fa-IR", { maximumFractionDigits: 2 }).format(Number(price));
     return `${formatted} ${currency === "IRR" ? "ریال" : currency} / ${unit || "واحد"}`;
   } catch {
     return `${price} ${currency || ""} / ${unit || "واحد"}`;
@@ -66,7 +68,7 @@ class StorefrontErrorBoundary extends Component {
   }
 }
 
-function ProductCard({ product, categoryName, onRequest }) {
+function ProductCard({ product, categoryName, onRequest, onAddToCart }) {
   const image = imageFrom(product.image_urls);
   return (
     <article className="product-card">
@@ -86,18 +88,67 @@ function ProductCard({ product, categoryName, onRequest }) {
         {product.isProduceOffer && product.expected_quantity && <small className="product-quantity">مقدار عرضه: {new Intl.NumberFormat("fa-IR").format(Number(product.expected_quantity))} {product.unit_label} · {product.quantity_source === "farmer_estimate" ? "برآورد تولیدکننده" : "مقدار اعلام‌شده"}</small>}
         {product.market_section === "company_supplies"
           ? <button type="button" className="product-action" disabled title="تأمین نهاده و تجهیزات از بازارگاه اپلیکیشن SARINA انجام می‌شود.">تأمین از بازارگاه اپلیکیشن</button>
-          : <button type="button" className="product-action" onClick={() => onRequest(product)}>{product.price != null && product.pricing_model === "fixed" ? "ثبت سفارش" : "درخواست پیش‌فاکتور"} <span>←</span></button>}
+          : <div className="product-card-actions">
+              <button type="button" className="product-add-to-cart" onClick={() => onAddToCart(product)}>افزودن به سبد</button>
+              <button type="button" className="product-action" onClick={() => onRequest(product)}>{product.price != null && product.pricing_model === "fixed" ? "ثبت سفارش" : "درخواست پیش‌فاکتور"} <span>←</span></button>
+            </div>}
       </div>
     </article>
   );
 }
 
-function InquiryModal({ product, buyer, sessionToken, onClose, onOpenInbox }) {
+function CartDrawer({ items, onClose, onQuantityChange, onRemove, onContinue }) {
+  const pricedItems = items.filter(item => item.product.price != null && item.product.pricing_model === "fixed");
+  const currencies = [...new Set(pricedItems.map(item => item.product.currency || "IRR"))];
+  const total = pricedItems.reduce((sum, item) => sum + Number(item.product.price || 0) * Number(item.quantity || 0), 0);
+  const hasUnpriced = pricedItems.length !== items.length;
+  const imageFor = product => imageFrom(product.image_urls);
+  return (
+    <div className="cart-overlay" onMouseDown={event => { if (event.target === event.currentTarget) onClose(); }}>
+      <section className="cart-drawer" role="dialog" aria-modal="true" aria-labelledby="cart-title">
+        <header className="cart-drawer-head">
+          <div><span className="eyebrow">SARINA MARKET</span><h2 id="cart-title">سبد خرید <small>{items.length}</small></h2></div>
+          <button type="button" className="cart-close" onClick={onClose} aria-label="بستن">×</button>
+        </header>
+        {items.length === 0 ? <div className="cart-empty"><span>🛒</span><b>سبد خرید خالی است</b><p>محصول موردنظرت را به سبد اضافه کن.</p></div> : <>
+          <div className="cart-items">
+            {items.map(item => {
+              const product = item.product;
+              const image = imageFor(product);
+              return <article className="cart-item" key={product.id}>
+                {image ? <img src={image} alt={product.name} /> : <div className="cart-item-placeholder">🌿</div>}
+                <div className="cart-item-info">
+                  <b>{product.name}</b>
+                  <small>{formatPrice(product.price, product.currency, product.unit_label)}</small>
+                  <div className="cart-item-controls">
+                    <label>تعداد
+                      <input type="number" min={Math.max(Number(product.minimum_order_qty || 0.001),0.001)} step="0.001" value={item.quantity} onChange={event => onQuantityChange(product.id,event.target.value)} />
+                    </label>
+                    <button type="button" onClick={() => onRemove(product.id)}>حذف</button>
+                  </div>
+                  <button type="button" className="cart-item-continue" onClick={() => onContinue(item)}>ادامه با این محصول</button>
+                </div>
+              </article>;
+            })}
+          </div>
+          <div className="cart-summary">
+            <div><span>جمع محصولات</span><b>{currencies.length > 1 ? "چند ارز" : formatPrice(total,currencies[0] || "IRR","")}</b></div>
+            {hasUnpriced && <small>قیمت بعضی محصولات پس از استعلام مشخص می‌شود.</small>}
+            <small>هزینه بسته‌بندی و ارسال پس از تأیید فروشنده جداگانه هماهنگ می‌شود.</small>
+            <button type="button" className="cart-payment-disabled" disabled>پرداخت آنلاین · در حال ساخت</button>
+          </div>
+        </>}
+      </section>
+    </div>
+  );
+}
+
+function InquiryModal({ product, buyer, sessionToken, onClose, onOpenInbox, initialQuantity }) {
   const [form, setForm] = useState({
     buyer_name: "", buyer_type: "other", contact_method: "phone", reply_channel: "site",
     packaging_option_id: "", package_count: "1",
     contact_phone: "", contact_email: "", country: "", region: "", city: "",
-    target_quantity: "", unit_label: product.unit_label || "kg", message: "",
+    target_quantity: initialQuantity ? String(initialQuantity) : "", unit_label: product.unit_label || "kg", message: "",
     address_line: "", postal_code: "", delivery_preference: "coordinate_after_confirmation",
     consent: false, company_website: ""
   });
@@ -456,6 +507,13 @@ function ConnectionDiagram() {
 }
 
 function App() {
+  const [language, setLanguage] = useState(getInitialLanguage);
+  useEffect(() => { applyLanguage(language); }, [language]);
+  const [cartItems, setCartItems] = useState(() => { try { const saved = JSON.parse(localStorage.getItem("sarina_market_cart_v1") || "[]"); return Array.isArray(saved) ? saved : []; } catch { return []; } });
+  const [cartOpen, setCartOpen] = useState(false);
+  const [selectedInitialQuantity, setSelectedInitialQuantity] = useState("");
+  const [pendingInitialQuantity, setPendingInitialQuantity] = useState("");
+  useEffect(() => { try { localStorage.setItem("sarina_market_cart_v1", JSON.stringify(cartItems)); } catch {} }, [cartItems]);
   const [menuOpen, setMenuOpen] = useState(false);
   const [products, setProducts] = useState([]);
   const [categories, setCategories] = useState([]);
@@ -471,15 +529,28 @@ function App() {
   const [buyerSessionToken, setBuyerSessionToken] = useState(()=>{try{return sessionStorage.getItem("sarina_buyer_session_v1")||"";}catch{return "";}});
   const [buyer, setBuyer] = useState(null);
   const [buyerSessionChecking,setBuyerSessionChecking]=useState(()=>{try{return Boolean(sessionStorage.getItem("sarina_buyer_session_v1"));}catch{return false;}});
-  const requestProduct = (product) => {
-    if (buyer && buyerSessionToken) setSelectedProduct(product);
-    else { setPendingProduct(product); if(!buyerSessionChecking)setBuyerAuthOpen(true); }
+  const requestProduct = (product, quantity = "") => {
+    if (buyer && buyerSessionToken) { setSelectedProduct(product); setSelectedInitialQuantity(quantity); }
+    else { setPendingProduct(product); setPendingInitialQuantity(quantity); if(!buyerSessionChecking)setBuyerAuthOpen(true); }
   };
+  const addToCart = (product) => {
+    setCartItems(current => {
+      const existing = current.find(item => item.product.id === product.id);
+      if (existing) return current.map(item => item.product.id === product.id ? { ...item, quantity: Number(item.quantity) + 1 } : item);
+      return [...current, { product, quantity: Math.max(Number(product.minimum_order_qty || 0.001), 0.001) }];
+    });
+    setCartOpen(true);
+  };
+  const updateCartQuantity = (productId, value) => {
+    const quantity = Math.max(Number(value) || 0.001, 0.001);
+    setCartItems(current => current.map(item => item.product.id === productId ? { ...item, quantity } : item));
+  };
+  const removeFromCart = (productId) => setCartItems(current => current.filter(item => item.product.id !== productId));
   const handleBuyerAuthSuccess = (data) => {
     setBuyer(data.buyer);setBuyerSessionToken(data.session_token);
     try{sessionStorage.setItem("sarina_buyer_session_v1",data.session_token);}catch{}
     setBuyerAuthOpen(false);
-    if(pendingProduct){setSelectedProduct(pendingProduct);setPendingProduct(null);}
+    if(pendingProduct){setSelectedProduct(pendingProduct);setSelectedInitialQuantity(pendingInitialQuantity);setPendingProduct(null);setPendingInitialQuantity("");}
   };
   const handleBuyerLogout = async () => {
     if(buyerSessionToken&&supabase) await supabase.functions.invoke("public-marketplace-buyer-auth",{body:{action:"logout",session_token:buyerSessionToken}});
@@ -603,6 +674,19 @@ function App() {
       <header className="topbar">
         <button type="button" className="menu-toggle" aria-label="باز کردن منوی اصلی" aria-expanded={menuOpen} aria-controls="sarina-site-drawer" onClick={() => setMenuOpen(true)}><span></span><span></span><span></span></button>
         <a className="brand" href="#" aria-label="SARINA"><span className="brand-mark">S</span><span>SARINA</span></a>
+        <label className="language-picker" data-no-translate>
+          <span aria-hidden="true">◎</span>
+          <select aria-label="Choose language" value={language} onChange={event => setLanguage(event.target.value)}>
+            <option value="fa">فارسی</option>
+            <option value="en">English</option>
+            <option value="ar">العربية</option>
+            <option value="fr">Français</option>
+            <option value="ru">Русский</option>
+          </select>
+        </label>
+        <button type="button" className="cart-header-button" onClick={() => setCartOpen(true)} aria-label="سبد خرید">
+          <span aria-hidden="true">🛒</span><b>{cartItems.reduce((sum,item) => sum + Number(item.quantity || 0),0).toLocaleString(window.__SARINA_LOCALE__ || "fa-IR")}</b>
+        </button>
       </header>
       {menuOpen && <div className="site-menu-layer" onMouseDown={event => { if (event.target === event.currentTarget) setMenuOpen(false); }}>
         <aside className="site-drawer" id="sarina-site-drawer" role="dialog" aria-modal="true" aria-label="منوی اصلی SARINA">
@@ -660,7 +744,7 @@ function App() {
           </div>
           {loading ? <div className="store-state"><span className="loader" /><b>در حال دریافت محصولات فروشگاه...</b></div> :
             loadError ? <div className="store-state error-state"><b>اتصال فروشگاه برقرار نشد</b><p>{loadError}</p><button onClick={() => window.location.reload()}>تلاش دوباره</button></div> :
-            visibleProducts.length ? <div className="product-grid">{visibleProducts.map(product => <ProductCard key={product.id} product={product} categoryName={categoryNameById[product.category_id]} onRequest={requestProduct} />)}</div> :
+            visibleProducts.length ? <div className="product-grid">{visibleProducts.map(product => <ProductCard key={product.id} product={product} categoryName={categoryNameById[product.category_id]} onRequest={requestProduct} onAddToCart={addToCart} />)}</div> :
             <div className="store-state empty-state"><span className="empty-icon">🌱</span><b>{products.length === 0 ? "در حال آماده‌سازی نخستین عرضه‌های فروشگاه هستیم." : "محصولی با این فیلتر پیدا نشد."}</b><p>{products.length === 0 ? "به‌محض تأیید و انتشار عرضه‌های واقعی در بازارگاه مرکزی، محصولات در همین ویترین نمایش داده می‌شوند. هیچ محصول یا موجودی ساختگی نمایش داده نمی‌شود." : "دسته یا عبارت جست‌وجو را تغییر دهید."}</p></div>}
           <div className="store-footnote">نمایش عمومی فقط برای محصولات منتشرشده و فروشندگان تأییدشده فعال است.</div>
         </div>
@@ -693,7 +777,8 @@ function App() {
         <span>هیچ کشاورزی تنها نیست</span>
         <small>© SARINA</small>
       </footer>
-      {selectedProduct && buyer && buyerSessionToken && <InquiryModal product={selectedProduct} buyer={buyer} sessionToken={buyerSessionToken} onClose={() => setSelectedProduct(null)} onOpenInbox={openBuyerInbox} />}
+      {cartOpen && <CartDrawer items={cartItems} onClose={() => setCartOpen(false)} onQuantityChange={updateCartQuantity} onRemove={removeFromCart} onContinue={item => { setCartOpen(false); requestProduct(item.product,item.quantity); }} />}
+      {selectedProduct && buyer && buyerSessionToken && <InquiryModal product={selectedProduct} buyer={buyer} sessionToken={buyerSessionToken} initialQuantity={selectedInitialQuantity} onClose={() => setSelectedProduct(null)} onOpenInbox={openBuyerInbox} />}
       {buyerAuthOpen && <BuyerAuthModal onClose={()=>{setBuyerAuthOpen(false);setPendingProduct(null);}} onSuccess={handleBuyerAuthSuccess} />}
       {buyerInboxOpen && buyer && buyerSessionToken && <BuyerInboxPanel sessionToken={buyerSessionToken} buyer={buyer} onClose={() => setBuyerInboxOpen(false)} />}
       <SarinaSalesChat onOpenInbox={openBuyerInbox} />

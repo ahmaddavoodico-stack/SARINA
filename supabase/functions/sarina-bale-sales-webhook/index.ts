@@ -4,10 +4,6 @@ import { isCompleteBaleOrderDraft, normalizeBaleCategoryLabel } from "./bale-ord
 
 const MAX_BODY_BYTES = 8_192;
 const BALE_API = "https://tapi.bale.ai";
-const CONSENT_PROMPT =
-  "برای نمایش محصولات و ثبت سفارش، پردازش پیام‌های مربوط به خرید در زیرساخت سارینا انجام می‌شود. " +
-  "برای ادامه بنویس: «موافقم». ثبت هر سفارش پیش از ارسال به کشاورز، تأیید جداگانه تو را می‌خواهد.";
-
 function json(body: Record<string, unknown>, status = 200): Response {
   return new Response(JSON.stringify(body), {
     status,
@@ -348,17 +344,6 @@ function followUpConsentChange(text: string): boolean | null {
   if (/^(اجازه پیگیری فروشنده را می.?دهم|اجازه پیگیری را می.?دهم)$/iu.test(normalized)) return true;
   if (/^(لغو اجازه پیگیری|اجازه پیگیری فروشنده را لغو می.?کنم)$/iu.test(normalized)) return false;
   return null;
-}
-
-function consentChoice(text: string): { accepted: boolean; followUp: boolean } {
-  const normalized = text.normalize("NFKC")
-    .replace(/[،,.!؟؛]/g, " ")
-    .replace(/\s+/g, " ")
-    .trim()
-    .toLocaleLowerCase();
-  const accepted = /^(موافقم|بله موافقم|i agree)(?: و اجازه پیگیری(?: فروشنده)? را می.?دهم)?$/iu.test(normalized);
-  const followUp = accepted && /اجازه پیگیری/u.test(normalized);
-  return { accepted, followUp };
 }
 
 function isStartCommand(text: string): boolean {
@@ -709,7 +694,7 @@ const MARKET_KEYBOARD = {
   keyboard: [
     [{ text: "🛍 محصولات مزرعه" }, { text: "🔥 حراجی و خرید عمده" }],
     [{ text: "↩️ فهرست محصولات" }, { text: "🧾 سفارش جدید" }],
-    [{ text: "🤝 فروشندگان و فاکتورهای من" }],
+    [{ text: "🧾 سوابق خرید" }],
   ],
   resize_keyboard: true,
   is_persistent: true,
@@ -784,29 +769,83 @@ function buyerCategoryKeyboard(categories: any[]) {
 }
 
 const BALE_CATEGORY_IMAGES: Record<string, string> = {
-  fresh_produce: "https://images.unsplash.com/photo-1619566636858-adf3ef46400b?auto=format&fit=crop&w=960&q=80",
-  vegetables: "https://images.unsplash.com/photo-1540420773420-3366772f4999?auto=format&fit=crop&w=960&q=80",
-  dried_goods: "https://images.unsplash.com/photo-1505576399273-565b52d4ac71?auto=format&fit=crop&w=960&q=80",
-  dairy: "https://images.unsplash.com/photo-1550583724-b2692b85b150?auto=format&fit=crop&w=960&q=80",
-  local_eggs: "https://images.unsplash.com/photo-1506976785307-8732e854ad03?auto=format&fit=crop&w=960&q=80",
-  local_tomato_paste: "https://images.unsplash.com/photo-1592924357228-91a4daadcfea?auto=format&fit=crop&w=960&q=80",
+  fresh_produce: "https://images.unsplash.com/photo-1619566636858-adf3ef46400b?auto=format&fit=crop&w=640&h=400&crop=entropy&q=88",
+  vegetables: "https://images.unsplash.com/photo-1540420773420-3366772f4999?auto=format&fit=max&w=240&q=90",
+  dried_goods: "https://images.unsplash.com/photo-1505576399273-565b52d4ac71?auto=format&fit=max&w=240&q=90",
+  dairy: "https://images.unsplash.com/photo-1550583724-b2692b85b150?auto=format&fit=max&w=240&q=90",
+  local_eggs: "https://images.unsplash.com/photo-1506976785307-8732e854ad03?auto=format&fit=max&w=240&q=90",
+  local_tomato_paste: "https://images.unsplash.com/photo-1592924357228-91a4daadcfea?auto=format&fit=crop&w=640&h=400&crop=entropy&q=88",
 };
 
-async function sendBaleCategoryCards(chatId: number | string, categories: any[]): Promise<void> {
-  for (const category of categories) {
+const BALE_CATEGORY_LABELS: Record<string, string> = {
+  fresh_produce: "میوه و تره‌بار مزرعه",
+  vegetables: "سبزیجات مزرعه",
+  dried_goods: "خشکبار بومی",
+  dairy: "لبنیات محلی",
+  local_eggs: "تخم‌مرغ محلی",
+  local_tomato_paste: "انواع رب و ترشیجات محلی",
+};
+
+async function sendBaleMediaGroup(chatId: number | string, media: Array<Record<string, unknown>>): Promise<void> {
+  const token = getBotToken();
+  const response = await fetch(`${BALE_API}/bot${token}/sendMediaGroup`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    signal: AbortSignal.timeout(20_000),
+    body: JSON.stringify({ chat_id: chatId, media }),
+  });
+  const result = await response.json().catch(() => ({}));
+  if (!response.ok || result?.ok !== true) throw new Error("BALE_MEDIA_GROUP_SEND_FAILED");
+}
+
+async function sendBaleCategoryCards(chatId: number | string, senderId: number | string, categories: any[]): Promise<void> {
+  // Only the two categories approved for the buyer storefront are shown.
+  const orderedCodes = [
+    "fresh_produce",
+    "local_tomato_paste",
+  ];
+  const byCode = new Map(categories.map((category: any) => [String(category.code || ""), category]));
+  const ordered = orderedCodes.map((code) => byCode.get(code)).filter(Boolean) as any[];
+
+  // Refresh the unread badge whenever the buyer marketplace menu is shown.
+  const badgeAdmin = getAdminClient();
+  const { data: badgeIdentity, error: badgeIdentityError } = await badgeAdmin.from("marketplace_channel_identities")
+    .select("id").eq("channel", "bale").eq("external_user_id", String(senderId))
+    .eq("external_chat_id", String(chatId)).eq("identity_status", "active").maybeSingle();
+  if (badgeIdentityError) throw new Error("BALE_BUYER_BADGE_IDENTITY_FAILED");
+  const unreadCount = badgeIdentity?.id
+    ? await getBaleBuyerHistoryUnreadCount(badgeAdmin, badgeIdentity.id, chatId)
+    : 0;
+  await sendBaleMessage(chatId, "\u200f", {
+    inline_keyboard: [[
+      { text: "🔥 حراج و خرید عمده 🔥", callback_data: "service:wholesale" },
+      { text: unreadCount ? "🧾 سوابق خرید (" + unreadCount + ")" : "🧾 سوابق خرید 🧾", callback_data: "service:sellers" },
+    ]],
+  });
+
+  // Independent, non-clickable marketplace title above the category cards.
+  await sendBaleMessage(chatId, "━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n🛍️ بازار محصولات مزارع\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━");
+
+  // Show only the two approved farm-product categories in the agreed order.
+  for (const category of ordered) {
     const code = String(category.code || "");
+    const name = code === "local_tomato_paste" ? "انواع رب و ترشیجات محلی" : (BALE_CATEGORY_LABELS[code] || String(category.name_fa || "دسته محصولات"));
     const imageUrl = BALE_CATEGORY_IMAGES[code];
     if (!imageUrl) continue;
-    const name = String(category.name_fa || "دسته محصولات").slice(0, 120);
-    const keyboard = { inline_keyboard: [[{ text: "مشاهده محصولات", callback_data: "category:" + code }]] };
+    const categoryMarkup = {
+      inline_keyboard: [[{
+        text: "مشاهده محصولات",
+        callback_data: "category:" + code,
+      }]],
+    };
     try {
-      await sendBalePhoto(chatId, imageUrl, "🌱 " + name, keyboard);
+      await sendBalePhoto(chatId, imageUrl, "🌿  " + name, categoryMarkup);
     } catch {
-      await sendBaleMessage(chatId, "🌱 " + name, keyboard);
+      // Keep every category selectable even if Bale cannot fetch its remote image.
+      await sendBaleMessage(chatId, "🌿  " + name, categoryMarkup);
     }
   }
 }
-
 async function answerBaleCallback(callbackId: string): Promise<void> {
   const token = getBotToken();
   const response = await fetch(`${BALE_API}/bot${token}/answerCallbackQuery`, {
@@ -853,23 +892,38 @@ function baleProductNameKeyboard(groups: Array<{ name: string; products: any[] }
   return { keyboard: rows, resize_keyboard: true, is_persistent: true };
 }
 
+function matchBaleOfferButton(products: any[], text: string): any[] {
+  const legacy = /^🛒 سفارش ([a-f0-9]{12})/iu.exec(text.trim());
+  if (legacy) {
+    return products.filter((product: any) =>
+      String(product.id).toLowerCase().startsWith(legacy[1].toLowerCase()));
+  }
+  const named = /^🛒 سفارش «(.+?)» از (.+?)(?: ·|$)/u.exec(text.trim());
+  if (!named) return [];
+  return products.filter((product: any) =>
+    normalizeBaleCategoryLabel(String(product.name)) === normalizeBaleCategoryLabel(named[1]) &&
+    normalizeBaleCategoryLabel(String(product.seller?.display_name || "کشاورز")) === normalizeBaleCategoryLabel(named[2]));
+}
+
 function baleOfferKeyboard(products: any[], categoryCode: string, productName: string) {
   const rows = products.map((product: any) => [{
-    text: "🛒 سفارش " + String(product.id).slice(0, 12) + " · " +
-      String(product.seller?.display_name || "کشاورز").slice(0, 28) + " · " +
+    text: "🛒 سفارش «" + String(product.name || "محصول مزرعه") + "» از " +
+      String(product.seller?.display_name || "کشاورز").slice(0, 48) + " · " +
       Number(product.price).toLocaleString("fa-IR") + " " + String(product.currency || "") +
       " / " + String(product.unit_label || "واحد") + " · موجودی " +
       Number(product.available_quantity).toLocaleString("fa-IR") + " " + String(product.unit_label || "واحد"),
   }]);
-  rows.push(
-    [{ text: "مرتب‌سازی عرضه‌ها: ارزان‌ترین | " + categoryCode + " | " + productName }],
-    [{ text: "مرتب‌سازی عرضه‌ها: بیشترین موجودی | " + categoryCode + " | " + productName }],
-    [{ text: "مرتب‌سازی عرضه‌ها: کیفیت مستندتر | " + categoryCode + " | " + productName }],
-    [{ text: "مرتب‌سازی عرضه‌ها: جدیدترین | " + categoryCode + " | " + productName }],
-    [{ text: "فیلتر عرضه‌ها: کیفیت مستند | " + categoryCode + " | " + productName }],
-    [{ text: "نمایش همه عرضه‌ها | " + categoryCode + " | " + productName }],
-    [{ text: "⬅️ بازگشت به دسته‌بندی‌ها" }, { text: "🧾 سفارش جدید" }],
-  );
+  if (products.length > 1) {
+    rows.push(
+      [{ text: "مرتب‌سازی عرضه‌ها: ارزان‌ترین | " + categoryCode + " | " + productName }],
+      [{ text: "مرتب‌سازی عرضه‌ها: بیشترین موجودی | " + categoryCode + " | " + productName }],
+      [{ text: "مرتب‌سازی عرضه‌ها: کیفیت مستندتر | " + categoryCode + " | " + productName }],
+      [{ text: "مرتب‌سازی عرضه‌ها: جدیدترین | " + categoryCode + " | " + productName }],
+      [{ text: "فیلتر عرضه‌ها: کیفیت مستند | " + categoryCode + " | " + productName }],
+      [{ text: "نمایش همه عرضه‌ها | " + categoryCode + " | " + productName }],
+    );
+  }
+  rows.push([{ text: "⬅️ بازگشت به دسته‌بندی‌ها" }, { text: "🧾 سفارش جدید" }]);
   return { keyboard: rows, resize_keyboard: true, is_persistent: true };
 }
 
@@ -898,6 +952,50 @@ async function getBaleBuyerOrders(
   return orders || [];
 }
 
+async function getBaleBuyerHistoryUnreadCount(
+  admin: ReturnType<typeof getAdminClient>,
+  identityId: string,
+  chatId: number | string,
+): Promise<number> {
+  const { data: identity, error: identityError } = await admin.from("marketplace_channel_identities")
+    .select("buyer_history_last_viewed_at").eq("id", identityId).maybeSingle();
+  if (identityError || !identity) throw new Error("BALE_BUYER_BADGE_STATE_FAILED");
+  const lastViewedAt = identity.buyer_history_last_viewed_at || new Date(0).toISOString();
+  const { data: threads, error: threadsError } = await admin.from("marketplace_buyer_inbox_threads")
+    .select("id").eq("buyer_channel_identity_id", identityId);
+  if (threadsError) throw new Error("BALE_BUYER_BADGE_THREADS_FAILED");
+  const threadIds = (threads || []).map((row: any) => row.id).filter(Boolean);
+  let unreadMessages = 0;
+  if (threadIds.length) {
+    const { count, error } = await admin.from("marketplace_buyer_inbox_messages")
+      .select("id", { count: "exact", head: true }).in("thread_id", threadIds)
+      .eq("sender_type", "seller").is("read_at", null);
+    if (error) throw new Error("BALE_BUYER_BADGE_MESSAGES_FAILED");
+    unreadMessages = count || 0;
+  }
+  const { data: conversations, error: conversationsError } = await admin.from("marketplace_channel_conversations")
+    .select("source_order_id").eq("channel", "bale").eq("channel_identity_id", identityId)
+    .eq("external_chat_id", String(chatId)).not("source_order_id", "is", null);
+  if (conversationsError) throw new Error("BALE_BUYER_BADGE_ORDERS_FAILED");
+  const orderIds = [...new Set((conversations || []).map((row: any) => row.source_order_id).filter(Boolean))];
+  let newOrders = 0;
+  if (orderIds.length) {
+    const { count, error } = await admin.from("marketplace_orders")
+      .select("id", { count: "exact", head: true }).in("id", orderIds)
+      .eq("order_source", "public_site").gt("placed_at", lastViewedAt);
+    if (error) throw new Error("BALE_BUYER_BADGE_ORDER_COUNT_FAILED");
+    newOrders = count || 0;
+  }
+  return unreadMessages + newOrders;
+}
+
+function baleBuyerHistoryInlineKeyboard(unreadCount: number): Record<string, unknown> {
+  return { inline_keyboard: [[{
+    text: unreadCount ? "🧾 سوابق خرید (" + unreadCount + ")" : "🧾 سوابق خرید",
+    callback_data: "service:sellers",
+  }]] };
+}
+
 function baleOrderStatusLabel(status: unknown): string {
   const labels: Record<string, string> = {
     pending_seller_confirmation: "در انتظار پاسخ فروشنده",
@@ -918,81 +1016,92 @@ async function handleBaleBuyerAccount(
   text: string,
 ): Promise<boolean> {
   const normalized = text.trim().normalize("NFKC");
-  const sellerCenterCommand = /^(🤝 فروشندگان و فاکتورهای من|فروشندگان و فاکتورهای من|🏪 فروشندگان من|فروشندگان من|🧾 فاکتورهای من|فاکتورهای من)$/u.test(normalized);
+  const sellerCenterCommand = /^(?:🧾 )?سوابق خرید(?: \(\d+\))?$|^(?:🏪 فروشندگان من|فروشندگان من|🧾 فاکتورهای من|فاکتورهای من)$/u.test(normalized);
+  const backToMarketCommand = /^(?:⬅️?\s*)?بازگشت به بازار محصولات$/u.test(normalized.replace(/[\u200c\u200e\u200f\uFE0F]/g, "").replace(/\s+/g, " ").trim());
   const invoiceConfirmMatch = /^(?:تأیید فاکتور|تایید فاکتور)\s+(SAR-[A-Z0-9-]{5,80})$/iu.exec(normalized);
   const invoiceRejectMatch = /^رد فاکتور\s+(SAR-[A-Z0-9-]{5,80})$/iu.exec(normalized);
   const orderNumberCommand = /^SAR-[A-Z0-9-]{5,80}$/iu.test(normalized);
   const sellerChoice = /^فروشگاه:\s*(.+)$/u.exec(normalized);
   const normalizedCommand = normalized.replace(/[\u200c\u200e\u200f\uFE0F\u200D]/g,"").replace(/\s+/g," ").trim();
   const sellerExit = /^(?:(?:🚪|↩|⬅|🔙)\s*)?(?:خروج از فروشنده|خروج از گفت.?وگو|بازگشت به بازار)$/u.test(normalizedCommand);
-  if (!sellerCenterCommand && !orderNumberCommand && !invoiceConfirmMatch && !invoiceRejectMatch && !sellerChoice && !sellerExit) return false;
+  const startsNewSellerOrder = /^(?:🧾 )?سفارش جدید$/u.test(normalizedCommand);
+  if (!sellerCenterCommand && !backToMarketCommand && !orderNumberCommand && !invoiceConfirmMatch && !invoiceRejectMatch && !sellerChoice && !sellerExit && !startsNewSellerOrder) return false;
 
   const admin = getAdminClient();
   const orders = await getBaleBuyerOrders(admin, senderId, chatId);
   const {data:buyerIdentity,error:buyerIdentityError}=await admin.from("marketplace_channel_identities")
-    .select("id,active_buyer_inbox_thread_id").eq("channel","bale")
+    .select("id,active_buyer_inbox_thread_id,buyer_history_last_viewed_at").eq("channel","bale")
     .eq("external_user_id",String(senderId)).eq("external_chat_id",String(chatId))
     .eq("identity_status","active").maybeSingle();
   if(buyerIdentityError)throw new Error("BALE_BUYER_IDENTITY_LOOKUP_FAILED");
+  if (backToMarketCommand) {
+    await sendBaleCategoryCards(chatId, senderId, await getBuyerCategories(admin));
+    return true;
+  }
   if(sellerExit){
     if(buyerIdentity?.id){
       const {error:exitError}=await admin.from("marketplace_channel_identities")
         .update({active_buyer_inbox_thread_id:null,updated_at:new Date().toISOString()}).eq("id",buyerIdentity.id);
       if(exitError)throw new Error("BALE_BUYER_SELLER_EXIT_FAILED");
     }
-    await sendBaleMessage(chatId,"از گفت‌وگوی فروشنده خارج شدی. برای انتخاب فروشنده دیگر، «🤝 فروشندگان و فاکتورهای من» را انتخاب کن.",MARKET_KEYBOARD);
-    return true;
-  }
-  if (!orders.length) {
-    await sendBaleMessage(chatId, "هنوز سفارش ثبت‌شده‌ای در این حساب بله پیدا نکردم. پس از ثبت اولین سفارش، فروشندگان و فاکتورهای تو اینجا نمایش داده می‌شوند.", MARKET_KEYBOARD);
-    return true;
-  }
-
-
-  if (sellerCenterCommand) {
+    // Return to the seller-selection step, not the main marketplace menu.
     const sellerIds = [...new Set(orders.map((order: any) => order.seller_id).filter(Boolean))];
     const { data: sellers, error: sellersError } = await admin.from("marketplace_sellers")
       .select("id,display_name").in("id", sellerIds);
     if (sellersError) throw new Error("BALE_BUYER_SELLERS_FAILED");
     if (!sellers?.length) {
-      await sendBaleMessage(chatId, "هنوز فروشنده‌ای در سوابق خرید این حساب بله ثبت نشده است. پس از ثبت اولین سفارش، فاکتور و گفت‌وگو با فروشنده در همین بخش قرار می‌گیرد.", MARKET_KEYBOARD);
+      await sendBaleMessage(chatId, "هنوز فروشگاهی در سوابق خرید این حساب بله ثبت نشده است.");
       return true;
     }
-    const counts = new Map<string, number>();
-    for (const order of orders) counts.set(order.seller_id, (counts.get(order.seller_id) || 0) + 1);
-    const threadBySeller = new Map<string, string>();
-    for (const sellerId of sellerIds) {
-      const threadId = orders.find((order: any) => order.seller_id === sellerId && order.buyer_inbox_thread_id)?.buyer_inbox_thread_id;
-      if (threadId) threadBySeller.set(sellerId, String(threadId));
-    }
-    const threadIds = [...new Set([...threadBySeller.values()])];
-    const { data: unreadMessages, error: unreadError } = threadIds.length
-      ? await admin.from("marketplace_buyer_inbox_messages").select("thread_id")
-          .in("thread_id", threadIds).eq("sender_type", "seller").is("read_at", null)
-      : { data: [], error: null };
-    if (unreadError) throw new Error("BALE_BUYER_UNREAD_MESSAGES_FAILED");
-    const unreadByThread = new Map<string, number>();
-    for (const message of unreadMessages || []) {
-      unreadByThread.set(message.thread_id, (unreadByThread.get(message.thread_id) || 0) + 1);
-    }
-    const unreadBySeller = new Map<string, number>();
-    for (const [sellerId, threadId] of threadBySeller) unreadBySeller.set(sellerId, unreadByThread.get(threadId) || 0);
-    const totalUnread = [...unreadBySeller.values()].reduce((sum, count) => sum + count, 0);
-    const sellerLines = sellers.map((seller: any) => {
-      const unread = unreadBySeller.get(seller.id) || 0;
-      return "• " + String(seller.display_name || "فروشنده") +
-        " — " + String(counts.get(seller.id) || 0) + " سفارش" +
-        " — " + unread.toLocaleString("fa-IR") + " پیام خوانده‌نشده";
-    });
     const keyboard = sellers.map((seller: any) => [{
       text: "فروشگاه: " + String(seller.display_name || "فروشنده"),
     }]);
-    keyboard.push([{ text: "↩️ بازگشت به بازار" }]);
-    await sendBaleMessage(chatId,
-      "🤝 فروشندگان و فاکتورهای من\nپیام‌های خوانده‌نشده فروشندگان: " + totalUnread.toLocaleString("fa-IR") +
-      "\n\n" + sellerLines.join("\n") +
-      "\n\nبا انتخاب نام فروشگاه، فاکتورها و گفت‌وگوی همان فروشنده را یکجا می‌بینی.",
-      { keyboard, resize_keyboard: true, is_persistent: true });
+    keyboard.push([{ text: "⬅️ بازگشت به بازار محصولات" }]);
+    await sendBaleMessage(
+      chatId,
+      "فروشگاهی که از آن خرید کردید را انتخاب کنید",
+      { keyboard, resize_keyboard: true, is_persistent: true },
+    );
+    const remainingUnread = buyerIdentity?.id
+      ? await getBaleBuyerHistoryUnreadCount(admin, buyerIdentity.id, chatId)
+      : 0;
+    await sendBaleMessage(chatId, "\u200f", baleBuyerHistoryInlineKeyboard(remainingUnread));
+    return true;
+  }
+  if (!orders.length) {
+    await sendBaleMessage(chatId, "هنوز سفارش ثبت‌شده‌ای در این حساب بله پیدا نکردم. پس از ثبت اولین سفارش، سوابق خرید اینجا نمایش داده می‌شوند.", MARKET_KEYBOARD);
+    return true;
+  }
+
+
+  if (sellerCenterCommand) {
+    if (buyerIdentity?.id) {
+      const { error: viewedError } = await admin.from("marketplace_channel_identities")
+        .update({ buyer_history_last_viewed_at: new Date().toISOString(), updated_at: new Date().toISOString() })
+        .eq("id", buyerIdentity.id);
+      if (viewedError) throw new Error("BALE_BUYER_HISTORY_VIEW_SAVE_FAILED");
+    }
+    const sellerIds = [...new Set(orders.map((order: any) => order.seller_id).filter(Boolean))];
+    const { data: sellers, error: sellersError } = await admin.from("marketplace_sellers")
+      .select("id,display_name").in("id", sellerIds);
+    if (sellersError) throw new Error("BALE_BUYER_SELLERS_FAILED");
+    if (!sellers?.length) {
+      await sendBaleMessage(chatId, "هنوز فروشگاهی در سوابق خرید این حساب بله ثبت نشده است.");
+      return true;
+    }
+    const keyboard = sellers.map((seller: any) => [{
+      text: "فروشگاه: " + String(seller.display_name || "فروشنده"),
+    }]);
+    keyboard.push([{ text: "⬅️ بازگشت به بازار محصولات" }]);
+    await sendBaleMessage(
+      chatId,
+      "فروشگاهی که از آن خرید کردید را انتخاب کنید",
+      { keyboard, resize_keyboard: true, is_persistent: true },
+    );
+    const remainingUnread = buyerIdentity?.id
+      ? await getBaleBuyerHistoryUnreadCount(admin, buyerIdentity.id, chatId)
+      : 0;
+    await sendBaleMessage(chatId, "\u200f", baleBuyerHistoryInlineKeyboard(remainingUnread));
     return true;
   }
 
@@ -1142,6 +1251,49 @@ async function handleBaleBuyerAccount(
     return true;
   }
 
+  if (startsNewSellerOrder && buyerIdentity?.active_buyer_inbox_thread_id) {
+    const { data: activeThread, error: activeThreadError } = await admin.from("marketplace_buyer_inbox_threads")
+      .select("id,seller_id").eq("id", buyerIdentity.active_buyer_inbox_thread_id).maybeSingle();
+    if (activeThreadError || !activeThread?.seller_id) throw new Error("BALE_SELLER_NEW_ORDER_THREAD_LOOKUP_FAILED");
+    const products = (await getApprovedFarmerProducts(admin)).filter((product: any) => product.seller_id === activeThread.seller_id);
+    if (!products.length) {
+      await sendBaleMessage(chatId, "این فروشنده در حال حاضر محصول فعال و قابل سفارشی ندارد. می‌توانی همین‌جا پیام بفرستی یا به سوابق خرید برگردی.");
+      return true;
+    }
+    const candidateOffers = products.map((product: any) => ({
+      id: product.id,
+      produce_offer_id: product.produce_offer_id,
+      seller_id: product.seller_id,
+      name: product.name,
+      price: product.price,
+      currency: product.currency,
+      unit_label: product.unit_label,
+      minimum_order_qty: product.minimum_order_qty,
+      available_quantity: product.available_quantity,
+      seller_name: product.seller?.display_name || "کشاورز",
+      quality_evidence_status: product.quality_evidence_status,
+    }));
+    const { error: draftError } = await admin.from("marketplace_channel_order_drafts").upsert({
+      channel: "bale",
+      external_user_id: String(senderId),
+      external_chat_id: String(chatId),
+      state: "awaiting_order_offer_choice",
+      draft_data: { candidate_offers: candidateOffers, seller_id: activeThread.seller_id, seller_scoped: true },
+      expires_at: new Date(Date.now() + 2 * 60 * 60 * 1000).toISOString(),
+      updated_at: new Date().toISOString(),
+    }, { onConflict: "channel,external_user_id" });
+    if (draftError) throw new Error("BALE_SELLER_NEW_ORDER_DRAFT_FAILED");
+    const keyboard = products.map((product: any) => [{
+      text: "🛒 سفارش " + String(product.id).slice(0, 12) + " · " +
+        String(product.seller?.display_name || "فروشنده").slice(0, 24),
+    }]);
+    keyboard.push([{ text: "لغو سفارش" }], [{ text: "🚪 خروج از فروشنده" }]);
+    await sendBaleMessage(chatId, "محصول موردنظرت را برای سفارش جدید از همین فروشگاه انتخاب کن.", {
+      keyboard, resize_keyboard: true, is_persistent: true,
+    });
+    return true;
+  }
+
   if (sellerChoice) {
     const sellerName = sellerChoice[1].trim();
     const sellerIds = [...new Set(orders.map((order: any) => order.seller_id).filter(Boolean))];
@@ -1150,7 +1302,7 @@ async function handleBaleBuyerAccount(
     if (sellerOptionsError) throw new Error("BALE_BUYER_SELLER_OPTIONS_FAILED");
     const selectedSeller = (sellerOptions || []).find((item: any) => String(item.display_name || "") === sellerName);
     if (!selectedSeller?.id) {
-      await sendBaleMessage(chatId, "نام فروشگاه در سوابق خرید این حساب پیدا نشد. از فهرست «فروشندگان و فاکتورهای من» انتخاب کن.", MARKET_KEYBOARD);
+      await sendBaleMessage(chatId, "نام فروشگاه در سوابق خرید این حساب پیدا نشد. از فهرست «سوابق خرید» انتخاب کن.", MARKET_KEYBOARD);
       return true;
     }
     const sellerId = selectedSeller.id;
@@ -1167,30 +1319,16 @@ async function handleBaleBuyerAccount(
       .update({ read_at: new Date().toISOString() })
       .eq("thread_id", threadId).eq("sender_type", "seller").is("read_at", null);
     if (markReadError) throw new Error("BALE_BUYER_MARK_MESSAGES_READ_FAILED");
-    const [{ data: seller, error: sellerError }, { data: invoices, error: invoiceError }, { data: messages, error: messageError }] = await Promise.all([
-      admin.from("marketplace_sellers").select("display_name,contact_phone,contact_email,city,region").eq("id", sellerId).maybeSingle(),
+    const [{ data: seller, error: sellerError }, { data: invoices, error: invoiceError }] = await Promise.all([
+      admin.from("marketplace_sellers").select("display_name").eq("id", sellerId).maybeSingle(),
       admin.from("marketplace_invoices").select("id,order_id,invoice_number,status").in("order_id", sellerOrderIds),
-      admin.from("marketplace_buyer_inbox_messages").select("id,sender_type,message_text,created_at,read_at").eq("thread_id", threadId).order("created_at", { ascending: false }).limit(5),
     ]);
-    if (sellerError || invoiceError || messageError || !seller) throw new Error("BALE_BUYER_SELLER_CENTER_LOAD_FAILED");
-    const invoiceByOrder = new Map((invoices || []).map((invoice: any) => [invoice.order_id, invoice]));
-    const orderLines = sellerOrders.slice(0, 12).map((order: any) => {
-      const invoice: any = invoiceByOrder.get(order.id);
-      return "• " + String(order.order_number) + " — " + baleOrderStatusLabel(order.status) +
-        (invoice?.invoice_number ? " · فاکتور " + String(invoice.invoice_number) : " · فاکتور صادر نشده");
-    });
-    const contactLines = [
-      seller.contact_phone ? "تلفن: " + String(seller.contact_phone) : "",
-      seller.contact_email ? "ایمیل: " + String(seller.contact_email) : "",
-      [seller.city, seller.region].filter(Boolean).length ? "محدوده: " + [seller.city, seller.region].filter(Boolean).join("، ") : "",
-    ].filter(Boolean);
-    const recentMessages = (messages || []).slice().reverse().map((message: any) =>
-      (message.sender_type === "seller" ? "فروشنده" : message.sender_type === "buyer" ? "شما" : "SARINA") +
-      ": " + String(message.message_text || "").slice(0, 260)
-    );
-    const {error:activeThreadError}=await admin.from("marketplace_channel_identities")
-      .update({active_buyer_inbox_thread_id:threadId,updated_at:new Date().toISOString()}).eq("id",buyerIdentity.id);
-    if(activeThreadError)throw new Error("BALE_BUYER_ACTIVE_THREAD_SAVE_FAILED");
+    if (sellerError || invoiceError || !seller) throw new Error("BALE_BUYER_SELLER_CENTER_LOAD_FAILED");
+
+    const { error: activeThreadError } = await admin.from("marketplace_channel_identities")
+      .update({ active_buyer_inbox_thread_id: threadId, updated_at: new Date().toISOString() })
+      .eq("id", buyerIdentity.id);
+    if (activeThreadError) throw new Error("BALE_BUYER_ACTIVE_THREAD_SAVE_FAILED");
     const activeOrder = sellerOrders[0];
     if (activeOrder?.id) {
       const { error: activeContextError } = await admin.from("marketplace_channel_conversations")
@@ -1198,17 +1336,74 @@ async function handleBaleBuyerAccount(
         .eq("channel", "bale").eq("external_chat_id", String(chatId)).eq("source_order_id", activeOrder.id);
       if (activeContextError) throw new Error("BALE_BUYER_SELLER_CONTEXT_FAILED");
     }
-    const products = (await getApprovedFarmerProducts(admin)).filter((product: any) => product.seller_id === sellerId);
-    const keyboard = products.map((product: any) => [{ text: "🛒 سفارش " + String(product.id).slice(0, 12) + " · " + String(product.seller?.display_name || "کشاورز").slice(0, 28) }]);
-    keyboard.push([{ text: "✉️ پیام به فروشنده" }], [{ text: "🚪 خروج از فروشنده" }]);
-    const summary = "🤝 پرونده ارتباطی فروشنده\n" + String(seller.display_name || "فروشنده") +
-      "\nتعداد سفارش‌ها: " + sellerOrders.length +
-      "\n\nفاکتورها و سفارش‌ها:\n" + orderLines.join("\n") +
-      (contactLines.length ? "\n\nراه‌های تماس:\n" + contactLines.join("\n") : "") +
-      (recentMessages.length ? "\n\nآخرین مکاتبات:\n" + recentMessages.join("\n") : "\n\nهنوز پیامی در این گفت‌وگو ثبت نشده است.") +
-      "\n\nگفت‌وگو با این فروشنده فعال شد. از همین‌جا پیام متنی یا صوتی بفرست؛ برای خروج «🚪 خروج از فروشنده» را انتخاب کن.";
-    if (products.length) await sendProductCards(chatId, products);
-    await sendBaleMessage(chatId, summary, { keyboard, resize_keyboard: true, is_persistent: true });
+
+    const orderLines = sellerOrders.slice(0, 12).map((order: any) => {
+      const invoice: any = (invoices || []).find((item: any) => item.order_id === order.id);
+      return "• " + String(order.order_number) + " — " + baleOrderStatusLabel(order.status) +
+        (invoice?.invoice_number ? " · فاکتور " + String(invoice.invoice_number) : " · فاکتور صادر نشده");
+    });
+    await sendBaleMessage(chatId,
+      "🏪 فروشگاه: " + String(seller.display_name || "فروشنده") +
+      (orderLines.length ? "\n\nسفارش‌ها و فاکتورها:\n" + orderLines.join("\n") : ""));
+
+    // Retrieve the complete message history in chronological order, not a short summary.
+    const allMessages: any[] = [];
+    for (let offset = 0; ; offset += 100) {
+      const { data: page, error: pageError } = await admin.from("marketplace_buyer_inbox_messages")
+        .select("id,sender_type,message_text,created_at,message_type,media_storage_path,media_mime_type,media_file_name")
+        .eq("thread_id", threadId).order("created_at", { ascending: true })
+        .range(offset, offset + 99);
+      if (pageError) throw new Error("BALE_BUYER_FULL_TRANSCRIPT_LOAD_FAILED");
+      allMessages.push(...(page || []));
+      if (!page || page.length < 100) break;
+    }
+
+    if (!allMessages.length) {
+      await sendBaleMessage(chatId, "هنوز مکاتبه‌ای در این پرونده ثبت نشده است.");
+    } else {
+      let transcriptChunk = "";
+      const flushTranscript = async () => {
+        if (transcriptChunk.trim()) await sendBaleMessage(chatId, transcriptChunk);
+        transcriptChunk = "";
+      };
+      for (const message of allMessages) {
+        const senderLabel = message.sender_type === "seller" ? "فروشنده" :
+          message.sender_type === "buyer" ? "خریدار" : "SARINA";
+        const timestamp = message.created_at
+          ? new Date(message.created_at).toLocaleString("fa-IR", { dateStyle: "short", timeStyle: "short" })
+          : "";
+        const originalText = String(message.message_text || "");
+        const entry = (transcriptChunk ? "\n\n" : "") +
+          "【" + senderLabel + (timestamp ? " · " + timestamp : "") + "】\n" + originalText;
+        if (transcriptChunk.length + entry.length > 3000) await flushTranscript();
+        transcriptChunk += (transcriptChunk ? "\n\n" : "") + entry.trim();
+        if (message.message_type === "voice" && typeof message.media_storage_path === "string" && message.media_storage_path) {
+          await flushTranscript();
+          try {
+            const { data: audio, error: audioError } = await admin.storage
+              .from("marketplace-message-media").download(message.media_storage_path);
+            if (audioError || !audio) throw new Error("VOICE_NOT_FOUND");
+            await sendBaleAudio(chatId, audio);
+          } catch {
+            await sendBaleMessage(chatId, "【فایل صوتی این پیام در حال حاضر قابل دریافت نیست】");
+          }
+        }
+      }
+      await flushTranscript();
+    }
+
+    const remainingUnread = await getBaleBuyerHistoryUnreadCount(admin, buyerIdentity.id, chatId);
+    await sendBaleMessage(chatId,
+      "گفت‌وگوی کامل این فروشگاه نمایش داده شد. برای ادامه، پیام خودت را در کادر نوشتن بفرست.",
+      {
+        keyboard: [
+          [{ text: remainingUnread ? "🧾 سوابق خرید (" + remainingUnread + ")" : "🧾 سوابق خرید" }],
+          [{ text: "🧾 سفارش جدید" }],
+          [{ text: "🚪 خروج از فروشنده" }],
+        ],
+        resize_keyboard: true,
+        is_persistent: true,
+      });
     return true;
   }
   return false;
@@ -1223,7 +1418,7 @@ async function handleBaleCatalog(chatId: number | string, senderId: number | str
   const isBackToCategories = /^(?:(?:↩|⬅|🔙)\s*)?(?:فهرست دسته.?ها|بازگشت به دسته.?بندی(?: محصولات)?|بازگشت|برگشت)$/u.test(normalizedCommand);
   const isMenu = /^(بازار محصولات|بازار مزرعه|محصولات|محصولات مزرعه|🛍 محصولات مزرعه|(?:↩\s*)?فهرست محصولات|\/market)$/iu.test(normalizedCommand) || isBackToCategories;
   const showAll = /^(📦 همه محصولات|همه محصولات)$/iu.test(normalized);
-  const offerChoice = /^🛒 سفارش ([a-f0-9]{12})/iu.exec(normalized);
+  const offerChoice = /^🛒 سفارش /iu.test(normalized);
   const productChoice = /^🌿 (.+) · ([a-z0-9_-]+)$/iu.exec(normalized);
   const offerSort = /^مرتب‌سازی عرضه‌ها: (ارزان‌ترین|بیشترین موجودی|کیفیت مستندتر|جدیدترین) \| ([a-z0-9_-]+) \| (.+)$/iu.exec(normalized);
   const offerQualityFilter = /^فیلتر عرضه‌ها: کیفیت مستند \| ([a-z0-9_-]+) \| (.+)$/iu.exec(normalized);
@@ -1285,11 +1480,9 @@ async function handleBaleCatalog(chatId: number | string, senderId: number | str
       return;
     }
     await sendProductCards(chatId, products);
+    // Keep the offer-selection keyboard, but remove the confusing qualification/explanation below the product details.
     await sendBaleMessage(chatId,
-      "عرضه‌های «" + productName + "» از فروشندگان مختلف. موجودی آزاد بر اساس مقدار عرضه منهای رزروهای ثبت‌شده است. کیفیت فقط بر اساس شواهد ثبت‌شده مرتب شده، نه ادعای تأییدنشده." +
-      (new Set(products.map((product: any) => String(product.unit_label || ""))).size > 1
-        ? " قیمت و موجودی به تفکیک واحد مرتب شده‌اند؛ واحدهای متفاوت مستقیماً قابل مقایسه نیستند."
-        : ""),
+      "برای ادامه، عرضهٔ موردنظرت را از گزینه‌های زیر انتخاب کن.",
       baleOfferKeyboard(products, categoryCode, productName));
   };
 
@@ -1304,7 +1497,7 @@ async function handleBaleCatalog(chatId: number | string, senderId: number | str
     return true;
   }
   if (offerChoice) {
-    const matches = allProducts.filter((product: any) => String(product.id).toLowerCase().startsWith(offerChoice[1].toLowerCase()));
+    const matches = matchBaleOfferButton(allProducts, normalized);
     if (matches.length !== 1) {
       await sendBaleMessage(chatId, "این دکمهٔ عرضه دیگر معتبر یا یکتا نیست. لطفاً فهرست محصول را دوباره باز کن.", MARKET_KEYBOARD);
       return true;
@@ -1351,9 +1544,11 @@ async function handleBaleCatalog(chatId: number | string, senderId: number | str
     }, { onConflict: "channel,external_user_id" });
     if (error) throw new Error("BALE_CATALOG_ORDER_DRAFT_FAILED");
     await sendBaleMessage(chatId,
-      "انتخاب تو: " + String(product.name) + " از " + String(product.seller?.display_name || "کشاورز") +
-      "\nبرای ادامهٔ ثبت درخواست این عرضه، با پردازش اطلاعات سفارش موافقت کن و بنویس «موافقم». برای انصراف «لغو سفارش» را بفرست.",
-      MARKET_KEYBOARD);
+      "عرضهٔ «" + String(product.name) + "» از " + String(product.seller?.display_name || "کشاورز") +
+      " انتخاب شد. حداقل سفارش: " + Number(draftData.minimum_order_qty).toLocaleString("fa-IR") +
+      " " + String(draftData.unit_label) + "؛ موجودی آزاد: " +
+      Number(draftData.available_quantity).toLocaleString("fa-IR") + " " +
+      String(draftData.unit_label) + ". چه مقدار می‌خواهی؟");
     return true;
   }
   if (productChoice) {
@@ -1411,20 +1606,32 @@ async function handleBaleOrderDraft(
     if (error) throw new Error("BALE_ORDER_EVENT_COMPLETE_FAILED");
   };
   const claimEvent = async (): Promise<boolean> => {
+    const now = new Date();
+    const staleBefore = new Date(now.getTime() - 90_000).toISOString();
     const { error } = await admin.from("marketplace_channel_events").insert({
       channel: "bale", external_event_id: String(updateId),
       event_type: "order_draft_message", processing_status: "received",
     });
     if (error?.code === "23505") {
       const { data: prior, error: lookupError } = await admin.from("marketplace_channel_events")
-        .select("processing_status").eq("channel", "bale")
+        .select("processing_status,created_at").eq("channel", "bale")
         .eq("external_event_id", String(updateId)).maybeSingle();
       if (lookupError) throw new Error("BALE_ORDER_EVENT_LOOKUP_FAILED");
-      if (prior?.processing_status === "processed") return false;
-      const { error: resetError } = await admin.from("marketplace_channel_events")
-        .update({ processing_status: "received", processed_at: null })
+      if (prior?.processing_status === "processed" || prior?.processing_status === "ignored") return false;
+      const createdAt = typeof prior?.created_at === "string" ? Date.parse(prior.created_at) : 0;
+      if (prior?.processing_status === "received" && Number.isFinite(createdAt) && createdAt > Date.parse(staleBefore)) {
+        // Another delivery is still handling this update. Ask Bale to retry instead of
+        // resetting the active delivery and allowing both requests to mutate the draft.
+        throw new Error("BALE_ORDER_EVENT_PROCESSING_IN_PROGRESS");
+      }
+      let reset = admin.from("marketplace_channel_events")
+        .update({ processing_status: "received", processed_at: null, created_at: now.toISOString() })
         .eq("channel", "bale").eq("external_event_id", String(updateId));
+      if (prior?.processing_status === "received") reset = reset.lt("created_at", staleBefore);
+      else reset = reset.in("processing_status", ["failed", "ignored"]);
+      const { data: reclaimed, error: resetError } = await reset.select("id").maybeSingle();
       if (resetError) throw new Error("BALE_ORDER_EVENT_RESET_FAILED");
+      if (!reclaimed?.id) throw new Error("BALE_ORDER_EVENT_PROCESSING_IN_PROGRESS");
       return true;
     }
     if (error) throw new Error("BALE_ORDER_EVENT_CLAIM_FAILED");
@@ -1458,13 +1665,13 @@ async function handleBaleOrderDraft(
       channel: "bale",
       external_user_id: String(senderId),
       external_chat_id: String(chatId),
-      state: "awaiting_order_consent",
+      state: "awaiting_category_choice",
       draft_data: {},
       expires_at: new Date(Date.now() + 2 * 60 * 60 * 1000).toISOString(),
       updated_at: new Date().toISOString(),
     }, { onConflict: "channel,external_user_id" });
     if (error) throw new Error("BALE_ORDER_DRAFT_START_FAILED");
-    await sendBaleMessage(chatId, "برای ثبت سفارش، اطلاعات محصول و تحویل در SARINA پردازش و برای فروشنده مربوط ارسال می‌شود. اگر موافقی بنویس «موافقم». برای انصراف بنویس «لغو سفارش».");
+    await sendBaleMessage(chatId, "برای شروع سفارش، ابتدا دسته محصول و سپس عرضهٔ موردنظرت را انتخاب کن.", buyerCategoryKeyboard(await getBuyerCategories(admin)));
     await markEventProcessed();
     return true;
   }
@@ -1481,8 +1688,10 @@ async function handleBaleOrderDraft(
   if (!await claimEvent()) return true;
 
   if (/^لغو سفارش$/iu.test(normalized)) {
-    await admin.from("marketplace_channel_order_drafts").delete().eq("id", draft.id);
+    const { error: deleteError } = await admin.from("marketplace_channel_order_drafts").delete().eq("id", draft.id);
+    if (deleteError) throw new Error("BALE_ORDER_DRAFT_CANCEL_FAILED");
     await sendBaleMessage(chatId, "پیش‌نویس سفارش حذف شد؛ سفارشی ثبت نشده است.");
+    await markEventProcessed();
     return true;
   }
 
@@ -1653,20 +1862,16 @@ async function handleBaleOrderDraft(
   }
 
   if (draft.state === "awaiting_order_consent") {
-    if (!/^(موافقم|بله موافقم|بله)$/iu.test(normalized)) {
-      if (/^(نه|موافق نیستم)$/iu.test(normalized)) {
-        await admin.from("marketplace_channel_order_drafts").delete().eq("id", draft.id);
-        return await ask("بدون موافقت، اطلاعاتی برای سفارش ذخیره نمی‌شود. هر زمان خواستی می‌توانی دوباره «سفارش جدید» را بفرستی.");
-      }
-      return await ask("برای ادامه ثبت سفارش، «موافقم» یا برای انصراف «لغو سفارش» را بفرست.");
-    }
     if (typeof data.product_id === "string" && typeof data.produce_offer_id === "string") {
+      const current = (await getApprovedFarmerProducts(admin)).find((product: any) =>
+        product.id === data.product_id && product.produce_offer_id === data.produce_offer_id);
+      if (!current) {
+        await save("awaiting_category_choice", {});
+        return await askWithKeyboard("عرضه‌ای که انتخاب کرده بودی دیگر فعال نیست. لطفاً یک عرضهٔ تازه انتخاب کن.", buyerCategoryKeyboard(await getBuyerCategories(admin)));
+      }
       data.buyer_name = [sender.first_name, sender.last_name].filter((value) => typeof value === "string").join(" ").trim() ||
         (typeof sender.username === "string" ? sender.username : "خریدار بله");
       data.buyer_type = data.buyer_type || "other";
-      const current = (await getApprovedFarmerProducts(admin)).find((product: any) =>
-        product.id === data.product_id && product.produce_offer_id === data.produce_offer_id);
-      if (!current) return await ask("عرضه‌ای که انتخاب کرده بودی دیگر فعال نیست. لطفاً از فهرست بازار یک عرضهٔ تازه انتخاب کن.");
       data.minimum_order_qty = Math.max(1, Number(current.minimum_order_qty || 1));
       data.available_quantity = Number(current.available_quantity);
       data.unit_price = Number(current.price);
@@ -1678,9 +1883,8 @@ async function handleBaleOrderDraft(
         "؛ موجودی آزاد: " + Number(data.available_quantity).toLocaleString("fa-IR") + " " + String(data.unit_label) +
         ". چه مقدار می‌خواهی؟");
     }
-    const categories = await getBuyerCategories(admin);
     await save("awaiting_category_choice", data);
-    return await askWithKeyboard("موافقت ثبت شد. ابتدا دستهٔ محصول را انتخاب کن؛ سپس نام محصول و عرضه‌های همان محصول را می‌بینی.", buyerCategoryKeyboard(categories));
+    return await askWithKeyboard("ابتدا دستهٔ محصول و سپس عرضهٔ موردنظرت را انتخاب کن.", buyerCategoryKeyboard(await getBuyerCategories(admin)));
   }
 
   if (draft.state === "awaiting_category_choice" || draft.state === "awaiting_product") {
@@ -1738,13 +1942,13 @@ async function handleBaleOrderDraft(
   }
 
   if (draft.state === "awaiting_order_offer_choice" || draft.state === "awaiting_product_choice") {
-    const choice = /^🛒 سفارش ([a-f0-9]{12})/iu.exec(normalized);
-    if (!choice) return await ask("برای انتخاب عرضه، یکی از دکمه‌های «سفارش» را لمس کن؛ انتخاب شماره‌ای لازم نیست.");
+    if (!/^🛒 سفارش /iu.test(normalized)) return await ask("برای انتخاب عرضه، یکی از دکمه‌های «سفارش» را لمس کن؛ انتخاب شماره‌ای لازم نیست.");
     const current = (await getApprovedFarmerProducts(admin)).filter((product: any) =>
       String(product.id).toLowerCase().startsWith(choice[1].toLowerCase()));
     const candidates = Array.isArray(data.candidate_offers) ? data.candidate_offers as any[] : [];
     const candidateIds = new Set(candidates.map((item: any) => item.id));
-    const selected = current.filter((product: any) => candidateIds.size === 0 || candidateIds.has(product.id));
+    const selected = matchBaleOfferButton(current, normalized)
+      .filter((product: any) => candidateIds.size === 0 || candidateIds.has(product.id));
     if (selected.length !== 1) return await ask("این عرضه دیگر فعال یا یکتا نیست. لطفاً نام محصول را دوباره انتخاب کن.");
     const product: any = selected[0];
     data.product_id = product.id;
@@ -2014,6 +2218,11 @@ async function handleBaleOrderDraft(
     if (persistedOrderError || !persistedOrder) throw new Error("BALE_ORDER_AMOUNT_LOOKUP_FAILED");
     const displayAmount = Number(persistedOrder.total_amount);
     if (!Number.isFinite(displayAmount) || displayAmount < 0) throw new Error("BALE_ORDER_AMOUNT_INVALID");
+    const { data: orderBadgeIdentity, error: orderBadgeIdentityError } = await admin.from("marketplace_channel_identities")
+      .select("id").eq("channel", "bale").eq("external_user_id", String(senderId))
+      .eq("external_chat_id", String(chatId)).eq("identity_status", "active").maybeSingle();
+    if (orderBadgeIdentityError || !orderBadgeIdentity?.id) throw new Error("BALE_ORDER_BADGE_IDENTITY_FAILED");
+    const orderUnreadCount = await getBaleBuyerHistoryUnreadCount(admin, orderBadgeIdentity.id, chatId);
     await sendBaleMessage(chatId,
       "سفارش " + linkedOrderNumber + " با موفقیت در مرکز سفارش SARINA ثبت شد و برای تأیید به فروشنده ارجاع شد.\nمحصول: " +
       String(result.product_name || data.product_name) + "\nمقدار: " + String(result.quantity || data.target_quantity) +
@@ -2023,7 +2232,8 @@ async function handleBaleOrderDraft(
         ? "\nپیش‌فاکتور بر اساس قیمت فله است؛ هزینه بسته‌بندی و دستمزد ثبت نشده و در مبلغ نیامده است."
         : "") +
       "\nپرداخت هزینه ارسال بر عهده خریدار است؛ مبلغ جداگانه پس از هماهنگی اعلام می‌شود و در مبلغ کالا محاسبه نشده است." +
-      "\nهنوز پرداختی انجام نشده است. پاسخ فروشنده و ادامه گفت‌وگو از همین بله و صندوق پیام SARINA انجام می‌شود."
+      "\nهنوز پرداختی انجام نشده است. پاسخ فروشنده و ادامه گفت‌وگو از همین بله و صندوق پیام SARINA انجام می‌شود.",
+      baleBuyerHistoryInlineKeyboard(orderUnreadCount)
     );
     await markEventProcessed();
     await admin.from("marketplace_channel_order_drafts").delete().eq("id", draft.id);
@@ -2144,6 +2354,14 @@ Deno.serve(async (req: Request) => {
         return json({ ok: true, ignored: true });
       }
       await answerBaleCallback(callbackId);
+      if (callbackData === "service:wholesale") {
+        await handleBaleOrderDraft(callbackChatId, callbackSenderId, updateId, "🔥 حراجی و خرید عمده", callbackSender || {});
+        return json({ ok: true, bale_wholesale_service_callback: true });
+      }
+      if (callbackData === "service:sellers") {
+        await handleBaleBuyerAccount(callbackChatId, callbackSenderId, "🧾 سوابق خرید");
+        return json({ ok: true, bale_seller_invoices_callback: true });
+      }
       if (callbackData.startsWith("category:")) {
         const code = callbackData.slice("category:".length);
         const categories = await getBuyerCategories(getAdminClient());
@@ -2182,13 +2400,13 @@ Deno.serve(async (req: Request) => {
     }
 
     if (isStartCommand(text)) {
+      await registerWebhook(pathSecret);
       await sendBaleMessage(
         chatId,
-        "سلام، به بازار مزرعه SARINA خوش آمدی. 🌱\nاینجا می‌توانی محصولات عرضه‌شده توسط کشاورزان را ببینی، فروشنده و شرایط عرضه را مقایسه کنی و درخواست خریدت را ثبت کنی.\n\n" +
-          CONSENT_PROMPT + "\n\nدسته موردنظرت را از کارت‌های تصویری زیر انتخاب کن.",
+        "سلام، به بازار مزرعه SARINA خوش آمدی. 🌱\nاینجا می‌توانی محصولات عرضه‌شده توسط کشاورزان را ببینی، فروشنده و شرایط عرضه را مقایسه کنی و درخواست خریدت را ثبت کنی.\n\nدسته موردنظرت را از کارت‌های تصویری زیر انتخاب کن.",
       );
-      await sendBaleCategoryCards(chatId, await getBuyerCategories(getAdminClient()));
-      return json({ ok: true, consent_required: true, buyer_welcome: true, category_cards_sent: true });
+      await sendBaleCategoryCards(chatId, senderId, await getBuyerCategories(getAdminClient()));
+      return json({ ok: true, buyer_welcome: true, category_cards_sent: true });
     }
 
     const linkMatch = text.match(/^پیوند\s+([a-z0-9-]{60,100})$/iu);
@@ -2207,29 +2425,21 @@ Deno.serve(async (req: Request) => {
       return json({ ok: true, bale_buyer_account: true });
     }
 
-    if (await handleBaleCatalog(chatId, senderId, text)) {
-      return json({ ok: true, bale_market_catalog: true });
-    }
-
     if (await handleBaleOrderDraft(chatId, senderId, updateId, text, sender)) {
       return json({ ok: true, bale_order_flow: true });
+    }
+
+    if (await handleBaleCatalog(chatId, senderId, text)) {
+      return json({ ok: true, bale_market_catalog: true });
     }
 
     if (await routeBaleOrderMessage(chatId, senderId, updateId, text,voiceFileId?{fileId:voiceFileId,mimeType:voiceMimeType}:undefined)) {
       return json({ ok: true, buyer_order_message: true });
     }
 
-    const consent = consentChoice(text);
-    if (consent.accepted) {
-      await sendBaleMessage(chatId,
-        "موافقتت ثبت شد. 🌱\nدسته محصول موردنظرت را از کارت‌های تصویری بالای گفتگو انتخاب کن. برای سفارش‌های قبلی و فروشندگان، هر زمان نام بخش را برایم بنویس.");
-      await sendBaleCategoryCards(chatId, await getBuyerCategories(getAdminClient()));
-      return json({ ok: true, session_started: true });
-    }
-
     await sendBaleMessage(chatId,
       "برای دیدن محصولات، یکی از دسته‌های تصویری را انتخاب کن. اجازه پیگیری فروشنده فقط در مرحله تأیید سفارش و به‌صورت جداگانه گرفته می‌شود.");
-    await sendBaleCategoryCards(chatId, await getBuyerCategories(getAdminClient()));
+    await sendBaleCategoryCards(chatId, senderId, await getBuyerCategories(getAdminClient()));
     return json({ ok: true, market_menu_prompted: true, category_cards_sent: true });
   } catch (error) {
     const code = error instanceof Error ? error.message : "UNKNOWN";

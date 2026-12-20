@@ -13,10 +13,10 @@ const reply=(status:number,body:Record<string,unknown>,origin="")=>new Response(
  "Access-Control-Allow-Methods":"POST, OPTIONS","Vary":"Origin"}});
 const clean=(v:unknown,max=2000)=>typeof v==="string"?v.trim().slice(0,max):"";
 const isUuid=(v:unknown):v is string=>typeof v==="string"&&/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(v);
-async function sendBaleReply(chatId:string,message:string):Promise<void>{
+async function sendBaleReply(chatId:string,message:string,unreadCount:number):Promise<void>{
  const token=Deno.env.get("SARINA_BALE_BOT_TOKEN")??"";
  if(!token)throw new Error("BALE_BOT_NOT_CONFIGURED");
- const response=await fetch("https://tapi.bale.ai/bot"+token+"/sendMessage",{method:"POST",headers:{"content-type":"application/json"},signal:AbortSignal.timeout(10000),body:JSON.stringify({chat_id:chatId,text:message.slice(0,3500)})});
+ const response=await fetch("https://tapi.bale.ai/bot"+token+"/sendMessage",{method:"POST",headers:{"content-type":"application/json"},signal:AbortSignal.timeout(10000),body:JSON.stringify({chat_id:chatId,text:message.slice(0,3500),reply_markup:{inline_keyboard:[[{text:unreadCount?"🧾 سوابق خرید ("+unreadCount+")":"🧾 سوابق خرید",callback_data:"service:sellers"}]]}})});
  let result:Record<string,unknown>={};try{result=await response.json();}catch{throw new Error("BALE_INVALID_RESPONSE");}
  if(!response.ok||result.ok!==true)throw new Error("BALE_SEND_FAILED");
 }
@@ -27,6 +27,36 @@ async function sendBaleVoiceReply(chatId:string,audio:Blob,fileName:string):Prom
  const response=await fetch("https://tapi.bale.ai/bot"+token+"/sendVoice",{method:"POST",body:form,signal:AbortSignal.timeout(20000)});
  let result:Record<string,unknown>={};try{result=await response.json();}catch{throw new Error("BALE_INVALID_RESPONSE");}
  if(!response.ok||result.ok!==true)throw new Error("BALE_VOICE_SEND_FAILED");
+}
+async function getBuyerHistoryUnreadCount(admin:any,identityId:string,chatId:string):Promise<number>{
+ const {data:identity,error:identityError}=await admin.from("marketplace_channel_identities")
+  .select("buyer_history_last_viewed_at").eq("id",identityId).maybeSingle();
+ if(identityError||!identity)throw new Error("BUYER_BADGE_STATE_FAILED");
+ const lastViewedAt=identity.buyer_history_last_viewed_at||new Date(0).toISOString();
+ const {data:threads,error:threadsError}=await admin.from("marketplace_buyer_inbox_threads")
+  .select("id").eq("buyer_channel_identity_id",identityId);
+ if(threadsError)throw new Error("BUYER_BADGE_THREADS_FAILED");
+ const threadIds=(threads||[]).map((row:any)=>row.id).filter(Boolean);
+ let unreadMessages=0;
+ if(threadIds.length){
+  const {count,error}=await admin.from("marketplace_buyer_inbox_messages")
+   .select("id",{count:"exact",head:true}).in("thread_id",threadIds).eq("sender_type","seller").is("read_at",null);
+  if(error)throw new Error("BUYER_BADGE_MESSAGES_FAILED");
+  unreadMessages=count||0;
+ }
+ const {data:conversations,error:conversationsError}=await admin.from("marketplace_channel_conversations")
+  .select("source_order_id").eq("channel","bale").eq("channel_identity_id",identityId)
+  .eq("external_chat_id",chatId).not("source_order_id","is",null);
+ if(conversationsError)throw new Error("BUYER_BADGE_ORDERS_FAILED");
+ const orderIds=[...new Set((conversations||[]).map((row:any)=>row.source_order_id).filter(Boolean))];
+ let newOrders=0;
+ if(orderIds.length){
+  const {count,error}=await admin.from("marketplace_orders").select("id",{count:"exact",head:true})
+   .in("id",orderIds).eq("order_source","public_site").gt("placed_at",lastViewedAt);
+  if(error)throw new Error("BUYER_BADGE_ORDER_COUNT_FAILED");
+  newOrders=count||0;
+ }
+ return unreadMessages+newOrders;
 }
 const mediaBucket="marketplace-message-media";
 const mediaExtension=(mime:string)=>mime.includes("ogg")?"ogg":mime.includes("mp4")?"m4a":mime.includes("mpeg")?"mp3":mime.includes("wav")?"wav":mime.includes("aac")?"aac":"webm";
@@ -121,7 +151,7 @@ Deno.serve(async(req:Request)=>{
   let deliveryStatus="site_only";
   if(thread.buyer_channel_identity_id){
    const {data:identity,error:identityError}=await admin.from("marketplace_channel_identities")
-    .select("external_chat_id,channel,identity_status").eq("id",thread.buyer_channel_identity_id).maybeSingle();
+    .select("id,external_chat_id,channel,identity_status").eq("id",thread.buyer_channel_identity_id).maybeSingle();
    if(identityError)deliveryStatus="failed";
    else if(identity?.channel==="bale"&&identity.identity_status==="active"){
     try{
@@ -129,7 +159,8 @@ Deno.serve(async(req:Request)=>{
       const {data:audio,error:downloadError}=await admin.storage.from(mediaBucket).download(mediaPath);
       if(downloadError||!audio)throw new Error("VOICE_MEDIA_NOT_FOUND");
       await sendBaleVoiceReply(identity.external_chat_id,audio,created.media_file_name||("sarina-voice."+mediaExtension(voiceFile.type)));
-     }else await sendBaleReply(identity.external_chat_id,message);
+      await sendBaleReply(identity.external_chat_id,"پیام صوتی جدید از کشاورز دریافت کردی.",await getBuyerHistoryUnreadCount(admin,identity.id,identity.external_chat_id));
+     }else await sendBaleReply(identity.external_chat_id,message,await getBuyerHistoryUnreadCount(admin,identity.id,identity.external_chat_id));
      deliveryStatus="sent";
     }catch(error){deliveryStatus="failed";console.warn("FARMER_BALE_MESSAGE_DELIVERY_FAILED",error instanceof Error?error.message:"UNKNOWN");}
    }else deliveryStatus="not_connected";
