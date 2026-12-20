@@ -123,7 +123,7 @@ const rows = [
 ["فروشنده","Seller","البائع","Vendeur","Продавец"],
 ["سارینا","SARINA","سارينا","SARINA","SARINA"],
 ["سارینا در حال بررسی…","SARINA is thinking…","سارينا تراجع طلبك…","SARINA réfléchit…","SARINA обрабатывает запрос…"],
-["قیمت، موجودی و تحویل پس از تأیید فروشنده قطعی است.","Price, stock and delivery are confirmed by the seller.","يؤكد البائع السعر والمخزون والتسليم.","Le vendeur confirme le prix, le stock et la livraison.","Цена, наличие и доставка подтверждаются продавцом."]
+["قیمت، موجودی و تحویل پس از تأیید فروشنده قطعی است.","Price, stock and delivery are confirmed by the seller.","يؤكد البائع السعر والمخزون والتسليم.","Le vendeur confirme le prix, le stock et la livraison.","Цена, наличие и доставка подтверждаются продавцом."],
 ["برآورد تولیدکننده","Grower estimate","تقدير المنتج","Estimation du producteur","Оценка производителя"],
 ["مقدار اعلام‌شده","Declared quantity","الكمية المعلنة","Quantité déclarée","Заявленное количество"],
 ["در حال لغو...","Cancelling...","جارٍ الإلغاء...","Annulation...","Отмена..."],
