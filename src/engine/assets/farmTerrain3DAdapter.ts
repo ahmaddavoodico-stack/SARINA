@@ -28,12 +28,12 @@ export function adaptFarmAssetToTerrain3D(
   placement: FarmTerrain3DPlacement,
   detailLevel: number,
 ): FarmTerrain3DRenderPlacement {
-  const definition: FarmAssetDefinition = resolveFarmAssetIdentity(placement.kind, placement.label);
+  const definition: FarmAssetDefinition | null = resolveFarmAssetIdentity(placement.kind, placement.label);
   const lod = Math.max(0, Math.min(2, Math.round(detailLevel)));
   return {
     ...placement,
-    assetId: definition.id,
-    rendererKey: definition.rendererKeys.farmTerrain3D,
+    assetId: definition?.id ?? "sarina.unclassified.v1",
+    rendererKey: definition?.rendererKeys.farmTerrain3D ?? placement.kind,
     lod,
   };
 }
