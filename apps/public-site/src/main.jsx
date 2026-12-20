@@ -106,6 +106,28 @@ function ProductCard({ product, categoryName, onRequest, onAddToCart }) {
   );
 }
 
+const CATEGORY_VISUALS = {
+  "fresh-produce": "🍎", fruits: "🍎", vegetables: "🥬", "local-preserves": "🫙",
+  local_tomato_paste: "🫙", dates: "🌴", "local-eggs": "🥚", local_eggs: "🥚",
+  "local-dairy": "🥛", dairy: "🥛", "dry-farm": "🌾", grains: "🌾", nuts_dried: "🥜",
+  fertilizers: "🌱", crop_protection: "🛡️", seeds: "🌱", seedlings: "🌿",
+  irrigation: "💧", machinery: "🚜", tools: "🧰", technology: "📡", other: "🌾"
+};
+
+function CategoryCard({ category, selected, onSelect }) {
+  const symbol = CATEGORY_VISUALS[category.code || category.id] || "🌿";
+  return (
+    <button type="button" className={`category-card${selected ? " selected" : ""}`}
+      onClick={onSelect} aria-pressed={selected}>
+      <span className="category-image-frame">
+        <span className="category-image-placeholder" aria-hidden="true">{symbol}</span>
+        <span className="category-image-hint">جایگاه تصویر دسته‌بندی</span>
+      </span>
+      <span className="category-card-title">{category.name_fa}</span>
+    </button>
+  );
+}
+
 function CartDrawer({ items, onClose, onQuantityChange, onRemove, onContinue }) {
   const pricedItems = items.filter(item => item.product.price != null && item.product.pricing_model === "fixed");
   const currencies = [...new Set(pricedItems.map(item => item.product.currency || "IRR"))];
@@ -760,9 +782,11 @@ function App() {
             </div>
             <input className="store-search" type="search" value={search} onChange={e => setSearch(e.target.value)} placeholder="جست‌وجوی محصول..." aria-label="جست‌وجوی محصول" />
           </div>
-          <div className="category-filters">
-            <button className={activeCategory === "all" ? "selected" : ""} onClick={() => setActiveCategory("all")}>همه دسته‌ها</button>
-            {visibleCategories.map(category => <button key={category.id} className={activeCategory === category.id ? "selected" : ""} onClick={() => setActiveCategory(category.id)}>{category.name_fa}</button>)}
+          <div className="category-browser">
+            <button type="button" className={`category-all-chip${activeCategory === "all" ? " selected" : ""}`} onClick={() => setActiveCategory("all")}>همه دسته‌ها</button>
+            <div className="category-card-grid">
+              {visibleCategories.map(category => <CategoryCard key={category.id} category={category} selected={activeCategory === category.id} onSelect={() => setActiveCategory(category.id)} />)}
+            </div>
           </div>
           {loading ? <div className="store-state"><span className="loader" /><b>در حال دریافت محصولات فروشگاه...</b></div> :
             loadError ? <div className="store-state error-state"><b>اتصال فروشگاه برقرار نشد</b><p>{loadError}</p><button onClick={() => window.location.reload()}>تلاش دوباره</button></div> :
