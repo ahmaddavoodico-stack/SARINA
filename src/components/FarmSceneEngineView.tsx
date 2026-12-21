@@ -6,7 +6,7 @@ import { parsePostgisGeometry } from "../engine/geo/postgis.js";
 // @ts-ignore - plain JavaScript engine modules are independently tested.
 import { createProjection } from "../engine/geo/projection.js";
 // @ts-ignore - plain JavaScript GIS importer is independently tested.
-import { fetchFarmOpenStreetMapFeatures, clipLineToPolygon } from "../engine/geo/openStreetMap.js";
+import { fetchFarmOpenStreetMapFeatures, clipLineToPolygon, clipLineOutsidePolygon } from "../engine/geo/openStreetMap.js";
 // @ts-ignore - renderer is the JavaScript React Three Fiber layer from engine v2.
 import Experience from "../render/Experience.jsx";
 import FarmAssetPlacementPanel from "./FarmAssetPlacementPanel";
@@ -250,18 +250,40 @@ function buildDocument(farm: Farm, fields: Field[], crops: Crop[], trees: any[],
     if (!roads.some((existing) => pathsNear(existing.path, road.path, 4))) roads.push(road);
   }
   for (const waterway of osmFeatures?.waterways || []) {
-    if (waterways.some((existing) => pathsNear(existing.path, waterway.path, 4))) continue;
-    // Keep OSM lines as candidates; only a farmer-confirmed candidate is persisted as a farm feature.
+    // Preserve every mapped segment outside the parcel as context-only geometry.
+    // These lines never enter farm_map_features and never become farmer-owned assets.
+    const outsideRuns = clipLineOutsidePolygon(waterway.path || [], localBoundary);
+    outsideRuns.forEach((outsideRun: number[][], index: number) => {
+      if (outsideRun.length < 2) return;
+      waterways.push({
+        ...waterway,
+        id: `${waterway.id}-outside-${index + 1}`,
+        name: waterway.name || "آبراه پیرامونی",
+        path: outsideRun,
+        isContextual: true,
+        isOutsideFarmBoundary: true,
+        osmId: waterway.details?.osmId || null,
+      });
+    });
+
+    // Keep any mapped portion inside the parcel as an unconfirmed candidate only
+    // when it does not duplicate a separately recorded farm waterway.
+    if (waterways.some((existing) => !existing.isOutsideFarmBoundary && pathsNear(existing.path, waterway.path, 4))) continue;
     const clippedRuns = clipLineToPolygon(waterway.path || [], localBoundary);
-    const length = (path: number[][]) => path.slice(1).reduce((sum, point, index) => sum + Math.hypot(point[0] - path[index][0], point[1] - path[index][1]), 0);
-    const farmRun = clippedRuns.sort((a: number[][], b: number[][]) => length(b) - length(a))[0];
-    if (farmRun?.length > 1) waterways.push({
-      ...waterway, path: farmRun,
-      pathWgs84: farmRun.map(([x, z]: number[]) => {
-        const geo = projection.toWgs84(x, z);
-        return [geo.longitude, geo.latitude];
-      }),
-      isContextual: true, osmId: waterway.details?.osmId || null,
+    clippedRuns.forEach((farmRun: number[][], index: number) => {
+      if (farmRun.length < 2) return;
+      waterways.push({
+        ...waterway,
+        id: `${waterway.id}-inside-candidate-${index + 1}`,
+        path: farmRun,
+        pathWgs84: farmRun.map(([x, z]: number[]) => {
+          const geo = projection.toWgs84(x, z);
+          return [geo.longitude, geo.latitude];
+        }),
+        isContextual: true,
+        isOutsideFarmBoundary: false,
+        osmId: waterway.details?.osmId || null,
+      });
     });
   }
 
