@@ -297,7 +297,7 @@ export default function Experience({ shadowMapSize, infrastructureApproved = fal
       <Environment geometry={geometry} farmLocation={farmLocation} shadowMapSize={shadowMapSize} />
       {cameraMode === 'firstPerson' ? <FirstPersonRig model={model} /> : <CameraRig model={model} />}
       {on('plot') && (
-        <Terrain plot={model.plot} soil={on('soil') ? model.soil : []}
+        <Terrain plot={model.plot} soil={on('soil') ? model.soil : []} ring={geometry.ring} elevation={geometry.elevation} waterways={model.waterways}
           baseColour={geometry.soilStyle.colour}
           furrowSpacing={geometry.soilStyle.furrowSpacingM}
           furrowAxis={geometry.soilStyle.furrowAxis} />

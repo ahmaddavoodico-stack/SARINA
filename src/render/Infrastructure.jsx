@@ -100,14 +100,14 @@ function DrainageChannelAsset({ w, pick }) {
               <meshStandardMaterial color="#289cb8" roughness={0.12} metalness={0.18} transparent opacity={0.9} side={THREE.DoubleSide} />
             </mesh>
           )}
-          <mesh position={[-segment.topWidthM / 2 + 0.11, 0.025, 0]} receiveShadow>
-            <boxGeometry args={[0.22, 0.05, segment.length]} />
-            <meshStandardMaterial color="#64834b" roughness={1} />
-          </mesh>
-          <mesh position={[segment.topWidthM / 2 - 0.11, 0.025, 0]} receiveShadow>
-            <boxGeometry args={[0.22, 0.05, segment.length]} />
-            <meshStandardMaterial color="#64834b" roughness={1} />
-          </mesh>
+          {[-1, 1].map((side) => {
+            const lipWidth = Math.min(0.12, Math.max(0.04, segment.topWidthM * 0.1));
+            const lipOffset = side * Math.max(0, segment.topWidthM / 2 - lipWidth / 2);
+            return <mesh key={side} position={[lipOffset, 0.008, 0]} receiveShadow>
+              <boxGeometry args={[lipWidth, 0.016, segment.length]} />
+              <meshStandardMaterial color="#64834b" roughness={1} />
+            </mesh>;
+          })}
         </group>
       ))}
     </group>

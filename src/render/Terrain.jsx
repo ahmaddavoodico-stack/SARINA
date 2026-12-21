@@ -1,6 +1,7 @@
 import { useEffect, useMemo } from 'react';
 import * as THREE from 'three';
 import { toBufferGeometry } from './geometry.js';
+import { createPlotTopWithDrainageHoles } from './terrainGeometry.js';
 
 /**
  * Farm soil surface.
@@ -61,14 +62,11 @@ function createFarmSoilTexture() {
 }
 
 /** Raised plot, apron and soil zones; texture is tiled in farm metres. */
-export default function Terrain({ plot, soil, baseColour = '#b18a60', furrowSpacing = null, furrowAxis = 'x' }) {
+export default function Terrain({ plot, soil, ring = [], elevation = null, waterways = [], baseColour = '#b18a60', furrowSpacing = null, furrowAxis = 'x' }) {
   const soilTexture = useMemo(() => createFarmSoilTexture(), []);
   useEffect(() => () => soilTexture?.dispose(), [soilTexture]);
 
-  const topGeo = useMemo(() => toBufferGeometry(plot.top, {
-    uvSpacing: furrowSpacing ?? 1,
-    uvAxis: furrowAxis,
-  }), [plot, furrowSpacing, furrowAxis]);
+  const topGeo = useMemo(() => createPlotTopWithDrainageHoles({ ring, elevation, waterways, uvSpacing: furrowSpacing ?? 1, uvAxis: furrowAxis }) || toBufferGeometry(plot.top, { uvSpacing: furrowSpacing ?? 1, uvAxis: furrowAxis }), [plot, ring, elevation, waterways, furrowSpacing, furrowAxis]);
   const wallGeo = useMemo(() => toBufferGeometry(plot.walls), [plot]);
   const apronGeo = useMemo(() => toBufferGeometry(plot.apron), [plot]);
   const zoneGeos = useMemo(() => soil.map((z) => ({
