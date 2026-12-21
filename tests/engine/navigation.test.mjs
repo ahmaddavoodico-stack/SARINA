@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   createFpState, stepFirstPerson, findStartPoint, fpPose, blendPose,
-  obstaclesFromStructures, isWalkable, EYE_HEIGHT_M,
+  obstaclesFromStructures, obstaclesFromPlants, isWalkable, EYE_HEIGHT_M,
 } from '../../src/engine/nav/firstPerson.js';
 import { SingleFingerGesture, MODE } from '../../src/engine/nav/gesture.js';
 import { TouchNavigator, wheelToFov } from '../../src/engine/nav/touch.js';
@@ -52,6 +52,19 @@ test('structure obstacles conservatively cover box footprints', () => {
   assert.equal(obstacle.x, 4);
   assert.equal(obstacle.z, 5);
   assert.equal(obstacle.r, 5);
+});
+
+test('plant trunk matrices become first-person collision obstacles', () => {
+  const matrices = new Float32Array(16);
+  matrices[0] = 0.32;
+  matrices[5] = 2.4;
+  matrices[10] = 0.28;
+  matrices[12] = 7;
+  matrices[14] = 9;
+  const [obstacle] = obstaclesFromPlants([{ parts: { high: [{ part: 'trunk', matrices, instances: 1 }] } }]);
+  assert.equal(obstacle.x, 7);
+  assert.equal(obstacle.z, 9);
+  assert.ok(Math.abs(obstacle.r - 0.3) < 0.001);
 });
 
 test('single-finger gesture uses 5 mm enter and 3 mm return thresholds without look drift on movement', () => {
