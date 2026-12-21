@@ -6,7 +6,7 @@ import useFarmStore from '../state/farmStore.js';
 import { containsPoint } from '../engine/geo/polygon.js';
 import {
   createFpState, stepFirstPerson, findStartPoint, fpPose, blendPose,
-  obstaclesFromStructures, DEFAULT_MARGIN_M, TURN_RATE_RAD_S,
+  obstaclesFromStructures, obstaclesFromPlants, DEFAULT_MARGIN_M, TURN_RATE_RAD_S,
 } from '../engine/nav/firstPerson.js';
 import { TouchNavigator, LOOK_RAD_PER_PX, PITCH_RAD_PER_PX, wheelToFov } from '../engine/nav/touch.js';
 import { plotHeight } from './geometry.js';
@@ -41,7 +41,7 @@ export default function FirstPersonRig({ model }) {
   const groundY = (x, z) => (containsPoint(geom.ring, [x, z]) ? plotHeight(geom.elevation, x, z) : 0);
 
   useEffect(() => {
-    obstacles.current = obstaclesFromStructures(model.structures ?? []);
+    obstacles.current = [...obstaclesFromStructures(model.structures ?? []), ...obstaclesFromPlants(model.plants?.batches ?? [])];
     const start = findStartPoint(geom.ring, geom.centroid, { obstacles: obstacles.current, marginM: DEFAULT_MARGIN_M });
     if (!start) return undefined;
     nav.current = createFpState({ x: start[0], z: start[1], yaw: 0 });
