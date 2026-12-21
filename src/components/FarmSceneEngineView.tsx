@@ -286,14 +286,14 @@ function buildDocument(farm: Farm, fields: Field[], crops: Crop[], trees: any[],
 
   if (osmFeatures && !osmFeatures.error) {
     const total = osmFeatures.counts.roads + osmFeatures.counts.waterways;
-    if (total) notes.push(String(total) + " مسیر جاده و آبراه از OpenStreetMap دریافت شد؛ این داده‌ها راهنمای نقشه‌اند و هنوز برداشت میدانی/تأییدشده نیستند.");
+    if (total) notes.push(String(total) + " مسیر جاده و آبراه از OpenStreetMap دریافت شد؛ بخش آبراه‌های داخل مرز مزرعه در پرونده ثبت شده و ابعاد فاقد اندازه‌گیری، تخمینی باقی می‌مانند.");
     if (osmFeatures.stale) notes.push("به‌دلیل در دسترس نبودن سرویس نقشه، از نسخهٔ ذخیره‌شدهٔ قبلی OpenStreetMap استفاده شد.");
   }
 
   return {
     document: {
       schemaVersion: "1.0", farmId: farm.id, name: farm.farm_name || field.field_name || "مزرعه",
-      provenance: { kind: "imported", note: "Mapped from SARINA farm dossier and cached OpenStreetMap context. OSM features are contextual, not surveyed or confirmed farm assets." },
+      provenance: { kind: "imported", note: "Mapped from SARINA farm dossier and OpenStreetMap. Waterway geometry inside the farm boundary is stored as a farm feature; dimensions remain estimated unless measured." },
       location: { latitude, longitude }, ...(areaSqM ? { declaredAreaSqM: areaSqM } : {}),
       generation: { seed: farm.id }, boundary: { crs: "wgs84", ring },
       elevation: { baseMeters: 0.9, slopePercent: { x: 0, z: 0 } },
