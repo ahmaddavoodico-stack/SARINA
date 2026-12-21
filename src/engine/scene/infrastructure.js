@@ -97,7 +97,9 @@ export function buildWaterways(farm, surface) {
     return {
       id: w.id, name: w.name, type: w.type, width: w.width, depth: w.depth,
       waterLevel: w.waterLevel, flowRateM3Hr: w.flowRateM3Hr, path: w.path,
-      drainageAssetId: w.type === 'earthen_rill' ? 'sarina.agriculture.drainage-channel.trapezoid.v1' : null,
+      // Context-only waterways reuse the same visual channel geometry but are not farm assets.
+      drainageAssetId: w.type === 'earthen_rill' && !w.isContextual ? 'sarina.agriculture.drainage-channel.trapezoid.v1' : null,
+      isContextual: Boolean(w.isContextual),
       crestPath: w.type === 'earthen_rill'
         ? w.path.map(([x, z]) => [x, z, surface.featureY(x, z, 0.005)])
         : null,
