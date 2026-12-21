@@ -109,6 +109,7 @@ export function buildEntityIndex(farm, model, telemetry) {
       // Preserve the candidate geometry so the farm owner can explicitly confirm
       // this exact mapped feature and persist it into the farm dossier.
       path: w.path.map(([x, z]) => [x, z]),
+      pathWgs84: Array.isArray(w.pathWgs84) ? w.pathWgs84.map(([longitude, latitude]) => [longitude, latitude]) : null,
       width: w.width, depth: w.depth, waterLevel: w.waterLevel,
       isContextual: Boolean(w.isContextual),
       osmId: w.osmId ?? w.details?.osmId ?? null,
