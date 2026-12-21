@@ -245,7 +245,14 @@ function buildDocument(farm: Farm, fields: Field[], crops: Crop[], trees: any[],
     const clippedRuns = clipLineToPolygon(waterway.path || [], localBoundary);
     const length = (path: number[][]) => path.slice(1).reduce((sum, point, index) => sum + Math.hypot(point[0] - path[index][0], point[1] - path[index][1]), 0);
     const farmRun = clippedRuns.sort((a: number[][], b: number[][]) => length(b) - length(a))[0];
-    if (farmRun?.length > 1) waterways.push({ ...waterway, path: farmRun, isContextual: true, osmId: waterway.details?.osmId || null });
+    if (farmRun?.length > 1) waterways.push({
+      ...waterway, path: farmRun,
+      pathWgs84: farmRun.map(([x, z]: number[]) => {
+        const geo = projection.toWgs84(x, z);
+        return [geo.longitude, geo.latitude];
+      }),
+      isContextual: true, osmId: waterway.details?.osmId || null,
+    });
   }
 
   const structures: any[] = [];
@@ -392,16 +399,12 @@ export default function FarmSceneEngineView({ farm, fields, crops, height = "cla
   }
 
   async function confirmContextualDrainage() {
-    if (inspector?.kind !== "waterway" || !inspector.isContextual || !inspector.path?.length || !farmLocation || workflowBusy) return;
+    if (inspector?.kind !== "waterway" || !inspector.isContextual || !inspector.pathWgs84?.length || workflowBusy) return;
     setWorkflowBusy(true); setWorkflowNotice("");
     try {
       const auth = await db.auth.getUser();
       if (auth.error || !auth.data?.user) throw new Error("برای ثبت عارضه، دوباره وارد حساب شوید.");
-      const projection = createProjection({ latitude: farmLocation.latitude, longitude: farmLocation.longitude });
-      const coordinates = inspector.path.map((point: number[]) => {
-        const geo = projection.toWgs84(point[0], point[1]);
-        return [geo.longitude, geo.latitude];
-      });
+      const coordinates = inspector.pathWgs84.map((point: number[]) => [Number(point[0]), Number(point[1])]);
       if (coordinates.length < 2) throw new Error("مسیر معتبر برای ثبت پیدا نشد.");
       const feature = {
         farm_id: farm.id, feature_type: "drainage",
