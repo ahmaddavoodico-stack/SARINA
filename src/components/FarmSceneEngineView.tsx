@@ -6,7 +6,7 @@ import { parsePostgisGeometry } from "../engine/geo/postgis.js";
 // @ts-ignore - plain JavaScript engine modules are independently tested.
 import { createProjection } from "../engine/geo/projection.js";
 // @ts-ignore - plain JavaScript GIS importer is independently tested.
-import { fetchFarmOpenStreetMapFeatures } from "../engine/geo/openStreetMap.js";
+import { fetchFarmOpenStreetMapFeatures, clipLineToPolygon } from "../engine/geo/openStreetMap.js";
 // @ts-ignore - renderer is the JavaScript React Three Fiber layer from engine v2.
 import Experience from "../render/Experience.jsx";
 import FarmAssetPlacementPanel from "./FarmAssetPlacementPanel";
@@ -227,6 +227,7 @@ function buildDocument(farm: Farm, fields: Field[], crops: Crop[], trees: any[],
     const width = Number(feature.width_m) > 0 ? Number(feature.width_m)
       : Number(attrs.width_m_estimated) > 0 ? Number(attrs.width_m_estimated) : 1.2;
     if (["irrigation_pipe", "irrigation_main", "irrigation_lateral"].includes(type) && attrs.installation === "buried") {
+      const path = paths[0].map(toLocal);
       const depth = Number(attrs.burial_depth_m || feature.depth_m) || 0.55;
       buriedPipes.push({ id: "pipe-" + safeId(feature.id, "feature"), name: attrs.name || "لوله مدفون", path: path.map(([x, z]) => [x, 0.9 - depth, z]), radius: Math.max(0.04, Math.min(0.18, width / 2)), burialDepthM: depth, approvedBuildingSignature: attrs.approved_building_signature || null });
     } else if (["canal", "drain"].includes(type)) {
