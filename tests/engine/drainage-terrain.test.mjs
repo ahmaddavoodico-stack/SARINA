@@ -53,6 +53,6 @@ test('contextual waterways do not cut the confirmed farm soil surface', () => {
 test('concrete flumes remain above-ground and do not cut the plot', () => {
   assert.equal(createPlotTopWithDrainageHoles({ ring, elevation, waterways: [{ ...drain, type: 'concrete_flume' }] }), null);
 });
-test('a drainage corridor outside the parcel is ignored safely', () => {
-  assert.equal(createPlotTopWithDrainageHoles({ ring, elevation, waterways: [{ ...drain, path: [[-20, 0], [20, 0]] }] }), null);
+test('a drainage corridor fully outside the parcel is ignored safely', () => {
+  assert.equal(createPlotTopWithDrainageHoles({ ring, elevation, waterways: [{ ...drain, path: [[-20, 12], [20, 12]] }] }), null);
 });
