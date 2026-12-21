@@ -130,11 +130,14 @@ function CanalGates({ w }) {
 }
 
 function EarthenCanal({ w }) {
-  const pick = usePick(w.id);
+  const selectablePick = usePick(w.id);
+  // OSM waterways outside the parcel are map context only: visible, but not selectable,
+  // editable, or represented as farmer-owned infrastructure.
+  const pick = w.isContextual ? {} : selectablePick;
   return (
     <group>
       <DrainageChannelAsset w={w} pick={pick} />
-      <CanalGates w={w} />
+      {!w.isContextual && <CanalGates w={w} />}
     </group>
   );
 }
