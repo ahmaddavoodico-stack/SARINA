@@ -222,16 +222,25 @@ function buildDocument(farm: Farm, fields: Field[], crops: Crop[], trees: any[],
   for (const feature of features) {
     const paths = lines(feature.geometry);
     if (!paths.length) continue;
-    const path = paths[0].map(toLocal);
     const type = String(feature.feature_type || "").toLowerCase();
     const attrs = feature.attributes || {};
-    const width = Number(feature.width_m) > 0 ? Number(feature.width_m) : 1.2;
+    const width = Number(feature.width_m) > 0 ? Number(feature.width_m)
+      : Number(attrs.width_m_estimated) > 0 ? Number(attrs.width_m_estimated) : 1.2;
     if (["irrigation_pipe", "irrigation_main", "irrigation_lateral"].includes(type) && attrs.installation === "buried") {
       const depth = Number(attrs.burial_depth_m || feature.depth_m) || 0.55;
       buriedPipes.push({ id: "pipe-" + safeId(feature.id, "feature"), name: attrs.name || "لوله مدفون", path: path.map(([x, z]) => [x, 0.9 - depth, z]), radius: Math.max(0.04, Math.min(0.18, width / 2)), burialDepthM: depth, approvedBuildingSignature: attrs.approved_building_signature || null });
-    } else if (["canal", "drain", "drainage"].includes(type)) {
-      waterways.push({ id: "water-" + safeId(feature.id, "feature"), name: attrs.name || "مسیر آب تأییدشده", type: attrs.lining ? "concrete_flume" : "earthen_rill", width, depth: Number(feature.depth_m) > 0 ? Number(feature.depth_m) : 0.25, waterLevel: 0.08, path });
+    } else if (["canal", "drain"].includes(type)) {
+      const depth = Number(feature.depth_m) > 0 ? Number(feature.depth_m)
+        : Number(attrs.depth_m_estimated) > 0 ? Number(attrs.depth_m_estimated) : 0.25;
+      paths.forEach((line, index) => waterways.push({
+        id: "water-" + safeId(feature.id, "feature") + "-" + (index + 1),
+        name: attrs.name || "آبراه ثبت‌شده مزرعه",
+        type: attrs.lining ? "concrete_flume" : "earthen_rill",
+        width, depth, waterLevel: 0.08, path: line.map(toLocal),
+        isContextual: false,
+      }));
     } else if (["farm_route", "road", "track", "access_road"].includes(type)) {
+      const path = paths[0].map(toLocal);
       roads.push({ id: "road-" + safeId(feature.id, "feature"), name: attrs.name || "مسیر مزرعه", type: "dirt_track", width, path });
     }
   }
@@ -265,14 +274,14 @@ function buildDocument(farm: Farm, fields: Field[], crops: Crop[], trees: any[],
 
   if (osmFeatures && !osmFeatures.error) {
     const total = osmFeatures.counts.roads + osmFeatures.counts.waterways;
-    if (total) notes.push(String(total) + " مسیر جاده و آبراه از OpenStreetMap دریافت شد؛ این داده‌ها راهنمای نقشه‌اند و هنوز برداشت میدانی/تأییدشده نیستند.");
+    if (total) notes.push(String(total) + " مسیر جاده و آبراه از OpenStreetMap دریافت شد؛ بخش آبراه‌های داخل مرز مزرعه در پرونده ثبت شده و ابعاد فاقد اندازه‌گیری، تخمینی باقی می‌مانند.");
     if (osmFeatures.stale) notes.push("به‌دلیل در دسترس نبودن سرویس نقشه، از نسخهٔ ذخیره‌شدهٔ قبلی OpenStreetMap استفاده شد.");
   }
 
   return {
     document: {
       schemaVersion: "1.0", farmId: farm.id, name: farm.farm_name || field.field_name || "مزرعه",
-      provenance: { kind: "imported", note: "Mapped from SARINA farm dossier and cached OpenStreetMap context. OSM features are contextual, not surveyed or confirmed farm assets." },
+      provenance: { kind: "imported", note: "Mapped from SARINA farm dossier and OpenStreetMap. Waterway geometry inside the farm boundary is stored as a farm feature; dimensions remain estimated unless measured." },
       location: { latitude, longitude }, ...(areaSqM ? { declaredAreaSqM: areaSqM } : {}),
       generation: { seed: farm.id }, boundary: { crs: "wgs84", ring },
       elevation: { baseMeters: 0.9, slopePercent: { x: 0, z: 0 } },
@@ -281,6 +290,112 @@ function buildDocument(farm: Farm, fields: Field[], crops: Crop[], trees: any[],
     },
     notes,
   };
+}
+
+function collectMappedWaterwayRecords({ boundary, osmFeatures, storedFeatures, fieldId }: any) {
+  const ring = boundary.length > 1 && boundary[0][0] === boundary[boundary.length - 1][0]
+    && boundary[0][1] === boundary[boundary.length - 1][1] ? boundary.slice(0, -1) : boundary;
+  if (ring.length < 3) return [];
+  const center = ring.reduce((sum: number[], point: number[]) => [sum[0] + point[0] / ring.length, sum[1] + point[1] / ring.length], [0, 0]);
+  const projection = createProjection({ latitude: center[1], longitude: center[0] });
+  const groups = new Map<string, any>();
+  const addRuns = (osmId: string, waterwayClass: string, runs: number[][][], source: any, isFresh: boolean) => {
+    if (!osmId || !runs.length) return;
+    let group = groups.get(osmId);
+    if (!group || (isFresh && !group.isFresh)) {
+      group = { osmId, waterwayClass, runs: [], existing: group?.existing || source?.existing || null, source, isFresh };
+      groups.set(osmId, group);
+    }
+    if (isFresh) {
+      group.runs = [];
+      group.source = source;
+      group.waterwayClass = waterwayClass || group.waterwayClass;
+      group.isFresh = true;
+    }
+    group.runs.push(...runs.filter((path: number[][]) => path.length > 1));
+    if (source?.existing) group.existing = source.existing;
+  };
+
+  for (const feature of storedFeatures || []) {
+    const attrs = feature.attributes || {};
+    const osmId = String(attrs.osm_id || String(attrs.source_feature_id || "").replace(/^osm:/, ""));
+    if (!osmId) continue;
+    const waterwayClass = String(attrs.osm_tags?.waterway || attrs.waterway || "canal");
+    const runs = lines(feature.geometry).flatMap((path) => clipLineToPolygon(path, ring));
+    addRuns(osmId, waterwayClass, runs, { existing: feature }, false);
+  }
+
+  for (const waterway of osmFeatures?.waterways || []) {
+    const osmId = String(waterway.details?.osmId || String(waterway.id || "").match(/osm-(\d+)/)?.[1] || "");
+    if (!osmId || !Array.isArray(waterway.path) || waterway.path.length < 2) continue;
+    const geoPath = waterway.path.map(([x, z]: number[]) => {
+      const geo = projection.toWgs84(x, z);
+      return [geo.longitude, geo.latitude];
+    });
+    const runs = clipLineToPolygon(geoPath, ring);
+    addRuns(osmId, String(waterway.details?.waterway || "canal"), runs, { waterway }, true);
+  }
+
+  return [...groups.values()].filter((group) => group.runs.length).map((group) => {
+    const old = group.existing;
+    const attrs = old?.attributes || {};
+    const waterway = group.source?.waterway || {};
+    const waterwayClass = group.waterwayClass || "canal";
+    const widthEstimate = Number(waterway.width) > 0 ? Number(waterway.width)
+      : Number(attrs.width_m_estimated) > 0 ? Number(attrs.width_m_estimated)
+        : waterwayClass === "river" ? 5 : waterwayClass === "canal" ? 3 : waterwayClass === "stream" ? 1.8 : 1.1;
+    const geometry = group.runs.length === 1
+      ? { type: "LineString", coordinates: group.runs[0] }
+      : { type: "MultiLineString", coordinates: group.runs };
+    return {
+      ...(old?.id ? { id: old.id } : {}),
+      ...(fieldId ? { field_id: fieldId } : {}),
+      feature_type: ["drain", "ditch"].includes(waterwayClass) ? "drain" : "canal",
+      geometry,
+      geometry_source: "openstreetmap",
+      is_geometry_confirmed: true,
+      geometry_confirmed_at: old?.geometry_confirmed_at || new Date().toISOString(),
+      status: "active",
+      width_m: old?.width_m ?? null,
+      depth_m: old?.depth_m ?? null,
+      attributes: {
+        ...attrs,
+        name: attrs.name || waterway.name || "آبراه مزرعه",
+        source: "OpenStreetMap",
+        license: attrs.license || "ODbL",
+        attribution: attrs.attribution || "© OpenStreetMap contributors",
+        osm_type: "way",
+        osm_id: group.osmId,
+        source_feature_id: "osm:" + group.osmId,
+        osm_tags: { ...(attrs.osm_tags || {}), waterway: waterwayClass },
+        review_status: "farm_owner_confirmed",
+        farmer_confirmed: true,
+        confirmation_basis: "farm_owner_approved_mapped_waterways",
+        width_m_estimated: Number(old?.width_m) > 0 ? null : widthEstimate,
+        width_is_estimated: !(Number(old?.width_m) > 0),
+        depth_m_estimated: Number(old?.depth_m) > 0 ? null : (Number(attrs.depth_m_estimated) || 0.25),
+        depth_is_estimated: !(Number(old?.depth_m) > 0),
+        dimensions_note: "موقعیت مسیر در محدوده مزرعه تأیید شده؛ عرض و عمق تخمینی‌اند مگر اینکه جداگانه اندازه‌گیری شوند.",
+      },
+    };
+  });
+}
+
+async function persistMappedWaterwayRecords(farmId: string, records: any[]) {
+  if (!records.length) return;
+  const auth = await db.auth.getUser();
+  if (auth.error || !auth.data?.user) throw new Error("برای ثبت آبراهه‌های مزرعه، ورود به حساب لازم است.");
+  const updates = records.filter((record) => record.id);
+  const inserts = records.filter((record) => !record.id).map(({ id, ...record }) => record);
+  for (const record of updates) {
+    const { id, ...payload } = record;
+    const result = await db.from("farm_map_features").update(payload).eq("id", id).eq("farm_id", farmId);
+    if (result.error) throw result.error;
+  }
+  if (inserts.length) {
+    const result = await db.from("farm_map_features").insert(inserts);
+    if (result.error) throw result.error;
+  }
 }
 
 export default function FarmSceneEngineView({ farm, fields, crops, height = "clamp(300px, 58vw, 560px)" }: Props) {
@@ -424,15 +539,29 @@ export default function FarmSceneEngineView({ farm, fields, crops, height = "cla
           ? fetchFarmOpenStreetMapFeatures({ farmId: farm.id, boundary: primaryField.ring })
             .catch((error: unknown) => ({ roads: [], waterways: [], structures: [], counts: { roads: 0, waterways: 0, structures: 0 }, error }))
           : Promise.resolve({ roads: [], waterways: [], structures: [], counts: { roads: 0, waterways: 0, structures: 0 }, error: new Error("Farm boundary unavailable") });
-        const [treeResult, assetResult, featureResult, osmFeatures, registrationDraftResult] = await Promise.all([
+        const [treeResult, assetResult, featureResult, storedWaterwayResult, osmFeatures, registrationDraftResult] = await Promise.all([
           db.from("farm_trees").select("id,crop_cycle_id,tree_code,location,age_years,lifecycle_status,metadata,is_location_confirmed").eq("farm_id", farm.id).eq("is_location_confirmed", true).eq("lifecycle_status", "alive").limit(5000),
           db.from("farm_assets").select("id,asset_type,asset_name,location,is_location_confirmed,status,metadata").eq("farm_id", farm.id).eq("is_location_confirmed", true).eq("status", "active").limit(1000),
           db.from("farm_map_features").select("id,feature_type,geometry,is_geometry_confirmed,status,width_m,depth_m,attributes").eq("farm_id", farm.id).eq("is_geometry_confirmed", true).eq("status", "active").limit(1000),
+          db.from("farm_map_features").select("id,feature_type,geometry,is_geometry_confirmed,geometry_confirmed_at,status,width_m,depth_m,attributes").eq("farm_id", farm.id).eq("geometry_source", "openstreetmap").in("feature_type", ["canal", "drain"]).eq("status", "active").limit(1000),
           osmRequest,
           db.from("sarina_farm_registration_drafts").select("draft").eq("farm_id", farm.id).eq("status", "ready_for_review").order("updated_at", { ascending: false }).limit(1).maybeSingle(),
         ]);
         if (!active) return;
-        const built = buildDocument(farm, fields, crops, treeResult.data || [], assetResult.data || [], featureResult.data || [], osmFeatures, registrationDraftResult.data);
+        if (storedWaterwayResult.error) throw storedWaterwayResult.error;
+        const mappedWaterwayRecords = collectMappedWaterwayRecords({
+          boundary: primaryField?.ring || [],
+          fieldId: primaryField?.field.id,
+          osmFeatures,
+          storedFeatures: storedWaterwayResult.data || [],
+        });
+        if (mappedWaterwayRecords.length) await persistMappedWaterwayRecords(farm.id, mappedWaterwayRecords);
+        const confirmedFeaturesResult = mappedWaterwayRecords.length
+          ? await db.from("farm_map_features").select("id,feature_type,geometry,is_geometry_confirmed,status,width_m,depth_m,attributes").eq("farm_id", farm.id).eq("is_geometry_confirmed", true).eq("status", "active").limit(1000)
+          : null;
+        if (confirmedFeaturesResult?.error) throw confirmedFeaturesResult.error;
+        const confirmedFeatures = confirmedFeaturesResult?.data || featureResult.data || [];
+        const built = buildDocument(farm, fields, crops, treeResult.data || [], assetResult.data || [], confirmedFeatures, osmFeatures, registrationDraftResult.data);
         const gisTotal = osmFeatures.counts.roads + osmFeatures.counts.waterways;
         setGisStatus(gisTotal > 0 ? `دریافت شد: ${osmFeatures.counts.roads} راه، ${osmFeatures.counts.waterways} آبراه` : osmFeatures.error ? `خطای GIS: ${(osmFeatures.error instanceof Error ? osmFeatures.error.message : String(osmFeatures.error)).slice(0, 260)}` : "پاسخ معتبر، بدون عارضه در محدوده جست‌وجو");
         const result = loadFarm(built.document);
