@@ -50,18 +50,18 @@ function miniAppJson(body: Record<string, unknown>, status = 200): Response {
 }
 
 async function verifyTelegramInitData(initData: string): Promise<{ user: TelegramUser; hash: string } | null> {
-  if (!BOT_TOKEN || !initData || initData.length > 8192) return null;
+  if (!BOT_TOKEN || !initData || initData.length > 8192) { console.warn("MINI_APP_AUTH_REJECTED", { reason: !BOT_TOKEN ? "bot_token_missing" : !initData ? "init_data_missing" : "init_data_too_long" }); return null; }
   const params = new URLSearchParams(initData);
   const receivedHash = (params.get("hash") ?? "").toLowerCase();
-  if (!/^[a-f0-9]{64}$/.test(receivedHash)) return null;
+  if (!/^[a-f0-9]{64}$/.test(receivedHash)) { console.warn("MINI_APP_AUTH_REJECTED", { reason: "invalid_hash_format" }); return null; }
   const authDate = Number(params.get("auth_date"));
   const now = Math.floor(Date.now() / 1000);
-  if (!Number.isSafeInteger(authDate) || authDate > now + 60 || now - authDate > 86400) return null;
+  if (!Number.isSafeInteger(authDate) || authDate > now + 60 || now - authDate > 86400) { console.warn("MINI_APP_AUTH_REJECTED", { reason: "invalid_auth_date" }); return null; }
   const rawUser = params.get("user");
-  if (!rawUser) return null;
+  if (!rawUser) { console.warn("MINI_APP_AUTH_REJECTED", { reason: "user_missing" }); return null; }
   let user: TelegramUser;
-  try { user = JSON.parse(rawUser) as TelegramUser; } catch { return null; }
-  if (!Number.isSafeInteger(user?.id) || user.id <= 0) return null;
+  try { user = JSON.parse(rawUser) as TelegramUser; } catch { console.warn("MINI_APP_AUTH_REJECTED", { reason: "user_json_invalid" }); return null; }
+  if (!Number.isSafeInteger(user?.id) || user.id <= 0) { console.warn("MINI_APP_AUTH_REJECTED", { reason: "user_id_invalid" }); return null; }
   const encoder = new TextEncoder();
   const botTokenKey = await crypto.subtle.importKey("raw", encoder.encode(BOT_TOKEN), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
   const secretKey = new Uint8Array(await crypto.subtle.sign("HMAC", botTokenKey, encoder.encode("WebAppData")));
@@ -71,7 +71,7 @@ async function verifyTelegramInitData(initData: string): Promise<{ user: Telegra
   const calculatedHash = Array.from(signature).map(byte => byte.toString(16).padStart(2, "0")).join("");
   let mismatch = calculatedHash.length ^ receivedHash.length;
   for (let i = 0; i < Math.min(calculatedHash.length, receivedHash.length); i++) mismatch |= calculatedHash.charCodeAt(i) ^ receivedHash.charCodeAt(i);
-  if (mismatch !== 0) return null;
+  if (mismatch !== 0) { console.warn("MINI_APP_AUTH_REJECTED", { reason: "hash_mismatch" }); return null; }
   return { user, hash: receivedHash };
 }
 
