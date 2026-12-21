@@ -137,6 +137,29 @@ export function blendPose(a, b, t) {
  * Radius is the cylinder radius, or half the footprint diagonal for boxes, so the
  * circle always contains the real footprint (it may be larger, never smaller).
  */
+/** Walking obstacles from instanced crop trunks/stems (high-detail matrices). */
+export function obstaclesFromPlants(batches = []) {
+  const obstacles = [];
+  for (const batch of batches) {
+    const trunkParts = (batch.parts?.high || []).filter((part) => part.part === 'trunk' || part.part === 'stem');
+    for (const part of trunkParts) {
+      const matrices = part.matrices;
+      const count = Math.min(Number(part.instances) || 0, Math.floor((matrices?.length || 0) / 16));
+      for (let i = 0; i < count; i++) {
+        const offset = i * 16;
+        const sx = Math.hypot(matrices[offset], matrices[offset + 1], matrices[offset + 2]);
+        const sz = Math.hypot(matrices[offset + 8], matrices[offset + 9], matrices[offset + 10]);
+        obstacles.push({
+          x: matrices[offset + 12],
+          z: matrices[offset + 14],
+          r: Math.max(0.15, Math.min(0.9, (sx + sz) / 2)),
+        });
+      }
+    }
+  }
+  return obstacles;
+}
+
 export function obstaclesFromStructures(structures = []) {
   return structures.map((s) => {
     const f = s.footprint ?? {};
