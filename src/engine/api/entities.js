@@ -103,18 +103,7 @@ export function buildEntityIndex(farm, model, telemetry) {
       { label: 'Design flow', value: w.flowRateM3Hr == null ? null : `${w.flowRateM3Hr} m³/h`, source: 'record' },
     ];
     for (const f of telemetryFields(telemetry[w.id])) fields.push(f);
-    index.set(w.id, {
-      kind: 'waterway', id: w.id, title: w.name, subtitle: humanizeKey(w.type),
-      position: pos(mid[0], mid[1]), fields,
-      // Preserve the candidate geometry so the farm owner can explicitly confirm
-      // this exact mapped feature and persist it into the farm dossier.
-      path: w.path.map(([x, z]) => [x, z]),
-      pathWgs84: Array.isArray(w.pathWgs84) ? w.pathWgs84.map(([longitude, latitude]) => [longitude, latitude]) : null,
-      width: w.width, depth: w.depth, waterLevel: w.waterLevel,
-      isContextual: Boolean(w.isContextual),
-      osmId: w.osmId ?? w.details?.osmId ?? null,
-      source: w.isContextual ? 'OpenStreetMap' : 'farm_record',
-    });
+    index.set(w.id, { kind: 'waterway', id: w.id, title: w.name, subtitle: humanizeKey(w.type), position: pos(mid[0], mid[1]), fields });
   }
 
   for (const s of model.sensors) {
