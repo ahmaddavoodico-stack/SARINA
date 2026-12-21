@@ -1,7 +1,6 @@
 import {useEffect,useMemo,useRef,useState} from "react";
 import {X} from "lucide-react";
 import { adaptFarmAssetToTerrain3D } from "../engine/assets/farmTerrain3DAdapter";
-import { distanceToPath, keepPointOutsidePaths } from "../engine/terrain/drainageGeometry.js";
 
 type FieldLike={field_name:string;boundary:any};
 type FarmItem={id:string;kind:string;label:string;x:number;y:number;size:number;rotation:number;geo?:{type:"Point";coordinates:[number,number]};source?:string;placement_status?:"proposed"|"confirmed";location_hint?:string;source_record_table?:"farm_assets"|"farm_map_features"|"farm_trees";source_record_id?:string;treeCode?:string;treeLifecycleStatus?:string;treeAgeYears?:number|null;treeFieldId?:string|null};
@@ -163,12 +162,6 @@ function itemPlacements(fields:FieldLike[],items:FarmItem[],features:FarmFeature
  const insideRing=(p:P2,ring:P2[])=>{let inside=false;for(let i=0,j=ring.length-1;i<ring.length;j=i++){const a=ring[i],b=ring[j];if(((a.z>p.z)!==(b.z>p.z))&&(p.x<(b.x-a.x)*(p.z-a.z)/(b.z-a.z)+a.x))inside=!inside;}return inside;};
  const closestOnRing=(p:P2,ring:P2[])=>{let best={x:ring[0].x,z:ring[0].z},distance=Infinity;for(let i=0;i<ring.length;i++){const a=ring[i],b=ring[(i+1)%ring.length],dx=b.x-a.x,dz=b.z-a.z,t=Math.max(0,Math.min(1,((p.x-a.x)*dx+(p.z-a.z)*dz)/(dx*dx+dz*dz||1))),q={x:a.x+t*dx,z:a.z+t*dz},d=(p.x-q.x)**2+(p.z-q.z)**2;if(d<distance){distance=d;best=q;}}return best;};
  const footprintInside=(p:P2,radius:number,ring:P2[])=>insideRing(p,ring)&&Array.from({length:16},(_,i)=>i*Math.PI/8).every(a=>insideRing({x:p.x+Math.cos(a)*radius,z:p.z+Math.sin(a)*radius},ring));
- const layoutToMap=(p:{x:number;y:number}):P2=>{const sx=(p.x*10-500)/420,sy=(p.y*6-300)/180,nx=(sx+sy+1)/2,nz=(sy+1-sx)/2;return {x:(nx-.5)*rangeX*cosLat*scale*aspect.x,z:(nz-.5)*rangeZ*scale*aspect.z};};
- // Match the renderer's GIS/layout transform so plant clearance follows the visible drainage centreline.
- const drainagePaths=features.filter(f=>f.kind==="drainage").flatMap(f=>{
-  const paths=f.geo?.type==="MultiLineString"?f.geo.coordinates:f.geo?.type==="LineString"?[f.geo.coordinates]:f.points?.length?[f.points]:[];
-  return paths.filter((path:any[])=>path.length>1).map((path:any[])=>f.geo?path.map(([lon,lat]:[number,number])=>({x:(lon-(minX+maxX)/2)*cosLat*scale*aspect.x,z:(lat-(minZ+maxZ)/2)*aspect.z})):path.map((p:{x:number;y:number})=>layoutToMap(p)));
- });
  const keepInsideParcel=(p:P2,radius=0):P2=>{
   if(!parcelRings.length)return p;
   const containing=parcelRings.find(r=>insideRing(p,r));if(containing&&footprintInside(p,radius,containing))return p;
@@ -182,7 +175,7 @@ function itemPlacements(fields:FieldLike[],items:FarmItem[],features:FarmFeature
   const t=Math.min(1,high+.002);
   return {x:best.point.x+(center.x-best.point.x)*t,z:best.point.z+(center.z-best.point.z)*t};
  };
- const placed=items.map(item=>{let mapped:AssetPlacement;if(item.geo?.type==="Point"&&item.geo.coordinates?.length===2){const [lon,lat]=item.geo.coordinates;mapped={id:item.id,kind:item.kind,label:item.label,x:(lon-(minX+maxX)/2)*cosLat*scale*aspect.x,z:(lat-(minZ+maxZ)/2)*scale*aspect.z,size:item.size*FARM_MAP_SCALE/840,rotation:item.rotation*Math.PI/180};}else{const p=layoutToMap({x:item.x,y:item.y});mapped={id:item.id,kind:item.kind,label:item.label,x:p.x,z:p.z,size:item.size*FARM_MAP_SCALE/840,rotation:item.rotation*Math.PI/180};}const footprint=Math.max(.018,Math.min(.2,mapped.size*.54)),safe=keepInsideParcel({x:mapped.x,z:mapped.z},footprint);let placement={...mapped,x:safe.x,z:safe.z};if(!item.geo&&["tree","crop"].includes(item.kind)&&drainagePaths.length){const valid=(p:P2)=>parcelRings.some(r=>footprintInside(p,footprint,r));const clear=keepPointOutsidePaths(placement,drainagePaths,valid,.225);if(clear)placement={...placement,x:clear.x,z:clear.z};else if(drainagePaths.some(path=>distanceToPath(placement,path)<.225))return null;}return placement;}).filter((item):item is AssetPlacement=>Boolean(item));
+ const placed=items.map(item=>{let mapped:AssetPlacement;if(item.geo?.type==="Point"&&item.geo.coordinates?.length===2){const [lon,lat]=item.geo.coordinates;mapped={id:item.id,kind:item.kind,label:item.label,x:(lon-(minX+maxX)/2)*cosLat*scale*aspect.x,z:(lat-(minZ+maxZ)/2)*scale*aspect.z,size:item.size*FARM_MAP_SCALE/840,rotation:item.rotation*Math.PI/180};}else{const sx=(item.x*10-500)/420,sy=(item.y*6-300)/180,nx=(sx+sy+1)/2,nz=(sy+1-sx)/2;mapped={id:item.id,kind:item.kind,label:item.label,x:(nx-.5)*rangeX*cosLat*scale*aspect.x,z:(nz-.5)*rangeZ*scale*aspect.z,size:item.size*FARM_MAP_SCALE/840,rotation:item.rotation*Math.PI/180};}const safe=keepInsideParcel({x:mapped.x,z:mapped.z},Math.max(.018,Math.min(.2,mapped.size*.54)));return {...mapped,x:safe.x,z:safe.z};});
  const ponds=features.filter(f=>f.kind==="pond"&&f.x!==undefined&&f.y!==undefined).map(f=>{const px=((f.x||0)+(f.w||5)/2),py=((f.y||0)+(f.h||5)/2),sx=(px*10-500)/420,sy=(py*6-300)/180,nx=(sx+sy+1)/2,nz=(sy+1-sx)/2;return {kind:"pond",x:(nx-.5)*rangeX*cosLat*scale*aspect.x,z:(nz-.5)*rangeZ*scale*aspect.z,size:Math.max(f.w||5,f.h||5)*10*FARM_MAP_SCALE/840,rotation:0};});
  return [...placed,...ponds].filter(p=>Number.isFinite(p.x)&&Number.isFinite(p.z));
 }
@@ -257,18 +250,17 @@ function addSelectionRing(tri:(a:P3,b:P3,c:P3,color:[number,number,number])=>voi
  }
 }
 function addDrainageSegment(tri:(a:P3,b:P3,c:P3,color:[number,number,number])=>void,a:P2,b:P2,detailLevel:number){
- const dx=b.x-a.x,dz=b.z-a.z,len=Math.hypot(dx,dz)||1,nx=-dz/len,nz=dx/len,topWidth=.17,bedWidth=.055,outerWidth=.19,groundY=.302,bedY=.255,waterY=.270;
+ const dx=b.x-a.x,dz=b.z-a.z,len=Math.hypot(dx,dz)||1,nx=-dz/len,nz=dx/len,topWidth=.104,bedWidth=.044,outerWidth=.158,crestY=.382,groundY=.304,bedY=.306,waterY=.315;
  const point=(p:P2,o:number,y:number):P3=>[p.x+nx*o,y,p.z+nz*o],quad=(p0:P3,p1:P3,p2:P3,p3:P3,k:[number,number,number])=>{tri(p0,p1,p2,k);tri(p0,p2,p3,k);};
- // Excavated trapezoidal section: the shoulders stay at field level and the side slopes descend to a recessed bed.
- const s=[{o:-outerWidth,y:groundY},{o:-topWidth/2,y:groundY},{o:-bedWidth/2,y:bedY},{o:bedWidth/2,y:bedY},{o:topWidth/2,y:groundY},{o:outerWidth,y:groundY}];
- for(let j=0;j<s.length-1;j++){const u=s[j],v=s[j+1],k:[number,number,number]=j===0||j===4?[.43,.34,.23]:j===1||j===3?[.48,.35,.22]:[.31,.22,.14];quad(point(a,u.o,u.y),point(b,u.o,u.y),point(b,v.o,v.y),point(a,v.o,v.y),k);}
- // Narrow grass lips define the banks without turning them into raised parallel ridges.
- for(const side of [-1,1]){const center=side*(topWidth/2+.004),half=.006;quad(point(a,center-half,groundY+.001),point(b,center-half,groundY+.001),point(b,center+half,groundY+.001),point(a,center+half,groundY+.001),[.22,.39,.15]);const count=Math.max(2,Math.ceil(len/(detailLevel===0?.12:.065)));
-  for(let j=0;j<=count;j++){const t=(j+.23)/(count+1),px=a.x+(b.x-a.x)*t,pz=a.z+(b.z-a.z)*t,base=point({x:px,z:pz},center,groundY+.003),lean=side*.006,along=((j%3)-1)*.006,tip:P3=[base[0]+nx*lean+dx/len*along,groundY+.019+(j%3)*.004,base[2]+nz*lean+dz/len*along],left:P3=[base[0]-dz/len*.004,groundY+.003,base[2]+dx/len*.004],right:P3=[base[0]+dz/len*.004,groundY+.003,base[2]-dx/len*.004];tri(left,right,tip,j%2?[.16,.37,.12]:[.25,.48,.16]);}
+ const s=[{o:-outerWidth,y:groundY},{o:-topWidth/2,y:crestY},{o:-bedWidth/2,y:bedY},{o:bedWidth/2,y:bedY},{o:topWidth/2,y:crestY},{o:outerWidth,y:groundY}];
+ for(let j=0;j<s.length-1;j++){const u=s[j],v=s[j+1],k:[number,number,number]=j===0||j===4?[.34,.27,.15]:j===1||j===3?[.39,.25,.13]:[.30,.20,.12];quad(point(a,u.o,u.y),point(b,u.o,u.y),point(b,v.o,v.y),point(a,v.o,v.y),k);}
+ for(const side of [-1,1]){const center=side*(topWidth/2+.004),half=.009;quad(point(a,center-half,crestY+.002),point(b,center-half,crestY+.002),point(b,center+half,crestY+.002),point(a,center+half,crestY+.002),[.22,.39,.15]);const count=Math.max(2,Math.ceil(len/(detailLevel===0?.12:.065)));
+  for(let j=0;j<=count;j++){const t=(j+.23)/(count+1),px=a.x+(b.x-a.x)*t,pz=a.z+(b.z-a.z)*t,base=point({x:px,z:pz},center,crestY+.004),lean=side*.008,along=((j%3)-1)*.006,tip:P3=[base[0]+nx*lean+dx/len*along,crestY+.044+(j%3)*.009,base[2]+nz*lean+dz/len*along],left:P3=[base[0]-dz/len*.004,crestY+.004,base[2]+dx/len*.004],right:P3=[base[0]+dz/len*.004,crestY+.004,base[2]-dx/len*.004];tri(left,right,tip,j%2?[.16,.37,.12]:[.25,.48,.16]);}
  }
  quad(point(a,-bedWidth/2+.002,waterY),point(b,-bedWidth/2+.002,waterY),point(b,bedWidth/2-.002,waterY),point(a,bedWidth/2-.002,waterY),[.12,.43,.69]);
 }
 function pointInsideRing2D(p:P2,ring:P2[]){let inside=false;for(let i=0,j=ring.length-1;i<ring.length;j=i++){const a=ring[i],b=ring[j];if(((a.z>p.z)!==(b.z>p.z))&&(p.x<(b.x-a.x)*(p.z-a.z)/(b.z-a.z)+a.x))inside=!inside;}return inside;}
+function distanceToPath(p:P2,path:P2[]){let best=Infinity;for(let i=0;i<path.length-1;i++){const a=path[i],b=path[i+1],dx=b.x-a.x,dz=b.z-a.z,t=Math.max(0,Math.min(1,((p.x-a.x)*dx+(p.z-a.z)*dz)/(dx*dx+dz*dz||1))),x=a.x+t*dx,z=a.z+t*dz;best=Math.min(best,Math.hypot(p.x-x,p.z-z));}return best;}
 function makeMesh(rings:P2[][],assets:AssetPlacement[],lines:{kind:string;points:{x:number;z:number}[]}[],showImageryContext=false,solar:SolarState={altitude:Math.PI/2,azimuth:Math.PI,daylight:1},cloudCover=0,detailLevel=0,selectedId?:string|null){
  const positions:number[]=[],colors:number[]=[],uvs:number[]=[],textureMix:number[]=[];
  const tri=(a:P3,b:P3,c:P3,color:[number,number,number],uv?:[[number,number],[number,number],[number,number]],useTexture=false)=>{[a,b,c].forEach((p,i)=>{positions.push(...p);colors.push(...color);uvs.push(...(uv?.[i]||[0,0]));textureMix.push(useTexture?1:0);});};
@@ -298,7 +290,7 @@ function makeMesh(rings:P2[][],assets:AssetPlacement[],lines:{kind:string;points
  // item coordinates, geographic measurements, and pointer-to-layout transform unchanged.
  const padRatio=Math.min(padBaseW,padBaseD)/Math.max(padBaseW,padBaseD,1e-8),padTargetRatio=.94,padStretch=Math.max(1,padTargetRatio/Math.max(padRatio,1e-8));
  const padW=padBaseW<padBaseD?padBaseW*padStretch:padBaseW,padD=padBaseD<padBaseW?padBaseD*padStretch:padBaseD;
- addBox(tri,(minRX+maxRX)/2,(minRZ+maxRZ)/2,padW,padD,.12,.245,[.49,.37,.235]);
+ addBox(tri,(minRX+maxRX)/2,(minRZ+maxRZ)/2,padW,padD,.12,.30,[.49,.37,.235]);
  const drainagePaths=lines.filter(line=>line.kind==="drainage").map(line=>line.points).filter(path=>path.length>1);
  rings.forEach((ring)=>{
   if(!drainagePaths.length){
@@ -308,7 +300,7 @@ function makeMesh(rings:P2[][],assets:AssetPlacement[],lines:{kind:string;points
    // Subdivide the parcel surface and omit the narrow corridor occupied by the drainage channel.
    // This creates a real opening in the continuous field surface instead of painting a ditch over soil.
    const minX=Math.min(...ring.map(p=>p.x)),maxX=Math.max(...ring.map(p=>p.x)),minZ=Math.min(...ring.map(p=>p.z)),maxZ=Math.max(...ring.map(p=>p.z));
-   const cells=Math.max(72,Math.min(120,Math.ceil(Math.max(maxX-minX,maxZ-minZ)*30))),stepX=(maxX-minX)/cells,stepZ=(maxZ-minZ)/cells,cutRadius=.19;
+   const cells=Math.max(72,Math.min(120,Math.ceil(Math.max(maxX-minX,maxZ-minZ)*30))),stepX=(maxX-minX)/cells,stepZ=(maxZ-minZ)/cells,cutRadius=.158;
    const emitSurface=(a:P2,b:P2,c:P2)=>{const center={x:(a.x+b.x+c.x)/3,z:(a.z+b.z+c.z)/3};if(!pointInsideRing2D(center,ring))return;if(drainagePaths.some(path=>Math.min(distanceToPath(a,path),distanceToPath(b,path),distanceToPath(c,path),distanceToPath(center,path))<cutRadius))return;tri([a.x,.302,a.z],[b.x,.302,b.z],[c.x,.302,c.z],top,[uv(a),uv(b),uv(c)],true);};
    for(let iz=0;iz<cells;iz++)for(let ix=0;ix<cells;ix++){const x=minX+ix*stepX,z=minZ+iz*stepZ,a={x,z},b={x:x+stepX,z},c={x:x+stepX,z:z+stepZ},d={x,z:z+stepZ};emitSurface(a,b,c);emitSurface(a,c,d);}
   }

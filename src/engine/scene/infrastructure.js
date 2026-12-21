@@ -99,7 +99,7 @@ export function buildWaterways(farm, surface) {
       waterLevel: w.waterLevel, flowRateM3Hr: w.flowRateM3Hr, path: w.path,
       drainageAssetId: w.type === 'earthen_rill' ? 'sarina.agriculture.drainage-channel.trapezoid.v1' : null,
       crestPath: w.type === 'earthen_rill'
-        ? w.path.map(([x, z]) => [x, z, surface.featureY(x, z, 0.075)])
+        ? w.path.map(([x, z]) => [x, z, surface.featureY(x, z, 0.005)])
         : null,
       channel: finish(concrete),
       banks: finish(banks),
