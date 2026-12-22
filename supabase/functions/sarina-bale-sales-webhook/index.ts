@@ -2497,9 +2497,9 @@ Deno.serve(async (req: Request) => {
       const token = await createBuyerChannelLinkToken(String(senderId));
       await sendBaleMessage(
         chatId,
-        "برای اتصال همین حساب خریدار بله به تلگرام، در گفت‌وگوی خصوصی ربات SARINA در تلگرام این دستور را ارسال کن:\n\n/start buyerlink_" + token +
-          "\n\nکد تا ۱۰ دقیقه معتبر است. آن را فقط در ربات رسمی SARINA وارد کن.",
+        "برای اتصال همین حساب خریدار بله به تلگرام، کد زیر را در گفت‌وگوی خصوصی ربات رسمی SARINA در تلگرام استفاده کن. متن کد در پیام جداگانه ارسال شده تا بتوانی فقط همان را کپی کنی.\n\nدر تلگرام دستور /start buyerlink_ را پیش از کد قرار بده. اعتبار کد ۱۰ دقیقه است و آن را فقط در ربات رسمی وارد کن.",
       );
+      await sendBaleMessage(chatId, token);
       return json({ ok: true, buyer_channel_link_created: true });
     }
     if (buyerLinkTarget) {
