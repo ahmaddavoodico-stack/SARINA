@@ -113,7 +113,7 @@ export function templatesFor(model, quality = 'high') {
     case 'palm':
       return {
         trunk: tube({ rBottom: 1.18, rTop: 0.82, segments: hi ? 10 : 6 }),
-        frond: datePalmFrond({ length: 4.7, width: 0.52, droop: 0.34, segments: hi ? 10 : 6, leaflets: hi ? 8 : 5 }),
+        frond: datePalmFrond({ length: 4.7, width: 0.62, droop: 0.32, segments: hi ? 14 : 9, leaflets: hi ? 18 : 12 }),
         fruit: fruitBunch({ rings: hi ? 4 : 3, segments: hi ? 6 : 4 }),
       };
     case 'banana':
