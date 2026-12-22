@@ -2530,7 +2530,7 @@ Deno.serve(async (req: Request) => {
         chatId,
         result === "LINKED"
           ? "🌱 اتصال حساب شما با موفقیت انجام شد.\n\nحساب خریدار شما در تلگرام و بله اکنون به یک حساب واحد در SARINA متصل است.\n\nاز این پس می‌توانید از هر یک از این دو پیام‌رسان برای ادامه فعالیت، پیگیری سفارش‌ها و ارتباط با فروشندگان استفاده کنید. سوابق خرید و گفت‌وگوهای شما در هسته مرکزی SARINA نگهداری می‌شود.\n\nدیگر نیازی به ثبت‌نام یا ساخت حساب جداگانه ندارید."
-         buyerChannelLinkFailureMessage(result),
+          : buyerChannelLinkFailureMessage(result),
       );
       return json({ ok: true, buyer_channel_link_completed: result === "LINKED", link_result: result });
     }
