@@ -1,7 +1,7 @@
 import { entityRng, range } from '../core/rng.js';
 import { compose, packMatrices } from '../core/matrix.js';
 import { expandPlanting } from '../planting/layouts.js';
-import { getSpecies, estimateHeight } from '../planting/species.js';
+import { getSpecies, getSpeciesProfile, estimateHeight } from '../planting/species.js';
 import { MARGINS, buildExclusion } from './exclusions.js';
 import { MeshBuilder } from '../geo/meshBuilder.js';
 import { finish } from '../geo/arrays.js';
@@ -39,6 +39,7 @@ export function buildPlants(farm, surface) {
         speciesId: sp.id,
         model: sp.model,
         assetId: sp.assetId ?? null,
+        speciesProfile: getSpeciesProfile(sp.id),
         x: p.x,
         z: p.z,
         y: surface.groundY(p.x, p.z),
@@ -152,12 +153,15 @@ function buildBatch(sp, list, farmSeed) {
     list.forEach((r) => {
       const rng = variationFor(farmSeed, r.id);
       const h = r.attributes.heightM;
+      const morphology = sp.morphology;
       const trunkH = h * 0.42;
       const rad = sp.trunkRadiusM * range(rng, 0.92, 1.08);
       trunk.mats.push(compose([r.x, r.y, r.z], { yaw: range(rng, 0, TWO_PI) }, [rad, trunkH, rad]));
       trunk.cols.push(tint(rng, 0.92, 1.08));
-      const rx = (sp.crownSpreadM / 2) * range(rng, 0.9, 1.1);
-      canopy.mats.push(compose([r.x, r.y + h * 0.62, r.z], { yaw: range(rng, 0, TWO_PI) }, [rx, h * 0.3, rx]));
+      const rx = (sp.crownSpreadM / 2) * morphology.crownAspectX * range(rng, 0.9, 1.1);
+      const rz = (sp.crownSpreadM / 2) * morphology.crownAspectZ * range(rng, 0.9, 1.1);
+      const crownHeight = h * morphology.crownHeightRatio;
+      canopy.mats.push(compose([r.x, r.y + h * morphology.crownCenterRatio, r.z], { yaw: range(rng, 0, TWO_PI) }, [rx, crownHeight, rz]));
       canopy.cols.push(tint(rng, 0.9, 1.1));
     });
     const parts = [partOf('trunk', 'trunk', trunk, sp.colors.trunk), partOf('canopy', 'canopy', canopy, sp.colors.canopy)];
