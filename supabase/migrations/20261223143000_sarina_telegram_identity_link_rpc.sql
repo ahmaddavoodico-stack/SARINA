@@ -38,12 +38,14 @@ begin
     return 'CHALLENGE_INVALID';
   end if;
 
-  if not exists (
-    select 1
-      from public.users
-     where id = v_challenge.target_sarina_user_id
-       and account_status = 'active'
-  ) then
+  -- Hold a shared row lock so account suspension cannot race with linking.
+  perform 1
+    from public.users
+   where id = v_challenge.target_sarina_user_id
+     and account_status = 'active'
+   for share;
+
+  if not found then
     return 'SARINA_ACCOUNT_NOT_ACTIVE';
   end if;
 
@@ -55,6 +57,9 @@ begin
    for update;
 
   if not found or v_identity.identity_status <> 'active' then
+    update public.marketplace_identity_link_challenges
+       set failed_attempts = least(failed_attempts + 1, 5)
+     where id = v_challenge.id;
     return 'TELEGRAM_IDENTITY_NOT_READY';
   end if;
 
