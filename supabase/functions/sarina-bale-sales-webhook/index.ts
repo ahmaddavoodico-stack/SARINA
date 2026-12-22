@@ -2518,7 +2518,7 @@ Deno.serve(async (req: Request) => {
       await registerWebhook(pathSecret);
       await sendBaleMessage(
         chatId,
-        "سلام، به بازار مزرعه SARINA خوش آمدی. 🌱\nاینجا می‌توانی محصولات عرضه‌شده توسط کشاورزان را ببینی، فروشنده و شرایط عرضه را مقایسه کنی و درخواست خریدت را ثبت کنی.\n\nدسته موردنظرت را از کارت‌های تصویری زیر انتخاب کن.",
+        "سلام، به بازار مزرعه SARINA خوش آمدی. 🌱\nاینجا می‌توانی محصولات عرضه‌شده توسط کشاورزان را ببینی، فروشنده و شرایط عرضه را مقایسه کنی و درخواست خریدت را ثبت کنی.\n\nدسته موردنظرت را از کارت‌های تصویری زیر انتخاب کن.\n\nبرای اتصال حساب تلگرام به همین حساب خریدار، دستور «اتصال تلگرام» را بفرست.",
       );
       await sendBaleCategoryCards(chatId, senderId, await getBuyerCategories(getAdminClient()));
       return json({ ok: true, buyer_welcome: true, category_cards_sent: true });
