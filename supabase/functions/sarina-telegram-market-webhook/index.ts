@@ -329,7 +329,7 @@ async function handleBuyerChannelLinkCommand(message: TelegramMessage) {
   const token = await createBuyerChannelLinkToken("telegram", String(user.id), "bale");
   await sendMessage(
     message.chat.id,
-    "برای اتصال همین حساب خریدار به بله، کد زیر را در گفت‌وگوی خصوصی ربات رسمی SARINA در بله ارسال کن. کد در پیام جداگانه آمده تا بتوانی فقط همان را کپی کنی. در بله عبارت «اتصال » را پیش از کد قرار بده. اعتبار کد ۱۰ دقیقه است. اگر این درخواست را آغاز نکرده‌ای، کد را به کسی نده.",
+    "برای اتصال همین حساب خریدار به بله، کد زیر را در گفت‌وگوی خصوصی ربات رسمی SARINA در بله ارسال کن. کد در پیام جداگانه آمده تا بتوانی فقط همان را کپی کنی. در گفت‌وگوی خصوصی ربات SARINA در بله، فقط خود کد را بدون هیچ واژه یا علامت اضافه‌ای ارسال کن. اعتبار کد ۱۰ دقیقه است. اگر این درخواست را آغاز نکرده‌ای، کد را به کسی نده.",
   );
   await sendMessage(message.chat.id, token);
 }
@@ -382,6 +382,24 @@ async function handleStart(message: TelegramMessage) {
   await sendMessage(message.chat.id, "Welcome to SARINA 🌱\n\nNo farmer is alone. Choose your country or territory to begin.\n\nTo link your Bale buyer account later, send /connect_bale:", {
     inline_keyboard: [[{ text: "🌍 Choose country / territory", web_app: { url: WEB_APP_URL } }]],
   });
+}
+
+async function handleRawBuyerChannelLinkToken(message: TelegramMessage): Promise<boolean> {
+  const token = message.text?.trim().normalize("NFKC") ?? "";
+  if (!/^[a-f0-9]{64}$/i.test(token)) return false;
+  const user = message.from;
+  if (!user || !message.chat?.id || message.chat.type && message.chat.type !== "private") return false;
+  const identity = await upsertIdentity(user, message.chat.id, null, null);
+  if (identity.identity_status !== "active") {
+    await sendMessage(message.chat.id, "This account cannot access the SARINA marketplace at the moment.");
+    return true;
+  }
+  const result = await completeBuyerChannelLinkToken("telegram", String(user.id), displayName(user), token);
+  const response = result === "LINKED"
+    ? "🌱 اتصال حساب شما با موفقیت انجام شد.\\n\\nحساب خریدار شما در تلگرام و بله اکنون به یک حساب واحد در SARINA متصل است.\\n\\nاز این پس می‌توانید از هر یک از این دو پیام‌رسان برای ادامه فعالیت، پیگیری سفارش‌ها و ارتباط با فروشندگان استفاده کنید. سوابق خرید و گفت‌وگوهای شما در هسته مرکزی SARINA نگهداری می‌شود.\\n\\nدیگر نیازی به ثبت‌نام یا ساخت حساب جداگانه ندارید."
+    : "اتصال انجام نشد. ممکن است کد منقضی یا استفاده شده باشد، یا حساب مقصد شرایط اتصال را نداشته باشد. لطفاً از کانال مبدأ کد تازه بگیر.";
+  await sendMessage(message.chat.id, response);
+  return true;
 }
 
 async function handleCountry(callback: TelegramCallback, updateId: number) {
@@ -541,6 +559,8 @@ Deno.serve(async (req: Request) => {
   try {
     if (update.message?.text?.trim().split(/\s+/)[0].toLowerCase() === "/start") {
       await handleStart(update.message);
+    } else if (update.message?.text && /^[a-f0-9]{64}$/iu.test(update.message.text.trim().normalize("NFKC"))) {
+      await handleRawBuyerChannelLinkToken(update.message);
     } else if (update.message?.text && /^(?:\/connect_bale(?:@[A-Za-z0-9_]+)?|اتصال بله)$/iu.test(update.message.text.trim())) {
       await handleBuyerChannelLinkCommand(update.message);
     } else if (update.message?.web_app_data?.data) {
