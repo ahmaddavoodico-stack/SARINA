@@ -58,6 +58,54 @@ function getAdminClient() {
   });
 }
 
+async function ensureBaleBuyerCanonicalIdentity(
+  chatId: number | string,
+  senderId: number | string,
+  sender: Record<string, unknown>,
+): Promise<boolean> {
+  const admin = getAdminClient();
+  const externalUserId = String(senderId);
+  const { data: existing, error: lookupError } = await admin
+    .from("marketplace_channel_identities")
+    .select("id,identity_status")
+    .eq("channel", "bale")
+    .eq("external_user_id", externalUserId)
+    .maybeSingle();
+  if (lookupError) throw new Error("BALE_IDENTITY_LOOKUP_FAILED");
+  if (existing?.identity_status && existing.identity_status !== "active") return false;
+
+  const displayName = [sender.first_name, sender.last_name]
+    .filter((value) => typeof value === "string")
+    .join(" ").trim().slice(0, 160) || "Bale buyer";
+  const now = new Date().toISOString();
+  const identityPayload = {
+    channel: "bale",
+    external_user_id: externalUserId,
+    external_chat_id: String(chatId),
+    display_name: displayName,
+    last_seen_at: now,
+    updated_at: now,
+    ...(!existing ? { identity_status: "active" } : {}),
+  };
+  const { data: identity, error: saveError } = await admin
+    .from("marketplace_channel_identities")
+    .upsert(identityPayload, { onConflict: "channel,external_user_id" })
+    .select("id,identity_status")
+    .single();
+  if (saveError || !identity?.id || identity.identity_status !== "active") {
+    if (saveError) throw new Error("BALE_IDENTITY_SAVE_FAILED");
+    return false;
+  }
+  const { error: canonicalError } = await admin.rpc("ensure_marketplace_channel_buyer_user", {
+    p_channel: "bale",
+    p_external_user_id: externalUserId,
+    p_display_name: displayName,
+    p_locale: "fa",
+  });
+  if (canonicalError) throw new Error("BALE_CANONICAL_BUYER_CREATE_FAILED");
+  return true;
+}
+
 function getBotToken(): string {
   const token = Deno.env.get("SARINA_BALE_BOT_TOKEN") ?? "";
   if (!token || token.length > 256) throw new Error("BALE_BOT_TOKEN_MISSING");
@@ -2352,6 +2400,11 @@ Deno.serve(async (req: Request) => {
           (typeof callbackSenderId !== "number" && typeof callbackSenderId !== "string") || !callbackId) {
         return json({ ok: true, ignored: true });
       }
+      const callbackBuyerReady = await ensureBaleBuyerCanonicalIdentity(callbackChatId, callbackSenderId, callbackSender || {});
+      if (!callbackBuyerReady) {
+        await sendBaleMessage(callbackChatId, "این حساب در حال حاضر امکان استفاده از بازار سارینا را ندارد.");
+        return json({ ok: true, buyer_access_blocked: true });
+      }
       await answerBaleCallback(callbackId);
       if (callbackData === "service:wholesale") {
         await handleBaleOrderDraft(callbackChatId, callbackSenderId, updateId, "🔥 حراجی و خرید عمده", callbackSender || {});
@@ -2396,6 +2449,12 @@ Deno.serve(async (req: Request) => {
       (!text&&!voiceFileId)
     ) {
       return json({ ok: true, ignored: true });
+    }
+
+    const buyerReady = await ensureBaleBuyerCanonicalIdentity(chatId, senderId, sender);
+    if (!buyerReady) {
+      await sendBaleMessage(chatId, "این حساب در حال حاضر امکان استفاده از بازار سارینا را ندارد.");
+      return json({ ok: true, buyer_access_blocked: true });
     }
 
     if (isStartCommand(text)) {
