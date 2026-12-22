@@ -329,9 +329,9 @@ async function handleBuyerChannelLinkCommand(message: TelegramMessage) {
   const token = await createBuyerChannelLinkToken("telegram", String(user.id), "bale");
   await sendMessage(
     message.chat.id,
-    "برای اتصال همین حساب خریدار به بله، این کد یک‌بارمصرف را فقط در گفت‌وگوی خصوصی ربات رسمی SARINA در بله ارسال کن:\n\nاتصال " + token +
-      "\n\nاعتبار کد ۱۰ دقیقه است. اگر این درخواست را آغاز نکرده‌ای، کد را به کسی نده.",
+    "برای اتصال همین حساب خریدار به بله، کد زیر را در گفت‌وگوی خصوصی ربات رسمی SARINA در بله ارسال کن. کد در پیام جداگانه آمده تا بتوانی فقط همان را کپی کنی. در بله عبارت «اتصال » را پیش از کد قرار بده. اعتبار کد ۱۰ دقیقه است. اگر این درخواست را آغاز نکرده‌ای، کد را به کسی نده.",
   );
+  await sendMessage(message.chat.id, token);
 }
 
 async function handleStart(message: TelegramMessage) {
