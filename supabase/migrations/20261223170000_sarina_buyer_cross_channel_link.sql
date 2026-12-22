@@ -38,7 +38,10 @@ declare
   v_user public.users%rowtype;
   v_count integer;
 begin
-  if p_source_channel not in ('telegram','bale')
+  if p_source_channel is null
+     or p_target_channel is null
+     or p_challenge_hash is null
+     or p_source_channel not in ('telegram','bale')
      or p_target_channel not in ('telegram','bale')
      or p_source_channel = p_target_channel
      or p_source_external_user_id is null
@@ -213,7 +216,11 @@ begin
 
     if exists (select 1 from public.user_roles where user_id = v_target_user.id)
        or exists (select 1 from public.farms where owner_user_id = v_target_user.id)
-       or exists (select 1 from public.marketplace_sellers where owner_user_id = v_target_user.id) then
+       or exists (select 1 from public.marketplace_sellers where owner_user_id = v_target_user.id)
+       or exists (
+         select 1 from public.marketplace_channel_identities
+         where sarina_user_id = v_target_user.id and id <> v_target_identity.id
+       ) then
       return 'TARGET_ACCOUNT_HAS_NON_BUYER_DATA';
     end if;
 
