@@ -91,3 +91,18 @@
 - دو درخواست هم‌زمان نتوانند یک چالش را دوبار مصرف کنند.
 - هیچ داده‌ای از حساب‌های خریدار قدیمی صرفاً با شماره یا نام ادغام نشود.
 - آزمون‌ها روی شاخه کاری موفق باشند؛ سپس بازبینی انسانی پیش از هر اجرای migration یا انتشار انجام شود.
+
+
+## وضعیت استقرار زنده — ۲۳ دسامبر ۲۰۲۶
+
+- دو migration اتصال هویت با موفقیت روی پروژه Supabase اصلی اعمال شدند:
+  - `sarina_unified_identity_links` (نسخه ثبت‌شده در دیتابیس: `20261222214626`).
+  - `sarina_telegram_identity_link_rpc` (نسخه ثبت‌شده در دیتابیس: `20261222214636`).
+- Edge Function `sarina-telegram-market-webhook` با نسخه ۱۰ و `verify_jwt=false` مستقر شد. این تنظیم مانند نسخه قبلی حفظ شده است؛ مسیرهای حساس JWT حساب SARINA را در خود تابع با `auth.getUser()` بررسی می‌کنند و مسیر تکمیل اتصال، امضای Telegram Mini App را بررسی می‌کند.
+- کد تابع در commit `1252ebff8f5c84fa88ef03db27907fe6d0eefba3` قرار دارد. پیش از استقرار، یک escape ناخواسته در مرز تابع `getAdmin` اصلاح شد تا source قابل parse باشد.
+- بررسی SQL پس از استقرار تأیید کرد: جدول challenge و ستون `sarina_user_id` وجود دارند؛ RPC نصب شده؛ RLS جدول challenge روشن است؛ اجرای RPC برای `anon` و `authenticated` رد و برای `service_role` مجاز است.
+- در زمان بررسی، یک Telegram identity موجود بود و هنوز به حسابی متصل نشده بود؛ هیچ backfill یا ادغام خودکاری انجام نشده است.
+- Mini App از مسیر `/telegram-market/` روی alias شاخه کاری با HTTP 200 دریافت شد و HTML شامل Telegram WebApp SDK، مسیر `link_challenge` و اکشن `complete_identity_link` بود.
+- Vercel preview برای commit بالا با وضعیت READY ساخته شد؛ alias شاخه کاری به همان deployment اشاره می‌کند.
+- آزمون end-to-end با حساب واقعی SARINA و Telegram هنوز انجام نشده است؛ به این دلیل که نیازمند اقدام کاربر واردشده در اپ و بازکردن لینک در Telegram است. هیچ چالش واقعی ایجاد یا مصرف نشده است.
+- هیچ merge به `main` و هیچ انتشار Production در Vercel انجام نشده است.
