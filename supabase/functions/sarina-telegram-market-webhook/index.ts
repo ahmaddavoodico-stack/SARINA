@@ -337,7 +337,7 @@ async function handleStart(message: TelegramMessage) {
   const user = message.from;
   if (!user || message.chat.type && message.chat.type !== "private") return;
   const identity = await upsertIdentity(user, message.chat.id, null, null);
-  const startParameter = message.text?.trim().split(/\\s+/)[1] ?? "";
+  const startParameter = message.text?.trim().split(/\s+/)[1] ?? "";
   const buyerLinkMatch = startParameter.match(/^buyerlink_([a-f0-9]{64})$/i);
   if (buyerLinkMatch && identity.identity_status === "active") {
     const result = await completeBuyerChannelLinkToken("telegram", String(user.id), displayName(user), buyerLinkMatch[1]);
