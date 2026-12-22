@@ -1,6 +1,41 @@
 # مرحله دوم هویت یکپارچه SARINA — قرارداد اجرایی اتصال کانال‌ها
 
-وضعیت: طراحی اجرایی روی شاخه کاری؛ هنوز API یا migration جدیدی برای این مرحله منتشر نشده است.
+وضعیت به‌روزشده: گام 2A (اتصال تلگرام) در شاخه کاری پیاده‌سازی شده و build برنامه و بررسی سلامت کد موفق بوده‌اند. این قابلیت هنوز روی Supabase یا Vercel منتشر نشده و آزمون end-to-end با Telegram واقعی انجام نشده است.
+
+## آنچه اکنون در شاخه کاری پیاده‌سازی شده است
+
+- کنترل «اتصال حساب تلگرام» در پروفایل حساب SARINA؛ توکن نشست از Supabase Auth گرفته و فقط در header درخواست ارسال می‌شود.
+- endpoint ایجاد challenge، اعتبارسنجی JWT با `auth.getUser` سمت سرور، کنترل فعال بودن حساب و محدودیت حداکثر ۵ درخواست در ساعت.
+- challenge تصادفی ۲۵۶ بیتی؛ فقط hash آن در دیتابیس ذخیره می‌شود و عمر آن ۱۰ دقیقه است.
+- deep link به ربات SARINA؛ پارامتر start فقط یک توکن اتصال کوتاه‌عمر را حمل می‌کند.
+- تأیید صریح در Mini App؛ اعتبارسنجی HMAC داده Telegram Web App با حداکثر عمر ۱۰ دقیقه.
+- RPC تراکنشی و service-role-only برای مصرف یک‌باره challenge و پیوند دادن هویت موجود تلگرام به `public.users.id`.
+- جلوگیری از اتصال هویت مسدود/غیرفعال، اتصال یک Telegram identity به دو حساب، و اتصال دومین Telegram identity به یک حساب SARINA.
+- هیچ service-role key یا JWT حساب SARINA به Telegram Mini App منتقل نمی‌شود.
+
+### فایل‌های اجرایی گام 2A
+
+- `supabase/migrations/20261223130000_sarina_unified_identity_links.sql`
+- `supabase/migrations/20261223143000_sarina_telegram_identity_link_rpc.sql`
+- `supabase/functions/sarina-telegram-market-webhook/index.ts`
+- `apps/public-site/public/telegram-market/index.html`
+- `src/components/AccountProfileControl.tsx`
+
+### شواهد بررسی
+
+- GitHub Actions — SARINA PWA build: موفق.
+- GitHub Actions — SARINA code health: موفق.
+- این buildها برنامه وب را بررسی می‌کنند؛ به‌تنهایی compile/deploy تابع Edge، اجرای migration یا موفقیت اتصال واقعی تلگرام را اثبات نمی‌کنند.
+- migrationها فقط در شاخه کاری هستند؛ هیچ migration روی دیتابیس زنده اجرا نشده و هیچ تابع یا وب‌سایتی deploy نشده است.
+
+### آزمون‌های لازم پیش از انتشار
+
+1. ساخت challenge با JWT معتبر؛ رد JWT نامعتبر، حساب غیرفعال و درخواست ششم در یک ساعت.
+2. رد initData دستکاری‌شده، قدیمی، و challenge منقضی یا مصرف‌شده.
+3. اتصال موفق یک حساب تلگرام فعال؛ رد اتصال مجدد به حساب دیگر و رد اتصال دومین تلگرام به یک حساب SARINA.
+4. بررسی اینکه انتخاب کشور و سوابق/صندوق پیام فعلی پس از اتصال بدون تغییر باقی بمانند.
+
+
 
 ## یافته‌های تأییدشده از کد فعلی
 
