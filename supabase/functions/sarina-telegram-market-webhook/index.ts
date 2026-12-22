@@ -343,7 +343,13 @@ async function handleStart(message: TelegramMessage) {
   if (buyerLinkMatch && identity.identity_status === "active") {
     const result = await completeBuyerChannelLinkToken("telegram", String(user.id), displayName(user), buyerLinkMatch[1]);
     const response = result === "LINKED"
-      ? "حساب تلگرام با حساب خریدار بله در سارینا به‌صورت امن یکی شد. سوابق و سفارش‌های بازار به هویت مرکزی متصل هستند."
+      ? "🌱 اتصال حساب شما با موفقیت انجام شد.
+
+حساب خریدار شما در تلگرام و بله اکنون به یک حساب واحد در SARINA متصل است.
+
+از این پس می‌توانید از هر یک از این دو پیام‌رسان برای ادامه فعالیت، پیگیری سفارش‌ها و ارتباط با فروشندگان استفاده کنید. سوابق خرید و گفت‌وگوهای شما در هسته مرکزی SARINA نگهداری می‌شود.
+
+دیگر نیازی به ثبت‌نام یا ساخت حساب جداگانه ندارید."
       : "اتصال انجام نشد. ممکن است کد منقضی یا استفاده شده باشد، یا حساب مقصد شرایط اتصال را نداشته باشد. لطفاً از کانال مبدأ کد تازه بگیر.";
     await sendMessage(message.chat.id, response);
     return;
