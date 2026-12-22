@@ -280,11 +280,73 @@ async function upsertIdentity(user: TelegramUser, chatId: number, countryCode: s
   return data as { id: string; country_code: string | null; locale: string | null; identity_status: string };
 }
 
+async function createBuyerChannelLinkToken(
+  sourceChannel: "telegram" | "bale",
+  sourceExternalUserId: string,
+  targetChannel: "telegram" | "bale",
+): Promise<string> {
+  const bytes = crypto.getRandomValues(new Uint8Array(32));
+  const token = Array.from(bytes).map((byte) => byte.toString(16).padStart(2, "0")).join("");
+  const admin = getAdmin();
+  const { data, error } = await admin.rpc("create_marketplace_buyer_channel_link_challenge", {
+    p_source_channel: sourceChannel,
+    p_source_external_user_id: sourceExternalUserId,
+    p_target_channel: targetChannel,
+    p_challenge_hash: await sha256Hex(token),
+  });
+  if (error) throw new Error("BUYER_CHANNEL_LINK_CHALLENGE_CREATE_FAILED");
+  if (data !== "CREATED") throw new Error(typeof data === "string" ? data : "BUYER_CHANNEL_LINK_NOT_CREATED");
+  return token;
+}
+
+async function completeBuyerChannelLinkToken(
+  targetChannel: "telegram" | "bale",
+  targetExternalUserId: string,
+  targetDisplayName: string,
+  token: string,
+): Promise<string> {
+  if (!/^[a-f0-9]{64}$/i.test(token)) return "CHALLENGE_INVALID";
+  const admin = getAdmin();
+  const { data, error } = await admin.rpc("complete_marketplace_buyer_channel_link", {
+    p_target_channel: targetChannel,
+    p_target_external_user_id: targetExternalUserId,
+    p_target_display_name: targetDisplayName,
+    p_challenge_hash: await sha256Hex(token.toLowerCase()),
+  });
+  if (error) throw new Error("BUYER_CHANNEL_LINK_COMPLETION_FAILED");
+  return typeof data === "string" ? data : "BUYER_CHANNEL_LINK_REJECTED";
+}
+
+async function handleBuyerChannelLinkCommand(message: TelegramMessage) {
+  const user = message.from;
+  if (!user || !message.chat?.id || message.chat.type && message.chat.type !== "private") return;
+  const identity = await upsertIdentity(user, message.chat.id, null, null);
+  if (identity.identity_status !== "active") {
+    await sendMessage(message.chat.id, "This account cannot access the SARINA marketplace at the moment.");
+    return;
+  }
+  const token = await createBuyerChannelLinkToken("telegram", String(user.id), "bale");
+  await sendMessage(
+    message.chat.id,
+    "برای اتصال همین حساب خریدار به بله، این کد یک‌بارمصرف را فقط در گفت‌وگوی خصوصی ربات رسمی SARINA در بله ارسال کن:\n\nاتصال " + token +
+      "\n\nاعتبار کد ۱۰ دقیقه است. اگر این درخواست را آغاز نکرده‌ای، کد را به کسی نده.",
+  );
+}
+
 async function handleStart(message: TelegramMessage) {
   const user = message.from;
   if (!user || message.chat.type && message.chat.type !== "private") return;
   const identity = await upsertIdentity(user, message.chat.id, null, null);
-  const startParameter = message.text?.trim().split(/\s+/)[1] ?? "";
+  const startParameter = message.text?.trim().split(/\\s+/)[1] ?? "";
+  const buyerLinkMatch = startParameter.match(/^buyerlink_([a-f0-9]{64})$/i);
+  if (buyerLinkMatch && identity.identity_status === "active") {
+    const result = await completeBuyerChannelLinkToken("telegram", String(user.id), displayName(user), buyerLinkMatch[1]);
+    const response = result === "LINKED"
+      ? "حساب تلگرام با حساب خریدار بله در سارینا به‌صورت امن یکی شد. سوابق و سفارش‌های بازار به هویت مرکزی متصل هستند."
+      : "اتصال انجام نشد. ممکن است کد منقضی یا استفاده شده باشد، یا حساب مقصد شرایط اتصال را نداشته باشد. لطفاً از کانال مبدأ کد تازه بگیر.";
+    await sendMessage(message.chat.id, response);
+    return;
+  }
   const linkMatch = startParameter.match(/^link_([A-Za-z0-9_-]{43})$/);
   if (linkMatch && identity.identity_status === "active") {
     const linkUrl = WEB_APP_URL + "?link_challenge=" + encodeURIComponent(linkMatch[1]);
@@ -311,12 +373,12 @@ async function handleStart(message: TelegramMessage) {
       message.chat.id,
       "Welcome back to SARINA 🌱\n\nYour marketplace country: " + flag + " " + countryName +
         " (" + code + ").\nYour language: " + identity.locale +
-        ". You can change your language independently in settings.",
+        ". You can change your language independently in settings.\n\nTo link your Bale buyer account, send /connect_bale.",
       { inline_keyboard: [[{ text: "🌍 Change country / territory", web_app: { url: WEB_APP_URL } }]] },
     );
     return;
   }
-  await sendMessage(message.chat.id, "Welcome to SARINA 🌱\n\nNo farmer is alone. Choose your country or territory to begin:", {
+  await sendMessage(message.chat.id, "Welcome to SARINA 🌱\n\nNo farmer is alone. Choose your country or territory to begin.\n\nTo link your Bale buyer account later, send /connect_bale:", {
     inline_keyboard: [[{ text: "🌍 Choose country / territory", web_app: { url: WEB_APP_URL } }]],
   });
 }
@@ -478,6 +540,8 @@ Deno.serve(async (req: Request) => {
   try {
     if (update.message?.text?.trim().split(/\s+/)[0].toLowerCase() === "/start") {
       await handleStart(update.message);
+    } else if (update.message?.text && /^(?:\/connect_bale(?:@[A-Za-z0-9_]+)?|اتصال بله)$/iu.test(update.message.text.trim())) {
+      await handleBuyerChannelLinkCommand(update.message);
     } else if (update.message?.web_app_data?.data) {
       await handleWebAppCountry(update.message, update.update_id);
     } else if (update.callback_query?.data?.startsWith("country:")) {
