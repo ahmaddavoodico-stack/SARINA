@@ -13,6 +13,77 @@ import { datePalmFrond } from './datePalmFrond.js';
 
 const UP = [0, 1, 0];
 
+/**
+ * Date-palm trunk: gently tapered, subtly irregular, with the shallow
+ * repeating leaf-base scars that remain on mature Phoenix dactylifera trunks.
+ * Unit height (0..1), matching the instance transform convention.
+ */
+function datePalmTrunk({ segments = 14, rings = 18 } = {}) {
+  const b = new MeshBuilder();
+  const rows = [];
+  const radiusAt = (t, a) => {
+    const baseProfile = 1.12 - 0.26 * t + 0.035 * Math.sin(Math.PI * t);
+    const irregularity = 1 + 0.012 * Math.cos(a * 6 + t * 5.2) + 0.008 * Math.cos(a * 3 - t * 2.4);
+    return baseProfile * irregularity;
+  };
+  for (let r = 0; r <= rings; r++) {
+    const t = r / rings;
+    const row = [];
+    for (let s = 0; s <= segments; s++) {
+      const a = (s / segments) * Math.PI * 2;
+      const radius = radiusAt(t, a);
+      row.push(b.vertex(Math.cos(a) * radius, t, Math.sin(a) * radius));
+    }
+    rows.push(row);
+  }
+  for (let r = 0; r < rings; r++) {
+    for (let s = 0; s < segments; s++) {
+      const mid = ((s + 0.5) / segments) * Math.PI * 2;
+      const hint = [Math.cos(mid), 0, Math.sin(mid)];
+      const a = rows[r][s], bb = rows[r][s + 1];
+      const c = rows[r + 1][s + 1], d = rows[r + 1][s];
+      b.triFacing(a, bb, c, hint);
+      b.triFacing(a, c, d, hint);
+    }
+  }
+
+  // Mature date palms retain overlapping cut bases of old fronds. Model these
+  // as shallow, broad, beveled scales rather than smooth decorative rings.
+  // Their staggered spiral, uneven widths and raised shoulders break the
+  // uniform cylinder silhouette while keeping the geometry budget modest.
+  const scarRows = 13;
+  const scarsAround = 7;
+  for (let row = 0; row < scarRows; row++) {
+    const t = 0.08 + row * 0.064;
+    for (let k = 0; k < scarsAround; k++) {
+      const a = (k / scarsAround) * Math.PI * 2 + row * 0.39;
+      const halfWidth = 0.19 + 0.035 * Math.sin(row * 1.7 + k);
+      const halfHeight = 0.027 + 0.006 * Math.cos(k * 2.1 + row);
+      const radialLift = 0.035 + 0.008 * Math.sin(row + k * 1.3);
+      const points = [
+        [-halfWidth, -halfHeight, 0.002],
+        [ halfWidth, -halfHeight * 0.82, 0.002],
+        [ halfWidth * 0.72, halfHeight * 0.72, radialLift],
+        [-halfWidth * 0.72, halfHeight, radialLift * 0.82],
+        [0, halfHeight * 0.12, radialLift * 1.18],
+      ];
+      const ids = points.map(([u, v, lift]) => {
+        const angle = a + u / Math.max(0.55, radiusAt(t, a));
+        const y = Math.max(0.015, Math.min(0.985, t + v));
+        const radius = radiusAt(y, angle) + lift;
+        return b.vertex(Math.cos(angle) * radius, y, Math.sin(angle) * radius);
+      });
+      const hint = [Math.cos(a), 0.12, Math.sin(a)];
+      b.triFacing(ids[0], ids[1], ids[4], hint);
+      b.triFacing(ids[1], ids[2], ids[4], hint);
+      b.triFacing(ids[2], ids[3], ids[4], hint);
+      b.triFacing(ids[3], ids[0], ids[4], hint);
+    }
+  }
+  return b.toArrays();
+}
+
+
 export function tube({ rBottom = 1, rTop = 1, segments = 10 } = {}) {
   const b = new MeshBuilder();
   const bottom = [], top = [];
@@ -112,7 +183,7 @@ export function templatesFor(model, quality = 'high') {
   switch (model) {
     case 'palm':
       return {
-        trunk: tube({ rBottom: 1.18, rTop: 0.82, segments: hi ? 10 : 6 }),
+        trunk: datePalmTrunk({ segments: hi ? 14 : 8, rings: hi ? 18 : 10 }),
         frond: datePalmFrond({ length: 4.7, width: 0.52, droop: 0.34, segments: hi ? 10 : 6, leaflets: hi ? 8 : 5 }),
         fruit: fruitBunch({ rings: hi ? 4 : 3, segments: hi ? 6 : 4 }),
       };
