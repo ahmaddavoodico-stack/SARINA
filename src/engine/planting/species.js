@@ -52,7 +52,7 @@ registerSpecies('date_palm', {
   assetId: 'sarina.agriculture.date-palm.phoenix-dactylifera.v1',
   growth: { base: 1.2, perYear: 0.65, max: 12 }, frondCount: 14, trunkRadiusM: 0.36,
   crownSpreadM: 4.6, bunchesPerPlant: 3,
-  colors: { trunk: '#6e543c', frond: '#2e6b36', fruit: '#d97706' },
+  colors: { trunk: '#967653', frond: '#2e6b36', fruit: '#d97706' },
 });
 registerSpecies('banana', {
   label: 'Banana', latin: 'Musa spp.', model: 'banana',
