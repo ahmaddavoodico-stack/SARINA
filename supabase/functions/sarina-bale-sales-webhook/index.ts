@@ -124,6 +124,25 @@ async function createBuyerChannelLinkToken(
   return token;
 }
 
+function buyerChannelLinkFailureMessage(result: string): string {
+  const messages: Record<string, string> = {
+    CHALLENGE_INVALID: "این کد با هیچ درخواست اتصال فعالی تطبیق ندارد. از ربات مبدأ کد تازه بگیر و همان کد را بدون تغییر بفرست.",
+    CHALLENGE_ALREADY_USED: "این کد قبلاً استفاده شده است. اگر اتصال کامل نشده، از ربات مبدأ کد تازه بگیر.",
+    CHALLENGE_EXPIRED: "مهلت این کد تمام شده است. از ربات مبدأ کد تازه بگیر.",
+    CHALLENGE_LOCKED: "این کد به‌دلیل چند تلاش ناموفق قفل شده است. کد تازه بگیر.",
+    WRONG_TARGET_CHANNEL: "این کد برای پیام‌رسان دیگری صادر شده است. کد تازه را از مسیر درست دریافت کن.",
+    TARGET_IDENTITY_NOT_READY: "حساب این پیام‌رسان هنوز آماده اتصال نیست. ربات را یک‌بار باز کن و دوباره تلاش کن.",
+    SOURCE_IDENTITY_CHANGED: "حساب مبدأ در زمان اتصال تغییر کرده است. فرایند را از ابتدا با کد تازه شروع کن.",
+    SOURCE_ACCOUNT_NOT_ELIGIBLE: "حساب مبدأ شرایط اتصال خریدار را ندارد؛ سوابق آن دست‌نخورده باقی مانده است.",
+    TARGET_CHANNEL_ALREADY_LINKED: "این حساب مبدأ از قبل یک حساب در پیام‌رسان مقصد دارد؛ برای جلوگیری از ادغام اشتباه، اتصال متوقف شد.",
+    TARGET_ACCOUNT_NOT_MERGEABLE: "حساب مقصد در وضعیت فعلی قابل ادغام امن نیست. هیچ سابقه‌ای حذف نشده و بررسی دستی لازم است.",
+    TARGET_ACCOUNT_HAS_NON_BUYER_DATA: "حساب مقصد علاوه بر سوابق خریدار، داده‌های دیگری دارد که ادغام خودکارشان امن نیست. هیچ داده‌ای حذف نشده است.",
+    RATE_LIMITED: "تعداد درخواست‌های اتصال در این ساعت بیش از حد مجاز است. کمی بعد دوباره تلاش کن.",
+    INVALID_REQUEST: "درخواست اتصال معتبر نیست. از ربات مبدأ کد تازه بگیر.",
+  };
+  return messages[result] ?? "اتصال انجام نشد. کد تشخیصی: " + result + "؛ این کد را برای پشتیبانی SARINA نگه دار.";
+}
+
 async function completeBuyerChannelLinkToken(
   targetExternalUserId: string,
   displayName: string,
@@ -138,7 +157,9 @@ async function completeBuyerChannelLinkToken(
     p_challenge_hash: await sha256(token.toLowerCase()),
   });
   if (error) throw new Error("BALE_BUYER_CHANNEL_LINK_COMPLETE_FAILED");
-  return typeof data === "string" ? data : "BUYER_CHANNEL_LINK_REJECTED";
+  const outcome = typeof data === "string" ? data : "BUYER_CHANNEL_LINK_REJECTED";
+  console.info("SARINA_BUYER_CHANNEL_LINK_RESULT", JSON.stringify({ target_channel: "bale", result: outcome }));
+  return outcome;
 }
 
 function getBotToken(): string {
@@ -2509,7 +2530,7 @@ Deno.serve(async (req: Request) => {
         chatId,
         result === "LINKED"
           ? "🌱 اتصال حساب شما با موفقیت انجام شد.\n\nحساب خریدار شما در تلگرام و بله اکنون به یک حساب واحد در SARINA متصل است.\n\nاز این پس می‌توانید از هر یک از این دو پیام‌رسان برای ادامه فعالیت، پیگیری سفارش‌ها و ارتباط با فروشندگان استفاده کنید. سوابق خرید و گفت‌وگوهای شما در هسته مرکزی SARINA نگهداری می‌شود.\n\nدیگر نیازی به ثبت‌نام یا ساخت حساب جداگانه ندارید."
-          : "اتصال انجام نشد. ممکن است کد منقضی یا استفاده شده باشد، یا حساب مقصد شرایط اتصال را نداشته باشد. از ربات مبدأ کد تازه بگیر.",
+         buyerChannelLinkFailureMessage(result),
       );
       return json({ ok: true, buyer_channel_link_completed: result === "LINKED", link_result: result });
     }
