@@ -43,20 +43,20 @@ function miniAppJson(body: Record<string, unknown>, status = 200): Response {
     "cache-control": "no-store",
     "access-control-allow-origin": MINI_APP_ORIGIN,
     "access-control-allow-methods": "POST, OPTIONS",
-    "access-control-allow-headers": "content-type, x-sarina-miniapp-action",
+    "access-control-allow-headers": "content-type, authorization, x-sarina-miniapp-action",
     "access-control-max-age": "600",
     "vary": "Origin",
   } });
 }
 
-async function verifyTelegramInitData(initData: string): Promise<{ user: TelegramUser; hash: string } | null> {
+async function verifyTelegramInitData(initData: string, maxAgeSeconds = 86400): Promise<{ user: TelegramUser; hash: string } | null> {
   if (!BOT_TOKEN || !initData || initData.length > 8192) { console.warn("MINI_APP_AUTH_REJECTED", { reason: !BOT_TOKEN ? "bot_token_missing" : !initData ? "init_data_missing" : "init_data_too_long" }); return null; }
   const params = new URLSearchParams(initData);
   const receivedHash = (params.get("hash") ?? "").toLowerCase();
   if (!/^[a-f0-9]{64}$/.test(receivedHash)) { console.warn("MINI_APP_AUTH_REJECTED", { reason: "invalid_hash_format" }); return null; }
   const authDate = Number(params.get("auth_date"));
   const now = Math.floor(Date.now() / 1000);
-  if (!Number.isSafeInteger(authDate) || authDate > now + 60 || now - authDate > 86400) { console.warn("MINI_APP_AUTH_REJECTED", { reason: "invalid_auth_date" }); return null; }
+  if (!Number.isSafeInteger(authDate) || authDate > now + 60 || now - authDate > maxAgeSeconds) { console.warn("MINI_APP_AUTH_REJECTED", { reason: "invalid_auth_date" }); return null; }
   const rawUser = params.get("user");
   if (!rawUser) { console.warn("MINI_APP_AUTH_REJECTED", { reason: "user_missing" }); return null; }
   let user: TelegramUser;
@@ -101,7 +101,89 @@ async function handleMiniAppSelection(body: Record<string, unknown>): Promise<Re
   await sendMessage(verified.user.id, "Welcome to SARINA 🌱\n\nCountry saved: " + countryName + "\nStarting language: " + locale + "\n\nYou can change your language independently later. Your marketplace setup will continue in the next step.");
   return miniAppJson({ ok: true, country_code: code, locale });
 }
-function getAdmin() {
+
+async function sha256Hex(value: string): Promise<string> {
+  const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value)));
+  return Array.from(digest).map(byte => byte.toString(16).padStart(2, "0")).join("");
+}
+
+function newLinkToken(): string {
+  const bytes = crypto.getRandomValues(new Uint8Array(32));
+  let binary = "";
+  for (const byte of bytes) binary += String.fromCharCode(byte);
+  return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
+}
+
+async function handleCreateIdentityLink(req: Request): Promise<Response> {
+  const authorization = req.headers.get("authorization") ?? "";
+  const match = authorization.match(/^Bearer\s+(.+)$/i);
+  if (!match?.[1] || match[1].length > 4096) return miniAppJson({ ok: false, error: "SARINA_AUTH_REQUIRED" }, 401);
+
+  const admin = getAdmin();
+  const { data: authData, error: authError } = await admin.auth.getUser(match[1]);
+  if (authError || !authData.user || authData.user.is_anonymous) {
+    return miniAppJson({ ok: false, error: "SARINA_SESSION_INVALID" }, 401);
+  }
+
+  const { data: profile, error: profileError } = await admin.from("users")
+    .select("id,account_status")
+    .eq("auth_user_id", authData.user.id)
+    .maybeSingle();
+  if (profileError) throw new Error("SARINA_PROFILE_LOOKUP_FAILED");
+  if (!profile || profile.account_status !== "active") {
+    return miniAppJson({ ok: false, error: "SARINA_ACCOUNT_NOT_ACTIVE" }, 403);
+  }
+
+  const token = newLinkToken();
+  const challengeId = crypto.randomUUID();
+  const expiresAt = new Date(Date.now() + 10 * 60 * 1000).toISOString();
+  const { error: insertError } = await admin.from("marketplace_identity_link_challenges").insert({
+    channel: "telegram",
+    external_user_id: "pending:" + challengeId,
+    target_sarina_user_id: profile.id,
+    challenge_hash: await sha256Hex(token),
+    expires_at: expiresAt,
+  });
+  if (insertError) throw new Error("IDENTITY_LINK_CHALLENGE_CREATE_FAILED");
+
+  const botInfo = await telegram("getMe", {});
+  const username = botInfo?.result?.username;
+  if (typeof username !== "string" || !/^[A-Za-z0-9_]{5,32}$/.test(username)) {
+    throw new Error("TELEGRAM_BOT_USERNAME_UNAVAILABLE");
+  }
+  return miniAppJson({
+    ok: true,
+    expires_in_seconds: 600,
+    telegram_link: "https://t.me/" + username + "?start=link_" + token,
+  });
+}
+
+async function handleCompleteIdentityLink(body: Record<string, unknown>): Promise<Response> {
+  const initData = typeof body.init_data === "string" ? body.init_data : "";
+  const token = typeof body.challenge_token === "string" ? body.challenge_token : "";
+  if (!/^[A-Za-z0-9_-]{43}$/.test(token)) {
+    return miniAppJson({ ok: false, error: "INVALID_LINK_CHALLENGE" }, 400);
+  }
+  const verified = await verifyTelegramInitData(initData, 600);
+  if (!verified) return miniAppJson({ ok: false, error: "INVALID_OR_EXPIRED_TELEGRAM_SESSION" }, 401);
+
+  const admin = getAdmin();
+  const { data, error } = await admin.rpc("complete_marketplace_telegram_identity_link", {
+    p_challenge_hash: await sha256Hex(token),
+    p_external_user_id: String(verified.user.id),
+    p_external_chat_id: String(verified.user.id),
+    p_display_name: displayName(verified.user),
+  });
+  if (error) throw new Error("IDENTITY_LINK_COMPLETION_FAILED");
+  if (data !== "LINKED") {
+    const status = data === "TELEGRAM_IDENTITY_NOT_READY" ? 409 :
+      data === "SARINA_ACCOUNT_ALREADY_HAS_TELEGRAM" || data === "TELEGRAM_IDENTITY_ALREADY_LINKED" ? 409 :
+      data === "CHALLENGE_INVALID" || data === "CHALLENGE_ALREADY_USED" ? 410 : 400;
+    return miniAppJson({ ok: false, error: typeof data === "string" ? data : "IDENTITY_LINK_REJECTED" }, status);
+  }
+  return miniAppJson({ ok: true, linked: true });
+}
+\nfunction getAdmin() {
   if (!SUPABASE_URL || !SERVICE_ROLE_KEY) throw new Error("SUPABASE_ENV_MISSING");
   return createClient(SUPABASE_URL, SERVICE_ROLE_KEY, {
     auth: { persistSession: false, autoRefreshToken: false },
@@ -183,6 +265,15 @@ async function handleStart(message: TelegramMessage) {
   const user = message.from;
   if (!user || message.chat.type && message.chat.type !== "private") return;
   const identity = await upsertIdentity(user, message.chat.id, null, null);
+  const startParameter = message.text?.trim().split(/\s+/)[1] ?? "";
+  const linkMatch = startParameter.match(/^link_([A-Za-z0-9_-]{43})$/);
+  if (linkMatch && identity.identity_status === "active") {
+    const linkUrl = WEB_APP_URL + "?link_challenge=" + encodeURIComponent(linkMatch[1]);
+    await sendMessage(message.chat.id, "You requested to connect this Telegram account to your SARINA account. Continue only if you initiated this request while signed in to SARINA.", {
+      inline_keyboard: [[{ text: "Connect Telegram to SARINA", web_app: { url: linkUrl } }]],
+    });
+    return;
+  }
   if (identity.identity_status !== "active") {
     await sendMessage(message.chat.id, "This account cannot access the SARINA marketplace at the moment.");
     return;
@@ -312,20 +403,23 @@ Deno.serve(async (req: Request) => {
   const origin = req.headers.get("origin") ?? "";
   if (req.method === "OPTIONS") {
     if (origin !== MINI_APP_ORIGIN) return new Response(null, { status: 403 });
-    return new Response(null, { status: 204, headers: { "access-control-allow-origin": MINI_APP_ORIGIN, "access-control-allow-methods": "POST, OPTIONS", "access-control-allow-headers": "content-type, x-sarina-miniapp-action", "access-control-max-age": "600", "vary": "Origin" } });
+    return new Response(null, { status: 204, headers: { "access-control-allow-origin": MINI_APP_ORIGIN, "access-control-allow-methods": "POST, OPTIONS", "access-control-allow-headers": "content-type, authorization, x-sarina-miniapp-action", "access-control-max-age": "600", "vary": "Origin" } });
   }
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
-  if (req.headers.get("x-sarina-miniapp-action") === "select_country") {
+  const miniAppAction = req.headers.get("x-sarina-miniapp-action") ?? "";
+  if (["select_country", "create_identity_link", "complete_identity_link"].includes(miniAppAction)) {
     if (origin !== MINI_APP_ORIGIN) return miniAppJson({ ok: false, error: "ORIGIN_NOT_ALLOWED" }, 403);
     if (!(req.headers.get("content-type") ?? "").toLowerCase().includes("application/json")) return miniAppJson({ ok: false, error: "INVALID_CONTENT_TYPE" }, 415);
     try {
+      if (miniAppAction === "create_identity_link") return await handleCreateIdentityLink(req);
       const body: unknown = await req.json();
       if (!body || typeof body !== "object" || Array.isArray(body)) return miniAppJson({ ok: false, error: "INVALID_BODY" }, 400);
+      if (miniAppAction === "complete_identity_link") return await handleCompleteIdentityLink(body as Record<string, unknown>);
       return await handleMiniAppSelection(body as Record<string, unknown>);
     } catch (error) {
-      const code = error instanceof Error ? error.message : "MINI_APP_SELECTION_FAILED";
+      const code = error instanceof Error ? error.message : "MINI_APP_ACTION_FAILED";
       console.error("SARINA_TELEGRAM_MINI_APP_FAILED", code);
-      return miniAppJson({ ok: false, error: "SELECTION_FAILED" }, 500);
+      return miniAppJson({ ok: false, error: "MINI_APP_ACTION_FAILED" }, 500);
     }
   }
   const adminAction = req.headers.get("x-sarina-telegram-admin-secret") ?? "";
