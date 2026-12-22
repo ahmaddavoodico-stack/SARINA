@@ -13,6 +13,7 @@ on:
     paths:
       - "supabase/functions/sarina-sales-gateway/**"
       - "supabase/functions/sarina-bale-sales-webhook/**"
+      - "supabase/functions/sarina-telegram-market-webhook/**"
 
 permissions:
   contents: read
