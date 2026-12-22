@@ -2,6 +2,7 @@
 <html lang="en" dir="ltr">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#123f32"><title>Welcome to SARINA</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <style>
@@ -31,6 +32,8 @@ const localeByCountry={IR:"fa",IQ:"ar-IQ",AZ:"az",RU:"ru",CN:"zh-CN",MY:"ms",IN:
 const display=new Intl.DisplayNames(["en"],{type:"region"});
 const host=document.getElementById("countries"),search=document.getElementById("search"),count=document.getElementById("count"),status=document.getElementById("status");
 const linkToken=new URLSearchParams(window.location.search).get("link_challenge");
+// Keep the one-time token in memory only; remove it from the visible URL immediately.
+if(linkToken)window.history.replaceState(null,"",window.location.pathname);
 const linkPanel=document.getElementById("link-panel"),linkButton=document.getElementById("link-button");
 if(linkToken&&/^[A-Za-z0-9_-]{43}$/.test(linkToken)){
 linkPanel.style.display="block";
