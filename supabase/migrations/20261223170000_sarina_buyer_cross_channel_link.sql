@@ -193,8 +193,29 @@ begin
       where buyer_user_id = v_target_user.id;
     update public.marketplace_buyer_requirements set buyer_user_id = v_challenge.source_sarina_user_id
       where buyer_user_id = v_target_user.id;
-    update public.marketplace_cart_items set buyer_user_id = v_challenge.source_sarina_user_id
+
+    -- Merge duplicate cart lines before changing the owner to respect the
+    -- unique (buyer_user_id, product_id) constraint and preserve quantities.
+    update public.marketplace_cart_items source_cart
+      set quantity = source_cart.quantity + target_cart.quantity,
+          updated_at = now()
+      from public.marketplace_cart_items target_cart
+      where source_cart.buyer_user_id = v_challenge.source_sarina_user_id
+        and target_cart.buyer_user_id = v_target_user.id
+        and source_cart.product_id = target_cart.product_id;
+
+    delete from public.marketplace_cart_items target_cart
+      where target_cart.buyer_user_id = v_target_user.id
+        and exists (
+          select 1 from public.marketplace_cart_items source_cart
+          where source_cart.buyer_user_id = v_challenge.source_sarina_user_id
+            and source_cart.product_id = target_cart.product_id
+        );
+
+    update public.marketplace_cart_items set buyer_user_id = v_challenge.source_sarina_user_id,
+      updated_at = now()
       where buyer_user_id = v_target_user.id;
+
     update public.marketplace_conversations set buyer_user_id = v_challenge.source_sarina_user_id
       where buyer_user_id = v_target_user.id;
     update public.marketplace_messages set sender_user_id = v_challenge.source_sarina_user_id
