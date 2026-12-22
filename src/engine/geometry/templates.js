@@ -13,6 +13,43 @@ import { datePalmFrond } from './datePalmFrond.js';
 
 const UP = [0, 1, 0];
 
+/**
+ * Date-palm trunk: gently tapered, subtly irregular, with the shallow
+ * repeating leaf-base scars that remain on mature Phoenix dactylifera trunks.
+ * Unit height (0..1), matching the instance transform convention.
+ */
+function datePalmTrunk({ segments = 14, rings = 18 } = {}) {
+  const b = new MeshBuilder();
+  const rows = [];
+  for (let r = 0; r <= rings; r++) {
+    const t = r / rings;
+    const y = t;
+    const baseProfile = 1.12 - 0.26 * t + 0.035 * Math.sin(Math.PI * t);
+    const scarWave = Math.cos(t * Math.PI * 2 * 13);
+    const row = [];
+    for (let s = 0; s <= segments; s++) {
+      const a = (s / segments) * Math.PI * 2;
+      const spiral = Math.cos(a * 6 + t * 5.2);
+      const irregularity = 1 + 0.012 * spiral + 0.008 * Math.cos(a * 3 - t * 2.4);
+      const scar = 1 + 0.012 * scarWave;
+      const radius = baseProfile * irregularity * scar;
+      row.push(b.vertex(Math.cos(a) * radius, y, Math.sin(a) * radius));
+    }
+    rows.push(row);
+  }
+  for (let r = 0; r < rings; r++) {
+    for (let s = 0; s < segments; s++) {
+      const mid = ((s + 0.5) / segments) * Math.PI * 2;
+      const hint = [Math.cos(mid), 0, Math.sin(mid)];
+      const a = rows[r][s], bb = rows[r][s + 1];
+      const c = rows[r + 1][s + 1], d = rows[r + 1][s];
+      b.triFacing(a, bb, c, hint);
+      b.triFacing(a, c, d, hint);
+    }
+  }
+  return b.toArrays();
+}
+
 export function tube({ rBottom = 1, rTop = 1, segments = 10 } = {}) {
   const b = new MeshBuilder();
   const bottom = [], top = [];
@@ -112,7 +149,7 @@ export function templatesFor(model, quality = 'high') {
   switch (model) {
     case 'palm':
       return {
-        trunk: tube({ rBottom: 1.18, rTop: 0.82, segments: hi ? 10 : 6 }),
+        trunk: datePalmTrunk({ segments: hi ? 14 : 8, rings: hi ? 18 : 10 }),
         frond: datePalmFrond({ length: 4.7, width: 0.62, droop: 0.32, segments: hi ? 14 : 9, leaflets: hi ? 18 : 12 }),
         fruit: fruitBunch({ rings: hi ? 4 : 3, segments: hi ? 6 : 4 }),
       };
