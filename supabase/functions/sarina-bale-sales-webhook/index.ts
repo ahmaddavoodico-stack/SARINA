@@ -106,6 +106,7 @@ async function ensureBaleBuyerCanonicalIdentity(
   return true;
 }
 
+// Buyer cross-link completion is accepted only from a separately verified private Bale chat.
 async function createBuyerChannelLinkToken(
   sourceExternalUserId: string,
 ): Promise<string> {
