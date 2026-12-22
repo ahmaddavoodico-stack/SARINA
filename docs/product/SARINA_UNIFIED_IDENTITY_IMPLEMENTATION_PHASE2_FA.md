@@ -148,3 +148,16 @@
 - workflow به‌روزرسانی شد تا در push و pull request، webhook تلگرام را نیز با Deno type-check کند؛ اجرای جدید برای آخرین commit هنوز از GitHub تأیید نشده است.
 - تلاش برای اجرای dry-run هر دو migration در تراکنش موقت Supabase با timeout مواجه شد. بررسی read-only بعدی تأیید کرد جدول و RPC جدید ایجاد نشده‌اند و قید قبلی users برقرار است؛ بنابراین هیچ تغییر ماندگاری در دیتابیس زنده رخ نداده است.
 - تا پیش از اعمال migration و استقرار نسخه‌های جدید Edge Functionها، دستورهای جدید در ربات‌های زنده کار نمی‌کنند.
+
+
+---
+
+## وضعیت نهایی اتصال خریداران تلگرام و بله — انتشار زنده، ۲۳ دسامبر ۲۰۲۶
+
+- مهاجرت `sarina_channel_buyer_canonical_accounts` روی پروژه اصلی Supabase اعمال شد. قید `users_check` اکنون حساب‌های `marketplace_buyer` فاقد ایمیل/تلفن را نیز مجاز می‌داند؛ تابع ایجاد حساب canonical فقط برای `service_role` قابل اجراست.
+- مهاجرت `sarina_buyer_cross_channel_link` روی پروژه اصلی اعمال شد. جدول چالش با RLS فعال ساخته شد؛ خواندن جدول و اجرای RPCها برای `anon` و `authenticated` بسته و برای `service_role` مجاز است.
+- RPCهای `create_marketplace_buyer_channel_link_challenge` و `complete_marketplace_buyer_channel_link` با `SECURITY DEFINER` و `search_path = ''` نصب شدند. ورودی نامعتبر و challenge ناشناخته با probe بدون تغییر داده، پاسخ‌های مورد انتظار `SOURCE_IDENTITY_NOT_READY` و `CHALLENGE_INVALID` را برگرداندند.
+- قفل‌گذاری هویت‌ها و حساب‌ها با ترتیب قطعی انجام می‌شود تا اتصال‌های هم‌زمان در جهت مخالف به بن‌بست نرسند. ادغام حساب مقصد در صورت مشاهدهٔ ارجاع‌های غیرمجاز به داده‌های خارج از بازار یا هویت کانالی اضافه رد می‌شود.
+- Edge Function `sarina-telegram-market-webhook` به نسخه ۱۱ و `sarina-bale-sales-webhook` به نسخه ۷۸ مستقر شدند؛ هر دو با `verify_jwt=false` قبلی حفظ شدند. فایل کمکی `bale-order-guards.ts` نیز همراه تابع بله مستقر شد.
+- در بازهٔ بررسی پس از استقرار، لاگ‌های تازه‌ای از فراخوانی دو webhook دیده نشد؛ بنابراین هنوز اتصال واقعی دو حساب از سمت کاربر آزمایش نشده است. آزمون RPCهای منفی و کنترل مجوزها موفق‌اند، اما آزمون end-to-end واقعی همچنان لازم است.
+- تغییرات کد و مهاجرت‌ها در شاخه کاری `feature/farmer-portal-foundation` نگهداری می‌شوند؛ `main` و وب‌سایت Vercel در این مرحله تغییر داده نشده‌اند. نسخه‌های Edge Function و schema پایگاه داده روی Supabase زنده فعال‌اند.
