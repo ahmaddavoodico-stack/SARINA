@@ -202,6 +202,7 @@ begin
 
   update public.marketplace_channel_identities
     set sarina_user_id = v_challenge.source_sarina_user_id,
+        display_name = coalesce(nullif(left(btrim(p_target_display_name), 160), ''), display_name),
         updated_at = now()
     where id = v_target_identity.id;
 
