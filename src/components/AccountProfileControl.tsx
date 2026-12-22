@@ -1,5 +1,5 @@
 import {useEffect,useRef,useState} from "react";
-import {Camera,LoaderCircle,UserRound} from "lucide-react";
+import {Camera,LoaderCircle,UserRound,MessageCircle} from "lucide-react";
 import {supabase} from "../lib/supabase";
 
 type Props={userId:string;fullName:string;roleLabel:string;fallbackAvatarPath?:string|null;fallbackAvatarBucket?:"expert-avatars"|"profile-avatars";onOpenProfile?:()=>void};
@@ -10,6 +10,8 @@ export default function AccountProfileControl({userId,fullName,roleLabel,fallbac
  const [avatarUrl,setAvatarUrl]=useState<string|null>(null);
  const [busy,setBusy]=useState(false);
  const [notice,setNotice]=useState("");
+ const [telegramBusy,setTelegramBusy]=useState(false);
+ const [telegramLink,setTelegramLink]=useState("");
  useEffect(()=>{
   let active=true;
   async function load(){
@@ -25,6 +27,24 @@ export default function AccountProfileControl({userId,fullName,roleLabel,fallbac
   void load();
   return()=>{active=false;};
  },[userId,fallbackAvatarPath,fallbackAvatarBucket]);
+ async function beginTelegramLink(){
+  if(!supabase||telegramBusy)return;
+  setTelegramBusy(true);setTelegramLink("");setNotice("در حال ایجاد درخواست امن اتصال تلگرام...");
+  try{
+   const {data,error}=await supabase.auth.getSession();
+   if(error||!data.session?.access_token)throw new Error("نشست معتبر سارینا پیدا نشد؛ دوباره وارد حساب شوید.");
+   const response=await fetch("https://wwgkiclcpgpdktneovrx.supabase.co/functions/v1/sarina-telegram-market-webhook",{
+    method:"POST",
+    headers:{"Content-Type":"application/json","Authorization":"Bearer "+data.session.access_token,"x-sarina-miniapp-action":"create_identity_link"},
+    body:JSON.stringify({})
+   });
+   const result=await response.json();
+   if(!response.ok||!result.ok||typeof result.telegram_link!=="string")throw new Error(result.error||"ایجاد درخواست اتصال انجام نشد.");
+   setTelegramLink(result.telegram_link);
+   setNotice("درخواست اتصال ساخته شد و تا ۱۰ دقیقه اعتبار دارد. برای تکمیل، تلگرام را باز کنید.");
+  }catch(error){setNotice(error instanceof Error?error.message:"اتصال تلگرام آغاز نشد.");}
+  finally{setTelegramBusy(false);}
+ }
  async function chooseFile(file:File|null){
   if(!file||busy)return;
   if(!supabase){setNotice("اتصال امن به سامانه در دسترس نیست؛ پس از برقراری اتصال دوباره تلاش کنید.");return;}
@@ -62,7 +82,7 @@ export default function AccountProfileControl({userId,fullName,roleLabel,fallbac
    {avatarUrl?<img src={avatarUrl} alt={"تصویر پروفایل "+fullName}/>:<span className="sarina-account-avatar-fallback"><UserRound size={23}/></span>}
    <span className="sarina-account-avatar-camera">{busy?<LoaderCircle size={13} className="spin"/>:<Camera size={13}/>}</span>
   </button>
-  <div className="sarina-account-profile-copy"><button type="button" className="sarina-account-profile-name" onClick={onOpenProfile} disabled={!onOpenProfile}>{fullName||"کاربر سارینا"}</button><span>{roleLabel}</span>{notice&&<small role="status">{notice}</small>}</div>
+  <div className="sarina-account-profile-copy"><button type="button" className="sarina-account-profile-name" onClick={onOpenProfile} disabled={!onOpenProfile}>{fullName||"کاربر سارینا"}</button><span>{roleLabel}</span><button type="button" className="sarina-telegram-link-button" onClick={()=>void beginTelegramLink()} disabled={telegramBusy}>{telegramBusy?<LoaderCircle size={12} className="spin"/>:<MessageCircle size={12}/>} اتصال حساب تلگرام</button>{telegramLink&&<a className="sarina-telegram-link-open" href={telegramLink} target="_blank" rel="noopener noreferrer">باز کردن تلگرام و تأیید اتصال</a>}{notice&&<small role="status">{notice}</small>}</div>
   <input ref={inputRef} type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={event=>void chooseFile(event.currentTarget.files?.[0]||null)}/>
   <style>{`
    .sarina-account-profile{display:flex;align-items:center;gap:10px;min-width:0}
@@ -72,6 +92,7 @@ export default function AccountProfileControl({userId,fullName,roleLabel,fallbac
    .sarina-account-profile-copy{display:grid;gap:3px;min-width:0}
    .sarina-account-profile-copy .sarina-account-profile-name{font-size:12px;color:#294a34;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;border:0;background:transparent;padding:0;text-align:right;font:inherit;font-weight:700;cursor:pointer}.sarina-account-profile-copy .sarina-account-profile-name:disabled{cursor:default}
    .sarina-account-profile-copy>span{font-size:10px;color:#718174}
+   .sarina-telegram-link-button,.sarina-telegram-link-open{display:inline-flex;align-items:center;justify-content:center;gap:5px;width:max-content;max-width:100%;border:1px solid #d5e5d7;border-radius:9px;padding:5px 8px;background:#f4f8f2;color:#2d6542;font:inherit;font-size:10px;font-weight:700;text-decoration:none;cursor:pointer}.sarina-telegram-link-open{background:#e8f2e8;border-color:#a9c8ae}.sarina-telegram-link-button:disabled{opacity:.6;cursor:wait}
    .sarina-account-profile-copy small{font-size:9px;color:#39734a;max-width:180px}
    .sarina-account-avatar-button:disabled{opacity:.65;cursor:wait}
   `}</style>
