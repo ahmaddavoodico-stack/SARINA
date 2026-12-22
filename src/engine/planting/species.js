@@ -95,7 +95,7 @@ registerSpecies('date_palm', {
   morphology: { growthHabit: 'palm', leafType: 'pinnate', evergreen: true, crownForm: 'spreading' },
   visualTraits: ['single-stemmed palm', 'feather-shaped fronds', 'terminal crown'],
   assetId: 'sarina.agriculture.date-palm.phoenix-dactylifera.v1',
-  growth: { base: 1.2, perYear: 0.65, max: 12 }, frondCount: 20, trunkRadiusM: 0.36,
+  growth: { base: 1.2, perYear: 0.65, max: 12 }, frondCount: 14, trunkRadiusM: 0.36,
   crownSpreadM: 4.6, bunchesPerPlant: 3,
   colors: { trunk: '#967653', frond: '#2e6b36', fruit: '#d97706' },
 });
