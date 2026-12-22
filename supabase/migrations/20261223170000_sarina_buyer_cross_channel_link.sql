@@ -159,6 +159,15 @@ begin
     return 'TARGET_IDENTITY_NOT_READY';
   end if;
 
+  if exists (
+    select 1 from public.marketplace_channel_identities
+    where channel = p_target_channel
+      and sarina_user_id = v_challenge.source_sarina_user_id
+      and id <> v_target_identity.id
+  ) then
+    return 'TARGET_CHANNEL_ALREADY_LINKED';
+  end if;
+
   if v_target_identity.sarina_user_id is not null
      and v_target_identity.sarina_user_id <> v_challenge.source_sarina_user_id then
     select * into v_target_user
@@ -195,7 +204,7 @@ begin
 
     update public.users
       set account_status = 'closed',
-          registration_track = 'marketplace_buyer_merged',
+          registration_track = 'marketplace_buyer',
           updated_at = now()
       where id = v_target_user.id;
   end if;
