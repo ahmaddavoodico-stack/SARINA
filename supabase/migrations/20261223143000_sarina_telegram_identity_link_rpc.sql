@@ -38,6 +38,15 @@ begin
     return 'CHALLENGE_INVALID';
   end if;
 
+  if not exists (
+    select 1
+      from public.users
+     where id = v_challenge.target_sarina_user_id
+       and account_status = 'active'
+  ) then
+    return 'SARINA_ACCOUNT_NOT_ACTIVE';
+  end if;
+
   select *
     into v_identity
     from public.marketplace_channel_identities
