@@ -280,7 +280,7 @@ async function upsertIdentity(user: TelegramUser, chatId: number, countryCode: s
   return data as { id: string; country_code: string | null; locale: string | null; identity_status: string };
 }
 
-// Buyer-to-buyer linking proves control of both private messaging channels; it is separate from app-profile linking.
+// Buyer-to-buyer linking proves control of both private messaging channels; it is separate from app-profile linking. This handler only starts the flow from Telegram.
 async function createBuyerChannelLinkToken(
   sourceChannel: "telegram" | "bale",
   sourceExternalUserId: string,
