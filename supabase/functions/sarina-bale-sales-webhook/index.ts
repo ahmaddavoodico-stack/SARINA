@@ -2491,7 +2491,7 @@ Deno.serve(async (req: Request) => {
       return json({ ok: true, buyer_access_blocked: true });
     }
 
-    const buyerLinkTarget = /^اتصال\\s+([a-f0-9]{64})$/iu.exec(text.trim().normalize("NFKC"));
+    const buyerLinkTarget = /^اتصال\s+([a-f0-9]{64})$/iu.exec(text.trim().normalize("NFKC"));
     if (/^اتصال تلگرام$/u.test(text.trim().normalize("NFKC"))) {
       const token = await createBuyerChannelLinkToken(String(senderId));
       await sendBaleMessage(
