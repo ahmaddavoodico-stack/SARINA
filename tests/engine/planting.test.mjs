@@ -69,3 +69,32 @@ test('a new species can be registered without touching the renderer', () => {
   assert.equal(got.model, 'canopy');
   assert.throws(() => registerSpecies('bad', { model: 'hologram' }), /model must be one of/);
 });
+
+test('built-in species expose stable botanical profiles for the farm map', async () => {
+  const { listSpecies, getSpeciesProfile } = await import('../../src/engine/planting/species.js');
+  const catalogue = listSpecies();
+  for (const id of ['date_palm', 'banana', 'citrus', 'olive', 'pomegranate', 'fig', 'apple', 'pear', 'peach', 'walnut', 'grape']) {
+    const species = getSpecies(id);
+    const profile = getSpeciesProfile(id);
+    assert.ok(species, `missing species ${id}`);
+    assert.equal(profile.id, id);
+    assert.ok(profile.label);
+    assert.ok(profile.morphology.growthHabit);
+    assert.ok(profile.morphology.leafType);
+    assert.ok(profile.morphology.crownHeightRatio > 0);
+    assert.ok(profile.morphology.crownAspectX > 0);
+  }
+  assert.ok(catalogue.length >= 11);
+});
+
+test('species registration normalises invalid visual ratios and keeps taxonomy', () => {
+  const custom = registerSpecies('test_pistachio', {
+    label: 'Pistachio', latin: 'Pistacia vera', model: 'canopy',
+    taxonomy: { family: 'Anacardiaceae', genus: 'Pistacia' },
+    morphology: { crownHeightRatio: -1, crownAspectX: 1.2, crownForm: 'unknown' },
+  });
+  assert.equal(custom.taxonomy.family, 'Anacardiaceae');
+  assert.equal(custom.morphology.crownHeightRatio, 0.3);
+  assert.equal(custom.morphology.crownAspectX, 1.2);
+  assert.equal(custom.morphology.crownForm, 'rounded');
+});
