@@ -80,20 +80,30 @@ function addBox(tri:(a:P3,b:P3,c:P3,color:[number,number,number])=>void,x:number
 }
 function addPalmFrond(tri:(a:P3,b:P3,c:P3,color:[number,number,number])=>void,x:number,z:number,angle:number,length:number,baseY:number,index:number,detailLevel=2){
  const dx=Math.cos(angle),dz=Math.sin(angle),px=-dz,pz=dx;
- const segments=detailLevel===0?4:detailLevel===1?6:8,points:P3[]=[];
- for(let j=0;j<=segments;j++){const t=j/segments,reach=length*t,drop=length*(.05*t+.23*t*t),lift=Math.sin(t*Math.PI)*length*.13;points.push([x+dx*reach,baseY+lift-drop,z+dz*reach]);}
- const greens:[[number,number,number],[number,number,number],[number,number,number]]=[[.12,.34,.16],[.20,.46,.20],[.29,.55,.24]];
- const green=greens[index%3];
- for(let j=0;j<segments;j++){
-  const a=points[j],b=points[j+1],w0=length*(.095*(1-j/segments)+.012),w1=length*(.095*(1-(j+1)/segments)+.008);
-  const aL:P3=[a[0]+px*w0,a[1]+.012,a[2]+pz*w0],aR:P3=[a[0]-px*w0,a[1]+.012,a[2]-pz*w0],bL:P3=[b[0]+px*w1,b[1]+.008,b[2]+pz*w1],bR:P3=[b[0]-px*w1,b[1]+.008,b[2]-pz*w1];
-  tri(aL,aR,bR,green);tri(aL,bR,bL,[green[0]*.86,green[1]*.9,green[2]*.86]);
+ // More samples keep the rachis visibly curved without adding separate meshes.
+ const segments=detailLevel===0?6:detailLevel===1?10:14,points:P3[]=[];
+ for(let j=0;j<=segments;j++){
+  const t=j/segments,reach=length*t,drop=length*(.035*t+.19*t*t),lift=Math.sin(t*Math.PI)*length*.12;
+  points.push([x+dx*reach,baseY+lift-drop,z+dz*reach]);
  }
- // Individual leaflets along both sides create the characteristic feathered date-palm canopy.
+ const greens:[[number,number,number],[number,number,number],[number,number,number]]=[[.16,.39,.18],[.22,.49,.22],[.30,.58,.27]];
+ const green=greens[index%3],shade:[number,number,number]=[green[0]*.78,green[1]*.88,green[2]*.78];
+ // A continuous, tapered central rachis gives each frond a stronger silhouette.
+ for(let j=0;j<segments;j++){
+  const a=points[j],b=points[j+1],w0=length*(.035*(1-j/segments)+.009),w1=length*(.035*(1-(j+1)/segments)+.006);
+  const aL:P3=[a[0]+px*w0,a[1]+.018,a[2]+pz*w0],aR:P3=[a[0]-px*w0,a[1]+.018,a[2]-pz*w0],bL:P3=[b[0]+px*w1,b[1]+.012,b[2]+pz*w1],bR:P3=[b[0]-px*w1,b[1]+.012,b[2]-pz*w1];
+  tri(aL,aR,bR,green);tri(aL,bR,bL,shade);
+ }
+ // Broad, individually readable pinnae angle back from both sides of the rachis.
  if(detailLevel>=1)for(let j=1;j<segments;j++)for(const side of [-1,1]){
-  const t=j/segments,p=points[j],next=points[Math.min(segments,j+1)],leafLen=length*(.20*(1-t)+.045),fan=length*(.075*(1-t)+.012),tipY=p[1]-leafLen*.38;
-  const root:P3=[p[0],p[1]+.006,p[2]],tip:P3=[p[0]+dx*leafLen+px*fan*side,tipY,p[2]+dz*leafLen+pz*fan*side],base:P3=[next[0],next[1],next[2]];
-  tri(root,base,tip,side===1?green:[green[0]*.78,green[1]*.88,green[2]*.8]);
+  const t=j/segments,p=points[j],next=points[Math.min(segments,j+1)];
+  const leafLen=length*(.30*(1-t)+.105),fan=length*(.15*(1-t)+.035),width=length*(.025*(1-t)+.009);
+  const root:P3=[p[0],p[1]+.018,p[2]];
+  const base:P3=[next[0]-dx*leafLen*.12+px*width*side,next[1]+.012,next[2]+pz*width*side];
+  const mid:P3=[p[0]-dx*leafLen*.52+px*fan*.52*side,p[1]-leafLen*.15,p[2]-dz*leafLen*.52+pz*fan*.52*side];
+  const tip:P3=[p[0]-dx*leafLen+px*fan*side,p[1]-leafLen*.30,p[2]-dz*leafLen+pz*fan*side];
+  tri(root,base,mid,side===1?green:shade);
+  tri(base,tip,mid,green);
  }
 }
 function addSphere(tri:(a:P3,b:P3,c:P3,color:[number,number,number])=>void,x:number,y:number,z:number,r:number,color:[number,number,number],segments=9){
@@ -110,7 +120,7 @@ function addAsset(tri:(a:P3,b:P3,c:P3,color:[number,number,number])=>void,item:A
    const trunkBands=detailLevel===0?4:detailLevel===1?5:7;for(let band=0;band<trunkBands;band++){const y0=y+height*band/trunkBands,y1=y+height*(band+1)/trunkBands,r=trunk*(1-band*.045);addCylinder(tri,x,z,r,y0,y1,12,band%2?[.39,.23,.12]:[.48,.29,.15]);}
    if(detailLevel>=1)for(let k=0;k<9;k++){const a=k*Math.PI*2/9;addCylinder(tri,x+Math.cos(a)*s*.018,z+Math.sin(a)*s*.018,s*.012,y+height*.48,y+height*.52,7,[.29,.17,.09]);}
    const crownY=y+height*.94;
-   const frondCount=detailLevel===0?2:detailLevel===1?5:9;for(let frond=0;frond<frondCount;frond++)addPalmFrond(tri,x,z,rotation+frond*Math.PI*2/frondCount,s*(.48+(frond%3)*.035),crownY,frond,detailLevel);
+   const frondCount=detailLevel===0?5:detailLevel===1?10:16;for(let frond=0;frond<frondCount;frond++)addPalmFrond(tri,x,z,rotation+frond*Math.PI*2/frondCount,s*(.48+(frond%3)*.035),crownY,frond,detailLevel);
    if(detailLevel>=2)for(let cluster=0;cluster<3;cluster++){const a=rotation+cluster*Math.PI*2/3,cx=x+Math.cos(a)*s*.13,cz=z+Math.sin(a)*s*.13;for(let fruit=0;fruit<4;fruit++){const aa=fruit*2.4;addCylinder(tri,cx+Math.cos(aa)*s*.035,cz+Math.sin(aa)*s*.035,s*.026,crownY-s*.22,crownY-s*.16,7,[.62,.35,.10]);}}
   }else if(isBanana){
    addCylinder(tri,x,z,s*.12,y,y+s*.28,9,[.38,.32,.16],[.52,.43,.22]);
