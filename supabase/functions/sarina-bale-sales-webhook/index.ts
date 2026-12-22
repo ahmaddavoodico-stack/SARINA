@@ -106,6 +106,40 @@ async function ensureBaleBuyerCanonicalIdentity(
   return true;
 }
 
+async function createBuyerChannelLinkToken(
+  sourceExternalUserId: string,
+): Promise<string> {
+  const bytes = crypto.getRandomValues(new Uint8Array(32));
+  const token = hex(bytes);
+  const admin = getAdminClient();
+  const { data, error } = await admin.rpc("create_marketplace_buyer_channel_link_challenge", {
+    p_source_channel: "bale",
+    p_source_external_user_id: sourceExternalUserId,
+    p_target_channel: "telegram",
+    p_challenge_hash: await sha256(token),
+  });
+  if (error) throw new Error("BALE_BUYER_CHANNEL_LINK_CREATE_FAILED");
+  if (data !== "CREATED") throw new Error(typeof data === "string" ? data : "BALE_BUYER_CHANNEL_LINK_NOT_CREATED");
+  return token;
+}
+
+async function completeBuyerChannelLinkToken(
+  targetExternalUserId: string,
+  displayName: string,
+  token: string,
+): Promise<string> {
+  if (!/^[a-f0-9]{64}$/i.test(token)) return "CHALLENGE_INVALID";
+  const admin = getAdminClient();
+  const { data, error } = await admin.rpc("complete_marketplace_buyer_channel_link", {
+    p_target_channel: "bale",
+    p_target_external_user_id: targetExternalUserId,
+    p_target_display_name: displayName,
+    p_challenge_hash: await sha256(token.toLowerCase()),
+  });
+  if (error) throw new Error("BALE_BUYER_CHANNEL_LINK_COMPLETE_FAILED");
+  return typeof data === "string" ? data : "BUYER_CHANNEL_LINK_REJECTED";
+}
+
 function getBotToken(): string {
   const token = Deno.env.get("SARINA_BALE_BOT_TOKEN") ?? "";
   if (!token || token.length > 256) throw new Error("BALE_BOT_TOKEN_MISSING");
@@ -2455,6 +2489,28 @@ Deno.serve(async (req: Request) => {
     if (!buyerReady) {
       await sendBaleMessage(chatId, "این حساب در حال حاضر امکان استفاده از بازار سارینا را ندارد.");
       return json({ ok: true, buyer_access_blocked: true });
+    }
+
+    const buyerLinkTarget = /^اتصال\\s+([a-f0-9]{64})$/iu.exec(text.trim().normalize("NFKC"));
+    if (/^اتصال تلگرام$/u.test(text.trim().normalize("NFKC"))) {
+      const token = await createBuyerChannelLinkToken(String(senderId));
+      await sendBaleMessage(
+        chatId,
+        "برای اتصال همین حساب خریدار بله به تلگرام، در گفت‌وگوی خصوصی ربات SARINA در تلگرام این دستور را ارسال کن:\n\n/start buyerlink_" + token +
+          "\n\nکد تا ۱۰ دقیقه معتبر است. آن را فقط در ربات رسمی SARINA وارد کن.",
+      );
+      return json({ ok: true, buyer_channel_link_created: true });
+    }
+    if (buyerLinkTarget) {
+      const displayName = [sender.first_name, sender.last_name].filter((value) => typeof value === "string").join(" ").slice(0, 160);
+      const result = await completeBuyerChannelLinkToken(String(senderId), displayName, buyerLinkTarget[1]);
+      await sendBaleMessage(
+        chatId,
+        result === "LINKED"
+          ? "اتصال امن انجام شد. حساب بله و تلگرام تو اکنون یک حساب خریدار واحد در سارینا هستند؛ سوابق خرید و گفت‌وگوها در هسته مرکزی نگهداری می‌شوند."
+          : "اتصال انجام نشد. ممکن است کد منقضی یا استفاده شده باشد، یا حساب مقصد شرایط اتصال را نداشته باشد. از ربات مبدأ کد تازه بگیر.",
+      );
+      return json({ ok: true, buyer_channel_link_completed: result === "LINKED", link_result: result });
     }
 
     if (isStartCommand(text)) {
