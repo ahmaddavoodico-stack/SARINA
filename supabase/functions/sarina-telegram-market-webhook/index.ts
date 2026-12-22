@@ -193,7 +193,7 @@ async function handleCompleteIdentityLink(body: Record<string, unknown>): Promis
   }
   return miniAppJson({ ok: true, linked: true });
 }
-\nfunction getAdmin() {
+function getAdmin() {
   if (!SUPABASE_URL || !SERVICE_ROLE_KEY) throw new Error("SUPABASE_ENV_MISSING");
   return createClient(SUPABASE_URL, SERVICE_ROLE_KEY, {
     auth: { persistSession: false, autoRefreshToken: false },
