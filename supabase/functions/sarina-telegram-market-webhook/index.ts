@@ -134,6 +134,15 @@ async function handleCreateIdentityLink(req: Request): Promise<Response> {
     return miniAppJson({ ok: false, error: "SARINA_ACCOUNT_NOT_ACTIVE" }, 403);
   }
 
+  const rateLimitSince = new Date(Date.now() - 60 * 60 * 1000).toISOString();
+  const { count, error: rateLimitError } = await admin.from("marketplace_identity_link_challenges")
+    .select("id", { count: "exact", head: true })
+    .eq("channel", "telegram")
+    .eq("target_sarina_user_id", profile.id)
+    .gte("created_at", rateLimitSince);
+  if (rateLimitError) throw new Error("IDENTITY_LINK_RATE_LIMIT_CHECK_FAILED");
+  if ((count ?? 0) >= 5) return miniAppJson({ ok: false, error: "IDENTITY_LINK_RATE_LIMITED" }, 429);
+
   const token = newLinkToken();
   const challengeId = crypto.randomUUID();
   const expiresAt = new Date(Date.now() + 10 * 60 * 1000).toISOString();
