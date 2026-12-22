@@ -143,6 +143,13 @@ async function handleCreateIdentityLink(req: Request): Promise<Response> {
   if (rateLimitError) throw new Error("IDENTITY_LINK_RATE_LIMIT_CHECK_FAILED");
   if ((count ?? 0) >= 5) return miniAppJson({ ok: false, error: "IDENTITY_LINK_RATE_LIMITED" }, 429);
 
+  // Validate the bot link target before creating a database challenge.
+  const botInfo = await telegram("getMe", {});
+  const username = botInfo?.result?.username;
+  if (typeof username !== "string" || !/^[A-Za-z0-9_]{5,32}$/.test(username)) {
+    throw new Error("TELEGRAM_BOT_USERNAME_UNAVAILABLE");
+  }
+
   const token = newLinkToken();
   const challengeId = crypto.randomUUID();
   const expiresAt = new Date(Date.now() + 10 * 60 * 1000).toISOString();
@@ -154,12 +161,6 @@ async function handleCreateIdentityLink(req: Request): Promise<Response> {
     expires_at: expiresAt,
   });
   if (insertError) throw new Error("IDENTITY_LINK_CHALLENGE_CREATE_FAILED");
-
-  const botInfo = await telegram("getMe", {});
-  const username = botInfo?.result?.username;
-  if (typeof username !== "string" || !/^[A-Za-z0-9_]{5,32}$/.test(username)) {
-    throw new Error("TELEGRAM_BOT_USERNAME_UNAVAILABLE");
-  }
   return miniAppJson({
     ok: true,
     expires_in_seconds: 600,
@@ -421,7 +422,14 @@ Deno.serve(async (req: Request) => {
     if (!(req.headers.get("content-type") ?? "").toLowerCase().includes("application/json")) return miniAppJson({ ok: false, error: "INVALID_CONTENT_TYPE" }, 415);
     try {
       if (miniAppAction === "create_identity_link") return await handleCreateIdentityLink(req);
-      const body: unknown = await req.json();
+      const rawBody = await req.text();
+      if (new TextEncoder().encode(rawBody).byteLength > MAX_BODY_BYTES) {
+        return miniAppJson({ ok: false, error: "REQUEST_TOO_LARGE" }, 413);
+      }
+      let body: unknown;
+      try { body = JSON.parse(rawBody); } catch {
+        return miniAppJson({ ok: false, error: "INVALID_JSON" }, 400);
+      }
       if (!body || typeof body !== "object" || Array.isArray(body)) return miniAppJson({ ok: false, error: "INVALID_BODY" }, 400);
       if (miniAppAction === "complete_identity_link") return await handleCompleteIdentityLink(body as Record<string, unknown>);
       return await handleMiniAppSelection(body as Record<string, unknown>);
@@ -463,8 +471,6 @@ Deno.serve(async (req: Request) => {
       await handleStart(update.message);
     } else if (update.message?.web_app_data?.data) {
       await handleWebAppCountry(update.message, update.update_id);
-    } else if (update.callback_query?.data?.startsWith("country:")) {
-      await handleCountry(update.callback_query, update.update_id);
     } else if (update.callback_query?.data?.startsWith("country:")) {
       await handleCountry(update.callback_query, update.update_id);
     }
