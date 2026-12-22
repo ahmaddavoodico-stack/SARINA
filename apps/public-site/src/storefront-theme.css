@@ -159,3 +159,162 @@ html[dir="ltr"] .cart-overlay{justify-content:flex-end}
 .category-card-title{display:block;min-height:34px;align-content:center;font-size:12px;font-weight:750;line-height:1.65}
 @media(max-width:1050px){.category-card-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
 @media(max-width:760px){.category-card-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.category-card{padding:6px;border-radius:12px;gap:6px}.category-card.selected{padding:5px}.category-image-frame{aspect-ratio:1/1;border-radius:8px}.category-image-placeholder{width:43px;height:43px;font-size:23px}.category-image-hint{font-size:8px;bottom:4px}.category-card-title{font-size:10px;min-height:38px}}
+
+
+/* SARINA Market — premium farm-to-table visual direction, phase 1.
+   Visual-only overrides: keep catalogue, buyer, cart and order logic unchanged. */
+:root{
+  --sarina-forest:#123d30;
+  --sarina-forest-deep:#0b2d23;
+  --sarina-leaf:#3d7650;
+  --sarina-gold:#c9a45f;
+  --sarina-cream:#f8f6ef;
+  --sarina-paper:#fffefa;
+  --sarina-ink:#19392d;
+  --sarina-muted:#758278;
+  --sarina-line:#e8e4d8;
+}
+body{background:var(--sarina-cream);color:var(--sarina-ink)}
+.topbar{
+  height:78px;padding-inline:clamp(18px,6vw,92px);
+  background:rgba(255,254,250,.94);border-bottom:1px solid #e8e3d7;
+  box-shadow:0 8px 30px rgba(19,54,38,.045)
+}
+.brand{font-size:19px;letter-spacing:2.7px;color:var(--sarina-forest)}
+.brand-mark{
+  width:40px;height:40px;border-radius:14px 14px 14px 4px;
+  background:linear-gradient(145deg,#8eb879,#1b6045);
+  box-shadow:0 7px 18px rgba(29,96,69,.2)
+}
+.hero{
+  min-height:590px;padding:clamp(62px,8vw,108px) clamp(22px,9vw,140px);
+  background-image:
+    linear-gradient(90deg,rgba(7,35,26,.88) 0%,rgba(7,35,26,.66) 48%,rgba(7,35,26,.2) 100%),
+    url("https://images.unsplash.com/photo-1500382017468-9049fed747ef?auto=format&fit=crop&w=2200&q=88");
+  background-position:center 52%;background-size:cover;
+  border-bottom:4px solid rgba(201,164,95,.65)
+}
+.hero-copy{max-width:680px}
+.hero .eyebrow{color:#e6d4a7;font-size:12px;letter-spacing:.35px}
+.hero h1{
+  color:#fff;font-size:clamp(43px,6vw,76px);line-height:1.35;
+  letter-spacing:-1.6px;margin:22px 0 16px;text-shadow:0 3px 24px #071d17a6
+}
+.hero h1 em{color:#e4c67f}
+.hero .lead{
+  display:block;max-width:540px;color:#f0f1e8;
+  font-size:15px;line-height:2.15;text-shadow:0 2px 12px #071d17a6
+}
+.hero-actions{margin-top:30px;gap:14px}
+.hero .primary{
+  background:linear-gradient(135deg,#e1c27d,#c6a05a);color:#183d2e;
+  border:1px solid rgba(255,255,255,.35);border-radius:999px;
+  padding:15px 25px;box-shadow:0 14px 32px rgba(0,0,0,.2)
+}
+.hero .primary:hover{transform:translateY(-2px);box-shadow:0 18px 36px rgba(0,0,0,.25)}
+.hero .secondary,.hero .farmer-link{display:inline-flex;color:#f5f2e8}
+.hero .farmer-link{margin-top:28px;border-color:#e4d7b080;font-size:12px}
+.market{padding:82px clamp(18px,7vw,112px);background:var(--sarina-cream)}
+.market-intro{max-width:800px;margin-bottom:44px}
+.market-intro .eyebrow{color:#9a7a43;letter-spacing:.6px}
+.market-intro h2{
+  color:var(--sarina-forest);font-size:clamp(32px,4vw,49px);
+  line-height:1.45;margin:12px 0
+}
+.market-intro h2 em{color:#78965d}
+.market-intro p{display:block;color:#788378;line-height:2.15;font-size:13px}
+.storefront{margin-top:38px;border-top:1px solid var(--sarina-line);padding-top:34px}
+.store-title h2{font-size:28px;color:var(--sarina-forest)}
+.store-title p{display:block;color:#7d877d;font-size:12px}
+.live-indicator{background:#edf3e8;border:1px solid #dfe9d7;color:#53764d}
+.store-controls{margin-top:24px}
+.section-tabs button,.category-filters button{
+  border-color:#e4dfd2;background:var(--sarina-paper);color:#647367;
+  border-radius:999px;padding:10px 17px
+}
+.section-tabs button.selected,.category-filters button.selected{
+  background:var(--sarina-forest);border-color:var(--sarina-forest);color:#fff
+}
+.store-search{
+  border-radius:999px;border-color:#e3dfd4;background:var(--sarina-paper);
+  box-shadow:0 6px 20px rgba(35,65,43,.035)
+}
+.category-browser{padding-top:22px}
+.category-card{
+  border-color:#e8e2d5;border-radius:16px;background:var(--sarina-paper);
+  box-shadow:0 6px 22px rgba(35,65,43,.035)
+}
+.category-card.selected{border-color:#638d61;background:#f7f8f0;box-shadow:0 0 0 3px #638d6119}
+.category-image-frame{
+  border:0;border-radius:12px;
+  background:radial-gradient(circle at 50% 35%,#fffefa 0%,#f2f1e5 70%,#e8eddf 100%);
+  box-shadow:inset 0 0 0 1px #e6e5d8
+}
+.category-image-placeholder{
+  border:1px solid #d9e2d1;background:#fffefa;color:#55794d;
+  box-shadow:0 5px 16px rgba(35,65,43,.06)
+}
+.category-image-hint{display:none}
+.category-card-title{color:#365544;font-size:12px;padding:3px 2px 5px}
+.product-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:22px;margin-top:28px}
+.product-card{
+  border:1px solid #e9e3d7;border-radius:18px;background:var(--sarina-paper);
+  box-shadow:0 9px 28px rgba(29,61,42,.055);overflow:hidden
+}
+.product-card:hover{transform:translateY(-5px);box-shadow:0 18px 42px rgba(29,61,42,.12)}
+.product-image{aspect-ratio:1.2/1;border-bottom:1px solid #eee9df}
+.product-image img{transition:transform .5s ease}
+.product-card:hover .product-image img{transform:scale(1.055)}
+.product-placeholder{background:radial-gradient(circle at 50% 30%,#fffefa,#e9efe2 85%)}
+.product-placeholder span{font-size:46px}
+.product-placeholder small{letter-spacing:2.5px;color:#9b895d}
+.quality-tag{background:rgba(255,254,250,.95);border:1px solid #eee5d2;color:#56714d}
+.product-info{padding:19px}
+.product-category{color:#9a7a43;font-weight:800;letter-spacing:.1px}
+.product-info h3{font-size:17px;color:var(--sarina-forest);margin-top:9px}
+.product-info>p{color:#7b857b;font-size:11px;line-height:2}
+.product-meta{border-top:1px solid #eee9df;color:#7e887d}
+.product-meta b{color:#286444;font-size:12px}
+.product-action,.product-add-to-cart{
+  border-radius:999px;padding:11px 14px;font-size:11px
+}
+.product-action{background:#edf3e8;color:#245b3f}
+.product-add-to-cart{border-color:#dfe8d8;color:#285f42;background:#fffefa}
+.principles{background:#f0f1e8;border-top:1px solid #e5e3d7;border-bottom:1px solid #e5e3d7}
+.principles h2,.wholesale-callout h2,.closing h2{color:var(--sarina-forest)}
+.wholesale-callout{background:#fffefa;border-top:1px solid var(--sarina-line)}
+.wholesale-callout .primary,.closing .primary{border-radius:999px;background:var(--sarina-forest)}
+.closing{background:linear-gradient(135deg,#edf2e8,#f5f0e3)}
+.site-footer{background:#fffefa;border-color:var(--sarina-line)}
+.cart-header-button,.buyer-login-button,.inbox-nav-button{border-radius:999px}
+.inquiry-modal,.buyer-auth-modal,.buyer-inbox-modal{border-radius:22px}
+@media(max-width:1050px){.product-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:760px){
+  .topbar{height:68px;padding:0 14px}
+  .hero{min-height:500px;padding:58px 22px;background-position:57% center}
+  .hero h1{font-size:clamp(39px,10.5vw,54px);line-height:1.5}
+  .hero .lead{font-size:13px;line-height:2}
+  .hero-actions{gap:10px}
+  .hero .primary{padding:13px 18px;font-size:11px}
+  .hero .secondary{font-size:11px}
+  .hero .farmer-link{font-size:10px;line-height:1.9}
+  .market{padding:52px 14px}
+  .market-intro{margin-bottom:28px}
+  .market-intro h2{font-size:31px}
+  .market-intro p{font-size:11px}
+  .store-title h2{font-size:21px}
+  .store-title p{font-size:10px}
+  .product-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:11px}
+  .product-info{padding:12px}
+  .product-info h3{font-size:14px}
+  .product-info>p{font-size:10px;line-height:1.8;min-height:48px}
+  .product-meta{font-size:9px}
+  .product-meta b{font-size:10px}
+  .category-card-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+  .category-card-title{font-size:10px}
+}
+@media(max-width:380px){
+  .product-grid{grid-template-columns:1fr}
+  .product-image{aspect-ratio:1.25/1}
+  .hero{min-height:470px}
+}
