@@ -268,6 +268,15 @@ async function upsertIdentity(user: TelegramUser, chatId: number, countryCode: s
     .select("id,country_code,locale,identity_status")
     .single();
   if (error || !data?.id) throw new Error("TELEGRAM_IDENTITY_SAVE_FAILED");
+  if (data.identity_status === "active") {
+    const { error: canonicalError } = await admin.rpc("ensure_marketplace_channel_buyer_user", {
+      p_channel: "telegram",
+      p_external_user_id: String(user.id),
+      p_display_name: displayName(user),
+      p_locale: locale ?? data.locale ?? "en",
+    });
+    if (canonicalError) throw new Error("TELEGRAM_CANONICAL_BUYER_CREATE_FAILED");
+  }
   return data as { id: string; country_code: string | null; locale: string | null; identity_status: string };
 }
 
