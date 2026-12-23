@@ -304,3 +304,36 @@ Before implementing the router or changing the active Mini Apps, close the remai
 - function versions and environment-specific secrets (names/status only; never values).
 
 Use that inventory to prepare the smallest backward-compatible migration and a feature-flagged test plan. Do not alter live schema or active webhooks as part of the inventory.
+
+
+## 14.1 Telegram Mini App authentication implementation audit (2026-12-23)
+
+A second read-only pass inspected the actual Mini App page, active Telegram Edge Function source, deployed legacy buyer-auth function, and relevant live database relationships. No code, schema, webhook, or deployment changes were made.
+
+### Verified current behavior
+
+- `/telegram-market/` is currently a country/territory selector and identity-link screen. It does not yet render the product catalog, cart, checkout, buyer inbox, or purchase history.
+- The active Telegram webhook verifies Mini App `initData` using Telegram's documented HMAC-SHA256 procedure and checks `auth_date`. Country selection currently accepts data up to 24 hours old; identity-link completion uses a 10-minute maximum age. A marketplace session bootstrap must use a short freshness window (10 minutes or less), not inherit the 24-hour country-selection window.
+- The Mini App currently sends separate requests to the Telegram webhook for country selection and identity-link completion. There is no reusable SARINA Mini App session issuance/validation path yet.
+- `public-marketplace-buyer-auth` is not suitable for this purpose: it accepts any non-empty `verification_code`, marks the buyer `unverified`, and returns `test_verification: true`. It also creates a 30-day session tied only to `marketplace_buyer_profiles`. Do not call it from Telegram/Bale Mini Apps or treat it as verified identity.
+- The live schema deliberately distinguishes canonical SARINA users from legacy marketplace buyer profiles. `marketplace_channel_identities.sarina_user_id` references `public.users.id`; `marketplace_buyer_sessions.buyer_profile_id` references `marketplace_buyer_profiles.id`. The current active channel identities resolve to one canonical user, while the existing buyer profile is not linked through `channel_external_user_id`.
+- Orders support both nullable `buyer_user_id` and nullable `buyer_profile_id`; inbox threads support nullable `buyer_profile_id` and nullable `buyer_channel_identity_id`. Cart rows are keyed by canonical `buyer_user_id`. This is a viable foundation for a canonical-user Mini App path, but existing Edge Functions still need a reviewed, backward-compatible identity resolver before using it.
+
+### Smallest safe implementation sequence
+
+1. Add a server-only channel-session store (opaque random bearer token; store only SHA-256 hash; channel, channel-identity ID, canonical SARINA user ID, creation/expiry/revocation/last-seen timestamps; short expiry; RLS enabled; no anon/authenticated grants or policies). The migration must be generated and reviewed through the normal Supabase migration workflow before application.
+2. Add one Telegram session-bootstrap action to the existing Mini App server boundary. Verify Telegram `initData` once with a maximum age of 10 minutes, resolve the active channel identity and canonical user on the server, then issue/reuse a short-lived session. Never accept a client-supplied canonical user ID.
+3. Build one shared Marketplace API for deterministic actions. Each Mini App operation makes one client request; the API validates the short-lived session, resolves its canonical identity, authorizes the operation, performs the domain operation, and responds directly. No LLM or bot round-trip for catalog/cart/order/inbox operations.
+4. Adapt order and inbox handlers to accept this verified channel session while retaining the existing website buyer-session path. For Mini App orders use the canonical `buyer_user_id` and verified `buyer_channel_identity_id`; do not fabricate or silently map a legacy buyer-profile ID.
+5. Update the Telegram Mini App UI to bootstrap once and reuse the short-lived session in memory/session storage. Add the catalog/cart/order/inbox screens only after the server-side identity contract and endpoint compatibility tests pass.
+6. Keep the existing public-site test-auth path isolated and visibly non-production until it is replaced by a separately verified website account-authentication flow.
+
+### Security and performance acceptance
+
+- A forged, expired, replayed/stale, or inactive Telegram `initData` is rejected before session creation.
+- A session is random, short-lived, revocable, stored only as a hash, and scoped to one verified channel identity and canonical SARINA user.
+- Client-supplied `sarina_user_id`, Telegram user ID, role, or verification flags never determine authorization.
+- No separate frontend `get session` request is needed after bootstrap; normal operations carry the short-lived session directly.
+- Existing website sessions and bot webhook behavior continue unchanged during migration.
+- Unit/contract tests cover valid and invalid signatures, stale timestamps, inactive identities, session expiry/revocation, cross-user access denial, and legacy website compatibility.
+- No live migration, active function deployment, main-branch change, or Production rollout occurs without the separately authorized rollout step.
