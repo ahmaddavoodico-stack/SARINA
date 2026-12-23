@@ -387,4 +387,7 @@ The Telegram storefront now bootstraps the signed Telegram Mini App `initData` t
 - Migration: `supabase/migrations/20261223190000_marketplace_telegram_buyer_session_bridge.sql`.
 - Updated files: `apps/public-site/src/main.jsx` and `supabase/functions/public-marketplace-buyer-auth/index.ts`.
 
+
+- The temporary channel-session token is retained in browser session storage while a first-time buyer completes the profile form, so a refresh does not force a second Telegram initData exchange. Existing schema constraints were checked read-only: `telegram` is an allowed preferred reply channel, and phone normalization remains 7–20 digits.
+
 This is branch-only code. The migration has not been applied to any database, the Edge Functions have not been deployed, and no end-to-end Mini App test has been claimed. The next gate is to run Deno tests/type checks, review/apply the migration only in an authorized development database, then deploy the session and buyer-auth functions together with the storefront and test one Telegram buyer from launch through inbox/order.
