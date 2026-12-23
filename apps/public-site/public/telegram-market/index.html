@@ -60,17 +60,84 @@ host.replaceChildren();
 if(!found.length){const e=document.createElement("div");e.className="empty";e.textContent="No match found. Try another spelling.";host.append(e);return}
 found.forEach(x=>{const b=document.createElement("button");b.type="button";b.className="country";b.innerHTML='<span class="flag" aria-hidden="true"></span><span class="country-name"></span><span class="code"></span>';b.querySelector(".flag").textContent=x.flag;b.querySelector(".country-name").textContent=x.name;b.querySelector(".code").textContent=x.code;b.addEventListener("click",()=>choose(x));host.append(b)});
 }
+const labels={
+ fa:{title:"بازار محصولات کشاورزی",sub:"محصولات عرضه‌شده مستقیم از سوی کشاورزان",search:"جست‌وجوی محصولات",empty:"هنوز محصول کشاورزی منتشرشده‌ای برای نمایش وجود ندارد.",country:"کشور بازار",change:"تغییر کشور",loading:"در حال دریافت محصولات کشاورزی…",price:"قیمت با استعلام",stock:"موجودی اعلام‌شده",unit:"واحد",origin:"مبدأ"},
+ ar:{title:"سوق المنتجات الزراعية",sub:"منتجات يقدمها المزارعون مباشرة",search:"ابحث عن المنتجات",empty:"لا توجد منتجات زراعية منشورة حالياً.",country:"بلد السوق",change:"تغيير البلد",loading:"جارٍ تحميل المنتجات الزراعية…",price:"السعر عند الطلب",stock:"المخزون المعلن",unit:"الوحدة",origin:"المنشأ"},
+ ru:{title:"Рынок сельхозпродукции",sub:"Продукция напрямую от фермеров",search:"Поиск товаров",empty:"Пока нет опубликованных сельскохозяйственных товаров.",country:"Страна рынка",change:"Изменить страну",loading:"Загрузка фермерской продукции…",price:"Цена по запросу",stock:"Заявленный запас",unit:"Единица",origin:"Происхождение"},
+ "zh-CN":{title:"农产品市场",sub:"来自农户的农产品",search:"搜索农产品",empty:"目前没有已发布的农产品。",country:"市场国家",change:"更改国家",loading:"正在加载农产品…",price:"价格面议",stock:"申报库存",unit:"单位",origin:"产地"},
+ ms:{title:"Pasaran Hasil Pertanian",sub:"Hasil terus daripada petani",search:"Cari produk",empty:"Belum ada produk pertanian diterbitkan.",country:"Negara pasaran",change:"Tukar negara",loading:"Memuatkan hasil pertanian…",price:"Harga atas permintaan",stock:"Stok dinyatakan",unit:"Unit",origin:"Asal"},
+ hi:{title:"कृषि उत्पाद बाज़ार",sub:"किसानों से सीधे कृषि उत्पाद",search:"उत्पाद खोजें",empty:"अभी कोई कृषि उत्पाद प्रकाशित नहीं है।",country:"बाज़ार देश",change:"देश बदलें",loading:"कृषि उत्पाद लोड हो रहे हैं…",price:"अनुरोध पर मूल्य",stock:"घोषित स्टॉक",unit:"इकाई",origin:"मूल स्थान"},
+ ur:{title:"زرعی مصنوعات کی منڈی",sub:"کسانوں کی براہِ راست پیشکش",search:"مصنوعات تلاش کریں",empty:"ابھی کوئی زرعی مصنوعات شائع نہیں ہوئی۔",country:"منڈی کا ملک",change:"ملک تبدیل کریں",loading:"زرعی مصنوعات لوڈ ہو رہی ہیں…",price:"قیمت دریافت کریں",stock:"اعلان کردہ ذخیرہ",unit:"اکائی",origin:"اصل"},
+ tg:{title:"Бозори маҳсулоти кишоварзӣ",sub:"Маҳсулот бевосита аз деҳқонон",search:"Ҷустуҷӯи маҳсулот",empty:"Ҳоло маҳсулоти кишоварзии нашршуда нест.",country:"Кишвари бозор",change:"Иваз кардани кишвар",loading:"Боркунии маҳсулоти кишоварзӣ…",price:"Нарх бо дархост",stock:"Захираи эълоншуда",unit:"Воҳид",origin:"Пайдоиш"},
+ az:{title:"Kənd təsərrüfatı məhsulları bazarı",sub:"Fermerlərdən birbaşa məhsullar",search:"Məhsul axtar",empty:"Hələ dərc edilmiş kənd təsərrüfatı məhsulu yoxdur.",country:"Bazar ölkəsi",change:"Ölkəni dəyiş",loading:"Kənd təsərrüfatı məhsulları yüklənir…",price:"Qiymət sorğu ilə",stock:"Bəyan edilmiş ehtiyat",unit:"Vahid",origin:"Mənşə"},
+ en:{title:"Agricultural Marketplace",sub:"Farm products offered directly by growers",search:"Search farm products",empty:"No published agricultural products are available yet.",country:"Market country",change:"Change country",loading:"Loading farm products…",price:"Price on request",stock:"Declared stock",unit:"Unit",origin:"Origin"}
+};
+function localized(locale){return labels[locale]||labels.en}
+function showCountryPicker(){
+ document.querySelector(".panel").innerHTML='<div class="eyebrow">WELCOME TO SARINA</div><h1 class="headline">A world of growers.<br>One community.</h1><p class="sub">No farmer is alone. Choose the country where you are based to discover your marketplace experience.</p><h2 class="section-title">Choose your country or territory</h2><div class="search-wrap"><span>⌕</span><input id="search" class="search" type="search" autocomplete="off" placeholder="Search by country name or code" aria-label="Search countries"></div><p class="count" id="count">All countries and territories</p><div class="countries" id="countries" aria-live="polite"></div><div class="status" id="status"></div><div class="foot">Your country helps SARINA tailor your marketplace.<br><b>Your language can be changed separately later.</b></div>';
+}
+async function loadCatalog(){
+ const tg=window.Telegram&&window.Telegram.WebApp;
+ if(!tg||!tg.initData)return;
+ status.style.display="block";status.textContent="Loading your agricultural marketplace…";
+ try{
+  const response=await fetch("https://wwgkiclcpgpdktneovrx.supabase.co/functions/v1/sarina-telegram-market-webhook",{method:"POST",headers:{"Content-Type":"application/json","x-sarina-miniapp-action":"get_catalog"},body:JSON.stringify({init_data:tg.initData})});
+  const data=await response.json();
+  if(!response.ok||!data.ok){if(data.error==="COUNTRY_NOT_SELECTED"){status.style.display="none";return}throw new Error(data.error||"CATALOG_LOAD_FAILED")}
+  renderCatalog(data);
+ }catch(e){status.style.display="block";status.textContent="We could not load the agricultural marketplace. Please reopen SARINA."}
+}
+function renderCatalog(data){
+ const t=localized(data.locale);const panel=document.querySelector(".panel");panel.replaceChildren();
+ const header=document.createElement("div");header.className="eyebrow";header.textContent="SARINA · "+t.country+": "+data.country_code;panel.append(header);
+ const title=document.createElement("h1");title.className="headline";title.textContent=t.title;panel.append(title);
+ const sub=document.createElement("p");sub.className="sub";sub.textContent=t.sub;panel.append(sub);
+ const change=document.createElement("button");change.className="link-button";change.style.marginBottom="14px";change.textContent=t.change;change.addEventListener("click",()=>{showCountryPicker();wireCountryPicker()});panel.append(change);
+ const searchBox=document.createElement("input");searchBox.className="search";searchBox.placeholder=t.search;searchBox.setAttribute("aria-label",t.search);panel.append(searchBox);
+ const list=document.createElement("div");list.style.cssText="display:grid;gap:12px;margin-top:14px";panel.append(list);
+ const currencyNames={USD:"USD",EUR:"EUR",IRR:"IRR",CNY:"CNY",RUB:"RUB",MYR:"MYR",INR:"INR",PKR:"PKR"};
+ const fmt=n=>Number(n).toLocaleString(data.locale||"en",{maximumFractionDigits:2});
+ function draw(q=""){
+  list.replaceChildren();const products=(data.products||[]).filter(p=>(p.name||"").toLocaleLowerCase().includes(q.toLocaleLowerCase())||(p.description||"").toLocaleLowerCase().includes(q.toLocaleLowerCase()));
+  if(!products.length){const empty=document.createElement("p");empty.className="sub";empty.textContent=t.empty;list.append(empty);return}
+  products.forEach(p=>{
+   const card=document.createElement("article");card.style.cssText="border:1px solid var(--line);border-radius:16px;background:#fff;padding:14px;display:grid;gap:8px";
+   const name=document.createElement("strong");name.style.cssText="font-size:17px;color:var(--green)";name.textContent=p.name||"Farm product";card.append(name);
+   if(p.description){const desc=document.createElement("p");desc.style.cssText="margin:0;color:var(--muted);font-size:13px;line-height:1.6";desc.textContent=p.description;card.append(desc)}
+   const meta=document.createElement("div");meta.style.cssText="display:flex;flex-wrap:wrap;gap:8px;color:var(--muted);font-size:11px";
+   const price=p.price===null?t.price:fmt(p.price)+" "+(currencyNames[p.currency]||p.currency||"")+" / "+(p.unit_label||t.unit);
+   const priceTag=document.createElement("span");priceTag.textContent=price;meta.append(priceTag);
+   const available=p.stock_qty===null?null:Math.max(0,Number(p.stock_qty)-Number(p.reserved_qty||0));
+   if(available!==null){const stock=document.createElement("span");stock.textContent=t.stock+": "+fmt(available)+" "+(p.unit_label||"");meta.append(stock)}
+   if(p.origin_country||p.origin_region){const origin=document.createElement("span");origin.textContent=t.origin+": "+[p.origin_region,p.origin_country].filter(Boolean).join(", ");meta.append(origin)}
+   card.append(meta);list.append(card);
+  });
+ }
+ searchBox.addEventListener("input",()=>draw(searchBox.value));draw();
+ const foot=document.createElement("div");foot.className="foot";foot.textContent="SARINA · No Farmer Is Alone";panel.append(foot);
+}
+function wireCountryPicker(){
+ const localSearch=document.getElementById("search"),localHost=document.getElementById("countries"),localCount=document.getElementById("count");
+ const localStatus=document.getElementById("status");
+ if(!localSearch||!localHost)return;
+ function renderCountries(query=""){
+  const q=query.trim().toLocaleLowerCase();const found=entries.filter(x=>x.name.toLocaleLowerCase().includes(q)||x.code.toLowerCase().includes(q));
+  localCount.textContent=q?found.length+" results":"All "+entries.length+" countries and territories";localHost.replaceChildren();
+  found.forEach(x=>{const b=document.createElement("button");b.type="button";b.className="country";b.innerHTML='<span class="flag" aria-hidden="true"></span><span class="country-name"></span><span class="code"></span>';b.querySelector(".flag").textContent=x.flag;b.querySelector(".country-name").textContent=x.name;b.querySelector(".code").textContent=x.code;b.addEventListener("click",()=>choose(x));localHost.append(b)});
+ }
+ localSearch.addEventListener("input",()=>renderCountries(localSearch.value));renderCountries();
+}
 function choose(country){
 const tg=window.Telegram&&window.Telegram.WebApp;
 if(!tg||!tg.initData){status.style.display="block";status.textContent="Preview mode: open this page from the SARINA Telegram bot to save your country.";return}
 status.style.display="block";status.textContent="Saving "+country.name+"…";
 fetch("https://wwgkiclcpgpdktneovrx.supabase.co/functions/v1/sarina-telegram-market-webhook",{method:"POST",headers:{"Content-Type":"application/json","x-sarina-miniapp-action":"select_country"},body:JSON.stringify({init_data:tg.initData,country_code:country.code})})
 .then(async response=>{const data=await response.json();if(!response.ok||!data.ok)throw new Error(data.error||"SAVE_FAILED");return data})
-.then(()=>{status.textContent="Country saved. Opening the SARINA marketplace…";setTimeout(()=>{window.location.assign("/")},350)})
+.then(()=>{status.textContent="Country saved. Opening the agricultural marketplace…";loadCatalog()})
 .catch(()=>{status.textContent="We could not save your selection. Please reopen SARINA and try again."});
 }
 search.addEventListener("input",()=>render(search.value));
 if(window.Telegram&&window.Telegram.WebApp){window.Telegram.WebApp.ready();window.Telegram.WebApp.expand();try{window.Telegram.WebApp.setHeaderColor("#123f32");window.Telegram.WebApp.setBackgroundColor("#123f32")}catch(e){}}
-render();
+render();loadCatalog();
 })();
 </script></body></html>
