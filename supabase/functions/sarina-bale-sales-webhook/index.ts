@@ -797,8 +797,7 @@ async function routeBaleOrderMessage(
 const BALE_MINI_APP_URL = "https://sarina-public-site.vercel.app/bale-market/";
 const MARKET_KEYBOARD = {
   keyboard: [
-    [{ text: "🛍 ورود به بازار SARINA", web_app: { url: BALE_MINI_APP_URL } }],
-    [{ text: "🧾 سوابق خرید" }],
+    [{ text: "🌱 ورود به مینی‌اپ SARINA", web_app: { url: BALE_MINI_APP_URL } }],
   ],
   resize_keyboard: true,
   is_persistent: true,
@@ -2529,7 +2528,7 @@ Deno.serve(async (req: Request) => {
           await sendBaleMessage(chatId, "درخواست خرید دریافت شد، اما اتصال سوابق آن به گفت‌وگوی بله تکمیل نشد. شماره پیگیری را از مینی‌اپ نگه دار.");
           return json({ ok: true, mini_app_order_linked: false });
         }
-        await sendBaleMessage(chatId, "درخواست خرید " + orderNumber + " به حساب بله شما متصل شد. پاسخ کشاورز و ادامه سفارش را از همین گفت‌وگو پیگیری کن.", MARKET_KEYBOARD);
+        await sendBaleMessage(chatId, "درخواست خرید " + orderNumber + " ثبت شد. ادامه پیگیری و مکاتبات را در مینی‌اپ SARINA انجام بده.", MARKET_KEYBOARD);
         return json({ ok: true, mini_app_order_linked: true, order_number: orderNumber });
       }
       return json({ ok: true, mini_app_data_ignored: true });
@@ -2562,7 +2561,7 @@ Deno.serve(async (req: Request) => {
       await ensureBaleBuyerCanonicalIdentity(chatId, senderId, sender);
       await sendBaleMessage(
         chatId,
-        "سلام، به بازار کشاورزان SARINA خوش آمدی. 🌱\\n\\nبرای مشاهده دسته‌بندی‌ها، محصولات، ثبت درخواست خرید و ادامه سفارش، مینی‌اپ بازار را باز کن.\\n\\nاگر مینی‌اپ را ببندی، از همین گفت‌وگو دوباره وارد بازار می‌شوی. سوابق خرید و پیام‌های کشاورز نیز از همین‌جا در دسترس هستند.\\n\\nبرای اتصال حساب تلگرام به همین حساب خریدار، دستور «اتصال تلگرام» را بفرست.",
+        "سلام، به SARINA خوش آمدی. 🌱\\n\\nبرای استفاده از بازار، ثبت و پیگیری سفارش‌ها، فاکتورها و مکاتبات فروشگاه‌ها، مینی‌اپ را باز کن. تمام خدمات اصلی در محیط مینی‌اپ در دسترس توست.\\n\\nاین گفت‌وگو فقط برای ورود دوباره و اعلان‌های ضروری نگه داشته می‌شود.",
         MARKET_KEYBOARD,
       );
       return json({ ok: true, buyer_welcome: true, mini_app_button: true });
@@ -2596,10 +2595,12 @@ Deno.serve(async (req: Request) => {
       return json({ ok: true, buyer_order_message: true });
     }
 
-    await sendBaleMessage(chatId,
-      "برای دیدن محصولات، یکی از دسته‌های تصویری را انتخاب کن. اجازه پیگیری فروشنده فقط در مرحله تأیید سفارش و به‌صورت جداگانه گرفته می‌شود.");
-    await sendBaleCategoryCards(chatId, senderId, await getBuyerCategories(getAdminClient()));
-    return json({ ok: true, market_menu_prompted: true, category_cards_sent: true });
+    await sendBaleMessage(
+      chatId,
+      "برای انجام کارهای بازار، مشاهده سفارش‌ها، فاکتورها و مکاتبات، لطفاً مینی‌اپ SARINA را باز کن. این گفت‌وگو برای ورود دوباره و اعلان‌های ضروری است.",
+      MARKET_KEYBOARD,
+    );
+    return json({ ok: true, mini_app_redirected: true });
   } catch (error) {
     const code = error instanceof Error ? error.message : "UNKNOWN";
     console.error("SARINA Bale Sales webhook failed", code.slice(0, 80));
