@@ -390,4 +390,13 @@ The Telegram storefront now bootstraps the signed Telegram Mini App `initData` t
 
 - The temporary channel-session token is retained in browser session storage while a first-time buyer completes the profile form, so a refresh does not force a second Telegram initData exchange. Existing schema constraints were checked read-only: `telegram` is an allowed preferred reply channel, and phone normalization remains 7–20 digits.
 
+
+### 14.3.1 Isolated validation results
+
+- GitHub Actions run `51395096009` completed successfully: public-site Vite build, order duplicate-decision tests, Deno type-check for `sarina-marketplace-session` and `public-marketplace-buyer-auth`, and Telegram initData verification tests all passed.
+- The new migration was applied successfully to an ephemeral PostgreSQL 17 service in GitHub Actions. Assertions passed for the canonical profile column, session table creation, RLS enabled, service-role access, and no anon/authenticated table access.
+- The independent SARINA TypeScript + Vite code-health workflow also completed successfully for the same commit.
+- This is isolated CI validation only. The connected Supabase account currently exposes one project and no development branches. The live project's schema and deployed Edge Functions remain unchanged; no migration or function was applied to the live project.
+- The session endpoint CORS allow-list was corrected to include Supabase JS `x-client-info` on both preflight and response paths.
+
 This is branch-only code. The migration has not been applied to any database, the Edge Functions have not been deployed, and no end-to-end Mini App test has been claimed. The next gate is to run Deno tests/type checks, review/apply the migration only in an authorized development database, then deploy the session and buyer-auth functions together with the storefront and test one Telegram buyer from launch through inbox/order.
