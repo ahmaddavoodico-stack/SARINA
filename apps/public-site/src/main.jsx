@@ -357,7 +357,7 @@ function InquiryModal({ product, buyer, sessionToken, onClose, onOpenInbox, init
   );
 }
 
-function BuyerAuthModal({ onClose, onSuccess }) {
+function BuyerAuthModal({ onClose, onSuccess, channelSessionToken = "" }) {
   const [form,setForm]=useState({first_name:"",last_name:"",phone:"",verification_code:""});
   const [sending,setSending]=useState(false),[error,setError]=useState("");
   const update=(key,value)=>setForm(current=>({...current,[key]:value}));
@@ -365,7 +365,7 @@ function BuyerAuthModal({ onClose, onSuccess }) {
     event.preventDefault();setError("");
     if(!supabase){setError("ارتباط با سامانه برقرار نیست.");return;}
     setSending(true);
-    const {data,error:invokeError}=await supabase.functions.invoke("public-marketplace-buyer-auth",{body:{action:"register",...form}});
+    const {data,error:invokeError}=await supabase.functions.invoke("public-marketplace-buyer-auth",{body:{action:"register",...form,...(channelSessionToken?{channel_session_token:channelSessionToken}:{})}});
     setSending(false);
     if(invokeError||!data?.ok||!data.session_token){setError(data?.error||"ورود انجام نشد؛ دوباره تلاش کنید.");return;}
     onSuccess(data);
@@ -375,17 +375,17 @@ function BuyerAuthModal({ onClose, onSuccess }) {
       <button className="inquiry-close" type="button" onClick={onClose} aria-label="بستن">×</button>
       <span className="eyebrow">SARINA MARKET · حساب خریدار</span>
       <h2 id="buyer-auth-title">ورود و ثبت‌نام خریدار</h2>
-      <p className="buyer-auth-intro">برای ادامه خرید، اطلاعات زیر را یک‌بار ثبت کنید. در این نسخه آزمایشی هر کد واردشده پذیرفته می‌شود و پیامکی ارسال نخواهد شد.</p>
+      <p className="buyer-auth-intro">برای تکمیل پرونده خریدار، اطلاعات تماس را یک‌بار ثبت کنید.</p>
       <form className="inquiry-form" onSubmit={submit}>
         <div className="inquiry-grid">
           <label>نام<input required minLength="2" maxLength="80" value={form.first_name} onChange={e=>update("first_name",e.target.value)} autoComplete="given-name" /></label>
           <label>نام خانوادگی<input required minLength="2" maxLength="80" value={form.last_name} onChange={e=>update("last_name",e.target.value)} autoComplete="family-name" /></label>
           <label className="inquiry-full">شماره تماس<input required type="tel" maxLength="40" value={form.phone} onChange={e=>update("phone",e.target.value)} placeholder="+98..." dir="ltr" autoComplete="tel" /></label>
-          <label className="inquiry-full">کد تأیید آزمایشی<input required maxLength="120" value={form.verification_code} onChange={e=>update("verification_code",e.target.value)} placeholder="هر مقداری وارد کنید پذیرفته می‌شود" /></label>
+          {!channelSessionToken&&<label className="inquiry-full">کد تأیید آزمایشی<input required maxLength="120" value={form.verification_code} onChange={e=>update("verification_code",e.target.value)} placeholder="هر مقداری وارد کنید پذیرفته می‌شود" /></label>}
         </div>
         {error&&<p className="inquiry-error" role="alert">{error}</p>}
         <button className="primary inquiry-submit" type="submit" disabled={sending}>{sending?"در حال ثبت اطلاعات...":"تأیید و ادامه"}</button>
-        <p className="inquiry-privacy">این ورود فقط برای آزمون فاز اول است؛ شماره تماس تأیید واقعی‌شده محسوب نمی‌شود.</p>
+        <p className="inquiry-privacy">{channelSessionToken?"هویت شما از طریق حساب تأییدشدهٔ تلگرام شناسایی شده است. شماره تماس فقط برای هماهنگی سفارش است و به‌معنای تأیید شماره نیست.":"این مسیر قدیمی سایت در حالت آزمایشی است؛ کد واردشده تأیید واقعی شماره محسوب نمی‌شود."}</p>
       </form>
     </section>
   </div>;
@@ -558,8 +558,9 @@ function App() {
   const [buyerInboxOpen, setBuyerInboxOpen] = useState(false);
   const [buyerAuthOpen, setBuyerAuthOpen] = useState(false);
   const [buyerSessionToken, setBuyerSessionToken] = useState(()=>{try{return sessionStorage.getItem("sarina_buyer_session_v1")||"";}catch{return "";}});
+  const [telegramChannelSessionToken, setTelegramChannelSessionToken] = useState("");
   const [buyer, setBuyer] = useState(null);
-  const [buyerSessionChecking,setBuyerSessionChecking]=useState(()=>{try{return Boolean(sessionStorage.getItem("sarina_buyer_session_v1"));}catch{return false;}});
+  const [buyerSessionChecking,setBuyerSessionChecking]=useState(()=>{try{return Boolean(sessionStorage.getItem("sarina_buyer_session_v1")||window.Telegram?.WebApp?.initData);}catch{return Boolean(window.Telegram?.WebApp?.initData);}});
   const requestProduct = (product, quantity = "") => {
     if (buyer && buyerSessionToken) { setSelectedProduct(product); setSelectedInitialQuantity(quantity); }
     else { setPendingProduct(product); setPendingInitialQuantity(quantity); if(!buyerSessionChecking)setBuyerAuthOpen(true); }
@@ -579,20 +580,61 @@ function App() {
   const removeFromCart = (productId) => setCartItems(current => current.filter(item => item.product.id !== productId));
   const handleBuyerAuthSuccess = (data) => {
     setBuyer(data.buyer);setBuyerSessionToken(data.session_token);
-    try{sessionStorage.setItem("sarina_buyer_session_v1",data.session_token);}catch{}
-    setBuyerAuthOpen(false);
+    try{sessionStorage.setItem("sarina_buyer_session_v1",data.session_token);sessionStorage.removeItem("sarina_telegram_channel_session_pending_v1");}catch{}
+    setTelegramChannelSessionToken("");setBuyerAuthOpen(false);
     if(pendingProduct){setSelectedProduct(pendingProduct);setSelectedInitialQuantity(pendingInitialQuantity);setPendingProduct(null);setPendingInitialQuantity("");}
   };
   const handleBuyerLogout = async () => {
     if(buyerSessionToken&&supabase) await supabase.functions.invoke("public-marketplace-buyer-auth",{body:{action:"logout",session_token:buyerSessionToken}});
-    try{sessionStorage.removeItem("sarina_buyer_session_v1");}catch{}
-    setBuyer(null);setBuyerSessionToken("");setBuyerInboxOpen(false);setSelectedProduct(null);setPendingProduct(null);
+    try{sessionStorage.removeItem("sarina_buyer_session_v1");sessionStorage.removeItem("sarina_telegram_channel_session_pending_v1");}catch{}
+    setTelegramChannelSessionToken("");setBuyer(null);setBuyerSessionToken("");setBuyerInboxOpen(false);setSelectedProduct(null);setPendingProduct(null);
   };
   const openBuyerInbox = () => { if(buyer&&buyerSessionToken)setBuyerInboxOpen(true);else setBuyerAuthOpen(true); };
 
+  useEffect(()=>{
+    let alive=true;
+    const telegram=window.Telegram?.WebApp;
+    if(!telegram?.initData||!supabase){setBuyerSessionChecking(false);return ()=>{alive=false;};}
+    let existingToken="",pendingChannelToken="";
+    try{
+      existingToken=sessionStorage.getItem("sarina_buyer_session_v1")||"";
+      pendingChannelToken=sessionStorage.getItem("sarina_telegram_channel_session_pending_v1")||"";
+    }catch{}
+    if(existingToken)return ()=>{alive=false;};
+    telegram.ready?.();telegram.expand?.();
+    (async()=>{
+      let channelToken=pendingChannelToken;
+      if(!channelToken){
+        const {data:bootstrapData,error:bootstrapError}=await supabase.functions.invoke("sarina-marketplace-session",{
+          body:{action:"bootstrap",init_data:telegram.initData}
+        });
+        if(!alive)return;
+        if(bootstrapError||!bootstrapData?.ok||!bootstrapData.session_token){
+          console.error("SARINA_TELEGRAM_SESSION_BOOTSTRAP_FAILED",bootstrapData?.error||bootstrapError?.message);
+          setBuyerSessionChecking(false);return;
+        }
+        channelToken=bootstrapData.session_token;
+        try{sessionStorage.setItem("sarina_telegram_channel_session_pending_v1",channelToken);}catch{}
+      }
+      const {data:resumeData,error:resumeError}=await supabase.functions.invoke("public-marketplace-buyer-auth",{
+        body:{action:"resume_channel",channel_session_token:channelToken}
+      });
+      if(!alive)return;
+      if(!resumeError&&resumeData?.ok&&resumeData.session_token&&resumeData.buyer){
+        try{sessionStorage.setItem("sarina_buyer_session_v1",resumeData.session_token);sessionStorage.removeItem("sarina_telegram_channel_session_pending_v1");}catch{}
+        setBuyer(resumeData.buyer);setBuyerSessionToken(resumeData.session_token);setBuyerSessionChecking(false);
+      }else if(!resumeError&&resumeData?.ok&&resumeData.profile_required){
+        setTelegramChannelSessionToken(channelToken);setBuyerAuthOpen(true);setBuyerSessionChecking(false);
+      }else{
+        console.error("SARINA_TELEGRAM_BUYER_RESUME_FAILED",resumeData?.error||resumeError?.message);
+        setBuyerSessionChecking(false);
+      }
+    })();
+    return ()=>{alive=false;};
+  },[]);
   useEffect(() => {
     let alive=true;
-    if(!buyerSessionToken){setBuyer(null);setBuyerSessionChecking(false);return ()=>{alive=false;};}
+    if(!buyerSessionToken){setBuyer(null);if(!window.Telegram?.WebApp?.initData)setBuyerSessionChecking(false);return ()=>{alive=false;};}
     setBuyerSessionChecking(true);
     supabase?.functions.invoke("public-marketplace-buyer-auth",{body:{action:"get",session_token:buyerSessionToken}})
       .then(({data,error})=>{
@@ -825,7 +867,7 @@ function App() {
       </footer>
       {cartOpen && <CartDrawer items={cartItems} onClose={() => setCartOpen(false)} onQuantityChange={updateCartQuantity} onRemove={removeFromCart} onContinue={item => { setCartOpen(false); requestProduct(item.product,item.quantity); }} />}
       {selectedProduct && buyer && buyerSessionToken && <InquiryModal product={selectedProduct} buyer={buyer} sessionToken={buyerSessionToken} initialQuantity={selectedInitialQuantity} onClose={() => setSelectedProduct(null)} onOpenInbox={openBuyerInbox} />}
-      {buyerAuthOpen && <BuyerAuthModal onClose={()=>{setBuyerAuthOpen(false);setPendingProduct(null);}} onSuccess={handleBuyerAuthSuccess} />}
+      {buyerAuthOpen && <BuyerAuthModal channelSessionToken={telegramChannelSessionToken} onClose={()=>{setBuyerAuthOpen(false);setPendingProduct(null);}} onSuccess={handleBuyerAuthSuccess} />}
       {buyerInboxOpen && buyer && buyerSessionToken && <BuyerInboxPanel sessionToken={buyerSessionToken} buyer={buyer} onClose={() => setBuyerInboxOpen(false)} />}
       <SarinaSalesChat onOpenInbox={openBuyerInbox} />
     </main>

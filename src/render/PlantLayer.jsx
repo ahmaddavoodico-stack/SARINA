@@ -37,13 +37,22 @@ export default function PlantLayer({ batches, templates, layers }) {
   );
 }
 
-function batchCentre(batch) {
+function nearestPlantDistance(batch, camera) {
+  // The first high-detail part is the trunk: one instance per plant. Measure
+  // against every plant, not the batch centroid, so a nearby tree stays crisp
+  // even when the rest of the orchard extends far beyond the camera.
   const first = batch.parts.high[0];
-  const m = first.matrices;
-  let x = 0, z = 0;
-  const n = first.instances;
-  for (let i = 0; i < n; i++) { x += m[i * 16 + 12]; z += m[i * 16 + 14]; }
-  return [x / n, z / n];
+  const matrices = first?.matrices;
+  if (!matrices?.length) return Infinity;
+  let nearest = Infinity;
+  for (let i = 0; i < batch.plantIds.length; i++) {
+    const dx = camera.position.x - matrices[i * 16 + 12];
+    const dz = camera.position.z - matrices[i * 16 + 14];
+    const distance = Math.hypot(dx, dz);
+    if (distance < nearest) nearest = distance;
+    if (nearest <= 12) break;
+  }
+  return nearest;
 }
 
 function SpeciesBatch({ batch, geometries }) {
@@ -52,8 +61,7 @@ function SpeciesBatch({ batch, geometries }) {
   const select = useFarmStore((s) => s.select);
   const hover = useFarmStore((s) => s.hover);
   const [lod, setLod] = useState('high');
-  const centre = useMemo(() => batchCentre(batch), [batch]);
-  const indexOf = useMemo(() => new Map(batch.plantIds.map((id, i) => [id, i])), [batch]);
+    const indexOf = useMemo(() => new Map(batch.plantIds.map((id, i) => [id, i])), [batch]);
 
   const selIndex = indexOf.has(selectedId) ? indexOf.get(selectedId) : null;
   const hovIndex = indexOf.has(hoveredId) ? indexOf.get(hoveredId) : null;
@@ -61,7 +69,7 @@ function SpeciesBatch({ batch, geometries }) {
 
   useFrame(({ camera }) => {
     if (++frame.current % 15) return;
-    const d = Math.hypot(camera.position.x - centre[0], camera.position.z - centre[1]);
+    const d = nearestPlantDistance(batch, camera);
     const next = d > LOD_DISTANCE ? 'low' : 'high';
     if (next !== lod) setLod(next);
   });

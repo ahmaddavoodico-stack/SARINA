@@ -8,10 +8,12 @@ on:
     paths:
       - "supabase/functions/sarina-sales-gateway/**"
       - "supabase/functions/sarina-bale-sales-webhook/**"
+      - "supabase/functions/sarina-telegram-market-webhook/**"
   pull_request:
     paths:
       - "supabase/functions/sarina-sales-gateway/**"
       - "supabase/functions/sarina-bale-sales-webhook/**"
+      - "supabase/functions/sarina-telegram-market-webhook/**"
 
 permissions:
   contents: read
@@ -34,3 +36,5 @@ jobs:
         run: deno test supabase/functions/sarina-bale-sales-webhook/bale-order-guards.test.ts
       - name: Type-check Bale webhook
         run: deno check supabase/functions/sarina-bale-sales-webhook/index.ts
+      - name: Type-check Telegram webhook
+        run: deno check supabase/functions/sarina-telegram-market-webhook/index.ts

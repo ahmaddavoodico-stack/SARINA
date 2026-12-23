@@ -30,6 +30,7 @@ function corridorInsideParcel(polygon, ring) {
   const centre = polygon.reduce((sum, p) => [sum[0] + p[0] / polygon.length, sum[1] + p[1] / polygon.length], [0, 0]);
   return pointInsideRing(centre, ring);
 }
+
 function distanceToRing(point, ring) {
   let minimum = Infinity;
   for (let i = 0; i < ring.length; i += 1) {

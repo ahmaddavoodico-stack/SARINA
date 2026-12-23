@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#123f32"><title>Welcome to SARINA</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+:root{color-scheme:light;--green:#123f32;--green2:#1d6b4d;--gold:#d8aa55;--ink:#203b30;--muted:#758278;--paper:#fbfcf8;--line:#e6ebe3}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(circle at 85% 0%,#285d4938,transparent 34%),linear-gradient(145deg,#102f27,#174b38 62%,#0d3027);font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--ink);padding:24px 16px calc(28px + env(safe-area-inset-bottom))}
+.shell{max-width:560px;margin:0 auto}.brand{display:flex;align-items:center;justify-content:center;gap:11px;color:#fff;margin:4px 0 22px}.mark{width:42px;height:42px;border:1px solid #d8aa5577;border-radius:14px;display:grid;place-items:center;color:#e5c27b;font-size:23px;background:#ffffff0b}.brand strong{font-size:18px;letter-spacing:2.4px}.brand small{display:block;color:#c6d6cc;font-size:10px;letter-spacing:2.2px;margin-top:2px}.panel{background:var(--paper);border:1px solid #ffffff88;border-radius:26px;padding:27px 22px 22px;box-shadow:0 24px 70px #061d1680}.eyebrow{text-align:center;color:var(--green2);font-size:11px;font-weight:800;letter-spacing:2.2px}.headline{text-align:center;font-size:29px;line-height:1.15;letter-spacing:-.7px;color:var(--green);margin:9px 0}.sub{text-align:center;color:var(--muted);font-size:14px;line-height:1.6;margin:0 auto 23px;max-width:370px}.section-title{font-size:14px;font-weight:750;margin:0 0 10px}.search-wrap{position:relative;margin-bottom:13px}.search-wrap span{position:absolute;left:14px;top:11px;font-size:17px;color:#829187}.search{width:100%;height:44px;border:1px solid var(--line);border-radius:13px;background:#fff;padding:0 14px 0 40px;font-size:14px;color:var(--ink);outline:none}.search:focus{border-color:#77a58b;box-shadow:0 0 0 3px #1d6b4d15}.count{font-size:11px;color:#89968d;margin:0 2px 9px}.countries{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;max-height:min(47vh,440px);overflow:auto;padding:2px 2px 8px;overscroll-behavior:contain}.country{min-width:0;display:flex;align-items:center;gap:9px;text-align:left;background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px 9px;min-height:52px;color:var(--ink);cursor:pointer;transition:border-color .15s,background .15s}.country:active{background:#edf5ee;border-color:#79a98b}.flag{font-size:22px;line-height:1;flex:0 0 27px;text-align:center}.country-name{font-size:12px;font-weight:650;line-height:1.25;overflow-wrap:anywhere}.code{margin-left:auto;color:#a0aaa2;font-size:9px;letter-spacing:.7px}.foot{border-top:1px solid var(--line);padding-top:15px;margin-top:8px;text-align:center;color:#89958d;font-size:11px;line-height:1.5}.foot b{color:#547765;font-weight:700}.status{display:none;position:sticky;bottom:10px;z-index:5;margin:12px 0 0;padding:13px;border:1px solid #d6e4d8;border-radius:12px;background:#fff;color:#285d43;text-align:center;font-size:13px;font-weight:700;box-shadow:0 8px 24px #102a1b22}.link-panel{display:none;margin:14px 0;padding:16px;border:1px solid #d9e7dc;border-radius:16px;background:#f2f7f1;text-align:center}.link-panel p{margin:0 0 13px;color:#496455;font-size:13px;line-height:1.55}.link-button{width:100%;min-height:48px;border:0;border-radius:12px;background:var(--green2);color:white;font-size:14px;font-weight:750;cursor:pointer}.empty{grid-column:1/-1;text-align:center;padding:24px;color:var(--muted);font-size:13px}.tiny{color:#d5e0d9;text-align:center;font-size:10px;margin-top:17px}
+@media(max-width:370px){.panel{padding:23px 15px 18px}.headline{font-size:25px}.country{gap:6px;padding:9px 7px}.country-name{font-size:11px}}
+</style></head>
+<body><main class="shell">
+<div class="brand"><div class="mark">✦</div><div><strong>SARINA</strong><small>THE HUMAN FIRST</small></div></div>
+<section class="panel">
+<div class="eyebrow">WELCOME TO SARINA</div>
+<h1 class="headline">A world of growers.<br>One community.</h1>
+<p class="sub">No farmer is alone. Choose the country where you are based to discover your marketplace experience.</p>
+<h2 class="section-title">Choose your country or territory</h2>
+<div class="search-wrap"><span>⌕</span><input id="search" class="search" type="search" autocomplete="off" placeholder="Search by country name or code" aria-label="Search countries"></div>
+<p class="count" id="count">All countries and territories</p>
+<div class="countries" id="countries" aria-live="polite"></div>
+<div class="status" id="status"></div><div class="link-panel" id="link-panel"><p>Connect this Telegram account to the SARINA account where you started this request. The link expires in 10 minutes.</p><button class="link-button" id="link-button" type="button">Connect Telegram to SARINA</button></div>
+<div class="foot">Your country helps SARINA tailor your marketplace.<br><b>Your language can be changed separately later.</b></div>
+</section><div class="tiny">SARINA · No Farmer Is Alone</div>
+</main>
+<script>
+(function(){
+const codes="AD AE AF AG AI AL AM AO AQ AR AS AT AU AW AX AZ BA BB BD BE BF BG BH BI BJ BL BM BN BO BQ BR BS BT BV BW BY BZ CA CC CD CF CG CH CI CK CL CM CN CO CR CU CV CW CX CY CZ DE DJ DK DM DO DZ EC EE EG EH ER ES ET FI FJ FK FM FO FR GA GB GD GE GF GG GH GI GL GM GN GP GQ GR GS GT GU GW GY HK HM HN HR HT HU ID IE IL IM IN IO IQ IR IS IT JE JM JO JP KE KG KH KI KM KN KP KR KW KY KZ LA LB LC LI LK LR LS LT LU LV LY MA MC MD ME MF MG MH MK ML MM MN MO MP MQ MR MS MT MU MV MW MX MY MZ NA NC NE NF NG NI NL NO NP NR NU NZ OM PA PE PF PG PH PK PL PM PN PR PS PT PW PY QA RE RO RS RU RW SA SB SC SD SE SG SH SI SJ SK SL SM SN SO SR SS ST SV SX SY SZ TC TD TF TG TH TJ TK TL TM TN TO TR TT TV TW TZ UA UG UM US UY UZ VA VC VE VG VI VN VU WF WS YE YT ZA ZM ZW XK".split(" ");
+const localeByCountry={IR:"fa",IQ:"ar-IQ",AZ:"az",RU:"ru",CN:"zh-CN",MY:"ms",IN:"hi",PK:"ur",SG:"en",TJ:"tg",AF:"fa",SA:"ar",AE:"ar",EG:"ar",TR:"tr",DE:"de",AT:"de",CH:"de",FR:"fr",BE:"fr",ES:"es",MX:"es",AR:"es",CL:"es",CO:"es",PE:"es",BR:"pt-BR",PT:"pt",IT:"it",JP:"ja",KR:"ko",TH:"th",VN:"vi",ID:"id",NL:"nl",PL:"pl",UA:"uk",SE:"sv",NO:"no",DK:"da",FI:"fi",GR:"el",IL:"he",BD:"bn",LK:"si",NP:"ne",KH:"km",MM:"my",ET:"am",KE:"sw",TZ:"sw",UZ:"uz",GE:"ka",AM:"hy",MN:"mn"};
+const display=new Intl.DisplayNames(["en"],{type:"region"});
+const host=document.getElementById("countries"),search=document.getElementById("search"),count=document.getElementById("count"),status=document.getElementById("status");
+const linkToken=new URLSearchParams(window.location.search).get("link_challenge");
+// Keep the one-time token in memory only; remove it from the visible URL immediately.
+if(linkToken)window.history.replaceState(null,"",window.location.pathname);
+const linkPanel=document.getElementById("link-panel"),linkButton=document.getElementById("link-button");
+if(linkToken&&/^[A-Za-z0-9_-]{43}$/.test(linkToken)){
+linkPanel.style.display="block";
+document.querySelector(".sub").textContent="Securely connect this Telegram account to your SARINA account.";
+document.querySelector(".section-title").style.display="none";
+document.querySelector(".search-wrap").style.display="none";
+count.style.display="none";host.style.display="none";document.querySelector(".foot").style.display="none";
+linkButton.addEventListener("click",()=>{
+const tg=window.Telegram&&window.Telegram.WebApp;
+if(!tg||!tg.initData){status.style.display="block";status.textContent="Please open this link from the SARINA Telegram bot.";return}
+linkButton.disabled=true;linkButton.textContent="Verifying Telegram account…";
+fetch("https://wwgkiclcpgpdktneovrx.supabase.co/functions/v1/sarina-telegram-market-webhook",{method:"POST",headers:{"Content-Type":"application/json","x-sarina-miniapp-action":"complete_identity_link"},body:JSON.stringify({init_data:tg.initData,challenge_token:linkToken})})
+.then(async response=>{const data=await response.json();if(!response.ok||!data.ok)throw new Error(data.error||"LINK_FAILED");return data})
+.then(()=>{status.style.display="block";status.textContent="Your Telegram account is now securely connected to SARINA.";linkButton.textContent="Connected";setTimeout(()=>tg.close(),1200)})
+.catch(error=>{status.style.display="block";status.textContent=error.message==="TELEGRAM_IDENTITY_NOT_READY"?"Please send /start to the SARINA bot first, then reopen this link.":"We could not connect this Telegram account. Please start a new link request from SARINA.";linkButton.disabled=false;linkButton.textContent="Try again"});
+});
+}else if(linkToken){status.style.display="block";status.textContent="This connection link is invalid. Start a new request from SARINA.";}
+const flag=code=>String.fromCodePoint(...[...code].map(c=>127397+c.charCodeAt(0)));
+const entries=codes.map(code=>({code,name:display.of(code)||code,flag:flag(code)})).sort((a,b)=>a.name.localeCompare(b.name));
+function render(query=""){
+const q=query.trim().toLocaleLowerCase();const found=entries.filter(x=>x.name.toLocaleLowerCase().includes(q)||x.code.toLowerCase().includes(q));
+count.textContent=q?found.length+" results":"All "+entries.length+" countries and territories";
+host.replaceChildren();
+if(!found.length){const e=document.createElement("div");e.className="empty";e.textContent="No match found. Try another spelling.";host.append(e);return}
+found.forEach(x=>{const b=document.createElement("button");b.type="button";b.className="country";b.innerHTML='<span class="flag" aria-hidden="true"></span><span class="country-name"></span><span class="code"></span>';b.querySelector(".flag").textContent=x.flag;b.querySelector(".country-name").textContent=x.name;b.querySelector(".code").textContent=x.code;b.addEventListener("click",()=>choose(x));host.append(b)});
+}
+function choose(country){
+const tg=window.Telegram&&window.Telegram.WebApp;
+if(!tg||!tg.initData){status.style.display="block";status.textContent="Preview mode: open this page from the SARINA Telegram bot to save your country.";return}
+status.style.display="block";status.textContent="Saving "+country.name+"…";
+fetch("https://wwgkiclcpgpdktneovrx.supabase.co/functions/v1/sarina-telegram-market-webhook",{method:"POST",headers:{"Content-Type":"application/json","x-sarina-miniapp-action":"select_country"},body:JSON.stringify({init_data:tg.initData,country_code:country.code})})
+.then(async response=>{const data=await response.json();if(!response.ok||!data.ok)throw new Error(data.error||"SAVE_FAILED");return data})
+.then(()=>{status.textContent="Country saved. Opening the SARINA marketplace…";setTimeout(()=>{window.location.assign("/")},350)})
+.catch(()=>{status.textContent="We could not save your selection. Please reopen SARINA and try again."});
+}
+search.addEventListener("input",()=>render(search.value));
+if(window.Telegram&&window.Telegram.WebApp){window.Telegram.WebApp.ready();window.Telegram.WebApp.expand();try{window.Telegram.WebApp.setHeaderColor("#123f32");window.Telegram.WebApp.setBackgroundColor("#123f32")}catch(e){}}
+render();
+})();
+</script></body></html>

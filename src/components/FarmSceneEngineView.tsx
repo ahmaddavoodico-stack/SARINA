@@ -6,7 +6,7 @@ import { parsePostgisGeometry } from "../engine/geo/postgis.js";
 // @ts-ignore - plain JavaScript engine modules are independently tested.
 import { createProjection } from "../engine/geo/projection.js";
 // @ts-ignore - plain JavaScript GIS importer is independently tested.
-import { fetchFarmOpenStreetMapFeatures, clipLineToPolygon } from "../engine/geo/openStreetMap.js";
+import { fetchFarmOpenStreetMapFeatures, clipLineToPolygon, clipLineOutsidePolygon } from "../engine/geo/openStreetMap.js";
 // @ts-ignore - renderer is the JavaScript React Three Fiber layer from engine v2.
 import Experience from "../render/Experience.jsx";
 import FarmAssetPlacementPanel from "./FarmAssetPlacementPanel";
@@ -250,7 +250,41 @@ function buildDocument(farm: Farm, fields: Field[], crops: Crop[], trees: any[],
     if (!roads.some((existing) => pathsNear(existing.path, road.path, 4))) roads.push(road);
   }
   for (const waterway of osmFeatures?.waterways || []) {
-    if (!waterways.some((existing) => pathsNear(existing.path, waterway.path, 4))) waterways.push(waterway);
+    // Preserve every mapped segment outside the parcel as context-only geometry.
+    // These lines never enter farm_map_features and never become farmer-owned assets.
+    const outsideRuns = clipLineOutsidePolygon(waterway.path || [], localBoundary);
+    outsideRuns.forEach((outsideRun: number[][], index: number) => {
+      if (outsideRun.length < 2) return;
+      waterways.push({
+        ...waterway,
+        id: `${waterway.id}-outside-${index + 1}`,
+        name: waterway.name || "آبراه پیرامونی",
+        path: outsideRun,
+        isContextual: true,
+        isOutsideFarmBoundary: true,
+        osmId: waterway.details?.osmId || null,
+      });
+    });
+
+    // Keep any mapped portion inside the parcel as an unconfirmed candidate only
+    // when it does not duplicate a separately recorded farm waterway.
+    if (waterways.some((existing) => !existing.isOutsideFarmBoundary && pathsNear(existing.path, waterway.path, 4))) continue;
+    const clippedRuns = clipLineToPolygon(waterway.path || [], localBoundary);
+    clippedRuns.forEach((farmRun: number[][], index: number) => {
+      if (farmRun.length < 2) return;
+      waterways.push({
+        ...waterway,
+        id: `${waterway.id}-inside-candidate-${index + 1}`,
+        path: farmRun,
+        pathWgs84: farmRun.map(([x, z]: number[]) => {
+          const geo = projection.toWgs84(x, z);
+          return [geo.longitude, geo.latitude];
+        }),
+        isContextual: true,
+        isOutsideFarmBoundary: false,
+        osmId: waterway.details?.osmId || null,
+      });
+    });
   }
 
   const structures: any[] = [];
@@ -556,7 +590,9 @@ export default function FarmSceneEngineView({ farm, fields, crops, height = "cla
           osmFeatures,
           storedFeatures: storedWaterwayResult.data || [],
         });
-        if (mappedWaterwayRecords.length) await persistMappedWaterwayRecords(farm.id, mappedWaterwayRecords);
+        if (mappedWaterwayRecords.length) {
+          await persistMappedWaterwayRecords(farm.id, mappedWaterwayRecords);
+        }
         const confirmedFeaturesResult = mappedWaterwayRecords.length
           ? await db.from("farm_map_features").select("id,feature_type,geometry,is_geometry_confirmed,status,width_m,depth_m,attributes").eq("farm_id", farm.id).eq("is_geometry_confirmed", true).eq("status", "active").limit(1000)
           : null;
@@ -648,7 +684,7 @@ export default function FarmSceneEngineView({ farm, fields, crops, height = "cla
         <div style={{ display: "flex", justifyContent: "space-between", gap: 8, alignItems: "center" }}><b style={{ fontSize: 12 }}>{inspector.title}</b><button type="button" onClick={clearSelection} style={controlStyle}>بستن</button></div>
         <div style={{ fontSize: 10, color: "#607a63", margin: "4px 0 7px" }}>{inspector.subtitle || inspector.kind} · {inspector.id}</div>
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 6 }}>{inspector.fields.map((f: any, i: number) => <div key={i} style={{ background: "#f0f5ed", borderRadius: 7, padding: 6 }}><div style={{ fontSize: 9, color: "#718472" }}>{f.label}</div><b style={{ fontSize: 10 }}>{f.value == null ? "ثبت نشده" : String(f.value)}</b></div>)}</div>
-      </div>}
+        </div>}
       {workflowNotice && <div role="alert" aria-live="assertive" style={{ position: "absolute", left: 10, right: 10, top: 10, zIndex: 10000, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, padding: "10px 12px", borderRadius: 12, background: "#fffef5", border: "2px solid #d5a83b", color: "#493812", boxShadow: "0 5px 20px #203b2850", fontSize: 13, lineHeight: 1.5, fontWeight: 900, textAlign: "right", pointerEvents: "auto" }}><span style={{ flex: 1 }}>{workflowNotice}</span><button type="button" aria-label="بستن پیام" title="بستن پیام" onClick={() => setWorkflowNotice("")} style={{ flex: "0 0 32px", width: 32, height: 32, border: "1px solid #c9b979", borderRadius: 9, background: "#fff", color: "#493812", fontSize: 22, lineHeight: 1, fontWeight: 700, cursor: "pointer" }}>×</button></div>}
     </div>
     </div>

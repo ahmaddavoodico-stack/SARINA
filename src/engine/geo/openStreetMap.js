@@ -47,8 +47,8 @@ function segmentIntersectionParameter(a, b, c, d) {
     ? Math.max(0, Math.min(1, t)) : null;
 }
 
-/** Clip a geographic line into independent runs inside the farm polygon. */
-export function clipLineToPolygon(points, polygon) {
+/** Split a geographic line into independent runs on either side of a polygon. */
+function clipLineByPolygon(points, polygon, keepInside) {
   const ring = openRing(polygon);
   if (ring.length < 3 || !Array.isArray(points) || points.length < 2) return [];
   const runs = [];
@@ -68,26 +68,36 @@ export function clipLineToPolygon(points, polygon) {
       if (t1 - t0 < 1e-10) continue;
       const tm = (t0 + t1) / 2;
       const mid = [a[0] + (b[0] - a[0]) * tm, a[1] + (b[1] - a[1]) * tm];
-      if (!pointInPolygon(mid, ring)) {
+      if (pointInPolygon(mid, ring) !== keepInside) {
         if (active?.length > 1) runs.push(active);
         active = null;
         continue;
       }
       const start = [a[0] + (b[0] - a[0]) * t0, a[1] + (b[1] - a[1]) * t0];
-      const end = [a[0] + (b[0] - a[0]) * t1, a[1] + (b[1] - a[1]) * t1];
-      if (!active) active = [start, end];
+      const finish = [a[0] + (b[0] - a[0]) * t1, a[1] + (b[1] - a[1]) * t1];
+      if (!active) active = [start, finish];
       else {
         const last = active[active.length - 1];
-        if (Math.hypot(last[0] - start[0], last[1] - start[1]) < 1e-8) active.push(end);
+        if (Math.hypot(last[0] - start[0], last[1] - start[1]) < 1e-8) active.push(finish);
         else {
           if (active.length > 1) runs.push(active);
-          active = [start, end];
+          active = [start, finish];
         }
       }
     }
   }
   if (active?.length > 1) runs.push(active);
   return runs;
+}
+
+/** Clip a geographic line into independent runs inside the farm polygon. */
+export function clipLineToPolygon(points, polygon) {
+  return clipLineByPolygon(points, polygon, true);
+}
+
+/** Keep only the portions outside the farm polygon; these are map context, never farm assets. */
+export function clipLineOutsidePolygon(points, polygon) {
+  return clipLineByPolygon(points, polygon, false);
 }
 
 function averagePoint(points) {

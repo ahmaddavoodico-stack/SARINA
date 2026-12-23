@@ -58,6 +58,110 @@ function getAdminClient() {
   });
 }
 
+async function ensureBaleBuyerCanonicalIdentity(
+  chatId: number | string,
+  senderId: number | string,
+  sender: Record<string, unknown>,
+): Promise<boolean> {
+  const admin = getAdminClient();
+  const externalUserId = String(senderId);
+  const { data: existing, error: lookupError } = await admin
+    .from("marketplace_channel_identities")
+    .select("id,identity_status")
+    .eq("channel", "bale")
+    .eq("external_user_id", externalUserId)
+    .maybeSingle();
+  if (lookupError) throw new Error("BALE_IDENTITY_LOOKUP_FAILED");
+  if (existing?.identity_status && existing.identity_status !== "active") return false;
+
+  const displayName = [sender.first_name, sender.last_name]
+    .filter((value) => typeof value === "string")
+    .join(" ").trim().slice(0, 160) || "Bale buyer";
+  const now = new Date().toISOString();
+  const identityPayload = {
+    channel: "bale",
+    external_user_id: externalUserId,
+    external_chat_id: String(chatId),
+    display_name: displayName,
+    last_seen_at: now,
+    updated_at: now,
+    ...(!existing ? { identity_status: "active" } : {}),
+  };
+  const { data: identity, error: saveError } = await admin
+    .from("marketplace_channel_identities")
+    .upsert(identityPayload, { onConflict: "channel,external_user_id" })
+    .select("id,identity_status")
+    .single();
+  if (saveError || !identity?.id || identity.identity_status !== "active") {
+    if (saveError) throw new Error("BALE_IDENTITY_SAVE_FAILED");
+    return false;
+  }
+  const { error: canonicalError } = await admin.rpc("ensure_marketplace_channel_buyer_user", {
+    p_channel: "bale",
+    p_external_user_id: externalUserId,
+    p_display_name: displayName,
+    p_locale: "fa",
+  });
+  if (canonicalError) throw new Error("BALE_CANONICAL_BUYER_CREATE_FAILED");
+  return true;
+}
+
+// Buyer cross-link completion is accepted only from a separately verified private Bale chat.
+async function createBuyerChannelLinkToken(
+  sourceExternalUserId: string,
+): Promise<string> {
+  const bytes = crypto.getRandomValues(new Uint8Array(32));
+  const token = hex(bytes);
+  const admin = getAdminClient();
+  const { data, error } = await admin.rpc("create_marketplace_buyer_channel_link_challenge", {
+    p_source_channel: "bale",
+    p_source_external_user_id: sourceExternalUserId,
+    p_target_channel: "telegram",
+    p_challenge_hash: await sha256(token),
+  });
+  if (error) throw new Error("BALE_BUYER_CHANNEL_LINK_CREATE_FAILED");
+  if (data !== "CREATED") throw new Error(typeof data === "string" ? data : "BALE_BUYER_CHANNEL_LINK_NOT_CREATED");
+  return token;
+}
+
+function buyerChannelLinkFailureMessage(result: string): string {
+  const messages: Record<string, string> = {
+    CHALLENGE_INVALID: "این کد با هیچ درخواست اتصال فعالی تطبیق ندارد. از ربات مبدأ کد تازه بگیر و همان کد را بدون تغییر بفرست.",
+    CHALLENGE_ALREADY_USED: "این کد قبلاً استفاده شده است. اگر اتصال کامل نشده، از ربات مبدأ کد تازه بگیر.",
+    CHALLENGE_EXPIRED: "مهلت این کد تمام شده است. از ربات مبدأ کد تازه بگیر.",
+    CHALLENGE_LOCKED: "این کد به‌دلیل چند تلاش ناموفق قفل شده است. کد تازه بگیر.",
+    WRONG_TARGET_CHANNEL: "این کد برای پیام‌رسان دیگری صادر شده است. کد تازه را از مسیر درست دریافت کن.",
+    TARGET_IDENTITY_NOT_READY: "حساب این پیام‌رسان هنوز آماده اتصال نیست. ربات را یک‌بار باز کن و دوباره تلاش کن.",
+    SOURCE_IDENTITY_CHANGED: "حساب مبدأ در زمان اتصال تغییر کرده است. فرایند را از ابتدا با کد تازه شروع کن.",
+    SOURCE_ACCOUNT_NOT_ELIGIBLE: "حساب مبدأ شرایط اتصال خریدار را ندارد؛ سوابق آن دست‌نخورده باقی مانده است.",
+    TARGET_CHANNEL_ALREADY_LINKED: "این حساب مبدأ از قبل یک حساب در پیام‌رسان مقصد دارد؛ برای جلوگیری از ادغام اشتباه، اتصال متوقف شد.",
+    TARGET_ACCOUNT_NOT_MERGEABLE: "حساب مقصد در وضعیت فعلی قابل ادغام امن نیست. هیچ سابقه‌ای حذف نشده و بررسی دستی لازم است.",
+    TARGET_ACCOUNT_HAS_NON_BUYER_DATA: "حساب مقصد علاوه بر سوابق خریدار، داده‌های دیگری دارد که ادغام خودکارشان امن نیست. هیچ داده‌ای حذف نشده است.",
+    RATE_LIMITED: "تعداد درخواست‌های اتصال در این ساعت بیش از حد مجاز است. کمی بعد دوباره تلاش کن.",
+    INVALID_REQUEST: "درخواست اتصال معتبر نیست. از ربات مبدأ کد تازه بگیر.",
+  };
+  return messages[result] ?? "اتصال انجام نشد. کد تشخیصی: " + result + "؛ این کد را برای پشتیبانی SARINA نگه دار.";
+}
+
+async function completeBuyerChannelLinkToken(
+  targetExternalUserId: string,
+  displayName: string,
+  token: string,
+): Promise<string> {
+  if (!/^[a-f0-9]{64}$/i.test(token)) return "CHALLENGE_INVALID";
+  const admin = getAdminClient();
+  const { data, error } = await admin.rpc("complete_marketplace_buyer_channel_link", {
+    p_target_channel: "bale",
+    p_target_external_user_id: targetExternalUserId,
+    p_target_display_name: displayName,
+    p_challenge_hash: await sha256(token.toLowerCase()),
+  });
+  if (error) throw new Error("BALE_BUYER_CHANNEL_LINK_COMPLETE_FAILED");
+  const outcome = typeof data === "string" ? data : "BUYER_CHANNEL_LINK_REJECTED";
+  console.info("SARINA_BUYER_CHANNEL_LINK_RESULT", JSON.stringify({ target_channel: "bale", result: outcome }));
+  return outcome;
+}
+
 function getBotToken(): string {
   const token = Deno.env.get("SARINA_BALE_BOT_TOKEN") ?? "";
   if (!token || token.length > 256) throw new Error("BALE_BOT_TOKEN_MISSING");
@@ -2352,6 +2456,11 @@ Deno.serve(async (req: Request) => {
           (typeof callbackSenderId !== "number" && typeof callbackSenderId !== "string") || !callbackId) {
         return json({ ok: true, ignored: true });
       }
+      const callbackBuyerReady = await ensureBaleBuyerCanonicalIdentity(callbackChatId, callbackSenderId, callbackSender || {});
+      if (!callbackBuyerReady) {
+        await sendBaleMessage(callbackChatId, "این حساب در حال حاضر امکان استفاده از بازار سارینا را ندارد.");
+        return json({ ok: true, buyer_access_blocked: true });
+      }
       await answerBaleCallback(callbackId);
       if (callbackData === "service:wholesale") {
         await handleBaleOrderDraft(callbackChatId, callbackSenderId, updateId, "🔥 حراجی و خرید عمده", callbackSender || {});
@@ -2398,11 +2507,39 @@ Deno.serve(async (req: Request) => {
       return json({ ok: true, ignored: true });
     }
 
+    const buyerReady = await ensureBaleBuyerCanonicalIdentity(chatId, senderId, sender);
+    if (!buyerReady) {
+      await sendBaleMessage(chatId, "این حساب در حال حاضر امکان استفاده از بازار سارینا را ندارد.");
+      return json({ ok: true, buyer_access_blocked: true });
+    }
+
+    const buyerLinkTarget = /^(?:اتصال\s+)?([a-f0-9]{64})$/iu.exec(text.trim().normalize("NFKC"));
+    if (/^اتصال تلگرام$/u.test(text.trim().normalize("NFKC"))) {
+      const token = await createBuyerChannelLinkToken(String(senderId));
+      await sendBaleMessage(
+        chatId,
+        "برای اتصال همین حساب خریدار بله به تلگرام، کد زیر را در گفت‌وگوی خصوصی ربات رسمی SARINA در تلگرام استفاده کن. متن کد در پیام جداگانه ارسال شده تا بتوانی فقط همان را کپی کنی.\n\nدر گفت‌وگوی خصوصی ربات رسمی SARINA در تلگرام، فقط خود کد را بدون دستور یا متن اضافه ارسال کن. اعتبار کد ۱۰ دقیقه است و آن را فقط در ربات رسمی وارد کن.",
+      );
+      await sendBaleMessage(chatId, token);
+      return json({ ok: true, buyer_channel_link_created: true });
+    }
+    if (buyerLinkTarget) {
+      const displayName = [sender.first_name, sender.last_name].filter((value) => typeof value === "string").join(" ").slice(0, 160);
+      const result = await completeBuyerChannelLinkToken(String(senderId), displayName, buyerLinkTarget[1]);
+      await sendBaleMessage(
+        chatId,
+        result === "LINKED"
+          ? "🌱 اتصال حساب شما با موفقیت انجام شد.\n\nحساب خریدار شما در تلگرام و بله اکنون به یک حساب واحد در SARINA متصل است.\n\nاز این پس می‌توانید از هر یک از این دو پیام‌رسان برای ادامه فعالیت، پیگیری سفارش‌ها و ارتباط با فروشندگان استفاده کنید. سوابق خرید و گفت‌وگوهای شما در هسته مرکزی SARINA نگهداری می‌شود.\n\nدیگر نیازی به ثبت‌نام یا ساخت حساب جداگانه ندارید."
+          : buyerChannelLinkFailureMessage(result),
+      );
+      return json({ ok: true, buyer_channel_link_completed: result === "LINKED", link_result: result });
+    }
+
     if (isStartCommand(text)) {
       await registerWebhook(pathSecret);
       await sendBaleMessage(
         chatId,
-        "سلام، به بازار مزرعه SARINA خوش آمدی. 🌱\nاینجا می‌توانی محصولات عرضه‌شده توسط کشاورزان را ببینی، فروشنده و شرایط عرضه را مقایسه کنی و درخواست خریدت را ثبت کنی.\n\nدسته موردنظرت را از کارت‌های تصویری زیر انتخاب کن.",
+        "سلام، به بازار مزرعه SARINA خوش آمدی. 🌱\nاینجا می‌توانی محصولات عرضه‌شده توسط کشاورزان را ببینی، فروشنده و شرایط عرضه را مقایسه کنی و درخواست خریدت را ثبت کنی.\n\nدسته موردنظرت را از کارت‌های تصویری زیر انتخاب کن.\n\nبرای اتصال حساب تلگرام به همین حساب خریدار، دستور «اتصال تلگرام» را بفرست.",
       );
       await sendBaleCategoryCards(chatId, senderId, await getBuyerCategories(getAdminClient()));
       return json({ ok: true, buyer_welcome: true, category_cards_sent: true });

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { clipLineToPolygon, convertOpenStreetMapElements, fetchFarmOpenStreetMapFeatures } from '../../src/engine/geo/openStreetMap.js';
+import { clipLineToPolygon, clipLineOutsidePolygon, convertOpenStreetMapElements, fetchFarmOpenStreetMapFeatures } from '../../src/engine/geo/openStreetMap.js';
 
 const square = [[0, 0], [10, 0], [10, 10], [0, 10], [0, 0]];
 
@@ -15,6 +15,20 @@ test('keeps separate inside segments when a road leaves and re-enters the parcel
   const clipped = clipLineToPolygon([[-5, 2], [5, 2], [15, 2], [5, 8], [-5, 8]], square);
   assert.equal(clipped.length, 2);
   assert.ok(clipped.every((line) => line.length >= 2));
+});
+
+test('keeps outside portions of a crossing waterway as separate contextual runs', () => {
+  const outside = clipLineOutsidePolygon([[-5, 5], [15, 5]], square);
+  assert.equal(outside.length, 2);
+  assert.deepEqual(outside[0], [[-5, 5], [0, 5]]);
+  assert.deepEqual(outside[1], [[10, 5], [15, 5]]);
+  assert.ok(outside.every((run) => run.every(([x, y]) => x <= 0 || x >= 10 || y <= 0 || y >= 10)));
+});
+
+test('keeps only external portions when a mapped waterway leaves and re-enters the parcel', () => {
+  const outside = clipLineOutsidePolygon([[-5, 2], [5, 2], [15, 2], [5, 8], [-5, 8]], square);
+  assert.equal(outside.length, 3);
+  assert.ok(outside.every((run) => run.length >= 2));
 });
 
 test('converts mapped roads, waterways and building footprints into local farm features', () => {

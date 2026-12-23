@@ -83,7 +83,6 @@ function datePalmTrunk({ segments = 14, rings = 18 } = {}) {
   return b.toArrays();
 }
 
-
 export function tube({ rBottom = 1, rTop = 1, segments = 10 } = {}) {
   const b = new MeshBuilder();
   const bottom = [], top = [];
@@ -184,7 +183,7 @@ export function templatesFor(model, quality = 'high') {
     case 'palm':
       return {
         trunk: datePalmTrunk({ segments: hi ? 14 : 8, rings: hi ? 18 : 10 }),
-        frond: datePalmFrond({ length: 4.7, width: 0.52, droop: 0.34, segments: hi ? 10 : 6, leaflets: hi ? 8 : 5 }),
+        frond: datePalmFrond({ length: 4.7, width: 0.62, droop: 0.32, segments: hi ? 14 : 9, leaflets: hi ? 18 : 12 }),
         fruit: fruitBunch({ rings: hi ? 4 : 3, segments: hi ? 6 : 4 }),
       };
     case 'banana':
