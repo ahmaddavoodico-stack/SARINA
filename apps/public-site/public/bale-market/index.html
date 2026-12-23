@@ -35,7 +35,7 @@ async function load(){
   buyer=auth.buyer;render();
  }catch(e){message(e.message==="BALE_BUYER_IDENTITY_NOT_READY"?"ابتدا ربات SARINA را باز کنید و دستور /start را بفرستید، سپس مینی‌اپ را دوباره باز کنید.":e.message)}
 }
-function showProfileForm(suggestedName=""){\n const nameParts=String(suggestedName||"").trim().split(/\\s+/).filter(Boolean);\n const suggestedFirst=nameParts.shift()||"",suggestedLast=nameParts.join(" ");
+function showProfileForm(suggestedName=""){\n const nameParts=String(suggestedName||"").trim().split(/\s+/).filter(Boolean);\n const suggestedFirst=nameParts.shift()||"",suggestedLast=nameParts.join(" ");
  panel.replaceChildren(el("div","eyebrow","حساب بله شما شناسایی شد"),el("h1","headline","تکمیل اطلاعات تماس"),el("p","sub",suggestedName?"نام شما از حساب SARINA بازیابی شد؛ فقط شماره تماس را تکمیل کنید.":"برای تکمیل پرونده خریدار، نام و شماره تماس را وارد کنید."));
  const form=el("form","form");form.style.display="block";
  const first=el("input"),last=el("input"),phone=el("input");first.required=last.required=phone.required=true;first.placeholder="نام";last.placeholder="نام خانوادگی";phone.placeholder="شماره تماس";phone.inputMode="tel";first.value=suggestedFirst;last.value=suggestedLast;
