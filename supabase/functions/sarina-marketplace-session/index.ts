@@ -42,10 +42,7 @@ async function sha256Hex(value: string): Promise<string> {
 }
 
 function newSessionToken(): string {
-  const bytes = crypto.getRandomValues(new Uint8Array(32));
-  let binary = "";
-  for (const byte of bytes) binary += String.fromCharCode(byte);
-  return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
+  return bytesToHex(crypto.getRandomValues(new Uint8Array(32)));
 }
 
 async function bootstrap(initData: string): Promise<ResponseData> {
@@ -116,14 +113,54 @@ async function bootstrap(initData: string): Promise<ResponseData> {
     return { status: 503, body: { ok: false, error: "SESSION_CREATE_FAILED" } };
   }
 
+  const [categoryResult, productResult] = await Promise.all([
+    admin.from("marketplace_categories").select("id,code,name_fa,name_en,sort_order")
+      .eq("market_section", "farmer_products").eq("is_active", true).order("sort_order", { ascending: true }),
+    admin.from("marketplace_products").select("id,seller_id,category_id,name,description,image_urls,price,currency,unit_label,minimum_order_qty,stock_qty,reserved_qty,quality_grade,pricing_model,market_section,published_at")
+      .eq("status", "published").eq("market_section", "farmer_products").eq("pricing_model", "fixed").not("price", "is", null).gt("price", 0)
+      .order("published_at", { ascending: false }).limit(80),
+  ]);
+  if (categoryResult.error || productResult.error) {
+    console.error("TELEGRAM_CATALOG_LOOKUP_FAILED", categoryResult.error?.code, productResult.error?.code);
+    return { status: 503, body: { ok: false, error: "CATALOG_UNAVAILABLE" } };
+  }
+  const categories = categoryResult.data ?? [];
+  const categoryIds = new Set(categories.map((c: { id: string }) => c.id));
+  const candidates = (productResult.data ?? []).filter((p: { category_id: string }) => categoryIds.has(p.category_id));
+  const sellerIds = [...new Set(candidates.map((p: { seller_id: string }) => p.seller_id).filter(Boolean))];
+  const { data: sellers, error: sellerError } = sellerIds.length
+    ? await admin.from("marketplace_sellers").select("id,display_name,seller_type,verification_status").in("id", sellerIds).eq("verification_status", "verified").eq("seller_type", "farmer")
+    : { data: [], error: null };
+  if (sellerError) return { status: 503, body: { ok: false, error: "CATALOG_SELLERS_UNAVAILABLE" } };
+  const sellerMap = new Map((sellers ?? []).map((s: { id: string; display_name: string }) => [s.id, s]));
+  const validProducts = candidates.filter((p: { seller_id: string }) => sellerMap.has(p.seller_id));
+  const productIds = validProducts.map((p: { id: string }) => p.id);
+  const { data: offers, error: offerError } = productIds.length
+    ? await admin.from("marketplace_produce_offers").select("id,product_id,farm_id,expected_quantity,reserved_quantity,unit_label,availability_state,quality_evidence_status,updated_at")
+      .in("product_id", productIds).eq("offer_status", "published").not("farmer_approved_at", "is", null)
+    : { data: [], error: null };
+  if (offerError) return { status: 503, body: { ok: false, error: "CATALOG_OFFERS_UNAVAILABLE" } };
+  const offerMap = new Map((offers ?? []).map((o: { product_id: string }) => [o.product_id, o]));
+  const products = validProducts.flatMap((p: any) => {
+    const offer: any = offerMap.get(p.id);
+    if (!offer || offer.expected_quantity === null || offer.expected_quantity === undefined) return [];
+    const offerAvailable = Math.max(0, Number(offer.expected_quantity) - Number(offer.reserved_quantity || 0));
+    const stockAvailable = p.stock_qty === null ? null : Math.max(0, Number(p.stock_qty) - Number(p.reserved_qty || 0));
+    const available = stockAvailable === null ? offerAvailable : Math.min(offerAvailable, stockAvailable);
+    if (!Number.isFinite(available) || available <= 0) return [];
+    return [{ ...p, seller: sellerMap.get(p.seller_id), produce_offer_id: offer.id, farm_id: offer.farm_id,
+      available_quantity: available, unit_label: offer.unit_label || p.unit_label || "واحد",
+      quality_evidence_status: offer.quality_evidence_status || null }];
+  });
+  const { data: buyerUser } = await admin.from("users").select("full_name").eq("id", canonicalUser.id).maybeSingle();
   return {
     status: 200,
     body: {
-      ok: true,
-      session_token: sessionToken,
-      expires_at: session.expires_at,
-      expires_in: SESSION_TTL_SECONDS,
-      channel: "telegram",
+      ok: true, session_token: sessionToken, expires_at: session.expires_at,
+      expires_in: SESSION_TTL_SECONDS, channel: "telegram",
+      country_code: identity.country_code ?? null, locale: identity.locale ?? "en",
+      suggested_name: buyerUser?.full_name ?? null, categories, products,
+      catalog_scope: "farmer_products",
     },
   };
 }
