@@ -27,7 +27,7 @@ function json(body: Record<string, unknown>, status: number, origin: string | nu
   if (origin && ALLOWED_ORIGINS.has(origin)) {
     headers.set("access-control-allow-origin", origin);
     headers.set("access-control-allow-methods", "POST, OPTIONS");
-    headers.set("access-control-allow-headers", "apikey, authorization, content-type");
+    headers.set("access-control-allow-headers", "apikey, authorization, content-type, x-client-info");
     headers.set("access-control-max-age", "600");
   }
   return new Response(JSON.stringify(body), { status, headers });
@@ -137,7 +137,7 @@ if (import.meta.main) Deno.serve(async (req: Request) => {
     const headers = new Headers({ "cache-control": "no-store", "vary": "Origin" });
     headers.set("access-control-allow-origin", origin);
     headers.set("access-control-allow-methods", "POST, OPTIONS");
-    headers.set("access-control-allow-headers", "apikey, authorization, content-type");
+    headers.set("access-control-allow-headers", "apikey, authorization, content-type, x-client-info");
     headers.set("access-control-max-age", "600");
     return new Response(null, { status: 204, headers });
   }
