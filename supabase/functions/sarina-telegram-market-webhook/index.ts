@@ -104,6 +104,49 @@ async function handleMiniAppSelection(body: Record<string, unknown>): Promise<Re
   return miniAppJson({ ok: true, country_code: code, locale });
 }
 
+async function handleMiniAppCatalog(body: Record<string, unknown>): Promise<Response> {
+  const initData = typeof body.init_data === "string" ? body.init_data : "";
+  const verified = await verifyTelegramInitData(initData);
+  if (!verified) return miniAppJson({ ok: false, error: "INVALID_TELEGRAM_SESSION" }, 401);
+  const admin = getAdmin();
+  const { data: identity, error: identityError } = await admin.from("marketplace_channel_identities")
+    .select("country_code,locale,identity_status")
+    .eq("channel", "telegram")
+    .eq("external_user_id", String(verified.user.id))
+    .maybeSingle();
+  if (identityError) throw new Error("TELEGRAM_IDENTITY_LOOKUP_FAILED");
+  if (!identity || identity.identity_status !== "active" || !identity.country_code || !identity.locale) {
+    return miniAppJson({ ok: false, error: "COUNTRY_NOT_SELECTED" }, 409);
+  }
+  // The Telegram storefront is intentionally restricted to farmer-produced agricultural goods.
+  // Company supplies and the general SARINA website catalog are never returned here.
+  const [categoryResult, productResult] = await Promise.all([
+    admin.from("marketplace_categories")
+      .select("id,code,name_fa,name_en,sort_order")
+      .eq("market_section", "farmer_products")
+      .eq("is_active", true)
+      .order("sort_order", { ascending: true }),
+    admin.from("marketplace_products")
+      .select("id,category_id,name,description,price,currency,unit_label,stock_qty,reserved_qty,image_urls,origin_country,origin_region,quality_grade")
+      .eq("market_section", "farmer_products")
+      .eq("status", "published")
+      .order("published_at", { ascending: false })
+      .limit(80),
+  ]);
+  if (categoryResult.error) throw new Error("FARMER_CATEGORIES_LOOKUP_FAILED");
+  if (productResult.error) throw new Error("FARMER_PRODUCTS_LOOKUP_FAILED");
+  const categoryIds = new Set((categoryResult.data ?? []).map((item: { id: string }) => item.id));
+  const products = (productResult.data ?? []).filter((item: { category_id: string }) => categoryIds.has(item.category_id));
+  return miniAppJson({
+    ok: true,
+    country_code: identity.country_code,
+    locale: identity.locale,
+    categories: categoryResult.data ?? [],
+    products,
+    catalog_scope: "farmer_products",
+  });
+}
+
 async function sha256Hex(value: string): Promise<string> {
   const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value)));
   return Array.from(digest).map(byte => byte.toString(16).padStart(2, "0")).join("");
@@ -530,7 +573,7 @@ Deno.serve(async (req: Request) => {
   }
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
   const miniAppAction = req.headers.get("x-sarina-miniapp-action") ?? "";
-  if (["select_country", "create_identity_link", "complete_identity_link"].includes(miniAppAction)) {
+  if (["select_country", "get_catalog", "create_identity_link", "complete_identity_link"].includes(miniAppAction)) {
     if (origin !== MINI_APP_ORIGIN) return miniAppJson({ ok: false, error: "ORIGIN_NOT_ALLOWED" }, 403);
     if (!(req.headers.get("content-type") ?? "").toLowerCase().includes("application/json")) return miniAppJson({ ok: false, error: "INVALID_CONTENT_TYPE" }, 415);
     try {
@@ -545,6 +588,7 @@ Deno.serve(async (req: Request) => {
       }
       if (!body || typeof body !== "object" || Array.isArray(body)) return miniAppJson({ ok: false, error: "INVALID_BODY" }, 400);
       if (miniAppAction === "complete_identity_link") return await handleCompleteIdentityLink(body as Record<string, unknown>);
+      if (miniAppAction === "get_catalog") return await handleMiniAppCatalog(body as Record<string, unknown>);
       return await handleMiniAppSelection(body as Record<string, unknown>);
     } catch (error) {
       const code = error instanceof Error ? error.message : "MINI_APP_ACTION_FAILED";
