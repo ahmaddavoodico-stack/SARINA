@@ -2493,6 +2493,9 @@ Deno.serve(async (req: Request) => {
     const senderId = sender?.id;
     const messageId = message.message_id;
     const text = typeof message.text === "string" ? message.text.trim() : "";
+    const webAppPayload = message.web_app_data && typeof message.web_app_data === "object"
+      ? message.web_app_data as Record<string, unknown> : null;
+    const webAppData = typeof webAppPayload?.data === "string" ? webAppPayload.data : "";
     const voicePayload=message.voice&&typeof message.voice==="object"?message.voice as Record<string,unknown>:null;
     const voiceFileId=typeof voicePayload?.file_id==="string"?voicePayload.file_id:"";
     const voiceMimeType=typeof voicePayload?.mime_type==="string"?voicePayload.mime_type:"audio/ogg";
@@ -2502,7 +2505,7 @@ Deno.serve(async (req: Request) => {
       (typeof chatId !== "number" && typeof chatId !== "string") ||
       (typeof senderId !== "number" && typeof senderId !== "string") ||
       (typeof messageId !== "number" && typeof messageId !== "string") ||
-      (!text&&!voiceFileId)
+      (!text&&!voiceFileId&&!webAppData)
     ) {
       return json({ ok: true, ignored: true });
     }
@@ -2511,6 +2514,25 @@ Deno.serve(async (req: Request) => {
     if (!buyerReady) {
       await sendBaleMessage(chatId, "این حساب در حال حاضر امکان استفاده از بازار سارینا را ندارد.");
       return json({ ok: true, buyer_access_blocked: true });
+    }
+
+    if (webAppData) {
+      let payload: Record<string, unknown> = {};
+      try {
+        const parsed: unknown = JSON.parse(webAppData);
+        if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) payload = parsed as Record<string, unknown>;
+      } catch { /* Ignore malformed Mini App data. */ }
+      if (payload.action === "order_placed" && typeof payload.tracking_token === "string") {
+        const displayName = [sender.first_name, sender.last_name].filter((v) => typeof v === "string").join(" ");
+        const orderNumber = await linkBaleOrder(chatId, senderId, displayName, payload.tracking_token);
+        if (!orderNumber) {
+          await sendBaleMessage(chatId, "درخواست خرید دریافت شد، اما اتصال سوابق آن به گفت‌وگوی بله تکمیل نشد. شماره پیگیری را از مینی‌اپ نگه دار.");
+          return json({ ok: true, mini_app_order_linked: false });
+        }
+        await sendBaleMessage(chatId, "درخواست خرید " + orderNumber + " به حساب بله شما متصل شد. پاسخ کشاورز و ادامه سفارش را از همین گفت‌وگو پیگیری کن.", MARKET_KEYBOARD);
+        return json({ ok: true, mini_app_order_linked: true, order_number: orderNumber });
+      }
+      return json({ ok: true, mini_app_data_ignored: true });
     }
 
     const buyerLinkTarget = /^(?:اتصال\s+)?([a-f0-9]{64})$/iu.exec(text.trim().normalize("NFKC"));
