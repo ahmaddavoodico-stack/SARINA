@@ -151,8 +151,8 @@ fetch("https://wwgkiclcpgpdktneovrx.supabase.co/functions/v1/sarina-telegram-mar
 .then(()=>{statusEl.textContent="Country saved. Opening the agricultural marketplace…";loadCatalog()})
 .catch(()=>{statusEl.textContent="We could not save your selection. Please reopen SARINA and try again."});
 }
-search.addEventListener("input",()=>render(search.value));
 if(window.Telegram&&window.Telegram.WebApp){window.Telegram.WebApp.ready();window.Telegram.WebApp.expand();try{window.Telegram.WebApp.setHeaderColor("#123f32");window.Telegram.WebApp.setBackgroundColor("#123f32")}catch(e){}}
-render();loadCatalog();
+if(new URLSearchParams(window.location.search).get("change_country")==="1"){showCountryPicker();wireCountryPicker();}
+else{search.addEventListener("input",()=>render(search.value));render();loadCatalog();}
 })();
 </script></body></html>
