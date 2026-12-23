@@ -634,7 +634,7 @@ function App() {
   },[]);
   useEffect(() => {
     let alive=true;
-    if(!buyerSessionToken){setBuyer(null);setBuyerSessionChecking(false);return ()=>{alive=false;};}
+    if(!buyerSessionToken){setBuyer(null);if(!window.Telegram?.WebApp?.initData)setBuyerSessionChecking(false);return ()=>{alive=false;};}
     setBuyerSessionChecking(true);
     supabase?.functions.invoke("public-marketplace-buyer-auth",{body:{action:"get",session_token:buyerSessionToken}})
       .then(({data,error})=>{
