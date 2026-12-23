@@ -1,10 +1,10 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { verifyTelegramInitData } from "./telegram-init-data.ts";
 
 const BOT_TOKEN = Deno.env.get("SARINA_TELEGRAM_BOT_TOKEN") ?? "";
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL") ?? "";
 const SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
 const SESSION_TTL_SECONDS = 30 * 60;
-const INIT_DATA_MAX_AGE_SECONDS = 10 * 60;
 const MAX_BODY_BYTES = 16 * 1024;
 const DEFAULT_ORIGINS = [
   "https://sarina-public-site-git-feature-farmer-portal-foundation-sarina6.vercel.app",
@@ -15,8 +15,7 @@ const ALLOWED_ORIGINS = new Set(
     .split(",").map((value) => value.trim()).filter(Boolean),
 );
 
-type TelegramUser = { id: number; first_name?: string; last_name?: string; username?: string };
-type VerifiedInitData = { user: TelegramUser; authDate: number; initDataHash: string };
+type ResponseData = { status: number; body: Record<string, unknown> };
 
 function json(body: Record<string, unknown>, status: number, origin: string | null): Response {
   const headers = new Headers({
@@ -38,69 +37,8 @@ function bytesToHex(bytes: Uint8Array): string {
   return Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
-function constantTimeEqual(left: string, right: string): boolean {
-  if (left.length !== right.length) return false;
-  let mismatch = 0;
-  for (let i = 0; i < left.length; i++) mismatch |= left.charCodeAt(i) ^ right.charCodeAt(i);
-  return mismatch === 0;
-}
-
 async function sha256Hex(value: string): Promise<string> {
   return bytesToHex(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value))));
-}
-
-async function verifyTelegramInitData(raw: string): Promise<VerifiedInitData | null> {
-  if (!BOT_TOKEN || !raw || raw.length > 8192) return null;
-  const params = new URLSearchParams(raw);
-  const seen = new Set<string>();
-  for (const [key] of params) {
-    if (seen.has(key)) return null;
-    seen.add(key);
-  }
-
-  const receivedHash = (params.get("hash") ?? "").toLowerCase();
-  if (!/^[a-f0-9]{64}$/.test(receivedHash)) return null;
-
-  const authDateRaw = params.get("auth_date") ?? "";
-  if (!/^\d{1,12}$/.test(authDateRaw)) return null;
-  const authDate = Number(authDateRaw);
-  const now = Math.floor(Date.now() / 1000);
-  if (!Number.isSafeInteger(authDate) || authDate > now + 30 || now - authDate > INIT_DATA_MAX_AGE_SECONDS) return null;
-
-  const rawUser = params.get("user");
-  if (!rawUser) return null;
-  let user: TelegramUser;
-  try {
-    user = JSON.parse(rawUser) as TelegramUser;
-  } catch {
-    return null;
-  }
-  if (!Number.isSafeInteger(user?.id) || user.id <= 0) return null;
-
-  const encoder = new TextEncoder();
-  const tokenKey = await crypto.subtle.importKey(
-    "raw", encoder.encode(BOT_TOKEN), { name: "HMAC", hash: "SHA-256" }, false, ["sign"],
-  );
-  // Telegram's documented construction: HMAC(key="WebAppData", message=bot_token).
-  const secretKey = new Uint8Array(
-    await crypto.subtle.sign("HMAC", await crypto.subtle.importKey(
-      "raw", encoder.encode("WebAppData"), { name: "HMAC", hash: "SHA-256" }, false, ["sign"],
-    ), encoder.encode(BOT_TOKEN)),
-  );
-  const checkString = Array.from(params.entries())
-    .filter(([key]) => key !== "hash")
-    .sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0)
-    .map(([key, value]) => key + "=" + value)
-    .join("\n");
-  const checkKey = await crypto.subtle.importKey(
-    "raw", secretKey, { name: "HMAC", hash: "SHA-256" }, false, ["sign"],
-  );
-  const calculatedHash = bytesToHex(
-    new Uint8Array(await crypto.subtle.sign("HMAC", checkKey, encoder.encode(checkString))),
-  );
-  if (!constantTimeEqual(calculatedHash, receivedHash)) return null;
-
-  return { user, authDate, initDataHash: await sha256Hex(raw) };
 }
 
 function newSessionToken(): string {
@@ -111,11 +49,11 @@ function newSessionToken(): string {
 }
 
 async function bootstrap(initData: string): Promise<ResponseData> {
-  if (!SUPABASE_URL || !SERVICE_ROLE_KEY) {
+  if (!BOT_TOKEN || !SUPABASE_URL || !SERVICE_ROLE_KEY) {
     console.error("MARKETPLACE_SESSION_CONFIG_MISSING");
     return { status: 503, body: { ok: false, error: "SERVICE_UNAVAILABLE" } };
   }
-  const verified = await verifyTelegramInitData(initData);
+  const verified = await verifyTelegramInitData(initData, BOT_TOKEN);
   if (!verified) return { status: 401, body: { ok: false, error: "INVALID_OR_EXPIRED_TELEGRAM_INIT_DATA" } };
 
   const admin = createClient(SUPABASE_URL, SERVICE_ROLE_KEY, {
@@ -139,7 +77,7 @@ async function bootstrap(initData: string): Promise<ResponseData> {
 
   const { data: canonicalUser, error: userError } = await admin
     .from("users")
-    .select("id,account_status,registration_track")
+    .select("id,account_status")
     .eq("id", identity.sarina_user_id)
     .maybeSingle();
 
@@ -190,15 +128,18 @@ async function bootstrap(initData: string): Promise<ResponseData> {
   };
 }
 
-type ResponseData = { status: number; body: Record<string, unknown> };
-
-Deno.serve(async (req: Request) => {
+if (import.meta.main) Deno.serve(async (req: Request) => {
   const origin = req.headers.get("origin");
   if (req.method === "OPTIONS") {
     if (!origin || !ALLOWED_ORIGINS.has(origin)) {
       return json({ ok: false, error: "ORIGIN_NOT_ALLOWED" }, 403, null);
     }
-    return json({ ok: true }, 204, origin);
+    const headers = new Headers({ "cache-control": "no-store", "vary": "Origin" });
+    headers.set("access-control-allow-origin", origin);
+    headers.set("access-control-allow-methods", "POST, OPTIONS");
+    headers.set("access-control-allow-headers", "content-type");
+    headers.set("access-control-max-age", "600");
+    return new Response(null, { status: 204, headers });
   }
   if (req.method !== "POST") return json({ ok: false, error: "METHOD_NOT_ALLOWED" }, 405, origin);
   if (!origin || !ALLOWED_ORIGINS.has(origin)) return json({ ok: false, error: "ORIGIN_NOT_ALLOWED" }, 403, null);
