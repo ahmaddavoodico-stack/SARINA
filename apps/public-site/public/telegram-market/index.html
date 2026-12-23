@@ -129,12 +129,13 @@ function wireCountryPicker(){
 }
 function choose(country){
 const tg=window.Telegram&&window.Telegram.WebApp;
-if(!tg||!tg.initData){status.style.display="block";status.textContent="Preview mode: open this page from the SARINA Telegram bot to save your country.";return}
-status.style.display="block";status.textContent="Saving "+country.name+"…";
+const statusEl=document.getElementById("status");
+if(!tg||!tg.initData){statusEl.style.display="block";statusEl.textContent="Preview mode: open this page from the SARINA Telegram bot to save your country.";return}
+statusEl.style.display="block";statusEl.textContent="Saving "+country.name+"…";
 fetch("https://wwgkiclcpgpdktneovrx.supabase.co/functions/v1/sarina-telegram-market-webhook",{method:"POST",headers:{"Content-Type":"application/json","x-sarina-miniapp-action":"select_country"},body:JSON.stringify({init_data:tg.initData,country_code:country.code})})
 .then(async response=>{const data=await response.json();if(!response.ok||!data.ok)throw new Error(data.error||"SAVE_FAILED");return data})
-.then(()=>{status.textContent="Country saved. Opening the agricultural marketplace…";loadCatalog()})
-.catch(()=>{status.textContent="We could not save your selection. Please reopen SARINA and try again."});
+.then(()=>{statusEl.textContent="Country saved. Opening the agricultural marketplace…";loadCatalog()})
+.catch(()=>{statusEl.textContent="We could not save your selection. Please reopen SARINA and try again."});
 }
 search.addEventListener("input",()=>render(search.value));
 if(window.Telegram&&window.Telegram.WebApp){window.Telegram.WebApp.ready();window.Telegram.WebApp.expand();try{window.Telegram.WebApp.setHeaderColor("#123f32");window.Telegram.WebApp.setBackgroundColor("#123f32")}catch(e){}}
