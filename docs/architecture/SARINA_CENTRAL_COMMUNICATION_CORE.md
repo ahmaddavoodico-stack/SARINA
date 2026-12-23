@@ -25,6 +25,32 @@ This is a binding product decision for the marketplace rollout:
 
 The target relationship is **three entry channels, three Mini App clients, one shared marketplace**. Eitaa remains planned, not active, until a real bot and its platform capabilities are verified.
 
+
+## 1.2 Low-latency, platform-native authentication and processing principles
+
+The product and engineering requirement is to minimize processing, network round-trips, and repeated user verification. Telegram, Bale, and Eitaa are capable platforms and their official authentication/launch mechanisms should be the primary proof of channel identity wherever the platform supports them.
+
+### Required design principles
+
+1. **Authenticate at the platform boundary:** each Mini App uses the platform's official, cryptographically verifiable launch/authentication assertion. The platform-specific adapter verifies it server-side. Do not invent a second user-facing OTP step when the platform assertion already proves control of that platform account.
+2. **One compact verification per session:** verify the signed launch assertion once when establishing a short-lived SARINA session. Subsequent API calls use that session, with expiry/revocation controls; do not re-verify the full launch payload on every UI action unless the platform's protocol or risk policy requires it.
+3. **No client-supplied identity:** a client-provided user ID, chat ID, role, or `verified` flag is never proof. Resolve the canonical SARINA account from the verified platform subject on the server.
+4. **One request, one domain operation:** Mini App actions call the shared marketplace API directly. Avoid bot-to-router-to-AI-to-sales-gateway chains for deterministic actions. Product reads, cart changes, order submission, order status, and inbox reads must use typed service operations and must not invoke an LLM.
+5. **No unnecessary central AI hop:** Central Intelligence is called only when a request genuinely requires natural-language understanding or reasoning. Do not put AI in the authentication, authorization, catalog, cart, checkout, or notification delivery path.
+6. **Keep the data path short:** authenticate/resolve identity, authorize the requested operation, execute the domain service, and return the result. Use the existing shared database and transactional operations; do not create duplicate stores or redundant event relays.
+7. **Cache safe, stable reads:** cache public catalog/category data where appropriate. Never share-cache private buyer data, carts, inbox messages, or order history across users.
+8. **Asynchronous only where useful:** use an outbox/worker for notifications, retries, or work that must survive a disconnected client. Do not force synchronous UI actions through an outbox if a direct API response is sufficient.
+9. **Platform security is not an absolute guarantee:** no platform should be described as unhackable. Continue server-side signature validation, freshness/replay protection, authorization, rate limits, and safe secret handling, but implement these efficiently and invisibly to the user.
+10. **Avoid repeated user prompts:** once a platform identity is verified and linked to a canonical SARINA account, reuse that relationship across Mini App sessions subject to secure session expiry/revocation. Ask the user to link accounts only when they explicitly connect a second channel or when the platform cannot prove the same identity.
+
+### Platform verification must be evidence-based
+
+- Telegram: use the official Mini App launch data verification mechanism and validate its freshness according to Telegram's documented protocol.
+- Bale: first confirm the currently supported official Mini App launch/authentication assertion and its server-side verification method. Do not assume it is identical to Telegram.
+- Eitaa: implement only after the actual bot/Mini App and its official identity-verification capabilities are available and tested. If no verifiable signed assertion exists, design a minimal explicit channel-link bootstrap; never silently trust a client-supplied account identifier.
+
+**Performance acceptance criterion:** for an ordinary authenticated Mini App action, the target path is one client request to the shared API, one server-side session/identity check (using the established session), one authorized domain operation, and one response. No bot round-trip, no AI call, and no duplicate identity challenge should be required.
+
 ## 2. Existing assets observed
 
 The current project already contains important pieces that should be reused rather than duplicated:
