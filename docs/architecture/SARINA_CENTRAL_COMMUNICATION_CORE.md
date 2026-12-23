@@ -374,3 +374,17 @@ The new session-bootstrap helper uses the documented construction. The published
 3. Add a session-validation helper to the shared Marketplace API that hashes the bearer token, verifies expiry/revocation, and resolves canonical identity exclusively from the database.
 4. Connect the Telegram Mini App frontend and test one bootstrap followed by direct API calls.
 5. Only after successful tests and separate rollout approval, deploy the corrected webhook and new API functions.
+
+## 14.3 Telegram Mini App buyer-session bridge (branch implementation)
+
+The Telegram storefront now bootstraps the signed Telegram Mini App `initData` through `sarina-marketplace-session`, then calls `public-marketplace-buyer-auth` with the returned opaque channel-session token.
+
+- Existing canonical buyer profiles are resumed without another registration form. The same short-lived channel token is attached to the existing buyer-session compatibility table so the current order, inquiry, and buyer-inbox endpoints continue to work unchanged.
+- First-time buyers complete only their contact profile (first name, last name, and phone used for order coordination). The Mini App path does not request or accept the legacy test verification code. The channel session is revalidated server-side against the channel session, active canonical SARINA user, and active Telegram identity before profile creation.
+- Buyer profiles gain a nullable unique `sarina_user_id` link to the canonical SARINA identity. Existing website profiles remain unaffected.
+- Logout removes the compatibility buyer session and revokes the underlying channel session.
+- The legacy public-site test registration branch remains separate and is not used by Telegram Mini Apps. It is not a production-grade phone-verification mechanism.
+- Migration: `supabase/migrations/20261223190000_marketplace_telegram_buyer_session_bridge.sql`.
+- Updated files: `apps/public-site/src/main.jsx` and `supabase/functions/public-marketplace-buyer-auth/index.ts`.
+
+This is branch-only code. The migration has not been applied to any database, the Edge Functions have not been deployed, and no end-to-end Mini App test has been claimed. The next gate is to run Deno tests/type checks, review/apply the migration only in an authorized development database, then deploy the session and buyer-auth functions together with the storefront and test one Telegram buyer from launch through inbox/order.
