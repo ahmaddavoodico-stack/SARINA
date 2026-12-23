@@ -22,7 +22,7 @@ const panel=document.getElementById("panel"),status=document.getElementById("sta
 const app=window.Bale&&window.Bale.WebApp;
 let sessionToken="",buyer=null,catalog=null,activeProduct=null;
 const el=(tag,cls,txt)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(txt!==undefined)n.textContent=txt;return n};
-function message(txt){status.style.display="block";status.textContent=txt}
+function message(txt){if(!status.isConnected)panel.append(status);status.style.display="block";status.textContent=txt}
 async function post(name,body){const r=await fetch(API+name,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});const d=await r.json();if(!r.ok||d.ok===false)throw new Error(d.error||"درخواست انجام نشد.");return d}
 async function load(){
  if(!app||!app.initData){message("برای استفاده از بازار، این صفحه را از ربات رسمی SARINA در بله باز کنید.");return}
@@ -80,7 +80,7 @@ function showOrder(p){
  activeProduct=p;let form=document.getElementById("order-form");if(form)form.remove();
  form=el("form","form");form.id="order-form";form.style.display="block";
  form.append(el("strong","", "درخواست خرید: "+p.name));
- const qty=el("input");qty.type="number";qty.min=String(p.minimum_order_qty||1);qty.step="any";qty.value=String(p.minimum_order_qty||1);qty.required=true;
+ const qty=el("input");qty.type="number";qty.min=String(p.minimum_order_qty||1);qty.step="any";qty.value=String(p.minimum_order_qty||1);qty.max=String(p.available_quantity||"");qty.required=true;
  const note=el("textarea");note.placeholder="توضیحات تکمیلی (اختیاری)";
  for(const [label,input] of [["مقدار سفارش · "+(p.unit_label||"واحد"),qty],["توضیحات",note]]){const f=el("div","field");f.append(el("label","",label),input);form.append(f)}
  const consent=el("input");consent.type="checkbox";consent.required=true;const c=el("label","field");c.style.display="flex";c.style.alignItems="center";c.append(consent,el("span","","با پردازش اطلاعات برای ثبت و پیگیری درخواست خرید موافقم."));form.append(c);
