@@ -1,8 +1,8 @@
 name: Marketplace and public-site validation
 on:
   push:
-    branches: [main]
-    paths: ["apps/public-site/**", "supabase/functions/public-marketplace-order/**", "supabase/functions/public-marketplace-inquiry/**", ".github/workflows/marketplace-validation.yml"]
+    branches: [main, feature/farmer-portal-foundation]
+    paths: ["apps/public-site/**", "supabase/functions/public-marketplace-order/**", "supabase/functions/public-marketplace-inquiry/**", "supabase/functions/sarina-marketplace-session/**", "supabase/functions/public-marketplace-buyer-auth/**", "supabase/migrations/**", "supabase/config.toml", ".github/workflows/marketplace-validation.yml"]
   pull_request:
     branches: [main]
     paths: ["apps/public-site/**", "supabase/functions/public-marketplace-order/**", "supabase/functions/public-marketplace-inquiry/**", ".github/workflows/marketplace-validation.yml"]
@@ -20,9 +20,18 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
       - name: Install public-site dependencies
         run: npm install --no-audit --no-fund
       - name: Build public site with Vite
         run: npm run build
       - name: Test order duplicate decision rules
         run: node --test ../../supabase/functions/public-marketplace-order/duplicate-decision.test.mjs
+      - name: Type-check Telegram session and buyer auth functions
+        working-directory: .
+        run: deno check supabase/functions/sarina-marketplace-session/index.ts supabase/functions/public-marketplace-buyer-auth/index.ts
+      - name: Test Telegram initData verification
+        working-directory: .
+        run: deno test supabase/functions/sarina-marketplace-session/telegram-init-data.test.ts
