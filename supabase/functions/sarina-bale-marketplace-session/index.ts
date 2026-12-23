@@ -72,10 +72,7 @@ function getAdmin() {
   return createClient(SUPABASE_URL, SERVICE_ROLE_KEY, { auth: { persistSession: false, autoRefreshToken: false } });
 }
 function newToken(): string {
-  const bytes = crypto.getRandomValues(new Uint8Array(32));
-  let binary = "";
-  for (const byte of bytes) binary += String.fromCharCode(byte);
-  return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
+  return hex(crypto.getRandomValues(new Uint8Array(32)));
 }
 async function bootstrap(initData: string) {
   const verified = await verifyBaleInitData(initData);
