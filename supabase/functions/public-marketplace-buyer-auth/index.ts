@@ -12,12 +12,12 @@ async function resolveChannelSession(admin:any,token:string){
  if(error)return {session:null,error};
  if(!session||session.revoked_at||new Date(session.expires_at).getTime()<=Date.now())return {session:null,error:null};
  const [{data:user,error:userError},{data:identity,error:identityError}]=await Promise.all([
-  admin.from("users").select("id,account_status").eq("id",session.sarina_user_id).maybeSingle(),
-  admin.from("marketplace_channel_identities").select("id,external_user_id,identity_status").eq("id",session.channel_identity_id).eq("channel",session.channel).maybeSingle()
+  admin.from("users").select("id,account_status,full_name").eq("id",session.sarina_user_id).maybeSingle(),
+  admin.from("marketplace_channel_identities").select("id,external_user_id,identity_status,display_name").eq("id",session.channel_identity_id).eq("channel",session.channel).maybeSingle()
  ]);
  if(userError||identityError)return {session:null,error:userError||identityError};
  if(!user||user.account_status!=="active"||!identity||identity.identity_status!=="active")return {session:null,error:null};
- return {session:{...session,external_user_id:identity.external_user_id,token_hash:hash},error:null};
+ return {session:{...session,external_user_id:identity.external_user_id,account_name:user.full_name||"",channel_display_name:identity.display_name||"",token_hash:hash},error:null};
 }
 async function attachLegacyBuyerSession(admin:any,tokenHash:string,profileId:string,expiresAt:string){
  const {error}=await admin.from("marketplace_buyer_sessions").upsert({token_hash:tokenHash,buyer_profile_id:profileId,expires_at:expiresAt,last_seen_at:new Date().toISOString()},{onConflict:"token_hash"});
@@ -39,7 +39,7 @@ Deno.serve(async(req:Request)=>{
   if(!resolved.session)return respond(401,{ok:false,error:"نشست پیام‌رسان معتبر نیست؛ دوباره وارد مینی‌اپ شوید."},origin);
   const {data:profile,error:profileError}=await admin.from("marketplace_buyer_profiles").select("id,first_name,last_name,display_name,contact_phone,identity_status").eq("sarina_user_id",resolved.session.sarina_user_id).maybeSingle();
   if(profileError)return respond(503,{ok:false,error:"پرونده خریدار در دسترس نیست."},origin);
-  if(!profile)return respond(200,{ok:true,profile_required:true},origin);
+  if(!profile)return respond(200,{ok:true,profile_required:true,suggested_name:resolved.session.account_name||resolved.session.channel_display_name||""},origin);
   const sessionError=await attachLegacyBuyerSession(admin,resolved.session.token_hash,profile.id,resolved.session.expires_at);
   if(sessionError)return respond(503,{ok:false,error:"اتصال نشست خرید انجام نشد."},origin);
   return respond(200,{ok:true,session_token:channelToken,buyer:profile,identity_status:profile.identity_status},origin);
