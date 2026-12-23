@@ -63,8 +63,9 @@ async function verifyTelegramInitData(initData: string, maxAgeSeconds = 86400): 
   try { user = JSON.parse(rawUser) as TelegramUser; } catch { console.warn("MINI_APP_AUTH_REJECTED", { reason: "user_json_invalid" }); return null; }
   if (!Number.isSafeInteger(user?.id) || user.id <= 0) { console.warn("MINI_APP_AUTH_REJECTED", { reason: "user_id_invalid" }); return null; }
   const encoder = new TextEncoder();
-  const botTokenKey = await crypto.subtle.importKey("raw", encoder.encode(BOT_TOKEN), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
-  const secretKey = new Uint8Array(await crypto.subtle.sign("HMAC", botTokenKey, encoder.encode("WebAppData")));
+  // Telegram Mini Apps specification: secret_key = HMAC-SHA256(key="WebAppData", message=bot_token).
+  const webAppDataKey = await crypto.subtle.importKey("raw", encoder.encode("WebAppData"), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const secretKey = new Uint8Array(await crypto.subtle.sign("HMAC", webAppDataKey, encoder.encode(BOT_TOKEN)));
   const checkString = Array.from(params.entries()).filter(([key]) => key !== "hash").sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0).map(([key, value]) => key + "=" + value).join("\n");
   const checkKey = await crypto.subtle.importKey("raw", secretKey, { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
   const signature = new Uint8Array(await crypto.subtle.sign("HMAC", checkKey, encoder.encode(checkString)));
