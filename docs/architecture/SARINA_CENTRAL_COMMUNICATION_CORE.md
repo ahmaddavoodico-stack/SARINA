@@ -337,3 +337,40 @@ A second read-only pass inspected the actual Mini App page, active Telegram Edge
 - Existing website sessions and bot webhook behavior continue unchanged during migration.
 - Unit/contract tests cover valid and invalid signatures, stale timestamps, inactive identities, session expiry/revocation, cross-user access denial, and legacy website compatibility.
 - No live migration, active function deployment, main-branch change, or Production rollout occurs without the separately authorized rollout step.
+
+
+## 14.2 First Telegram Mini App session-bootstrap implementation (2026-12-23)
+
+The first isolated implementation has been committed to the feature branch only. It has not been deployed and does not change any active bot or website route.
+
+### Added to the feature branch
+
+- `supabase/functions/sarina-marketplace-session/index.ts`: a dedicated `bootstrap` action. It accepts raw Telegram `initData`, verifies it server-side, resolves the existing active Telegram channel identity and its canonical `public.users` account, and issues a random 256-bit bearer token.
+- `supabase/functions/sarina-marketplace-session/telegram-init-data.ts`: standalone HMAC verification, 10-minute freshness check, duplicate-parameter rejection, constant-time hash comparison, and canonical replay fingerprint.
+- `supabase/functions/sarina-marketplace-session/telegram-init-data.test.ts`: tests for the official valid sample, modified payload, stale data, and duplicate parameters.
+- `supabase/config.toml`: `verify_jwt = false` for this endpoint only, because the function authenticates Telegram's signed launch data itself. The endpoint still enforces an exact origin allow-list and rejects all actions except `bootstrap`.
+- `supabase/patches/marketplace_channel_sessions.sql`: draft DDL for the session store. It enables RLS, exposes no grants to `anon` or `authenticated`, and grants access only to `service_role`. Sessions store token hashes, not bearer tokens; the initData replay fingerprint is unique; expiry is capped at 30 minutes.
+
+The issued token is returned only once, has a 30-minute lifetime, and is scoped to the verified Telegram channel identity and canonical SARINA user. The Mini App should retain it for the current session and send it directly to the future shared Marketplace API. No canonical user ID is returned to or accepted from the client.
+
+### Critical correction from the cryptographic test
+
+The earlier audit correctly found an HMAC check in the active Telegram webhook, but did not validate the key derivation against Telegram's published test vector. A subsequent vector test found that the current live webhook version 18 derives the secret with the HMAC key/message reversed. Telegram's documented construction uses `WebAppData` as the HMAC key and the bot token as the message. The live function has not been changed. The feature-branch source `supabase/functions/sarina-telegram-market-webhook/index.ts` has been corrected, but must not be deployed until its test and rollout are explicitly approved.
+
+The new session-bootstrap helper uses the documented construction. The published Telegram test vector was independently checked with Node's crypto implementation and produced the exact expected hash. The Deno test cases have been added but have not yet been executed because the current working environment has no Deno or Supabase CLI installed.
+
+### Not yet completed / rollout blockers
+
+- The SQL is deliberately a draft under `supabase/patches`, not a migration. The Supabase CLI is unavailable in this environment, so the required CLI-generated migration has not been created.
+- The session table has not been created in any database. The new function therefore must not be deployed yet.
+- The Telegram Mini App frontend has not yet been connected to this bootstrap endpoint.
+- No shared Marketplace API session-validation middleware or catalog/cart/order/inbox actions have been deployed.
+- No Edge Function, webhook, database, `main`, or Production deployment was changed.
+
+### Acceptance gates before deployment
+
+1. Generate the migration with Supabase CLI, review it, and apply it only to an authorized development database.
+2. Run the Deno tests and function type checks; add tests for database lookup failures, inactive/unlinked identities, duplicate initData exchange, and session expiry.
+3. Add a session-validation helper to the shared Marketplace API that hashes the bearer token, verifies expiry/revocation, and resolves canonical identity exclusively from the database.
+4. Connect the Telegram Mini App frontend and test one bootstrap followed by direct API calls.
+5. Only after successful tests and separate rollout approval, deploy the corrected webhook and new API functions.
