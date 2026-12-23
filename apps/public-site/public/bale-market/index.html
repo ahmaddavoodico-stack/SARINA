@@ -92,6 +92,7 @@ function showOrder(p){
    const body={product_id:p.id,produce_offer_id:p.produce_offer_id,buyer_session_token:sessionToken,buyer_name:buyer.display_name,buyer_type:"other",contact_method:"phone",contact_phone:buyer.contact_phone,reply_channel:"bale",target_quantity:Number(qty.value),message:note.value,consent:true,request_key:crypto.randomUUID()};
    const result=await post("public-marketplace-order",body);
    message("درخواست خرید با موفقیت ثبت شد. شماره سفارش: "+result.order_number+" · پاسخ کشاورز از طریق ربات بله پیگیری می‌شود.");
+   try{app.sendData?.(JSON.stringify({action:"order_placed",tracking_token:result.tracking_token,order_number:result.order_number}));}catch(e){}
    form.remove();
   }catch(err){message(err.message);submit.disabled=false;submit.textContent="ثبت درخواست خرید"}
  });
