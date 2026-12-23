@@ -1,0 +1,2 @@
+[functions.sarina-marketplace-session]
+verify_jwt = false
