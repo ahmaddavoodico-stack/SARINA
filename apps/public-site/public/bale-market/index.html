@@ -31,14 +31,14 @@ async function load(){
   catalog=await post("sarina-bale-marketplace-session",{action:"bootstrap",init_data:app.initData});
   sessionToken=catalog.session_token;
   const auth=await post("public-marketplace-buyer-auth",{action:"resume_channel",channel_session_token:sessionToken});
-  if(auth.profile_required){showProfileForm();return}
+  if(auth.profile_required){showProfileForm(auth.suggested_name||"");return}
   buyer=auth.buyer;render();
  }catch(e){message(e.message==="BALE_BUYER_IDENTITY_NOT_READY"?"ابتدا ربات SARINA را باز کنید و دستور /start را بفرستید، سپس مینی‌اپ را دوباره باز کنید.":e.message)}
 }
-function showProfileForm(){
- panel.replaceChildren(el("div","eyebrow","تکمیل پرونده خریدار"),el("h1","headline","برای ثبت سفارش، اطلاعات تماس را تکمیل کنید"),el("p","sub","این اطلاعات فقط برای پیگیری سفارش و ارتباط با کشاورز استفاده می‌شود."));
+function showProfileForm(suggestedName=""){\n const nameParts=String(suggestedName||"").trim().split(/\\s+/).filter(Boolean);\n const suggestedFirst=nameParts.shift()||"",suggestedLast=nameParts.join(" ");
+ panel.replaceChildren(el("div","eyebrow","حساب بله شما شناسایی شد"),el("h1","headline","تکمیل اطلاعات تماس"),el("p","sub",suggestedName?"نام شما از حساب SARINA بازیابی شد؛ فقط شماره تماس را تکمیل کنید.":"برای تکمیل پرونده خریدار، نام و شماره تماس را وارد کنید."));
  const form=el("form","form");form.style.display="block";
- const first=el("input"),last=el("input"),phone=el("input");first.required=last.required=phone.required=true;first.placeholder="نام";last.placeholder="نام خانوادگی";phone.placeholder="شماره تماس";phone.inputMode="tel";
+ const first=el("input"),last=el("input"),phone=el("input");first.required=last.required=phone.required=true;first.placeholder="نام";last.placeholder="نام خانوادگی";phone.placeholder="شماره تماس";phone.inputMode="tel";first.value=suggestedFirst;last.value=suggestedLast;
  for(const [label,input] of [["نام",first],["نام خانوادگی",last],["شماره تماس",phone]]){const f=el("div","field");f.append(el("label","",label),input);form.append(f)}
  const submit=el("button","submit","ذخیره و ورود به بازار");submit.type="submit";form.append(submit);panel.append(form);
  form.addEventListener("submit",async e=>{e.preventDefault();submit.disabled=true;submit.textContent="در حال ذخیره…";try{const d=await post("public-marketplace-buyer-auth",{action:"register",channel_session_token:sessionToken,first_name:first.value,last_name:last.value,phone:phone.value});buyer=d.buyer;render()}catch(err){message(err.message);submit.disabled=false;submit.textContent="ذخیره و ورود به بازار"}});
