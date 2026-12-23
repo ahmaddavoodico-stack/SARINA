@@ -794,10 +794,10 @@ async function routeBaleOrderMessage(
 
 
 
+const BALE_MINI_APP_URL = "https://sarina-public-site.vercel.app/bale-market/";
 const MARKET_KEYBOARD = {
   keyboard: [
-    [{ text: "🛍 محصولات مزرعه" }, { text: "🔥 حراجی و خرید عمده" }],
-    [{ text: "↩️ فهرست محصولات" }, { text: "🧾 سفارش جدید" }],
+    [{ text: "🛍 ورود به بازار SARINA", web_app: { url: BALE_MINI_APP_URL } }],
     [{ text: "🧾 سوابق خرید" }],
   ],
   resize_keyboard: true,
@@ -2537,12 +2537,13 @@ Deno.serve(async (req: Request) => {
 
     if (isStartCommand(text)) {
       await registerWebhook(pathSecret);
+      await ensureBaleBuyerCanonicalIdentity(chatId, senderId, sender);
       await sendBaleMessage(
         chatId,
-        "سلام، به بازار مزرعه SARINA خوش آمدی. 🌱\nاینجا می‌توانی محصولات عرضه‌شده توسط کشاورزان را ببینی، فروشنده و شرایط عرضه را مقایسه کنی و درخواست خریدت را ثبت کنی.\n\nدسته موردنظرت را از کارت‌های تصویری زیر انتخاب کن.\n\nبرای اتصال حساب تلگرام به همین حساب خریدار، دستور «اتصال تلگرام» را بفرست.",
+        "سلام، به بازار کشاورزان SARINA خوش آمدی. 🌱\\n\\nبرای مشاهده دسته‌بندی‌ها، محصولات، ثبت درخواست خرید و ادامه سفارش، مینی‌اپ بازار را باز کن.\\n\\nاگر مینی‌اپ را ببندی، از همین گفت‌وگو دوباره وارد بازار می‌شوی. سوابق خرید و پیام‌های کشاورز نیز از همین‌جا در دسترس هستند.\\n\\nبرای اتصال حساب تلگرام به همین حساب خریدار، دستور «اتصال تلگرام» را بفرست.",
+        MARKET_KEYBOARD,
       );
-      await sendBaleCategoryCards(chatId, senderId, await getBuyerCategories(getAdminClient()));
-      return json({ ok: true, buyer_welcome: true, category_cards_sent: true });
+      return json({ ok: true, buyer_welcome: true, mini_app_button: true });
     }
 
     const linkMatch = text.match(/^پیوند\s+([a-z0-9-]{60,100})$/iu);
