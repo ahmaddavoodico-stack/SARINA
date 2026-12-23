@@ -35,3 +35,62 @@ jobs:
       - name: Test Telegram initData verification
         working-directory: .
         run: deno test supabase/functions/sarina-marketplace-session/telegram-init-data.test.ts
+
+  migration-smoke:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: sarina_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d sarina_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Prepare minimal existing SARINA schema
+        env:
+          PGPASSWORD: postgres
+        run: |
+          psql -h localhost -U postgres -d sarina_test -v ON_ERROR_STOP=1 <<'SQL'
+          create role anon nologin;
+          create role authenticated nologin;
+          create role service_role nologin;
+          create table public.users (id uuid primary key);
+          create table public.marketplace_channel_identities (id uuid primary key);
+          create table public.marketplace_buyer_profiles (id uuid primary key);
+          SQL
+      - name: Apply Telegram buyer bridge migration to isolated PostgreSQL
+        env:
+          PGPASSWORD: postgres
+        run: psql -h localhost -U postgres -d sarina_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261223190000_marketplace_telegram_buyer_session_bridge.sql
+      - name: Verify migration objects and service-role-only table grants
+        env:
+          PGPASSWORD: postgres
+        run: |
+          psql -h localhost -U postgres -d sarina_test -v ON_ERROR_STOP=1 <<'SQL'
+          do $$
+          begin
+            if not exists (select 1 from information_schema.columns where table_schema='public' and table_name='marketplace_buyer_profiles' and column_name='sarina_user_id') then
+              raise exception 'sarina_user_id column missing';
+            end if;
+            if to_regclass('public.marketplace_channel_sessions') is null then
+              raise exception 'marketplace_channel_sessions table missing';
+            end if;
+            if not (select relrowsecurity from pg_class where oid='public.marketplace_channel_sessions'::regclass) then
+              raise exception 'RLS is not enabled on marketplace_channel_sessions';
+            end if;
+            if has_table_privilege('anon','public.marketplace_channel_sessions','select')
+              or has_table_privilege('authenticated','public.marketplace_channel_sessions','select') then
+              raise exception 'client roles unexpectedly have table access';
+            end if;
+            if not has_table_privilege('service_role','public.marketplace_channel_sessions','select') then
+              raise exception 'service_role is missing table access';
+            end if;
+          end $$;
+          SQL
