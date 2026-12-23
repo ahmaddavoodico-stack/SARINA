@@ -35,6 +35,12 @@ jobs:
       - name: Test Telegram initData verification
         working-directory: .
         run: deno test supabase/functions/sarina-marketplace-session/telegram-init-data.test.ts
+      - name: Verify Mini App CORS supports Supabase JS preflight
+        working-directory: .
+        run: |
+          grep -Fq 'apikey, authorization, content-type, x-client-info' supabase/functions/sarina-marketplace-session/index.ts
+          grep -Fq 'authorization, x-client-info, apikey, content-type' supabase/functions/public-marketplace-buyer-auth/index.ts
+
 
   migration-smoke:
     runs-on: ubuntu-latest
