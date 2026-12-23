@@ -11,6 +11,27 @@
 
 .store-list{display:grid;gap:9px;margin-top:8px}.store-row{width:100%;display:flex;align-items:center;gap:11px;text-align:right;border:1px solid var(--line);border-radius:15px;background:#fff;padding:10px;color:var(--ink)}.store-thumb{width:54px;height:54px;flex:0 0 54px;border-radius:12px;object-fit:cover;background:#edf2eb}.store-thumb-fallback{display:grid;place-items:center;font-size:23px;color:var(--green2)}.store-copy{min-width:0;flex:1;display:grid;gap:4px}.store-copy strong{font-size:14px;color:var(--green)}.store-copy small{font-size:11px;color:var(--muted)}.store-trailing{display:grid;gap:5px;text-align:left;justify-items:end}.store-trailing small{font-size:10px;color:var(--muted)}.conversation-head{display:flex;align-items:center;gap:9px;margin-bottom:12px}.back-button{border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--green);padding:8px 11px;font-size:12px}.conversation-title{font-size:16px;color:var(--green);font-weight:800;margin:12px 0 8px}.conversation-sub{font-size:11px;color:var(--muted);margin-top:3px}.invoice-list{display:grid;gap:8px;margin:12px 0}.invoice-card{width:100%;text-align:right;border:1px solid #e6e9df;border-radius:13px;background:linear-gradient(135deg,#fff 0%,#f8faf5 100%);padding:12px;color:var(--ink)}.invoice-title{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:13px;font-weight:800;color:var(--green)}.invoice-meta{display:flex;flex-wrap:wrap;gap:6px 12px;margin-top:7px;color:var(--muted);font-size:11px}.status-pill{display:inline-flex;align-items:center;border-radius:999px;background:#edf4ec;color:#316347;padding:4px 8px;font-size:10px;font-weight:750}.message-list{display:grid;gap:8px;margin:12px 0}.message-bubble{max-width:88%;padding:10px 12px;border-radius:13px;background:#f0f3ed;color:var(--ink);font-size:13px;line-height:1.7;white-space:pre-wrap;overflow-wrap:anywhere}.message-bubble.buyer{margin-right:auto;background:#e8f3e8}.message-bubble.seller{margin-left:auto;background:#fff;border:1px solid var(--line)}.message-bubble small{display:block;color:var(--muted);font-size:9px;margin-top:4px}.message-compose{display:flex;gap:7px;align-items:end;margin-top:10px}.message-compose textarea{flex:1;min-height:44px;max-height:110px;border:1px solid var(--line);border-radius:11px;padding:10px;font:inherit;font-size:13px;resize:vertical}.message-compose button{min-height:44px;border:0;border-radius:11px;background:var(--green2);color:#fff;padding:0 14px;font-weight:750}.invoice-overlay{position:fixed;inset:0;z-index:20;background:#071e17b8;display:flex;align-items:flex-end;justify-content:center;padding:12px}.invoice-sheet{width:min(620px,100%);max-height:92vh;overflow:auto;background:#fff;border-radius:22px;padding:18px 16px 22px;box-shadow:0 18px 55px #0005}.invoice-brand{display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line);padding-bottom:12px;margin-bottom:12px}.invoice-brand strong{font-size:18px;letter-spacing:1.5px;color:var(--green)}.invoice-number{font-size:12px;color:var(--muted)}.invoice-party{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0}.invoice-party div,.invoice-total{background:#f7f9f4;border-radius:11px;padding:10px}.invoice-party small,.invoice-total small{display:block;color:var(--muted);font-size:10px;margin-bottom:4px}.invoice-product{display:flex;align-items:center;gap:10px;padding:12px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}.invoice-product img{width:48px;height:48px;object-fit:cover;border-radius:10px;background:#edf2eb}.invoice-lines{display:grid;gap:9px;margin:13px 0;font-size:12px}.invoice-line{display:flex;justify-content:space-between;gap:12px}.invoice-total{display:flex;align-items:center;justify-content:space-between;color:var(--green);font-weight:850;font-size:15px}.invoice-note{font-size:11px;color:var(--muted);line-height:1.7;margin:12px 0}.invoice-close{width:100%;min-height:43px;border:0;border-radius:11px;background:var(--green);color:#fff;font-weight:750;margin-top:10px}.account-card{border:1px solid var(--line);border-radius:14px;background:#fff;padding:14px;margin-top:10px}.account-card strong{display:block;color:var(--green);font-size:14px}.account-card small{display:block;color:var(--muted);font-size:11px;margin-top:5px}.seller-products{display:grid;gap:9px;margin-top:12px}.seller-product{display:flex;align-items:center;gap:10px;border:1px solid var(--line);border-radius:13px;padding:10px;background:#fff}.seller-product .details{flex:1;min-width:0}.seller-product .details strong{display:block;color:var(--green);font-size:13px}.seller-product .details small{display:block;color:var(--muted);font-size:10px;margin-top:4px}.seller-product button{border:0;border-radius:9px;background:var(--green2);color:#fff;padding:9px 11px;font-size:11px;font-weight:750}
 
+
+/* Market home refresh */
+.market-top{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 15px}
+.market-top .market-kicker{font-size:11px;color:var(--green2);font-weight:800}
+.cart-button{border:1px solid #dfe8dc;border-radius:12px;background:#f2f7ef;color:var(--green);padding:10px 13px;font-size:12px;font-weight:800}
+.category-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px;margin:17px 0 18px}
+.category-card{position:relative;overflow:hidden;border:0;border-radius:15px;background:#e8eee5;padding:0;min-width:0;aspect-ratio:1.55;box-shadow:0 3px 12px #163c2615}
+.category-card img{display:block;width:100%;height:100%;object-fit:cover;transition:transform .25s}
+.category-card:active img{transform:scale(1.035)}
+.category-card:after{content:"";position:absolute;inset:30% 0 0;background:linear-gradient(transparent,#071f16c9)}
+.category-card span{position:absolute;z-index:1;right:9px;left:9px;bottom:9px;color:white;font-size:12px;font-weight:800;text-align:right;text-shadow:0 1px 3px #0008}
+.section-heading{display:flex;align-items:center;justify-content:space-between;margin:18px 0 8px;color:var(--green);font-size:15px;font-weight:850}
+.section-heading small{font-size:10px;color:var(--muted);font-weight:500}
+.market-bottom-nav{position:fixed;z-index:15;bottom:calc(7px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);width:min(596px,calc(100% - 24px));display:grid;grid-template-columns:repeat(3,1fr);gap:7px;padding:8px;background:#fff;border:1px solid #e4e9e1;border-radius:17px;box-shadow:0 8px 30px #071e1730}
+.market-bottom-nav button{border:0;border-radius:11px;background:#f3f6f0;color:var(--green);min-height:47px;font-size:11px;font-weight:800;padding:7px 4px}
+.market-bottom-nav button.active{background:#e4efe3;color:#17583d}
+.market-content{padding-bottom:72px}
+.custom-intro{border:1px solid #dfe9dc;border-radius:15px;background:linear-gradient(135deg,#f4f8ef,#fff);padding:15px;margin-top:12px}
+.custom-intro strong{display:block;color:var(--green);font-size:15px}
+.custom-intro p{font-size:12px;color:var(--muted);line-height:1.8;margin:7px 0 0}
+@media(max-width:360px){.category-grid{gap:8px}.category-card span{font-size:11px}.market-bottom-nav button{font-size:10px}}
 </style></head>
 <body><main class="shell">
 <div class="brand"><div class="mark">✦</div><div><strong>SARINA</strong><small>همراه هوشمند کشاورز</small></div></div>
@@ -86,36 +107,59 @@ function showSellerProducts(t){
 
 function render(){
  panel.replaceChildren();
- panel.append(el("div","eyebrow","بازار محصولات کشاورزی · بله"),el("h1","headline","بازار محصولات مزارع"),el("p","sub","محصولات عرضه‌شده مستقیم توسط کشاورزان تأییدشده"));
- const actions=el("div","actions"),bulk=el("button","action","🛍 بازار محصولات"),history=el("button","action gold","🧾 سوابق و مکاتبات"),accountButton=el("button","action","👤 حساب من");bulk.type=history.type=accountButton.type="button";actions.append(bulk,history,accountButton);panel.append(actions);
+ panel.classList.add("market-content");
+ const top=el("div","market-top");
+ top.append(el("div","market-kicker","بازار کشاورزان سارینا"));
+ const cart=el("button","cart-button","🛒 سبد خرید");
+ cart.type="button";
+ cart.addEventListener("click",()=>message("سبد خرید برای سفارش‌های چندمحصولی در حال آماده‌سازی است؛ فعلاً می‌توانید هر محصول را جداگانه سفارش دهید."));
+ top.append(cart);panel.append(top);
+ panel.append(el("h1","headline","محصولات مستقیم از مزارع"),el("p","sub","از میان محصولات کشاورزان انتخاب کن یا درخواست اختصاصی خودت را ثبت کن."));
  const historyPanel=el("div","status");historyPanel.style.display="none";panel.append(historyPanel);
  const accountPanel=el("div","account-card");accountPanel.style.display="none";
  accountPanel.append(el("strong","",buyer.display_name||"حساب خریدار SARINA"),el("small","","شماره تماس: "+(buyer.contact_phone||"در پرونده ثبت نشده")),el("small","","حساب بله شما به هویت مرکزی SARINA متصل است. سوابق و مکاتبات در همین حساب نگهداری می‌شود."));panel.append(accountPanel);
- history.id="history-button";
-  history.addEventListener("click",async()=>{
-   accountPanel.style.display="none";
-   if(historyPanel.dataset.open==="1"){historyPanel.dataset.open="0";historyPanel.style.display="none";return}
-   historyPanel.dataset.open="1";historyPanel.style.display="block";historyPanel.className="store-list";historyPanel.replaceChildren(el("div","empty","در حال دریافت سوابق خرید و مکاتبات…"));
-   try{const data=await post("public-marketplace-buyer-inbox",{action:"buyer_list",buyer_session_token:sessionToken});renderStoreThreads(data.threads||[],historyPanel)}
-   catch(e){historyPanel.replaceChildren(el("div","empty",e.message||"دریافت سوابق ممکن نشد."))}
-  });
-  bulk.addEventListener("click",()=>{accountPanel.style.display="none";historyPanel.style.display="none";historyPanel.dataset.open="0";document.getElementById("products")?.scrollIntoView({behavior:"smooth"})});
-  accountButton.addEventListener("click",()=>{historyPanel.style.display="none";historyPanel.dataset.open="0";accountPanel.style.display=accountPanel.style.display==="none"?"block":"none"});
+ const customPanel=el("div","custom-intro");customPanel.style.display="none";
+ customPanel.append(el("strong","","خرید سفارشی و عمده"),el("p","","محصول، مقدار و قیمت پیشنهادی خود را اعلام کن. SARINA درخواست را به کشاورزان متناسب معرفی می‌کند؛ ارتباط با خریدار فقط پس از موافقت کشاورز برقرار می‌شود."),el("p","","فرم ثبت و موتور تطبیق هوشمند این بخش در مرحله بعد به هسته سفارش‌های SARINA متصل می‌شود."));panel.append(customPanel);
  const search=el("input","search");search.placeholder="جست‌وجوی محصولات کشاورزی";panel.append(search);
- const chips=el("div","categories"),list=el("div","products");list.id="products";panel.append(chips,list);
+ panel.append(el("div","section-heading","دسته‌بندی محصولات"));
+ const categoryGrid=el("div","category-grid");panel.append(categoryGrid);
+ const chips=el("div","categories"),list=el("div","products");list.id="products";
+ panel.append(el("div","section-heading","محصولات موجود"),chips,list);
  let selected="all";
+ const photos=[
+  "https://images.unsplash.com/photo-1542838132-92c53300491e?auto=format&fit=crop&w=720&q=75",
+  "https://fieldandvinemarket.com/cdn/shop/files/farmers-market-image-scaled.jpg?v=1753466140&width=900",
+  "https://media.theprovidencegroup.com/259/2021/10/1/preserves_vegetables_PuAq8VP.jpg?fit=bounds&height=700&width=900",
+  "https://thelittleredfarm.com/cdn/shop/files/37767446_1308661872598301_4307855492127916032_n_7bc43c09-3578-4b4b-aab1-4e778b6741d0.jpg?v=1755139209&width=900",
+  "https://farm-direct-drab.vercel.app/assets/cat_dairy.png",
+  "https://tamara.ae/products/hero-all-sectors.jpg"
+ ];
+ const labels=["میوه و تره‌بار مزرعه","سبزیجات و صیفی‌جات","رب و ترشیجات محلی","تخم‌مرغ محلی","لبنیات محلی","خشکبار مزرعه"];
+ function categoryMatch(c,label,index){
+  const n=String(c.name_fa||c.name_en||c.code||"").toLocaleLowerCase();
+  const keys=[["میوه","fruit","produce"],["سبزی","vegetable","veg"],["رب","ترشی","pickle","paste"],["تخم","egg"],["لبنی","dairy","milk"],["خشکبار","خشک","nut","dry"]];
+  return keys[index].some(k=>n.includes(k));
+ }
  function draw(){
-  chips.replaceChildren();
-  const chip=(name,id)=>{const b=el("button","chip"+(selected===id?" active":""),name);b.type="button";b.addEventListener("click",()=>{selected=id;draw()});chips.append(b)};
+  chips.replaceChildren();categoryGrid.replaceChildren();
+  const chip=(name,id)=>{const b=el("button","chip"+(selected===id?" active":""),name);b.type="button";b.addEventListener("click",()=>{selected=id;draw();list.scrollIntoView({behavior:"smooth",block:"start"})});chips.append(b)};
   chip("همه محصولات","all");(catalog.categories||[]).forEach(c=>chip(c.name_fa||c.name_en||c.code,c.id));
+  labels.forEach((label,i)=>{
+   const c=(catalog.categories||[]).find(x=>categoryMatch(x,label,i));
+   const card=el("button","category-card");card.type="button";
+   const img=el("img");img.src=photos[i];img.alt=label;img.loading="lazy";img.decoding="async";
+   img.onerror=()=>{img.style.display="none";card.style.background="#dce8d9"};
+   card.append(img,el("span","",label));
+   card.addEventListener("click",()=>{if(c){selected=c.id;draw();list.scrollIntoView({behavior:"smooth",block:"start"})}else message("محصولی در این دسته هنوز برای عرضه ثبت نشده است.")});
+   categoryGrid.append(card);
+  });
   list.replaceChildren();
   const q=search.value.trim().toLocaleLowerCase();
   const products=(catalog.products||[]).filter(p=>(selected==="all"||p.category_id===selected)&&((p.name||"").toLocaleLowerCase().includes(q)||(p.description||"").toLocaleLowerCase().includes(q)));
   if(!products.length){list.append(el("div","empty","در حال حاضر محصول کشاورزی دارای عرضه تأییدشده برای نمایش وجود ندارد."));return}
   products.forEach(p=>{
-   const card=el("article","product");
-   const image=Array.isArray(p.image_urls)?p.image_urls[0]:p.image_urls;
-   if(typeof image==="string"&&/^https?:\/\//.test(image)){const img=el("img");img.src=image;img.alt=p.name||"محصول مزرعه";card.append(img)}
+   const card=el("article","product"),image=Array.isArray(p.image_urls)?p.image_urls[0]:p.image_urls;
+   if(typeof image==="string"&&/^https?:\\/\\//.test(image)){const img=el("img");img.src=image;img.alt=p.name||"محصول مزرعه";img.loading="lazy";card.append(img)}
    card.append(el("strong","",p.name||"محصول مزرعه"));
    if(p.description)card.append(el("div","sub",p.description));
    const price=p.price===null?"قیمت با استعلام":Number(p.price).toLocaleString("fa-IR")+" "+(p.currency||"")+" / "+(p.unit_label||"واحد");
@@ -125,7 +169,20 @@ function render(){
   });
  }
  search.addEventListener("input",draw);draw();
- const foot=el("div","foot","خریدار: "+(buyer.display_name||"")+" · هویت مشترک SARINA");panel.append(foot);
+ const nav=el("nav","market-bottom-nav");
+ const accountNav=el("button","","👤 حساب من"),historyNav=el("button","","🧾 سوابق خرید"),customNav=el("button","","📦 خرید سفارشی");
+ [accountNav,historyNav,customNav].forEach(b=>{b.type="button";nav.append(b)});
+ function hideSections(){accountPanel.style.display="none";historyPanel.style.display="none";customPanel.style.display="none";historyPanel.dataset.open="0";[accountNav,historyNav,customNav].forEach(b=>b.classList.remove("active"))}
+ accountNav.addEventListener("click",()=>{const open=accountPanel.style.display!=="block";hideSections();if(open){accountPanel.style.display="block";accountNav.classList.add("active")}});
+ historyNav.addEventListener("click",async()=>{
+  const open=historyPanel.style.display!=="block";hideSections();if(!open)return;
+  historyPanel.style.display="block";historyNav.classList.add("active");historyPanel.className="store-list";historyPanel.replaceChildren(el("div","empty","در حال دریافت سوابق خرید و مکاتبات…"));
+  try{const data=await post("public-marketplace-buyer-inbox",{action:"buyer_list",buyer_session_token:sessionToken});renderStoreThreads(data.threads||[],historyPanel)}
+  catch(e){historyPanel.replaceChildren(el("div","empty",e.message||"دریافت سوابق ممکن نشد."))}
+ });
+ customNav.addEventListener("click",()=>{hideSections();customPanel.style.display="block";customNav.classList.add("active");customPanel.scrollIntoView({behavior:"smooth",block:"center"})});
+ panel.append(nav);
+ panel.append(el("div","foot","خریدار: "+(buyer.display_name||"")+" · هویت مشترک SARINA"));
 }
 function showOrder(p){
  activeProduct=p;let form=document.getElementById("order-form");if(form)form.remove();
