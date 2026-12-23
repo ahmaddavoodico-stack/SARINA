@@ -583,6 +583,7 @@ export default function FarmSceneEngineView({ farm, fields, crops, height = "cla
           db.from("sarina_farm_registration_drafts").select("draft").eq("farm_id", farm.id).eq("status", "ready_for_review").order("updated_at", { ascending: false }).limit(1).maybeSingle(),
         ]);
         if (!active) return;
+        if (storedWaterwayResult.error) throw storedWaterwayResult.error;
         const mappedWaterwayRecords = collectMappedWaterwayRecords({
           boundary: primaryField?.ring || [],
           fieldId: primaryField?.field.id,
