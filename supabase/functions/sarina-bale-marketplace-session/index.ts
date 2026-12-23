@@ -150,20 +150,55 @@ async function bootstrap(initData: string) {
     channel: "bale", locale: "fa", categories, products, catalog_scope: "farmer_products",
   }};
 }
+async function getHistory(initData: string) {
+  const verified = await verifyBaleInitData(initData);
+  if (!verified) return { status: 401, body: { ok: false, error: "INVALID_OR_EXPIRED_BALE_INIT_DATA" } };
+  const admin = getAdmin();
+  const { data: identity, error: identityError } = await admin.from("marketplace_channel_identities")
+    .select("id,external_chat_id,identity_status").eq("channel", "bale")
+    .eq("external_user_id", String(verified.user.id)).maybeSingle();
+  if (identityError) throw new Error("BALE_HISTORY_IDENTITY_LOOKUP_FAILED");
+  if (!identity || identity.identity_status !== "active") return { status: 403, body: { ok: false, error: "BALE_BUYER_IDENTITY_NOT_READY" } };
+  const { data: conversations, error: conversationError } = await admin.from("marketplace_channel_conversations")
+    .select("source_order_id,last_message_at").eq("channel", "bale").eq("channel_identity_id", identity.id)
+    .eq("external_chat_id", String(identity.external_chat_id)).not("source_order_id", "is", null)
+    .order("last_message_at", { ascending: false }).limit(50);
+  if (conversationError) throw new Error("BALE_HISTORY_CONVERSATIONS_FAILED");
+  const orderIds = [...new Set((conversations ?? []).map((row: any) => row.source_order_id).filter(Boolean))];
+  if (!orderIds.length) return { status: 200, body: { ok: true, orders: [] } };
+  const { data: orders, error: orderError } = await admin.from("marketplace_orders")
+    .select("id,order_number,seller_id,status,payment_status,fulfillment_status,placed_at,total_amount,currency")
+    .in("id", orderIds).eq("order_source", "public_site").order("placed_at", { ascending: false }).limit(30);
+  if (orderError) throw new Error("BALE_HISTORY_ORDERS_FAILED");
+  const sellerIds = [...new Set((orders ?? []).map((row: any) => row.seller_id).filter(Boolean))];
+  const orderKeys = (orders ?? []).map((row: any) => row.id);
+  const [sellerResult, itemResult] = await Promise.all([
+    sellerIds.length ? admin.from("marketplace_sellers").select("id,display_name").in("id", sellerIds) : Promise.resolve({ data: [], error: null }),
+    orderKeys.length ? admin.from("marketplace_order_items").select("order_id,product_name_snapshot,quantity,unit_label,line_total").in("order_id", orderKeys) : Promise.resolve({ data: [], error: null }),
+  ]);
+  if (sellerResult.error || itemResult.error) throw new Error("BALE_HISTORY_DETAILS_FAILED");
+  const sellers = new Map((sellerResult.data ?? []).map((row: any) => [row.id, row.display_name]));
+  const items = new Map<string, any[]>();
+  for (const row of itemResult.data ?? []) items.set(row.order_id, [...(items.get(row.order_id) ?? []), row]);
+  return { status: 200, body: { ok: true, orders: (orders ?? []).map((row: any) => ({
+    ...row, seller_name: sellers.get(row.seller_id) ?? "کشاورز", items: items.get(row.id) ?? [],
+  })) } };
+}
+
 Deno.serve(async (req: Request) => {
   const origin = corsOrigin(req.headers.get("origin"));
-  if (req.method === "OPTIONS") return origin ? json({ ok: true }, 204, origin) : json({ ok: false, error: "ORIGIN_NOT_ALLOWED" }, 403, "");
+  if (req.method === "OPTIONS") return origin ? json({ ok: true }, 200, origin) : json({ ok: false, error: "ORIGIN_NOT_ALLOWED" }, 403, "");
   if (req.method !== "POST") return json({ ok: false, error: "METHOD_NOT_ALLOWED" }, 405, origin);
   if (!origin) return json({ ok: false, error: "ORIGIN_NOT_ALLOWED" }, 403, "");
   const length = Number(req.headers.get("content-length") ?? "0");
   if (length > 16_384) return json({ ok: false, error: "REQUEST_TOO_LARGE" }, 413, origin);
   let body: Record<string, unknown>;
   try { body = await req.json(); } catch { return json({ ok: false, error: "INVALID_JSON" }, 400, origin); }
-  if (body.action !== "bootstrap" || typeof body.init_data !== "string") {
+  if ((body.action !== "bootstrap" && body.action !== "history") || typeof body.init_data !== "string") {
     return json({ ok: false, error: "UNSUPPORTED_ACTION" }, 400, origin);
   }
   try {
-    const result = await bootstrap(body.init_data);
+    const result = body.action === "history" ? await getHistory(body.init_data) : await bootstrap(body.init_data);
     return json(result.body, result.status, origin);
   } catch (error) {
     const code = error instanceof Error ? error.message : "BALE_MARKETPLACE_FAILED";
