@@ -560,7 +560,7 @@ function App() {
   const [buyerSessionToken, setBuyerSessionToken] = useState(()=>{try{return sessionStorage.getItem("sarina_buyer_session_v1")||"";}catch{return "";}});
   const [telegramChannelSessionToken, setTelegramChannelSessionToken] = useState("");
   const [buyer, setBuyer] = useState(null);
-  const [buyerSessionChecking,setBuyerSessionChecking]=useState(()=>{try{return Boolean(sessionStorage.getItem("sarina_buyer_session_v1"));}catch{return false;}});
+  const [buyerSessionChecking,setBuyerSessionChecking]=useState(()=>{try{return Boolean(sessionStorage.getItem("sarina_buyer_session_v1")||window.Telegram?.WebApp?.initData);}catch{return Boolean(window.Telegram?.WebApp?.initData);}});
   const requestProduct = (product, quantity = "") => {
     if (buyer && buyerSessionToken) { setSelectedProduct(product); setSelectedInitialQuantity(quantity); }
     else { setPendingProduct(product); setPendingInitialQuantity(quantity); if(!buyerSessionChecking)setBuyerAuthOpen(true); }
@@ -580,46 +580,54 @@ function App() {
   const removeFromCart = (productId) => setCartItems(current => current.filter(item => item.product.id !== productId));
   const handleBuyerAuthSuccess = (data) => {
     setBuyer(data.buyer);setBuyerSessionToken(data.session_token);
-    try{sessionStorage.setItem("sarina_buyer_session_v1",data.session_token);}catch{}
-    setBuyerAuthOpen(false);
+    try{sessionStorage.setItem("sarina_buyer_session_v1",data.session_token);sessionStorage.removeItem("sarina_telegram_channel_session_pending_v1");}catch{}
+    setTelegramChannelSessionToken("");setBuyerAuthOpen(false);
     if(pendingProduct){setSelectedProduct(pendingProduct);setSelectedInitialQuantity(pendingInitialQuantity);setPendingProduct(null);setPendingInitialQuantity("");}
   };
   const handleBuyerLogout = async () => {
     if(buyerSessionToken&&supabase) await supabase.functions.invoke("public-marketplace-buyer-auth",{body:{action:"logout",session_token:buyerSessionToken}});
-    try{sessionStorage.removeItem("sarina_buyer_session_v1");}catch{}
-    setBuyer(null);setBuyerSessionToken("");setBuyerInboxOpen(false);setSelectedProduct(null);setPendingProduct(null);
+    try{sessionStorage.removeItem("sarina_buyer_session_v1");sessionStorage.removeItem("sarina_telegram_channel_session_pending_v1");}catch{}
+    setTelegramChannelSessionToken("");setBuyer(null);setBuyerSessionToken("");setBuyerInboxOpen(false);setSelectedProduct(null);setPendingProduct(null);
   };
   const openBuyerInbox = () => { if(buyer&&buyerSessionToken)setBuyerInboxOpen(true);else setBuyerAuthOpen(true); };
 
   useEffect(()=>{
     let alive=true;
     const telegram=window.Telegram?.WebApp;
-    if(!telegram?.initData||!supabase)return ()=>{alive=false;};
-    let existingToken="";
-    try{existingToken=sessionStorage.getItem("sarina_buyer_session_v1")||"";}catch{}
+    if(!telegram?.initData||!supabase){setBuyerSessionChecking(false);return ()=>{alive=false;};}
+    let existingToken="",pendingChannelToken="";
+    try{
+      existingToken=sessionStorage.getItem("sarina_buyer_session_v1")||"";
+      pendingChannelToken=sessionStorage.getItem("sarina_telegram_channel_session_pending_v1")||"";
+    }catch{}
     if(existingToken)return ()=>{alive=false;};
     telegram.ready?.();telegram.expand?.();
     (async()=>{
-      const {data:bootstrapData,error:bootstrapError}=await supabase.functions.invoke("sarina-marketplace-session",{
-        body:{action:"bootstrap",init_data:telegram.initData}
-      });
-      if(!alive)return;
-      if(bootstrapError||!bootstrapData?.ok||!bootstrapData.session_token){
-        console.error("SARINA_TELEGRAM_SESSION_BOOTSTRAP_FAILED",bootstrapData?.error||bootstrapError?.message);
-        return;
+      let channelToken=pendingChannelToken;
+      if(!channelToken){
+        const {data:bootstrapData,error:bootstrapError}=await supabase.functions.invoke("sarina-marketplace-session",{
+          body:{action:"bootstrap",init_data:telegram.initData}
+        });
+        if(!alive)return;
+        if(bootstrapError||!bootstrapData?.ok||!bootstrapData.session_token){
+          console.error("SARINA_TELEGRAM_SESSION_BOOTSTRAP_FAILED",bootstrapData?.error||bootstrapError?.message);
+          setBuyerSessionChecking(false);return;
+        }
+        channelToken=bootstrapData.session_token;
+        try{sessionStorage.setItem("sarina_telegram_channel_session_pending_v1",channelToken);}catch{}
       }
-      const channelToken=bootstrapData.session_token;
       const {data:resumeData,error:resumeError}=await supabase.functions.invoke("public-marketplace-buyer-auth",{
         body:{action:"resume_channel",channel_session_token:channelToken}
       });
       if(!alive)return;
       if(!resumeError&&resumeData?.ok&&resumeData.session_token&&resumeData.buyer){
-        try{sessionStorage.setItem("sarina_buyer_session_v1",resumeData.session_token);}catch{}
-        setBuyer(resumeData.buyer);setBuyerSessionToken(resumeData.session_token);
+        try{sessionStorage.setItem("sarina_buyer_session_v1",resumeData.session_token);sessionStorage.removeItem("sarina_telegram_channel_session_pending_v1");}catch{}
+        setBuyer(resumeData.buyer);setBuyerSessionToken(resumeData.session_token);setBuyerSessionChecking(false);
       }else if(!resumeError&&resumeData?.ok&&resumeData.profile_required){
-        setTelegramChannelSessionToken(channelToken);setBuyerAuthOpen(true);
+        setTelegramChannelSessionToken(channelToken);setBuyerAuthOpen(true);setBuyerSessionChecking(false);
       }else{
         console.error("SARINA_TELEGRAM_BUYER_RESUME_FAILED",resumeData?.error||resumeError?.message);
+        setBuyerSessionChecking(false);
       }
     })();
     return ()=>{alive=false;};
