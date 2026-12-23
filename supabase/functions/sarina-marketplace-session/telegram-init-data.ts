@@ -69,5 +69,5 @@ export async function verifyTelegramInitData(
   );
   if (!constantTimeEqual(calculatedHash, receivedHash)) return null;
 
-  return { user, authDate, initDataHash: await sha256Hex(raw) };
+  return { user, authDate, initDataHash: await sha256Hex(checkString + "\n" + receivedHash) };
 }
