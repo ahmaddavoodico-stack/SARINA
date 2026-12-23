@@ -24,8 +24,8 @@
 .category-card span{position:absolute;z-index:1;right:9px;left:9px;bottom:9px;color:white;font-size:12px;font-weight:800;text-align:right;text-shadow:0 1px 3px #0008}
 .section-heading{display:flex;align-items:center;justify-content:space-between;margin:18px 0 8px;color:var(--green);font-size:15px;font-weight:850}
 .section-heading small{font-size:10px;color:var(--muted);font-weight:500}
-.market-bottom-nav{position:fixed;z-index:15;bottom:calc(7px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);width:min(596px,calc(100% - 24px));display:grid;grid-template-columns:repeat(3,1fr);gap:7px;padding:8px;background:#fff;border:1px solid #e4e9e1;border-radius:17px;box-shadow:0 8px 30px #071e1730}
-.market-bottom-nav button{border:0;border-radius:11px;background:#f3f6f0;color:var(--green);min-height:47px;font-size:11px;font-weight:800;padding:7px 4px}
+.market-bottom-nav{position:fixed;z-index:15;bottom:calc(7px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);width:min(596px,calc(100% - 24px));display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;padding:7px;background:#fff;border:1px solid #e4e9e1;border-radius:17px;box-shadow:0 8px 30px #071e1730}
+.market-bottom-nav button{border:0;border-radius:11px;background:#f3f6f0;color:var(--green);min-height:49px;font-size:10px;font-weight:800;padding:6px 2px}
 .market-bottom-nav button.active{background:#e4efe3;color:#17583d}
 .market-content{padding-bottom:72px}
 .custom-intro{border:1px solid #dfe9dc;border-radius:15px;background:linear-gradient(135deg,#f4f8ef,#fff);padding:15px;margin-top:12px}
@@ -170,9 +170,9 @@ function render(){
  }
  search.addEventListener("input",draw);draw();
  const nav=el("nav","market-bottom-nav");
- const accountNav=el("button","","👤 حساب من"),historyNav=el("button","","🧾 سوابق خرید"),customNav=el("button","","📦 خرید سفارشی");
- [accountNav,historyNav,customNav].forEach(b=>{b.type="button";nav.append(b)});
- function hideSections(){accountPanel.style.display="none";historyPanel.style.display="none";customPanel.style.display="none";historyPanel.dataset.open="0";[accountNav,historyNav,customNav].forEach(b=>b.classList.remove("active"))}
+ const accountNav=el("button","","👤 حساب من"),historyNav=el("button","","🧾 سوابق خرید"),customNav=el("button","","📦 خرید سفارشی"),assistantNav=el("button","","😊 پاسخ‌گوی سارینا");
+ [accountNav,historyNav,customNav,assistantNav].forEach(b=>{b.type="button";nav.append(b)});
+ function hideSections(){accountPanel.style.display="none";historyPanel.style.display="none";customPanel.style.display="none";historyPanel.dataset.open="0";[accountNav,historyNav,customNav,assistantNav].forEach(b=>b.classList.remove("active"))}
  accountNav.addEventListener("click",()=>{const open=accountPanel.style.display!=="block";hideSections();if(open){accountPanel.style.display="block";accountNav.classList.add("active")}});
  historyNav.addEventListener("click",async()=>{
   const open=historyPanel.style.display!=="block";hideSections();if(!open)return;
@@ -181,6 +181,7 @@ function render(){
   catch(e){historyPanel.replaceChildren(el("div","empty",e.message||"دریافت سوابق ممکن نشد."))}
  });
  customNav.addEventListener("click",()=>{hideSections();customPanel.style.display="block";customNav.classList.add("active");customPanel.scrollIntoView({behavior:"smooth",block:"center"})});
+ assistantNav.addEventListener("click",()=>{hideSections();assistantNav.classList.add("active");const intro=el("div","custom-intro");intro.append(el("strong","","😊 پاسخ‌گوی سارینا"),el("p","","اینجا می‌توانی سؤال‌هایت را درباره محصولات، خرید، کشاورزی و خدمات SARINA مطرح کنی."),el("p","","اتصال گفت‌وگوی هوشمند به این بخش هنوز آماده نشده است؛ پس از اتصال، پاسخ‌گو از همین‌جا در دسترس خواهد بود."));customPanel.replaceChildren(...intro.childNodes);customPanel.style.display="block";customPanel.scrollIntoView({behavior:"smooth",block:"center"})});
  panel.append(nav);
  panel.append(el("div","foot","خریدار: "+(buyer.display_name||"")+" · هویت مشترک SARINA"));
 }
