@@ -12,6 +12,19 @@ Create one central communication and command layer for Telegram, Bale, and (when
 
 The messaging platforms are entry points, not independent sources of truth. Canonical SARINA identity, marketplace state, farm records, conversations, and orders remain in shared SARINA services and Supabase.
 
+
+## 1.1 Product boundary: bots versus Mini Apps
+
+This is a binding product decision for the marketplace rollout:
+
+- Telegram, Bale, and Eitaa bots are **entry gates and notification channels only**.
+- A bot may welcome a user, explain how to open the relevant Mini App, launch it with a platform-native button/deep link, deliver order/status/inbox notifications, and provide limited basic support.
+- Bots must not own product browsing, category navigation, cart operations, checkout, order creation, purchase history workflows, or seller/buyer sales conversations once the corresponding Mini App is available and accepted.
+- Each messenger has its own Mini App and platform-specific authentication adapter. All Mini Apps use one shared SARINA marketplace API and one canonical backend for products, stock, carts, orders, buyer inbox, and history.
+- Do not retire a legacy bot sales flow until the replacement Mini App capability passes acceptance tests and a controlled migration is approved. During migration, preserve existing users and data; do not run two independent stores.
+
+The target relationship is **three entry channels, three Mini App clients, one shared marketplace**. Eitaa remains planned, not active, until a real bot and its platform capabilities are verified.
+
 ## 2. Existing assets observed
 
 The current project already contains important pieces that should be reused rather than duplicated:
@@ -225,9 +238,38 @@ The core is not considered complete until all of these pass:
 9. Eitaa is not advertised as connected until its inbound/outbound tests and identity verification pass.
 10. No production/main changes occur without separate approval.
 
-## 13. Immediate next engineering task
 
-Before implementing the router, produce a read-only inventory of:
+## 13.1 Read-only implementation audit (2026-12-23)
+
+The following findings were verified against the active Supabase project and the working Git branch. This audit made no database, function, webhook, or application-code changes.
+
+### Channel infrastructure
+
+- `marketplace_channel_identities` has channel-scoped external user/chat identifiers, a canonical `sarina_user_id`, locale/country fields, and a unique key on (channel, external_user_id). A partial unique index prevents more than one identity per channel for the same canonical user.
+- `marketplace_channel_events` currently stores only id, channel, external_event_id, event_type, processing_status, created_at, and processed_at. It has a unique key on (channel, external_event_id), which is a useful idempotency foundation, but does not currently store the normalized event envelope or safe failure metadata.
+- `marketplace_channel_outbox` currently stores channel, conversation/order/message references, recipient chat ID, plain message text, idempotency key, delivery status, attempt count, last error code, and timestamps. It lacks a generic payload/type, next-attempt timestamp, lease/claim fields, and event correlation field required for the proposed robust dispatcher lifecycle. Do not assume it is ready for general-purpose Mini App notifications without a backward-compatible extension.
+- RLS is enabled on the three channel tables; no row policies were returned by the policy inventory. Observed grants are service-role oriented. Preserve server-only access unless a separately reviewed client access model is designed.
+
+### Existing Mini App and marketplace paths
+
+- The active Telegram webhook is version 18. It verifies Telegram Mini App `initData` cryptographically and has a `/telegram-market/` client path. The inspected flow currently covers country/locale setup and account-linking actions; it is not yet a complete marketplace Mini App API surface.
+- The active Bale webhook is version 83. It still owns a sales conversation path through `sarina-sales-gateway`; the inspected webhook did not establish a Bale Mini App launch-data verification path. Bale must not inherit Telegram's validation logic by copy/paste.
+- The public-site app already contains product cards, a client-side cart, inquiry/order submission, buyer inbox, and order-status flows. Online payment is explicitly disabled in the current storefront UI. This is reusable UI/business logic, not proof that the Telegram and Bale Mini Apps are complete or authenticated.
+- The deployed `public-marketplace-buyer-auth` function is in test-verification mode: registration accepts a non-empty verification code without validating it and responds with `test_verification: true`. It must not be used as the production Mini App identity boundary. Replace this with platform-verified identity for messenger Mini Apps, and a separately verified account-authentication flow for the public site.
+- The existing public order endpoint uses a website-origin allow-list and a trusted Bale ingress-secret path. It must be refactored or wrapped for Mini Apps so that platform identity is verified server-side and canonical buyer identity is resolved server-side; never trust a user ID supplied by the client.
+
+### Required implementation sequence
+
+1. Define a shared, authenticated marketplace API contract for product listing/details, cart, order creation/status, inbox/history, and notification preferences. Every operation must resolve the canonical SARINA user from a verified platform session.
+2. Implement independent launch-data verification adapters for Telegram and Bale. First validate the actual official Bale Mini App launch/authentication mechanism; if it is unavailable or insufficient, use a secure explicit account-link/session bootstrap rather than accepting client IDs.
+3. Close the buyer-auth test-mode gap before any public release. Keep phone verification, messenger identity proof, and canonical account linking as distinct concepts.
+4. Extend events/outbox through a reviewed migration only after the dispatcher contract is fixed. Keep existing columns and behavior backward-compatible; add retry scheduling, claim/lease safety, structured payload/version, correlation, and safe error state as needed.
+5. Build and test Telegram Mini App first, then Bale Mini App against the same API and data. Only after parity and rollback checks pass should the old sales chat be retired and bots reduced to launch/notification roles.
+6. Add Eitaa only after a real bot exists and inbound, outbound, and Mini App identity verification are proven independently.
+
+## 14. Immediate next engineering task
+
+Before implementing the router or changing the active Mini Apps, close the remaining implementation inventory and prepare a reviewed, feature-flagged plan for:
 
 - exact DDL, indexes, constraints, RLS policies, and grants for channel identities, events, and outbox;
 - all reads/writes to those tables across Edge Functions;
