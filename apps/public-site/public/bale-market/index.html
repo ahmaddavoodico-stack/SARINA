@@ -43,7 +43,7 @@
 (()=> {
 const API="https://wwgkiclcpgpdktneovrx.supabase.co/functions/v1/";
 const panel=document.getElementById("panel"),status=document.getElementById("status");
-const app=window.Bale&&window.Bale.WebApp;
+let app=window.Bale&&window.Bale.WebApp;
 const summary=panel.querySelector(".sub");
 let sessionToken="",buyer=null,catalog=null,activeProduct=null;
 const el=(tag,cls,txt)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(txt!==undefined)n.textContent=txt;return n};
@@ -51,9 +51,19 @@ function message(txt){if(summary&&summary.isConnected)summary.textContent=txt;if
 window.addEventListener("error",e=>message("خطای اجرای صفحه: "+(e.message||"خطای نامشخص")+"؛ لطفاً دوباره تلاش کنید."));
 window.addEventListener("unhandledrejection",e=>message("خطا در تکمیل اتصال: "+(e.reason?.message||String(e.reason||"خطای نامشخص"))));
 async function post(name,body){const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),20000);try{const r=await fetch(API+name,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body),signal:controller.signal,cache:"no-store"});const raw=await r.text();let d;try{d=JSON.parse(raw)}catch{throw new Error("پاسخ سرور سارینا قابل خواندن نیست ("+r.status+").")}if(!r.ok||d.ok===false)throw new Error(d.error||"درخواست انجام نشد ("+r.status+").");return d}catch(e){if(e.name==="AbortError")throw new Error("ارتباط با سرور سارینا بیش از ۲۰ ثانیه طول کشید. اتصال اینترنت را بررسی و دوباره تلاش کنید.");throw e}finally{clearTimeout(timer)}}
+async function waitForBaleApp(){
+ const deadline=Date.now()+8000;
+ while(Date.now()<deadline){
+  app=window.Bale?.WebApp||app;
+  if(app?.initData)return app;
+  await new Promise(resolve=>setTimeout(resolve,250));
+ }
+ throw new Error("محیط مینی‌اپ بله آماده نشد. صفحه را ببندید و از دکمه ورود ربات دوباره باز کنید.");
+}
 async function load(){
- if(!app||!app.initData){message("برای استفاده از بازار، این صفحه را از ربات رسمی SARINA در بله باز کنید.");return}
  try{
+  message("در حال آماده‌سازی محیط امن بله…");
+  app=await waitForBaleApp();
   app.ready?.();app.expand?.();
   message("در حال تأیید هویت بله و ایجاد نشست امن…");
   catalog=await post("sarina-bale-marketplace-session",{action:"bootstrap",init_data:app.initData});
@@ -211,6 +221,7 @@ function showOrder(p){
   }catch(err){message(err.message);submit.disabled=false;submit.textContent="ثبت درخواست خرید"}
  });
 }
+if("serviceWorker" in navigator){navigator.serviceWorker.register("/marketplace-sw.js",{scope:"/"}).catch(()=>{});}
 load();
 })();
 </script></body></html>
