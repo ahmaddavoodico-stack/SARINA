@@ -59,7 +59,7 @@ async function bootstrap(initData: string): Promise<ResponseData> {
 
   const { data: identity, error: identityError } = await admin
     .from("marketplace_channel_identities")
-    .select("id,sarina_user_id,identity_status")
+    .select("id,sarina_user_id,identity_status,country_code,locale")
     .eq("channel", "telegram")
     .eq("external_user_id", String(verified.user.id))
     .maybeSingle();
