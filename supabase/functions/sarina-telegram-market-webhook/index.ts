@@ -267,6 +267,43 @@ async function sendMessage(chatId: number, text: string, replyMarkup?: Record<st
   });
 }
 
+type TelegramMarketplaceCopy = { open: string; menu: string; change: string; welcome: string; saved: string; language: string; choose: string };
+function telegramMarketplaceCopy(locale: string | null): TelegramMarketplaceCopy {
+  const copy: Record<string, TelegramMarketplaceCopy> = {
+    en: { open: "🛍 Open SARINA marketplace", menu: "Open SARINA", change: "🌍 Change country / language", welcome: "Welcome back to SARINA 🌱", saved: "Your country is saved.", language: "You can change your language independently later.", choose: "Choose your country or territory to begin." },
+    fr: { open: "🛍 Ouvrir le marché SARINA", menu: "Ouvrir SARINA", change: "🌍 Changer de pays / langue", welcome: "Bon retour sur SARINA 🌱", saved: "Votre pays est enregistré.", language: "Vous pourrez modifier la langue séparément plus tard.", choose: "Choisissez votre pays ou territoire pour commencer." },
+    fa: { open: "🛍 ورود به بازار سارینا", menu: "ورود به سارینا", change: "🌍 تغییر کشور / زبان", welcome: "🌱 به سارینا خوش برگشتید", saved: "کشور شما با موفقیت ذخیره شده است.", language: "زبان را بعداً می‌توانید مستقل از کشور تغییر دهید.", choose: "برای شروع، کشور یا قلمرو خود را انتخاب کنید." },
+    ar: { open: "🛍 افتح سوق سارينا", menu: "افتح سارينا", change: "🌍 تغيير البلد / اللغة", welcome: "مرحباً بعودتك إلى سارينا 🌱", saved: "تم حفظ بلدك.", language: "يمكنك تغيير اللغة بشكل مستقل لاحقاً.", choose: "اختر بلدك أو منطقتك للبدء." },
+    ru: { open: "🛍 Открыть рынок SARINA", menu: "Открыть SARINA", change: "🌍 Изменить страну / язык", welcome: "С возвращением в SARINA 🌱", saved: "Ваша страна сохранена.", language: "Позже вы сможете изменить язык отдельно.", choose: "Выберите страну или территорию, чтобы начать." },
+    zh: { open: "🛍 打开 SARINA 市场", menu: "打开 SARINA", change: "🌍 更改国家 / 语言", welcome: "欢迎回到 SARINA 🌱", saved: "已保存您的国家。", language: "您以后可以单独更改语言。", choose: "请选择国家或地区以开始。" },
+    ms: { open: "🛍 Buka Pasaran SARINA", menu: "Buka SARINA", change: "🌍 Tukar negara / bahasa", welcome: "Selamat kembali ke SARINA 🌱", saved: "Negara anda telah disimpan.", language: "Anda boleh menukar bahasa secara berasingan kemudian.", choose: "Pilih negara atau wilayah untuk bermula." },
+    hi: { open: "🛍 SARINA बाज़ार खोलें", menu: "SARINA खोलें", change: "🌍 देश / भाषा बदलें", welcome: "SARINA में आपका फिर से स्वागत है 🌱", saved: "आपका देश सहेज लिया गया है।", language: "आप बाद में भाषा अलग से बदल सकते हैं।", choose: "शुरू करने के लिए अपना देश या क्षेत्र चुनें।" },
+    ur: { open: "🛍 سارینا مارکیٹ کھولیں", menu: "سارینا کھولیں", change: "🌍 ملک / زبان تبدیل کریں", welcome: "سارینا میں دوبارہ خوش آمدید 🌱", saved: "آپ کا ملک محفوظ ہو گیا ہے۔", language: "آپ بعد میں زبان الگ سے تبدیل کر سکتے ہیں۔", choose: "شروع کرنے کے لیے اپنا ملک یا علاقہ منتخب کریں۔" },
+    tg: { open: "🛍 Бозори SARINA", menu: "Кушодани SARINA", change: "🌍 Тағйири кишвар / забон", welcome: "Хуш омадед ба SARINA 🌱", saved: "Кишвари шумо сабт шуд.", language: "Шумо метавонед забонро баъдтар алоҳида иваз кунед.", choose: "Барои оғоз кишвар ё минтақаи худро интихоб кунед." },
+    az: { open: "🛍 SARINA bazarını aç", menu: "SARINA-nı aç", change: "🌍 Ölkəni / dili dəyiş", welcome: "SARINA-ya yenidən xoş gəlmisiniz 🌱", saved: "Ölkəniz yadda saxlanıldı.", language: "Dili daha sonra ayrıca dəyişə bilərsiniz.", choose: "Başlamaq üçün ölkənizi və ya ərazinizi seçin." },
+  };
+  const key = String(locale ?? "en").toLowerCase().split("-")[0];
+  return copy[key] ?? copy.en;
+}
+async function setMarketplaceMenuButton(chatId: number, text: string) {
+  try {
+    await telegram("setChatMenuButton", {
+      chat_id: chatId,
+      menu_button: { type: "web_app", text, web_app: { url: WEB_APP_URL } },
+    });
+  } catch (error) {
+    console.error("SARINA_MARKET_MENU_BUTTON_SETUP_FAILED", error instanceof Error ? error.message : "UNKNOWN");
+  }
+}
+function marketplaceKeyboard(copy: TelegramMarketplaceCopy, hasCountry: boolean) {
+  const rows: Array<Array<Record<string, unknown>>> = [[{
+    text: copy.open,
+    web_app: { url: WEB_APP_URL },
+  }]];
+  if (hasCountry) rows.push([{ text: copy.change, web_app: { url: WEB_APP_URL + "?change_country=1" } }]);
+  return { inline_keyboard: rows };
+}
+
 function countryKeyboard() {
   const rows: Array<Array<{ text: string; callback_data: string }>> = [];
   for (let i = 0; i < COUNTRIES.length; i += 2) {
@@ -426,6 +463,8 @@ async function handleStart(message: TelegramMessage) {
     await sendMessage(message.chat.id, "This account cannot access the SARINA marketplace at the moment.");
     return;
   }
+  const copy = telegramMarketplaceCopy(identity.locale);
+  await setMarketplaceMenuButton(message.chat.id, copy.menu);
   if (identity.country_code && identity.locale) {
     const code = identity.country_code;
     let countryName = code;
@@ -438,16 +477,13 @@ async function handleStart(message: TelegramMessage) {
       : "🌍";
     await sendMessage(
       message.chat.id,
-      "Welcome back to SARINA 🌱\n\nYour marketplace country: " + flag + " " + countryName +
-        " (" + code + ").\nYour language: " + identity.locale +
-        ". You can change your language independently in settings.\n\nTo link your Bale buyer account, send /connect_bale.",
-      { inline_keyboard: [[{ text: "🌍 Change country / territory", web_app: { url: WEB_APP_URL } }]] },
+      copy.welcome + "\n\n" + copy.saved + "\n" + flag + " " + countryName + " (" + code + ").\n" +
+        "Language: " + identity.locale + ". " + copy.language,
+      marketplaceKeyboard(copy, true),
     );
     return;
   }
-  await sendMessage(message.chat.id, "Welcome to SARINA 🌱\n\nNo farmer is alone. Choose your country or territory to begin.\n\nTo link your Bale buyer account later, send /connect_bale:", {
-    inline_keyboard: [[{ text: "🌍 Choose country / territory", web_app: { url: WEB_APP_URL } }]],
-  });
+  await sendMessage(message.chat.id, "Welcome to SARINA 🌱\n\nNo farmer is alone.\n" + copy.choose, marketplaceKeyboard(copy, false));
 }
 
 async function handleRawBuyerChannelLinkToken(message: TelegramMessage): Promise<boolean> {
@@ -513,7 +549,9 @@ async function handleCountry(callback: TelegramCallback, updateId: number) {
   if (processedError) throw new Error("TELEGRAM_EVENT_PROCESSING_FAILED");
 
   await telegram("answerCallbackQuery", { callback_query_id: callback.id, text: "کشور ثبت شد." });
-  await sendMessage(chatId, `کشور انتخابی: ${selected[1]}\nزبان آغازین: ${selected[2]}\n\nثبت شد. زبان را بعداً می‌توانی مستقل از کشور در تنظیمات تغییر بدهی.\n\nاتصال کاتالوگ و سفارش‌ها در مرحله بعد تکمیل می‌شود.`);
+  const copy = telegramMarketplaceCopy(selected[2]);
+  await setMarketplaceMenuButton(chatId, copy.menu);
+  await sendMessage(chatId, copy.welcome + "\\n\\n" + copy.saved + "\\n" + selected[1] + " (" + selected[0] + ").\\nLanguage: " + selected[2] + ". " + copy.language, marketplaceKeyboard(copy, true));
 }
 
 async function handleWebAppCountry(message: TelegramMessage, updateId: number) {
@@ -550,8 +588,14 @@ async function handleWebAppCountry(message: TelegramMessage, updateId: number) {
   const { error: processedError } = await admin.from("marketplace_channel_events").update({ processing_status: "processed", processed_at: new Date().toISOString() }).eq("channel", "telegram").eq("external_event_id", eventId);
   if (processedError) throw new Error("TELEGRAM_EVENT_PROCESSING_FAILED");
   let countryName = code;
-  try { countryName = new Intl.DisplayNames(["en"], { type: "region" }).of(code) ?? code; } catch { /* use ISO code */ }
-  await sendMessage(message.chat.id, "Welcome to SARINA 🌱\n\nCountry saved: " + countryName + "\nStarting language: " + locale + "\n\nYou can change your language independently later. Your marketplace setup will continue in the next step.");
+  try { countryName = new Intl.DisplayNames([locale], { type: "region" }).of(code) ?? new Intl.DisplayNames(["en"], { type: "region" }).of(code) ?? code; } catch { /* use ISO code */ }
+  const copy = telegramMarketplaceCopy(locale);
+  await setMarketplaceMenuButton(message.chat.id, copy.menu);
+  await sendMessage(
+    message.chat.id,
+    copy.welcome + "\\n\\n" + copy.saved + "\\n" + countryName + " (" + code + ").\\nLanguage: " + locale + ". " + copy.language,
+    marketplaceKeyboard(copy, true),
+  );
 }
 async function registerWebhook() {
   if (WEBHOOK_SECRET.length < 32) throw new Error("TELEGRAM_WEBHOOK_SECRET_INVALID");
