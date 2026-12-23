@@ -33,12 +33,26 @@ test('plot top has a real opening along an earthen drainage corridor', () => {
   for (let i = 1; i < normals.length; i += 3) assert.ok(normals[i] > 0.99, 'soil surface normals face upward');
   geometry.dispose();
 });
+test('a channel that meets the parcel boundary still cuts its safe interior stretch', () => {
+  const edgeDrain = { ...drain, path: [[-10, 0], [10, 0]] };
+  const geometry = createPlotTopWithDrainageHoles({ ring, elevation, waterways: [edgeDrain] });
+  assert.ok(geometry, 'the interior part of a boundary-reaching channel should create a soil opening');
+  const positions = geometry.getAttribute('position').array, indices = geometry.index.array;
+  for (let i = 0; i < indices.length; i += 3) {
+    const points = [indices[i], indices[i + 1], indices[i + 2]].map((index) => {
+      const offset = index * 3; return [positions[offset], positions[offset + 2]];
+    });
+    assert.equal(pointInTriangle([0, 0], ...points), false, 'the interior channel centre must remain open');
+  }
+  assert.ok(meshArea(geometry) < 400, 'the soil surface area must be reduced by the channel opening');
+  geometry.dispose();
+});
 test('contextual waterways do not cut the confirmed farm soil surface', () => {
   assert.equal(createPlotTopWithDrainageHoles({ ring, elevation, waterways: [{ ...drain, isContextual: true }] }), null);
 });
 test('concrete flumes remain above-ground and do not cut the plot', () => {
   assert.equal(createPlotTopWithDrainageHoles({ ring, elevation, waterways: [{ ...drain, type: 'concrete_flume' }] }), null);
 });
-test('a drainage corridor outside the parcel is ignored safely', () => {
-  assert.equal(createPlotTopWithDrainageHoles({ ring, elevation, waterways: [{ ...drain, path: [[-20, 0], [20, 0]] }] }), null);
+test('a drainage corridor fully outside the parcel is ignored safely', () => {
+  assert.equal(createPlotTopWithDrainageHoles({ ring, elevation, waterways: [{ ...drain, path: [[-20, 12], [20, 12]] }] }), null);
 });
