@@ -104,7 +104,7 @@ Deno.serve(async(req:Request)=>{
    sellerIds.length?admin.from("marketplace_sellers").select("id,display_name,contact_phone,city,region").in("id",sellerIds):Promise.resolve({data:[],error:null}),
    threadIds.length?admin.from("marketplace_buyer_inbox_messages").select("id,thread_id,source_order_id,sender_type,message_text,reply_to_message_id,source_type,delivery_status,created_at").in("thread_id",threadIds).order("created_at",{ascending:true}).limit(2000):Promise.resolve({data:[],error:null}),
    orderIds.length?admin.from("marketplace_invoices").select("id,order_id,invoice_number,status,currency,subtotal,tax_amount,tax_status,total_amount,issued_at,created_at,lines_snapshot,packaging_amount,labor_amount,shipping_amount,shipping_status,buyer_confirmed_at,seller_confirmed_at").in("order_id",orderIds):Promise.resolve({data:[],error:null}),
-   orderIds.length?admin.from("marketplace_order_items").select("id,order_id,product_name_snapshot,quantity,unit_label,unit_price,line_total,packaging_amount,labor_amount").in("order_id",orderIds):Promise.resolve({data:[],error:null})
+   orderIds.length?admin.from("marketplace_order_items").select("id,order_id,product_id,product_name_snapshot,product_snapshot,quantity,unit_label,unit_price,line_total,packaging_amount,labor_amount").in("order_id",orderIds):Promise.resolve({data:[],error:null})
   ]);
   if(sellerResult.error||messageResult.error||invoiceResult.error||itemResult.error)return respond(503,{ok:false,code:"BUYER_INBOX_DETAILS_LOAD_FAILED"},origin);
   const sellerById=new Map((sellerResult.data||[]).map((x:any)=>[x.id,x]));
