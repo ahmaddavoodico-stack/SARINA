@@ -72,7 +72,7 @@ const labels={
  az:{title:"Kənd təsərrüfatı məhsulları bazarı",sub:"Fermerlərdən birbaşa məhsullar",search:"Məhsul axtar",empty:"Hələ dərc edilmiş kənd təsərrüfatı məhsulu yoxdur.",country:"Bazar ölkəsi",change:"Ölkəni dəyiş",loading:"Kənd təsərrüfatı məhsulları yüklənir…",price:"Qiymət sorğu ilə",stock:"Bəyan edilmiş ehtiyat",unit:"Vahid",origin:"Mənşə"},
  en:{title:"Agricultural Marketplace",sub:"Farm products offered directly by growers",search:"Search farm products",empty:"No published agricultural products are available yet.",country:"Market country",change:"Change country",loading:"Loading farm products…",price:"Price on request",stock:"Declared stock",unit:"Unit",origin:"Origin"}
 };
-function localized(locale){return labels[locale]||labels.en}
+function localized(locale){const key=String(locale||"en");return labels[key]||labels[key.split("-")[0]]||labels.en}
 function showCountryPicker(){
  document.querySelector(".panel").innerHTML='<div class="eyebrow">WELCOME TO SARINA</div><h1 class="headline">A world of growers.<br>One community.</h1><p class="sub">No farmer is alone. Choose the country where you are based to discover your marketplace experience.</p><h2 class="section-title">Choose your country or territory</h2><div class="search-wrap"><span>⌕</span><input id="search" class="search" type="search" autocomplete="off" placeholder="Search by country name or code" aria-label="Search countries"></div><p class="count" id="count">All countries and territories</p><div class="countries" id="countries" aria-live="polite"></div><div class="status" id="status"></div><div class="foot">Your country helps SARINA tailor your marketplace.<br><b>Your language can be changed separately later.</b></div>';
 }
