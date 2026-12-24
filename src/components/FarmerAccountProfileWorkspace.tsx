@@ -7,7 +7,7 @@ type Farm={id:string;farm_name:string};
 type FarmDocument={id:string;farm_id:string;file_name:string;storage_path:string;mime_type:string;file_size_bytes:number;created_at:string};
 
 export default function FarmerAccountProfileWorkspace({session}:{session:Session}){
- const avatarInput=useRef<HTMLInputElement|null>(null),documentInput=useRef<HTMLInputElement|null>(null);
+ const avatarInput=useRef<HTMLInputElement|null>(null),documentInput=useRef<HTMLInputElement|null>(null),galleryInput=useRef<HTMLInputElement|null>(null);
  const [farms,setFarms]=useState<Farm[]>([]),[documents,setDocuments]=useState<FarmDocument[]>([]),[fullName,setFullName]=useState(""),[phone,setPhone]=useState(""),[savingProfile,setSavingProfile]=useState(false);
  const [selectedFarm,setSelectedFarm]=useState(""),[avatarUrl,setAvatarUrl]=useState<string|null>(null),[editing,setEditing]=useState(false),[galleryUrls,setGalleryUrls]=useState<{id:string;url:string;name:string}[]>([]);
  const [busy,setBusy]=useState(false),[loading,setLoading]=useState(true),[notice,setNotice]=useState(""),[error,setError]=useState("");
@@ -51,9 +51,10 @@ export default function FarmerAccountProfileWorkspace({session}:{session:Session
   </section>
   <input ref={avatarInput} hidden type="file" accept="image/jpeg,image/png,image/webp" onChange={e=>void uploadAvatar(e.currentTarget.files?.[0]||null)}/>
   <input ref={documentInput} hidden type="file" onChange={e=>void uploadDocument(e.currentTarget.files?.[0]||null)}/>
+  <input ref={galleryInput} hidden type="file" accept="image/jpeg,image/png,image/webp" onChange={e=>void uploadDocument(e.currentTarget.files?.[0]||null)}/>
   <button type="button" className="farmer-profile-privacy" onClick={()=>setEditing(true)}><span><strong>اطلاعات عمومی و تنظیمات حریم خصوصی</strong><small>مدیریت اطلاعات و تنظیمات حساب کاربری</small></span><ShieldCheck size={25}/><ChevronLeft size={20}/></button>
   <div className="farmer-profile-preview-actions"><button type="button" className="primary-button" onClick={()=>setEditing(value=>!value)}><Pencil size={16}/>{editing?"بازگشت به پروفایل":"ویرایش پروفایل و اطلاعات"}</button></div>
-  <section className="farmer-profile-gallery"><div className="farmer-profile-gallery-heading"><div><ImageIcon size={20}/><h2>گالری تصاویر مزرعه</h2></div><button type="button" onClick={()=>{if(!farms.length){setError("برای افزودن تصویر، ابتدا یک مزرعه ثبت کنید.");return;}documentInput.current?.click();}}>افزودن تصویر <Plus size={15}/></button></div>
+  <section className="farmer-profile-gallery"><div className="farmer-profile-gallery-heading"><div><ImageIcon size={20}/><h2>گالری تصاویر مزرعه</h2></div><button type="button" onClick={()=>{if(!farms.length){setError("برای افزودن تصویر، ابتدا یک مزرعه ثبت کنید.");return;}galleryInput.current?.click();}}>افزودن تصویر <Plus size={15}/></button></div>
    {galleryUrls.length?<div className="farmer-profile-gallery-grid">{galleryUrls.map(photo=><a key={photo.id} href={photo.url} target="_blank" rel="noreferrer" aria-label={photo.name}><img src={photo.url} alt={photo.name}/></a>)}</div>:<div className="farmer-profile-gallery-empty"><ImageIcon size={30}/><strong>تصاویر مزرعه‌ات را اینجا جمع کن</strong><span>عکس محصولات، مراحل کشت و برداشت و فعالیت‌های روزانه را به پرونده مزرعه اضافه کن.</span></div>}
    {farms.length>0&&<div className="farmer-profile-gallery-hint"><MapPin size={14}/> تصاویر به مزرعه انتخاب‌شده در بخش مدارک پیوند می‌خورند.</div>}
   </section>
