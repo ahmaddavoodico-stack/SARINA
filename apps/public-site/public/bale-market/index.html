@@ -174,7 +174,7 @@ function render(){
   if(!products.length){list.append(el("div","empty","در حال حاضر محصول کشاورزی دارای عرضه تأییدشده برای نمایش وجود ندارد."));return}
   products.forEach(p=>{
    const card=el("article","product"),image=Array.isArray(p.image_urls)?p.image_urls[0]:p.image_urls;
-   if(typeof image==="string"&&/^https?:\\/\\//.test(image)){const img=el("img");img.src=image;img.alt=p.name||"محصول مزرعه";img.loading="lazy";card.append(img)}
+   if(typeof image==="string"&&/^https?:\/\//.test(image)){const img=el("img");img.src=image;img.alt=p.name||"محصول مزرعه";img.loading="lazy";card.append(img)}
    card.append(el("strong","",p.name||"محصول مزرعه"));
    if(p.description)card.append(el("div","sub",p.description));
    const price=p.price===null?"قیمت با استعلام":Number(p.price).toLocaleString("fa-IR")+" "+(p.currency||"")+" / "+(p.unit_label||"واحد");
