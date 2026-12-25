@@ -72,6 +72,10 @@ function metadata(item: PublicItem, canonical: string) {
 
 export default async function handler(req: any, res: any) {
   const itemType = req.query?.type === "offer" ? "farmer_offer" : "catalog_product";
+  const acceptedLanguage = String(req.headers?.["accept-language"] || "en").split(",")[0].trim();
+  const localeBase = acceptedLanguage.toLowerCase().split("-")[0];
+  const htmlLocale = ["fa","ar","ur"].includes(localeBase) ? localeBase : acceptedLanguage.toLowerCase().startsWith("zh") ? "zh-CN" : ["ru","de","fr","es","pt","it","ja","ko","tr","ms","hi","tg","az"].includes(localeBase) ? localeBase : "en";
+  const htmlDirection = ["fa","ar","ur"].includes(htmlLocale) ? "rtl" : "ltr";
   const itemId = String(req.query?.id ?? "");
   if (!UUID.test(itemId)) {
     res.status(400).setHeader("Cache-Control", "no-store").send("درخواست نامعتبر است.");
@@ -116,7 +120,7 @@ export default async function handler(req: any, res: any) {
     });
     if (!shellResponse.ok) throw new Error("Could not load application HTML shell");
     let html = await shellResponse.text();
-    html = html.replace(/<html\b[^>]*>/i, '<html lang="fa" dir="rtl">');
+    html = html.replace(/<html\b[^>]*>/i, '<html lang="' + htmlLocale + '" dir="' + htmlDirection + '">');
     html = html.replace(/<meta\b(?=[^>]*\bname=["']description["'])[^>]*>/i, "");
     html = html.replace(/<title>[^<]*<\/title>/i, "<title>" + escapeHtml(seo.title) + " | SARINA</title>");
     html = html.replace("</head>", seo.head + "\n</head>");
