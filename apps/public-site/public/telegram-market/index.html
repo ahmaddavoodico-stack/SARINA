@@ -81,31 +81,58 @@ function showCountryPicker(){
  document.querySelector(".panel").innerHTML='<div class="eyebrow">WELCOME TO SARINA</div><h1 class="headline">A world of growers.<br>One community.</h1><p class="sub">No farmer is alone. Choose the country where you are based to discover your marketplace experience.</p><h2 class="section-title">Choose your country or territory</h2><div class="search-wrap"><span>⌕</span><input id="search" class="search" type="search" autocomplete="off" placeholder="Search by country name or code" aria-label="Search countries"></div><p class="count" id="count">All countries and territories</p><div class="countries" id="countries" aria-live="polite"></div><div class="status" id="status"></div><div class="foot">Your country helps SARINA tailor your marketplace.<br><b>Your language can be changed separately later.</b></div>';
 }
 let telegramSessionToken="",telegramBuyer=null,telegramCatalog=null;
+const TELEGRAM_CATALOG_CACHE_PREFIX="sarina.telegram.catalog.v1:";
+const TELEGRAM_CATALOG_CACHE_MAX_AGE=7*24*60*60*1000;
+function readTelegramCatalogCache(){
+ try{
+  const locale=localStorage.getItem("sarina.telegram.locale")||"en";
+  const country=localStorage.getItem("sarina.telegram.country")||"auto";
+  const raw=localStorage.getItem(TELEGRAM_CATALOG_CACHE_PREFIX+country+":"+locale);
+  if(!raw)return null;
+  const cached=JSON.parse(raw);
+  if(!cached||!Number.isFinite(cached.saved_at)||Date.now()-cached.saved_at>TELEGRAM_CATALOG_CACHE_MAX_AGE)return null;
+  if(!Array.isArray(cached.categories)||!Array.isArray(cached.products))return null;
+  return {...cached,stale:true};
+ }catch(e){return null}
+}
+function saveTelegramCatalogCache(data){
+ try{
+  const country=data.country_code||localStorage.getItem("sarina.telegram.country")||"auto";
+  const locale=data.locale||localStorage.getItem("sarina.telegram.locale")||"en";
+  const safeData={country_code:country,locale,categories:data.categories,products:data.products,catalog_scope:"farmer_products",saved_at:Date.now()};
+  const serialized=JSON.stringify(safeData);
+  if(serialized.length<=1500000)localStorage.setItem(TELEGRAM_CATALOG_CACHE_PREFIX+country+":"+locale,serialized);
+ }catch(e){}
+}
 async function loadCatalog(){
  const tg=window.Telegram&&window.Telegram.WebApp;
  if(!tg||!tg.initData)return;
- status.style.display="block";status.textContent="Connecting securely to your SARINA account…";
+ const cachedCatalog=readTelegramCatalogCache();
+ if(cachedCatalog)renderCatalog(cachedCatalog);
+ else{status.style.display="block";status.textContent="Connecting securely to your SARINA account…";}
  try{
   const sessionResponse=await fetch("https://wwgkiclcpgpdktneovrx.supabase.co/functions/v1/sarina-marketplace-session",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"bootstrap",init_data:tg.initData})});
   const session=await sessionResponse.json();
   if(!sessionResponse.ok||!session.ok)throw new Error(session.error||"SESSION_FAILED");
-  telegramSessionToken=session.session_token;telegramCatalog=session;
-  const authResponse=await fetch("https://wwgkiclcpgpdktneovrx.supabase.co/functions/v1/public-marketplace-buyer-auth",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"resume_channel",channel_session_token:telegramSessionToken})});
-  const auth=await authResponse.json();
-  if(!authResponse.ok||!auth.ok)throw new Error(auth.error||"BUYER_AUTH_FAILED");
-  if(auth.profile_required){showTelegramProfileForm(session.suggested_name||"");return}
-  telegramBuyer=auth.buyer;
+  telegramSessionToken=session.session_token;telegramCatalog=session;telegramBuyer=session.buyer||null;
   const savedLocale=(()=>{try{return localStorage.getItem("sarina.telegram.locale")}catch(e){return null}})();
   const savedCountry=(()=>{try{return localStorage.getItem("sarina.telegram.country")}catch(e){return null}})();
   const telegramLanguage=String(tg.initDataUnsafe?.user?.language_code||"").toLowerCase();
   const languageMap={"fa":"fa","ar":"ar","ar-iq":"ar","ru":"ru","zh":"zh-CN","zh-cn":"zh-CN","ms":"ms","hi":"hi","ur":"ur","tg":"tg","az":"az","de":"de","fr":"fr","es":"es","pt":"pt","it":"it","ja":"ja","ko":"ko","tr":"tr","en":"en","uk":"uk","nl":"nl","pl":"pl","id":"id","th":"th","vi":"vi"};
   const detectedLocale=languageMap[telegramLanguage]||languageMap[telegramLanguage.split("-")[0]]||"en";
   const resolvedLocale=savedLocale||((session.country_code||savedCountry)?session.locale:detectedLocale)||"en";
-  try{localStorage.setItem("sarina.telegram.locale",resolvedLocale);if(session.country_code)localStorage.setItem("sarina.telegram.country",session.country_code);}catch(e){}
+  try{localStorage.setItem("sarina.telegram.locale",resolvedLocale);if(session.country_code)localStorage.setItem("sarina.telegram.country",session.country_code)}catch(e){}
   const readySession={...session,locale:resolvedLocale,country_code:session.country_code||savedCountry||""};
+  saveTelegramCatalogCache(readySession);
+  if(session.profile_required||!session.buyer){showTelegramProfileForm(session.suggested_name||"");return}
   status.style.display="none";
   renderCatalog(readySession);
- }catch(e){status.style.display="block";status.textContent=e.message==="SARINA_BUYER_IDENTITY_NOT_READY"||e.message==="SARINA_ACCOUNT_INACTIVE"?"Please send /start to the SARINA bot, then reopen the Mini App.":"We could not connect your SARINA account. Please reopen the Mini App."}
+ }catch(e){
+  const activeNotice=document.querySelector(".panel .status");
+  const message=e.message==="SARINA_BUYER_IDENTITY_NOT_READY"||e.message==="SARINA_ACCOUNT_INACTIVE"?"Please send /start to the SARINA bot, then reopen the Mini App.":"We could not refresh your SARINA account. Reopen the Mini App to try again.";
+  if(activeNotice){activeNotice.style.display="block";activeNotice.textContent=cachedCatalog?"Saved catalog is shown for browsing; current availability could not be refreshed.":"Connecting securely to your SARINA account…"}
+  else{status.style.display="block";status.textContent=message}
+ }
 }
 function showTelegramProfileForm(suggestedName=""){
  const parts=String(suggestedName||"").trim().split(/\\s+/).filter(Boolean),firstValue=parts.shift()||"",lastValue=parts.join(" ");
@@ -130,7 +157,7 @@ function renderCatalog(data){
  const title=document.createElement("h1");title.className="headline";title.textContent=t.title;panel.append(title);
  const sub=document.createElement("p");sub.className="sub";sub.textContent=t.sub;panel.append(sub);
  const change=document.createElement("button");change.className="link-button";change.style.marginBottom="12px";change.textContent=t.change;change.addEventListener("click",()=>{showCountryPicker();wireCountryPicker()});panel.append(change);
- const notice=document.createElement("div");notice.className="status";notice.style.display="none";panel.append(notice);
+ const notice=document.createElement("div");notice.className="status";notice.style.display=data.stale?"block":"none";if(data.stale)notice.textContent=data.locale==="fa"?"در حال تازه‌سازی محصولات و موجودی؛ ثبت سفارش پس از تأیید اطلاعات جدید فعال می‌شود.":"Refreshing products and stock; ordering will be enabled after the latest data is confirmed.";panel.append(notice);
  function notify(text){notice.style.display="block";notice.textContent=text;notice.scrollIntoView({behavior:"smooth",block:"nearest"})}
  const account=document.createElement("div");account.className="account-card";account.style.display="none";
  const buyer=telegramBuyer||{};account.innerHTML="";const an=document.createElement("strong");an.textContent=buyer.display_name||"SARINA buyer";account.append(an);
@@ -156,7 +183,7 @@ function renderCatalog(data){
   labels.forEach((label,i)=>{const c=categories.find(x=>keys[i].some(k=>String((x.name_fa||"")+" "+(x.name_en||"")+" "+(x.code||"")).toLowerCase().includes(k)));const card=document.createElement("button");card.className="category-card";card.type="button";const img=document.createElement("img");img.src=photos[i];img.alt=label;img.loading="lazy";img.onerror=()=>{img.style.display="none"};const caption=document.createElement("span");caption.textContent=label;card.append(img,caption);card.addEventListener("click",()=>{if(c){selected=c.id;draw();list.scrollIntoView({behavior:"smooth",block:"start"})}else notify("No published products in this category yet.")});grid.append(card)});
   const q=search.value.trim().toLocaleLowerCase();const found=products.filter(p=>(selected==="all"||p.category_id===selected)&&((p.name||"").toLocaleLowerCase().includes(q)||(p.description||"").toLocaleLowerCase().includes(q)));
   if(!found.length){const empty=document.createElement("div");empty.className="empty";empty.textContent=t.empty;list.append(empty);return}
-  found.forEach(p=>{const card=document.createElement("article");card.className="product";const src=Array.isArray(p.image_urls)?p.image_urls[0]:p.image_urls;if(typeof src==="string"&&/^https?:/.test(src)){const img=document.createElement("img");img.src=src;img.alt=p.name||"Farm product";img.loading="lazy";card.append(img)}const name=document.createElement("strong");name.textContent=p.name||"Farm product";card.append(name);if(p.description){const d=document.createElement("p");d.className="sub";d.textContent=p.description;card.append(d)}const meta=document.createElement("div");meta.className="meta";meta.textContent=Number(p.price||0).toLocaleString(data.locale||"en")+" "+(p.currency||"")+" / "+(p.unit_label||"unit")+" · "+Number(p.available_quantity||0).toLocaleString(data.locale||"en")+" "+(p.unit_label||"unit");card.append(meta);const seller=document.createElement("small");seller.className="meta";seller.textContent=(data.locale==="fa"?"فروشگاه: ":"Store: ")+(p.seller?.display_name||"Farmer");card.append(seller);const buy=document.createElement("button");buy.className="buy";buy.type="button";buy.textContent=data.locale==="fa"?"درخواست خرید":"Request purchase";buy.addEventListener("click",()=>showTelegramOrder(p,notify));card.append(buy);list.append(card)});
+  found.forEach(p=>{const card=document.createElement("article");card.className="product";const src=Array.isArray(p.image_urls)?p.image_urls[0]:p.image_urls;if(typeof src==="string"&&/^https?:/.test(src)){const img=document.createElement("img");img.src=src;img.alt=p.name||"Farm product";img.loading="lazy";card.append(img)}const name=document.createElement("strong");name.textContent=p.name||"Farm product";card.append(name);if(p.description){const d=document.createElement("p");d.className="sub";d.textContent=p.description;card.append(d)}const meta=document.createElement("div");meta.className="meta";meta.textContent=Number(p.price||0).toLocaleString(data.locale||"en")+" "+(p.currency||"")+" / "+(p.unit_label||"unit")+" · "+Number(p.available_quantity||0).toLocaleString(data.locale||"en")+" "+(p.unit_label||"unit");card.append(meta);const seller=document.createElement("small");seller.className="meta";seller.textContent=(data.locale==="fa"?"فروشگاه: ":"Store: ")+(p.seller?.display_name||"Farmer");card.append(seller);const buy=document.createElement("button");buy.className="buy";buy.type="button";buy.disabled=Boolean(data.stale);buy.textContent=data.stale?(data.locale==="fa"?"در حال به‌روزرسانی…":"Updating…"):(data.locale==="fa"?"درخواست خرید":"Request purchase");buy.addEventListener("click",()=>showTelegramOrder(p,notify));card.append(buy);list.append(card)});
  }
  search.addEventListener("input",draw);draw();
  const nav=document.createElement("nav");nav.className="market-bottom-nav";
