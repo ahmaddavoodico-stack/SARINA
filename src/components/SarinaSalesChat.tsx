@@ -26,7 +26,7 @@ export default function SarinaSalesChat(){
  }
  async function start(){
   if(!consent||!verified||busy)return;setBusy(true);setError("");
-  try{const data=await call({action:"create_session",channel:"web",data_processing_consent:true,follow_up_consent:followConsent,consent_version:consentVersion,turnstile_token:verified,attribution:{source:"sarina_store",referrer_host:location.hostname}});
+  try{const data=await call({action:"create_session",channel:"web",data_processing_consent:true,follow_up_consent:followConsent,consent_version:consentVersion,turnstile_token:verified,attribution:(()=>{let saved:any={};try{saved=JSON.parse(localStorage.getItem("sarina_market_attribution")||"{}");}catch{}const q=new URLSearchParams(location.search);return {source:q.get("utm_source")||saved.last_touch?.source||"sarina_store",medium:q.get("utm_medium")||saved.last_touch?.medium||"direct",campaign:q.get("utm_campaign")||saved.last_touch?.campaign||null,referrer_host:document.referrer?(()=>{try{return new URL(document.referrer).hostname;}catch{return "";}})():"",product_path:location.pathname,first_touch:saved.first_touch||null,last_touch:saved.last_touch||null};})()});
    setToken(data.session_token);setInitialized(true);setMessages([{role:"sarina",text:"سلام، من سارینا هستم. برای اینکه محصول مناسب‌تری پیشنهاد بدهم، اول بگو دنبال چه محصول یا خدمتی هستی؟"}]);
   }catch(e){setError(e instanceof Error?e.message:"شروع گفت‌وگو انجام نشد.");}finally{setBusy(false);}
  }
