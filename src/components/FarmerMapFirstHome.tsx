@@ -87,7 +87,15 @@ export default function FarmerMapFirstHome({session,onOpenFarms,onNavigate}:{ses
  const completeWater=(Array.isArray(farm?.water_structures)&&farm.water_structures.length>0)||(Array.isArray(farm?.irrigation_systems)&&farm.irrigation_systems.length>0);
  const complete=completeBoundary&&completeCrops&&completeWater;
  return <section className="farmer-map-first-home" dir="rtl">
-  <div className="farmer-map-heading" style={{display:"flex",flexDirection:"column",alignItems:"stretch",gap:5,marginBottom:12}}><button type="button" onClick={()=>onNavigate("credits")} aria-label="اعتبار سبز" className="farmer-map-credit-link" style={{alignSelf:"flex-start",display:"inline-flex",alignItems:"center",gap:6,border:"1px solid #d5e8d2",borderRadius:999,padding:"6px 11px",background:"#eff8ed",color:"#28643b",font:"inherit",fontWeight:800,fontSize:11,cursor:"pointer"}}>اعتبار سبز</button><h2 style={{margin:0}}>نمای ایزومتریک مزرعه من</h2><span className="muted">بازسازی تصویری بر پایه اطلاعات ثبت‌شده در پرونده مزرعه</span></div>
+  <div className="farmer-map-heading" style={{display:"flex",flexDirection:"column",alignItems:"stretch",gap:4,marginBottom:7}}>
+   <button type="button" onClick={()=>onNavigate("credits")} aria-label="مشاهده اعتبار سبز" className="farmer-map-credit-link" style={{alignSelf:"stretch",display:"flex",alignItems:"center",gap:9,border:0,borderRadius:8,borderBottom:"2px solid #d9e9d8",padding:"5px 2px 8px",background:"transparent",color:"#28643b",font:"inherit",fontWeight:800,fontSize:12,cursor:"pointer",textAlign:"right"}}>
+    <span aria-hidden="true" style={{width:7,height:7,borderRadius:99,background:"#2f8750",flex:"0 0 auto"}}/>
+    <span>اعتبار سبز</span><span aria-hidden="true" style={{height:3,flex:1,borderRadius:99,background:"linear-gradient(90deg,#2f8750 0%,#8dbd8c 100%)",opacity:.8}}/>
+    <span style={{fontSize:10,fontWeight:700,color:"#66866b"}}>مشاهده جزئیات</span>
+   </button>
+   <h2 style={{margin:"2px 0 0",lineHeight:1.45}}>نمای ایزومتریک مزرعه من</h2>
+   <span className="muted" style={{fontSize:12,lineHeight:1.6}}>بازسازی تصویری بر پایه اطلاعات ثبت‌شده در پرونده مزرعه</span>
+  </div>
   {loading?<div className="empty-state">در حال دریافت نقشه مزرعه…</div>:error?<div className="notice warning" role="alert">{error}</div>:!farm?<div className="myfarm-empty">
    <div className="myfarm-empty-map" aria-label="پیش‌نمایش نقشه پس از ثبت مرز" style={{height:"clamp(280px,58vw,520px)",minHeight:280,maxHeight:520,display:"grid",placeItems:"center",borderRadius:18,background:"linear-gradient(145deg,#e7efe2,#cbdcc7)",color:"#42624a",fontSize:13}}>پس از ثبت مرز مزرعه، موتور سه‌بعدی نقشه اختصاصی را می‌سازد.</div>
    <div className="myfarm-empty-copy"><h3>ماکت سه‌بعدی پیشنهادی SARINA</h3><p>با ثبت مزرعه و پاسخ به پرسش‌ها، این ماکت به طرح اختصاصی مزرعه شما تبدیل می‌شود.</p><button type="button" onClick={onOpenFarms}><Plus size={16}/> ثبت نخستین مزرعه</button></div>
