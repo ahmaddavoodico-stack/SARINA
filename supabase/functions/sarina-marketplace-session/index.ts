@@ -153,13 +153,36 @@ async function bootstrap(initData: string): Promise<ResponseData> {
       quality_evidence_status: offer.quality_evidence_status || null }];
   });
   const { data: buyerUser } = await admin.from("users").select("full_name").eq("id", canonicalUser.id).maybeSingle();
+  const { data: buyerProfile, error: buyerProfileError } = await admin.from("marketplace_buyer_profiles")
+    .select("id,first_name,last_name,display_name,contact_phone,identity_status")
+    .eq("sarina_user_id", canonicalUser.id)
+    .maybeSingle();
+  if (buyerProfileError) {
+    console.error("MARKETPLACE_SESSION_BUYER_PROFILE_LOOKUP_FAILED", buyerProfileError.code);
+    return { status: 503, body: { ok: false, error: "BUYER_PROFILE_UNAVAILABLE" } };
+  }
+  if (buyerProfile) {
+    const { error: legacySessionError } = await admin.from("marketplace_buyer_sessions").upsert({
+      token_hash: await sha256Hex(sessionToken),
+      buyer_profile_id: buyerProfile.id,
+      expires_at: session.expires_at,
+      last_seen_at: now.toISOString(),
+    }, { onConflict: "token_hash" });
+    if (legacySessionError) {
+      console.error("MARKETPLACE_SESSION_BUYER_BRIDGE_FAILED", legacySessionError.code);
+      return { status: 503, body: { ok: false, error: "BUYER_SESSION_UNAVAILABLE" } };
+    }
+  }
   return {
     status: 200,
     body: {
       ok: true, session_token: sessionToken, expires_at: session.expires_at,
       expires_in: SESSION_TTL_SECONDS, channel: "telegram",
       country_code: identity.country_code ?? null, locale: identity.locale ?? "en",
-      suggested_name: buyerUser?.full_name ?? null, categories, products,
+      suggested_name: buyerProfile?.display_name ?? buyerUser?.full_name ?? null,
+      buyer: buyerProfile ?? null,
+      profile_required: !buyerProfile,
+      categories, products,
       catalog_scope: "farmer_products",
     },
   };
