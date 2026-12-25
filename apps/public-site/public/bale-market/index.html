@@ -204,7 +204,7 @@ function render(){
    const chosen=activeProduct?.id===p.id;
    const card=el("article","product"+(chosen?" selected":"")),image=Array.isArray(p.image_urls)?p.image_urls[0]:p.image_urls;
    card.tabIndex=0;card.setAttribute("role","button");card.setAttribute("aria-pressed",chosen?"true":"false");
-   if(typeof image==="string"&&/^https?:\\/\\//.test(image)){const img=el("img");img.src=image;img.alt=p.name||"محصول مزرعه";img.loading="lazy";card.append(img)}
+   if(typeof image==="string"&&/^https?:\/\/.test(image)){const img=el("img");img.src=image;img.alt=p.name||"محصول مزرعه";img.loading="lazy";card.append(img)}
    card.append(el("strong","",p.name||"محصول مزرعه"));
    if(p.description)card.append(el("div","sub",p.description));
    const price=p.price===null?"قیمت با استعلام":Number(p.price).toLocaleString("fa-IR")+" "+(p.currency||"")+" / "+(p.unit_label||"واحد");
