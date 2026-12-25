@@ -680,14 +680,78 @@ export default function FarmSceneEngineView({ farm, fields, crops, height = "cla
         <div role="status" aria-live="polite" style={{ marginBottom: 7, padding: "7px 8px", borderRadius: 8, background: "#eef5ec", color: "#31543c", fontSize: 10, lineHeight: 1.5 }}>{gisStatus}</div>
         {layerList.map((layer: any) => <label key={layer.key} style={{ display: "flex", justifyContent: "space-between", gap: 8, padding: "5px 2px" }}><span>{layer.label} ({layer.count})</span><input type="checkbox" checked={layers[layer.key] !== false} onChange={() => toggleLayer(layer.key)} /></label>)}
       </div>}
-      {inspector && <div style={{ position: "absolute", right: 10, bottom: 10, width: "min(280px, calc(100% - 20px))", maxHeight: "45%", overflow: "auto", background: "#ffffffed", border: "1px solid #cbd9c8", borderRadius: 13, padding: 11, color: "#294a34", boxShadow: "0 4px 18px #203b2825", pointerEvents: "auto" }}>
-        <div style={{ display: "flex", justifyContent: "space-between", gap: 8, alignItems: "center" }}><b style={{ fontSize: 12 }}>{inspector.title}</b><button type="button" onClick={clearSelection} style={controlStyle}>بستن</button></div>
-        <div style={{ fontSize: 10, color: "#607a63", margin: "4px 0 7px" }}>{inspector.subtitle || inspector.kind} · {inspector.id}</div>
-        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 6 }}>{inspector.fields.map((f: any, i: number) => <div key={i} style={{ background: "#f0f5ed", borderRadius: 7, padding: 6 }}><div style={{ fontSize: 9, color: "#718472" }}>{f.label}</div><b style={{ fontSize: 10 }}>{f.value == null ? "ثبت نشده" : String(f.value)}</b></div>)}</div>
-        </div>}
+      {inspector && <FarmerAssetInspector inspector={inspector} onClose={clearSelection} />}
       {workflowNotice && <div role="alert" aria-live="assertive" style={{ position: "absolute", left: 10, right: 10, top: 10, zIndex: 10000, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, padding: "10px 12px", borderRadius: 12, background: "#fffef5", border: "2px solid #d5a83b", color: "#493812", boxShadow: "0 5px 20px #203b2850", fontSize: 13, lineHeight: 1.5, fontWeight: 900, textAlign: "right", pointerEvents: "auto" }}><span style={{ flex: 1 }}>{workflowNotice}</span><button type="button" aria-label="بستن پیام" title="بستن پیام" onClick={() => setWorkflowNotice("")} style={{ flex: "0 0 32px", width: 32, height: 32, border: "1px solid #c9b979", borderRadius: 9, background: "#fff", color: "#493812", fontSize: 22, lineHeight: 1, fontWeight: 700, cursor: "pointer" }}>×</button></div>}
     </div>
     </div>
+  );
+}
+
+
+function FarmerAssetInspector({ inspector, onClose }: { inspector: any; onClose: () => void }) {
+  const labels: Record<string, string> = {
+    Species: "نوع دارایی", Variety: "رقم", Age: "سن تقریبی", Height: "ارتفاع",
+    "Expected yield": "عملکرد پیش‌بینی‌شده", Type: "نوع", Footprint: "ابعاد",
+    Surface: "نوع سطح", Width: "عرض", Channel: "نوع مسیر آب", Depth: "عمق",
+    "Design water level": "ارتفاع آب", "Soil zone": "ناحیه خاک",
+  };
+  const allowed: Record<string, string[]> = {
+    plant: ["Species", "Variety", "Age", "Height", "Expected yield"],
+    structure: ["Type", "Footprint", "Height"],
+    road: ["Surface", "Width"],
+    waterway: ["Channel", "Width", "Depth", "Design water level"],
+    sensor: ["Type"],
+    soil: ["Soil zone"],
+  };
+  const fields = (inspector.fields || [])
+    .filter((field: any) => (allowed[inspector.kind] || []).includes(field.label) && field.value != null && String(field.value).trim() !== "")
+    .slice(0, 4);
+  const species = (inspector.fields || []).find((field: any) => field.label === "Species")?.value;
+  const title = inspector.kind === "plant" ? (species ? `درخت ${species}` : "گیاه ثبت‌شده") : inspector.title;
+  const subtitles: Record<string, string> = {
+    plant: "مشخصات گیاه", structure: "تأسیسات و ساختمان", road: "مسیر مزرعه",
+    waterway: "مسیر آب و زهکش", sensor: "حسگر مزرعه", soil: "ناحیه خاک",
+  };
+  return (
+    <section dir="rtl" aria-label="مشخصات دارایی انتخاب‌شده" style={{
+      position: "absolute", right: 10, left: 10, bottom: 10, zIndex: 5,
+      width: "auto", maxWidth: 360, maxHeight: "52%", overflowY: "auto",
+      margin: "0 auto", background: "#fffffff5", border: "1px solid #dce7dc",
+      borderRadius: 20, padding: 14, color: "#294a34",
+      boxShadow: "0 8px 28px #203b2830", pointerEvents: "auto",
+    }}>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10 }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 10, minWidth: 0 }}>
+          <span aria-hidden="true" style={{ width: 42, height: 42, flex: "0 0 42px", display: "grid", placeItems: "center", borderRadius: 13, background: "#eaf4eb", color: "#24734c", fontSize: 22 }}>
+            {inspector.kind === "plant" ? "♧" : inspector.kind === "waterway" ? "≈" : inspector.kind === "road" ? "⌁" : inspector.kind === "soil" ? "▧" : "⌂"}
+          </span>
+          <div style={{ minWidth: 0 }}>
+            <div style={{ fontSize: 14, fontWeight: 800, lineHeight: 1.5, overflowWrap: "anywhere" }}>{title}</div>
+            <div style={{ fontSize: 11, color: "#718477", marginTop: 1 }}>{subtitles[inspector.kind] || "دارایی مزرعه"}</div>
+          </div>
+        </div>
+        <button type="button" aria-label="بستن مشخصات دارایی" onClick={onClose} style={{
+          border: "1px solid #e0e8e0", background: "#f7faf7", color: "#48634f",
+          borderRadius: 10, width: 34, height: 34, flex: "0 0 34px", fontSize: 20, cursor: "pointer",
+        }}>×</button>
+      </div>
+      <div style={{ height: 1, background: "#e8eee8", margin: "12px 0 10px" }} />
+      <div style={{ fontSize: 11, fontWeight: 800, color: "#526b59", marginBottom: 8 }}>مشخصات ثبت‌شده</div>
+      {fields.length ? (
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 7 }}>
+          {fields.map((field: any, index: number) => (
+            <div key={index} style={{ background: "#f3f7f2", borderRadius: 11, padding: "9px 10px", minWidth: 0 }}>
+              <div style={{ fontSize: 10, color: "#78877b", marginBottom: 4 }}>{labels[field.label] || field.label}</div>
+              <div style={{ fontSize: 12, fontWeight: 800, color: "#304f39", overflowWrap: "anywhere" }}>{String(field.value)}</div>
+            </div>
+          ))}
+        </div>
+      ) : (
+        <div style={{ background: "#f5f8f4", borderRadius: 11, padding: 11, color: "#78877b", fontSize: 11, lineHeight: 1.8 }}>
+          هنوز مشخصات تکمیلی برای این مورد ثبت نشده است.
+        </div>
+      )}
+    </section>
   );
 }
 
