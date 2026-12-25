@@ -19,7 +19,7 @@
 <section class="panel">
 <div class="eyebrow">WELCOME TO SARINA</div>
 <h1 class="headline">A world of growers.<br>One community.</h1>
-<p class="sub">No farmer is alone. Choose the country where you are based to discover your marketplace experience.</p>
+<p class="sub">No farmer is alone. Your language is detected automatically; choose a market country later if you wish.</p>
 <h2 class="section-title">Choose your country or territory</h2>
 <div class="search-wrap"><span>⌕</span><input id="search" class="search" type="search" autocomplete="off" placeholder="Search by country name or code" aria-label="Search countries"></div>
 <p class="count" id="count">All countries and territories</p>
@@ -95,13 +95,14 @@ async function loadCatalog(){
   if(!authResponse.ok||!auth.ok)throw new Error(auth.error||"BUYER_AUTH_FAILED");
   if(auth.profile_required){showTelegramProfileForm(session.suggested_name||"");return}
   telegramBuyer=auth.buyer;
-  try{
-   if(session.locale)localStorage.setItem("sarina.telegram.locale",session.locale);
-   if(session.country_code)localStorage.setItem("sarina.telegram.country",session.country_code);
-  }catch(e){}
   const savedLocale=(()=>{try{return localStorage.getItem("sarina.telegram.locale")}catch(e){return null}})();
   const savedCountry=(()=>{try{return localStorage.getItem("sarina.telegram.country")}catch(e){return null}})();
-  const readySession={...session,locale:session.locale||savedLocale||"en",country_code:session.country_code||savedCountry||""};
+  const telegramLanguage=String(tg.initDataUnsafe?.user?.language_code||"").toLowerCase();
+  const languageMap={"fa":"fa","ar":"ar","ar-iq":"ar","ru":"ru","zh":"zh-CN","zh-cn":"zh-CN","ms":"ms","hi":"hi","ur":"ur","tg":"tg","az":"az","de":"de","fr":"fr","es":"es","pt":"pt","it":"it","ja":"ja","ko":"ko","tr":"tr","en":"en","uk":"uk","nl":"nl","pl":"pl","id":"id","th":"th","vi":"vi"};
+  const detectedLocale=languageMap[telegramLanguage]||languageMap[telegramLanguage.split("-")[0]]||"en";
+  const resolvedLocale=savedLocale||((session.country_code||savedCountry)?session.locale:detectedLocale)||"en";
+  try{localStorage.setItem("sarina.telegram.locale",resolvedLocale);if(session.country_code)localStorage.setItem("sarina.telegram.country",session.country_code);}catch(e){}
+  const readySession={...session,locale:resolvedLocale,country_code:session.country_code||savedCountry||""};
   status.style.display="none";
   renderCatalog(readySession);
  }catch(e){status.style.display="block";status.textContent=e.message==="SARINA_BUYER_IDENTITY_NOT_READY"||e.message==="SARINA_ACCOUNT_INACTIVE"?"Please send /start to the SARINA bot, then reopen the Mini App.":"We could not connect your SARINA account. Please reopen the Mini App."}
