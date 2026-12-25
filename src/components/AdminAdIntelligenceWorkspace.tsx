@@ -1,5 +1,5 @@
 import {useCallback,useEffect,useMemo,useState} from "react";
-import {BarChart3,Check,Copy,ExternalLink,Link2,Megaphone,MessageCircle,MousePointerClick,Plus,RefreshCw,Target} from "lucide-react";
+import {BarChart3,Copy,ExternalLink,Link2,Megaphone,MessageCircle,MousePointerClick,Plus,RefreshCw,Target} from "lucide-react";
 import {supabase} from "../lib/supabase";
 
 type Product = {item_type:"farmer_offer"|"catalog_product";item_id:string;title:string;seller_name:string;image_urls:unknown};
@@ -56,7 +56,7 @@ export default function AdminAdIntelligenceWorkspace(){
  async function createCampaign(){
   if(!supabase||!chosen||name.trim().length<2)return;
   setSaving(true);setError("");setNotice("");
-  const {data,error:rpcError}=await (supabase as any).rpc("admin_create_marketing_campaign",{
+  const {error:rpcError}=await (supabase as any).rpc("admin_create_marketing_campaign",{
    p_name:name.trim(),p_item_type:chosen.item_type,p_item_id:chosen.item_id,
    p_source:source,p_medium:medium,p_campaign:name.trim(),p_content:content.trim(),p_language:language
   });
