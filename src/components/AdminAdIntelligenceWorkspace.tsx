@@ -3,7 +3,7 @@ import {BarChart3,Check,Copy,ExternalLink,Link2,Megaphone,MessageCircle,MousePoi
 import {supabase} from "../lib/supabase";
 
 type Product = {item_type:"farmer_offer"|"catalog_product";item_id:string;title:string;seller_name:string;image_urls:unknown};
-type Campaign = {id:string;campaign_code:string;name:string;item_type:"farmer_offer"|"catalog_product";item_id:string;source:string;medium:string;campaign:string;content:string;created_at:string;product_views:number;chat_opens:number;conversations:number};
+type Campaign = {id:string;campaign_code:string;name:string;item_type:"farmer_offer"|"catalog_product";item_id:string;source:string;medium:string;campaign:string;content:string;language:string;created_at:string;product_views:number;chat_opens:number;conversations:number};
 const sourceOptions=[["instagram","اینستاگرام"],["facebook","فیسبوک"],["telegram","تلگرام"],["bale","بله"],["eitaa","ایتا"],["whatsapp","واتس‌اپ"],["other","سایر"]];
 const mediumOptions=[["paid_social","تبلیغ پولی"],["organic_social","انتشار عادی"],["referral","ارجاع"],["messaging","پیام‌رسان"]];
 const imageOf=(value:unknown)=>Array.isArray(value)?value.find((x):x is string=>typeof x==="string"&&x.startsWith("https://"))||"": "";
@@ -17,6 +17,7 @@ export default function AdminAdIntelligenceWorkspace(){
  const[name,setName]=useState("");
  const[source,setSource]=useState("instagram");
  const[medium,setMedium]=useState("paid_social");
+ const[language,setLanguage]=useState("auto");
  const[content,setContent]=useState("");
  const[loading,setLoading]=useState(true);
  const[saving,setSaving]=useState(false);
@@ -44,7 +45,7 @@ export default function AdminAdIntelligenceWorkspace(){
  const totals=useMemo(()=>campaigns.reduce((a,c)=>({views:a.views+Number(c.product_views||0),chats:a.chats+Number(c.chat_opens||0),conversations:a.conversations+Number(c.conversations||0)}),{views:0,chats:0,conversations:0}),[campaigns]);
  function linkFor(c:Campaign){
   const url=new URL((c.item_type==="farmer_offer"?"/offer/":"/product/")+c.item_id,window.location.origin);
-  url.searchParams.set("lang","fa");
+  if(c.language!=="auto")url.searchParams.set("lang",c.language);
   url.searchParams.set("utm_source",c.source);
   url.searchParams.set("utm_medium",c.medium);
   url.searchParams.set("utm_campaign",c.campaign);
@@ -57,7 +58,7 @@ export default function AdminAdIntelligenceWorkspace(){
   setSaving(true);setError("");setNotice("");
   const {data,error:rpcError}=await (supabase as any).rpc("admin_create_marketing_campaign",{
    p_name:name.trim(),p_item_type:chosen.item_type,p_item_id:chosen.item_id,
-   p_source:source,p_medium:medium,p_campaign:name.trim(),p_content:content.trim()
+   p_source:source,p_medium:medium,p_campaign:name.trim(),p_content:content.trim(),p_language:language
   });
   setSaving(false);
   if(rpcError){setError("ساخت کمپین انجام نشد. فقط محصول منتشرشده و تأییدشده قابل تبلیغ است.");return;}
@@ -83,6 +84,7 @@ export default function AdminAdIntelligenceWorkspace(){
     <label style={{display:"grid",gap:6,fontSize:13,fontWeight:700}}>نام کمپین<input value={name} onChange={e=>setName(e.target.value)} maxLength={120} placeholder="مثلاً خرمای برحی – بازار روسیه" style={fieldStyle}/></label>
     <label style={{display:"grid",gap:6,fontSize:13,fontWeight:700}}>کانال تبلیغ<select value={source} onChange={e=>setSource(e.target.value)} style={fieldStyle}>{sourceOptions.map(x=><option key={x[0]} value={x[0]}>{x[1]}</option>)}</select></label>
     <label style={{display:"grid",gap:6,fontSize:13,fontWeight:700}}>نوع انتشار<select value={medium} onChange={e=>setMedium(e.target.value)} style={fieldStyle}>{mediumOptions.map(x=><option key={x[0]} value={x[0]}>{x[1]}</option>)}</select></label>
+    <label style={{display:"grid",gap:6,fontSize:13,fontWeight:700}}>زبان مقصد<select value={language} onChange={e=>setLanguage(e.target.value)} style={fieldStyle}><option value="auto">تشخیص خودکار زبان مخاطب</option><option value="fa">فارسی</option><option value="en">English</option><option value="ar">العربية</option><option value="ru">Русский</option><option value="zh-CN">中文</option></select></label>
     <label style={{display:"grid",gap:6,fontSize:13,fontWeight:700}}>شناسه محتوا / نسخه آگهی<input value={content} onChange={e=>setContent(e.target.value)} maxLength={120} placeholder="مثلاً video-01 یا story-02" style={fieldStyle}/></label>
    </div>}
    {chosen&&<div style={{display:"flex",alignItems:"center",gap:12,marginTop:14,padding:10,borderRadius:12,background:"#f7faf7"}}>{imageOf(chosen.image_urls)&&<img src={imageOf(chosen.image_urls)} alt="" style={{width:54,height:54,objectFit:"cover",borderRadius:10}}/>}<div><strong>{chosen.title}</strong><div style={{fontSize:12,color:"#66786c"}}>{chosen.seller_name} · {chosen.item_type==="farmer_offer"?"عرض محصول کشاورز":"محصول کاتالوگ"}</div></div></div>}
@@ -93,7 +95,7 @@ export default function AdminAdIntelligenceWorkspace(){
   <section style={{background:"#fff",border:"1px solid #dfe9e1",borderRadius:18,padding:18}}>
    <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:10,marginBottom:14}}><div><h2 style={{fontSize:18,margin:0}}>کمپین‌های ثبت‌شده</h2><small style={{color:"#6a7a70"}}>عملکرد واقعی لینک‌ها از زمان فعال‌شدن ردیابی</small></div><Megaphone color="#27834e"/></div>
    {loading?<p style={{color:"#6a7a70"}}>در حال دریافت داده‌ها...</p>:campaigns.length===0?<div style={{padding:26,textAlign:"center",color:"#6a7a70"}}><Link2 size={26}/><p>هنوز کمپینی ساخته نشده است.</p></div>:<div style={{display:"grid",gap:12}}>{campaigns.map(c=><article key={c.id} style={{border:"1px solid #e5ece6",borderRadius:14,padding:14}}>
-    <div style={{display:"flex",justifyContent:"space-between",gap:12,flexWrap:"wrap"}}><div><strong>{c.name}</strong><div style={{fontSize:12,color:"#718075",marginTop:4}}>{c.source} · {c.medium} · {new Date(c.created_at).toLocaleDateString("fa-IR")}</div></div><span style={{fontSize:11,color:"#557060",background:"#f1f7f2",padding:"5px 9px",borderRadius:20}}>کد {c.campaign_code}</span></div>
+    <div style={{display:"flex",justifyContent:"space-between",gap:12,flexWrap:"wrap"}}><div><strong>{c.name}</strong><div style={{fontSize:12,color:"#718075",marginTop:4}}>{c.source} · {c.medium} · {c.language==="auto"?"زبان خودکار":c.language} · {new Date(c.created_at).toLocaleDateString("fa-IR")}</div></div><span style={{fontSize:11,color:"#557060",background:"#f1f7f2",padding:"5px 9px",borderRadius:20}}>کد {c.campaign_code}</span></div>
     <div style={{display:"flex",gap:10,flexWrap:"wrap",margin:"13px 0",fontSize:13}}><span><MousePointerClick size={14} style={{verticalAlign:"middle"}}/> بازدید: <b>{numberText(c.product_views)}</b></span><span><MessageCircle size={14} style={{verticalAlign:"middle"}}/> بازشدن چت: <b>{numberText(c.chat_opens)}</b></span><span><BarChart3 size={14} style={{verticalAlign:"middle"}}/> شروع گفتگو: <b>{numberText(c.conversations)}</b></span></div>
     <div style={{display:"flex",gap:8,flexWrap:"wrap"}}><button type="button" onClick={()=>void copyLink(c)} style={actionStyle}><Copy size={15}/>{copied===c.id?"کپی شد":"کپی لینک تبلیغ"}</button><a href={linkFor(c)} target="_blank" rel="noreferrer" style={{...actionStyle,textDecoration:"none"}}><ExternalLink size={15}/> مشاهده صفحه محصول</a></div>
    </article>)}</div>}
