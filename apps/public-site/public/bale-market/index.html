@@ -16,7 +16,7 @@
 .market-top{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 15px}
 .market-top .market-kicker{font-size:11px;color:var(--green2);font-weight:800}
 .cart-button{border:1px solid #dfe8dc;border-radius:12px;background:#f2f7ef;color:var(--green);padding:10px 13px;font-size:12px;font-weight:800}
-.category-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px;margin:17px 0 18px}
+.product.selected{border:2px solid #2d8050;box-shadow:0 0 0 3px #2d80501a}.product[role="button"]{cursor:pointer}.category-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px;margin:17px 0 18px}
 .category-card{position:relative;overflow:hidden;border:0;border-radius:15px;background:#e8eee5;padding:0;min-width:0;aspect-ratio:1.55;box-shadow:0 3px 12px #163c2615}
 .category-card img{display:block;width:100%;height:100%;object-fit:cover;transition:transform .25s}
 .category-card:active img{transform:scale(1.035)}
@@ -60,19 +60,30 @@ async function waitForBaleApp(){
  }
  throw new Error("محیط مینی‌اپ بله آماده نشد. صفحه را ببندید و از دکمه ورود ربات دوباره باز کنید.");
 }
+const CACHE_KEY="sarina_bale_market_catalog_v1",CACHE_TTL=7*24*60*60*1000;
+let sessionVerified=false;
+function readMarketCache(){try{const x=JSON.parse(localStorage.getItem(CACHE_KEY)||"null");return x&&Date.now()-x.saved_at<CACHE_TTL?x:null}catch{return null}}
+function saveMarketCache(data){try{localStorage.setItem(CACHE_KEY,JSON.stringify({saved_at:Date.now(),categories:data.categories||[],products:data.products||[],catalog_scope:data.catalog_scope||"farmer_products"}))}catch{}}
 async function load(){
  try{
-  message("در حال آماده‌سازی محیط امن بله…");
-  app=await waitForBaleApp();
-  app.ready?.();app.expand?.();
-  message("در حال تأیید هویت بله و ایجاد نشست امن…");
-  catalog=await post("sarina-bale-marketplace-session",{action:"bootstrap",init_data:app.initData});
-  message("هویت تأیید شد؛ در حال دریافت اطلاعات بازار…");
-  sessionToken=catalog.session_token;
+  message("در حال آماده‌سازی محیط بله…");
+  app=await waitForBaleApp();app.ready?.();app.expand?.();
+  const cached=readMarketCache();
+  if(cached){
+   catalog={categories:cached.categories,products:cached.products,catalog_scope:cached.catalog_scope};
+   try{const display=JSON.parse(sessionStorage.getItem("sarina_bale_buyer_display")||"null");if(display?.display_name)buyer={display_name:display.display_name,contact_phone:""}}catch{}
+   if(buyer)render();
+   message("اطلاعات ذخیره‌شده نمایش داده شد؛ در حال تازه‌سازی نشست امن…");
+  }else message("در حال تأیید هویت بله و ایجاد نشست امن…");
+  const fresh=await post("sarina-bale-marketplace-session",{action:"bootstrap",init_data:app.initData});
+  sessionToken=fresh.session_token;
   const auth=await post("public-marketplace-buyer-auth",{action:"resume_channel",channel_session_token:sessionToken});
-  if(auth.profile_required){showProfileForm(auth.suggested_name||"");return}
-  buyer=auth.buyer;render();
- }catch(e){message(e.message==="BALE_BUYER_IDENTITY_NOT_READY"?"ابتدا ربات SARINA را باز کنید و دستور /start را بفرستید، سپس مینی‌اپ را دوباره باز کنید.":e.message)}
+  if(auth.profile_required){sessionVerified=false;showProfileForm(auth.suggested_name||"");return}
+  buyer=auth.buyer;sessionVerified=true;
+  catalog={categories:fresh.categories||[],products:fresh.products||[],catalog_scope:fresh.catalog_scope};saveMarketCache(catalog);
+  try{sessionStorage.setItem("sarina_bale_buyer_display",JSON.stringify({display_name:buyer.display_name||""}))}catch{}
+  render();
+ }catch(e){sessionVerified=false;message(e.message==="BALE_BUYER_IDENTITY_NOT_READY"?"ابتدا ربات SARINA را باز کنید و دستور /start را بفرستید، سپس مینی‌اپ را دوباره باز کنید.":e.message)}
 }
 function showProfileForm(suggestedName=""){
  const nameParts=String(suggestedName||"").trim().split(/\s+/).filter(Boolean);
@@ -139,7 +150,7 @@ function render(){
  panel.append(el("div","section-heading","دسته‌بندی محصولات"));
  const categoryGrid=el("div","category-grid");panel.append(categoryGrid);
  const chips=el("div","categories"),list=el("div","products");list.id="products";
- panel.append(el("div","section-heading","محصولات موجود"),chips,list);
+ panel.append(el("div","section-heading","محصولات موجود"),list);
  let selected="all";
  const photos=[
   "https://images.unsplash.com/photo-1542838132-92c53300491e?auto=format&fit=crop&w=720&q=75",
@@ -157,9 +168,7 @@ function render(){
  }
  function draw(){
   chips.replaceChildren();categoryGrid.replaceChildren();
-  const chip=(name,id)=>{const b=el("button","chip"+(selected===id?" active":""),name);b.type="button";b.addEventListener("click",()=>{selected=id;draw();list.scrollIntoView({behavior:"smooth",block:"start"})});chips.append(b)};
-  chip("همه محصولات","all");(catalog.categories||[]).forEach(c=>chip(c.name_fa||c.name_en||c.code,c.id));
-  labels.forEach((label,i)=>{
+    labels.forEach((label,i)=>{
    const c=(catalog.categories||[]).find(x=>categoryMatch(x,label,i));
    const card=el("button","category-card");card.type="button";
    const img=el("img");img.src=photos[i];img.alt=label;img.loading="lazy";img.decoding="async";
@@ -173,14 +182,19 @@ function render(){
   const products=(catalog.products||[]).filter(p=>(selected==="all"||p.category_id===selected)&&((p.name||"").toLocaleLowerCase().includes(q)||(p.description||"").toLocaleLowerCase().includes(q)));
   if(!products.length){list.append(el("div","empty","در حال حاضر محصول کشاورزی دارای عرضه تأییدشده برای نمایش وجود ندارد."));return}
   products.forEach(p=>{
-   const card=el("article","product"),image=Array.isArray(p.image_urls)?p.image_urls[0]:p.image_urls;
-   if(typeof image==="string"&&/^https?:\/\//.test(image)){const img=el("img");img.src=image;img.alt=p.name||"محصول مزرعه";img.loading="lazy";card.append(img)}
+   const chosen=activeProduct?.id===p.id;
+   const card=el("article","product"+(chosen?" selected":"")),image=Array.isArray(p.image_urls)?p.image_urls[0]:p.image_urls;
+   card.tabIndex=0;card.setAttribute("role","button");card.setAttribute("aria-pressed",chosen?"true":"false");
+   if(typeof image==="string"&&/^https?:\\/\\//.test(image)){const img=el("img");img.src=image;img.alt=p.name||"محصول مزرعه";img.loading="lazy";card.append(img)}
    card.append(el("strong","",p.name||"محصول مزرعه"));
    if(p.description)card.append(el("div","sub",p.description));
    const price=p.price===null?"قیمت با استعلام":Number(p.price).toLocaleString("fa-IR")+" "+(p.currency||"")+" / "+(p.unit_label||"واحد");
    card.append(el("div","meta",price+" · موجودی آزاد: "+Number(p.available_quantity).toLocaleString("fa-IR")+" "+(p.unit_label||"واحد")));
    if(p.seller?.display_name)card.append(el("div","meta","فروشنده: "+p.seller.display_name));
-   const b=el("button","buy","درخواست خرید");b.type="button";b.addEventListener("click",()=>showOrder(p));card.append(b);list.append(card);
+   card.addEventListener("click",()=>{activeProduct=p;draw()});
+   card.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();activeProduct=p;draw()}});
+   if(chosen){const buy=el("button","buy","درخواست خرید این محصول");buy.type="button";buy.disabled=!sessionVerified;buy.addEventListener("click",e=>{e.stopPropagation();showOrder(p)});card.append(buy)}
+   list.append(card);
   });
  }
  search.addEventListener("input",draw);draw();
@@ -210,7 +224,7 @@ function showOrder(p){
  const consent=el("input");consent.type="checkbox";consent.required=true;const c=el("label","field");c.style.display="flex";c.style.alignItems="center";c.append(consent,el("span","","با پردازش اطلاعات برای ثبت و پیگیری درخواست خرید موافقم."));form.append(c);
  const submit=el("button","submit","ثبت درخواست خرید");submit.type="submit";form.append(submit);panel.append(form);form.scrollIntoView({behavior:"smooth",block:"center"});
  form.addEventListener("submit",async e=>{
-  e.preventDefault();if(!buyer?.contact_phone){message("شماره تماس در پرونده خریدار ثبت نشده است.");return}
+  e.preventDefault();if(!sessionVerified||!sessionToken){message("برای ثبت سفارش ابتدا نشست امن بله باید تأیید شود.");return}if(!buyer?.contact_phone){message("شماره تماس در پرونده خریدار ثبت نشده است.");return}
   submit.disabled=true;submit.textContent="در حال ثبت درخواست…";
   try{
    const body={product_id:p.id,produce_offer_id:p.produce_offer_id,buyer_session_token:sessionToken,buyer_name:buyer.display_name,buyer_type:"other",contact_method:"phone",contact_phone:buyer.contact_phone,reply_channel:"bale",target_quantity:Number(qty.value),message:note.value,consent:true,request_key:crypto.randomUUID()};
