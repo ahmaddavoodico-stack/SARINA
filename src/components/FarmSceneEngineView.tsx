@@ -474,6 +474,8 @@ export default function FarmSceneEngineView({ farm, fields, crops, height = "cla
   const layers = useFarmStore((s: any) => s.layers);
   const toggleLayer = useFarmStore((s: any) => s.toggleLayer);
   const clearSelection = useFarmStore((s: any) => s.clearSelection);
+  const [showInspectorPanel, setShowInspectorPanel] = useState(true);
+  useEffect(() => { if (inspector) setShowInspectorPanel(true); }, [inspector]);
   const setCameraMode = useFarmStore((s: any) => s.setCameraMode);
   const fieldKey = useMemo(() => JSON.stringify(fields.map((f) => [f.id, f.boundary, f.area])), [fields]);
   const cropKey = useMemo(() => JSON.stringify(crops.map((c) => [c.id, c.status, c.crop_id, c.crop_label, c.variety_label, c.crop_role, c.tree_age_years, c.tree_count, c.plant_spacing_m, c.row_spacing_m, c.planting_pattern, c.planted_area, c.area_unit])), [crops]);
@@ -617,10 +619,20 @@ export default function FarmSceneEngineView({ farm, fields, crops, height = "cla
 
   return (
     <div style={{ width: "100%", display: "flex", flexDirection: "column", gap: 10 }} dir="rtl">
-      <div dir="rtl" aria-label="کنترل‌های نمای مزرعه" style={{ display: "flex", flexWrap: "wrap", gap: 6, alignItems: "center", padding: "2px 0 8px" }}>
-        <button type="button" aria-pressed={cameraMode === "isometric"} onClick={() => setCameraMode("isometric")} style={{ ...controlStyle, background: cameraMode === "isometric" ? "#236b3d" : "#ffffffed", color: cameraMode === "isometric" ? "#fff" : "#294a34" }}>نمای مدیریتی ایزومتریک</button>
-        <button type="button" aria-pressed={cameraMode === "firstPerson"} onClick={() => setCameraMode("firstPerson")} style={{ ...controlStyle, background: cameraMode === "firstPerson" ? "#236b3d" : "#ffffffed", color: cameraMode === "firstPerson" ? "#fff" : "#294a34" }}>قدم‌زدن در مزرعه</button>
-        <button type="button" onClick={() => setShowLayers((v) => !v)} style={controlStyle}>لایه‌ها</button>
+      <div dir="rtl" aria-label="کنترل‌ها و اطلاعات نقشه مزرعه" style={{ display: "flex", flexDirection: "column", gap: 8, padding: "2px 0 4px" }}>
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 6, alignItems: "center" }}>
+          <button type="button" aria-pressed={cameraMode === "isometric"} onClick={() => setCameraMode("isometric")} style={{ ...controlStyle, background: cameraMode === "isometric" ? "#236b3d" : "#ffffffed", color: cameraMode === "isometric" ? "#fff" : "#294a34" }}>نمای مدیریتی ایزومتریک</button>
+          <button type="button" aria-pressed={cameraMode === "firstPerson"} onClick={() => setCameraMode("firstPerson")} style={{ ...controlStyle, background: cameraMode === "firstPerson" ? "#236b3d" : "#ffffffed", color: cameraMode === "firstPerson" ? "#fff" : "#294a34" }}>قدم‌زدن در مزرعه</button>
+          <button type="button" aria-expanded={showLayers} onClick={() => setShowLayers((v) => !v)} style={{ ...controlStyle, background: showLayers ? "#edf5ec" : "#ffffffed" }}>لایه‌ها</button>
+          {inspector && <button type="button" aria-expanded={showInspectorPanel} onClick={() => setShowInspectorPanel((v) => !v)} style={{ ...controlStyle, background: showInspectorPanel ? "#edf5ec" : "#ffffffed" }}>اطلاعات دارایی</button>}
+        </div>
+        {(showLayers || (inspector && showInspectorPanel)) && <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 250px), 1fr))", gap: 8, alignItems: "start" }}>
+          {inspector && showInspectorPanel && <FarmerAssetInspector inspector={inspector} onClose={() => setShowInspectorPanel(false)} />}
+          {showLayers && <div dir="rtl" style={{ maxHeight: 180, overflow: "auto", background: "#ffffffed", border: "1px solid #cbd9c8", borderRadius: 12, padding: 9, color: "#294a34", fontSize: 11, boxShadow: "0 2px 10px #203b2810" }}>
+            <div role="status" aria-live="polite" style={{ marginBottom: 7, padding: "7px 8px", borderRadius: 8, background: "#eef5ec", color: "#31543c", fontSize: 10, lineHeight: 1.5 }}>{gisStatus}</div>
+            {layerList.map((layer: any) => <label key={layer.key} style={{ display: "flex", justifyContent: "space-between", gap: 8, padding: "5px 2px" }}><span>{layer.label} ({layer.count})</span><input type="checkbox" checked={layers[layer.key] !== false} onChange={() => toggleLayer(layer.key)} /></label>)}
+          </div>}
+        </div>}
       </div>
     <div style={shell}>
       {renderError ? (
@@ -676,11 +688,6 @@ export default function FarmSceneEngineView({ farm, fields, crops, height = "cla
       </div>
 
       <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer" style={{ position: "absolute", right: 10, bottom: 8, padding: "3px 6px", borderRadius: 6, background: "#ffffffc9", color: "#52675a", fontSize: 9, textDecoration: "none", zIndex: 1 }}>© OpenStreetMap contributors</a>
-      {showLayers && <div style={{ position: "absolute", left: 10, top: 48, width: 190, maxHeight: "55%", overflow: "auto", background: "#ffffffed", border: "1px solid #cbd9c8", borderRadius: 12, padding: 9, color: "#294a34", fontSize: 11, pointerEvents: "auto" }}>
-        <div role="status" aria-live="polite" style={{ marginBottom: 7, padding: "7px 8px", borderRadius: 8, background: "#eef5ec", color: "#31543c", fontSize: 10, lineHeight: 1.5 }}>{gisStatus}</div>
-        {layerList.map((layer: any) => <label key={layer.key} style={{ display: "flex", justifyContent: "space-between", gap: 8, padding: "5px 2px" }}><span>{layer.label} ({layer.count})</span><input type="checkbox" checked={layers[layer.key] !== false} onChange={() => toggleLayer(layer.key)} /></label>)}
-      </div>}
-      {inspector && <FarmerAssetInspector inspector={inspector} onClose={clearSelection} />}
       {workflowNotice && <div role="alert" aria-live="assertive" style={{ position: "absolute", left: 10, right: 10, top: 10, zIndex: 10000, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, padding: "10px 12px", borderRadius: 12, background: "#fffef5", border: "2px solid #d5a83b", color: "#493812", boxShadow: "0 5px 20px #203b2850", fontSize: 13, lineHeight: 1.5, fontWeight: 900, textAlign: "right", pointerEvents: "auto" }}><span style={{ flex: 1 }}>{workflowNotice}</span><button type="button" aria-label="بستن پیام" title="بستن پیام" onClick={() => setWorkflowNotice("")} style={{ flex: "0 0 32px", width: 32, height: 32, border: "1px solid #c9b979", borderRadius: 9, background: "#fff", color: "#493812", fontSize: 22, lineHeight: 1, fontWeight: 700, cursor: "pointer" }}>×</button></div>}
     </div>
     </div>
@@ -714,11 +721,10 @@ function FarmerAssetInspector({ inspector, onClose }: { inspector: any; onClose:
   };
   return (
     <section dir="rtl" aria-label="مشخصات دارایی انتخاب‌شده" style={{
-      position: "absolute", right: 10, left: 10, bottom: 10, zIndex: 5,
-      width: "auto", maxWidth: 360, maxHeight: "52%", overflowY: "auto",
-      margin: "0 auto", background: "#fffffff5", border: "1px solid #dce7dc",
-      borderRadius: 20, padding: 14, color: "#294a34",
-      boxShadow: "0 8px 28px #203b2830", pointerEvents: "auto",
+      position: "relative", width: "100%", maxWidth: "none", maxHeight: 190, overflowY: "auto",
+      margin: 0, background: "#fffffff5", border: "1px solid #dce7dc",
+      borderRadius: 14, padding: 11, color: "#294a34",
+      boxShadow: "0 2px 10px #203b2810", pointerEvents: "auto",
     }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10 }}>
         <div style={{ display: "flex", alignItems: "center", gap: 10, minWidth: 0 }}>
