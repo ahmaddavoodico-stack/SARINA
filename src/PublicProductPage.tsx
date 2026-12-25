@@ -4,7 +4,7 @@ import MarketplaceShareCard from "./components/MarketplaceShareCard";
 import SarinaSalesChat from "./components/SarinaSalesChat";
 
 const PRODUCT_ID=/^[0-9a-f-]{36}$/i;
-const supported=["fa","en","ar","ru","zh-CN","ms","hi","ur","tg","az","de","fr","es","pt","it","ja","ko","tr"];
+const supported=["fa","en","ar","ru","zh-CN"];
 const normalizeLocale=(raw:string)=>{const value=(raw||"").replace("_","-");const lower=value.toLowerCase();if(lower.startsWith("zh"))return "zh-CN";if(lower.startsWith("ar"))return "ar";const exact=supported.find(x=>x.toLowerCase()===lower);if(exact)return exact;const base=lower.split("-")[0];return supported.find(x=>x.toLowerCase()===base)||"en";};
 const copy:Record<string,Record<string,string>>={
  fa:{market:"بازارگاه SARINA",tagline:"هیچ کشاورزی تنها نیست",more:"مشاهده سایر محصولات در SARINA",footer:"خرید مستقیم و آگاهانه از تولیدکنندگان",language:"زبان"},
