@@ -2,6 +2,7 @@ import {useEffect,useMemo,useState} from "react";
 import {ArrowRight,Leaf} from "lucide-react";
 import MarketplaceShareCard from "./components/MarketplaceShareCard";
 import SarinaSalesChat from "./components/SarinaSalesChat";
+import {trackMarketingEvent} from "./lib/marketing-attribution";
 
 const PRODUCT_ID=/^[0-9a-f-]{36}$/i;
 const supported=["fa","en","ar","ru","zh-CN"];
@@ -23,7 +24,7 @@ function captureAttribution(){
  const params=new URLSearchParams(location.search);
  const referrerHost=(()=>{try{return document.referrer?new URL(document.referrer).hostname.replace(/^www\./,""):"";}catch{return "";}})();
  const source=(params.get("utm_source")||referrerHost.split(".")[0]||"direct").slice(0,80);
- const touch={source,medium:(params.get("utm_medium")||"referral").slice(0,80),campaign:(params.get("utm_campaign")||"").slice(0,120),referrer_host:referrerHost,landing_path:location.pathname,seen_at:new Date().toISOString()};
+ const touch={source,medium:(params.get("utm_medium")||"referral").slice(0,80),campaign:(params.get("utm_campaign")||"").slice(0,120),campaign_id:(params.get("utm_id")||"").slice(0,32),content:(params.get("utm_content")||"").slice(0,120),referrer_host:referrerHost,landing_path:location.pathname,seen_at:new Date().toISOString()};
  try{const old=JSON.parse(localStorage.getItem("sarina_market_attribution")||"null");localStorage.setItem("sarina_market_attribution",JSON.stringify({first_touch:old?.first_touch||touch,last_touch:touch}));}catch{}
 }
 export default function PublicProductPage(){
@@ -32,6 +33,7 @@ export default function PublicProductPage(){
  const itemId=path[1]||"";
  const[locale,setLocale]=useState(detectLocale);
  const labels=useMemo(()=>copy[locale]||copy.en,[locale]);
+ useEffect(()=>{trackMarketingEvent("product_view",itemType,itemId);},[itemType,itemId]);
  useEffect(()=>{const params=new URLSearchParams(location.search);if(!params.has("lang"))params.set("lang",locale);if(!params.has("utm_source")){let host="";try{host=document.referrer?new URL(document.referrer).hostname.toLowerCase():"";}catch{}const source=host.includes("instagram")?"instagram":host.includes("facebook")?"facebook":host.includes("t.me")||host.includes("telegram")?"telegram":host.includes("bale")?"bale":host.includes("eitaa")?"eitaa":host.includes("whatsapp")||host==="wa.me"?"whatsapp":host?host.split(".")[0]:"direct";params.set("utm_source",source);if(!params.has("utm_medium"))params.set("utm_medium",host?"referral":"direct");}history.replaceState(null,"",location.pathname+"?"+params.toString()+location.hash);captureAttribution();document.documentElement.lang=locale;document.documentElement.dir=rtl(locale)?"rtl":"ltr";document.title="SARINA | "+labels.market;try{localStorage.setItem("sarina_market_locale",locale);}catch{}},[locale,labels.market]);
  function changeLocale(value:string){const next=normalizeLocale(value);setLocale(next);const url=new URL(location.href);url.searchParams.set("lang",next);history.replaceState(null,"",url.pathname+url.search+url.hash);}
  if(!PRODUCT_ID.test(itemId))return <main dir={rtl(locale)?"rtl":"ltr"} className="market-share-card"><h1>{locale==="fa"?"صفحه محصول پیدا نشد":"Product page not found"}</h1><a href="/?marketplace=public">{labels.market}</a></main>;

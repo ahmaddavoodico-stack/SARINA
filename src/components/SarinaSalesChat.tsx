@@ -1,5 +1,6 @@
 import {useEffect,useRef,useState} from "react";
 import {MessageCircle,Send,X,ShieldCheck,LoaderCircle} from "lucide-react";
+import {trackMarketingEvent} from "../lib/marketing-attribution";
 
 declare global { interface Window { turnstile?: {render:(el:string|HTMLElement,opts:Record<string,unknown>)=>string;remove:(id:string)=>void}; } }
 type ChatMessage={role:"customer"|"sarina"|"seller";text:string;at?:string};
@@ -14,6 +15,7 @@ export default function SarinaSalesChat(){
  const[messages,setMessages]=useState<ChatMessage[]>([]),[busy,setBusy]=useState(false),[error,setError]=useState("");
  const[initialized,setInitialized]=useState(false),[after,setAfter]=useState("");const[products,setProducts]=useState<MatchedProduct[]>([]);
  const widgetRef=useRef<string|null>(null),mountRef=useRef<HTMLDivElement|null>(null);
+ useEffect(()=>{if(!open)return;const path=location.pathname.split("/").filter(Boolean);const itemType=path[0]==="offer"?"farmer_offer":"catalog_product";const itemId=path[1]||"";trackMarketingEvent("sales_chat_open",itemType,itemId);},[open]);
  useEffect(()=>{if(!open||initialized||!siteKey||!mountRef.current)return;let disposed=false;
   const render=()=>{if(disposed||!window.turnstile||!mountRef.current)return;widgetRef.current=window.turnstile.render(mountRef.current,{sitekey:siteKey,callback:(value:string)=>setVerified(value),"expired-callback":()=>setVerified(""),"error-callback":()=>setError("بررسی امنیتی انجام نشد؛ دوباره تلاش کن.")});};
   if(window.turnstile)render();else{let script=document.querySelector<HTMLScriptElement>('script[data-sarina-turnstile]');if(!script){script=document.createElement("script");script.src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";script.async=true;script.defer=true;script.dataset.sarinaTurnstile="true";document.head.appendChild(script);}script.addEventListener("load",render);}
@@ -26,7 +28,7 @@ export default function SarinaSalesChat(){
  }
  async function start(){
   if(!consent||!verified||busy)return;setBusy(true);setError("");
-  try{const data=await call({action:"create_session",channel:"web",data_processing_consent:true,follow_up_consent:followConsent,consent_version:consentVersion,turnstile_token:verified,attribution:(()=>{let saved:any={};try{saved=JSON.parse(localStorage.getItem("sarina_market_attribution")||"{}");}catch{}const q=new URLSearchParams(location.search);return {source:q.get("utm_source")||saved.last_touch?.source||"sarina_store",medium:q.get("utm_medium")||saved.last_touch?.medium||"direct",campaign:q.get("utm_campaign")||saved.last_touch?.campaign||null,referrer_host:document.referrer?(()=>{try{return new URL(document.referrer).hostname;}catch{return "";}})():"",content:location.pathname,product_path:location.pathname,first_touch:saved.first_touch||null,last_touch:saved.last_touch||null};})()});
+  try{const data=await call({action:"create_session",channel:"web",data_processing_consent:true,follow_up_consent:followConsent,consent_version:consentVersion,turnstile_token:verified,attribution:(()=>{let saved:any={};try{saved=JSON.parse(localStorage.getItem("sarina_market_attribution")||"{}");}catch{}const q=new URLSearchParams(location.search);return {source:q.get("utm_source")||saved.last_touch?.source||"sarina_store",medium:q.get("utm_medium")||saved.last_touch?.medium||"direct",campaign:q.get("utm_campaign")||saved.last_touch?.campaign||null,campaign_id:q.get("utm_id")||saved.last_touch?.campaign_id||null,referrer_host:document.referrer?(()=>{try{return new URL(document.referrer).hostname;}catch{return "";}})():"",content:q.get("utm_content")||location.pathname};})()});
    setToken(data.session_token);setInitialized(true);setMessages([{role:"sarina",text:"سلام، من سارینا هستم. برای اینکه محصول مناسب‌تری پیشنهاد بدهم، اول بگو دنبال چه محصول یا خدمتی هستی؟"}]);
   }catch(e){setError(e instanceof Error?e.message:"شروع گفت‌وگو انجام نشد.");}finally{setBusy(false);}
  }
