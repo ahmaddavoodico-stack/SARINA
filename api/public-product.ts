@@ -72,9 +72,11 @@ function metadata(item: PublicItem, canonical: string) {
 
 export default async function handler(req: any, res: any) {
   const itemType = req.query?.type === "offer" ? "farmer_offer" : "catalog_product";
+  const requestedLocale = String(req.query?.lang || "").toLowerCase();
   const acceptedLanguage = String(req.headers?.["accept-language"] || "en").split(",")[0].trim();
-  const localeBase = acceptedLanguage.toLowerCase().split("-")[0];
-  const htmlLocale = ["fa","ar","ur"].includes(localeBase) ? localeBase : acceptedLanguage.toLowerCase().startsWith("zh") ? "zh-CN" : ["ru","de","fr","es","pt","it","ja","ko","tr","ms","hi","tg","az"].includes(localeBase) ? localeBase : "en";
+  const localeHint = requestedLocale || acceptedLanguage.toLowerCase();
+  const localeBase = localeHint.split("-")[0];
+  const htmlLocale = ["fa","ar","ur"].includes(localeBase) ? localeBase : localeHint.startsWith("zh") ? "zh-CN" : ["ru"].includes(localeBase) ? localeBase : "en";
   const htmlDirection = ["fa","ar","ur"].includes(htmlLocale) ? "rtl" : "ltr";
   const itemId = String(req.query?.id ?? "");
   if (!UUID.test(itemId)) {
@@ -126,6 +128,7 @@ export default async function handler(req: any, res: any) {
     html = html.replace("</head>", seo.head + "\n</head>");
     res.status(200);
     res.setHeader("Content-Type", "text/html; charset=utf-8");
+    res.setHeader("Vary", "Accept-Language");
     res.setHeader("X-Robots-Tag", "index, follow, max-image-preview:large");
     res.setHeader("Cache-Control", "public, s-maxage=300, stale-while-revalidate=1800");
     res.send(html);
