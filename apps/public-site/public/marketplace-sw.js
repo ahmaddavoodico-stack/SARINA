@@ -1,4 +1,4 @@
-const CACHE="sarina-market-static-v1";
+const CACHE="sarina-market-static-v2";
 const APP_PATHS=["/bale-market/","/telegram-market/"];
 self.addEventListener("install",event=>{event.waitUntil((async()=>{const cache=await caches.open(CACHE);for(const path of APP_PATHS){try{const response=await fetch(path,{cache:"reload"});if(response.ok)await cache.put(path,response)}catch(e){}}await self.skipWaiting()})())});
 self.addEventListener("activate",event=>{event.waitUntil((async()=>{const keys=await caches.keys();await Promise.all(keys.filter(k=>k.startsWith("sarina-market-static-")&&k!==CACHE).map(k=>caches.delete(k)));await self.clients.claim()})())});
