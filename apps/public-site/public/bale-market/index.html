@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="referrer" content="no-referrer"><meta name="theme-color" content="#123f32">
-<title>بازار SARINA</title><script src="https://tapi.bale.ai/miniapp.js?3"></script>
+<title>بازار SARINA</title>
 <style>
 :root{color-scheme:light;--green:#123f32;--green2:#1d6b4d;--gold:#d8aa55;--ink:#203b30;--muted:#758278;--paper:#fbfcf8;--line:#e6ebe3}
 *{box-sizing:border-box}body{margin:0;min-height:100vh;background:linear-gradient(145deg,#102f27,#174b38 62%,#0d3027);font-family:system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--ink);padding:14px 12px calc(24px + env(safe-area-inset-bottom))}
@@ -51,14 +51,32 @@ function message(txt){if(summary&&summary.isConnected)summary.textContent=txt;if
 window.addEventListener("error",e=>message("خطای اجرای صفحه: "+(e.message||"خطای نامشخص")+"؛ لطفاً دوباره تلاش کنید."));
 window.addEventListener("unhandledrejection",e=>message("خطا در تکمیل اتصال: "+(e.reason?.message||String(e.reason||"خطای نامشخص"))));
 async function post(name,body){const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),20000);try{const r=await fetch(API+name,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body),signal:controller.signal,cache:"no-store"});const raw=await r.text();let d;try{d=JSON.parse(raw)}catch{throw new Error("پاسخ سرور سارینا قابل خواندن نیست ("+r.status+").")}if(!r.ok||d.ok===false)throw new Error(d.error||"درخواست انجام نشد ("+r.status+").");return d}catch(e){if(e.name==="AbortError")throw new Error("ارتباط با سرور سارینا بیش از ۲۰ ثانیه طول کشید. اتصال اینترنت را بررسی و دوباره تلاش کنید.");throw e}finally{clearTimeout(timer)}}
+let baleSdkPromise=null;
+function loadBaleSdk(){
+ if(window.Bale?.WebApp?.initData)return Promise.resolve();
+ if(baleSdkPromise)return baleSdkPromise;
+ baleSdkPromise=new Promise((resolve,reject)=>{
+  const script=document.createElement("script");
+  let settled=false;
+  const finish=(error)=>{if(settled)return;settled=true;clearTimeout(timer);error?reject(error):resolve()};
+  const timer=setTimeout(()=>finish(new Error("بارگذاری کتابخانه مینی‌اپ بله بیش از ۱۰ ثانیه طول کشید. اتصال اینترنت یا دسترسی به tapi.bale.ai را بررسی کنید.")),10000);
+  script.async=true;
+  script.src="https://tapi.bale.ai/miniapp.js?3";
+  script.onload=()=>finish();
+  script.onerror=()=>finish(new Error("کتابخانه رسمی مینی‌اپ بله بارگذاری نشد. دسترسی شبکه به tapi.bale.ai را بررسی کنید و دوباره تلاش کنید."));
+  document.head.append(script);
+ });
+ return baleSdkPromise;
+}
 async function waitForBaleApp(){
+ await loadBaleSdk();
  const deadline=Date.now()+8000;
  while(Date.now()<deadline){
   app=window.Bale?.WebApp||app;
   if(app?.initData)return app;
   await new Promise(resolve=>setTimeout(resolve,250));
  }
- throw new Error("محیط مینی‌اپ بله آماده نشد. صفحه را ببندید و از دکمه ورود ربات دوباره باز کنید.");
+ throw new Error("کتابخانه بله بارگذاری شد، اما اطلاعات محیط مینی‌اپ دریافت نشد. مینی‌اپ را از داخل ربات بله دوباره باز کنید.");
 }
 const CACHE_KEY="sarina_bale_market_catalog_v1",CACHE_TTL=7*24*60*60*1000;
 let sessionVerified=false;
