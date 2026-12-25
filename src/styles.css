@@ -3085,3 +3085,15 @@ button.green-credit-ribbon:active{background:#eaf4e7}
 .sarina-chat-compose-unified .sarina-voice-cancel{display:inline-flex;align-items:center;justify-content:center;flex:0 0 34px;width:34px!important;height:34px!important;min-height:34px;padding:0!important;border:1px solid #efd2ce;border-radius:50%!important;background:#fff5f3;color:#a33;font-size:10px}
 .sarina-chat-compose-unified .sarina-voice-cancel span{display:inline}
 .sarina-chat-compose-unified .sarina-voice-status,.sarina-chat-compose-unified .sarina-voice-notice{order:5}
+
+
+/* Public product landing language and channel controls */
+.public-product-page{width:min(980px,100%);margin:0 auto;padding:18px 12px 30px}
+.public-product-header{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:0 auto 14px;padding:10px 12px;border:1px solid #e3ebe0;border-radius:13px;background:#fff;color:#55715c;font-size:11px}
+.public-product-header>a{display:inline-flex;align-items:center;gap:7px;color:#2e6846;text-decoration:none;font-weight:800}
+.public-product-header>span{display:inline-flex;align-items:center;gap:6px;color:#819083}
+.public-product-language{display:inline-flex;align-items:center;gap:7px;color:#738274;font-size:10px}
+.public-product-language select{min-height:32px;border:1px solid #dfe8dc;border-radius:8px;background:#fff;color:#365b40;padding:4px 8px;font:inherit}
+.public-product-footer{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:14px 5px;color:#839084;font-size:10px}
+.public-product-footer a{color:#2e6846;text-decoration:none;font-weight:800}
+@media(max-width:560px){.public-product-page{padding:10px 7px 22px}.public-product-header{align-items:flex-start}.public-product-header>span{display:none}.public-product-language{margin-inline-start:auto}.public-product-footer{font-size:9px}}
