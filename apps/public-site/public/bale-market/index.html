@@ -143,7 +143,7 @@ function render(){
  panel.append(el("h1","headline","محصولات مستقیم از مزارع"),el("p","sub","از میان محصولات کشاورزان انتخاب کن یا درخواست اختصاصی خودت را ثبت کن."));
  const historyPanel=el("div","status");historyPanel.style.display="none";panel.append(historyPanel);
  const accountPanel=el("div","account-card");accountPanel.style.display="none";
- accountPanel.append(el("strong","",buyer.display_name||"حساب خریدار SARINA"),el("small","","شماره تماس: "+(buyer.contact_phone||"در پرونده ثبت نشده")),el("small","","حساب بله شما به هویت مرکزی SARINA متصل است. سوابق و مکاتبات در همین حساب نگهداری می‌شود."));panel.append(accountPanel);
+ accountPanel.append(el("strong","",buyer.display_name||"حساب خریدار SARINA"),el("small","","شماره تماس: "+(sessionVerified?(buyer.contact_phone||"در پرونده ثبت نشده"):"پس از تأیید نشست نمایش داده می‌شود")),el("small","","حساب بله شما به هویت مرکزی SARINA متصل است. سوابق و مکاتبات در همین حساب نگهداری می‌شود."));panel.append(accountPanel);
  const customPanel=el("div","custom-intro");customPanel.style.display="none";
  customPanel.append(el("strong","","خرید سفارشی و عمده"),el("p","","محصول، مقدار و قیمت پیشنهادی خود را اعلام کن. SARINA درخواست را به کشاورزان متناسب معرفی می‌کند؛ ارتباط با خریدار فقط پس از موافقت کشاورز برقرار می‌شود."),el("p","","فرم ثبت و موتور تطبیق هوشمند این بخش در مرحله بعد به هسته سفارش‌های SARINA متصل می‌شود."));panel.append(customPanel);
  const search=el("input","search");search.placeholder="جست‌وجوی محصولات کشاورزی";panel.append(search);
@@ -174,7 +174,7 @@ function render(){
    const img=el("img");img.src=photos[i];img.alt=label;img.loading="lazy";img.decoding="async";
    img.onerror=()=>{img.style.display="none";card.style.background="#dce8d9"};
    card.append(img,el("span","",label));
-   card.addEventListener("click",()=>{if(c){selected=c.id;draw();list.scrollIntoView({behavior:"smooth",block:"start"})}else message("محصولی در این دسته هنوز برای عرضه ثبت نشده است.")});
+   card.addEventListener("click",()=>{if(c){selected=c.id;activeProduct=null;draw();list.scrollIntoView({behavior:"smooth",block:"start"})}else message("محصولی در این دسته هنوز برای عرضه ثبت نشده است.")});
    categoryGrid.append(card);
   });
   list.replaceChildren();
