@@ -1,5 +1,5 @@
 import {useRef,useState} from "react";
-import {ImagePlus,Trash2,UploadCloud} from "lucide-react";
+import {Trash2,UploadCloud} from "lucide-react";
 import {supabase} from "../lib/supabase";
 
 type Props={sellerId:string;value:string;categoryCode?:string;onChange:(url:string)=>void;disabled?:boolean};
