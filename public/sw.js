@@ -1,4 +1,4 @@
-const CACHE="sarina-shell-v12";
+const CACHE="sarina-shell-v13";
 const SHELL=[
  "/",
  "/manifest.webmanifest",
@@ -9,12 +9,44 @@ const SHELL=[
  "/apple-touch-icon.png",
  "/SARINA_Apple_Touch_180.png"
 ];
+const MAX_STATIC_ENTRIES=120;
+const NEVER_CACHE_PREFIXES=["/rest/","/auth/","/storage/","/functions/"];
+
+function isCacheable(response){
+ if(!response||!response.ok||response.type==="opaque")return false;
+ const control=(response.headers.get("Cache-Control")||"").toLowerCase();
+ return !control.includes("no-store")&&!control.includes("private")&&!response.headers.has("Set-Cookie");
+}
+
+async function storeStatic(request,response){
+ if(!isCacheable(response))return;
+ const cache=await caches.open(CACHE);
+ await cache.put(request,response.clone());
+ const keys=await cache.keys();
+ if(keys.length>MAX_STATIC_ENTRIES){
+  const removable=keys.filter(key=>!SHELL.includes(new URL(key.url).pathname));
+  await Promise.all(removable.slice(0,Math.max(0,keys.length-MAX_STATIC_ENTRIES)).map(key=>cache.delete(key)));
+ }
+}
+
+async function staleWhileRevalidate(request){
+ const cache=await caches.open(CACHE);
+ const cached=await cache.match(request);
+ const refresh=fetch(request).then(async response=>{
+  await storeStatic(request,response);
+  return response;
+ }).catch(()=>null);
+ if(cached){
+  void refresh;
+  return cached;
+ }
+ return (await refresh)||Response.error();
+}
 
 self.addEventListener("install",event=>{
  event.waitUntil((async()=>{
   const cache=await caches.open(CACHE);
   await cache.addAll(SHELL);
-  // Keep the new worker waiting until the user chooses to update.
  })());
 });
 
@@ -36,7 +68,7 @@ self.addEventListener("fetch",event=>{
  const request=event.request;
  const url=new URL(request.url);
  if(request.method!=="GET"||url.origin!==self.location.origin)return;
- if(url.pathname.startsWith("/rest/")||url.pathname.startsWith("/auth/")||url.pathname.startsWith("/storage/"))return;
+ if(NEVER_CACHE_PREFIXES.some(prefix=>url.pathname.startsWith(prefix)))return;
 
  if(request.mode==="navigate"){
   event.respondWith((async()=>{
@@ -49,25 +81,22 @@ self.addEventListener("fetch",event=>{
   return;
  }
 
- const hashedAsset=url.pathname.startsWith("/assets/")&&/[-.][a-zA-Z0-9_-]{8,}\.(js|css|woff2?|png|svg|webp|jpg)$/.test(url.pathname);
+ const hashedAsset=url.pathname.startsWith("/assets/")&&/[-.][a-zA-Z0-9_-]{8,}\.(js|css|woff2?|png|svg|webp|jpg|jpeg)$/.test(url.pathname);
  if(hashedAsset){
   event.respondWith((async()=>{
+   const cache=await caches.open(CACHE);
+   const cached=await cache.match(request);
+   if(cached)return cached;
    try{
-    const response=await fetch(request,{cache:"no-store"});
-    if(response.ok){const copy=response.clone();void caches.open(CACHE).then(cache=>cache.put(request,copy));}
+    const response=await fetch(request);
+    await storeStatic(request,response);
     return response;
-   }catch{return (await caches.match(request))||Response.error();}
+   }catch{return Response.error();}
   })());
   return;
  }
 
  if(["script","style","image","font"].includes(request.destination)){
-  event.respondWith((async()=>{
-   try{
-    const response=await fetch(request);
-    if(response.ok){const copy=response.clone();void caches.open(CACHE).then(cache=>cache.put(request,copy));}
-    return response;
-   }catch{return (await caches.match(request))||Response.error();}
-  })());
+  event.respondWith(staleWhileRevalidate(request));
  }
 });
