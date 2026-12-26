@@ -712,6 +712,8 @@ export default function FarmSceneEngineView({ farm, fields, crops, height = "cla
   }, [farm.id, fieldKey, cropKey, sourceFingerprint, sceneCacheKey, loadedSceneCacheKey, loadFarm]);
 
   const shell: CSSProperties = { position: "relative", width: "100%", height, minHeight: 300, maxHeight: 620, overflow: "hidden", borderRadius: 18, background: "#dce8d8", border: "1px solid #d5dfd1" };
+  const device = typeof navigator !== "undefined" ? navigator as Navigator & { deviceMemory?: number } : null;
+  const lowPowerDevice = !!device && ((device.deviceMemory != null && device.deviceMemory <= 4) || (device.hardwareConcurrency > 0 && device.hardwareConcurrency <= 4));
   if (loading) return <div style={{ ...shell, display: "grid", placeItems: "center", color: "#31543c", fontSize: 13 }}>در حال ساخت ماکت سه‌بعدی از پرونده مزرعه…</div>;
   if (error || !summary) return <div style={{ ...shell, display: "grid", placeItems: "center", padding: 18, color: "#8a3d2c", fontSize: 13, textAlign: "center" }}>{error || "اطلاعات کافی برای نمایش نقشه وجود ندارد."}</div>;
 
@@ -743,10 +745,11 @@ export default function FarmSceneEngineView({ farm, fields, crops, height = "cla
         >
           <Canvas
             key={farm.id + ":" + renderAttempt}
-            shadows
-            dpr={[1, 1.25]}
+            shadows={!lowPowerDevice}
+            dpr={lowPowerDevice ? 1 : [1, 1.25]}
+            frameloop="demand"
             camera={{ position: [60, 50, 60], fov: 42, near: 0.2, far: 2000 }}
-            gl={{ antialias: true, alpha: false, powerPreference: "default" }}
+            gl={{ antialias: !lowPowerDevice, alpha: false, powerPreference: "default" }}
             style={{ touchAction: "none" }}
             fallback={<FarmSceneSafeFallback farm={farm} fields={fields} onRetry={() => { setRenderError(false); setRenderAttempt((value) => value + 1); }} />}
             onCreated={({ gl }) => {
