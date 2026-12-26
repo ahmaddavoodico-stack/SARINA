@@ -174,11 +174,11 @@ export default function SarinaCompanion({isAdmin=false,role="farmer",userId,unre
    if(!active)return;
    if(error||!data){setCurrentAvatarUrl(null);setCurrentDisplayName("");return;}
    setCurrentDisplayName(data.full_name||"");
-   if(data.avatar_path){const {data:publicData}=client.storage.from("profile-avatars").getPublicUrl(data.avatar_path);setCurrentAvatarUrl(publicData.publicUrl+"?v="+Date.now());}
+   if(data.avatar_path){const {data:publicData}=client.storage.from("profile-avatars").getPublicUrl(data.avatar_path);setCurrentAvatarUrl(publicData.publicUrl);}
    else setCurrentAvatarUrl(null);
   });
   return()=>{active=false;};
- },[userId,open]);
+ },[userId]);
 
  useEffect(()=>{const handler=(event:Event)=>{const isOpen=Boolean((event as CustomEvent<{open?:boolean}>).detail?.open);setMapEditorOpen(isOpen);if(isOpen)setOpen(false);};window.addEventListener("sarina-map-editor-visibility",handler);return()=>window.removeEventListener("sarina-map-editor-visibility",handler);},[]);
  useEffect(()=>{const handler=(event:Event)=>{const farmId=(event as CustomEvent<{farmId?:string}>).detail?.farmId||"";setWorkflowContext("productivity");setWorkflowFarmId(farmId);setConversationMode("sarina");setDraft("می‌خواهم اطلاعات بهره‌وری مزرعه‌ام را تکمیل کنم. با توجه به داده‌های موجود، فقط یک سؤال در هر نوبت بپرس و اطلاعات تکراری را دوباره نپرس.");setOpen(true);};window.addEventListener("sarina:open-productivity",handler);return()=>window.removeEventListener("sarina:open-productivity",handler);},[]);
@@ -212,7 +212,7 @@ export default function SarinaCompanion({isAdmin=false,role="farmer",userId,unre
  const[farmRegistration,setFarmRegistration]=useState<FarmRegistrationState>(null);
  const[chatFarmId,setChatFarmId]=useState<string|null>(null);
  useEffect(()=>{
-  if(role!=="farmer"||!open||conversationMode!=="sarina"||!supabase||!userId){setChatFarmId(null);return;}
+  if(role!=="farmer"||!supabase||!userId){setChatFarmId(null);return;}
   let active=true;
   void supabase.from("farms").select("id").eq("owner_user_id",userId).eq("status","active")
    .order("created_at",{ascending:false}).limit(2).then(({data,error})=>{
@@ -220,7 +220,7 @@ export default function SarinaCompanion({isAdmin=false,role="farmer",userId,unre
     setChatFarmId(!error&&data?.length===1&&typeof data[0]?.id==="string"?data[0].id:null);
    });
   return()=>{active=false;};
- },[role,open,conversationMode,userId]);
+ },[role,userId]);
  const canAttachFarmImage=CHAT_IMAGE_ATTACHMENTS_ENABLED&&role==="farmer"&&chatFarmId===ASTRA_VISION_TEST_FARM_ID;
  useEffect(()=>{
   if(role!=="farmer"||!open||conversationMode!=="sarina"||workflowContext||!supabase)return;
