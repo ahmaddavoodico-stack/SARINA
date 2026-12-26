@@ -481,7 +481,6 @@ export default function FarmSceneEngineView({ farm, fields, crops, height = "cla
 
   const loadFarm = useFarmStore((s: any) => s.loadFarm);
   const loadedSceneCacheKey = useFarmStore((s: any) => s.sceneCacheKey);
-  const loadedSceneCacheLoadedAt = useFarmStore((s: any) => s.sceneCacheLoadedAt);
   const inspector = useFarmStore((s: any) => s.inspector);
   const summary = useFarmStore((s: any) => s.summary);
   const layerList = useFarmStore((s: any) => s.layerList);
@@ -706,7 +705,7 @@ export default function FarmSceneEngineView({ farm, fields, crops, height = "cla
     }
     void load();
     return () => { active = false; };
-  }, [farm.id, fieldKey, cropKey, sourceFingerprint, sceneCacheKey, loadedSceneCacheKey, loadedSceneCacheLoadedAt, loadFarm]);
+  }, [farm.id, fieldKey, cropKey, sourceFingerprint, sceneCacheKey, loadedSceneCacheKey, loadFarm]);
 
   const shell: CSSProperties = { position: "relative", width: "100%", height, minHeight: 300, maxHeight: 620, overflow: "hidden", borderRadius: 18, background: "#dce8d8", border: "1px solid #d5dfd1" };
   if (loading) return <div style={{ ...shell, display: "grid", placeItems: "center", color: "#31543c", fontSize: 13 }}>در حال ساخت ماکت سه‌بعدی از پرونده مزرعه…</div>;
