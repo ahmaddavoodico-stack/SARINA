@@ -9,8 +9,8 @@ export default function FarmerAccountProfileWorkspace({session}:{session:Session
  const avatarInput=useRef<HTMLInputElement|null>(null);
  const [farms,setFarms]=useState<Farm[]>([]),[fullName,setFullName]=useState(""),[phone,setPhone]=useState(""),[savingProfile,setSavingProfile]=useState(false);
  const [avatarUrl,setAvatarUrl]=useState<string|null>(null),[editing,setEditing]=useState(false);
- const [busy,setBusy]=useState(false),[loading,setLoading]=useState(true),[notice,setNotice]=useState(""),[error,setError]=useState("");
- useEffect(()=>{let active=true;async function load(){if(!supabase)return;setLoading(true);
+ const [busy,setBusy]=useState(false),[notice,setNotice]=useState(""),[error,setError]=useState("");
+ useEffect(()=>{let active=true;async function load(){if(!supabase)return;
   const [{data:profile,error:profileError},{data:farmRows,error:farmError}]=await Promise.all([
    (supabase as any).from("users").select("id,full_name,email,phone_e164,avatar_path").eq("auth_user_id",session.user.id).maybeSingle(),
    supabase.from("farms").select("id,farm_name").eq("owner_user_id",session.user.id).order("created_at",{ascending:false}),
@@ -21,7 +21,6 @@ export default function FarmerAccountProfileWorkspace({session}:{session:Session
   setFullName(profile?.full_name||session.user.user_metadata?.full_name||"");setPhone(profile?.phone_e164||"");
   const farmList=(farmRows||[]) as Farm[];setFarms(farmList);
   if(profile?.avatar_path){const {data}=supabase.storage.from("profile-avatars").getPublicUrl(profile.avatar_path);setAvatarUrl(data.publicUrl+"?v="+Date.now());}
-  setLoading(false);
  }void load();return()=>{active=false;};},[session.user.id]);
  async function saveProfile(){if(!supabase||savingProfile)return;setSavingProfile(true);setError("");try{const {error}=await (supabase as any).from("users").update({full_name:fullName.trim(),phone_e164:phone.trim()||null}).eq("auth_user_id",session.user.id);if(error)throw error;setNotice("مشخصات حساب ذخیره شد.");}catch(e){setError(e instanceof Error?e.message:"ذخیره مشخصات انجام نشد.");}finally{setSavingProfile(false);}}
  async function uploadAvatar(file:File|null){if(!file||!supabase||busy)return;if(!["image/jpeg","image/png","image/webp"].includes(file.type)||file.size>5*1024*1024){setError("تصویر باید JPG، PNG یا WebP و حداکثر ۵ مگابایت باشد.");return;}setBusy(true);setError("");try{
