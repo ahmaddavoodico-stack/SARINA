@@ -3097,3 +3097,16 @@ button.green-credit-ribbon:active{background:#eaf4e7}
 .public-product-footer{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:14px 5px;color:#839084;font-size:10px}
 .public-product-footer a{color:#2e6846;text-decoration:none;font-weight:800}
 @media(max-width:560px){.public-product-page{padding:10px 7px 22px}.public-product-header{align-items:flex-start}.public-product-header>span{display:none}.public-product-language{margin-inline-start:auto}.public-product-footer{font-size:9px}}
+
+
+/* Marketplace product image picker */
+.sarina-product-image-picker{width:100%;box-sizing:border-box}
+.sarina-product-image-picker button{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:38px;padding:8px 13px;border:1px solid #cbdcc9;border-radius:10px;background:#fff;color:#315d3b;font:inherit;font-size:12px;font-weight:700;cursor:pointer}
+.sarina-product-image-picker button:disabled{opacity:.55;cursor:wait}
+.sarina-product-image-picker .sarina-product-image-remove{border-color:#ead6d2;color:#9a5147}
+.sarina-product-image-picker>small{display:block;color:#718071;font-size:11px;line-height:1.8}
+.sarina-product-image-picker .sarina-product-image-error{color:#b43e35}
+.sarina-product-image-fallback small{font-size:11px}
+.specialist-store-field{display:grid;gap:8px;min-width:0}
+.specialist-store-field>span{font-size:13px;font-weight:700;color:#354b38}
+@media(max-width:560px){.sarina-product-image-picker{padding:9px!important}.sarina-product-image-actions button{flex:1}}
