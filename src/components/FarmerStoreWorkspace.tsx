@@ -2,6 +2,7 @@ import {useCallback,useEffect,useMemo,useState} from "react";
 import type {FormEvent} from "react";
 import {BadgeCheck,PackagePlus,RefreshCw,Store,Truck} from "lucide-react";
 import {supabase} from "../lib/supabase";
+import ProductImagePicker from "./ProductImagePicker";
 
 type Seller={id:string;display_name:string;description:string|null;country_code:string|null;region:string|null;city:string|null;contact_email:string|null;contact_phone:string|null;verification_status:string;verification_notes:string|null};
 type Category={id:string;code:string;name_fa:string;market_section:string};
@@ -143,7 +144,7 @@ export default function FarmerStoreWorkspace({userId,enabled}:{userId:string;ena
     <label>رقم یا گونه محصول<input value={productForm.variety} onChange={e=>setProductForm({...productForm,variety:e.target.value})} placeholder="مثلاً رقم خرما یا نوع محصول"/></label>
     <label>درجه کیفیت اعلامی فروشنده<input value={productForm.quality_grade} onChange={e=>setProductForm({...productForm,quality_grade:e.target.value})} placeholder="درجه یا توصیف کیفیت"/></label>
     <label>تاریخ برداشت (اختیاری)<input type="date" value={productForm.harvest_at} onChange={e=>setProductForm({...productForm,harvest_at:e.target.value})}/></label>
-    <label>لینک امن تصویر محصول (HTTPS)<input type="url" value={productForm.image_url} onChange={e=>setProductForm({...productForm,image_url:e.target.value})} placeholder="https://..."/></label>
+    <div className="specialist-store-field"><span>تصویر محصول</span><ProductImagePicker sellerId={seller.id} value={productForm.image_url} categoryCode={categories.find(c=>c.id===productForm.category_id)?.code} onChange={image_url=>setProductForm(current=>({...current,image_url}))} disabled={busy}/></div>
     <label>مدل قیمت<select value={productForm.pricing_model} onChange={e=>setProductForm({...productForm,pricing_model:e.target.value})}><option value="fixed">قیمت ثابت</option><option value="request_quote">استعلام قیمت</option></select></label>
     {productForm.pricing_model==="fixed"&&<label>قیمت<input type="number" min="0.01" step="0.01" required value={productForm.price} onChange={e=>setProductForm({...productForm,price:e.target.value})}/></label>}
     <label>ارز<select value={productForm.currency} onChange={e=>setProductForm({...productForm,currency:e.target.value})}>{Object.keys(currencyLabels).map(k=><option key={k} value={k}>{currencyLabels[k]} ({k})</option>)}</select></label>
