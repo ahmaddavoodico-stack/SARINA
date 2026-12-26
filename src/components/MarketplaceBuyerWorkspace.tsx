@@ -9,19 +9,26 @@ type Quote={id:string;seller_id:string;product_id:string|null;quantity:number|st
 
 const db=supabase as any;
 const currencies:Record<string,string>={IRR:"ریال",USD:"دلار",EUR:"یورو",AED:"درهم",TRY:"لیر",AZN:"منات"};
+type BuyerWorkspaceSnapshot={cart:CartRow[];products:Record<string,Product>;sellers:Record<string,Seller>;quotes:Quote[];savedAt:number};
+const buyerWorkspaceCache=new Map<string,BuyerWorkspaceSnapshot>();
+export function invalidateMarketplaceBuyerCache(userId:string){buyerWorkspaceCache.delete(userId);}
 
 export default function MarketplaceBuyerWorkspace({userId}:{userId:string}){
- const[cart,setCart]=useState<CartRow[]>([]);
- const[products,setProducts]=useState<Record<string,Product>>({});
- const[sellers,setSellers]=useState<Record<string,Seller>>({});
- const[quotes,setQuotes]=useState<Quote[]>([]);
- const[loading,setLoading]=useState(true);
+ const initialSnapshot=buyerWorkspaceCache.get(userId);
+ const initialSnapshotFresh=Boolean(initialSnapshot&&Date.now()-initialSnapshot.savedAt<45000);
+ const[cart,setCart]=useState<CartRow[]>(()=>initialSnapshot?.cart||[]);
+ const[products,setProducts]=useState<Record<string,Product>>(()=>initialSnapshot?.products||{});
+ const[sellers,setSellers]=useState<Record<string,Seller>>(()=>initialSnapshot?.sellers||{});
+ const[quotes,setQuotes]=useState<Quote[]>(()=>initialSnapshot?.quotes||[]);
+ const[loading,setLoading]=useState(()=>!initialSnapshotFresh);
  const[busy,setBusy]=useState(false);
  const[error,setError]=useState("");
  const[notice,setNotice]=useState("");
 
- const load=useCallback(async()=>{
+ const load=useCallback(async(force=false)=>{
   if(!supabase||!userId){setError("نشست کاربر یا اتصال پایگاه داده در دسترس نیست.");setLoading(false);return;}
+  const cached=buyerWorkspaceCache.get(userId);
+  if(!force&&cached&&Date.now()-cached.savedAt<45000){setCart(cached.cart);setProducts(cached.products);setSellers(cached.sellers);setQuotes(cached.quotes);setLoading(false);return;}
   setLoading(true);setError("");
   try{
    const cartResult=await db.from("marketplace_cart_items").select("id,product_id,quantity").eq("buyer_user_id",userId).order("created_at",{ascending:false});
@@ -45,7 +52,9 @@ export default function MarketplaceBuyerWorkspace({userId}:{userId:string}){
    if(q.error)throw q.error;
    const allSellerIds=[...new Set([...Object.values(nextProducts).map(item=>item.seller_id),...(q.data||[]).map((item:any)=>item.seller_id)])];
    if(allSellerIds.length){const sellerResult=await db.from("marketplace_sellers").select("id,display_name,verification_status").in("id",allSellerIds);if(sellerResult.error)throw sellerResult.error;nextSellers=Object.fromEntries(((sellerResult.data||[]) as Seller[]).map(item=>[item.id,item]));}
-   setCart(nextCart);setProducts(nextProducts);setSellers(nextSellers);setQuotes((q.data||[]) as Quote[]);
+   const nextQuotes=(q.data||[]) as Quote[];
+   buyerWorkspaceCache.set(userId,{cart:nextCart,products:nextProducts,sellers:nextSellers,quotes:nextQuotes,savedAt:Date.now()});
+   setCart(nextCart);setProducts(nextProducts);setSellers(nextSellers);setQuotes(nextQuotes);
   }catch(e){setError(e instanceof Error?e.message:"دریافت سبد خرید انجام نشد.");}
   finally{setLoading(false);}
  },[userId]);
@@ -67,20 +76,20 @@ export default function MarketplaceBuyerWorkspace({userId}:{userId:string}){
   if(next<Number(product.minimum_order_qty)){setError("مقدار سبد نمی‌تواند از حداقل سفارش محصول کمتر باشد؛ برای حذف کامل از دکمه حذف استفاده کنید.");return;}
   if(product.stock_qty!==null&&next>Number(product.stock_qty)-Number(product.reserved_qty||0)){setError("مقدار درخواستی از موجودی قابل عرضه بیشتر است.");return;}
   setBusy(true);setError("");setNotice("");
-  try{const {error}=await db.from("marketplace_cart_items").update({quantity:next}).eq("id",item.id);if(error)throw error;await load();}
+  try{const {error}=await db.from("marketplace_cart_items").update({quantity:next}).eq("id",item.id);if(error)throw error;await load(true);}
   catch(e){setError(e instanceof Error?e.message:"تغییر تعداد انجام نشد.");}
   finally{setBusy(false);}
  }
  async function removeItem(item:CartRow){
   if(!supabase)return;
   setBusy(true);setError("");setNotice("");
-  try{const {error}=await db.from("marketplace_cart_items").delete().eq("id",item.id);if(error)throw error;setNotice("محصول از سبد حذف شد.");await load();}
+  try{const {error}=await db.from("marketplace_cart_items").delete().eq("id",item.id);if(error)throw error;setNotice("محصول از سبد حذف شد.");await load(true);}
   catch(e){setError(e instanceof Error?e.message:"حذف محصول انجام نشد.");}
   finally{setBusy(false);}
  }
 
  return <section className="marketplace-buyer" dir="rtl">
-  <div className="marketplace-buyer-heading"><div><span>خرید و پیگیری</span><h2><ShoppingCart size={21}/> سبد خرید</h2><p>در این مرحله فقط انتخاب محصول و نگهداری آن در سبد انجام می‌شود؛ ثبت سفارش و پرداخت در فاز بعدی فعال خواهد شد.</p></div><button type="button" onClick={()=>void load()} disabled={loading}><RefreshCw size={15}/> به‌روزرسانی</button></div>
+  <div className="marketplace-buyer-heading"><div><span>خرید و پیگیری</span><h2><ShoppingCart size={21}/> سبد خرید</h2><p>در این مرحله فقط انتخاب محصول و نگهداری آن در سبد انجام می‌شود؛ ثبت سفارش و پرداخت در فاز بعدی فعال خواهد شد.</p></div><button type="button" onClick={()=>void load(true)} disabled={loading}><RefreshCw size={15}/> به‌روزرسانی</button></div>
   {error&&<div className="marketplace-error" role="alert">{error}</div>}{notice&&<div className="marketplace-buyer-notice">{notice}</div>}
   {loading?<div className="marketplace-empty"><Package size={30}/><strong>در حال دریافت اطلاعات خرید...</strong></div>:<>
    <div className="marketplace-buyer-stats"><span>تعداد اقلام سبد: <b>{cartCount.toLocaleString("fa-IR")}</b></span><span>درخواست‌های قیمت: <b>{quotes.length.toLocaleString("fa-IR")}</b></span></div>
