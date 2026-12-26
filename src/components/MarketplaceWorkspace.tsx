@@ -1,7 +1,7 @@
 import {useEffect,useMemo,useState} from "react";
 import {BadgeCheck,ChevronLeft,ChevronRight,Leaf,PackageSearch,RefreshCw,Search,Share2,ShieldCheck,ShoppingBag,ShoppingCart,Store} from "lucide-react";
 import {supabase} from "../lib/supabase";
-import MarketplaceBuyerWorkspace from "./MarketplaceBuyerWorkspace";
+import MarketplaceBuyerWorkspace,{invalidateMarketplaceBuyerCache} from "./MarketplaceBuyerWorkspace";
 import MarketplaceShareCard from "./MarketplaceShareCard";
 import SarinaSalesChat from "./SarinaSalesChat";
 
@@ -170,6 +170,7 @@ export default function MarketplaceWorkspace({userId,role}:{userId:string|null;r
    if(nextQuantity>available)throw new Error("مجموع مقدار این محصول در سبد از موجودی قابل عرضه بیشتر می‌شود.");
    const result=existing?await client.from("marketplace_cart_items").update({quantity:nextQuantity}).eq("id",existing.id):await client.from("marketplace_cart_items").insert({buyer_user_id:userId,product_id:product.id,quantity});
    if(result.error)throw result.error;
+   invalidateMarketplaceBuyerCache(userId);
    setNotice("محصول به سبد خرید اضافه شد.");
   }catch(e){setError(e instanceof Error?e.message:"افزودن محصول به سبد انجام نشد.");}
   finally{setCartBusy(false);}
