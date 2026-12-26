@@ -29,5 +29,5 @@ drop policy if exists marketplace_product_images_owner_delete on storage.objects
 create policy marketplace_product_images_owner_delete on storage.objects
 for delete to authenticated using (
  bucket_id='marketplace-product-images'
- and (storage.foldername(name))[1] in (select s.id::text from public.marketplace_sellers s where s.owner_user_id=auth.uid())
+ and ((storage.foldername(name))[1]=auth.uid()::text or (storage.foldername(name))[1] in (select s.id::text from public.marketplace_sellers s where s.owner_user_id=auth.uid()))
 );
