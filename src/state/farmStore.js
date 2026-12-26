@@ -6,6 +6,7 @@ export const farmEngine = createFarmEngine();
 const useFarmStore = create((set, get) => ({
   model: null,
   sceneCacheKey: null,
+  sceneCacheLoadedAt: 0,
   farmLocation: null,
   summary: null,
   layerList: [],
@@ -36,6 +37,7 @@ const useFarmStore = create((set, get) => ({
     set({
       model: null,
       sceneCacheKey: null,
+      sceneCacheLoadedAt: 0,
       farmLocation: null,
       summary: null,
       layerList: [],
@@ -59,8 +61,9 @@ const useFarmStore = create((set, get) => ({
     });
   },
 
+  invalidateSceneCache() { set({ sceneCacheKey: null, sceneCacheLoadedAt: 0 }); },
   loadFarm(doc, sceneCacheKey = null) {
-    if (sceneCacheKey && get().sceneCacheKey === sceneCacheKey && get().model) {
+    if (sceneCacheKey && get().sceneCacheKey === sceneCacheKey && get().model && Date.now() - get().sceneCacheLoadedAt < 5 * 60 * 1000) {
       return { ok: true, warnings: get().warnings, errors: [] };
     }
     const r = farmEngine.load(doc);
@@ -77,6 +80,7 @@ const useFarmStore = create((set, get) => ({
     set((s) => ({
       model: { ...farmEngine.getModel(), buriedPipes: Array.isArray(doc?.buriedPipes) ? doc.buriedPipes : [] },
       sceneCacheKey,
+      sceneCacheLoadedAt: Date.now(),
       farmLocation: Number.isFinite(latitude) && Number.isFinite(longitude) ? { latitude, longitude } : null,
       summary: farmEngine.getSummary(),
       layerList,
