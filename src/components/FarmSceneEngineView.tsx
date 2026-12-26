@@ -682,7 +682,7 @@ export default function FarmSceneEngineView({ farm, fields, crops, height = "cla
               scene_document: built.document,
               gis_status: nextGisStatus,
               generated_at: now.toISOString(),
-              expires_at: new Date(now.getTime() + 5 * 60 * 1000).toISOString(),
+              expires_at: new Date(now.getTime() + 365 * 24 * 60 * 60 * 1000).toISOString(),
             }, { onConflict: "farm_id" });
             if (cacheWriteError) console.warn("SARINA farm scene snapshot was not persisted", cacheWriteError.message);
           }
