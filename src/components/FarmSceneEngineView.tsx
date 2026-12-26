@@ -675,6 +675,10 @@ export default function FarmSceneEngineView({ farm, fields, crops, height = "cla
           // Never persist a temporary GIS outage as a durable empty map.
           if (!osmFeatures.error) {
             const now = new Date();
+            // Refresh empty GIS coverage sooner; positive OSM context follows its 30-day source cache.
+            const snapshotTtlMs = osmFeatures.empty
+              ? 24 * 60 * 60 * 1000
+              : 30 * 24 * 60 * 60 * 1000;
             const { error: cacheWriteError } = await db.from("farm_scene_snapshots").upsert({
               farm_id: farm.id,
               source_fingerprint: sourceFingerprint,
@@ -682,7 +686,7 @@ export default function FarmSceneEngineView({ farm, fields, crops, height = "cla
               scene_document: built.document,
               gis_status: nextGisStatus,
               generated_at: now.toISOString(),
-              expires_at: new Date(now.getTime() + 365 * 24 * 60 * 60 * 1000).toISOString(),
+              expires_at: new Date(now.getTime() + snapshotTtlMs).toISOString(),
             }, { onConflict: "farm_id" });
             if (cacheWriteError) console.warn("SARINA farm scene snapshot was not persisted", cacheWriteError.message);
           }
