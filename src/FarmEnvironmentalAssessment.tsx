@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { supabase } from "./lib/supabase";
 import type { Json } from "./lib/database.types";
 import { normalizeSoilGrids, type SoilGridsProfile } from "../supabase/functions/_shared/soilgrids";
+import {getMemoryCached,invalidateMemoryCache} from "./lib/memory-cache";
 
 type LandContext = {
   farm?: { id?: string; farm_name?: string };
@@ -75,35 +76,38 @@ export default function FarmEnvironmentalAssessment({ farmId, farmName, autoRun 
   const [snapshots, setSnapshots] = useState<Snapshot[]>([]);
   const [error, setError] = useState("");
 
-  async function loadHistory() {
+  async function loadHistory(force = false) {
     if (!supabase) return;
     setLoadingHistory(true);
-    const { data, error: readError } = await supabase
-      .from("farm_environmental_assessments")
-      .select("id, version, assessment_status, assessed_at, missing_domains, source_manifest, evidence_payload")
-      .eq("farm_id", farmId)
-      .order("version", { ascending: false })
-      .limit(10);
-    if (readError) {
-      setError("خواندن تاریخچه پرونده محیطی انجام نشد: " + readError.message);
+    try {
+      const rows = await getMemoryCached("farm-environment-history:" + farmId, async () => {
+        const { data, error: readError } = await supabase
+          .from("farm_environmental_assessments")
+          .select("id, version, assessment_status, assessed_at, missing_domains, source_manifest, evidence_payload")
+          .eq("farm_id", farmId)
+          .order("version", { ascending: false })
+          .limit(10);
+        if (readError) throw readError;
+        return (data ?? []) as unknown as Snapshot[];
+      }, { ttlMs: 300_000, force });
+      setSnapshots(rows);
+      const latest = rows[0];
+      if (latest?.evidence_payload?.land && latest.evidence_payload.weather) {
+        const savedLand = latest.evidence_payload.land;
+        const savedSoilGrids = savedLand.regional_context?.soilgrids;
+        const normalizedProfile = savedSoilGrids?.profile ?? normalizeSoilGrids(savedSoilGrids?.raw, savedSoilGrids?.checked_at ?? null);
+        setLand(normalizedProfile && savedSoilGrids
+          ? { ...savedLand, regional_context: { ...savedLand.regional_context, soilgrids: { ...savedSoilGrids, profile: normalizedProfile } } }
+          : savedLand);
+        setWeather(latest.evidence_payload.weather);
+        setClimate(latest.evidence_payload.climate ?? null);
+        setSpatial(latest.evidence_payload.spatial ?? null);
+      }
+    } catch (readError) {
+      setError("خواندن تاریخچه پرونده محیطی انجام نشد: " + (readError instanceof Error ? readError.message : String(readError)));
+    } finally {
       setLoadingHistory(false);
-      return;
     }
-    const rows = (data ?? []) as unknown as Snapshot[];
-    setSnapshots(rows);
-    const latest = rows[0];
-    if (latest?.evidence_payload?.land && latest.evidence_payload.weather) {
-      const savedLand = latest.evidence_payload.land;
-      const savedSoilGrids = savedLand.regional_context?.soilgrids;
-      const normalizedProfile = savedSoilGrids?.profile ?? normalizeSoilGrids(savedSoilGrids?.raw, savedSoilGrids?.checked_at ?? null);
-      setLand(normalizedProfile && savedSoilGrids
-        ? { ...savedLand, regional_context: { ...savedLand.regional_context, soilgrids: { ...savedSoilGrids, profile: normalizedProfile } } }
-        : savedLand);
-      setWeather(latest.evidence_payload.weather);
-      setClimate(latest.evidence_payload.climate ?? null);
-      setSpatial(latest.evidence_payload.spatial ?? null);
-    }
-    setLoadingHistory(false);
   }
 
   useEffect(() => {
@@ -112,6 +116,7 @@ export default function FarmEnvironmentalAssessment({ farmId, farmName, autoRun 
 
   async function runAssessment() {
     if (!supabase || loading) return;
+    try { localStorage.setItem("sarina:environment-assessment-attempt:v1:" + farmId, String(Date.now())); } catch { /* The assessment remains available even when browser storage is blocked. */ }
     setLoading(true);
     setError("");
     try {
@@ -229,11 +234,12 @@ export default function FarmEnvironmentalAssessment({ farmId, farmName, autoRun 
       });
       if (saveError) throw new Error("داده‌ها دریافت شدند اما ذخیره نسخه پایدار پرونده انجام نشد: " + saveError.message);
 
+      invalidateMemoryCache("farm-environment-history:" + farmId);
       setLand(landPayload.context);
       setWeather(weatherPayload);
       setClimate(climatePayload);
       setSpatial(spatialPayload);
-      await loadHistory();
+      await loadHistory(true);
     } catch (e) {
       setError(e instanceof Error ? e.message : "ارزیابی محیطی مزرعه انجام نشد.");
     } finally {
@@ -244,8 +250,14 @@ export default function FarmEnvironmentalAssessment({ farmId, farmName, autoRun 
   useEffect(() => {
     if (!autoRun || loadingHistory || autoRunStarted.current || snapshots.length > 0 || !supabase) return;
     autoRunStarted.current = true;
+    let lastAttempt = 0;
+    try {
+      lastAttempt = Number(localStorage.getItem("sarina:environment-assessment-attempt:v1:" + farmId) || 0);
+    } catch { /* Continue with the normal first-run behavior when storage is unavailable. */ }
+    const retryWindowMs = 12 * 60 * 60 * 1000;
+    if (Number.isFinite(lastAttempt) && lastAttempt > 0 && Date.now() - lastAttempt < retryWindowMs) return;
     void runAssessment();
-  }, [autoRun, loadingHistory, snapshots.length]);
+  }, [autoRun, farmId, loadingHistory, snapshots.length]);
 
   const soilStatus = land?.regional_context?.soilgrids?.status ?? "not_run";
   const soilStatusLabel = soilStatus === "available" ? "داده منطقه‌ای دریافت شد" :
