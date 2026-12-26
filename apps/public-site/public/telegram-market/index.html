@@ -13,6 +13,27 @@
 *{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(circle at 85% 0%,#285d4938,transparent 34%),linear-gradient(145deg,#102f27,#174b38 62%,#0d3027);font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--ink);padding:24px 16px calc(28px + env(safe-area-inset-bottom))}
 .shell{max-width:560px;margin:0 auto}.brand{display:flex;align-items:center;justify-content:center;gap:13px;color:#fff;margin:0 0 14px}.mark{width:70px;height:70px;display:grid;place-items:center;flex:0 0 70px}.mark img{width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 5px 12px #061d1666)}.brand strong{font-size:21px;letter-spacing:2.8px}.brand small{display:block;color:#c6d6cc;font-size:10px;letter-spacing:2.2px;margin-top:2px}.panel{background:var(--paper);border:1px solid #ffffff88;border-radius:26px;padding:27px 22px 22px;box-shadow:0 24px 70px #061d1680}.eyebrow{text-align:center;color:var(--green2);font-size:11px;font-weight:800;letter-spacing:2.2px}.headline{text-align:center;font-size:29px;line-height:1.15;letter-spacing:-.7px;color:var(--green);margin:9px 0}.sub{text-align:center;color:var(--muted);font-size:14px;line-height:1.6;margin:0 auto 23px;max-width:370px}.section-title{font-size:14px;font-weight:750;margin:0 0 10px}.search-wrap{position:relative;margin-bottom:13px}.search-wrap span{position:absolute;left:14px;top:11px;font-size:17px;color:#829187}.search{width:100%;height:44px;border:1px solid var(--line);border-radius:13px;background:#fff;padding:0 14px 0 40px;font-size:14px;color:var(--ink);outline:none}.search:focus{border-color:#77a58b;box-shadow:0 0 0 3px #1d6b4d15}.count{font-size:11px;color:#89968d;margin:0 2px 9px}.countries{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;max-height:min(47vh,440px);overflow:auto;padding:2px 2px 8px;overscroll-behavior:contain}.country{min-width:0;display:flex;align-items:center;gap:9px;text-align:left;background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px 9px;min-height:52px;color:var(--ink);cursor:pointer;transition:border-color .15s,background .15s}.country:active{background:#edf5ee;border-color:#79a98b}.flag{font-size:22px;line-height:1;flex:0 0 27px;text-align:center}.country-name{font-size:12px;font-weight:650;line-height:1.25;overflow-wrap:anywhere}.code{margin-left:auto;color:#a0aaa2;font-size:9px;letter-spacing:.7px}.foot{border-top:1px solid var(--line);padding-top:15px;margin-top:8px;text-align:center;color:#89958d;font-size:11px;line-height:1.5}.foot b{color:#547765;font-weight:700}.status{display:none;position:sticky;bottom:10px;z-index:5;margin:12px 0 0;padding:13px;border:1px solid #d6e4d8;border-radius:12px;background:#fff;color:#285d43;text-align:center;font-size:13px;font-weight:700;box-shadow:0 8px 24px #102a1b22}.link-panel{display:none;margin:14px 0;padding:16px;border:1px solid #d9e7dc;border-radius:16px;background:#f2f7f1;text-align:center}.link-panel p{margin:0 0 13px;color:#496455;font-size:13px;line-height:1.55}.link-button{width:100%;min-height:48px;border:0;border-radius:12px;background:var(--green2);color:white;font-size:14px;font-weight:750;cursor:pointer}.empty{grid-column:1/-1;text-align:center;padding:24px;color:var(--muted);font-size:13px}.tiny{color:#d5e0d9;text-align:center;font-size:10px;margin-top:17px}
 @media(max-width:370px){.panel{padding:23px 15px 18px}.headline{font-size:25px}.country{gap:6px;padding:9px 7px}.country-name{font-size:11px}}
+
+.seller-profile-link{display:inline-flex;align-items:center;gap:4px;max-width:100%;border:0;background:transparent;color:var(--green2);padding:3px 0;font:inherit;font-size:11px;font-weight:800;text-align:start;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.sarina-farm-profile-overlay{position:fixed;inset:0;z-index:9999;display:flex;align-items:flex-end;justify-content:center;padding:10px;background:#071c16b8;backdrop-filter:blur(3px)}
+.sarina-farm-profile-sheet{position:relative;width:min(620px,100%);max-height:92dvh;overflow:auto;border-radius:22px 22px 14px 14px;background:#fbfcf8;color:#203b30;padding:16px;box-shadow:0 18px 60px #061b16a8}
+.sarina-farm-profile-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;border-bottom:1px solid #e6ebe3;padding-bottom:12px;margin-bottom:12px}
+.sarina-farm-profile-head h2{margin:0;color:#123f32;font-size:18px;line-height:1.6}
+.sarina-farm-profile-head p{margin:3px 0 0;color:#758278;font-size:11px;line-height:1.7}
+.sarina-farm-profile-close{flex:0 0 auto;border:0;border-radius:10px;background:#edf3eb;color:#123f32;width:36px;height:36px;font-size:22px}
+.sarina-farm-gallery-title{margin:14px 0 9px;color:#123f32;font-size:14px;font-weight:850}
+.sarina-farm-gallery-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+.sarina-farm-gallery-item{position:relative;min-width:0;border:1px solid #e3e9e0;border-radius:12px;background:#fff;padding:0;overflow:hidden;text-align:start}
+.sarina-farm-gallery-item img{display:block;width:100%;aspect-ratio:1;object-fit:cover;background:#edf2e9}
+.sarina-farm-gallery-item span{display:block;padding:6px;color:#758278;font-size:10px}
+.sarina-farm-gallery-state{padding:22px 12px;border-radius:12px;background:#f0f4ed;color:#758278;text-align:center;font-size:12px;line-height:1.8}
+.sarina-farm-gallery-lightbox{position:fixed;inset:0;z-index:10001;display:flex;align-items:center;justify-content:center;padding:18px;background:#061b16f2;color:#fff}
+.sarina-farm-gallery-lightbox>div{width:min(560px,100%);display:flex;flex-direction:column;align-items:center;gap:12px}
+.sarina-farm-gallery-lightbox img{display:block;max-width:100%;max-height:66dvh;object-fit:contain;border-radius:12px}
+.sarina-farm-gallery-lightbox footer{width:100%;display:flex;align-items:center;justify-content:space-between;gap:10px;color:#e0e9df;font-size:11px}
+.sarina-farm-gallery-lightbox footer button{border:0;border-radius:12px;background:#e6f0e5;color:#164b36;padding:10px 14px;font-size:12px;font-weight:850}
+.sarina-farm-gallery-lightbox footer button:disabled{opacity:.75}
+.sarina-farm-gallery-lightbox-close{align-self:flex-end;border:0;border-radius:10px;background:#ffffff20;color:#fff;width:38px;height:38px;font-size:22px}
 </style></head>
 <body><main class="shell">
 <div class="brand"><div class="mark"><img src="/sarina-logo.svg" alt="SARINA"></div><div><strong>SARINA</strong><small>THE HUMAN FIRST</small></div></div>
@@ -150,6 +171,85 @@ function showTelegramProfileForm(suggestedName=""){
   telegramBuyer=data.buyer;renderCatalog(telegramCatalog);
  }catch(err){submit.disabled=false;submit.textContent=err.message||"Try again"}});
 }
+window.__SARINA_MARKET_LOCALE__=data.locale||"en";
+
+const SARINA_GALLERY_REST = "https://wwgkiclcpgpdktneovrx.supabase.co/rest/v1/";
+const SARINA_GALLERY_STORAGE = "https://wwgkiclcpgpdktneovrx.supabase.co/storage/v1/object/public/farm-gallery-images/";
+const SARINA_GALLERY_PUBLIC_KEY = "sb_publishable_TZ8Gjb1daRR7GWmff1bOTg_z9r1DyKr";
+const SARINA_GALLERY_HEADERS = { apikey: SARINA_GALLERY_PUBLIC_KEY, Authorization: "Bearer " + SARINA_GALLERY_PUBLIC_KEY };
+async function sarinaGalleryRead(path) {
+ const response = await fetch(SARINA_GALLERY_REST + path, { headers: SARINA_GALLERY_HEADERS, cache: "no-store" });
+ if (!response.ok) throw new Error("دریافت اطلاعات عمومی مزرعه انجام نشد.");
+ return await response.json();
+}
+function sarinaGalleryVisitorKey() {
+ try { let key = localStorage.getItem("sarina_farm_gallery_visitor_v1"); if (!key) { key = crypto.randomUUID(); localStorage.setItem("sarina_farm_gallery_visitor_v1", key); } return key; }
+ catch { return crypto.randomUUID(); }
+}
+function sarinaGalleryLikedIds() {
+ try { const value = JSON.parse(localStorage.getItem("sarina_farm_gallery_liked_v1") || "[]"); return Array.isArray(value) ? value : []; } catch { return []; }
+}
+function sarinaGallerySaveLikedIds(ids) { try { localStorage.setItem("sarina_farm_gallery_liked_v1", JSON.stringify(ids)); } catch {} }
+async function openFarmGalleryProfile(sellerId, fallbackName) {
+ if (!sellerId) return;
+ const locale = window.__SARINA_MARKET_LOCALE__ || document.documentElement.lang || "fa";
+ const fa = locale.toLowerCase().startsWith("fa");
+ const overlay = document.createElement("div"); overlay.className = "sarina-farm-profile-overlay"; overlay.dir = fa ? "rtl" : "ltr";
+ const sheet = document.createElement("section"); sheet.className = "sarina-farm-profile-sheet"; sheet.setAttribute("role", "dialog"); sheet.setAttribute("aria-modal", "true");
+ const head = document.createElement("header"); head.className = "sarina-farm-profile-head";
+ const heading = document.createElement("div"); const title = document.createElement("h2"); title.textContent = fallbackName || (fa ? "پروفایل عمومی مزرعه" : "Public farm profile");
+ const subtitle = document.createElement("p"); subtitle.textContent = fa ? "تصاویر و اطلاعات عمومی مزرعه" : "Public farm photos and information"; heading.append(title, subtitle);
+ const close = document.createElement("button"); close.type = "button"; close.className = "sarina-farm-profile-close"; close.textContent = "×"; close.setAttribute("aria-label", fa ? "بستن" : "Close"); head.append(heading, close);
+ const body = document.createElement("div"); body.className = "sarina-farm-gallery-state"; body.textContent = fa ? "در حال دریافت پروفایل مزرعه…" : "Loading farm profile…";
+ sheet.append(head, body); overlay.append(sheet); document.body.append(overlay);
+ const oldOverflow = document.body.style.overflow; document.body.style.overflow = "hidden";
+ const onKey = event => { if (event.key === "Escape") closeProfile(); };
+ function closeProfile() { overlay.remove(); document.body.style.overflow = oldOverflow; document.removeEventListener("keydown", onKey); }
+ close.addEventListener("click", closeProfile); overlay.addEventListener("click", event => { if (event.target === overlay) closeProfile(); }); document.addEventListener("keydown", onKey);
+ try {
+  const profileQuery = new URLSearchParams({ select: "seller_id,display_name,region,city,farm_id,farm_name", seller_id: "eq." + sellerId, limit: "1" });
+  const profiles = await sarinaGalleryRead("farm_gallery_profiles_public?" + profileQuery.toString()); const profile = profiles && profiles[0];
+  if (!profile) { body.textContent = fa ? "پروفایل عمومی این مزرعه در دسترس نیست." : "This public farm profile is not available."; return; }
+  title.textContent = profile.farm_name || profile.display_name || fallbackName || (fa ? "مزرعه" : "Farm");
+  subtitle.textContent = [profile.display_name, profile.city, profile.region].filter(Boolean).join(" · ") || (fa ? "پروفایل عمومی مزرعه" : "Public farm profile");
+  const postsQuery = new URLSearchParams({ select: "id,farm_id,image_path,created_at", farm_id: "eq." + profile.farm_id, order: "created_at.desc", limit: "60" });
+  const posts = await sarinaGalleryRead("farm_gallery_posts?" + postsQuery.toString());
+  const titleRow = document.createElement("div"); titleRow.className = "sarina-farm-gallery-title"; titleRow.textContent = fa ? "گالری تصاویر مزرعه · " + (posts.length).toLocaleString("fa-IR") + " تصویر" : "Farm photo gallery · " + posts.length + " photos";
+  body.className = ""; body.replaceChildren(titleRow);
+  if (!posts.length) { const empty = document.createElement("div"); empty.className = "sarina-farm-gallery-state"; empty.textContent = fa ? "هنوز تصویری در گالری عمومی این مزرعه منتشر نشده است." : "No public farm photos have been published yet."; body.append(empty); return; }
+  const ids = posts.map(post => post.id); const likesQuery = new URLSearchParams({ select: "post_id", post_id: "in.(" + ids.join(",") + ")" });
+  let likeRows = []; try { likeRows = await sarinaGalleryRead("farm_gallery_likes?" + likesQuery.toString()); } catch {}
+  const counts = new Map(); (likeRows || []).forEach(row => counts.set(row.post_id, (counts.get(row.post_id) || 0) + 1));
+  const grid = document.createElement("div"); grid.className = "sarina-farm-gallery-grid"; body.append(grid);
+  const dateText = value => { try { return new Intl.DateTimeFormat(fa ? "fa-IR" : locale, { dateStyle: "medium" }).format(new Date(value)); } catch { return ""; } };
+  function openPhoto(post) {
+   const viewer = document.createElement("div"); viewer.className = "sarina-farm-gallery-lightbox"; viewer.dir = fa ? "rtl" : "ltr";
+   const content = document.createElement("div"); const dismiss = document.createElement("button"); dismiss.type = "button"; dismiss.className = "sarina-farm-gallery-lightbox-close"; dismiss.textContent = "×"; dismiss.setAttribute("aria-label", fa ? "بستن تصویر" : "Close image"); dismiss.addEventListener("click", () => viewer.remove());
+   const image = document.createElement("img"); image.src = SARINA_GALLERY_STORAGE + post.image_path.split("/").map(encodeURIComponent).join("/"); image.alt = title.textContent;
+   const footer = document.createElement("footer"); const date = document.createElement("span"); date.textContent = (fa ? "تاریخ انتشار: " : "Posted: ") + dateText(post.created_at);
+   const like = document.createElement("button"); const likedIds = sarinaGalleryLikedIds(); const alreadyLiked = likedIds.includes(post.id); like.type = "button"; like.disabled = alreadyLiked; like.textContent = "♥ " + (counts.get(post.id) || 0).toLocaleString(fa ? "fa-IR" : locale) + (fa ? " پسند" : " likes");
+   like.addEventListener("click", async () => {
+    like.disabled = true; like.textContent = fa ? "در حال ثبت پسند…" : "Saving like…";
+    try {
+     const response = await fetch(SARINA_GALLERY_REST + "farm_gallery_likes", { method: "POST", headers: { ...SARINA_GALLERY_HEADERS, "Content-Type": "application/json", Prefer: "return=minimal" }, body: JSON.stringify({ post_id: post.id, visitor_key: sarinaGalleryVisitorKey() }), cache: "no-store" });
+     if (!response.ok && response.status !== 409) throw new Error("LIKE_FAILED");
+     sarinaGallerySaveLikedIds([...sarinaGalleryLikedIds().filter(id => id !== post.id), post.id]);
+     const refreshQuery = new URLSearchParams({ select: "post_id", post_id: "eq." + post.id }); const refreshed = await sarinaGalleryRead("farm_gallery_likes?" + refreshQuery.toString());
+     counts.set(post.id, refreshed.length); like.textContent = "♥ " + refreshed.length.toLocaleString(fa ? "fa-IR" : locale) + (fa ? " پسند" : " likes"); like.disabled = true;
+     const tileCount = grid.querySelector('[data-post-id="' + post.id + '"] span'); if (tileCount) tileCount.textContent = "♥ " + refreshed.length.toLocaleString(fa ? "fa-IR" : locale);
+    } catch { like.disabled = false; like.textContent = fa ? "تلاش دوباره برای پسندیدن" : "Try liking again"; }
+   });
+   footer.append(date, like); viewer.addEventListener("click", event => { if (event.target === viewer) viewer.remove(); }); content.append(dismiss, image, footer); viewer.append(content); overlay.append(viewer);
+  }
+  posts.forEach(post => {
+   const tile = document.createElement("button"); tile.type = "button"; tile.className = "sarina-farm-gallery-item"; tile.dataset.postId = post.id;
+   const image = document.createElement("img"); image.loading = "lazy"; image.src = SARINA_GALLERY_STORAGE + post.image_path.split("/").map(encodeURIComponent).join("/"); image.alt = profile.farm_name || (fa ? "تصویر مزرعه" : "Farm photo");
+   const meta = document.createElement("span"); meta.textContent = "♥ " + (counts.get(post.id) || 0).toLocaleString(fa ? "fa-IR" : locale);
+   tile.append(image, meta); tile.addEventListener("click", () => openPhoto(post)); grid.append(tile);
+  });
+ } catch { body.className = "sarina-farm-gallery-state"; body.textContent = fa ? "دریافت پروفایل عمومی مزرعه انجام نشد." : "Could not load the public farm profile."; }
+}
+
 function renderCatalog(data){
  const panel=document.querySelector(".panel");panel.replaceChildren();panel.classList.add("market-content");const t=localized(data.locale);
  const top=document.createElement("div");top.className="market-top";const kicker=document.createElement("div");kicker.className="market-kicker";kicker.textContent="SARINA · "+(data.country_code||"")+" · "+(data.locale||"en");top.append(kicker);
@@ -180,7 +280,7 @@ function renderCatalog(data){
   labels.forEach((label,i)=>{const c=categories.find(x=>keys[i].some(k=>String((x.name_fa||"")+" "+(x.name_en||"")+" "+(x.code||"")).toLowerCase().includes(k)));const card=document.createElement("button");card.className="category-card";card.type="button";const img=document.createElement("img");img.src=photos[i];img.alt=label;img.loading="lazy";img.onerror=()=>{img.style.display="none"};const caption=document.createElement("span");caption.textContent=label;card.append(img,caption);card.addEventListener("click",()=>{if(c){selected=c.id;draw();list.scrollIntoView({behavior:"smooth",block:"start"})}else notify("No published products in this category yet.")});grid.append(card)});
   const q=search.value.trim().toLocaleLowerCase();const found=products.filter(p=>(selected==="all"||p.category_id===selected)&&((p.name||"").toLocaleLowerCase().includes(q)||(p.description||"").toLocaleLowerCase().includes(q)));
   if(!found.length){const empty=document.createElement("div");empty.className="empty";empty.textContent=t.empty;list.append(empty);return}
-  found.forEach(p=>{const card=document.createElement("article");card.className="product"+(selectedProductId===p.id?" selected-product":"");const src=Array.isArray(p.image_urls)?p.image_urls[0]:p.image_urls;if(typeof src==="string"&&/^https?:/.test(src)){const img=document.createElement("img");img.src=src;img.alt=p.name||"Farm product";img.loading="lazy";card.append(img)}const name=document.createElement("strong");name.textContent=p.name||"Farm product";card.append(name);if(p.description){const d=document.createElement("p");d.className="sub";d.textContent=p.description;card.append(d)}const meta=document.createElement("div");meta.className="meta";meta.textContent=Number(p.price||0).toLocaleString(data.locale||"en")+" "+(p.currency||"")+" / "+(p.unit_label||"unit")+" · "+Number(p.available_quantity||0).toLocaleString(data.locale||"en")+" "+(p.unit_label||"unit");card.append(meta);const seller=document.createElement("small");seller.className="meta";seller.textContent=(data.locale==="fa"?"فروشگاه: ":"Store: ")+(p.seller?.display_name||"Farmer");card.append(seller);card.style.cursor="pointer";card.setAttribute("role","button");card.tabIndex=0;const selectProduct=()=>{selectedProductId=p.id;draw()};card.addEventListener("click",selectProduct);card.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();selectProduct()}});list.append(card);if(selectedProductId===p.id){const request=document.createElement("div");request.className="account-card purchase-request-card";const requestTitle=document.createElement("strong");requestTitle.textContent=data.locale==="fa"?"درخواست خرید این محصول":"Request this product";const requestText=document.createElement("small");requestText.textContent=data.locale==="fa"?"برای ادامه، مقدار موردنیاز و توضیحات خود را ثبت کنید.":"Continue by entering the quantity and any additional details.";const buy=document.createElement("button");buy.className="buy";buy.type="button";buy.disabled=Boolean(data.stale);buy.textContent=data.stale?(data.locale==="fa"?"در حال به‌روزرسانی…":"Updating…"):(data.locale==="fa"?"ثبت درخواست خرید":"Continue to purchase request");buy.addEventListener("click",()=>showTelegramOrder(p,notify));request.append(requestTitle,requestText,buy);list.append(request)}});
+  found.forEach(p=>{const card=document.createElement("article");card.className="product"+(selectedProductId===p.id?" selected-product":"");const src=Array.isArray(p.image_urls)?p.image_urls[0]:p.image_urls;if(typeof src==="string"&&/^https?:/.test(src)){const img=document.createElement("img");img.src=src;img.alt=p.name||"Farm product";img.loading="lazy";card.append(img)}const name=document.createElement("strong");name.textContent=p.name||"Farm product";card.append(name);if(p.description){const d=document.createElement("p");d.className="sub";d.textContent=p.description;card.append(d)}const meta=document.createElement("div");meta.className="meta";meta.textContent=Number(p.price||0).toLocaleString(data.locale||"en")+" "+(p.currency||"")+" / "+(p.unit_label||"unit")+" · "+Number(p.available_quantity||0).toLocaleString(data.locale||"en")+" "+(p.unit_label||"unit");card.append(meta);const seller=document.createElement("button");seller.type="button";seller.className="seller-profile-link";seller.textContent=(data.locale==="fa"?"فروشنده: ":"Store: ")+(p.seller?.display_name||"Farmer");seller.addEventListener("click",event=>{event.stopPropagation();void openFarmGalleryProfile(p.seller?.id||p.seller_id,p.seller?.display_name)});seller.addEventListener("keydown",event=>event.stopPropagation());card.append(seller);card.style.cursor="pointer";card.setAttribute("role","button");card.tabIndex=0;const selectProduct=()=>{selectedProductId=p.id;draw()};card.addEventListener("click",selectProduct);card.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();selectProduct()}});list.append(card);if(selectedProductId===p.id){const request=document.createElement("div");request.className="account-card purchase-request-card";const requestTitle=document.createElement("strong");requestTitle.textContent=data.locale==="fa"?"درخواست خرید این محصول":"Request this product";const requestText=document.createElement("small");requestText.textContent=data.locale==="fa"?"برای ادامه، مقدار موردنیاز و توضیحات خود را ثبت کنید.":"Continue by entering the quantity and any additional details.";const buy=document.createElement("button");buy.className="buy";buy.type="button";buy.disabled=Boolean(data.stale);buy.textContent=data.stale?(data.locale==="fa"?"در حال به‌روزرسانی…":"Updating…"):(data.locale==="fa"?"ثبت درخواست خرید":"Continue to purchase request");buy.addEventListener("click",()=>showTelegramOrder(p,notify));request.append(requestTitle,requestText,buy);list.append(request)}});
  }
  search.addEventListener("input",draw);draw();
  const nav=document.createElement("nav");nav.className="market-bottom-nav";
