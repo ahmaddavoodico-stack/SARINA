@@ -12,6 +12,7 @@ import Experience from "../render/Experience.jsx";
 import FarmAssetPlacementPanel from "./FarmAssetPlacementPanel";
 // @ts-ignore - shared store owns the active farm-scene engine instance.
 import useFarmStore from "../state/farmStore.js";
+import {getMemoryCached,invalidateMemoryCache} from "../lib/memory-cache";
 
 type Farm = { id: string; farm_name: string; total_area?: number | null; area_unit?: string | null; registration_profile?: any };
 type Field = { id: string; field_name: string; boundary: any; area?: number | null; area_unit?: string | null };
@@ -20,6 +21,17 @@ type Props = { farm: Farm; fields: Field[]; crops: Crop[]; height?: number | str
 const db = supabase as any;
 const EMPTY_STRUCTURES: any[] = [];
 const fallbackSpacing: Record<string, number> = { date_palm: 8, banana: 3.5, citrus: 5, olive: 6, grape: 3, annual: 1.2 };
+
+const SCENE_CACHE_ENGINE_VERSION = "farm-scene-v2";
+function sceneFingerprint(value: unknown): string {
+  const input = JSON.stringify(value);
+  let hash = 2166136261;
+  for (let index = 0; index < input.length; index++) {
+    hash ^= input.charCodeAt(index);
+    hash = Math.imul(hash, 16777619);
+  }
+  return SCENE_CACHE_ENGINE_VERSION + "-" + (hash >>> 0).toString(36);
+}
 
 function parseGeometry(value: any): any {
   return parsePostgisGeometry(value);
@@ -468,6 +480,7 @@ export default function FarmSceneEngineView({ farm, fields, crops, height = "cla
   const buildingsApproved = infrastructureStageActive && buildingsComplete && buildingApproval?.status === "approved" && buildingApproval?.signature === buildingSignature;
 
   const loadFarm = useFarmStore((s: any) => s.loadFarm);
+  const loadedSceneCacheKey = useFarmStore((s: any) => s.sceneCacheKey);
   const inspector = useFarmStore((s: any) => s.inspector);
   const summary = useFarmStore((s: any) => s.summary);
   const layerList = useFarmStore((s: any) => s.layerList);
@@ -479,6 +492,12 @@ export default function FarmSceneEngineView({ farm, fields, crops, height = "cla
   const setCameraMode = useFarmStore((s: any) => s.setCameraMode);
   const fieldKey = useMemo(() => JSON.stringify(fields.map((f) => [f.id, f.boundary, f.area])), [fields]);
   const cropKey = useMemo(() => JSON.stringify(crops.map((c) => [c.id, c.status, c.crop_id, c.crop_label, c.variety_label, c.crop_role, c.tree_age_years, c.tree_count, c.plant_spacing_m, c.row_spacing_m, c.planting_pattern, c.planted_area, c.area_unit])), [crops]);
+  const sourceFingerprint = useMemo(() => sceneFingerprint({
+    farm: [farm.id, farm.farm_name, farm.total_area, farm.area_unit, farm.registration_profile || null],
+    fields: fieldKey,
+    crops: cropKey,
+  }), [farm.id, farm.farm_name, farm.total_area, farm.area_unit, farm.registration_profile, fieldKey, cropKey]);
+  const sceneCacheKey = farm.id + ":" + sourceFingerprint;
 
 
   useEffect(() => {
@@ -558,6 +577,8 @@ export default function FarmSceneEngineView({ farm, fields, crops, height = "cla
       const inserted = await db.from("farm_map_features").insert(feature).select("id").single();
       if (inserted.error) throw inserted.error;
       addBuriedPipe({ id: "pipe-" + inserted.data.id, name: "لوله مدفون", path: pipeDraftPoints.map((point: number[]) => [point[0], point[1], point[2]]), radius: 0.075, burialDepthM: 0.55, approvedBuildingSignature: buildingSignature });
+      invalidateMemoryCache("farm-scene:" + farm.id + ":");
+      await db.from("farm_scene_snapshots").update({ expires_at: new Date().toISOString() }).eq("farm_id", farm.id);
       setWorkflowNotice("مسیر لوله زیرسطحی ذخیره شد.");
     } catch (error) {
       setWorkflowNotice(error instanceof Error ? error.message : "ذخیره مسیر لوله انجام نشد.");
@@ -568,50 +589,107 @@ export default function FarmSceneEngineView({ farm, fields, crops, height = "cla
     let active = true;
     async function load() {
       setLoading(true); setError("");
+      if (loadedSceneCacheKey === sceneCacheKey && useFarmStore.getState().model) {
+        setGisStatus("نقشه از حافظه فعال بازیابی شد؛ پردازش مجدد لازم نبود.");
+        setLoading(false);
+        return;
+      }
+      const memoryKey = "farm-scene:" + sceneCacheKey;
       try {
-        const primaryField = fields.map((f) => ({ field: f, ring: outerRing(f.boundary) }))
-          .filter((x) => x.ring.length >= 4)
-          .sort((a, b) => (Number(b.field.area) || 0) - (Number(a.field.area) || 0))[0];
-        const osmRequest = primaryField
-          ? fetchFarmOpenStreetMapFeatures({ farmId: farm.id, boundary: primaryField.ring })
-            .catch((error: unknown) => ({ roads: [], waterways: [], structures: [], counts: { roads: 0, waterways: 0, structures: 0 }, error }))
-          : Promise.resolve({ roads: [], waterways: [], structures: [], counts: { roads: 0, waterways: 0, structures: 0 }, error: new Error("Farm boundary unavailable") });
-        const [treeResult, assetResult, featureResult, storedWaterwayResult, osmFeatures, registrationDraftResult] = await Promise.all([
-          db.from("farm_trees").select("id,crop_cycle_id,tree_code,location,age_years,lifecycle_status,metadata,is_location_confirmed").eq("farm_id", farm.id).eq("is_location_confirmed", true).eq("lifecycle_status", "alive").limit(5000),
-          db.from("farm_assets").select("id,asset_type,asset_name,location,is_location_confirmed,status,metadata").eq("farm_id", farm.id).eq("is_location_confirmed", true).eq("status", "active").limit(1000),
-          db.from("farm_map_features").select("id,feature_type,geometry,is_geometry_confirmed,status,width_m,depth_m,attributes").eq("farm_id", farm.id).eq("is_geometry_confirmed", true).eq("status", "active").limit(1000),
-          db.from("farm_map_features").select("id,feature_type,geometry,is_geometry_confirmed,geometry_confirmed_at,status,width_m,depth_m,attributes").eq("farm_id", farm.id).eq("geometry_source", "openstreetmap").in("feature_type", ["canal", "drain"]).eq("status", "active").limit(1000),
-          osmRequest,
-          db.from("sarina_farm_registration_drafts").select("draft").eq("farm_id", farm.id).eq("status", "ready_for_review").order("updated_at", { ascending: false }).limit(1).maybeSingle(),
-        ]);
+        const sceneResult = await getMemoryCached(memoryKey, async () => {
+          const snapshotResult = await db.from("farm_scene_snapshots")
+            .select("source_fingerprint,engine_version,scene_document,gis_status,expires_at")
+            .eq("farm_id", farm.id)
+            .maybeSingle();
+          const savedSnapshot = snapshotResult.error ? null : snapshotResult.data;
+          if (
+            savedSnapshot?.source_fingerprint === sourceFingerprint
+            && savedSnapshot?.engine_version === SCENE_CACHE_ENGINE_VERSION
+            && savedSnapshot?.scene_document
+            && new Date(savedSnapshot.expires_at).getTime() > Date.now()
+          ) {
+            return {
+              document: savedSnapshot.scene_document,
+              gisStatus: savedSnapshot.gis_status || "نقشه ذخیره‌شده بازیابی شد.",
+              cacheable: true,
+            };
+          }
+
+          const primaryField = fields.map((f) => ({ field: f, ring: outerRing(f.boundary) }))
+            .filter((x) => x.ring.length >= 4)
+            .sort((a, b) => (Number(b.field.area) || 0) - (Number(a.field.area) || 0))[0];
+          const osmRequest = primaryField
+            ? fetchFarmOpenStreetMapFeatures({ farmId: farm.id, boundary: primaryField.ring })
+              .catch((error: unknown) => ({ roads: [], waterways: [], structures: [], counts: { roads: 0, waterways: 0, structures: 0 }, error }))
+            : Promise.resolve({ roads: [], waterways: [], structures: [], counts: { roads: 0, waterways: 0, structures: 0 }, error: new Error("Farm boundary unavailable") });
+          const [treeResult, assetResult, featureResult, storedWaterwayResult, osmFeatures, registrationDraftResult] = await Promise.all([
+            db.from("farm_trees").select("id,crop_cycle_id,tree_code,location,age_years,lifecycle_status,metadata,is_location_confirmed").eq("farm_id", farm.id).eq("is_location_confirmed", true).eq("lifecycle_status", "alive").limit(5000),
+            db.from("farm_assets").select("id,asset_type,asset_name,location,is_location_confirmed,status,metadata").eq("farm_id", farm.id).eq("is_location_confirmed", true).eq("status", "active").limit(1000),
+            db.from("farm_map_features").select("id,feature_type,geometry,is_geometry_confirmed,status,width_m,depth_m,attributes").eq("farm_id", farm.id).eq("is_geometry_confirmed", true).eq("status", "active").limit(1000),
+            db.from("farm_map_features").select("id,feature_type,geometry,is_geometry_confirmed,geometry_confirmed_at,status,width_m,depth_m,attributes").eq("farm_id", farm.id).eq("geometry_source", "openstreetmap").in("feature_type", ["canal", "drain"]).eq("status", "active").limit(1000),
+            osmRequest,
+            db.from("sarina_farm_registration_drafts").select("draft").eq("farm_id", farm.id).eq("status", "ready_for_review").order("updated_at", { ascending: false }).limit(1).maybeSingle(),
+          ]);
+          if (treeResult.error) throw treeResult.error;
+          if (assetResult.error) throw assetResult.error;
+          if (featureResult.error) throw featureResult.error;
+          if (storedWaterwayResult.error) throw storedWaterwayResult.error;
+          if (registrationDraftResult.error) throw registrationDraftResult.error;
+
+          const mappedWaterwayRecords = collectMappedWaterwayRecords({
+            boundary: primaryField?.ring || [],
+            fieldId: primaryField?.field.id,
+            osmFeatures,
+            storedFeatures: storedWaterwayResult.data || [],
+          });
+          if (mappedWaterwayRecords.length) await persistMappedWaterwayRecords(farm.id, mappedWaterwayRecords);
+          const confirmedFeaturesResult = mappedWaterwayRecords.length
+            ? await db.from("farm_map_features").select("id,feature_type,geometry,is_geometry_confirmed,status,width_m,depth_m,attributes").eq("farm_id", farm.id).eq("is_geometry_confirmed", true).eq("status", "active").limit(1000)
+            : null;
+          if (confirmedFeaturesResult?.error) throw confirmedFeaturesResult.error;
+          const confirmedFeatures = confirmedFeaturesResult?.data || featureResult.data || [];
+          const built = buildDocument(farm, fields, crops, treeResult.data || [], assetResult.data || [], confirmedFeatures, osmFeatures, registrationDraftResult.data);
+          const gisTotal = osmFeatures.counts.roads + osmFeatures.counts.waterways;
+          const nextGisStatus = gisTotal > 0
+            ? `دریافت شد: ${osmFeatures.counts.roads} راه، ${osmFeatures.counts.waterways} آبراه`
+            : osmFeatures.error
+              ? `خطای GIS: ${(osmFeatures.error instanceof Error ? osmFeatures.error.message : String(osmFeatures.error)).slice(0, 260)}`
+              : "پاسخ معتبر، بدون عارضه در محدوده جست‌وجو";
+
+          // Never persist a temporary GIS outage as a durable empty map.
+          if (!osmFeatures.error) {
+            const now = new Date();
+            const { error: cacheWriteError } = await db.from("farm_scene_snapshots").upsert({
+              farm_id: farm.id,
+              source_fingerprint: sourceFingerprint,
+              engine_version: SCENE_CACHE_ENGINE_VERSION,
+              scene_document: built.document,
+              gis_status: nextGisStatus,
+              generated_at: now.toISOString(),
+              expires_at: new Date(now.getTime() + 5 * 60 * 1000).toISOString(),
+            }, { onConflict: "farm_id" });
+            if (cacheWriteError) console.warn("SARINA farm scene snapshot was not persisted", cacheWriteError.message);
+          }
+          return { document: built.document, gisStatus: nextGisStatus, cacheable: !osmFeatures.error };
+        }, { ttlMs: 5 * 60 * 1000 });
+
         if (!active) return;
-        if (storedWaterwayResult.error) throw storedWaterwayResult.error;
-        const mappedWaterwayRecords = collectMappedWaterwayRecords({
-          boundary: primaryField?.ring || [],
-          fieldId: primaryField?.field.id,
-          osmFeatures,
-          storedFeatures: storedWaterwayResult.data || [],
-        });
-        if (mappedWaterwayRecords.length) {
-          await persistMappedWaterwayRecords(farm.id, mappedWaterwayRecords);
+        setGisStatus(sceneResult.gisStatus);
+        const result = loadFarm(sceneResult.document, sceneCacheKey);
+        if (!result?.ok) {
+          invalidateMemoryCache(memoryKey);
+          throw new Error(result?.errors?.map((e: any) => e.message).join("؛ ") || "موتور نقشه نتوانست پرونده مزرعه را آماده کند.");
         }
-        const confirmedFeaturesResult = mappedWaterwayRecords.length
-          ? await db.from("farm_map_features").select("id,feature_type,geometry,is_geometry_confirmed,status,width_m,depth_m,attributes").eq("farm_id", farm.id).eq("is_geometry_confirmed", true).eq("status", "active").limit(1000)
-          : null;
-        if (confirmedFeaturesResult?.error) throw confirmedFeaturesResult.error;
-        const confirmedFeatures = confirmedFeaturesResult?.data || featureResult.data || [];
-        const built = buildDocument(farm, fields, crops, treeResult.data || [], assetResult.data || [], confirmedFeatures, osmFeatures, registrationDraftResult.data);
-        const gisTotal = osmFeatures.counts.roads + osmFeatures.counts.waterways;
-        setGisStatus(gisTotal > 0 ? `دریافت شد: ${osmFeatures.counts.roads} راه، ${osmFeatures.counts.waterways} آبراه` : osmFeatures.error ? `خطای GIS: ${(osmFeatures.error instanceof Error ? osmFeatures.error.message : String(osmFeatures.error)).slice(0, 260)}` : "پاسخ معتبر، بدون عارضه در محدوده جست‌وجو");
-        const result = loadFarm(built.document);
-        if (!result?.ok) throw new Error(result?.errors?.map((e: any) => e.message).join("؛ ") || "موتور نقشه نتوانست پرونده مزرعه را آماده کند.");
+        if (!sceneResult.cacheable) invalidateMemoryCache(memoryKey);
       } catch (e) {
         if (active) setError(e instanceof Error ? e.message : "ساخت نقشه مزرعه انجام نشد.");
-      } finally { if (active) setLoading(false); }
+      } finally {
+        if (active) setLoading(false);
+      }
     }
     void load();
     return () => { active = false; };
-  }, [farm.id, fieldKey, cropKey, loadFarm]);
+  }, [farm.id, fieldKey, cropKey, sourceFingerprint, sceneCacheKey, loadedSceneCacheKey, loadFarm]);
 
   const shell: CSSProperties = { position: "relative", width: "100%", height, minHeight: 300, maxHeight: 620, overflow: "hidden", borderRadius: 18, background: "#dce8d8", border: "1px solid #d5dfd1" };
   if (loading) return <div style={{ ...shell, display: "grid", placeItems: "center", color: "#31543c", fontSize: 13 }}>در حال ساخت ماکت سه‌بعدی از پرونده مزرعه…</div>;
