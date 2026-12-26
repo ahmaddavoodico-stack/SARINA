@@ -92,7 +92,7 @@ function productCategoryFallback(categoryName, marketSection) {
   return marketSection === "company_supplies" ? "🧰" : "🌱";
 }
 
-function ProductCard({ product, categoryName, onRequest, onAddToCart }) {
+function ProductCard({ product, categoryName, onRequest, onAddToCart, onViewFarm }) {
   const image = imageFrom(product.image_urls);
   const fallback = productCategoryFallback(categoryName, product.market_section);
   return (
@@ -111,6 +111,7 @@ function ProductCard({ product, categoryName, onRequest, onAddToCart }) {
            {product.market_section === "farmer_products" && <small className="product-price-note">قیمت محصول بدون بسته‌بندی و ارسال</small>}
         </div>
         {product.isProduceOffer && product.expected_quantity && <small className="product-quantity">مقدار عرضه: {new Intl.NumberFormat("fa-IR").format(Number(product.expected_quantity))} {product.unit_label} · {product.quantity_source === "farmer_estimate" ? "برآورد تولیدکننده" : "مقدار اعلام‌شده"}</small>}
+        {product.market_section === "farmer_products" && product.seller_id && <button type="button" className="product-farm-profile-link" onClick={() => onViewFarm(product.seller_id)}>مشاهده پروفایل مزرعه <span>←</span></button>}
         {product.market_section === "company_supplies"
           ? <button type="button" className="product-action" disabled title="تأمین نهاده و تجهیزات از بازارگاه اپلیکیشن SARINA انجام می‌شود.">تأمین از بازارگاه اپلیکیشن</button>
           : <div className="product-card-actions">
@@ -553,6 +554,47 @@ function ConnectionDiagram() {
   );
 }
 
+function farmGalleryVisitorKey(){try{let key=localStorage.getItem("sarina_farm_gallery_visitor_v1");if(!key){key=crypto.randomUUID();localStorage.setItem("sarina_farm_gallery_visitor_v1",key);}return key;}catch{return crypto.randomUUID();}}
+function FarmGalleryModal({sellerId,onClose}){
+ const [profile,setProfile]=useState(null),[posts,setPosts]=useState([]),[loading,setLoading]=useState(true),[error,setError]=useState(""),[selectedPost,setSelectedPost]=useState(null),[likedIds,setLikedIds]=useState(()=>{try{return JSON.parse(localStorage.getItem("sarina_farm_gallery_liked_v1")||"[]");}catch{return [];}});
+ useEffect(()=>{let alive=true;(async()=>{
+  if(!supabase){setError("اتصال گالری در دسترس نیست.");setLoading(false);return;}
+  const {data:profileRow,error:profileError}=await supabase.from("farm_gallery_profiles_public").select("seller_id,display_name,region,city,farm_id,farm_name").eq("seller_id",sellerId).maybeSingle();
+  if(!alive)return;
+  if(profileError||!profileRow){setError("پروفایل عمومی این مزرعه در دسترس نیست.");setLoading(false);return;}
+  setProfile(profileRow);
+  const {data:rows,error:postsError}=await supabase.from("farm_gallery_posts").select("id,farm_id,image_path,created_at").eq("farm_id",profileRow.farm_id).order("created_at",{ascending:false}).limit(60);
+  if(!alive)return;
+  if(postsError){setError("دریافت تصاویر مزرعه انجام نشد.");setLoading(false);return;}
+  const ids=(rows||[]).map(row=>row.id);
+  const {data:counts}=ids.length?await supabase.from("farm_gallery_post_like_counts").select("post_id,likes_count").in("post_id",ids):{data:[]};
+  if(!alive)return;
+  const countById=Object.fromEntries((counts||[]).map(row=>[row.post_id,row.likes_count]));
+  setPosts((rows||[]).map(row=>({...row,image_url:supabase.storage.from("farm-gallery-images").getPublicUrl(row.image_path).data.publicUrl,likes_count:countById[row.id]||0})));
+  setLoading(false);
+ })();return()=>{alive=false;};},[sellerId]);
+ async function likePost(post){
+  if(!supabase||likedIds.includes(post.id))return;
+  const {error}=await supabase.from("farm_gallery_likes").insert({post_id:post.id,visitor_key:farmGalleryVisitorKey()});
+  if(error&&error.code!=="23505"){setError("ثبت پسند انجام نشد. دوباره تلاش کنید.");return;}
+  const next=likedIds.includes(post.id)?likedIds:[...likedIds,post.id];setLikedIds(next);
+  try{localStorage.setItem("sarina_farm_gallery_liked_v1",JSON.stringify(next));}catch{}
+  setPosts(current=>current.map(item=>item.id===post.id?{...item,likes_count:item.likes_count+(error?0:1)}:item));
+  setSelectedPost(current=>current?.id===post.id?{...current,likes_count:current.likes_count+(error?0:1)}:current);
+ }
+ return <div className="farm-gallery-public-backdrop" role="dialog" aria-modal="true" aria-label="پروفایل عمومی مزرعه" onClick={onClose}>
+  <section className="farm-gallery-public-panel" onClick={event=>event.stopPropagation()}>
+   <button type="button" className="farm-gallery-public-close" onClick={onClose} aria-label="بستن">×</button>
+   {loading?<div className="farm-gallery-public-state">در حال دریافت پروفایل مزرعه...</div>:error?<div className="farm-gallery-public-state">{error}</div>:<>
+    <header className="farm-gallery-public-header"><span>پروفایل عمومی مزرعه</span><h2>{profile?.farm_name}</h2><p>{profile?.display_name}{[profile?.city,profile?.region].filter(Boolean).length?" · "+[profile?.city,profile?.region].filter(Boolean).join("، "):""}</p></header>
+    <div className="farm-gallery-public-heading"><strong>گالری تصاویر مزرعه</strong><small>{posts.length.toLocaleString("fa-IR")} تصویر</small></div>
+    {posts.length?<div className="farm-gallery-public-grid">{posts.map(post=><button type="button" key={post.id} onClick={()=>setSelectedPost(post)}><img src={post.image_url} alt="تصویر عمومی مزرعه" loading="lazy"/><span>♥ {post.likes_count.toLocaleString("fa-IR")}</span></button>)}</div>:<div className="farm-gallery-public-state">هنوز تصویری در گالری عمومی این مزرعه منتشر نشده است.</div>}
+   </>}
+   {selectedPost&&<div className="farm-gallery-public-lightbox" onClick={()=>setSelectedPost(null)}><div onClick={event=>event.stopPropagation()}><button type="button" onClick={()=>setSelectedPost(null)} aria-label="بستن تصویر">×</button><img src={selectedPost.image_url} alt="تصویر مزرعه"/><footer><span>{new Date(selectedPost.created_at).toLocaleDateString("fa-IR")}</span><button type="button" disabled={likedIds.includes(selectedPost.id)} onClick={()=>void likePost(selectedPost)}>♥ {selectedPost.likes_count.toLocaleString("fa-IR")} پسند</button></footer></div></div>}
+  </section>
+ </div>;
+}
+
 function App() {
   const [language, setLanguage] = useState(getInitialLanguage);
   useEffect(() => { applyLanguage(language); }, [language]);
@@ -570,6 +612,7 @@ function App() {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
   const [selectedProduct, setSelectedProduct] = useState(null);
+  const [selectedFarmProfileId,setSelectedFarmProfileId]=useState(()=>new URLSearchParams(window.location.search).get("farm_profile")||"");
   const [pendingProduct, setPendingProduct] = useState(null);
   const [buyerInboxOpen, setBuyerInboxOpen] = useState(false);
   const [buyerAuthOpen, setBuyerAuthOpen] = useState(false);
@@ -848,7 +891,7 @@ function App() {
           </div>
           {loading ? <div className="store-state"><span className="loader" /><b>در حال دریافت محصولات فروشگاه...</b></div> :
             loadError ? <div className="store-state error-state"><b>اتصال فروشگاه برقرار نشد</b><p>{loadError}</p><button onClick={() => window.location.reload()}>تلاش دوباره</button></div> :
-            visibleProducts.length ? <div className="product-grid">{visibleProducts.map(product => <ProductCard key={product.id} product={product} categoryName={categoryNameById[product.category_id]} onRequest={requestProduct} onAddToCart={addToCart} />)}</div> :
+            visibleProducts.length ? <div className="product-grid">{visibleProducts.map(product => <ProductCard key={product.id} product={product} categoryName={categoryNameById[product.category_id]} onRequest={requestProduct} onAddToCart={addToCart} onViewFarm={sellerId=>{setSelectedFarmProfileId(sellerId);const url=new URL(window.location.href);url.searchParams.set("farm_profile",sellerId);window.history.pushState({}, "", url.toString());}} />)}</div> :
             <div className="store-state empty-state"><span className="empty-icon">🌱</span><b>{products.length === 0 ? "در حال آماده‌سازی نخستین عرضه‌های فروشگاه هستیم." : "محصولی با این فیلتر پیدا نشد."}</b><p>{products.length === 0 ? "به‌محض تأیید و انتشار عرضه‌های واقعی در بازارگاه مرکزی، محصولات در همین ویترین نمایش داده می‌شوند. هیچ محصول یا موجودی ساختگی نمایش داده نمی‌شود." : "دسته یا عبارت جست‌وجو را تغییر دهید."}</p></div>}
           <div className="store-footnote">نمایش عمومی فقط برای محصولات منتشرشده و فروشندگان تأییدشده فعال است.</div>
         </div>
@@ -881,6 +924,7 @@ function App() {
         <span>هیچ کشاورزی تنها نیست</span>
         <small>© SARINA</small>
       </footer>
+      {selectedFarmProfileId&&<FarmGalleryModal sellerId={selectedFarmProfileId} onClose={()=>{setSelectedFarmProfileId("");const url=new URL(window.location.href);url.searchParams.delete("farm_profile");window.history.replaceState({}, "", url.toString());}} />}
       {cartOpen && <CartDrawer items={cartItems} onClose={() => setCartOpen(false)} onQuantityChange={updateCartQuantity} onRemove={removeFromCart} onContinue={item => { setCartOpen(false); requestProduct(item.product,item.quantity); }} />}
       {selectedProduct && buyer && buyerSessionToken && <InquiryModal product={selectedProduct} buyer={buyer} sessionToken={buyerSessionToken} initialQuantity={selectedInitialQuantity} onClose={() => setSelectedProduct(null)} onOpenInbox={openBuyerInbox} />}
       {buyerAuthOpen && <BuyerAuthModal channelSessionToken={telegramChannelSessionToken} onClose={()=>{setBuyerAuthOpen(false);setPendingProduct(null);}} onSuccess={handleBuyerAuthSuccess} />}
