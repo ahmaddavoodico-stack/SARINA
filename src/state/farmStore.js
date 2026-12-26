@@ -31,6 +31,34 @@ const useFarmStore = create((set, get) => ({
   expectedStructureNames: [],
   expectedStructureInventoryLoaded: false,
 
+  clearFarmScene() {
+    farmEngine.clear();
+    set({
+      model: null,
+      sceneCacheKey: null,
+      farmLocation: null,
+      summary: null,
+      layerList: [],
+      layers: {},
+      warnings: [],
+      errors: [],
+      selectedId: null,
+      hoveredId: null,
+      inspector: null,
+      placementMode: false,
+      placementPoint: null,
+      placementStartPoint: null,
+      placementDraft: null,
+      placementDragging: false,
+      placementLocked: false,
+      gizmoDragging: false,
+      pipeDrawingMode: false,
+      pipeDraftPoints: [],
+      expectedStructureNames: [],
+      expectedStructureInventoryLoaded: false,
+    });
+  },
+
   loadFarm(doc, sceneCacheKey = null) {
     if (sceneCacheKey && get().sceneCacheKey === sceneCacheKey && get().model) {
       return { ok: true, warnings: get().warnings, errors: [] };
