@@ -57,7 +57,7 @@ export default function FarmerAccountProfileWorkspace({session}:{session:Session
   try{
    const {error:uploadError}=await supabase.storage.from("farm-gallery-images").upload(path,file,{contentType:file.type,upsert:false});
    if(uploadError)throw uploadError;
-   const {data:post,error:insertError}=await (supabase as any).from("farm_gallery_posts").insert({farm_id:selectedFarmId,author_auth_user_id:session.user.id,image_path:path}).select("id,farm_id,image_path,created_at").single();
+   const {data:post,error:insertError}=await (supabase as any).from("farm_gallery_posts").insert({farm_id:selectedFarmId,image_path:path}).select("id,farm_id,image_path,created_at").single();
    if(insertError){await supabase.storage.from("farm-gallery-images").remove([path]);throw insertError;}
    const image_url=supabase.storage.from("farm-gallery-images").getPublicUrl(path).data.publicUrl;
    setGalleryPosts(rows=>[{...post,image_url,likes_count:0},...rows]);
