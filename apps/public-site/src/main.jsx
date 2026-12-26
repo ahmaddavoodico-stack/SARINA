@@ -567,9 +567,9 @@ function FarmGalleryModal({sellerId,onClose}){
   if(!alive)return;
   if(postsError){setError("دریافت تصاویر مزرعه انجام نشد.");setLoading(false);return;}
   const ids=(rows||[]).map(row=>row.id);
-  const {data:counts}=ids.length?await supabase.from("farm_gallery_post_like_counts").select("post_id,likes_count").in("post_id",ids):{data:[]};
+  const {data:likeRows}=ids.length?await supabase.from("farm_gallery_likes").select("post_id").in("post_id",ids):{data:[]};
   if(!alive)return;
-  const countById=Object.fromEntries((counts||[]).map(row=>[row.post_id,row.likes_count]));
+  const countById=(likeRows||[]).reduce((acc,row)=>{acc[row.post_id]=(acc[row.post_id]||0)+1;return acc;},{});
   setPosts((rows||[]).map(row=>({...row,image_url:supabase.storage.from("farm-gallery-images").getPublicUrl(row.image_path).data.publicUrl,likes_count:countById[row.id]||0})));
   setLoading(false);
  })();return()=>{alive=false;};},[sellerId]);
