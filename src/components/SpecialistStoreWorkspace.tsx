@@ -2,6 +2,7 @@ import {useCallback,useEffect,useMemo,useState} from "react";
 import type {FormEvent} from "react";
 import {BadgeCheck,PackagePlus,RefreshCw,Store,Truck} from "lucide-react";
 import {supabase} from "../lib/supabase";
+import ProductImagePicker from "./ProductImagePicker";
 
 type Seller={id:string;display_name:string;description:string|null;country_code:string|null;region:string|null;city:string|null;contact_email:string|null;contact_phone:string|null;verification_status:string;verification_notes:string|null;organization_id:string|null};
 type Category={id:string;code:string;name_fa:string;market_section:string};
