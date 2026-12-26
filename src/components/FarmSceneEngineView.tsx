@@ -1,6 +1,6 @@
-import { Component, useEffect, useMemo, useState, type CSSProperties } from "react";
+import { Component, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import type { ErrorInfo, ReactNode } from "react";
-import { Canvas } from "@react-three/fiber";
+import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { supabase } from "../lib/supabase";
 import { parsePostgisGeometry } from "../engine/geo/postgis.js";
 // @ts-ignore - plain JavaScript engine modules are independently tested.
@@ -75,6 +75,35 @@ function FarmSceneSafeFallback({ farm, fields, onRetry }: { farm: Farm; fields: 
     </div>
   );
 }
+
+function AdaptiveScenePerformance({ maxDpr }: { maxDpr: number }) {
+  const setDpr = useThree((state) => state.setDpr);
+  const slowFrames = useRef(0);
+  const fastFrames = useRef(0);
+  useEffect(() => { setDpr(maxDpr); }, [maxDpr, setDpr]);
+  useFrame((_state, delta) => {
+    if (delta > 0.045) {
+      slowFrames.current += 1;
+      fastFrames.current = 0;
+      if (slowFrames.current >= 90) {
+        setDpr(1);
+        slowFrames.current = 0;
+      }
+    } else if (delta < 0.025) {
+      fastFrames.current += 1;
+      slowFrames.current = 0;
+      if (fastFrames.current >= 240) {
+        setDpr(maxDpr);
+        fastFrames.current = 0;
+      }
+    } else {
+      slowFrames.current = 0;
+      fastFrames.current = 0;
+    }
+  });
+  return null;
+}
+
 function geoPoint(value: any): [number, number] | null {
   const g = parseGeometry(value);
   if (g?.type !== "Point" || !Array.isArray(g.coordinates) || g.coordinates.length < 2) return null;
@@ -714,6 +743,18 @@ export default function FarmSceneEngineView({ farm, fields, crops, height = "cla
   const shell: CSSProperties = { position: "relative", width: "100%", height, minHeight: 300, maxHeight: 620, overflow: "hidden", borderRadius: 18, background: "#dce8d8", border: "1px solid #d5dfd1" };
   const device = typeof navigator !== "undefined" ? navigator as Navigator & { deviceMemory?: number } : null;
   const lowPowerDevice = !!device && ((device.deviceMemory != null && device.deviceMemory <= 4) || (device.hardwareConcurrency > 0 && device.hardwareConcurrency <= 4));
+  const [memoryPressure, setMemoryPressure] = useState(false);
+  useEffect(() => {
+    const inspectHeap = () => {
+      const memory = (performance as Performance & { memory?: { usedJSHeapSize: number; jsHeapSizeLimit: number } }).memory;
+      if (!memory || !memory.jsHeapSizeLimit) return;
+      setMemoryPressure(memory.usedJSHeapSize / memory.jsHeapSizeLimit >= 0.82);
+    };
+    inspectHeap();
+    const interval = window.setInterval(inspectHeap, 30_000);
+    return () => window.clearInterval(interval);
+  }, []);
+  const maxDpr = lowPowerDevice || memoryPressure ? 1 : 1.25;
   if (loading) return <div style={{ ...shell, display: "grid", placeItems: "center", color: "#31543c", fontSize: 13 }}>در حال ساخت ماکت سه‌بعدی از پرونده مزرعه…</div>;
   if (error || !summary) return <div style={{ ...shell, display: "grid", placeItems: "center", padding: 18, color: "#8a3d2c", fontSize: 13, textAlign: "center" }}>{error || "اطلاعات کافی برای نمایش نقشه وجود ندارد."}</div>;
 
@@ -746,7 +787,7 @@ export default function FarmSceneEngineView({ farm, fields, crops, height = "cla
           <Canvas
             key={farm.id + ":" + renderAttempt}
             shadows={!lowPowerDevice}
-            dpr={lowPowerDevice ? 1 : [1, 1.25]}
+            dpr={maxDpr}
             camera={{ position: [60, 50, 60], fov: 42, near: 0.2, far: 2000 }}
             gl={{ antialias: !lowPowerDevice, alpha: false, powerPreference: "default" }}
             style={{ touchAction: "none" }}
@@ -759,7 +800,8 @@ export default function FarmSceneEngineView({ farm, fields, crops, height = "cla
             }}
             onPointerMissed={() => clearSelection()}
           >
-            <color attach="background" args={["#dce8d8"]} />
+            <AdaptiveScenePerformance maxDpr={maxDpr} />
+          <color attach="background" args={["#dce8d8"]} />
             <Experience shadowMapSize={512} infrastructureApproved={buildingsApproved} buildingSignature={buildingSignature} />
           </Canvas>
         </FarmSceneRenderBoundary>
