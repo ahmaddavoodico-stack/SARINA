@@ -5,6 +5,7 @@ export const farmEngine = createFarmEngine();
 
 const useFarmStore = create((set, get) => ({
   model: null,
+  sceneCacheKey: null,
   farmLocation: null,
   summary: null,
   layerList: [],
@@ -30,7 +31,10 @@ const useFarmStore = create((set, get) => ({
   expectedStructureNames: [],
   expectedStructureInventoryLoaded: false,
 
-  loadFarm(doc) {
+  loadFarm(doc, sceneCacheKey = null) {
+    if (sceneCacheKey && get().sceneCacheKey === sceneCacheKey && get().model) {
+      return { ok: true, warnings: get().warnings, errors: [] };
+    }
     const r = farmEngine.load(doc);
     if (!r.ok) {
       set({ errors: r.errors, warnings: r.warnings });
@@ -44,6 +48,7 @@ const useFarmStore = create((set, get) => ({
     const longitude = Number(doc?.location?.longitude);
     set((s) => ({
       model: { ...farmEngine.getModel(), buriedPipes: Array.isArray(doc?.buriedPipes) ? doc.buriedPipes : [] },
+      sceneCacheKey,
       farmLocation: Number.isFinite(latitude) && Number.isFinite(longitude) ? { latitude, longitude } : null,
       summary: farmEngine.getSummary(),
       layerList,
