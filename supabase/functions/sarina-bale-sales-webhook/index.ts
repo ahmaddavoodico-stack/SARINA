@@ -797,7 +797,7 @@ async function routeBaleOrderMessage(
 const BALE_MINI_APP_URL = "https://sarina-public-site.vercel.app/bale-market/";
 const MARKET_KEYBOARD = {
   keyboard: [
-    [{ text: "🌱 ورود به مینی‌اپ SARINA", web_app: { url: BALE_MINI_APP_URL } }],
+    [{ text: "🛍 ورود به فروشگاه SARINA", web_app: { url: BALE_MINI_APP_URL } }],
   ],
   resize_keyboard: true,
   is_persistent: true,
@@ -2561,7 +2561,13 @@ Deno.serve(async (req: Request) => {
       await ensureBaleBuyerCanonicalIdentity(chatId, senderId, sender);
       await sendBaleMessage(
         chatId,
-        "سلام، به SARINA خوش آمدی. 🌱\\n\\nبرای استفاده از بازار، ثبت و پیگیری سفارش‌ها، فاکتورها و مکاتبات فروشگاه‌ها، مینی‌اپ را باز کن. تمام خدمات اصلی در محیط مینی‌اپ در دسترس توست.\\n\\nاین گفت‌وگو فقط برای ورود دوباره و اعلان‌های ضروری نگه داشته می‌شود.",
+        "🌿━━━━━━━━━━━━━━━━━━🌿\n" +
+          "          SARINA  |  بازار محصولات\n" +
+          "🌿━━━━━━━━━━━━━━━━━━🌿\n\n" +
+          "       به SARINA خوش آمدید! 💚\n\n" +
+          "محصولات متنوع کشاورزی را مشاهده کنید، فروشندگان را بشناسید و برای خرید با آن‌ها ارتباط بگیرید.\n\n" +
+          "🛍 برای دیدن محصولات و شروع خرید، فروشگاه سارینا را باز کنید.\n\n" +
+          "🌿━━━━━━━━━━━━━━━━━━🌿",
         MARKET_KEYBOARD,
       );
       return json({ ok: true, buyer_welcome: true, mini_app_button: true });
