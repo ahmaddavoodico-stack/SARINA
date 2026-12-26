@@ -78,10 +78,11 @@ export default function FarmEnvironmentalAssessment({ farmId, farmName, autoRun 
 
   async function loadHistory(force = false) {
     if (!supabase) return;
+    const client = supabase;
     setLoadingHistory(true);
     try {
       const rows = await getMemoryCached("farm-environment-history:" + farmId, async () => {
-        const { data, error: readError } = await supabase
+        const { data, error: readError } = await client
           .from("farm_environmental_assessments")
           .select("id, version, assessment_status, assessed_at, missing_domains, source_manifest, evidence_payload")
           .eq("farm_id", farmId)
