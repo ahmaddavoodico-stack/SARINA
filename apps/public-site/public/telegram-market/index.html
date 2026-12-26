@@ -171,7 +171,6 @@ function showTelegramProfileForm(suggestedName=""){
   telegramBuyer=data.buyer;renderCatalog(telegramCatalog);
  }catch(err){submit.disabled=false;submit.textContent=err.message||"Try again"}});
 }
-window.__SARINA_MARKET_LOCALE__=data.locale||"en";
 
 const SARINA_GALLERY_REST = "https://wwgkiclcpgpdktneovrx.supabase.co/rest/v1/";
 const SARINA_GALLERY_STORAGE = "https://wwgkiclcpgpdktneovrx.supabase.co/storage/v1/object/public/farm-gallery-images/";
@@ -251,6 +250,7 @@ async function openFarmGalleryProfile(sellerId, fallbackName) {
 }
 
 function renderCatalog(data){
+ window.__SARINA_MARKET_LOCALE__=data.locale||"en";
  const panel=document.querySelector(".panel");panel.replaceChildren();panel.classList.add("market-content");const t=localized(data.locale);
  const top=document.createElement("div");top.className="market-top";const kicker=document.createElement("div");kicker.className="market-kicker";kicker.textContent="SARINA · "+(data.country_code||"")+" · "+(data.locale||"en");top.append(kicker);
  const cart=document.createElement("button");cart.className="cart-button";cart.type="button";cart.textContent="🛒 Cart";cart.addEventListener("click",()=>notify("Multi-product cart is being prepared. You can request each product separately for now."));top.append(cart);panel.append(top);
