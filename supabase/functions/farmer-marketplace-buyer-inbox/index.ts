@@ -101,16 +101,23 @@ Deno.serve(async(req:Request)=>{
     .eq("buyer_inbox_thread_id",thread.id).eq("seller_id",thread.seller_id).order("updated_at",{ascending:false}).limit(100),
    admin.from("marketplace_sales_leads").select("id,seller_id,buyer_profile_id,buyer_inbox_thread_id,buyer_name,stage,need_description,target_quantity,unit_label,created_at,updated_at")
     .eq("buyer_inbox_thread_id",thread.id).eq("seller_id",thread.seller_id).order("updated_at",{ascending:false}).limit(100),
-   admin.from("marketplace_buyer_inbox_messages").select("id,thread_id,source_order_id,sender_type,sender_user_id,message_text,reply_to_message_id,source_type,delivery_status,created_at,message_type,media_storage_path,media_mime_type,media_file_name")
+   admin.from("marketplace_buyer_inbox_messages").select("id,thread_id,source_order_id,sender_type,sender_user_id,message_text,reply_to_message_id,source_type,delivery_status,created_at,read_at,message_type,media_storage_path,media_mime_type,media_file_name")
     .eq("thread_id",thread.id).order("created_at",{ascending:false}).limit(300),
    thread.buyer_profile_id?admin.from("marketplace_buyer_profiles").select("id,display_name,contact_phone").eq("id",thread.buyer_profile_id).maybeSingle():Promise.resolve({data:null,error:null})
   ]);
   if(ordersResult.error||leadsResult.error||messagesResult.error||profileResult.error)return reply(503,{ok:false,code:"BUYER_THREAD_DETAILS_LOAD_FAILED"},origin);
+  const unreadBuyerMessageIds=(messagesResult.data||[]).filter((item:any)=>item.sender_type==="buyer"&&!item.read_at).map((item:any)=>item.id);
+  const readAt=new Date().toISOString();
+  if(unreadBuyerMessageIds.length){
+   const {error:markReadError}=await admin.from("marketplace_buyer_inbox_messages").update({read_at:readAt})
+    .in("id",unreadBuyerMessageIds).eq("thread_id",thread.id).eq("sender_type","buyer").is("read_at",null);
+   if(markReadError)return reply(503,{ok:false,code:"BUYER_THREAD_MARK_READ_FAILED"},origin);
+  }
   const messages=(messagesResult.data||[]).reverse();
   const hydratedMessages=await Promise.all(messages.map(async(item:any)=>{
    let mediaUrl:string|null=null;
    if(item.media_storage_path){const {data:signed}=await admin.storage.from(mediaBucket).createSignedUrl(item.media_storage_path,3600);mediaUrl=signed?.signedUrl||null;}
-   return {...item,media_url:mediaUrl};
+   return {...item,read_at:item.read_at||(item.sender_type==="buyer"&&unreadBuyerMessageIds.includes(item.id)?readAt:null),media_url:mediaUrl};
   }));
   return reply(200,{ok:true,thread:{...thread,buyer:profileResult.data||null,orders:ordersResult.data||[],leads:leadsResult.data||[],messages:hydratedMessages}},origin);
  }
