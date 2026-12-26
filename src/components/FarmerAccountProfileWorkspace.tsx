@@ -30,9 +30,9 @@ export default function FarmerAccountProfileWorkspace({session}:{session:Session
    if(postsError)setError("دریافت گالری تصاویر انجام نشد: "+postsError.message);
    else if(postRows?.length){
     const postIds=postRows.map((p:any)=>p.id);
-    const {data:counts}=await (supabase as any).from("farm_gallery_post_like_counts").select("post_id,likes_count").in("post_id",postIds);
+    const {data:likeRows}=await (supabase as any).from("farm_gallery_likes").select("post_id").in("post_id",postIds);
     if(!active)return;
-    const countById=Object.fromEntries((counts||[]).map((x:any)=>[x.post_id,x.likes_count]));
+    const countById=(likeRows||[]).reduce((acc:any,row:any)=>{acc[row.post_id]=(acc[row.post_id]||0)+1;return acc;},{} as Record<string,number>);
     try{setLikedPostIds(JSON.parse(localStorage.getItem("sarina_farm_gallery_liked_v1")||"[]"));}catch{setLikedPostIds([]);}
     setGalleryPosts(postRows.map((p:any)=>({...p,image_url:supabase!.storage.from("farm-gallery-images").getPublicUrl(p.image_path).data.publicUrl,likes_count:countById[p.id]||0})));
    }else setGalleryPosts([]);
