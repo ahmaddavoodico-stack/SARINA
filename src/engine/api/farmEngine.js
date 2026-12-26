@@ -60,6 +60,18 @@ export function createFarmEngine() {
   return {
     engineVersion: ENGINE_VERSION,
 
+    /** Release all in-memory farm data when the authenticated account ends. */
+    clear() {
+      cache.clear();
+      doc = null;
+      farm = null;
+      model = null;
+      lastBuild = null;
+      entities = null;
+      warnings = [];
+      emit({ type: "clear" });
+    },
+
     /**
      * Validate and build a farm. On failure the previously loaded farm (if any)
      * remains active, so a bad edit never blanks the scene.
