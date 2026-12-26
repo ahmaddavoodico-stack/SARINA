@@ -481,6 +481,7 @@ export default function FarmSceneEngineView({ farm, fields, crops, height = "cla
 
   const loadFarm = useFarmStore((s: any) => s.loadFarm);
   const loadedSceneCacheKey = useFarmStore((s: any) => s.sceneCacheKey);
+  const loadedSceneCacheLoadedAt = useFarmStore((s: any) => s.sceneCacheLoadedAt);
   const inspector = useFarmStore((s: any) => s.inspector);
   const summary = useFarmStore((s: any) => s.summary);
   const layerList = useFarmStore((s: any) => s.layerList);
@@ -586,10 +587,26 @@ export default function FarmSceneEngineView({ farm, fields, crops, height = "cla
   }
 
   useEffect(() => {
+    const refreshExpiredScene = () => {
+      if (document.visibilityState !== "visible") return;
+      const state = useFarmStore.getState();
+      if (
+        state.sceneCacheKey?.startsWith(farm.id + ":")
+        && Date.now() - Number(state.sceneCacheLoadedAt || 0) >= 5 * 60 * 1000
+      ) {
+        invalidateMemoryCache("farm-scene:" + farm.id + ":");
+        state.invalidateSceneCache();
+      }
+    };
+    document.addEventListener("visibilitychange", refreshExpiredScene);
+    return () => document.removeEventListener("visibilitychange", refreshExpiredScene);
+  }, [farm.id]);
+
+  useEffect(() => {
     let active = true;
     async function load() {
       setLoading(true); setError("");
-      if (loadedSceneCacheKey === sceneCacheKey && useFarmStore.getState().model) {
+      if (loadedSceneCacheKey === sceneCacheKey && useFarmStore.getState().model && Date.now() - useFarmStore.getState().sceneCacheLoadedAt < 5 * 60 * 1000) {
         setGisStatus("نقشه از حافظه فعال بازیابی شد؛ پردازش مجدد لازم نبود.");
         setLoading(false);
         return;
@@ -689,7 +706,7 @@ export default function FarmSceneEngineView({ farm, fields, crops, height = "cla
     }
     void load();
     return () => { active = false; };
-  }, [farm.id, fieldKey, cropKey, sourceFingerprint, sceneCacheKey, loadedSceneCacheKey, loadFarm]);
+  }, [farm.id, fieldKey, cropKey, sourceFingerprint, sceneCacheKey, loadedSceneCacheKey, loadedSceneCacheLoadedAt, loadFarm]);
 
   const shell: CSSProperties = { position: "relative", width: "100%", height, minHeight: 300, maxHeight: 620, overflow: "hidden", borderRadius: 18, background: "#dce8d8", border: "1px solid #d5dfd1" };
   if (loading) return <div style={{ ...shell, display: "grid", placeItems: "center", color: "#31543c", fontSize: 13 }}>در حال ساخت ماکت سه‌بعدی از پرونده مزرعه…</div>;
