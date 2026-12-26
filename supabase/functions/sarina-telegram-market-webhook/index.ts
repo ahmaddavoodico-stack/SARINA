@@ -258,13 +258,42 @@ async function telegram(method: string, payload: Record<string, unknown>) {
   return result;
 }
 
-async function sendMessage(chatId: number, text: string, replyMarkup?: Record<string, unknown>) {
+async function sendMessage(chatId: number, text: string, replyMarkup?: Record<string, unknown>, parseMode?: "HTML") {
   await telegram("sendMessage", {
     chat_id: chatId,
     text,
     ...(replyMarkup ? { reply_markup: replyMarkup } : {}),
+    ...(parseMode ? { parse_mode: parseMode } : {}),
     disable_web_page_preview: true,
   });
+}
+
+function escapeTelegramHtml(value: string): string {
+  return value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+}
+
+function telegramBuyerWelcomeCard(copy: TelegramMarketplaceCopy, hasCountry: boolean, countryLine = ""): string {
+  const locale = String(copy.open).toLowerCase();
+  const isPersian = locale.includes("سارینا") || locale.includes("بازار");
+  const intro = isPersian
+    ? "محصولات متنوع کشاورزی را ببینید، فروشندگان را پیدا کنید و برای خرید با آن‌ها ارتباط بگیرید."
+    : "Discover farm products, find sellers and connect with them to arrange your purchase.";
+  const nextStep = isPersian
+    ? "برای مشاهده محصولات و شروع خرید، فروشگاه سارینا را باز کنید."
+    : "Open the SARINA marketplace to explore products and start shopping.";
+  const lines = [
+    "🌿━━━━━━━━━━━━━━━━━━🌿",
+    "<b>SARINA  |  MARKETPLACE</b>",
+    "",
+    "<b>" + escapeTelegramHtml(copy.welcome) + "</b>",
+    intro,
+    countryLine ? "" : "",
+    countryLine ? escapeTelegramHtml(countryLine) : "",
+    "",
+    "<i>" + nextStep + "</i>",
+    "🌿━━━━━━━━━━━━━━━━━━🌿",
+  ];
+  return lines.filter((line, index) => line !== "" || (index > 0 && lines[index - 1] !== "")).join("\n");
 }
 
 type TelegramMarketplaceCopy = { open: string; menu: string; change: string; welcome: string; saved: string; language: string; choose: string };
@@ -475,15 +504,26 @@ async function handleStart(message: TelegramMessage) {
     const flag = code.length === 2
       ? String.fromCodePoint(...Array.from(code).map(char => 127397 + char.charCodeAt(0)))
       : "🌍";
+    const countryLine = copy.saved + " " + flag + " " + countryName + " (" + code + ").";
     await sendMessage(
       message.chat.id,
-      copy.welcome + "\n\n" + copy.saved + "\n" + flag + " " + countryName + " (" + code + ").\n" +
-        "Language: " + identity.locale + ". " + copy.language,
+      telegramBuyerWelcomeCard(copy, true, countryLine),
       marketplaceKeyboard(copy, true),
+      "HTML",
     );
     return;
   }
-  await sendMessage(message.chat.id, "Welcome to SARINA 🌱\n\nNo farmer is alone.\n" + copy.choose, marketplaceKeyboard(copy, false));
+  const firstVisitCopy = String(identity.locale ?? "").toLowerCase().startsWith("fa")
+    ? "به بازار محصولات کشاورزی SARINA خوش آمدید!\nمحصولات متنوع را ببینید و فروشندگان را برای خرید پیدا کنید."
+    : copy.choose;
+  await sendMessage(
+    message.chat.id,
+    "🌿━━━━━━━━━━━━━━━━━━🌿\n<b>SARINA  |  MARKETPLACE</b>\n\n<b>Welcome to SARINA 🌱</b>\n" +
+      escapeTelegramHtml(firstVisitCopy) +
+      "\n\n<i>Open the marketplace to explore products and start shopping.</i>\n🌿━━━━━━━━━━━━━━━━━━🌿",
+    marketplaceKeyboard(copy, false),
+    "HTML",
+  );
 }
 
 async function handleRawBuyerChannelLinkToken(message: TelegramMessage): Promise<boolean> {
