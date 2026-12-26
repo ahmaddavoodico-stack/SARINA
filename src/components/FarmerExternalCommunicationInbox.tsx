@@ -151,8 +151,10 @@ export default function FarmerExternalCommunicationInbox({userId,channel,onOpenS
     const {data,error}=await db.functions.invoke("farmer-marketplace-buyer-inbox",{body:{action:"thread",thread_id:row.thread_id||row.id}});
     if(error||!data?.ok)throw error||new Error("دریافت پیام‌های این خریدار انجام نشد.");
     const detail=data.thread||{};setMessages(detail.messages||[]);
-    setActive((current:any)=>current?.id===row.id?{...current,...detail,orders:detail.orders||row.orders||[]}:current);
+    setActive((current:any)=>current?.id===row.id?{...current,...detail,orders:detail.orders||row.orders||[],unread_count:0}:current);
+    setRows(current=>current.map((item:any)=>item.id===row.id?{...item,unread_count:0}:item));
     setReplyTo(null);
+    await refresh(true);
    }
   }catch(e){setNotice(e instanceof Error?e.message:"دریافت متن گفت‌وگو ممکن نشد.");}
  };
