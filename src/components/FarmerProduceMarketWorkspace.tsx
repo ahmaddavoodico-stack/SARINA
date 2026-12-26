@@ -1,6 +1,7 @@
 import {useCallback,useEffect,useMemo,useState} from "react";
 import {Globe2,Leaf,MessageCircle,Package,RefreshCw,Search,Send,ShieldCheck,Sparkles,Store} from "lucide-react";
 import {supabase} from "../lib/supabase";
+import ProductImagePicker from "./ProductImagePicker";
 
 type Farm={id:string;farm_name:string;total_area:number|null;area_unit:string};
 type Cycle={id:string;farm_id:string;crop_label:string|null;variety_label:string|null;expected_harvest_date:string|null;planted_area:number|null;area_unit:string;yield_quantity:number|null;yield_unit:string|null;tree_age_years:number|null;status:string};
@@ -62,7 +63,7 @@ export default function FarmerProduceMarketWorkspace({userId}:{userId:string}){
    const [farmResult,sellerResult,categoryResult,buyerResult]=await Promise.all([
     db.from("farms").select("id,farm_name,total_area,area_unit").eq("owner_user_id",userId).eq("status","active").order("created_at",{ascending:false}),
     db.from("marketplace_sellers").select("id,display_name,verification_status,country_code,region,city").eq("owner_user_id",userId).eq("seller_type","farmer").eq("is_produce_market_profile",true).limit(1).maybeSingle(),
-    db.from("marketplace_categories").select("id,name_fa,sort_order").eq("market_section","farmer_products").eq("is_active",true).order("sort_order"),
+    db.from("marketplace_categories").select("id,code,name_fa,sort_order").eq("market_section","farmer_products").eq("is_active",true).order("sort_order"),
     db.from("marketplace_buyer_requirements_public").select("id,organization_id,buyer_label,buyer_type,country,region,city,crop_name,variety_label,target_quantity,unit_label,needed_by,quality_requirements,packaging_requirements,certifications,logistics_requirements,status").eq("status","open").order("created_at",{ascending:false}).limit(100)
    ]);
    if(farmResult.error)throw farmResult.error;if(sellerResult.error)throw sellerResult.error;if(categoryResult.error)throw categoryResult.error;if(buyerResult.error)throw buyerResult.error;
