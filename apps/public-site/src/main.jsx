@@ -77,12 +77,28 @@ class StorefrontErrorBoundary extends Component {
   }
 }
 
+function productCategoryFallback(categoryName, marketSection) {
+  const name = String(categoryName || "");
+  if (/میوه|باغی/.test(name)) return "🍎";
+  if (/غلات|زراعی|خشکبار|مغز/.test(name)) return "🌾";
+  if (/سبزی|صیفی/.test(name)) return "🥬";
+  if (/خرما|رب|ترشی/.test(name)) return "🌴";
+  if (/لبنی/.test(name)) return "🥛";
+  if (/تخم.?مرغ/.test(name)) return "🥚";
+  if (/کود|خاک/.test(name)) return "🌱";
+  if (/سموم|آفات/.test(name)) return "🌿";
+  if (/آبیاری/.test(name)) return "💧";
+  if (/ماشین|ادوات/.test(name)) return "🚜";
+  return marketSection === "company_supplies" ? "🧰" : "🌱";
+}
+
 function ProductCard({ product, categoryName, onRequest, onAddToCart }) {
   const image = imageFrom(product.image_urls);
+  const fallback = productCategoryFallback(categoryName, product.market_section);
   return (
     <article className="product-card">
       <div className="product-image">
-        {image ? <img src={image} alt={product.name} loading="lazy" /> : <div className="product-placeholder"><span>🌱</span><small>SARINA MARKET</small></div>}
+        {image ? <img src={image} alt={product.name} loading="lazy" /> : <div className="product-placeholder"><span>{fallback}</span><small>{categoryName || "SARINA MARKET"}</small></div>}
         {product.isProduceOffer ? <span className="quality-tag">{product.availability_state === "pre_harvest" ? "پیش‌برداشت" : "آماده عرضه"}</span> : product.quality_grade && <span className="quality-tag">درجه {product.quality_grade}</span>}
       </div>
       <div className="product-info">
