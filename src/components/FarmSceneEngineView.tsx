@@ -747,7 +747,6 @@ export default function FarmSceneEngineView({ farm, fields, crops, height = "cla
             key={farm.id + ":" + renderAttempt}
             shadows={!lowPowerDevice}
             dpr={lowPowerDevice ? 1 : [1, 1.25]}
-            frameloop="demand"
             camera={{ position: [60, 50, 60], fov: 42, near: 0.2, far: 2000 }}
             gl={{ antialias: !lowPowerDevice, alpha: false, powerPreference: "default" }}
             style={{ touchAction: "none" }}
