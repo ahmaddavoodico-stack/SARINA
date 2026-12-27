@@ -488,3 +488,21 @@ footer{background:#fbfaf5;border-top:1px solid #e7e8df}
 .farm-gallery-public-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.farm-gallery-public-grid button{position:relative;display:block;overflow:hidden;padding:0;aspect-ratio:1;border:0;border-radius:14px;background:#edf3eb;cursor:pointer}.farm-gallery-public-grid img{width:100%;height:100%;object-fit:cover}.farm-gallery-public-grid span{position:absolute;right:7px;bottom:7px;padding:4px 8px;border-radius:20px;background:#123d2dcc;color:#fff;font-size:11px}
 .farm-gallery-public-state{padding:35px 14px;text-align:center;color:#718174;font-size:13px}.farm-gallery-public-lightbox{position:fixed;inset:0;z-index:10030;display:grid;place-items:center;padding:12px;background:#07150fee}.farm-gallery-public-lightbox>div{position:relative;width:min(100%,680px);overflow:hidden;border-radius:16px;background:#fff}.farm-gallery-public-lightbox img{display:block;width:100%;max-height:75vh;object-fit:contain;background:#111}.farm-gallery-public-lightbox>div>button{position:absolute;top:8px;left:8px;width:36px;height:36px;border:0;border-radius:50%;background:#153b2dcc;color:#fff;font-size:24px}.farm-gallery-public-lightbox footer{display:flex;justify-content:space-between;align-items:center;padding:12px 15px;color:#718174;font-size:12px}.farm-gallery-public-lightbox footer button{padding:8px 12px;border:0;border-radius:10px;background:#eaf5e9;color:#176b3f;font:inherit;font-weight:800}.farm-gallery-public-lightbox footer button:disabled{opacity:.6}
 @media(max-width:600px){.farm-gallery-public-backdrop{padding:7px}.farm-gallery-public-panel{padding:16px 12px;border-radius:16px}.farm-gallery-public-header h2{font-size:19px}.farm-gallery-public-grid{gap:6px}.farm-gallery-public-grid button{border-radius:9px}}
+
+
+.farm-gallery-public-grid button{aspect-ratio:auto;display:flex;flex-direction:column;align-items:stretch;text-align:right}
+.farm-gallery-public-grid img{aspect-ratio:1;flex:0 0 auto}
+.farm-gallery-public-grid span{bottom:34px}
+.farm-gallery-public-grid small{display:block;min-height:32px;padding:7px 8px;color:#425b4b;font-size:11px;line-height:1.6;overflow:hidden}
+.farm-gallery-products{margin-top:22px;padding-top:12px;border-top:1px solid #e6eee5}
+.farm-gallery-products-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.farm-gallery-products-grid article{display:grid;gap:7px;padding:12px;border:1px solid #e1eae0;border-radius:13px;background:#fbfdfb}
+.farm-gallery-products-grid strong{font-size:13px;color:#234b37}
+.farm-gallery-products-grid p{margin:0;color:#77877c;font-size:11px;line-height:1.7}
+.farm-gallery-products-grid small{color:#2e6846;font-size:11px;font-weight:800}
+.farm-gallery-products-grid button,.farm-gallery-photo-caption button{border:0;border-radius:9px;padding:9px;background:#eaf5e9;color:#176b3f;font:inherit;font-size:11px;font-weight:800}
+.farm-gallery-photo-caption{display:grid;gap:7px;padding:12px 15px;color:#385b46}
+.farm-gallery-photo-caption small{color:#7d8d80;font-size:11px}
+.farm-gallery-photo-caption p{margin:0;font-size:13px;line-height:1.8}
+.farm-gallery-photo-caption>button{margin-top:5px}
+@media(max-width:600px){.farm-gallery-products-grid{grid-template-columns:1fr}}
