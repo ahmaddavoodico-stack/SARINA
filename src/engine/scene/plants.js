@@ -34,7 +34,7 @@ export function buildPlants(farm, surface) {
       const observation = farm.plantObservations?.[p.id];
       if (observation) {
         attrs.phenologyStage = observation.stage;
-        attrs.phenologyVerified = observation.confirmed === true;
+        attrs.phenologyVerified = observation.confirmed === true && observation.source === 'farmer';
         attrs.phenologyUpdatedAt = observation.observedAt ?? null;
       }
       const hasMeasured = typeof attrs.heightM === 'number' && Number.isFinite(attrs.heightM);
