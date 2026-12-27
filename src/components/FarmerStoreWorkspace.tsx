@@ -3,6 +3,7 @@ import type {FormEvent} from "react";
 import {BadgeCheck,PackagePlus,RefreshCw,Store,Truck} from "lucide-react";
 import {supabase} from "../lib/supabase";
 import ProductImagePicker from "./ProductImagePicker";
+import FarmHouseholdProductsPanel from "./FarmHouseholdProductsPanel";
 
 type Seller={id:string;display_name:string;description:string|null;country_code:string|null;region:string|null;city:string|null;contact_email:string|null;contact_phone:string|null;verification_status:string;verification_notes:string|null};
 type Category={id:string;code:string;name_fa:string;market_section:string};
@@ -135,8 +136,9 @@ export default function FarmerStoreWorkspace({userId,enabled}:{userId:string;ena
   finally{setBusy(false);}
  }
 
- if(!enabled)return <section className="specialist-store"><div className="specialist-store-empty"><Store size={34}/><h2>فروش محصولات کشاورزی</h2><p>این بخش برای حساب‌هایی فعال است که هنگام ثبت‌نام داشتن فروشگاه را تأیید کرده‌اند.</p></div></section>;
+ if(!enabled)return <section className="specialist-store" dir="rtl"><FarmHouseholdProductsPanel userId={userId}/><div className="specialist-store-empty"><Store size={34}/><h2>فروش محصولات کشاورزی</h2><p>برای عرضه در بازارگاه، ثبت‌نام فروشندگی جداگانه لازم است؛ اما ثبت و مدیریت محصولات جانبی خانواده در پرونده مزرعه در دسترس شماست.</p></div></section>;
  return <section className="specialist-store" dir="rtl">
+  <FarmHouseholdProductsPanel userId={userId}/>
   <div className="specialist-store-heading"><div><span>محصولات تولیدی مزرعه شما</span><h2><Store size={24}/> فروشگاه من</h2><p>محصولات تولیدی خود را ثبت کنید و پس از تأیید فروشندگی، آن‌ها را در بازارگاه SARINA عرضه کنید.</p></div><button type="button" onClick={()=>void load()} disabled={loading}><RefreshCw size={15}/> به‌روزرسانی</button></div>
   <div className="specialist-store-trust"><BadgeCheck size={18}/><span>ایجاد فروشگاه به‌معنای تأیید فروشندگی نیست. انتشار کالا پس از تأیید فروشنده و بررسی الزامات محصول انجام می‌شود؛ پرداخت آنلاین هنوز فعال نیست.</span></div>
   {error&&<div className="specialist-store-alert" role="alert">{error}</div>}{notice&&<div className="specialist-store-notice">{notice}</div>}
