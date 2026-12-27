@@ -128,3 +128,12 @@ The experience has three states:
 - This is a visual prototype only. Confirm bird orientation, scale, depth, camera-relative path stability, touch responsiveness, and frame-time on Android before release.
 - Mammals and other local fauna are deliberately not spawned yet: their species and placement must be grounded in the farm's confirmed animal records or a locally verified habitat list. Decorative wildlife must never imply that an animal is actually present on the farm.
 - Ambient audio remains disabled; no audio assets or playback code were added.
+
+
+## Implementation log — species-wide phenology safety foundation
+
+- Added species-specific phenology stage catalogs to the shared species registry for date palm, banana, grapevine, annual crops, and a general orchard-tree lifecycle used by the remaining registered tree species.
+- Plant scene records now carry a phenology observation only when the stage key is valid for that species and the observation is explicitly marked farmer-confirmed. Missing, invalid, or unconfirmed observations remain `unverified`; no stage is inferred from calendar time, age, or expected yield.
+- Removed unconditional decorative fruit generation from both date palms and banana plants. The renderer must not depict fruit merely because a plant belongs to a fruit-bearing species.
+- This is the data/validation foundation, not the complete farmer-facing phenology workflow: persistence, per-plant editing/confirmation UI, crop-specific stage geometry, and stage-to-visual transitions remain to be wired and validated.
+- No planting locations, plant IDs, measured dimensions, farm boundaries, or yield records were changed. Build, automated tests, and Android visual validation remain pending.
