@@ -101,6 +101,13 @@ const useFarmStore = create((set, get) => ({
     return r;
   },
 
+  updatePlantPhenology(plantId, observation) {
+    const result = farmEngine.updatePlantPhenology(plantId, observation);
+    if (!result.ok) return result;
+    set({ model: { ...farmEngine.getModel(), buriedPipes: get().model?.buriedPipes ?? [] }, summary: farmEngine.getSummary() });
+    return { ...result, document: farmEngine.getDocument() };
+  },
+
   select(id) {
     if (!id) return get().clearSelection();
     const inspector = farmEngine.getEntity(id);
