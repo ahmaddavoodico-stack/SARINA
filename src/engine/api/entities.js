@@ -68,6 +68,7 @@ export function buildEntityIndex(farm, model, telemetry) {
     index.set(r.id, {
       kind: 'plant', id: r.id, title: `${sp?.label ?? 'Plant'} ${r.id}`, subtitle: r.plantingId,
       model: r.model, position: pos(r.x, r.z), fields,
+      phenologyStages: sp?.phenology?.stages?.map((stage) => ({ ...stage })) ?? [],
     });
   }
 
