@@ -711,8 +711,10 @@ export default function FarmSceneEngineView({ farm, fields, crops, height = "cla
           if (confirmedFeaturesResult?.error) throw confirmedFeaturesResult.error;
           const confirmedFeatures = confirmedFeaturesResult?.data || featureResult.data || [];
           const built = buildDocument(farm, fields, crops, treeResult.data || [], assetResult.data || [], confirmedFeatures, osmFeatures, registrationDraftResult.data);
-          // Preserve farmer-confirmed per-plant phenology when rebuilding a scene from changed farm inputs.
-          built.document.plantObservations = savedSnapshot?.scene_document?.plantObservations || {};
+          // Preserve farmer-confirmed observations and regional forecasts when rebuilding a scene.
+          const sceneDocument = built.document as Record<string, any>;
+          sceneDocument.plantObservations = savedSnapshot?.scene_document?.plantObservations || {};
+          sceneDocument.plantPhenologyForecasts = savedSnapshot?.scene_document?.plantPhenologyForecasts || {};
           const gisTotal = osmFeatures.counts.roads + osmFeatures.counts.waterways;
           const nextGisStatus = gisTotal > 0
             ? `دریافت شد: ${osmFeatures.counts.roads} راه، ${osmFeatures.counts.waterways} آبراه`
