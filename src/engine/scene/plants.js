@@ -31,6 +31,12 @@ export function buildPlants(farm, surface) {
     diagnostics.push(diag);
     for (const p of plants) {
       const attrs = { ...(pl.attributes ?? {}), ...(p.overrides ?? {}) };
+      const observation = farm.plantObservations?.[p.id];
+      if (observation) {
+        attrs.phenologyStage = observation.stage;
+        attrs.phenologyVerified = observation.confirmed === true;
+        attrs.phenologyUpdatedAt = observation.observedAt ?? null;
+      }
       const hasMeasured = typeof attrs.heightM === 'number' && Number.isFinite(attrs.heightM);
       const heightM = hasMeasured ? attrs.heightM : estimateHeight(sp, attrs.ageYears);
       records.push({
