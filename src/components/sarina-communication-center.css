@@ -152,3 +152,10 @@
 .sarina-inbox-reply-preview{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;background:#f1f5ec;border:1px solid #dce8d9;border-radius:6px;color:#42664e;font-size:11px}
 .sarina-inbox-reply-preview span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .sarina-inbox-reply-preview button{border:0;background:transparent;color:#8b5a4a;font-size:18px;cursor:pointer}
+
+.sarina-production-offer{max-width:100%;width:100%;box-sizing:border-box;background:#f6faf4;border-color:#cddfc9}
+.sarina-production-offer>strong{color:#285d3b;font-size:13px}
+.sarina-production-offer .specialist-store-row-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.sarina-production-offer .specialist-store-row-actions button{border:1px solid #c9dcc9;border-radius:9px;padding:9px 12px;background:#fff;color:#285d3b;font:inherit;font-size:11px;font-weight:800;cursor:pointer}
+.sarina-production-offer .specialist-store-row-actions button:first-child{background:#28623f;color:#fff;border-color:#28623f}
+.sarina-production-offer .specialist-store-row-actions button:disabled{opacity:.55;cursor:wait}
