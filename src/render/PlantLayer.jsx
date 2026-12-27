@@ -86,6 +86,7 @@ function SpeciesBatch({ batch, geometries }) {
     onPick: (e) => { e.stopPropagation(); select(plantAt(part, e)); },
     onHover: (e) => { e.stopPropagation(); hover(plantAt(part, e)); },
     onLeave: () => hover(null),
+    windAnimated: batch.model === 'palm' && part.part === 'frond',
   });
 
   return (
@@ -96,16 +97,62 @@ function SpeciesBatch({ batch, geometries }) {
   );
 }
 
-function PartMesh({ part, geometry, visible, selIndex, hovIndex, onPick, onHover, onLeave }) {
+function PartMesh({ part, geometry, visible, selIndex, hovIndex, onPick, onHover, onLeave, windAnimated = false }) {
   const ref = useRef();
-  const material = useMemo(() => new THREE.MeshStandardMaterial({
-    color: part.color,
-    roughness: 0.7,
-    metalness: 0.02,
-    side: THREE.DoubleSide,
-  }), [part.color]);
+  const [motionAllowed, setMotionAllowed] = useState(() => {
+    return typeof window === 'undefined' || !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  });
+
+  useEffect(() => {
+    const query = window.matchMedia?.('(prefers-reduced-motion: reduce)');
+    if (!query) return undefined;
+    const update = () => setMotionAllowed(!query.matches);
+    update();
+    query.addEventListener?.('change', update);
+    return () => query.removeEventListener?.('change', update);
+  }, []);
+
+  const material = useMemo(() => {
+    const next = new THREE.MeshStandardMaterial({
+      color: part.color,
+      roughness: 0.7,
+      metalness: 0.02,
+      side: THREE.DoubleSide,
+    });
+
+    if (windAnimated) {
+      next.onBeforeCompile = (shader) => {
+        shader.uniforms.uSarinaWindTime = { value: 0 };
+        next.userData.sarinaWindUniform = shader.uniforms.uSarinaWindTime;
+        shader.vertexShader = shader.vertexShader.replace(
+          '#include <common>',
+          '#include <common>\\nuniform float uSarinaWindTime;'
+        );
+        shader.vertexShader = shader.vertexShader.replace(
+          '#include <begin_vertex>',
+          `#include <begin_vertex>
+          float sarinaTreePhase = instanceMatrix[3].x * 0.17 + instanceMatrix[3].z * 0.11;
+          float sarinaFrondMask = clamp(position.z, 0.0, 1.0);
+          float sarinaWindWave = sin(uSarinaWindTime * 0.72 + sarinaTreePhase + position.z * 2.7);
+          transformed.x += sarinaWindWave * 0.012 * sarinaFrondMask;
+          transformed.y += cos(uSarinaWindTime * 0.55 + sarinaTreePhase + position.z * 2.1) * 0.004 * sarinaFrondMask;`
+        );
+      };
+      next.customProgramCacheKey = () => 'sarina-date-palm-frond-wind-v1';
+    }
+
+    return next;
+  }, [part.color, windAnimated]);
 
   useEffect(() => () => material.dispose(), [material]);
+
+  // A single shader uniform animates every frond instance in this batch.
+  // No per-tree React state, transform uploads, or additional draw calls.
+  useFrame(({ clock }) => {
+    if (!windAnimated || !motionAllowed || document.visibilityState === 'hidden') return;
+    const uniform = material.userData.sarinaWindUniform;
+    if (uniform) uniform.value = clock.elapsedTime;
+  });
 
   // Upload transforms and base colours once per part.
   useEffect(() => {
