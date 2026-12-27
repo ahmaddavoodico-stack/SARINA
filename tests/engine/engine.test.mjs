@@ -115,6 +115,34 @@ test('changing the seed changes per-plant variation but not plant positions', ()
   assert.notEqual(a.sceneHash, b.sceneHash);
 });
 
+test('plant phenology requires farmer confirmation, validates species stages, rebuilds plants and survives config export', () => {
+  const { e } = loaded(alWahaPlot4);
+  const plantId = 'PALM-A01';
+  const before = e.getModel().sceneHash;
+
+  const unconfirmed = e.updatePlantPhenology(plantId, { stage: 'fruit_set', confirmed: false });
+  assert.equal(unconfirmed.ok, false, 'unconfirmed stage must be rejected');
+  assert.equal(e.getModel().sceneHash, before, 'rejected observation must not change the scene');
+
+  const wrongSpeciesStage = e.updatePlantPhenology(plantId, { stage: 'bunch_development', confirmed: true });
+  assert.equal(wrongSpeciesStage.ok, false, 'a stage outside the date-palm catalogue must be rejected');
+
+  const result = e.updatePlantPhenology(plantId, { stage: 'fruit_set', confirmed: true, observedAt: '2026-12-28T00:00:00.000Z' });
+  assert.equal(result.ok, true);
+  assert.ok(result.rebuilt.includes('plants'), 'phenology changes must rebuild the plant scene');
+  assert.deepEqual(result.rebuilt, ['plants'], 'unrelated scene sections must remain cached');
+  const phenology = e.getModel().plants.records.find((plant) => plant.id === plantId).attributes.phenology;
+  assert.equal(phenology.stage, 'fruit_set');
+  assert.equal(phenology.status, 'confirmed');
+  assert.equal(e.getEntity(plantId).fields.find((field) => field.label === 'Growth stage').value, 'fruit_set');
+
+  const config = e.exportConfig();
+  const restored = createFarmEngine();
+  const imported = restored.importConfig(config);
+  assert.equal(imported.ok, true);
+  assert.equal(restored.getModel().plants.records.find((plant) => plant.id === plantId).attributes.phenology.stage, 'fruit_set');
+});
+
 test('telemetry updates rebuild no geometry', () => {
   const { e } = loaded(alWahaPlot4);
   const before = e.getModel().sceneHash;
