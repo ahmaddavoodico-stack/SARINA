@@ -8,6 +8,7 @@ function Bird({ phase, scale, altitude, bounds, speed }) {
   const root = useRef();
   const leftWing = useRef();
   const rightWing = useRef();
+  const material = useMemo(() => new THREE.MeshBasicMaterial({ color: '#35463b', side: THREE.DoubleSide }), []);
   const geometry = useMemo(() => {
     const shape = new THREE.Shape();
     shape.moveTo(0, 0, 0);
@@ -17,7 +18,7 @@ function Bird({ phase, scale, altitude, bounds, speed }) {
     return new THREE.ShapeGeometry(shape);
   }, []);
 
-  useEffect(() => () => geometry.dispose(), [geometry]);
+  useEffect(() => () => { geometry.dispose(); material.dispose(); }, [geometry, material]);
 
   useFrame(({ clock }) => {
     if (!root.current) return;
@@ -27,7 +28,7 @@ function Bird({ phase, scale, altitude, bounds, speed }) {
     const z = bounds.cz + Math.sin(angle) * bounds.rz;
     const y = altitude + Math.sin(t * 1.8 + phase) * 0.42;
     root.current.position.set(x, y, z);
-    root.current.rotation.y = Math.atan2(-Math.sin(angle) * bounds.rz, -Math.sin(angle) * bounds.rx);
+    root.current.rotation.y = Math.atan2(-Math.sin(angle) * bounds.rx, Math.cos(angle) * bounds.rz);
     const flap = Math.sin(clock.elapsedTime * 5.2 + phase) * 0.48;
     if (leftWing.current) leftWing.current.rotation.z = flap;
     if (rightWing.current) rightWing.current.rotation.z = -flap;
@@ -37,7 +38,7 @@ function Bird({ phase, scale, altitude, bounds, speed }) {
     <group ref={root} scale={scale}>
       <group ref={leftWing} position={[0, 0, 0]}>
         <mesh geometry={geometry} rotation={[0, 0, 0]}>
-          <meshBasicMaterial color="#35463b" side={THREE.DoubleSide} />
+          <primitive object={material} attach="material" />
         </mesh>
       </group>
       <group ref={rightWing} scale={[-1, 1, 1]}>
