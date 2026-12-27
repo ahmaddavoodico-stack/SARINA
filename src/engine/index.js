@@ -5,4 +5,4 @@ export { ENGINE_VERSION } from './version.js';
 export { createProjection } from './geo/projection.js';
 export { area as polygonArea, containsPoint } from './geo/polygon.js';
 export { triangulate } from './geo/triangulate.js';
-export { createRng, hashSeed } from './core/rng.js';
+export { createRng, hashSeed } from './core/rng.js';export { forecastPlantPhenology } from './planting/phenology.js';
