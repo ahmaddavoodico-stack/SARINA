@@ -61,6 +61,8 @@ export function buildEntityIndex(farm, model, telemetry) {
       { label: 'Height', value: a.heightM === null ? null : `${a.heightM.toFixed(1)} m`, source: a.heightSource === 'record' ? 'record' : 'estimated', detail: a.heightSource === 'record' ? null : 'Estimated from species growth curve' },
       { label: 'Expected yield', value: a.expectedYieldKg === null ? null : `${a.expectedYieldKg} kg`, source: 'record', detail: 'Expected, not harvested' },
       { label: 'Growth stage', value: a.phenology?.status === 'confirmed' ? a.phenology.stage : 'Not confirmed', source: a.phenology?.status === 'confirmed' ? 'record' : 'unknown', detail: a.phenology?.observedAt ? `Farmer confirmed · ${a.phenology.observedAt}` : 'No farmer-confirmed observation' },
+      { label: 'Predicted stage', value: a.phenology?.forecast?.stage ?? null, source: a.phenology?.forecast ? 'estimated' : 'unknown', detail: a.phenology?.forecast ? `Regional climate model · ${a.phenology.forecast.confidence} confidence` : 'No approved regional forecast available' },
+      { label: 'Next stage window', value: a.phenology?.forecast?.nextStageWindow ? `${a.phenology.forecast.nextStageWindow.from} – ${a.phenology.forecast.nextStageWindow.to}` : null, source: 'estimated', detail: a.phenology?.forecast?.nextStage ?? null },
       { label: 'Planting', value: r.plantingId, source: 'record' },
     ];
     for (const f of telemetryFields(telemetry[r.id])) fields.push(f);
