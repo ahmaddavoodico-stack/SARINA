@@ -115,3 +115,15 @@ The experience has three states:
 - The intro is skipped when the device requests reduced motion. Existing camera controls, selection, editing, and first-person mode remain the owners of their normal interactions.
 - No new package, database field, server request, or GIS processing was introduced.
 - Build and visual timing checks are pending. Confirm camera start framing, clipping, mobile smoothness, and that changing farms/presets does not replay the intro unexpectedly before production release.
+
+
+## Implementation log — first-person bird fly-bys
+
+- Extended the existing bird renderer so the walking camera receives occasional, short fly-bys near the edge of the forward view rather than a continuous flock circling overhead.
+- Fly-by paths are calculated from the current camera direction when each pass begins; birds remain render-only scene details and do not enter farm records, asset selection, or persistence.
+- The isometric view retains its bounded canopy-level flight paths.
+- The walking-view effect uses the same renderer, with no new package, audio, database changes, or additional farm-data requests.
+- Reduced-motion and hidden-document behavior remain in place. Coarse-pointer devices use a smaller bird count.
+- This is a visual prototype only. Confirm bird orientation, scale, depth, camera-relative path stability, touch responsiveness, and frame-time on Android before release.
+- Mammals and other local fauna are deliberately not spawned yet: their species and placement must be grounded in the farm's confirmed animal records or a locally verified habitat list. Decorative wildlife must never imply that an animal is actually present on the farm.
+- Ambient audio remains disabled; no audio assets or playback code were added.
