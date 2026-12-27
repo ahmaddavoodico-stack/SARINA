@@ -19,21 +19,13 @@ export function presetsFor(model) {
 }
 
 export default function CameraRig({ model }) {
-  // A tiny local visit marker controls presentation only; it never changes farm data.
-  const [visitKind] = useState(() => {
-    if (typeof window === 'undefined') return 'ordinary';
-    try {
-      const lastVisit = Number(window.localStorage.getItem('sarina-living-farm-last-visit'));
-      if (!lastVisit) return 'first';
-      return Date.now() - lastVisit > 14 * 24 * 60 * 60 * 1000 ? 'returning' : 'ordinary';
-    } catch {
-      return 'ordinary';
-    }
-  });
-  const firstFraming = useRef(true);
-  useEffect(() => {
-    try { window.localStorage.setItem('sarina-living-farm-last-visit', String(Date.now())); } catch {}
-  }, []);
+  // Visit history is isolated per farm so opening one farm never consumes
+  // the first-entry reveal for another farm in the same browser.
+  const farmLocation = useFarmStore((s) => s.farmLocation);
+  const farmKey = farmLocation
+    ? `farm-${Number(farmLocation.latitude).toFixed(5)}-${Number(farmLocation.longitude).toFixed(5)}`
+    : `farm-${model.geometry.centroid.map((value) => Number(value).toFixed(2)).join('-')}`;
+  const visitKinds = useRef(new Map());
   const controls = useRef();
   const camera = useThree((s) => s.camera);
   const domElement = useThree((s) => s.gl.domElement);
@@ -203,10 +195,27 @@ export default function CameraRig({ model }) {
   // Reframe only when the farm's actual isometric preset changes.
   useEffect(() => {
     const p = presets.isometric;
-    const animateIntro = firstFraming.current
-      && visitKind !== 'ordinary'
+    let visitKind = visitKinds.current.get(farmKey);
+    if (!visitKind) {
+      visitKind = 'ordinary';
+      if (typeof window !== 'undefined') {
+        try {
+          const storageKey = `sarina-living-farm-last-visit:${farmKey}`;
+          const lastVisit = Number(window.localStorage.getItem(storageKey));
+          visitKind = !lastVisit
+            ? 'first'
+            : Date.now() - lastVisit > 14 * 24 * 60 * 60 * 1000
+              ? 'returning'
+              : 'ordinary';
+          window.localStorage.setItem(storageKey, String(Date.now()));
+        } catch {
+          visitKind = 'ordinary';
+        }
+      }
+      visitKinds.current.set(farmKey, visitKind);
+    }
+    const animateIntro = visitKind !== 'ordinary'
       && !(typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
-    firstFraming.current = false;
 
     if (animateIntro) {
       const [cx, cz] = model.geometry.centroid;
@@ -239,7 +248,7 @@ export default function CameraRig({ model }) {
     target.current.active = false;
     target.current.rate = 3.2;
     if (controls.current) controls.current.enabled = true;
-  }, [camera, presetKey]);
+  }, [camera, presetKey, farmKey]);
 
   useEffect(() => {
     if (controls.current) controls.current.enabled = !placementDragging && !gizmoDragging;
