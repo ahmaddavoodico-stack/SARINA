@@ -214,11 +214,13 @@ export default function CameraRig({ model }) {
       const d = size * 0.85 + 20;
       if (visitKind === 'first') {
         // Begin high above the farm, then descend into the familiar isometric view.
-        camera.position.set(cx + d * 0.035, y0 + d * 2.15, cz + d * 0.035);
+        const introDistance = maxDistance * 0.88;
+        camera.position.set(cx + introDistance * 0.035, y0 + introDistance, cz + introDistance * 0.035);
         target.current.rate = 1.35;
       } else {
         // Returning after a long absence gets a gentle diagonal fly-in, not a replay of first entry.
-        camera.position.set(cx + d * 1.25, y0 + d * 1.45, cz - d * 0.85);
+        const approach = new THREE.Vector3(1.25, 1.45, -0.85).normalize().multiplyScalar(maxDistance * 0.88);
+        camera.position.set(cx + approach.x, y0 + approach.y, cz + approach.z);
         target.current.rate = 2.05;
       }
       if (controls.current) {
