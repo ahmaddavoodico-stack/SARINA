@@ -109,6 +109,7 @@ The experience has three states:
 ## Implementation log — cinematic farm entry prototype
 
 - The management camera now distinguishes three presentation-only visit states using a small local timestamp: first visit, ordinary return, and return after 14+ days.
+- Visit history is keyed per farm using its stored latitude/longitude (with a geometry-centroid fallback), so opening one farm cannot consume another farm's first-entry reveal. The legacy browser-wide timestamp is intentionally ignored so each farm receives its own first reveal after this correction.
 - First visit begins from a high aerial viewpoint and eases down to the existing isometric camera preset.
 - A return after a long absence begins from a diagonal overview and eases into the same isometric preset; ordinary visits keep the existing immediate camera framing.
 - The visit marker is stored locally only. It does not create, infer, or modify farm events, growth, health, planting, harvesting, or any farm record.
