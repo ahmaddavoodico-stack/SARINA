@@ -50,6 +50,9 @@ export function buildPlants(farm, surface) {
           heightM,
           heightSource: hasMeasured ? 'record' : 'estimated-from-age',
           expectedYieldKg: attrs.expectedYieldKg ?? null,
+          // A phenology stage is usable only when explicitly confirmed.
+          // Missing or unverified observations never imply flowering or yield.
+          phenology: resolvePlantPhenology(sp, attrs),
         },
       });
     }
@@ -69,6 +72,18 @@ export function buildPlants(farm, surface) {
   const basins = buildBasins(records.filter((r) => r.model === 'palm'));
 
   return { records, batches, basins, diagnostics };
+}
+
+function resolvePlantPhenology(sp, attrs) {
+  const stage = typeof attrs.phenologyStage === 'string' ? attrs.phenologyStage : null;
+  const allowed = sp.phenology.stages.some((item) => item.key === stage);
+  const verified = attrs.phenologyVerified === true && allowed;
+  return {
+    stage: verified ? stage : null,
+    status: verified ? 'confirmed' : 'unverified',
+    observedAt: verified && typeof attrs.phenologyUpdatedAt === 'string' ? attrs.phenologyUpdatedAt : null,
+    allowedStages: sp.phenology.stages.map((item) => item.key),
+  };
 }
 
 /** Per-plant deterministic variation: a stream of values in [0,1) derived from the plant id. */
@@ -115,7 +130,7 @@ function buildBatch(sp, list, farmSeed) {
 
   if (sp.model === 'banana') {
     const L = sp.leafCount;
-    const stem = mk(1), leaf = mk(L), bunch = mk(1);
+    const stem = mk(1), leaf = mk(L);
     const lowLeaf = mk(Math.ceil(L / 2));
     list.forEach((r) => {
       const rng = variationFor(farmSeed, r.id);
@@ -134,12 +149,9 @@ function buildBatch(sp, list, farmSeed) {
         leaf.cols.push(tint(rng, 0.9, 1.1));
         if (k % 2 === 0) { lowLeaf.mats.push(mat); lowLeaf.cols.push(tint(rng, 0.9, 1.1)); }
       }
-      const yaw = range(rng, 0, TWO_PI);
-      bunch.mats.push(compose([r.x + Math.cos(yaw) * 0.35, hubY - 0.5, r.z + Math.sin(yaw) * 0.35], { yaw }, [0.22 * (h / 3.5), 0.36 * (h / 3.5), 0.22 * (h / 3.5)]));
-      bunch.cols.push(tint(rng, 0.95, 1.05));
     });
     return finishBatch(sp, plantIds, n, {
-      high: [partOf('stem', 'stem', stem, sp.colors.stem), partOf('leaf', 'leaf', leaf, sp.colors.leaf), partOf('bunch', 'fruit', bunch, sp.colors.bunch)],
+      high: [partOf('stem', 'stem', stem, sp.colors.stem), partOf('leaf', 'leaf', leaf, sp.colors.leaf)],
       low: [partOf('stem', 'stem', stem, sp.colors.stem), partOf('leaf', 'leaf', lowLeaf, sp.colors.leaf)],
     });
   }
