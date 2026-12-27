@@ -37,14 +37,10 @@ function Bird({ phase, scale, altitude, bounds, speed }) {
   return (
     <group ref={root} scale={scale}>
       <group ref={leftWing} position={[0, 0, 0]}>
-        <mesh geometry={geometry} rotation={[0, 0, 0]}>
-          <primitive object={material} attach="material" />
-        </mesh>
+        <mesh geometry={geometry} material={material} />
       </group>
       <group ref={rightWing} scale={[-1, 1, 1]}>
-        <mesh geometry={geometry}>
-          <meshBasicMaterial color="#35463b" side={THREE.DoubleSide} />
-        </mesh>
+        <mesh geometry={geometry} material={material} />
       </group>
     </group>
   );
