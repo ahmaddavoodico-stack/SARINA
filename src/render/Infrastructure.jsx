@@ -32,15 +32,15 @@ function WaterSurfaceMaterial({ color = '#289cb8', roughness = 0.16, metalness =
       next.userData.sarinaWaterUniform = shader.uniforms.uSarinaWaterTime;
       shader.vertexShader = shader.vertexShader.replace(
         '#include <common>',
-        '#include <common>\\nvarying vec2 vSarinaWaterUv;'
+        '#include <common>\nvarying vec2 vSarinaWaterUv;'
       );
       shader.vertexShader = shader.vertexShader.replace(
         '#include <begin_vertex>',
-        '#include <begin_vertex>\\nvSarinaWaterUv = position.xz;'
+        '#include <begin_vertex>\nvSarinaWaterUv = position.xz;'
       );
       shader.fragmentShader = shader.fragmentShader.replace(
         '#include <common>',
-        '#include <common>\\nuniform float uSarinaWaterTime;\\nvarying vec2 vSarinaWaterUv;'
+        '#include <common>\nuniform float uSarinaWaterTime;\nvarying vec2 vSarinaWaterUv;'
       );
       shader.fragmentShader = shader.fragmentShader.replace(
         '#include <color_fragment>',
