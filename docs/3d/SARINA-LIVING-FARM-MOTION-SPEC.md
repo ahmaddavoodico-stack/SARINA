@@ -78,3 +78,11 @@ The experience has three states:
 - [ ] Animation pauses when hidden/inactive.
 - [ ] Android performance and touch interactions pass.
 - [ ] Current renderer remains available as a safe fallback.
+## Implementation log — 2026-12-27
+
+- Added the first isolated ambient effect to the existing instanced plant renderer: low-amplitude wind sway on date-palm fronds only.
+- The effect uses one shader time uniform per frond material batch; it does not add per-tree React state, new meshes, or transform uploads.
+- Palm trunks, root positions, stored coordinates, IDs, dimensions, and selection remain unchanged.
+- The effect respects the operating-system reduced-motion preference and pauses its time updates when the document is hidden.
+- No rendering dependency, database migration, farm-data mutation, or deployment was performed.
+- Build, shader compilation on target Android devices, and visual/performance acceptance have **not** yet been verified. Water shimmer, occasional birds, and visit-state choreography remain subsequent slices.
