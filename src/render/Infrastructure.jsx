@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { Html, Text } from '@react-three/drei';
 import { toBufferGeometry } from './geometry.js';
@@ -7,7 +8,61 @@ import { FarmBuildingModel, PrefabricatedPoolModel, EarthenPondModel } from './S
 import { createDrainageChannelGeometry } from '../engine/assets/drainageChannelGeometry.ts';
 import { resolveFarmAssetById } from '../engine/assets/farmAssetCatalog.ts';
 
+
 const ROAD_COLOURS = { compacted_gravel: '#d2c5b0', dirt_track: '#cfc2ac', walkway: '#b8a892' };
+
+/** Restrained shader shimmer for existing water geometry; never changes water shape or levels. */
+function WaterSurfaceMaterial({ color = '#289cb8', roughness = 0.16, metalness = 0.12, transparent = true, opacity = 0.9 }) {
+  const [motionAllowed, setMotionAllowed] = useState(() => (
+    typeof window === 'undefined' || !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+  ));
+  useEffect(() => {
+    const query = window.matchMedia?.('(prefers-reduced-motion: reduce)');
+    if (!query) return undefined;
+    const update = () => setMotionAllowed(!query.matches);
+    update();
+    query.addEventListener?.('change', update);
+    return () => query.removeEventListener?.('change', update);
+  }, []);
+
+  const material = useMemo(() => {
+    const next = new THREE.MeshStandardMaterial({ color, roughness, metalness, transparent, opacity, side: THREE.DoubleSide });
+    next.onBeforeCompile = (shader) => {
+      shader.uniforms.uSarinaWaterTime = { value: 0 };
+      next.userData.sarinaWaterUniform = shader.uniforms.uSarinaWaterTime;
+      shader.vertexShader = shader.vertexShader.replace(
+        '#include <common>',
+        '#include <common>\\nvarying vec2 vSarinaWaterUv;'
+      );
+      shader.vertexShader = shader.vertexShader.replace(
+        '#include <begin_vertex>',
+        '#include <begin_vertex>\\nvSarinaWaterUv = position.xz;'
+      );
+      shader.fragmentShader = shader.fragmentShader.replace(
+        '#include <common>',
+        '#include <common>\\nuniform float uSarinaWaterTime;\\nvarying vec2 vSarinaWaterUv;'
+      );
+      shader.fragmentShader = shader.fragmentShader.replace(
+        '#include <color_fragment>',
+        `#include <color_fragment>
+        float sarinaWaterWave = sin(vSarinaWaterUv.x * 2.4 + uSarinaWaterTime * 0.42)
+          * cos(vSarinaWaterUv.y * 3.1 - uSarinaWaterTime * 0.31);
+        diffuseColor.rgb *= 1.0 + sarinaWaterWave * 0.022;`
+      );
+    };
+    next.customProgramCacheKey = () => 'sarina-water-shimmer-v1';
+    return next;
+  }, [color, roughness, metalness, transparent, opacity]);
+
+  useEffect(() => () => material.dispose(), [material]);
+  useFrame(({ clock }) => {
+    if (!motionAllowed || (typeof document !== 'undefined' && document.visibilityState === 'hidden')) return;
+    const uniform = material.userData.sarinaWaterUniform;
+    if (uniform) uniform.value = clock.elapsedTime;
+  });
+  return <primitive object={material} attach="material" />;
+}
+
 
 /** Generic click/hover wiring for any selectable group. */
 function usePick(id) {
@@ -97,7 +152,7 @@ function DrainageChannelAsset({ w, pick }) {
           </mesh>
           {segment.water && (
             <mesh geometry={segment.water}>
-              <meshStandardMaterial color="#289cb8" roughness={0.12} metalness={0.18} transparent opacity={0.9} side={THREE.DoubleSide} />
+              <WaterSurfaceMaterial color="#289cb8" roughness={0.12} metalness={0.18} opacity={0.9} />
             </mesh>
           )}
           {[-1, 1].map((side) => {
@@ -153,7 +208,7 @@ function ConcreteCanal({ w }) {
         <meshStandardMaterial color="#c2beaf" roughness={0.7} side={THREE.DoubleSide} />
       </mesh>
       <mesh geometry={water} {...pick}>
-        <meshStandardMaterial color="#289cb8" roughness={0.1} metalness={0.3} transparent opacity={0.88} side={THREE.DoubleSide} />
+        <WaterSurfaceMaterial color="#289cb8" roughness={0.1} metalness={0.3} opacity={0.88} />
       </mesh>
       <CanalGates w={w} />
     </group>
