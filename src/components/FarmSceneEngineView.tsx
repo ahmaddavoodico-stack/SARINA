@@ -519,10 +519,13 @@ export default function FarmSceneEngineView({ farm, fields, crops, height = "cla
   const clearSelection = useFarmStore((s: any) => s.clearSelection);
   const [showInspectorPanel, setShowInspectorPanel] = useState(true);
   useEffect(() => { if (inspector) setShowInspectorPanel(true); }, [inspector]);
-  async function confirmPlantPhenology(plantId: string, stage: string) {
+  async function confirmPlantPhenology(plantId: string, stage: string, observedAt: string) {
     setWorkflowBusy(true);
     try {
-      const result = updatePlantPhenology(plantId, { stage, confirmed: true });
+      if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(observedAt) || Number.isNaN(Date.parse(observedAt)) || observedAt > new Date().toISOString().slice(0, 10)) {
+        throw new Error("تاریخ مشاهده معتبر نیست؛ تاریخ امروز یا گذشته را انتخاب کنید.");
+      }
+      const result = updatePlantPhenology(plantId, { stage, confirmed: true, observedAt });
       if (!result?.ok || !result.document) throw new Error(result?.errors?.map((item: any) => item.message).join("؛ ") || "ثبت مرحله رشد انجام نشد.");
       const saved = await db.from("farm_scene_snapshots")
         .update({ scene_document: result.document, generated_at: new Date().toISOString() })
@@ -858,11 +861,13 @@ export default function FarmSceneEngineView({ farm, fields, crops, height = "cla
 }
 
 
-function FarmerAssetInspector({ inspector, onClose, onConfirmPhenology, busy }: { inspector: any; onClose: () => void; onConfirmPhenology: (plantId: string, stage: string) => void; busy: boolean }) {
+function FarmerAssetInspector({ inspector, onClose, onConfirmPhenology, busy }: { inspector: any; onClose: () => void; onConfirmPhenology: (plantId: string, stage: string, observedAt: string) => void; busy: boolean }) {
   const currentStage = (inspector.fields || []).find((field: any) => field.label === "Growth stage")?.value;
   const currentStageKey = currentStage && currentStage !== "Not confirmed" ? currentStage : "";
+  const today = new Date().toISOString().slice(0, 10);
   const [draftStage, setDraftStage] = useState(currentStageKey);
-  useEffect(() => { setDraftStage(currentStageKey); }, [inspector.id, currentStageKey]);
+  const [observedDate, setObservedDate] = useState(today);
+  useEffect(() => { setDraftStage(currentStageKey); setObservedDate(today); }, [inspector.id, currentStageKey]);
   const labels: Record<string, string> = {
     Species: "نوع دارایی", Variety: "رقم", Age: "سن تقریبی", Height: "ارتفاع",
     "Expected yield": "عملکرد پیش‌بینی‌شده", "Growth stage": "مرحله رشد", Type: "نوع", Footprint: "ابعاد",
@@ -932,7 +937,9 @@ function FarmerAssetInspector({ inspector, onClose, onConfirmPhenology, busy }: 
             <option value="">انتخاب مرحله مشاهده‌شده</option>
             {inspector.phenologyStages.map((stage: any) => <option key={stage.key} value={stage.key}>{({ dormant: "دوره خواب", sowing: "کاشت", emergence: "سبزشدن", establishment: "استقرار", bud_break: "بازشدن جوانه", vegetative: "رشد رویشی", flowering: "گل‌دهی", fruit_set: "تشکیل میوه", kimri: "کیمری", khalal: "خلال", rutab: "رطب", tamr: "تمر", bunch_development: "رشد خوشه", veraison: "تغییر رنگ میوه", fruit_development: "رشد میوه", development: "رشد محصول", mature: "رسیدگی", harvested: "برداشت‌شده" } as Record<string, string>)[stage.key] || stage.label}</option>)}
           </select>
-          <button type="button" disabled={!draftStage || busy} onClick={() => onConfirmPhenology(inspector.id, draftStage)} style={{ ...controlStyle, width: "100%", marginTop: 7, background: !draftStage || busy ? "#e4eae3" : "#236b3d", color: !draftStage || busy ? "#788578" : "white", border: 0 }}>{busy ? "در حال ذخیره…" : "تأیید و ذخیره مرحله رشد"}</button>
+          <label style={{ display: "block", marginTop: 7, color: "#526b59", fontSize: 10, fontWeight: 700 }}>تاریخ مشاهده واقعی</label>
+          <input aria-label="تاریخ مشاهده واقعی" type="date" value={observedDate} max={today} onChange={(event) => setObservedDate(event.target.value)} disabled={busy} style={{ width: "100%", minHeight: 36, boxSizing: "border-box", border: "1px solid #c8d8c6", borderRadius: 9, padding: "6px 9px", background: "white", color: "#294a34", fontSize: 12 }} />
+          <button type="button" disabled={!draftStage || !observedDate || observedDate > today || busy} onClick={() => onConfirmPhenology(inspector.id, draftStage, observedDate)} style={{ ...controlStyle, width: "100%", marginTop: 7, background: !draftStage || !observedDate || observedDate > today || busy ? "#e4eae3" : "#236b3d", color: !draftStage || !observedDate || observedDate > today || busy ? "#788578" : "white", border: 0 }}>{busy ? "در حال ذخیره…" : "تأیید و ذخیره مرحله رشد"}</button>
           <div style={{ marginTop: 6, color: "#647866", fontSize: 10, lineHeight: 1.6 }}>این مرحله فقط برای همین گیاه ثبت می‌شود و بدون تأیید شما هیچ باردهی در نقشه نمایش داده نخواهد شد.</div>
         </div>
       )}
