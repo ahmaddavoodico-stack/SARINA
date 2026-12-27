@@ -73,8 +73,8 @@ Predicted flowers/fruits may be shown as a low-opacity preview only when the reg
 ## Implementation status
 
 - [x] Add an evidence-gated regional growing-degree-day forecast utility.
-- [x] Expose forecast generation through the farm engine and persist it separately from farmer observations.
-- [x] Include forecast data in plant-section cache invalidation.
+- [x] Expose forecast generation through the farm engine and farm state store; persist it separately from farmer observations.
+- [x] Include forecast data in plant-section cache invalidation and preserve it when rebuilding farm scene snapshots.
 - [x] Expose forecast stage/window separately from confirmed growth stage in plant inspector data.
 - [x] Add engine tests for forecast-only state and rejection of unapproved profiles.
 - [ ] Connect approved regional profiles and live/archived weather sources.
@@ -82,3 +82,10 @@ Predicted flowers/fruits may be shown as a low-opacity preview only when the reg
 - [ ] Render predicted versus confirmed flowering/fruit visuals in the isometric scene.
 - [ ] Add anonymized, consented case aggregation and specialist-reviewed regional profile updates.
 - [ ] Validate Supabase persistence, reload behaviour, Android performance, and reduced-motion behaviour.
+
+
+## Verification note
+
+- GitHub Actions run 52173986147 executed the farm-scene and SARINA bridge test suite: 91 tests passed, including the two new regional-forecast tests.
+- The same build then stopped at a TypeScript error in the existing scene-snapshot preservation assignment. The assignment has been changed to use an explicit scene-document record type and now preserves both farmer observations and forecasts.
+- A build for that follow-up commit is still required; Vercel deployment checks remain blocked by the team's build-rate limit. No deployment is claimed.
