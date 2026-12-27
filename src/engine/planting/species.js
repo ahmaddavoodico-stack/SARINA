@@ -6,6 +6,33 @@
 export const MODELS = ['palm', 'banana', 'canopy', 'crop'];
 export const CROWN_FORMS = ['rounded', 'upright', 'spreading', 'weeping', 'irregular', 'columnar'];
 
+const PHENOLOGY_STAGES = {
+  date_palm: ['vegetative', 'flowering', 'fruit_set', 'kimri', 'khalal', 'rutab', 'tamr', 'harvested'],
+  banana: ['establishment', 'vegetative', 'flowering', 'bunch_development', 'mature', 'harvested'],
+  grape: ['dormant', 'bud_break', 'vegetative', 'flowering', 'fruit_set', 'bunch_development', 'veraison', 'mature', 'harvested'],
+  annual: ['sowing', 'emergence', 'vegetative', 'flowering', 'fruit_set', 'development', 'mature', 'harvested'],
+  default: ['dormant', 'bud_break', 'vegetative', 'flowering', 'fruit_set', 'fruit_development', 'mature', 'harvested'],
+};
+
+const PHENOLOGY_LABELS = {
+  dormant: 'Dormant', sowing: 'Sowing', emergence: 'Emergence',
+  establishment: 'Establishment', bud_break: 'Bud break', vegetative: 'Vegetative growth',
+  flowering: 'Flowering', fruit_set: 'Fruit set', kimri: 'Kimri',
+  khalal: 'Khalal', rutab: 'Rutab', tamr: 'Tamr',
+  bunch_development: 'Bunch development', veraison: 'Veraison',
+  fruit_development: 'Fruit development', development: 'Crop development',
+  mature: 'Mature', harvested: 'Harvested',
+};
+
+function phenologyFor(id) {
+  const stages = PHENOLOGY_STAGES[id] ?? PHENOLOGY_STAGES.default;
+  return {
+    stages: stages.map((key) => ({ key, label: PHENOLOGY_LABELS[key] ?? key })),
+    requiresConfirmation: true,
+    defaultStage: null,
+  };
+}
+
 const registry = new Map();
 
 function positive(value, fallback) {
@@ -46,6 +73,7 @@ export function registerSpecies(id, def = {}) {
     visualTraits: Array.isArray(def.visualTraits) ? [...def.visualTraits] : [],
     model: def.model,
     assetId: def.assetId ?? null,
+    phenology: phenologyFor(id),
     growth,
     frondCount: def.frondCount ?? 14,
     leafCount: def.leafCount ?? 8,
@@ -78,6 +106,7 @@ export function getSpeciesProfile(id) {
     visualTraits: [...sp.visualTraits],
     model: sp.model,
     assetId: sp.assetId,
+    phenology: { ...sp.phenology, stages: sp.phenology.stages.map((stage) => ({ ...stage })) },
   };
 }
 
