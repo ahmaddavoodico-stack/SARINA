@@ -509,6 +509,7 @@ export default function FarmSceneEngineView({ farm, fields, crops, height = "cla
   const buildingsApproved = infrastructureStageActive && buildingsComplete && buildingApproval?.status === "approved" && buildingApproval?.signature === buildingSignature;
 
   const loadFarm = useFarmStore((s: any) => s.loadFarm);
+  const updatePlantPhenology = useFarmStore((s: any) => s.updatePlantPhenology);
   const loadedSceneCacheKey = useFarmStore((s: any) => s.sceneCacheKey);
   const inspector = useFarmStore((s: any) => s.inspector);
   const summary = useFarmStore((s: any) => s.summary);
@@ -518,6 +519,22 @@ export default function FarmSceneEngineView({ farm, fields, crops, height = "cla
   const clearSelection = useFarmStore((s: any) => s.clearSelection);
   const [showInspectorPanel, setShowInspectorPanel] = useState(true);
   useEffect(() => { if (inspector) setShowInspectorPanel(true); }, [inspector]);
+  async function confirmPlantPhenology(plantId: string, stage: string) {
+    setWorkflowBusy(true);
+    try {
+      const result = updatePlantPhenology(plantId, { stage, confirmed: true });
+      if (!result?.ok || !result.document) throw new Error(result?.errors?.map((item: any) => item.message).join("؛ ") || "ثبت مرحله رشد انجام نشد.");
+      const saved = await db.from("farm_scene_snapshots")
+        .update({ scene_document: result.document, generated_at: new Date().toISOString(), expires_at: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString() })
+        .eq("farm_id", farm.id).select("farm_id").maybeSingle();
+      if (saved.error) throw saved.error;
+      if (!saved.data) throw new Error("نسخه ذخیره‌شده نقشه پیدا نشد؛ مرحله رشد فقط در حافظه فعال باقی ماند.");
+      invalidateMemoryCache("farm-scene:" + farm.id + ":");
+      setWorkflowNotice("مرحله رشد گیاه با تأیید شما در پرونده مزرعه ذخیره شد.");
+    } catch (error) {
+      setWorkflowNotice(error instanceof Error ? error.message : "ذخیره مرحله رشد انجام نشد.");
+    } finally { setWorkflowBusy(false); }
+  }
   const setCameraMode = useFarmStore((s: any) => s.setCameraMode);
   const fieldKey = useMemo(() => JSON.stringify(fields.map((f) => [f.id, f.boundary, f.area])), [fields]);
   const cropKey = useMemo(() => JSON.stringify(crops.map((c) => [c.id, c.status, c.crop_id, c.crop_label, c.variety_label, c.crop_role, c.tree_age_years, c.tree_count, c.plant_spacing_m, c.row_spacing_m, c.planting_pattern, c.planted_area, c.area_unit])), [crops]);
@@ -694,6 +711,8 @@ export default function FarmSceneEngineView({ farm, fields, crops, height = "cla
           if (confirmedFeaturesResult?.error) throw confirmedFeaturesResult.error;
           const confirmedFeatures = confirmedFeaturesResult?.data || featureResult.data || [];
           const built = buildDocument(farm, fields, crops, treeResult.data || [], assetResult.data || [], confirmedFeatures, osmFeatures, registrationDraftResult.data);
+          // Preserve farmer-confirmed per-plant phenology when rebuilding a scene from changed farm inputs.
+          built.document.plantObservations = savedSnapshot?.scene_document?.plantObservations || {};
           const gisTotal = osmFeatures.counts.roads + osmFeatures.counts.waterways;
           const nextGisStatus = gisTotal > 0
             ? `دریافت شد: ${osmFeatures.counts.roads} راه، ${osmFeatures.counts.waterways} آبراه`
@@ -768,7 +787,7 @@ export default function FarmSceneEngineView({ farm, fields, crops, height = "cla
           {inspector && <button type="button" aria-expanded={showInspectorPanel} onClick={() => setShowInspectorPanel((v) => !v)} style={{ ...controlStyle, background: showInspectorPanel ? "#edf5ec" : "#ffffffed" }}>اطلاعات دارایی</button>}
         </div>
         {(showLayers || (inspector && showInspectorPanel)) && <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 250px), 1fr))", gap: 8, alignItems: "start" }}>
-          {inspector && showInspectorPanel && <FarmerAssetInspector inspector={inspector} onClose={() => setShowInspectorPanel(false)} />}
+          {inspector && showInspectorPanel && <FarmerAssetInspector inspector={inspector} onClose={() => setShowInspectorPanel(false)} onConfirmPhenology={confirmPlantPhenology} busy={workflowBusy} />}
           {showLayers && <div dir="rtl" style={{ maxHeight: 180, overflow: "auto", background: "#ffffffed", border: "1px solid #cbd9c8", borderRadius: 12, padding: 9, color: "#294a34", fontSize: 11, boxShadow: "0 2px 10px #203b2810" }}>
             <div role="status" aria-live="polite" style={{ marginBottom: 7, padding: "7px 8px", borderRadius: 8, background: "#eef5ec", color: "#31543c", fontSize: 10, lineHeight: 1.5 }}>{gisStatus}</div>
             {layerList.map((layer: any) => <label key={layer.key} style={{ display: "flex", justifyContent: "space-between", gap: 8, padding: "5px 2px" }}><span>{layer.label} ({layer.count})</span><input type="checkbox" checked={layers[layer.key] !== false} onChange={() => toggleLayer(layer.key)} /></label>)}
@@ -837,15 +856,19 @@ export default function FarmSceneEngineView({ farm, fields, crops, height = "cla
 }
 
 
-function FarmerAssetInspector({ inspector, onClose }: { inspector: any; onClose: () => void }) {
+function FarmerAssetInspector({ inspector, onClose, onConfirmPhenology, busy }: { inspector: any; onClose: () => void; onConfirmPhenology: (plantId: string, stage: string) => void; busy: boolean }) {
+  const currentStage = (inspector.fields || []).find((field: any) => field.label === "Growth stage")?.value;
+  const currentStageKey = currentStage && currentStage !== "Not confirmed" ? currentStage : "";
+  const [draftStage, setDraftStage] = useState(currentStageKey);
+  useEffect(() => { setDraftStage(currentStageKey); }, [inspector.id, currentStageKey]);
   const labels: Record<string, string> = {
     Species: "نوع دارایی", Variety: "رقم", Age: "سن تقریبی", Height: "ارتفاع",
-    "Expected yield": "عملکرد پیش‌بینی‌شده", Type: "نوع", Footprint: "ابعاد",
+    "Expected yield": "عملکرد پیش‌بینی‌شده", "Growth stage": "مرحله رشد", Type: "نوع", Footprint: "ابعاد",
     Surface: "نوع سطح", Width: "عرض", Channel: "نوع مسیر آب", Depth: "عمق",
     "Design water level": "ارتفاع آب", "Soil zone": "ناحیه خاک",
   };
   const allowed: Record<string, string[]> = {
-    plant: ["Species", "Variety", "Age", "Height", "Expected yield"],
+    plant: ["Species", "Variety", "Age", "Height", "Expected yield", "Growth stage"],
     structure: ["Type", "Footprint", "Height"],
     road: ["Surface", "Width"],
     waterway: ["Channel", "Width", "Depth", "Design water level"],
@@ -897,6 +920,17 @@ function FarmerAssetInspector({ inspector, onClose }: { inspector: any; onClose:
       ) : (
         <div style={{ background: "#f5f8f4", borderRadius: 11, padding: 11, color: "#78877b", fontSize: 11, lineHeight: 1.8 }}>
           هنوز مشخصات تکمیلی برای این مورد ثبت نشده است.
+        </div>
+      )}
+      {inspector.kind === "plant" && Array.isArray(inspector.phenologyStages) && inspector.phenologyStages.length > 0 && (
+        <div style={{ marginTop: 12, padding: 10, borderRadius: 11, background: "#edf5ec", border: "1px solid #d5e5d4" }}>
+          <div style={{ fontSize: 11, fontWeight: 800, color: "#31543c", marginBottom: 7 }}>ثبت مرحله واقعی رشد</div>
+          <select aria-label="مرحله رشد گیاه" value={draftStage} onChange={(event) => setDraftStage(event.target.value)} disabled={busy} style={{ width: "100%", minHeight: 38, border: "1px solid #c8d8c6", borderRadius: 9, padding: "6px 9px", background: "white", color: "#294a34", fontSize: 12 }}>
+            <option value="">انتخاب مرحله مشاهده‌شده</option>
+            {inspector.phenologyStages.map((stage: any) => <option key={stage.key} value={stage.key}>{stage.label}</option>)}
+          </select>
+          <button type="button" disabled={!draftStage || busy} onClick={() => onConfirmPhenology(inspector.id, draftStage)} style={{ ...controlStyle, width: "100%", marginTop: 7, background: !draftStage || busy ? "#e4eae3" : "#236b3d", color: !draftStage || busy ? "#788578" : "white", border: 0 }}>{busy ? "در حال ذخیره…" : "تأیید و ذخیره مرحله رشد"}</button>
+          <div style={{ marginTop: 6, color: "#647866", fontSize: 10, lineHeight: 1.6 }}>این مرحله فقط برای همین گیاه ثبت می‌شود و بدون تأیید شما هیچ باردهی در نقشه نمایش داده نخواهد شد.</div>
         </div>
       )}
     </section>
