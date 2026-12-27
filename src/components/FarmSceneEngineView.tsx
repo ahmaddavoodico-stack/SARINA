@@ -525,7 +525,7 @@ export default function FarmSceneEngineView({ farm, fields, crops, height = "cla
       const result = updatePlantPhenology(plantId, { stage, confirmed: true });
       if (!result?.ok || !result.document) throw new Error(result?.errors?.map((item: any) => item.message).join("؛ ") || "ثبت مرحله رشد انجام نشد.");
       const saved = await db.from("farm_scene_snapshots")
-        .update({ scene_document: result.document, generated_at: new Date().toISOString(), expires_at: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString() })
+        .update({ scene_document: result.document, generated_at: new Date().toISOString() })
         .eq("farm_id", farm.id).select("farm_id").maybeSingle();
       if (saved.error) throw saved.error;
       if (!saved.data) throw new Error("نسخه ذخیره‌شده نقشه پیدا نشد؛ مرحله رشد فقط در حافظه فعال باقی ماند.");
