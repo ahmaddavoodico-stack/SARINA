@@ -556,7 +556,7 @@ function ConnectionDiagram() {
 
 function farmGalleryVisitorKey(){try{let key=localStorage.getItem("sarina_farm_gallery_visitor_v1");if(!key){key=crypto.randomUUID();localStorage.setItem("sarina_farm_gallery_visitor_v1",key);}return key;}catch{return crypto.randomUUID();}}
 function FarmGalleryModal({sellerId,onClose}){
- const [profile,setProfile]=useState(null),[posts,setPosts]=useState([]),[loading,setLoading]=useState(true),[error,setError]=useState(""),[selectedPost,setSelectedPost]=useState(null),[likedIds,setLikedIds]=useState(()=>{try{return JSON.parse(localStorage.getItem("sarina_farm_gallery_liked_v1")||"[]");}catch{return [];}});
+ const [profile,setProfile]=useState(null),[posts,setPosts]=useState([]),[products,setProducts]=useState([]),[loading,setLoading]=useState(true),[error,setError]=useState(""),[selectedPost,setSelectedPost]=useState(null),[likedIds,setLikedIds]=useState(()=>{try{return JSON.parse(localStorage.getItem("sarina_farm_gallery_liked_v1")||"[]");}catch{return [];}});
  useEffect(()=>{let alive=true;(async()=>{
   if(!supabase){setError("اتصال گالری در دسترس نیست.");setLoading(false);return;}
   const {data:profileRow,error:profileError}=await supabase.from("farm_gallery_profiles_public").select("seller_id,display_name,region,city,farm_id,farm_name").eq("seller_id",sellerId).maybeSingle();
