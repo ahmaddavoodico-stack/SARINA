@@ -104,3 +104,14 @@ The experience has three states:
 - Bird updates stop when the document is hidden and the birds are removed when reduced motion is requested.
 - No farm data, GIS geometry, scene asset identity, or deployment was changed.
 - Build and visual validation for this slice are pending; confirm bird scale, silhouette, flight height, and Android frame-time before enabling beyond the prototype.
+
+
+## Implementation log — cinematic farm entry prototype
+
+- The management camera now distinguishes three presentation-only visit states using a small local timestamp: first visit, ordinary return, and return after 14+ days.
+- First visit begins from a high aerial viewpoint and eases down to the existing isometric camera preset.
+- A return after a long absence begins from a diagonal overview and eases into the same isometric preset; ordinary visits keep the existing immediate camera framing.
+- The visit marker is stored locally only. It does not create, infer, or modify farm events, growth, health, planting, harvesting, or any farm record.
+- The intro is skipped when the device requests reduced motion. Existing camera controls, selection, editing, and first-person mode remain the owners of their normal interactions.
+- No new package, database field, server request, or GIS processing was introduced.
+- Build and visual timing checks are pending. Confirm camera start framing, clipping, mobile smoothness, and that changing farms/presets does not replay the intro unexpectedly before production release.
