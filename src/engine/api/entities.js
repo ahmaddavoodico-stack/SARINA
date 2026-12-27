@@ -60,6 +60,7 @@ export function buildEntityIndex(farm, model, telemetry) {
       { label: 'Age', value: a.ageYears === null ? null : `${a.ageYears} years`, source: 'record' },
       { label: 'Height', value: a.heightM === null ? null : `${a.heightM.toFixed(1)} m`, source: a.heightSource === 'record' ? 'record' : 'estimated', detail: a.heightSource === 'record' ? null : 'Estimated from species growth curve' },
       { label: 'Expected yield', value: a.expectedYieldKg === null ? null : `${a.expectedYieldKg} kg`, source: 'record', detail: 'Expected, not harvested' },
+      { label: 'Growth stage', value: a.phenology?.status === 'confirmed' ? a.phenology.stage : 'Not confirmed', source: a.phenology?.status === 'confirmed' ? 'record' : 'unknown', detail: a.phenology?.observedAt ? `Farmer confirmed · ${a.phenology.observedAt}` : 'No farmer-confirmed observation' },
       { label: 'Planting', value: r.plantingId, source: 'record' },
     ];
     for (const f of telemetryFields(telemetry[r.id])) fields.push(f);
