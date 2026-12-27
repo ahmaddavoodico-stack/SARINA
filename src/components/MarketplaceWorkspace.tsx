@@ -6,7 +6,7 @@ import MarketplaceShareCard from "./MarketplaceShareCard";
 import SarinaSalesChat from "./SarinaSalesChat";
 
 type Category={id:string;code:string;name_fa:string;name_en:string;market_section:string;sort_order:number};
-type Product={id:string;seller_id:string;category_id:string;market_section:string;name:string;description:string|null;specifications:Record<string,unknown>;pricing_model:string;price:number|string|null;currency:string;unit_label:string;minimum_order_qty:number|string;stock_qty:number|string|null;reserved_qty:number|string;origin_country:string|null;origin_region:string|null;quality_grade:string|null;image_urls:unknown;regulated:boolean;regulatory_status:string;regulatory_reviewed_at:string|null;is_sarina_premium:boolean};
+type Product={id:string;seller_id:string;category_id:string;market_section:string;name:string;description:string|null;specifications:Record<string,unknown>;pricing_model:string;price:number|string|null;currency:string;unit_label:string;minimum_order_qty:number|string;stock_qty:number|string|null;reserved_qty:number|string;supply_mode:string;production_capacity_qty:number|string|null;production_lead_time_days:number|null;production_minimum_qty:number|string|null;production_notes:string|null;origin_country:string|null;origin_region:string|null;quality_grade:string|null;image_urls:unknown;regulated:boolean;regulatory_status:string;regulatory_reviewed_at:string|null;is_sarina_premium:boolean};
 type Seller={id:string;display_name:string;seller_type:string;country_code:string|null;region:string|null;city:string|null;verification_status:string};
 type FarmCrop={crop_id:string;crop_label:string|null;variety_label:string|null;crop_role:string};
 type ProductFit={score:number;cropMatches:string[];topicMatches:string[]};
@@ -65,7 +65,9 @@ export default function MarketplaceWorkspace({userId,role}:{userId:string|null;r
  const[cartBusy,setCartBusy]=useState(false);
  const[quoteProductId,setQuoteProductId]=useState<string|null>(null);
  const[quoteQuantity,setQuoteQuantity]=useState("1");
- const[quoteMessage,setQuoteMessage]=useState("");
+const[quoteMessage,setQuoteMessage]=useState("");
+ const[quoteRequestKind,setQuoteRequestKind]=useState<"price_quote"|"custom_production">("price_quote");
+ const[requestedDeliveryDate,setRequestedDeliveryDate]=useState("");
  const[refreshedAt,setRefreshedAt]=useState<Date|null>(null);
  const[farmCropLabels,setFarmCropLabels]=useState<string[]>([]);
  const[approvedRecommendationText,setApprovedRecommendationText]=useState<string[]>([]);
@@ -78,7 +80,7 @@ export default function MarketplaceWorkspace({userId,role}:{userId:string|null;r
    const client=supabase as any;
    const [categoryResult,productResult,farmerOfferResult]=await Promise.all([
     client.from("marketplace_categories").select("id,code,name_fa,name_en,market_section,sort_order").eq("is_active",true).order("sort_order",{ascending:true}),
-    client.from("marketplace_products").select("id,seller_id,category_id,market_section,name,description,specifications,pricing_model,price,currency,unit_label,minimum_order_qty,stock_qty,reserved_qty,origin_country,origin_region,quality_grade,image_urls,regulated,regulatory_status,regulatory_reviewed_at,is_sarina_premium").eq("status","published").order("published_at",{ascending:false}).limit(80),
+client.from("marketplace_products").select("id,seller_id,category_id,market_section,name,description,specifications,pricing_model,price,currency,unit_label,minimum_order_qty,stock_qty,reserved_qty,supply_mode,production_capacity_qty,production_lead_time_days,production_minimum_qty,production_notes,origin_country,origin_region,quality_grade,image_urls,regulated,regulatory_status,regulatory_reviewed_at,is_sarina_premium").eq("status","published").order("published_at",{ascending:false}).limit(80),
    client.from("marketplace_produce_offers_public").select("id,product_id,name,description,image_urls,origin_country,origin_region,availability_state,expected_quantity,unit_label,quantity_source,quantity_confidence,expected_ready_date,packaging_capabilities,quality_claims,quality_evidence_status,buyer_disclosure_level,producer_label,created_at").order("created_at",{ascending:false}).limit(60)
    ]);
    if(categoryResult.error)throw categoryResult.error;
@@ -175,14 +177,21 @@ export default function MarketplaceWorkspace({userId,role}:{userId:string|null;r
   }catch(e){setError(e instanceof Error?e.message:"افزودن محصول به سبد انجام نشد.");}
   finally{setCartBusy(false);}
  }
- async function submitQuote(product:Product){
+ async function submitQuote(product:Product,requestKind: "price_quote"|"custom_production"=quoteRequestKind){
   if(!supabase||!userId)return;
   const quantity=Number(quoteQuantity);
-  if(!Number.isFinite(quantity)||quantity<Number(product.minimum_order_qty)){setError("مقدار درخواست قیمت نباید از حداقل سفارش محصول کمتر باشد.");return;}
-  if(quoteMessage.trim().length<3){setError("برای درخواست قیمت، توضیح کوتاهی بنویسید.");return;}
+  const minimum=requestKind==="custom_production"?Math.max(Number(product.minimum_order_qty)||1,Number(product.production_minimum_qty)||0):Number(product.minimum_order_qty);
+  if(!Number.isFinite(quantity)||quantity<minimum){setError("مقدار درخواستی کمتر از حداقل مقدار مجاز این محصول است.");return;}
+  if(requestKind==="custom_production"&&product.production_capacity_qty!==null&&quantity>Number(product.production_capacity_qty)){setError("مقدار درخواستی از ظرفیت اعلام‌شده تولید بیشتر است.");return;}
+  if(quoteMessage.trim().length<3){setError(requestKind==="custom_production"?"لطفاً توضیح کوتاهی درباره سفارش تولید بنویسید.":"برای درخواست قیمت، توضیح کوتاهی بنویسید.");return;}
   setCartBusy(true);setError("");setNotice("");
-  try{const {error}=await (supabase as any).rpc("create_marketplace_quote_request",{p_seller_id:product.seller_id,p_product_id:product.id,p_quantity:quantity,p_unit_label:product.unit_label,p_message:quoteMessage.trim()});if(error)throw error;setQuoteProductId(null);setQuoteMessage("");setQuoteQuantity("1");setNotice("درخواست استعلام قیمت ثبت شد؛ پاسخ فروشنده در بخش سبد خرید نمایش داده می‌شود.");}
-  catch(e){setError(e instanceof Error?e.message:"ثبت درخواست قیمت انجام نشد.");}
+  try{
+   const rpcName=requestKind==="custom_production"?"create_marketplace_production_request":"create_marketplace_quote_request";
+   const args={p_seller_id:product.seller_id,p_product_id:product.id,p_quantity:quantity,p_unit_label:product.unit_label,p_message:quoteMessage.trim(),...(requestKind==="custom_production"?{p_requested_delivery_date:requestedDeliveryDate||null}:{})};
+   const {error}=await (supabase as any).rpc(rpcName,args);if(error)throw error;
+   setQuoteProductId(null);setQuoteMessage("");setQuoteQuantity("1");setRequestedDeliveryDate("");
+   setNotice(requestKind==="custom_production"?"درخواست تولید سفارشی ثبت شد؛ ادامه هماهنگی در صندوق گفت‌وگو با فروشنده انجام می‌شود.":"درخواست استعلام قیمت ثبت شد؛ پاسخ فروشنده در صندوق گفت‌وگو نمایش داده می‌شود.");
+  }catch(e){setError(e instanceof Error?e.message:"ثبت درخواست انجام نشد.");}
   finally{setCartBusy(false);}
  }
  return <section className="marketplace-workspace" dir="rtl">
@@ -224,12 +233,13 @@ export default function MarketplaceWorkspace({userId,role}:{userId:string|null;r
       <p>{product.description||"توضیحات تکمیلی این محصول هنوز ثبت نشده است."}</p>{fit.cropMatches.length>0&&<small className="marketplace-fit-reason">سازگار با کشت ثبت‌شده: {fit.cropMatches.join("، ")}</small>}{fit.topicMatches.length>0&&<small className="marketplace-fit-reason">مرتبط با توصیه تأییدشده متخصص</small>}
       <div className="marketplace-seller"><Store size={14}/><span>{seller?.display_name||"فروشنده تأییدشده"}</span>{seller?.seller_type==="specialist"&&<small className="marketplace-seller-type">متخصص تأییدشده</small>}{seller?.seller_type==="company"&&<small className="marketplace-seller-type">شرکت تأییدشده</small>}{seller?.verification_status==="verified"&&<BadgeCheck size={14}/>}</div>
       <div className="marketplace-origin">{[product.origin_region,product.origin_country].filter(Boolean).length?"مبدأ اعلامی فروشنده: "+[product.origin_region,product.origin_country].filter(Boolean).join("، "):"مبدأ ثبت نشده"}{product.quality_grade?" · کیفیت اعلامی فروشنده: "+product.quality_grade:""}</div>
-      <div className="marketplace-product-footer"><strong>{product.pricing_model==="request_quote"?"قیمت با استعلام":formatPrice(product.price,product.currency,product.unit_label)}</strong><small>حداقل سفارش: {Number(product.minimum_order_qty).toLocaleString("fa-IR")} {product.unit_label}</small></div>
+<div className="marketplace-product-footer"><strong>{product.pricing_model==="request_quote"?"قیمت با استعلام":formatPrice(product.price,product.currency,product.unit_label)}</strong><small>حداقل سفارش: {Number(product.minimum_order_qty).toLocaleString("fa-IR")} {product.unit_label}</small>{product.supply_mode!=="ready_stock"&&<small>امکان تولید سفارشی{product.production_lead_time_days!==null?" · آماده‌سازی حدود "+Number(product.production_lead_time_days).toLocaleString("fa-IR")+" روز":""}</small>}</div>
       <div className="marketplace-public-actions"><button className="marketplace-share-inline" type="button" aria-label="هم‌رسانی محصول" onClick={()=>void shareMarketplaceItem("catalog_product",product.id,product.name,product.description)}><Share2 size={14}/><span>هم‌رسانی</span></button><button className="marketplace-share-inline detail" type="button" onClick={()=>setSharedItem({type:"catalog_product",id:product.id})}>مشاهده جزئیات</button></div>
-      {product.pricing_model==="fixed"?<button className="marketplace-action" type="button" disabled={cartBusy} onClick={()=>userId?void addToCart(product):setNotice("برای افزودن محصول به سبد خرید، ابتدا در SARINA ثبت‌نام کنید یا وارد حساب شوید.")}>{cartBusy?"در حال ثبت...":userId?"افزودن به سبد خرید":"ورود برای خرید"}</button>:<>
-       <button className="marketplace-action secondary" type="button" disabled={cartBusy} onClick={()=>{if(!userId){setNotice("برای درخواست قیمت و گفت‌وگو با فروشنده، ابتدا در SARINA ثبت‌نام کنید یا وارد حساب شوید.");return;}setQuoteProductId(quoteProductId===product.id?null:product.id);setQuoteQuantity(String(product.minimum_order_qty));setQuoteMessage("");setError("");}}>{quoteProductId===product.id?"بستن فرم":userId?"درخواست قیمت":"ورود برای استعلام قیمت"}</button>
-       {quoteProductId===product.id&&<div className="marketplace-quote-form"><label>مقدار موردنیاز<input type="number" min={Number(product.minimum_order_qty)} step="0.01" value={quoteQuantity} onChange={e=>setQuoteQuantity(e.target.value)}/></label><label>توضیح درخواست<textarea rows={2} value={quoteMessage} onChange={e=>setQuoteMessage(e.target.value)} placeholder="مقدار، زمان و شرایط موردنیاز را بنویسید."/></label><button type="button" disabled={cartBusy} onClick={()=>void submitQuote(product)}>ارسال درخواست قیمت</button></div>}
-      </>}
+       {product.pricing_model==="fixed"&&product.supply_mode!=="made_to_order"&&<button className="marketplace-action" type="button" disabled={cartBusy} onClick={()=>userId?void addToCart(product):setNotice("برای افزودن محصول به سبد خرید، ابتدا در SARINA ثبت‌نام کنید یا وارد حساب شوید.")}>{cartBusy?"در حال ثبت...":userId?"افزودن به سبد خرید":"ورود برای خرید"}</button>}
+       {(product.pricing_model==="request_quote"||product.supply_mode!=="ready_stock")&&<>
+        <button className="marketplace-action secondary" type="button" disabled={cartBusy} onClick={()=>{if(!userId){setNotice("برای ثبت درخواست و گفت‌وگو با خانواده تولیدکننده، ابتدا در SARINA وارد شوید.");return;}const custom=product.supply_mode!=="ready_stock";setQuoteRequestKind(custom?"custom_production":"price_quote");setQuoteProductId(quoteProductId===product.id?null:product.id);setQuoteQuantity(String(custom?Math.max(Number(product.minimum_order_qty)||1,Number(product.production_minimum_qty)||0):product.minimum_order_qty));setRequestedDeliveryDate("");setQuoteMessage("");setError("");}}>{quoteProductId===product.id?"بستن فرم":product.supply_mode!=="ready_stock"?"درخواست تولید سفارشی":userId?"درخواست قیمت":"ورود برای استعلام قیمت"}</button>
+        {quoteProductId===product.id&&<div className="marketplace-quote-form"><label>مقدار موردنیاز<input type="number" min={quoteRequestKind==="custom_production"?Math.max(Number(product.minimum_order_qty)||1,Number(product.production_minimum_qty)||0):Number(product.minimum_order_qty)} max={quoteRequestKind==="custom_production"&&product.production_capacity_qty!==null?Number(product.production_capacity_qty):undefined} step="0.01" value={quoteQuantity} onChange={e=>setQuoteQuantity(e.target.value)}/></label>{quoteRequestKind==="custom_production"&&<><label>زمان موردنظر برای تحویل (اختیاری)<input type="date" min={new Date().toISOString().slice(0,10)} value={requestedDeliveryDate} onChange={e=>setRequestedDeliveryDate(e.target.value)}/></label><small>ظرفیت اعلامی: {product.production_capacity_qty===null?"ثبت نشده":Number(product.production_capacity_qty).toLocaleString("fa-IR")+" "+product.unit_label}{product.production_notes?" · "+product.production_notes:""}</small></>}<label>{quoteRequestKind==="custom_production"?"توضیح سفارش":"توضیح درخواست"}<textarea rows={2} value={quoteMessage} onChange={e=>setQuoteMessage(e.target.value)} placeholder={quoteRequestKind==="custom_production"?"مثلاً ۳۰ شیشه رب خانگی با بسته‌بندی نیم‌کیلویی؛ لطفاً زمان و قیمت را اعلام کنید.":"مقدار، زمان و شرایط موردنیاز را بنویسید."}/></label><button type="button" disabled={cartBusy} onClick={()=>void submitQuote(product,quoteRequestKind)}>{quoteRequestKind==="custom_production"?"ارسال درخواست تولید سفارشی":"ارسال درخواست قیمت"}</button></div>}
+       </>}
      </div>
     </article>;
    })}</div>}
