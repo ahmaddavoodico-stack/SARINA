@@ -14,7 +14,7 @@ type OfferDraft={quantity:string;price:string;date:string;notes:string};
 const db=supabase as any;
 const supplyModeLabels:Record<string,string>={ready_stock:"فقط موجودی آماده",made_to_order:"تولید پس از سفارش",stock_and_made_to_order:"موجودی آماده + تولید سفارشی"};
 const currencyLabels:Record<string,string>={IRR:"ریال",USD:"دلار",EUR:"یورو",AED:"درهم",TRY:"لیر",AZN:"منات"};
-const statusLabels:Record<string,string>={pending:"در انتظار بررسی",verified:"تأییدشده",rejected:"نیازمند اصلاح",suspended:"تعلیق‌شده",draft:"پیش‌نویس",published:"منتشرشده",archived:"بایگانی‌شده",open:"در انتظار پاسخ",responded:"پاسخ داده‌شده",declined:"ردشده",closed:"بسته‌شده",awaiting_payment:"در انتظار پرداخت",paid:"پرداخت‌شده",cancelled:"لغوشده",processing:"در حال آماده‌سازی",shipped:"ارسال‌شده",delivered:"تحویل‌شده"};
+const statusLabels:Record<string,string>={pending:"در انتظار بررسی",verified:"تأییدشده",rejected:"نیازمند اصلاح",suspended:"تعلیق‌شده",draft:"پیش‌نویس",published:"منتشرشده",archived:"بایگانی‌شده",open:"در انتظار پاسخ",responded:"پاسخ داده‌شده",accepted:"پذیرفته‌شده",declined:"ردشده",closed:"بسته‌شده",awaiting_payment:"در انتظار پرداخت",paid:"پرداخت‌شده",cancelled:"لغوشده",processing:"در حال آماده‌سازی",shipped:"ارسال‌شده",delivered:"تحویل‌شده"};
 
 export default function FarmerStoreWorkspace({userId,enabled}:{userId:string;enabled:boolean}){
  const [seller,setSeller]=useState<Seller|null>(null);
