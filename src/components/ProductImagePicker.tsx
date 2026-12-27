@@ -3,10 +3,10 @@ import {Images,Trash2,UploadCloud} from "lucide-react";
 import {supabase} from "../lib/supabase";
 
 type GalleryPhoto={id:string;image_path:string;caption:string|null;category_code:string};
-type Props={sellerId:string;farmIds:string[];value:string;selectedGalleryPostId:string;categoryCode?:string;onChange:(url:string)=>void;onGalleryPostChange:(id:string)=>void;disabled?:boolean};
+type Props={sellerId:string;farmIds?:string[];value:string;selectedGalleryPostId?:string;categoryCode?:string;onChange:(url:string)=>void;onGalleryPostChange?:(id:string)=>void;disabled?:boolean};
 const fallback:Record<string,string>={fruits:"🍎",grains:"🌾",vegetables:"🥬",dates:"🌴",nuts_dried:"🥜",dairy:"🥛",local_eggs:"🥚",local_tomato_paste:"🍅",fertilizers:"🌱",crop_protection:"🌿",seeds:"🌱",seedlings:"🌱",irrigation:"💧",machinery:"🚜",tools:"🧰",technology:"📡",other:"🌾",default:"🌱"};
 const categoryLabels:Record<string,string>={product:"محصول",harvest:"برداشت",cultivation:"کاشت و داشت",farm_life:"زندگی مزرعه",livestock:"دام و طیور",family_activity:"فعالیت خانوادگی",other:"سایر"};
-export default function ProductImagePicker({sellerId,farmIds,value,selectedGalleryPostId,categoryCode,onChange,onGalleryPostChange,disabled=false}:Props){
+export default function ProductImagePicker({sellerId,farmIds=[],value,selectedGalleryPostId="",categoryCode,onChange,onGalleryPostChange=()=>{},disabled=false}:Props){
  const input=useRef<HTMLInputElement>(null);const[busy,setBusy]=useState(false);const[error,setError]=useState("");const[gallery,setGallery]=useState<GalleryPhoto[]>([]);const[galleryLoading,setGalleryLoading]=useState(false);
  useEffect(()=>{let active=true;async function loadGallery(){if(!supabase||!farmIds.length){setGallery([]);return;}setGalleryLoading(true);const {data,error}=await (supabase as any).from("farm_gallery_posts").select("id,image_path,caption,category_code").in("farm_id",farmIds).order("created_at",{ascending:false}).limit(100);if(!active)return;if(error)setError("دریافت گالری مزرعه انجام نشد: "+error.message);else setGallery((data||[]) as GalleryPhoto[]);setGalleryLoading(false);}void loadGallery();return()=>{active=false;};},[farmIds.join(",")]);
  const remove=()=>{onChange("");onGalleryPostChange("");};
