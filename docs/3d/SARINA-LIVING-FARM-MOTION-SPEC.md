@@ -137,3 +137,13 @@ The experience has three states:
 - Removed unconditional decorative fruit generation from both date palms and banana plants. The renderer must not depict fruit merely because a plant belongs to a fruit-bearing species.
 - This is the data/validation foundation, not the complete farmer-facing phenology workflow: persistence, per-plant editing/confirmation UI, crop-specific stage geometry, and stage-to-visual transitions remain to be wired and validated.
 - No planting locations, plant IDs, measured dimensions, farm boundaries, or yield records were changed. Build, automated tests, and Android visual validation remain pending.
+
+
+## Farmer-confirmed plant phenology
+
+- Plant observations are stored per generated plant ID in `plantObservations` within the farm scene document.
+- A stage is accepted only when it belongs to that plant species' phenology catalogue and the farmer explicitly confirms it; calendar estimates never create a confirmed stage.
+- Phenology observations are included in the plant-section cache key so a confirmed stage rebuilds plant presentation without rebuilding unrelated GIS sections.
+- Farm scene snapshots preserve these observations when source farm geometry or crop inputs are refreshed.
+- The farm inspector exposes species-specific stage choices and persists the updated scene document to the owner-controlled `farm_scene_snapshots` row.
+- Fruit-bearing visuals remain gated by a confirmed stage; absence of a confirmed observation means no fruit is rendered.
