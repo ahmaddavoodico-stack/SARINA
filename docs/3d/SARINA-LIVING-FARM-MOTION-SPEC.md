@@ -94,3 +94,13 @@ The experience has three states:
 - No new meshes, dependencies, data writes, migrations, or deployment.
 - Visual verification on actual farm scenes and Android devices remains pending; if the effect is too strong or affects shader compatibility, the safe fallback is the existing static water material.
 - Bird motion remains queued after the wind and water passes are visually/performance-checked.
+
+
+## Implementation log — ambient bird-flight prototype
+
+- Added a small flock of two birds on coarse-pointer devices and three on other devices, following deterministic, bounded elliptical paths above the existing palm canopy.
+- Flight height is derived from existing palm-frond transforms; the birds are render-only decoration and are not added to farm records, asset selection, or persistence.
+- Wing geometry and material are shared within each bird; no external model, texture, package, shadow casting, or audio was added.
+- Bird updates stop when the document is hidden and the birds are removed when reduced motion is requested.
+- No farm data, GIS geometry, scene asset identity, or deployment was changed.
+- Build and visual validation for this slice are pending; confirm bird scale, silhouette, flight height, and Android frame-time before enabling beyond the prototype.
