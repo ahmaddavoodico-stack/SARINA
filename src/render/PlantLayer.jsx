@@ -126,7 +126,7 @@ function PartMesh({ part, geometry, visible, selIndex, hovIndex, onPick, onHover
         next.userData.sarinaWindUniform = shader.uniforms.uSarinaWindTime;
         shader.vertexShader = shader.vertexShader.replace(
           '#include <common>',
-          '#include <common>\\nuniform float uSarinaWindTime;'
+          '#include <common>\nuniform float uSarinaWindTime;'
         );
         shader.vertexShader = shader.vertexShader.replace(
           '#include <begin_vertex>',
