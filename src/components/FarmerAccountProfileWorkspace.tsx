@@ -81,6 +81,8 @@ export default function FarmerAccountProfileWorkspace({session}:{session:Session
   if(!supabase||busy)return;
   setBusy(true);setError("");
   try{
+   const {data:linkedProducts,error:linkError}=await (supabase as any).from("marketplace_product_gallery_images").select("product_id").eq("gallery_post_id",post.id);if(linkError)throw linkError;
+   if((linkedProducts||[]).length)throw new Error("این تصویر در معرفی یک یا چند محصول استفاده شده است. ابتدا اتصال آن را از محصولات بردارید؛ تصویر اصلی برای جلوگیری از خراب‌شدن معرفی محصولات حذف نشد.");
    const {error:storageError}=await supabase.storage.from("farm-gallery-images").remove([post.image_path]);if(storageError)throw storageError;
    const {error:deleteError}=await (supabase as any).from("farm_gallery_posts").delete().eq("id",post.id);if(deleteError)throw deleteError;
    setGalleryPosts(rows=>rows.filter(item=>item.id!==post.id));setSelectedPost(null);setNotice("تصویر از گالری عمومی حذف شد.");
