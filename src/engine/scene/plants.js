@@ -83,7 +83,7 @@ function buildBatch(sp, list, farmSeed) {
 
   if (sp.model === 'palm') {
     const F = sp.frondCount;
-    const trunk = mk(1), frond = mk(F), fruit = mk(sp.bunchesPerPlant);
+    const trunk = mk(1), frond = mk(F);
     const lowFrond = mk(Math.ceil(F / 2));
     list.forEach((r) => {
       const rng = variationFor(farmSeed, r.id);
@@ -103,16 +103,12 @@ function buildBatch(sp, list, farmSeed) {
         frond.cols.push(tint(rng, 0.9, 1.1));
         if (k % 2 === 0) { lowFrond.mats.push(mat); lowFrond.cols.push(tint(rng, 0.9, 1.1)); }
       }
-      for (let b = 0; b < sp.bunchesPerPlant; b++) {
-        const yaw = (b / sp.bunchesPerPlant) * TWO_PI + range(rng, 0, 0.5);
-        const rr = 0.7 + range(rng, 0, 0.25);
-        const px = r.x + Math.cos(yaw) * rr, pz = r.z + Math.sin(yaw) * rr;
-        fruit.mats.push(compose([px, hubY - 0.7, pz], { yaw }, [0.42, 0.7, 0.42]));
-        fruit.cols.push(tint(rng, 0.95, 1.05));
-      }
     });
     return finishBatch(sp, plantIds, n, {
-      high: [partOf('trunk', 'trunk', trunk, sp.colors.trunk), partOf('frond', 'frond', frond, sp.colors.frond), partOf('fruit', 'fruit', fruit, sp.colors.fruit)],
+      // Date-palm fruit is intentionally omitted until a per-tree, farmer-confirmed
+      // phenology stage is available. Calendar time or a species default must never
+      // make an unverified palm appear to carry a crop.
+      high: [partOf('trunk', 'trunk', trunk, sp.colors.trunk), partOf('frond', 'frond', frond, sp.colors.frond)],
       low: [partOf('trunk', 'trunk', trunk, sp.colors.trunk), partOf('frond', 'frond', lowFrond, sp.colors.frond)],
     });
   }
