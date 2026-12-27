@@ -32,6 +32,7 @@ export function buildPlants(farm, surface) {
     for (const p of plants) {
       const attrs = { ...(pl.attributes ?? {}), ...(p.overrides ?? {}) };
       const observation = farm.plantObservations?.[p.id];
+      const forecast = farm.plantPhenologyForecasts?.[p.id];
       if (observation) {
         attrs.phenologyStage = observation.stage;
         attrs.phenologyVerified = observation.confirmed === true && observation.source === 'farmer';
@@ -58,7 +59,7 @@ export function buildPlants(farm, surface) {
           expectedYieldKg: attrs.expectedYieldKg ?? null,
           // A phenology stage is usable only when explicitly confirmed.
           // Missing or unverified observations never imply flowering or yield.
-          phenology: resolvePlantPhenology(sp, attrs),
+          phenology: resolvePlantPhenology(sp, attrs, forecast),
         },
       });
     }
@@ -80,7 +81,7 @@ export function buildPlants(farm, surface) {
   return { records, batches, basins, diagnostics };
 }
 
-function resolvePlantPhenology(sp, attrs) {
+function resolvePlantPhenology(sp, attrs, forecast) {
   const stage = typeof attrs.phenologyStage === 'string' ? attrs.phenologyStage : null;
   const allowed = sp.phenology.stages.some((item) => item.key === stage);
   const verified = attrs.phenologyVerified === true && allowed;
@@ -89,6 +90,9 @@ function resolvePlantPhenology(sp, attrs) {
     status: verified ? 'confirmed' : 'unverified',
     observedAt: verified && typeof attrs.phenologyUpdatedAt === 'string' ? attrs.phenologyUpdatedAt : null,
     allowedStages: sp.phenology.stages.map((item) => item.key),
+    forecast: forecast && forecast.status === 'forecast' && forecast.speciesId === sp.id
+      ? { stage: sp.phenology.stages.some((item) => item.key === forecast.stage) ? forecast.stage : null, nextStage: sp.phenology.stages.some((item) => item.key === forecast.nextStage) ? forecast.nextStage : null, confidence: forecast.confidence, confidenceScore: forecast.confidenceScore, nextStageWindow: forecast.nextStageWindow ?? null, asOfDate: forecast.asOfDate ?? null, source: forecast.source, modelVersion: forecast.modelVersion }
+      : null,
   };
 }
 
