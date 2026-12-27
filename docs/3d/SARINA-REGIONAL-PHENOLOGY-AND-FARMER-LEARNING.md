@@ -1,6 +1,6 @@
 # SARINA Regional Phenology, Map Forecasts & Farmer Learning
 
-**Status:** Approved architecture; engine forecast foundation implemented, farmer-conversation integration and map-stage rendering remain staged work.
+**Status:** Approved architecture; engine forecast foundation implemented. Barhi evidence review is documented below, but no Khuzestan-specific thermal thresholds are approved yet. Farmer-conversation integration and map-stage rendering remain staged work.
 
 ## Product intent
 
@@ -29,6 +29,34 @@ The engine returns:
 - confirmed=false on every forecast.
 
 There are intentionally no universal built-in flowering or harvest dates. If the regional profile is missing, unapproved, has a cultivar mismatch, or lacks evidence/thermal thresholds, the engine returns unavailable rather than inventing a calendar. Regional profiles should be added only after agricultural-source review and should distinguish cultivar and production system where those materially change timing. Temperature is the initial driver; humidity, rainfall, chilling, photoperiod, water stress, salinity, and other modifiers may be added only when a crop-specific model and evidence support them.
+
+
+## Barhi in Khuzestan: evidence review (research-only; not an approved forecast profile)
+
+The evidence currently supports the biological sequence and a few observed seasonal checkpoints, but it does **not** justify a numeric growing-degree-day threshold table for the Sabz Nasehi farm. Do not register an `approved` regional profile or generate dates from these observations alone.
+
+| Evidence | What it supports | Limitation for SARINA |
+|---|---|---|
+| Rezazadeh et al., *Scientia Horticulturae* 160 (2013), Barhi in coastal Hormozgan, seasons 2009–2010 | The field protocol pollinated female spathes in early March; fruit maturity was followed from July into August. Pollen source significantly shifted maturity timing and the proportions of khalal/rutab/tamar. | Humid coastal Hormozgan is not inland Khuzestan; pollen source and year matter. These dates are study observations, not a calendar for Abadan/Khorramshahr. |
+| Attaha & Al-Saadi (2015), Barhi in Abi El-Khasseb, Basrah, 2013 | Observed inflorescence appearance 12 March, spathe opening 27 March, pollination 29 March, kimri from 14 May, and early khalal 21 July. | One orchard, one season, across the border; useful as a nearby-region comparison only, not a Khuzestan calibration. |
+| Iranian Journal of Horticultural Science, vol. 56(3), autumn 1404 (2025), mechanized pollen suspension for Barhi and Samaran in Khuzestan | Direct Khuzestan evidence confirms Barhi-specific pollination and fruit-set responses; traditional pollination outperformed the tested suspension treatments at the tested concentrations. | The accessible abstract does not provide phenology dates or GDD thresholds. It informs pollination context, not stage timing. |
+| Barhi pollen-source and pollination-time study, hot arid southwest Iran (2013; Dashtestan, Bushehr) | Supports that pollination timing at natural spathe cracking and pollen source influence fruit set and maturity. | Dashtestan is not Khuzestan; cultivar and production-system details need matching before transfer. |
+
+### Safe provisional checkpoints (not forecast dates)
+
+- **Late winter to spring:** inspect male and female inflorescences and record actual spathe emergence/opening. Do not infer flowering from month alone.
+- **At female spathe opening:** record the actual opening date and pollination date separately; pollen source/lot and pollination method are material metadata.
+- **After pollination:** distinguish post-fertilisation/early fruit set from confirmed kimri; do not create visible bunches from the calendar.
+- **Kimri → khalal → rutab → tamar:** keep stages separate. Barhi is often commercially valued at khalal, but a harvest event still requires farmer confirmation and observed maturity.
+- **Harvest window:** use repeated field observations and fruit colour/firmness/quality checks; do not publish a fixed August/September window until local multi-year records support it.
+
+### Data required before approval for Sabz Nasehi / Abadan area
+
+1. At least three seasons of dated observations from Barhi palms in the target Khuzestan agroclimatic zone, preferably including the farm itself and nearby comparable orchards.
+2. Per-tree or per-block dates for inflorescence emergence, female spathe opening, pollination, kimri onset, khalal onset, first and main harvest; record cultivar identity, palm age, pollen source, pollination method, irrigation/water stress, and abnormal fruit-set incidence.
+3. Daily minimum/maximum temperature aligned to each observation year, plus humidity/rainfall where available. Validate a crop-specific thermal-time model against held-out seasons before choosing a base temperature or stage thresholds.
+4. Agricultural specialist review and versioned approval. Until then, the engine must return `unavailable` for the real Khuzestan Barhi profile rather than borrowing Basrah/Hormozgan dates.
+
 
 ## Farmer conversation → observation → learning
 
