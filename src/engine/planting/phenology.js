@@ -102,7 +102,10 @@ export function forecastPlantPhenology(input = {}) {
     } : null,
     seasonStartDate: input.seasonStartDate,
     asOfDate: input.asOfDate,
-    generatedAt: new Date().toISOString(),
+    // Allow deterministic replay/tests; production callers may omit this and use wall-clock time.
+    generatedAt: typeof input.generatedAt === 'string' && Number.isFinite(Date.parse(input.generatedAt))
+      ? new Date(input.generatedAt).toISOString()
+      : new Date().toISOString(),
     source: 'regional-climate-model',
     evidenceRefs: [...profile.evidenceRefs],
     modelVersion: MODEL_VERSION,
