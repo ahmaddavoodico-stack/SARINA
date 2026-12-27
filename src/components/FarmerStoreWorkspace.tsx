@@ -16,7 +16,7 @@ const statusLabels:Record<string,string>={pending:"در انتظار بررسی"
 
 export default function FarmerStoreWorkspace({userId,enabled}:{userId:string;enabled:boolean}){
  const [seller,setSeller]=useState<Seller|null>(null);
- const [farmId,setFarmId]=useState<string|null>(null);
+ const [farmIds,setFarmIds]=useState<string[]>([]);
  const [categories,setCategories]=useState<Category[]>([]);
  const [products,setProducts]=useState<Product[]>([]);
  const [orders,setOrders]=useState<Order[]>([]);
@@ -38,8 +38,8 @@ export default function FarmerStoreWorkspace({userId,enabled}:{userId:string;ena
    const own=await db.from("marketplace_sellers").select("id,display_name,description,country_code,region,city,contact_email,contact_phone,verification_status,verification_notes").eq("owner_user_id",userId).eq("seller_type","farmer").maybeSingle();
    if(own.error)throw own.error;
    setSeller(own.data as Seller|null);
-   const farm=await db.from("farms").select("id").eq("owner_user_id",userId).order("created_at",{ascending:false}).limit(1).maybeSingle();
-   if(farm.error)throw farm.error;setFarmId(farm.data?.id||null);
+   const farm=await db.from("farms").select("id").eq("owner_user_id",userId).order("created_at",{ascending:false});
+   if(farm.error)throw farm.error;setFarmIds((farm.data||[]).map((row:any)=>row.id));
    const cats=await db.from("marketplace_categories").select("id,code,name_fa,market_section").eq("market_section","farmer_products").eq("is_active",true).order("sort_order",{ascending:true});
    if(cats.error)throw cats.error;
    setCategories((cats.data||[]) as Category[]);
@@ -152,7 +152,7 @@ export default function FarmerStoreWorkspace({userId,enabled}:{userId:string;ena
     <label>رقم یا گونه محصول<input value={productForm.variety} onChange={e=>setProductForm({...productForm,variety:e.target.value})} placeholder="مثلاً رقم خرما یا نوع محصول"/></label>
     <label>درجه کیفیت اعلامی فروشنده<input value={productForm.quality_grade} onChange={e=>setProductForm({...productForm,quality_grade:e.target.value})} placeholder="درجه یا توصیف کیفیت"/></label>
     <label>تاریخ برداشت (اختیاری)<input type="date" value={productForm.harvest_at} onChange={e=>setProductForm({...productForm,harvest_at:e.target.value})}/></label>
-    <div className="specialist-store-field"><span>تصویر محصول</span><ProductImagePicker sellerId={seller.id} farmId={farmId} value={productForm.image_url} selectedGalleryPostId={productForm.gallery_post_id} onGalleryPostChange={gallery_post_id=>setProductForm(current=>({...current,gallery_post_id}))} categoryCode={categories.find(c=>c.id===productForm.category_id)?.code} onChange={image_url=>setProductForm(current=>({...current,image_url}))} disabled={busy}/></div>
+    <div className="specialist-store-field"><span>تصویر محصول</span><ProductImagePicker sellerId={seller.id} farmIds={farmIds} value={productForm.image_url} selectedGalleryPostId={productForm.gallery_post_id} onGalleryPostChange={gallery_post_id=>setProductForm(current=>({...current,gallery_post_id}))} categoryCode={categories.find(c=>c.id===productForm.category_id)?.code} onChange={image_url=>setProductForm(current=>({...current,image_url}))} disabled={busy}/></div>
     <label>مدل قیمت<select value={productForm.pricing_model} onChange={e=>setProductForm({...productForm,pricing_model:e.target.value})}><option value="fixed">قیمت ثابت</option><option value="request_quote">استعلام قیمت</option></select></label>
     {productForm.pricing_model==="fixed"&&<label>قیمت<input type="number" min="0.01" step="0.01" required value={productForm.price} onChange={e=>setProductForm({...productForm,price:e.target.value})}/></label>}
     <label>ارز<select value={productForm.currency} onChange={e=>setProductForm({...productForm,currency:e.target.value})}>{Object.keys(currencyLabels).map(k=><option key={k} value={k}>{currencyLabels[k]} ({k})</option>)}</select></label>
