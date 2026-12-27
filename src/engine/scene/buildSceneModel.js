@@ -35,6 +35,7 @@ function keysFor(farm) {
     ...base,
     seed: farm.generation.seed,
     plantings: farm.plantings,
+    plantObservations: farm.plantObservations ?? {},
     roads: farm.roads,
     waterways: farm.waterways,
     structures: farm.structures,
