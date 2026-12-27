@@ -100,7 +100,7 @@ export default function FarmerStoreWorkspace({userId,enabled}:{userId:string;ena
    if(productForm.gallery_post_id){const {error:linkError}=await db.from("marketplace_product_gallery_images").insert({product_id:savedProductId,gallery_post_id:productForm.gallery_post_id});if(linkError)throw linkError;}
    setProductForm({name:"",description:"",category_id:"",pricing_model:"fixed",price:"",currency:"USD",unit_label:"unit",minimum_order_qty:"1",stock_qty:"",supply_mode:"ready_stock",production_capacity_qty:"",production_lead_time_days:"",production_minimum_qty:"",production_notes:"",image_url:"",gallery_post_id:"",origin_country:"",origin_region:"",quality_grade:"",harvest_at:"",variety:""});
    setEditingProductId(null);setShowProductForm(false);setNotice(editingProductId?"تغییرات محصول ذخیره شد.":"محصول به‌صورت پیش‌نویس ذخیره شد.");await load();
-  }catch(e){setError(e instanceof Error?e.message:"ثبت محصول انجام نشد.");}
+  }catch(e){const detail=e&&typeof e==="object"&&"message" in e?String((e as any).message):e instanceof Error?e.message:"";setError(detail?"ثبت محصول انجام نشد: "+detail:"ثبت محصول انجام نشد.");}
   finally{setBusy(false);}
  }
 
