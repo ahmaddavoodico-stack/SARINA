@@ -10,6 +10,7 @@ import PlantLayer from './PlantLayer.jsx';
 import { Roads, Waterways, BuriedPipes, Structures, Sensors } from './Infrastructure.jsx';
 import Selection from './Selection.jsx';
 import SurroundingVegetation from './SurroundingVegetation.jsx';
+import BirdFlight from './BirdFlight.jsx';
 import { plotHeight } from './geometry.js';
 import { FarmBuildingModel, PrefabricatedPoolModel, EarthenPondModel } from './StructureArchitecture.jsx';
 
@@ -307,6 +308,7 @@ export default function Experience({ shadowMapSize, infrastructureApproved = fal
       {on('waterways') && <Waterways waterways={model.waterways} />}
       {on('waterways') && infrastructureApproved && <BuriedPipes pipes={(model.buriedPipes || []).filter((pipe) => pipe.approvedBuildingSignature && pipe.approvedBuildingSignature === buildingSignature)} />}
       <SurroundingVegetation model={model} showRoads={on('roads')} showWaterways={on('waterways')} />
+      <BirdFlight ring={geometry.ring} elevation={geometry.elevation} batches={model.plants.batches} />
       {on('structures') && <Structures structures={model.structures} />}
       {on('sensors') && <Sensors sensors={model.sensors} />}
       <PlantLayer batches={model.plants.batches} templates={model.templates} layers={layers} />
