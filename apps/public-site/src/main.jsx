@@ -555,7 +555,7 @@ function ConnectionDiagram() {
 }
 
 function farmGalleryVisitorKey(){try{let key=localStorage.getItem("sarina_farm_gallery_visitor_v1");if(!key){key=crypto.randomUUID();localStorage.setItem("sarina_farm_gallery_visitor_v1",key);}return key;}catch{return crypto.randomUUID();}}
-function FarmGalleryModal({sellerId,onClose}){
+function FarmGalleryModal({sellerId,onClose,onRequestProduct}){
  const [profile,setProfile]=useState(null),[posts,setPosts]=useState([]),[products,setProducts]=useState([]),[loading,setLoading]=useState(true),[error,setError]=useState(""),[selectedPost,setSelectedPost]=useState(null),[likedIds,setLikedIds]=useState(()=>{try{return JSON.parse(localStorage.getItem("sarina_farm_gallery_liked_v1")||"[]");}catch{return [];}});
  useEffect(()=>{let alive=true;(async()=>{
   if(!supabase){setError("اتصال گالری در دسترس نیست.");setLoading(false);return;}
@@ -563,14 +563,13 @@ function FarmGalleryModal({sellerId,onClose}){
   if(!alive)return;
   if(profileError||!profileRow){setError("پروفایل عمومی این مزرعه در دسترس نیست.");setLoading(false);return;}
   setProfile(profileRow);
-  const {data:rows,error:postsError}=await supabase.from("farm_gallery_posts").select("id,farm_id,image_path,created_at").eq("farm_id",profileRow.farm_id).order("created_at",{ascending:false}).limit(60);
+  const {data:rows,error:postsError}=await supabase.from("farm_gallery_posts").select("id,farm_id,image_path,caption,category_code,created_at").eq("farm_id",profileRow.farm_id).order("created_at",{ascending:false}).limit(60);
   if(!alive)return;
   if(postsError){setError("دریافت تصاویر مزرعه انجام نشد.");setLoading(false);return;}
   const ids=(rows||[]).map(row=>row.id);
-  const {data:likeRows}=ids.length?await supabase.from("farm_gallery_likes").select("post_id").in("post_id",ids):{data:[]};
+  const [{data:likeRows},{data:viewRows},{data:linkRows},{data:productRows}]=await Promise.all([ids.length?supabase.from("farm_gallery_likes").select("post_id").in("post_id",ids):Promise.resolve({data:[]}),ids.length?supabase.from("farm_gallery_post_view_counts").select("post_id,views_count").in("post_id",ids):Promise.resolve({data:[]}),ids.length?supabase.from("marketplace_product_gallery_images").select("gallery_post_id,product_id").in("gallery_post_id",ids):Promise.resolve({data:[]}),supabase.from("marketplace_products").select("id,name,description,image_urls,price,currency,unit_label,minimum_order_qty,pricing_model,stock_qty,category_id,market_section").eq("seller_id",sellerId).eq("status","published").eq("market_section","farmer_products").order("published_at",{ascending:false}).limit(30)]);
   if(!alive)return;
-  const countById=(likeRows||[]).reduce((acc,row)=>{acc[row.post_id]=(acc[row.post_id]||0)+1;return acc;},{});
-  setPosts((rows||[]).map(row=>({...row,image_url:supabase.storage.from("farm-gallery-images").getPublicUrl(row.image_path).data.publicUrl,likes_count:countById[row.id]||0})));
+  const countById=(likeRows||[]).reduce((acc,row)=>{acc[row.post_id]=(acc[row.post_id]||0)+1;return acc;},{});const viewsById=(viewRows||[]).reduce((acc,row)=>{acc[row.post_id]=row.views_count;return acc;},{});const productById=Object.fromEntries((productRows||[]).map(product=>[product.id,{...product,seller_id:sellerId,seller_display_name:profileRow.display_name}]));const linksByPost=(linkRows||[]).reduce((acc,row)=>{(acc[row.gallery_post_id]||=[]).push(row.product_id);return acc;},{});setProducts((productRows||[]).map(product=>({...product,seller_id:sellerId,seller_display_name:profileRow.display_name})));setPosts((rows||[]).map(row=>({...row,image_url:supabase.storage.from("farm-gallery-images").getPublicUrl(row.image_path).data.publicUrl,likes_count:countById[row.id]||0,views_count:viewsById[row.id]||0,related_products:(linksByPost[row.id]||[]).map(id=>productById[id]).filter(Boolean)})));
   setLoading(false);
  })();return()=>{alive=false;};},[sellerId]);
  async function likePost(post){
