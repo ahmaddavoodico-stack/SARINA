@@ -19,6 +19,7 @@ import { buildSceneModel } from '../scene/buildSceneModel.js';
 import { buildEntityIndex } from './entities.js';
 import { hashValue } from '../core/hash.js';
 import { ENGINE_VERSION } from '../version.js';
+import { forecastPlantPhenology } from '../planting/phenology.js';
 
 const TOP_LEVEL_TO_SECTION = {
   geometry: ['plot', 'soil', 'roads', 'waterways', 'structures', 'plants', 'sensors'],
@@ -30,6 +31,7 @@ const TOP_LEVEL_TO_SECTION = {
   structures: ['structures', 'plants'],
   plantings: ['plants'],
   plantObservations: ['plants'],
+  plantPhenologyForecasts: ['plants'],
   sensors: ['sensors'],
   telemetry: [],
 };
@@ -130,6 +132,21 @@ export function createFarmEngine() {
         };
       }
       return this.update({ plantObservations: nextObservations });
+    },
+
+    /** Build and store a climate-based forecast without promoting it to an observation. */
+    updatePlantPhenologyForecast(plantId, input) {
+      requireFarm();
+      const plant = model.plants.records.find((item) => item.id === plantId);
+      if (!plant) return { ok: false, errors: [{ code: 'E_PLANT_NOT_FOUND', path: `plantPhenologyForecasts.${plantId}`, message: `Unknown plant id "${plantId}".` }] };
+      if (input?.profile?.speciesId !== plant.speciesId) {
+        return { ok: false, errors: [{ code: 'E_PHENOLOGY_SPECIES', path: `plantPhenologyForecasts.${plantId}`, message: 'Regional model species does not match the mapped plant.' }] };
+      }
+      const result = forecastPlantPhenology({ ...input, cultivar: plant.attributes.variety ?? input?.cultivar ?? null });
+      if (result.status !== 'forecast') return { ok: false, forecast: result, errors: [{ code: 'E_PHENOLOGY_FORECAST', path: `plantPhenologyForecasts.${plantId}`, message: result.reason }] };
+      const nextForecasts = { ...(doc.plantPhenologyForecasts ?? {}), [plantId]: result };
+      const update = this.update({ plantPhenologyForecasts: nextForecasts });
+      return { ...update, forecast: result };
     },
 
     getModel() {
