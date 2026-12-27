@@ -1,4 +1,5 @@
 import {useCallback,useEffect,useMemo,useState} from "react";
+import type {FormEvent} from "react";
 import {supabase} from "../lib/supabase";
 
 type HouseholdProduct={product_name:string;category?:string|null;supply_mode?:"ready_stock"|"made_to_order"|"stock_and_made_to_order"|null;available_quantity?:number|null;unit_label?:string|null;lead_time_days?:number|null;notes?:string|null};
@@ -61,7 +62,7 @@ export default function FarmHouseholdProductsPanel({userId}:{userId:string}){
   }catch(e){setError(e instanceof Error?e.message:"ذخیره محصولات خانوادگی انجام نشد.");}
   finally{setSaving(false);}
  }
- async function save(e:React.FormEvent){
+ async function save(e:FormEvent){
   e.preventDefault();const name=form.product_name.trim();if(!name){setError("نام محصول را وارد کنید.");return;}
   const quantity=form.available_quantity.trim()===""?null:Number(form.available_quantity);
   const lead=form.lead_time_days.trim()===""?null:Number(form.lead_time_days);
