@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import { OrbitControls } from '@react-three/drei';
 import * as THREE from 'three';
@@ -19,6 +19,21 @@ export function presetsFor(model) {
 }
 
 export default function CameraRig({ model }) {
+  // A tiny local visit marker controls presentation only; it never changes farm data.
+  const [visitKind] = useState(() => {
+    if (typeof window === 'undefined') return 'ordinary';
+    try {
+      const lastVisit = Number(window.localStorage.getItem('sarina-living-farm-last-visit'));
+      if (!lastVisit) return 'first';
+      return Date.now() - lastVisit > 14 * 24 * 60 * 60 * 1000 ? 'returning' : 'ordinary';
+    } catch {
+      return 'ordinary';
+    }
+  });
+  const firstFraming = useRef(true);
+  useEffect(() => {
+    try { window.localStorage.setItem('sarina-living-farm-last-visit', String(Date.now())); } catch {}
+  }, []);
   const controls = useRef();
   const camera = useThree((s) => s.camera);
   const domElement = useThree((s) => s.gl.domElement);
@@ -47,7 +62,7 @@ export default function CameraRig({ model }) {
   // Camera orbit is independent of the farm polygon so edge structures can be inspected from outside.
   const maxDistance = selectedSpan ? Math.max(size * 1.4, selectedSpan * 8, selectedFocusDistance * 4) : size * 2.2;
   const presets = useMemo(() => presetsFor(model), [model.geometry]);
-  const target = useRef({ pos: new THREE.Vector3(), look: new THREE.Vector3(), active: false });
+  const target = useRef({ pos: new THREE.Vector3(), look: new THREE.Vector3(), active: false, rate: 3.2 });
   const frame = useRef(0);
 
   // Keep aerial wheel zoom anchored to the ground point beneath the cursor.
@@ -188,9 +203,40 @@ export default function CameraRig({ model }) {
   // Reframe only when the farm's actual isometric preset changes.
   useEffect(() => {
     const p = presets.isometric;
+    const animateIntro = firstFraming.current
+      && visitKind !== 'ordinary'
+      && !(typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
+    firstFraming.current = false;
+
+    if (animateIntro) {
+      const [cx, cz] = model.geometry.centroid;
+      const y0 = model.geometry.elevation.baseMeters;
+      const d = size * 0.85 + 20;
+      if (visitKind === 'first') {
+        // Begin high above the farm, then descend into the familiar isometric view.
+        camera.position.set(cx + d * 0.035, y0 + d * 2.15, cz + d * 0.035);
+        target.current.rate = 1.35;
+      } else {
+        // Returning after a long absence gets a gentle diagonal fly-in, not a replay of first entry.
+        camera.position.set(cx + d * 1.25, y0 + d * 1.45, cz - d * 0.85);
+        target.current.rate = 2.05;
+      }
+      if (controls.current) {
+        controls.current.target.set(...p.target);
+        controls.current.update();
+        controls.current.enabled = true;
+      }
+      camera.lookAt(...p.target);
+      target.current.pos.set(...p.position);
+      target.current.look.set(...p.target);
+      target.current.active = true;
+      return;
+    }
+
     camera.position.set(...p.position);
     if (controls.current) { controls.current.target.set(...p.target); controls.current.update(); }
     target.current.active = false;
+    target.current.rate = 3.2;
     if (controls.current) controls.current.enabled = true;
   }, [camera, presetKey]);
 
@@ -255,7 +301,7 @@ export default function CameraRig({ model }) {
     if (!c) return;
     const t = target.current;
     if (t.active) {
-      const step = Math.min(1, delta * 3.2);
+      const step = Math.min(1, delta * (t.rate || 3.2));
       camera.position.lerp(t.pos, step);
       c.target.lerp(t.look, step);
       c.update();
