@@ -222,6 +222,7 @@ async function openFarmGalleryProfile(sellerId, fallbackName) {
   const grid = document.createElement("div"); grid.className = "sarina-farm-gallery-grid"; body.append(grid);
   const dateText = value => { try { return new Intl.DateTimeFormat(fa ? "fa-IR" : locale, { dateStyle: "medium" }).format(new Date(value)); } catch { return ""; } };
   function openPhoto(post) {
+   fetch(SARINA_GALLERY_REST + "farm_gallery_views", { method: "POST", headers: { ...SARINA_GALLERY_HEADERS, "Content-Type": "application/json", Prefer: "return=minimal" }, body: JSON.stringify({ post_id: post.id, visitor_key: sarinaGalleryVisitorKey() }), cache: "no-store" }).catch(() => {});
    const viewer = document.createElement("div"); viewer.className = "sarina-farm-gallery-lightbox"; viewer.dir = fa ? "rtl" : "ltr";
    const content = document.createElement("div"); const dismiss = document.createElement("button"); dismiss.type = "button"; dismiss.className = "sarina-farm-gallery-lightbox-close"; dismiss.textContent = "×"; dismiss.setAttribute("aria-label", fa ? "بستن تصویر" : "Close image"); dismiss.addEventListener("click", () => viewer.remove());
    const image = document.createElement("img"); image.src = SARINA_GALLERY_STORAGE + post.image_path.split("/").map(encodeURIComponent).join("/"); image.alt = post.caption || title.textContent;
