@@ -1,0 +1,80 @@
+# SARINA Living Farm — Motion & Ambient Scene Specification
+
+**Status:** Approved concept; implementation starts as a staged visual prototype.
+**Date:** 2026-12-27
+**Production rule:** Do not change farm records, scene geometry, asset identities, or production deployment as part of the first prototype slice.
+
+## Experience goal
+
+Make the existing data-driven 3D farm feel quietly alive. It must remain a practical agricultural map, not become a game or a decorative animation.
+
+The experience has three states:
+1. **First visit / first map opening:** a short cinematic reveal that moves from the available aerial context toward the existing isometric farm scene. The reveal must use the already-loaded farm scene and must not trigger another GIS, imagery, or AI extraction pass.
+2. **Ordinary openings:** the map settles quickly into its normal interactive state, with subtle ambient motion.
+3. **Return after a long absence:** show a slightly richer but still brief welcome/re-entry transition. Highlight only verified changes recorded in SARINA since the previous visit. If no verified changes exist, show only the ambient welcome; never invent growth, planting, harvesting, or asset changes.
+
+## Ambient motion
+
+- **Date palms:** gentle, low-amplitude frond movement; trunks and root positions remain fixed. Motion must not change measured tree height, footprint, position, or selectable identity.
+- **Other planted vegetation:** species-appropriate subtle movement only where a supported model exists. Do not animate an unknown crop as a guessed species.
+- **Water:** restrained surface ripples/reflections on visible ponds and channels. The watercourse geometry, depth, width, and ownership remain unchanged.
+- **Birds:** occasional short flights across the scene, with low frequency and bounded paths. Birds are ambient decoration only, never farm assets or selectable objects.
+- **Ground cover:** optional minimal movement, disabled on constrained devices if it adds meaningful cost.
+
+## Behaviour and controls
+
+- The cinematic reveal runs only on first visit; subsequent visits use a short settle-in, not a repeated full intro.
+- A long-absence return may use a richer welcome. The absence threshold must be configurable and measured locally; do not send visit timestamps to Supabase.
+- The farmer can interact with the map immediately; animation must never block selection, editing, placement, or walking controls.
+- Respect the reduced-motion system preference and provide a low-motion/static fallback.
+- Pause animation updates when the document is hidden or the map is not active; stop bird activity when the map is not visible.
+- Keep audio off by default. Any future nature ambience must be optional and user-initiated.
+
+## Data integrity
+
+- The canonical farm scene document and persisted SARINA records remain the only source of truth.
+- Do not infer that a tree has grown, been planted, removed, or changed health merely because time has passed.
+- Re-entry highlights may use only verified, timestamped changes already present in SARINA data.
+- Approximate crop clusters must retain their approximate status; ambient animation must not make them appear surveyed or individually confirmed.
+- Drains and waterways remain terrain/context geometry where appropriate; they must not be reclassified as farm assets.
+
+## Performance architecture
+
+- Reuse the current React Three Fiber / Three.js / Zustand renderer; no new rendering dependency for the first slice.
+- Prefer shader uniforms and instanced geometry over per-tree React state or per-instance meshes.
+- Use deterministic seeds for bird paths and animation phase so the scene does not visibly jump on every render.
+- Keep the existing LOD behaviour and preserve the current low-detail fallback.
+- Cap motion complexity for coarse-pointer / lower-capability devices; reduced-motion mode disables ambient animation.
+- Reuse the scene cache. Opening the map must not repeat GIS, OSM, or AI object extraction.
+- Measure frame time, draw calls, GPU memory, and touch responsiveness on representative Android devices before production enablement.
+
+## Delivery sequence
+
+### Slice 1 — Safe ambient prototype
+- Add subtle wind motion to date-palm fronds using the existing instanced plant batches.
+- Add restrained water-surface movement without changing channel/pond geometry.
+- Add a small, bounded bird-flight prototype only after measuring the first two effects.
+- Keep all effects behind a local prototype flag until reviewed.
+
+### Slice 2 — Visit-state choreography
+- Add first-visit cinematic camera transition using the existing camera rig and already-loaded scene.
+- Add ordinary-return settle-in and long-absence welcome states.
+- Store visit timing locally only; use verified SARINA change timestamps for any change highlights.
+
+### Slice 3 — Validation and release
+- Run existing engine tests, TypeScript checks, and production build.
+- Compare static and animated modes on Android-class devices.
+- Confirm editing, selection, placement, and first-person navigation are unaffected.
+- Enable in the farmer-facing map only after visual and performance acceptance.
+
+## Acceptance checklist
+
+- [ ] Existing tree and asset coordinates, IDs, dimensions, and confirmation states remain unchanged.
+- [ ] First visit intro runs once and does not reload or reprocess farm data.
+- [ ] Ordinary ambient motion is subtle and does not obstruct map use.
+- [ ] Long-absence return shows only verified changes.
+- [ ] Water and birds are not selectable or persisted as farmer-owned assets.
+- [ ] Reduced-motion and static fallback work.
+- [ ] Animation pauses when hidden/inactive.
+- [ ] Android performance and touch interactions pass.
+- [ ] Current renderer remains available as a safe fallback.
