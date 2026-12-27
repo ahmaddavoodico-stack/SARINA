@@ -211,7 +211,7 @@ async function openFarmGalleryProfile(sellerId, fallbackName) {
   if (!profile) { body.textContent = fa ? "پروفایل عمومی این مزرعه در دسترس نیست." : "This public farm profile is not available."; return; }
   title.textContent = profile.farm_name || profile.display_name || fallbackName || (fa ? "مزرعه" : "Farm");
   subtitle.textContent = [profile.display_name, profile.city, profile.region].filter(Boolean).join(" · ") || (fa ? "پروفایل عمومی مزرعه" : "Public farm profile");
-  const postsQuery = new URLSearchParams({ select: "id,farm_id,image_path,created_at", farm_id: "eq." + profile.farm_id, order: "created_at.desc", limit: "60" });
+  const postsQuery = new URLSearchParams({ select: "id,farm_id,image_path,caption,category_code,created_at", farm_id: "eq." + profile.farm_id, order: "created_at.desc", limit: "60" });
   const posts = await sarinaGalleryRead("farm_gallery_posts?" + postsQuery.toString());
   const titleRow = document.createElement("div"); titleRow.className = "sarina-farm-gallery-title"; titleRow.textContent = fa ? "گالری تصاویر مزرعه · " + (posts.length).toLocaleString("fa-IR") + " تصویر" : "Farm photo gallery · " + posts.length + " photos";
   body.className = ""; body.replaceChildren(titleRow);
@@ -224,7 +224,9 @@ async function openFarmGalleryProfile(sellerId, fallbackName) {
   function openPhoto(post) {
    const viewer = document.createElement("div"); viewer.className = "sarina-farm-gallery-lightbox"; viewer.dir = fa ? "rtl" : "ltr";
    const content = document.createElement("div"); const dismiss = document.createElement("button"); dismiss.type = "button"; dismiss.className = "sarina-farm-gallery-lightbox-close"; dismiss.textContent = "×"; dismiss.setAttribute("aria-label", fa ? "بستن تصویر" : "Close image"); dismiss.addEventListener("click", () => viewer.remove());
-   const image = document.createElement("img"); image.src = SARINA_GALLERY_STORAGE + post.image_path.split("/").map(encodeURIComponent).join("/"); image.alt = title.textContent;
+   const image = document.createElement("img"); image.src = SARINA_GALLERY_STORAGE + post.image_path.split("/").map(encodeURIComponent).join("/"); image.alt = post.caption || title.textContent;
+   const caption = document.createElement("p"); caption.className = "sarina-farm-gallery-caption"; caption.textContent = post.caption || (fa ? "تصویر مزرعه" : "Farm photo");
+   const category = document.createElement("small"); category.className = "sarina-farm-gallery-category"; const categoryLabels = {product:fa?"محصول":"Product",harvest:fa?"برداشت":"Harvest",cultivation:fa?"کاشت و داشت":"Cultivation",farm_life:fa?"زندگی مزرعه":"Farm life",livestock:fa?"دام و طیور":"Livestock",family_activity:fa?"فعالیت خانوادگی":"Family activity",other:fa?"سایر":"Other"}; category.textContent = categoryLabels[post.category_code] || "";
    const footer = document.createElement("footer"); const date = document.createElement("span"); date.textContent = (fa ? "تاریخ انتشار: " : "Posted: ") + dateText(post.created_at);
    const like = document.createElement("button"); const likedIds = sarinaGalleryLikedIds(); const alreadyLiked = likedIds.includes(post.id); like.type = "button"; like.disabled = alreadyLiked; like.textContent = "♥ " + (counts.get(post.id) || 0).toLocaleString(fa ? "fa-IR" : locale) + (fa ? " پسند" : " likes");
    like.addEventListener("click", async () => {
@@ -238,13 +240,14 @@ async function openFarmGalleryProfile(sellerId, fallbackName) {
      const tileCount = grid.querySelector('[data-post-id="' + post.id + '"] span'); if (tileCount) tileCount.textContent = "♥ " + refreshed.length.toLocaleString(fa ? "fa-IR" : locale);
     } catch { like.disabled = false; like.textContent = fa ? "تلاش دوباره برای پسندیدن" : "Try liking again"; }
    });
-   footer.append(date, like); viewer.addEventListener("click", event => { if (event.target === viewer) viewer.remove(); }); content.append(dismiss, image, footer); viewer.append(content); overlay.append(viewer);
+   footer.append(date, like); viewer.addEventListener("click", event => { if (event.target === viewer) viewer.remove(); }); content.append(dismiss, image, category, caption, footer); viewer.append(content); overlay.append(viewer);
   }
   posts.forEach(post => {
    const tile = document.createElement("button"); tile.type = "button"; tile.className = "sarina-farm-gallery-item"; tile.dataset.postId = post.id;
    const image = document.createElement("img"); image.loading = "lazy"; image.src = SARINA_GALLERY_STORAGE + post.image_path.split("/").map(encodeURIComponent).join("/"); image.alt = profile.farm_name || (fa ? "تصویر مزرعه" : "Farm photo");
    const meta = document.createElement("span"); meta.textContent = "♥ " + (counts.get(post.id) || 0).toLocaleString(fa ? "fa-IR" : locale);
-   tile.append(image, meta); tile.addEventListener("click", () => openPhoto(post)); grid.append(tile);
+   const caption = document.createElement("small"); caption.textContent = post.caption || "";
+   tile.append(image, meta, caption); tile.addEventListener("click", () => openPhoto(post)); grid.append(tile);
   });
  } catch { body.className = "sarina-farm-gallery-state"; body.textContent = fa ? "دریافت پروفایل عمومی مزرعه انجام نشد." : "Could not load the public farm profile."; }
 }
