@@ -291,8 +291,10 @@ test('regional phenology forecast stays an estimate and never confirms fruiting'
     seasonStartDate: '2026-01-01',
     asOfDate: '2026-01-31',
     dailyTemperatures,
+    generatedAt: '2026-02-01T12:30:00.000Z',
   });
   assert.equal(result.ok, true, JSON.stringify(result.errors));
+  assert.equal(result.forecast.generatedAt, '2026-02-01T12:30:00.000Z', 'forecast generation time must be replayable');
   assert.equal(result.forecast.stage, 'flowering');
   assert.equal(result.forecast.confirmed, false);
   const updated = e.getModel().plants.records.find((item) => item.id === plant.id);
