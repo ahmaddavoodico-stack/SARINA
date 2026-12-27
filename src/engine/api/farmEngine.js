@@ -109,6 +109,28 @@ export function createFarmEngine() {
       return { ok: true, errors: [], warnings, changed, affectedSections: [...affected], ...b };
     },
 
+    /** Record or clear a farmer-confirmed phenology stage for one plant. */
+    updatePlantPhenology(plantId, observation) {
+      requireFarm();
+      const plant = model.plants.records.find((item) => item.id === plantId);
+      if (!plant) return { ok: false, errors: [{ code: 'E_PLANT_NOT_FOUND', path: `plantObservations.${plantId}`, message: `Unknown plant id \"${plantId}\".` }], changed: [], rebuilt: [], reused: [] };
+      const nextObservations = { ...(doc.plantObservations ?? {}) };
+      if (observation == null) {
+        delete nextObservations[plantId];
+      } else {
+        const allowed = plant.speciesProfile?.phenology?.stages?.some((stage) => stage.key === observation.stage);
+        if (!allowed) return { ok: false, errors: [{ code: 'E_PHENOLOGY_STAGE', path: `plantObservations.${plantId}.stage`, message: 'Stage is not valid for this plant species.' }], changed: [], rebuilt: [], reused: [] };
+        if (observation.confirmed !== true) return { ok: false, errors: [{ code: 'E_PHENOLOGY_CONFIRMATION', path: `plantObservations.${plantId}.confirmed`, message: 'A phenology stage must be explicitly confirmed by the farmer.' }], changed: [], rebuilt: [], reused: [] };
+        nextObservations[plantId] = {
+          stage: observation.stage,
+          confirmed: true,
+          observedAt: typeof observation.observedAt === 'string' ? observation.observedAt : new Date().toISOString(),
+          source: 'farmer',
+        };
+      }
+      return this.update({ plantObservations: nextObservations });
+    },
+
     getModel() {
       requireFarm();
       return model;
