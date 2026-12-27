@@ -211,7 +211,6 @@ export default function CameraRig({ model }) {
     if (animateIntro) {
       const [cx, cz] = model.geometry.centroid;
       const y0 = model.geometry.elevation.baseMeters;
-      const d = size * 0.85 + 20;
       if (visitKind === 'first') {
         // Begin high above the farm, then descend into the familiar isometric view.
         const introDistance = maxDistance * 0.88;
