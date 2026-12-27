@@ -86,3 +86,11 @@ The experience has three states:
 - The effect respects the operating-system reduced-motion preference and pauses its time updates when the document is hidden.
 - No rendering dependency, database migration, farm-data mutation, or deployment was performed.
 - Build, shader compilation on target Android devices, and visual/performance acceptance have **not** yet been verified. Water shimmer, occasional birds, and visit-state choreography remain subsequent slices.
+## Implementation log — ambient water pass
+
+- Added a restrained animated light shimmer to existing earthen drainage-channel and concrete-canal water surfaces.
+- The effect modulates surface colour only; it does not displace vertices or change water level, channel dimensions, geometry, selection, or ownership.
+- Uses a shader time uniform and respects reduced-motion preference and hidden-document pause.
+- No new meshes, dependencies, data writes, migrations, or deployment.
+- Visual verification on actual farm scenes and Android devices remains pending; if the effect is too strong or affects shader compatibility, the safe fallback is the existing static water material.
+- Bird motion remains queued after the wind and water passes are visually/performance-checked.
