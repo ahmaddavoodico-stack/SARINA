@@ -34,8 +34,16 @@ function Bird({ phase, scale, altitude, bounds, speed, walking, camera }) {
     if (leftWing.current) leftWing.current.rotation.z = flap;
     if (rightWing.current) rightWing.current.rotation.z = -flap;
 
+    const state = flight.current;
+    if (walking && !state.wasWalking) {
+      state.wasWalking = true;
+      state.active = false;
+      state.nextAt = now + 3 + phase;
+    } else if (!walking) {
+      state.wasWalking = false;
+    }
+
     if (walking) {
-      const state = flight.current;
       if (!state.active && now >= state.nextAt) {
         const direction = camera.getWorldDirection(new THREE.Vector3());
         direction.y = 0;
