@@ -879,7 +879,7 @@ function FarmerAssetInspector({ inspector, onClose, onConfirmPhenology, busy }: 
     .filter((field: any) => (allowed[inspector.kind] || []).includes(field.label) && field.value != null && String(field.value).trim() !== "")
     .slice(0, 4);
   const species = (inspector.fields || []).find((field: any) => field.label === "Species")?.value;
-  const title = inspector.kind === "plant" ? (species ? `درخت ${species}` : "گیاه ثبت‌شده") : inspector.title;
+  const title = inspector.kind === "plant" ? (species ? `گیاه ${species}` : "گیاه ثبت‌شده") : inspector.title;
   const subtitles: Record<string, string> = {
     plant: "مشخصات گیاه", structure: "تأسیسات و ساختمان", road: "مسیر مزرعه",
     waterway: "مسیر آب و زهکش", sensor: "حسگر مزرعه", soil: "ناحیه خاک",
@@ -925,6 +925,7 @@ function FarmerAssetInspector({ inspector, onClose, onConfirmPhenology, busy }: 
       {inspector.kind === "plant" && Array.isArray(inspector.phenologyStages) && inspector.phenologyStages.length > 0 && (
         <div style={{ marginTop: 12, padding: 10, borderRadius: 11, background: "#edf5ec", border: "1px solid #d5e5d4" }}>
           <div style={{ fontSize: 11, fontWeight: 800, color: "#31543c", marginBottom: 7 }}>ثبت مرحله واقعی رشد</div>
+          <div style={{ fontSize: 10, color: "#526b59", marginBottom: 7 }}>وضعیت فعلی: {currentStageKey ? (({ dormant: "دوره خواب", sowing: "کاشت", emergence: "سبزشدن", establishment: "استقرار", bud_break: "بازشدن جوانه", vegetative: "رشد رویشی", flowering: "گل‌دهی", fruit_set: "تشکیل میوه", kimri: "کیمری", khalal: "خلال", rutab: "رطب", tamr: "تمر", bunch_development: "رشد خوشه", veraison: "تغییر رنگ میوه", fruit_development: "رشد میوه", development: "رشد محصول", mature: "رسیدگی", harvested: "برداشت‌شده" } as Record<string, string>)[currentStageKey] || currentStageKey) : "هنوز تأیید نشده"}</div>
           <select aria-label="مرحله رشد گیاه" value={draftStage} onChange={(event) => setDraftStage(event.target.value)} disabled={busy} style={{ width: "100%", minHeight: 38, border: "1px solid #c8d8c6", borderRadius: 9, padding: "6px 9px", background: "white", color: "#294a34", fontSize: 12 }}>
             <option value="">انتخاب مرحله مشاهده‌شده</option>
             {inspector.phenologyStages.map((stage: any) => <option key={stage.key} value={stage.key}>{({ dormant: "دوره خواب", sowing: "کاشت", emergence: "سبزشدن", establishment: "استقرار", bud_break: "بازشدن جوانه", vegetative: "رشد رویشی", flowering: "گل‌دهی", fruit_set: "تشکیل میوه", kimri: "کیمری", khalal: "خلال", rutab: "رطب", tamr: "تمر", bunch_development: "رشد خوشه", veraison: "تغییر رنگ میوه", fruit_development: "رشد میوه", development: "رشد محصول", mature: "رسیدگی", harvested: "برداشت‌شده" } as Record<string, string>)[stage.key] || stage.label}</option>)}
