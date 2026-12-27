@@ -261,3 +261,57 @@ test('orchard performance-scale farm builds with thousands of instanced plants',
   const palmFronds = e.getModel().plants.batches.find((b) => b.model === 'palm').parts.high.find((p) => p.part === 'frond');
   assert.equal(palmFronds.instances, s.plantCounts.date_palm * 14, 'one instance per frond, not one mesh');
 });
+
+test('regional phenology forecast stays an estimate and never confirms fruiting', () => {
+  const { e } = loaded(alWahaPlot4);
+  const plant = e.getModel().plants.records.find((item) => item.speciesId === 'date_palm');
+  assert.ok(plant, 'fixture should contain a date palm');
+  const profile = {
+    status: 'approved',
+    speciesId: 'date_palm',
+    regionId: 'test-hot-arid-zone',
+    baseTempC: 10,
+    normalDailyGdd: 10,
+    timingUncertaintyDays: 5,
+    evidenceRefs: ['regional-calendar:v1', 'weather-normal:v1'],
+    stages: [
+      { key: 'vegetative', thresholdGdd: 0 },
+      { key: 'flowering', thresholdGdd: 200 },
+      { key: 'fruit_set', thresholdGdd: 500 },
+      { key: 'kimri', thresholdGdd: 900 },
+    ],
+  };
+  const dailyTemperatures = Array.from({ length: 31 }, (_, i) => ({
+    date: `2026-01-${String(i + 1).padStart(2, '0')}`,
+    minC: 20,
+    maxC: 30,
+  }));
+  const result = e.updatePlantPhenologyForecast(plant.id, {
+    profile,
+    seasonStartDate: '2026-01-01',
+    asOfDate: '2026-01-31',
+    dailyTemperatures,
+  });
+  assert.equal(result.ok, true, JSON.stringify(result.errors));
+  assert.equal(result.forecast.stage, 'flowering');
+  assert.equal(result.forecast.confirmed, false);
+  const updated = e.getModel().plants.records.find((item) => item.id === plant.id);
+  assert.equal(updated.attributes.phenology.status, 'unverified');
+  assert.equal(updated.attributes.phenology.stage, null);
+  assert.equal(updated.attributes.phenology.forecast.stage, 'flowering');
+  assert.equal(updated.attributes.phenology.forecast.nextStage, 'fruit_set');
+  const entity = e.getEntity(plant.id);
+  assert.ok(entity.fields.some((field) => field.label === 'Predicted stage' && field.value === 'flowering'));
+});
+
+test('regional phenology forecast rejects unapproved or mismatched regional profiles', () => {
+  const { e } = loaded(alWahaPlot4);
+  const plant = e.getModel().plants.records.find((item) => item.speciesId === 'date_palm');
+  const result = e.updatePlantPhenologyForecast(plant.id, {
+    profile: { status: 'draft', speciesId: 'date_palm' },
+    seasonStartDate: '2026-01-01',
+    asOfDate: '2026-01-31',
+  });
+  assert.equal(result.ok, false);
+  assert.equal(result.forecast.reason, 'regional_profile_not_approved');
+});
