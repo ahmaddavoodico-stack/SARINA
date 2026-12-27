@@ -29,6 +29,7 @@ const TOP_LEVEL_TO_SECTION = {
   waterways: ['waterways', 'plants'],
   structures: ['structures', 'plants'],
   plantings: ['plants'],
+  plantObservations: ['plants'],
   sensors: ['sensors'],
   telemetry: [],
 };
