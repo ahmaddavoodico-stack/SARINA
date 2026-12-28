@@ -87,7 +87,7 @@ export default function Environment({ geometry, farmLocation, shadowMapSize }) {
     let active = true;
     const endpoint = 'https://api.open-meteo.com/v1/forecast?latitude=' + encodeURIComponent(farmLocation.latitude)
       + '&longitude=' + encodeURIComponent(farmLocation.longitude)
-      + '&current=weather_code,cloud_cover,precipitation,rain,is_day&timezone=auto';
+      + '&current=weather_code,cloud_cover,precipitation,rain,is_day,wind_speed_10m,wind_gusts_10m&timezone=auto';
     const refresh = async () => {
       try {
         const response = await fetch(endpoint);
@@ -101,6 +101,8 @@ export default function Environment({ geometry, farmLocation, shadowMapSize }) {
           cloud: Number(payload.current.cloud_cover),
           precipitation: Number(payload.current.precipitation),
           rain: Number(payload.current.rain),
+          windSpeed: Number(payload.current.wind_speed_10m),
+          windGusts: Number(payload.current.wind_gusts_10m),
           isDay: Number(payload.current.is_day) === 1,
         });
         setClock({ date: localTime, offset: Number(payload.utc_offset_seconds) || 0 });
@@ -112,6 +114,11 @@ export default function Environment({ geometry, farmLocation, shadowMapSize }) {
     const timer = window.setInterval(refresh, 20 * 60 * 1000);
     return () => { active = false; window.clearInterval(timer); };
   }, [farmLocation?.latitude, farmLocation?.longitude]);
+
+  useEffect(() => {
+    if (!weather || typeof window === 'undefined') return;
+    window.dispatchEvent(new CustomEvent('sarina:farm-weather', { detail: weather }));
+  }, [weather]);
 
   const sun = solarPosition(clock.date, farmLocation?.latitude ?? 0, farmLocation?.longitude ?? 0, clock.offset);
   const sunVector = useMemo(() => new THREE.Vector3(
