@@ -384,7 +384,7 @@ function showOrder(p,requestMode="stock"){
   if(submit.disabled)return;submit.disabled=true;submit.textContent="در حال ثبت درخواست…";
   try{
    if(requestMode!=="stock"){
-    const result=await post("public-marketplace-production-request",{product_id:p.id,buyer_session_token:sessionToken,buyer_name:buyer.display_name,contact_phone:buyer.contact_phone,request_kind:requestMode==="production"?"custom_production":"price_quote",target_quantity:Number(qty.value),unit_label:p.unit_label||"واحد",message:note.value.trim()||(requestMode==="production"?"درخواست تولید سفارشی این محصول را دارم.":"لطفاً قیمت و شرایط عرضه این محصول را اعلام کنید."),requested_delivery_date:delivery?.value||null,consent:true,request_key:requestKey});
+    const result=await post("public-marketplace-production-request",{product_id:p.id,buyer_session_token:sessionToken,buyer_name:buyer.display_name,contact_phone:buyer.contact_phone,request_kind:requestMode==="production"?"custom_production":"price_quote",reply_channel:"bale",target_quantity:Number(qty.value),unit_label:p.unit_label||"واحد",message:note.value.trim()||(requestMode==="production"?"درخواست تولید سفارشی این محصول را دارم.":"لطفاً قیمت و شرایط عرضه این محصول را اعلام کنید."),requested_delivery_date:delivery?.value||null,consent:true,request_key:requestKey});
     message((requestMode==="production"?"درخواست تولید":"درخواست قیمت")+" ثبت شد. فروشنده پس از بررسی از طریق SARINA پاسخ می‌دهد. کد پیگیری: "+String(result.request_id||"").slice(0,8).toUpperCase());
     try{app.sendData?.(JSON.stringify({action:"quote_requested",request_id:result.request_id,request_kind:requestMode==="production"?"custom_production":"price_quote"}));}catch(e){}closeSheet();return;
    }
