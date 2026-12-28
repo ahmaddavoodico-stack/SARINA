@@ -4,7 +4,7 @@ import { McpServer, StreamableHttpTransport } from "mcp-lite";
 import { z } from "zod";
 
 const SERVER_NAME = "sarina-manus-mcp";
-const SERVER_VERSION = "0.3.0";
+const SERVER_VERSION = "0.4.0";
 const MAX_REQUEST_BYTES = 256 * 1024;
 
 function jsonResponse(status: number, body: Record<string, unknown>) {
@@ -261,6 +261,61 @@ const sourceSchema = z.object({
   accessed_at: z.string().min(10).max(40),
 });
 
+const evidenceItemSchema = z.object({
+  claim: z.string().min(1).max(4000),
+  source_name: z.string().max(250).optional(),
+  source_url: z.string().url().refine((value) => value.startsWith("https://"), { message: "Evidence URLs must use HTTPS." }).optional(),
+  checked_at: z.string().min(10).max(40).optional(),
+  confidence: z.number().min(0).max(1).optional(),
+  evidence_status: z.enum(["supported", "indicative", "needs_review", "unknown"]).default("needs_review"),
+  responsible_party: z.enum(["manus", "farmer", "specialist", "buyer", "sarina"]).default("manus"),
+}).passthrough();
+
+const structuredReportSchema = z.object({
+  schema_version: z.literal("1.0"),
+  market_overview: z.string().max(6000),
+  demand_signals: z.array(evidenceItemSchema).max(30).default([]),
+  buyer_segments: z.array(evidenceItemSchema).max(20).default([]),
+  price_benchmarks: z.array(evidenceItemSchema.extend({
+    market: z.string().max(120).optional(),
+    price: z.number().nonnegative().nullable().optional(),
+    currency: z.string().max(8).optional(),
+    unit: z.string().max(80).optional(),
+    price_type: z.enum(["retail", "wholesale", "import_unit_value", "farmgate", "unknown"]).default("unknown"),
+    observed_at: z.string().max(40).optional(),
+  })).max(40).default([]),
+  competitor_products: z.array(evidenceItemSchema).max(30).default([]),
+  destination_regulations: z.array(evidenceItemSchema.extend({
+    requirement: z.string().max(2000).optional(),
+    jurisdiction: z.string().max(160).optional(),
+    source_type: z.enum(["official", "non_official", "unknown"]).default("unknown"),
+    status: z.enum(["source_supported", "needs_verification", "unknown"]).default("needs_verification"),
+  })).max(50).default([]),
+  quality_and_packaging_expectations: z.array(evidenceItemSchema).max(30).default([]),
+  logistics_and_cold_chain: z.array(evidenceItemSchema).max(30).default([]),
+  export_cost_components: z.array(evidenceItemSchema.extend({
+    amount: z.number().nonnegative().nullable().optional(),
+    currency: z.string().max(8).optional(),
+    unit: z.string().max(80).optional(),
+    cost_status: z.enum(["sourced", "indicative", "unknown", "not_applicable"]).default("unknown"),
+  })).max(30).default([]),
+  research_gaps: z.array(evidenceItemSchema.extend({
+    owner_role: z.enum(["farmer", "specialist", "buyer", "manus", "sarina"]).default("specialist"),
+    priority: z.enum(["high", "medium", "low"]).default("medium"),
+  })).max(40).default([]),
+  potential_leads: z.array(evidenceItemSchema.extend({
+    lead_status: z.literal("lead_only"),
+    market: z.string().max(160).optional(),
+  })).max(30).default([]),
+  confirmed_buyers: z.array(z.never()).max(0).default([]),
+  recommended_next_actions: z.array(evidenceItemSchema.extend({
+    owner_role: z.enum(["farmer", "specialist", "buyer", "manus", "sarina"]).default("sarina"),
+    priority: z.enum(["high", "medium", "low"]).default("medium"),
+  })).max(30).default([]),
+  sources: z.array(sourceSchema).min(1).max(30),
+  limitations: z.array(z.string().min(1).max(1200)).max(20).default([]),
+}).strict();
+
 mcp.tool(
   "get_shared_produce_offer_brief",
   {
@@ -295,6 +350,7 @@ mcp.tool(
       findings: z.array(z.string().min(1).max(1500)).min(1).max(30),
       sources: z.array(sourceSchema).min(1).max(30),
       recommendations: z.array(z.string().min(1).max(1500)).max(20),
+      structured_report: structuredReportSchema.optional(),
       external_task_id: z.string().min(3).max(160),
       produce_offer_id: z.string().uuid().optional(),
     }),
@@ -328,6 +384,7 @@ mcp.tool(
         findings: args.findings,
         sources: args.sources,
         recommendations: args.recommendations,
+        structured_report: args.structured_report ?? null,
         status: "pending_review",
         submitted_by: "manus",
         external_mission_id: externalMissionId,
@@ -486,7 +543,7 @@ mcp.tool(
     try {
       const { data, error } = await getAdminClient()
         .from("sarina_manus_market_research_drafts")
-        .select("id,title,market_scope,summary,findings,sources,recommendations,status,created_at,produce_offer_id")
+        .select("id,title,market_scope,summary,findings,sources,recommendations,structured_report,status,created_at,produce_offer_id")
         .eq("id", draft_id)
         .maybeSingle();
       if (error) throw error;
