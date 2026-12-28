@@ -54,6 +54,8 @@
 .sarina-farm-gallery-lightbox footer button{border:0;border-radius:12px;background:#e6f0e5;color:#164b36;padding:10px 14px;font-size:12px;font-weight:850}
 .sarina-farm-gallery-lightbox footer button:disabled{opacity:.75}
 .sarina-farm-gallery-lightbox-close{align-self:flex-end;border:0;border-radius:10px;background:#ffffff20;color:#fff;width:38px;height:38px;font-size:22px}
+.sarina-gallery-order-actions{width:100%;display:grid;gap:8px}.sarina-gallery-order-button{width:100%;border:0;border-radius:12px;background:#dcefe0;color:#174b36;padding:12px 14px;font-size:13px;font-weight:850;text-align:center}
+@media(max-width:600px){.sarina-quick-order-overlay{padding:0!important}.sarina-quick-order-sheet{border-radius:20px 20px 0 0!important;padding:18px 16px calc(16px + env(safe-area-inset-bottom))!important}}
 </style></head>
 <body><main class="shell">
 <div class="brand"><div class="mark">✦</div><div><strong>SARINA</strong><small>همراه هوشمند کشاورز</small></div></div>
@@ -217,6 +219,13 @@ async function openFarmGalleryProfile(sellerId, fallbackName) {
   locationRow.textContent = locationParts.length ? (fa ? "مکان مزرعه: " : "Farm location: ") + locationParts.join(fa ? "، " : ", ") : (fa ? "مکان مزرعه ثبت نشده است." : "Farm location not provided.");
   const postsQuery = new URLSearchParams({ select: "id,farm_id,image_path,caption,category_code,created_at", farm_id: "eq." + profile.farm_id, order: "created_at.desc", limit: "60" });
   const posts = await sarinaGalleryRead("farm_gallery_posts?" + postsQuery.toString());
+  const galleryIds = posts.map(post => post.id);
+  let galleryLinks = [];
+  if (galleryIds.length) { try { const linkQuery = new URLSearchParams({ select: "gallery_post_id,product_id", gallery_post_id: "in.(" + galleryIds.join(",") + ")" }); galleryLinks = await sarinaGalleryRead("marketplace_product_gallery_images?" + linkQuery.toString()); } catch {} }
+  const catalogProducts = Array.isArray(catalog?.products) ? catalog.products : [];
+  const productsById = new Map(catalogProducts.map(product => [product.id, product]));
+  const linksByPost = new Map(); galleryLinks.forEach(link => { if (!linksByPost.has(link.gallery_post_id)) linksByPost.set(link.gallery_post_id, []); const product = productsById.get(link.product_id); if (product && !linksByPost.get(link.gallery_post_id).some(item => item.id === product.id)) linksByPost.get(link.gallery_post_id).push(product); });
+  posts.forEach(post => { post.related_products = linksByPost.get(post.id) || []; });
   const titleRow = document.createElement("div"); titleRow.className = "sarina-farm-gallery-title"; titleRow.textContent = fa ? "گالری تصاویر مزرعه · " + (posts.length).toLocaleString("fa-IR") + " تصویر" : "Farm photo gallery · " + posts.length + " photos";
   body.className = ""; body.replaceChildren(locationRow, titleRow);
   if (!posts.length) { const empty = document.createElement("div"); empty.className = "sarina-farm-gallery-state"; empty.textContent = fa ? "هنوز تصویری در گالری عمومی این مزرعه منتشر نشده است." : "No public farm photos have been published yet."; body.append(empty); return; }
@@ -245,6 +254,7 @@ async function openFarmGalleryProfile(sellerId, fallbackName) {
      const tileCount = grid.querySelector('[data-post-id="' + post.id + '"] span'); if (tileCount) tileCount.textContent = "♥ " + refreshed.length.toLocaleString(fa ? "fa-IR" : locale);
     } catch { like.disabled = false; like.textContent = fa ? "تلاش دوباره برای پسندیدن" : "Try liking again"; }
    });
+   const related = post.related_products || []; if (related.length) { const actions = document.createElement("div"); actions.className = "sarina-gallery-order-actions"; related.forEach(product => { const button = document.createElement("button"); button.type = "button"; button.className = "sarina-gallery-order-button"; button.textContent = (fa ? "سفارش فوری · " : "Quick order · ") + product.name; button.addEventListener("click", () => showOrder(product)); actions.append(button); }); content.append(actions); }
    footer.append(date, like); viewer.addEventListener("click", event => { if (event.target === viewer) viewer.remove(); }); content.append(dismiss, image, category, caption, footer); viewer.append(content); overlay.append(viewer);
   }
   posts.forEach(post => {
@@ -340,23 +350,24 @@ function render(){
  panel.append(el("div","foot","خریدار: "+(buyer.display_name||"")+" · هویت مشترک SARINA"));
 }
 function showOrder(p){
- activeProduct=p;let form=document.getElementById("order-form");if(form)form.remove();
- form=el("form","form");form.id="order-form";form.style.display="block";
- form.append(el("strong","", "درخواست خرید: "+p.name));
- const qty=el("input");qty.type="number";qty.min=String(p.minimum_order_qty||1);qty.step="any";qty.value=String(p.minimum_order_qty||1);qty.max=String(p.available_quantity||"");qty.required=true;
- const note=el("textarea");note.placeholder="توضیحات تکمیلی (اختیاری)";
- for(const [label,input] of [["مقدار سفارش · "+(p.unit_label||"واحد"),qty],["توضیحات",note]]){const f=el("div","field");f.append(el("label","",label),input);form.append(f)}
- const consent=el("input");consent.type="checkbox";consent.required=true;const c=el("label","field");c.style.display="flex";c.style.alignItems="center";c.append(consent,el("span","","با پردازش اطلاعات برای ثبت و پیگیری درخواست خرید موافقم."));form.append(c);
- const submit=el("button","submit","ثبت درخواست خرید");submit.type="submit";form.append(submit);panel.append(form);form.scrollIntoView({behavior:"smooth",block:"center"});
- form.addEventListener("submit",async e=>{
+ activeProduct=p;document.getElementById("sarina-quick-order-overlay")?.remove();
+ const overlay=el("div","sarina-quick-order-overlay");overlay.id="sarina-quick-order-overlay";overlay.style.cssText="position:fixed;inset:0;z-index:10020;display:flex;align-items:flex-end;justify-content:center;padding:10px;background:#071c16b8;backdrop-filter:blur(3px)";
+ const sheet=el("section","sarina-quick-order-sheet");sheet.setAttribute("role","dialog");sheet.setAttribute("aria-modal","true");sheet.style.cssText="width:min(520px,100%);max-height:86dvh;overflow:auto;border-radius:22px 22px 14px 14px;background:#fbfcf8;color:#203b30;padding:18px;box-shadow:0 18px 60px #061b16a8";
+ const head=el("header","");head.style.cssText="display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:12px";head.append(el("strong","","سفارش فوری"));const close=el("button","","×");close.type="button";close.setAttribute("aria-label","بستن");close.style.cssText="border:0;border-radius:10px;background:#edf3eb;color:#123f32;width:36px;height:36px;font-size:22px";
+ const oldOverflow=document.body.style.overflow;function closeSheet(){overlay.remove();document.body.style.overflow=oldOverflow;}close.addEventListener("click",closeSheet);head.append(close);sheet.append(head);
+ sheet.append(el("strong","","محصول: "+(p.name||"محصول کشاورزی")));const seller=el("small","","فروشنده: "+(p.seller_display_name||p.producer_label||"فروشنده تأییدشده SARINA"));seller.style.cssText="display:block;color:#718074;margin:5px 0 12px";sheet.append(seller);
+ const form=el("form","form");form.style.cssText="display:grid;gap:10px;margin:0;padding:0;border:0;background:transparent";
+ const qty=el("input");qty.type="number";qty.min=String(p.minimum_order_qty||1);qty.step="any";qty.value=String(p.minimum_order_qty||1);qty.max=String(p.available_quantity||"");qty.required=true;qty.style.width="100%";
+ const note=el("textarea");note.placeholder="توضیحات تکمیلی (اختیاری)";note.style.width="100%";
+ for(const [label,input] of [["مقدار سفارش · "+(p.unit_label||"واحد"),qty],["توضیحات",note]]){const field=el("div","field");field.append(el("label","",label),input);form.append(field)}
+ const consent=el("input");consent.type="checkbox";consent.required=true;const consentLabel=el("label","field");consentLabel.style.cssText="display:flex;align-items:center;gap:8px";consentLabel.append(consent,el("span","","با پردازش اطلاعات برای ثبت و پیگیری درخواست خرید موافقم."));form.append(consentLabel);
+ const submit=el("button","submit","ثبت درخواست خرید");submit.type="submit";form.append(submit);sheet.append(form);overlay.append(sheet);document.body.append(overlay);document.body.style.overflow="hidden";overlay.addEventListener("click",event=>{if(event.target===overlay)closeSheet()});
+ const requestKey=crypto.randomUUID();form.addEventListener("submit",async e=>{
   e.preventDefault();if(!sessionVerified||!sessionToken){message("برای ثبت سفارش ابتدا نشست امن بله باید تأیید شود.");return}if(!buyer?.contact_phone){message("شماره تماس در پرونده خریدار ثبت نشده است.");return}
-  submit.disabled=true;submit.textContent="در حال ثبت درخواست…";
-  try{
-   const body={product_id:p.id,produce_offer_id:p.produce_offer_id,buyer_session_token:sessionToken,buyer_name:buyer.display_name,buyer_type:"other",contact_method:"phone",contact_phone:buyer.contact_phone,reply_channel:"bale",target_quantity:Number(qty.value),message:note.value,consent:true,request_key:crypto.randomUUID()};
-   const result=await post("public-marketplace-order",body);
-   message("درخواست خرید با موفقیت ثبت شد. شماره سفارش: "+result.order_number+" · ادامه پیگیری و مکاتبات در مینی‌اپ SARINA انجام می‌شود.");
-   try{app.sendData?.(JSON.stringify({action:"order_placed",tracking_token:result.tracking_token,order_number:result.order_number}));}catch(e){}
-   form.remove();
+  if(submit.disabled)return;submit.disabled=true;submit.textContent="در حال ثبت درخواست…";
+  try{const body={product_id:p.id,produce_offer_id:p.produce_offer_id,buyer_session_token:sessionToken,buyer_name:buyer.display_name,buyer_type:"other",contact_method:"phone",contact_phone:buyer.contact_phone,reply_channel:"bale",target_quantity:Number(qty.value),message:note.value,consent:true,request_key:requestKey};
+   const result=await post("public-marketplace-order",body);message("درخواست خرید با موفقیت ثبت شد. شماره سفارش: "+result.order_number+" · ادامه پیگیری و مکاتبات در مینی‌اپ SARINA انجام می‌شود.");
+   try{app.sendData?.(JSON.stringify({action:"order_placed",tracking_token:result.tracking_token,order_number:result.order_number}));}catch(e){}closeSheet();
   }catch(err){message(err.message);submit.disabled=false;submit.textContent="ثبت درخواست خرید"}
  });
 }
