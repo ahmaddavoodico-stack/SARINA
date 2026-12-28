@@ -1,0 +1,12 @@
+begin;
+select plan(8);
+select ok(to_regclass('public.marketplace_offer_pricing_profiles') is not null, 'private pricing table exists');
+select ok((select relrowsecurity from pg_class where oid='public.marketplace_offer_pricing_profiles'::regclass), 'RLS is enabled');
+select ok(not has_table_privilege('anon','public.marketplace_offer_pricing_profiles','select,insert,update,delete'), 'anon has no access');
+select ok(has_table_privilege('authenticated','public.marketplace_offer_pricing_profiles','select,insert,update'), 'authenticated has required read/write grants');
+select ok(not has_table_privilege('authenticated','public.marketplace_offer_pricing_profiles','delete'), 'authenticated cannot delete pricing profiles');
+select ok(exists(select 1 from pg_policies where schemaname='public' and tablename='marketplace_offer_pricing_profiles' and policyname='marketplace_offer_pricing_owner_select' and cmd='SELECT'), 'owner-only select policy exists');
+select ok(exists(select 1 from pg_policies where schemaname='public' and tablename='marketplace_offer_pricing_profiles' and policyname='marketplace_offer_pricing_owner_insert' and cmd='INSERT'), 'owner-only insert policy exists');
+select ok(exists(select 1 from pg_policies where schemaname='public' and tablename='marketplace_offer_pricing_profiles' and policyname='marketplace_offer_pricing_owner_update' and cmd='UPDATE'), 'owner-only update policy exists');
+select * from finish();
+rollback;
