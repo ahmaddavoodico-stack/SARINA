@@ -38,29 +38,60 @@ export default function PlantLayer({ batches, templates, layers }) {
     return cache;
   }, [templates]);
 
-  const highGeometries = useMemo(() => {
-    if (!highQualityReady) return new Map();
-    const cache = new Map();
-    for (const [model, set] of Object.entries(templates)) {
-      for (const [name, arrays] of Object.entries(set.high || {})) {
-        cache.set(`high:${model}:${name}`, toBufferGeometry(arrays));
+  const highGeometriesRef = useRef(new Map());
+  const [highQualityModels, setHighQualityModels] = useState(() => new Set());
+
+  // Build one species' detailed geometry per idle slice instead of creating
+  // every high-detail mesh in a single frame on mobile devices.
+  useEffect(() => {
+    if (!highQualityReady) return undefined;
+    let cancelled = false;
+    let index = 0;
+    let handle = null;
+    const entries = Object.entries(templates);
+    const canIdle = typeof window.requestIdleCallback === 'function';
+    const buildNext = (deadline) => {
+      if (cancelled) return;
+      if (deadline && !deadline.didTimeout && deadline.timeRemaining() < 4) {
+        handle = window.requestIdleCallback(buildNext, { timeout: 1800 });
+        return;
       }
-    }
-    return cache;
+      const entry = entries[index++];
+      if (entry) {
+        const [model, set] = entry;
+        for (const [name, arrays] of Object.entries(set.high || {})) {
+          highGeometriesRef.current.set(`high:${model}:${name}`, toBufferGeometry(arrays));
+        }
+        setHighQualityModels((previous) => new Set(previous).add(model));
+      }
+      if (index < entries.length) {
+        handle = canIdle
+          ? window.requestIdleCallback(buildNext, { timeout: 1800 })
+          : window.setTimeout(() => buildNext(null), 120);
+      }
+    };
+    handle = canIdle ? window.requestIdleCallback(buildNext, { timeout: 1800 }) : window.setTimeout(() => buildNext(null), 120);
+    return () => {
+      cancelled = true;
+      if (handle !== null) {
+        if (canIdle) window.cancelIdleCallback?.(handle);
+        else window.clearTimeout(handle);
+      }
+    };
   }, [templates, highQualityReady]);
 
   const geometries = useMemo(
-    () => new Map([...lowGeometries, ...highGeometries]),
-    [lowGeometries, highGeometries]
+    () => new Map([...lowGeometries, ...highGeometriesRef.current]),
+    [lowGeometries, highQualityModels]
   );
 
   useEffect(() => () => lowGeometries.forEach((g) => g.dispose()), [lowGeometries]);
-  useEffect(() => () => highGeometries.forEach((g) => g.dispose()), [highGeometries]);
+  useEffect(() => () => highGeometriesRef.current.forEach((g) => g.dispose()), []);
 
   return (
     <group>
       {batches.map((b) => (layers[`species:${b.speciesId}`] === false ? null : (
-        <SpeciesBatch key={b.speciesId} batch={b} geometries={geometries} highQualityReady={highQualityReady} />
+        <SpeciesBatch key={b.speciesId} batch={b} geometries={geometries} highQualityModels={highQualityModels} />
       )))}
     </group>
   );
@@ -84,12 +115,13 @@ function nearestPlantDistance(batch, camera) {
   return nearest;
 }
 
-function SpeciesBatch({ batch, geometries, highQualityReady }) {
+function SpeciesBatch({ batch, geometries, highQualityModels }) {
   const selectedId = useFarmStore((s) => s.selectedId);
   const hoveredId = useFarmStore((s) => s.hoveredId);
   const select = useFarmStore((s) => s.select);
   const hover = useFarmStore((s) => s.hover);
   const [lod, setLod] = useState('low');
+  const modelHighReady = highQualityModels.has(batch.model);
     const indexOf = useMemo(() => new Map(batch.plantIds.map((id, i) => [id, i])), [batch]);
 
   const selIndex = indexOf.has(selectedId) ? indexOf.get(selectedId) : null;
@@ -99,7 +131,7 @@ function SpeciesBatch({ batch, geometries, highQualityReady }) {
   useFrame(({ camera }) => {
     if (++frame.current % 15) return;
     const d = nearestPlantDistance(batch, camera);
-    const next = highQualityReady && d <= LOD_DISTANCE ? 'high' : 'low';
+    const next = modelHighReady && d <= LOD_DISTANCE ? 'high' : 'low';
     if (next !== lod) setLod(next);
   });
 
