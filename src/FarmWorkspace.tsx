@@ -1,7 +1,7 @@
 import {useEffect,useMemo,useState} from "react";
 import type {FormEvent} from "react";
 import type {Session} from "@supabase/supabase-js";
-import {ArrowLeft,MapPin,Plus,RefreshCw,Sprout,Ruler} from "lucide-react";
+import {ArrowLeft,ArrowRight,MapPin,Plus,RefreshCw,Sprout,Ruler} from "lucide-react";
 import {supabase} from "./lib/supabase";
 import FarmMap,{type FarmLocationCapture,type FarmPoint} from "./FarmMap";
 import {createInitialFarmProductivityBaseline} from "./lib/farm-productivity-baseline";
@@ -75,7 +75,7 @@ let createdFieldId="";let createdCropRows:any[]=[];let baselineNotice="";let reg
   regionalGisNotice=" دریافت داده‌های GIS منطقه به بعد موکول شد؛ ثبت مزرعه بدون اختلال ادامه یافت.";
  }
  
- try{const baseline=await createInitialFarmProductivityBaseline({farmId:farm.id,fieldId:createdFieldId,createdBy:profile.id,farmAreaHa:areaHa,province:province.trim()||null,district:district.trim()||null,crops:createdCropRows});baselineNotice="خط پایه اولیه بهره‌وری نیز به‌صورت پیش‌نویس ثبت شد."+(baseline.matchedBenchmarks?` ${baseline.matchedBenchmarks.toLocaleString("fa-IR")} مرجع منطقه‌ای معتبر تطبیق یافت.`:" هنوز مرجع منطقه‌ای کاملاً منطبق در بانک داده وجود ندارد.")}catch(baselineError){console.warn("Initial productivity baseline was deferred without affecting farm registration",baselineError);baselineNotice="ثبت خط پایه بهره‌وری به مرحله بعد موکول شد؛ اطلاعات مزرعه محفوظ است."}
+ if(createdCropRows.length){try{const baseline=await createInitialFarmProductivityBaseline({farmId:farm.id,fieldId:createdFieldId,createdBy:profile.id,farmAreaHa:areaHa,province:province.trim()||null,district:district.trim()||null,crops:createdCropRows});baselineNotice="خط پایه اولیه بهره‌وری نیز به‌صورت پیش‌نویس ثبت شد."+(baseline.matchedBenchmarks?` ${baseline.matchedBenchmarks.toLocaleString("fa-IR")} مرجع منطقه‌ای معتبر تطبیق یافت.`:" هنوز مرجع منطقه‌ای کاملاً منطبق در بانک داده وجود ندارد.")}catch(baselineError){console.warn("Initial productivity baseline was deferred without affecting farm registration",baselineError);baselineNotice="ثبت خط پایه بهره‌وری به مرحله بعد موکول شد؛ اطلاعات مزرعه محفوظ است."}}
 invalidateMemoryCache("farm-workspace:"+session.user.id);setFarms(current=>[farm as Farm,...current]);setFields(current=>[{id:createdFieldId||"local-"+farm.id,farm_id:farm.id,field_name:fieldName.trim()||"قطعه اول",area:areaHa,area_unit:"hectare"},...current]);resetForm();setShowForm(false);setNotice((farmRegionSaved?"پرونده مزرعه، محدوده، استخرها، آبیاری و اطلاعات درختان و کشت‌های همراه ذخیره شد.":"پرونده مزرعه ذخیره شد؛ ثبت استان و شهرستان پس از اعمال به‌روزرسانی پایگاه داده فعال می‌شود.")+(baselineNotice?" "+baselineNotice:"")+(regionalGisNotice?" "+regionalGisNotice:""));
  }catch(e){setError(e instanceof Error?e.message:"ذخیره پرونده مزرعه انجام نشد.");}finally{setSaving(false);}}
  const statusText=(s:string)=>s==="active"?"فعال":s==="inactive"?"غیرفعال":"بایگانی‌شده";
