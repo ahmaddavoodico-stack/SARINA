@@ -125,15 +125,35 @@ export default function FarmerMapFirstHome({session,onOpenFarms,onNavigate}:{ses
   const boundary={type:"MultiPolygon",coordinates:[[ring]]};
   setBoundarySaving(true);setBoundaryError("");
   try{
+   const areaHa=area/10000;
    const{data,error:saveError}=await db.from("farm_fields").update({
-    boundary,
+    boundary,area:areaHa,area_unit:"hectare",
     boundary_capture_method:boundaryCapture?.source??boundaryField.boundary_capture_method??"map_pin",
     gps_accuracy_m:boundaryCapture?.accuracy??(boundaryCapture?null:boundaryField.gps_accuracy_m??null),
     boundary_confirmed_at:new Date().toISOString()
    }).eq("id",boundaryField.id).eq("farm_id",farm.id).select("id,area,area_unit,boundary,boundary_capture_method,gps_accuracy_m,boundary_confirmed_at").maybeSingle();
    if(saveError)throw saveError;
    if(!data)throw new Error("ذخیره مرز انجام نشد؛ دسترسی مالک مزرعه یا انتخاب قطعه را بررسی کن.");
-   setFields(current=>current.map(field=>field.id===data.id?{...field,...data} as Field:field));
+   const nextFields=fields.map(field=>field.id===data.id?{...field,...data} as Field:field);
+   const otherFieldsHaveArea=nextFields.filter(field=>field.id!==data.id).every(field=>field.area!==null&&Number.isFinite(Number(field.area)));
+   if(otherFieldsHaveArea){
+    const totalAreaHa=nextFields.reduce((sum,field)=>{const value=Number(field.area)||0;return sum+(field.area_unit==="acre"?value*0.40468564224:field.area_unit==="square_meter"?value/10000:value);},0);
+    const{error:totalAreaError}=await db.from("farms").update({total_area:totalAreaHa,area_unit:"hectare"}).eq("id",farm.id);
+    if(totalAreaError)throw totalAreaError;
+    setFarms(current=>current.map(item=>item.id===farm.id?{...item,total_area:totalAreaHa,area_unit:"hectare"}:item));
+   }
+   const center=boundaryDraft.reduce((point,next)=>({lat:point.lat+next.lat/boundaryDraft.length,lng:point.lng+next.lng/boundaryDraft.length}),{lat:0,lng:0});
+   const locationPayload={latitude:center.lat,longitude:center.lng,location_source:boundaryCapture?.source==="device_gps"?"device_gps":"user_pin",precision_m:boundaryCapture?.accuracy??null,is_primary:true,confirmed_by_user:true,captured_at:new Date().toISOString()};
+   const{data:locations,error:locationLookupError}=await db.from("farm_locations").select("id").eq("farm_id",farm.id).eq("is_primary",true).limit(1);
+   if(locationLookupError)throw locationLookupError;
+   if(locations?.length){
+    const{error:locationUpdateError}=await db.from("farm_locations").update(locationPayload).eq("farm_id",farm.id).eq("is_primary",true);
+    if(locationUpdateError)throw locationUpdateError;
+   }else{
+    const{error:locationInsertError}=await db.from("farm_locations").insert({farm_id:farm.id,...locationPayload});
+    if(locationInsertError)throw locationInsertError;
+   }
+   setFields(nextFields);
    setBoundaryEditorOpen(false);setBoundaryCapture(null);setBoundaryError("");
   }catch(e){setBoundaryError(e instanceof Error?e.message:"ذخیره مرز مزرعه ناموفق بود.");}
   finally{setBoundarySaving(false);}
@@ -169,7 +189,6 @@ export default function FarmerMapFirstHome({session,onOpenFarms,onNavigate}:{ses
       <div style={{display:"flex",alignItems:"center",gap:7,color:"#315d40",fontSize:13,fontWeight:850}}><MapPin size={15}/><span>پرونده مزرعه: {farm.farm_name}</span></div>
       <div style={{marginTop:4,color:"#718274",fontSize:10}}>مراحل تکمیل‌شده: {completedStages} از {dossierStages.length}</div>
      </div>
-     <button type="button" onClick={openBoundaryEditor} style={{display:"inline-flex",alignItems:"center",justifyContent:"center",gap:6,padding:"8px 11px",borderRadius:10,border:"1px solid #cbdcca",background:"#f1f7f0",color:"#326744",font:"inherit",fontSize:10,fontWeight:800,cursor:"pointer",whiteSpace:"nowrap"}}><Pencil size={13}/>ویرایش مرز مزرعه</button>
     </div>
     <div role="progressbar" aria-label="درصد تکمیل پرونده مزرعه" aria-valuemin={0} aria-valuemax={100} aria-valuenow={completionPercent} style={{height:6,marginTop:11,overflow:"hidden",borderRadius:99,background:"#e8eee6"}}>
      <div style={{height:"100%",width:completionPercent+"%",borderRadius:99,background:complete?"#2f8750":"#80a96f",transition:"width .25s ease"}}/>
@@ -179,6 +198,7 @@ export default function FarmerMapFirstHome({session,onOpenFarms,onNavigate}:{ses
     </div>
    </section>
    <div style={{position:"relative",width:"100%",height:"clamp(280px,58vw,520px)",minHeight:280,maxHeight:520,overflow:"hidden",borderRadius:18,background:"#e8ece3"}}>
+    <button type="button" onClick={openBoundaryEditor} style={{position:"absolute",top:12,right:12,zIndex:5,display:"inline-flex",alignItems:"center",justifyContent:"center",gap:6,padding:"9px 12px",borderRadius:11,border:"1px solid #cbdcca",background:"#ffffffed",color:"#326744",font:"inherit",fontSize:11,fontWeight:850,cursor:"pointer",boxShadow:"0 2px 10px #203b2825"}}><Pencil size={14}/>ویرایش مرز مزرعه</button>
    <Suspense fallback={<div className="empty-state">در حال آماده‌سازی موتور نقشه سه‌بعدی…</div>}><FarmSceneEngineView farm={farm} crops={crops} fields={fields}/></Suspense>
   </div>
   <FarmProductivityCompactLine farmId={farm.id} onOpen={()=>onNavigate("productivity")}/>
