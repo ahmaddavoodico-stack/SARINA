@@ -85,7 +85,7 @@ export async function dispatchSarinaMarketResearch(input: MissionInput) {
   // Reuse reviewed, current, shared knowledge before spending a new Manus mission.
   // Empty destination_markets means a genuinely general/global crop overview.
   const normalizeMarketKey = (value: string | null | undefined) =>
-    (value ?? "").normalize("NFKC").trim().toLocaleLowerCase().replace(/\\s+/g, " ");
+    (value ?? "").normalize("NFKC").trim().toLocaleLowerCase().replace(/\s+/g, " ");
   const today = new Date().toISOString().slice(0, 10);
   const { data: knowledgeRows, error: knowledgeError } = await input.serviceClient
     .from("sarina_market_intelligence_versions")
