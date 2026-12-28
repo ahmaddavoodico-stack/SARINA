@@ -19,6 +19,7 @@ Status: first implementation committed to `main`; production build verification 
 - `src/render/PlantLayer.jsx` creates low-detail plant geometry first.
 - It waits for 180 stable render frames (frames slower than 45 ms reset the stability counter) before beginning high-detail preparation.
 - High-detail geometry is created one plant-model family per idle callback, rather than in one large synchronous operation.
+- Devices with 4 GB or less reported memory, 4 or fewer logical CPU cores, browser data-saver enabled, or current JS heap pressure remain on low-detail geometry; detailed geometry is disposed if the budget becomes constrained.
 - Nearby plants switch to high-detail geometry only after their model family is ready; distant plants retain low-detail geometry.
 - Existing adaptive DPR logic remains responsible for reducing pixel cost when the device is under pressure.
 
@@ -37,6 +38,7 @@ Status: first implementation committed to `main`; production build verification 
 2. Detailed geometry is prepared incrementally only after stable rendering.
 3. Low frame rate prevents or delays the upgrade; nearby plants never disappear while a model is pending.
 4. Sound stays off until explicit user action.
+5. Low-memory and data-saver devices do not allocate high-detail plant geometry.
 5. Rain, wind, water and bird layers respond to the same farm-weather payload.
 6. Audio suspends when the page is hidden.
 7. No private farm dossier data is written to Cache Storage.
