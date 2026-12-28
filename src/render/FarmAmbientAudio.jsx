@@ -36,8 +36,6 @@ function makeNoiseChannel(context, buffer, master, type, frequency, q = 0.7) {
 /** Weather-aware ambient sound. Playback starts only after the farmer taps the control. */
 export default function FarmAmbientAudio({ hasWater = false }) {
   const [enabled, setEnabled] = useState(false);
-  const [volume, setVolume] = useState(45);
-  const [weather, setWeather] = useState(null);
   const graph = useRef(null);
   const chirpTimer = useRef(null);
   const windTimer = useRef(null);
@@ -133,8 +131,8 @@ export default function FarmAmbientAudio({ hasWater = false }) {
     const receiveWeather = (event) => {
       const next = event.detail || null;
       weatherRef.current = next;
-      setWeather(next);
       updateLevels();
+      if (enabledRef.current) scheduleWindPulse();
     };
     const onVisibility = () => {
       const context = graph.current?.context;
@@ -188,13 +186,6 @@ export default function FarmAmbientAudio({ hasWater = false }) {
       enabledRef.current = false;
       setEnabled(false);
     }
-  };
-
-  const changeVolume = (event) => {
-    const next = Number(event.target.value);
-    volumeRef.current = next;
-    setVolume(next);
-    updateLevels();
   };
 
   return (
