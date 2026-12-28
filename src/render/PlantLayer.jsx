@@ -13,7 +13,7 @@ const HIGHLIGHT = 1.7;
  * All species batches. Each part is ONE InstancedMesh: a 2,000-plant orchard
  * is about 20 draw calls, not 20,000 meshes. Picking uses instanceId.
  */
-export default function PlantLayer({ batches, templates, layers }) {
+export default function PlantLayer({ batches, templates, layers, allowHighQuality = true }) {
   // Start with the light geometry. Only prepare the detailed meshes after the
   // scene has sustained stable frames, so first paint and touch interaction win.
   const [highQualityReady, setHighQualityReady] = useState(false);
@@ -29,7 +29,7 @@ export default function PlantLayer({ batches, templates, layers }) {
   }, []);
   const stableFrames = useRef(0);
   useFrame((_state, delta) => {
-    if (highQualityReady) return;
+    if (!allowHighQuality || highQualityReady) return;
     if (delta > 0.045) {
       stableFrames.current = 0;
       return;
@@ -37,6 +37,14 @@ export default function PlantLayer({ batches, templates, layers }) {
     stableFrames.current += 1;
     if (stableFrames.current >= 180) setHighQualityReady(true);
   });
+
+  useEffect(() => {
+    if (allowHighQuality) return;
+    highGeometriesRef.current.forEach((geometry) => geometry.dispose());
+    highGeometriesRef.current.clear();
+    setHighQualityModels(new Set());
+    setHighQualityReady(false);
+  }, [allowHighQuality]);
 
   const lowGeometries = useMemo(() => {
     const cache = new Map();
@@ -88,7 +96,7 @@ export default function PlantLayer({ batches, templates, layers }) {
         else window.clearTimeout(handle);
       }
     };
-  }, [templates, highQualityReady]);
+  }, [templates, highQualityReady, allowHighQuality]);
 
   const geometries = useMemo(
     () => new Map([...lowGeometries, ...highGeometriesRef.current]),
@@ -101,7 +109,7 @@ export default function PlantLayer({ batches, templates, layers }) {
   return (
     <group>
       {batches.map((b) => (layers[`species:${b.speciesId}`] === false ? null : (
-        <SpeciesBatch key={b.speciesId} batch={b} geometries={geometries} highQualityModels={highQualityModels} windStrength={windStrength} />
+        <SpeciesBatch key={b.speciesId} batch={b} geometries={geometries} highQualityModels={highQualityModels} windStrength={windStrength} allowHighQuality={allowHighQuality} />
       )))}
     </group>
   );
@@ -125,7 +133,7 @@ function nearestPlantDistance(batch, camera) {
   return nearest;
 }
 
-function SpeciesBatch({ batch, geometries, highQualityModels, windStrength }) {
+function SpeciesBatch({ batch, geometries, highQualityModels, windStrength, allowHighQuality }) {
   const selectedId = useFarmStore((s) => s.selectedId);
   const hoveredId = useFarmStore((s) => s.hoveredId);
   const select = useFarmStore((s) => s.select);
@@ -141,7 +149,7 @@ function SpeciesBatch({ batch, geometries, highQualityModels, windStrength }) {
   useFrame(({ camera }) => {
     if (++frame.current % 15) return;
     const d = nearestPlantDistance(batch, camera);
-    const next = modelHighReady && d <= LOD_DISTANCE ? 'high' : 'low';
+    const next = allowHighQuality && modelHighReady && d <= LOD_DISTANCE ? 'high' : 'low';
     if (next !== lod) setLod(next);
   });
 
