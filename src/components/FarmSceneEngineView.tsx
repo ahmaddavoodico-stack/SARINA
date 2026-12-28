@@ -826,7 +826,7 @@ export default function FarmSceneEngineView({ farm, fields, crops, height = "cla
           >
             <AdaptiveScenePerformance maxDpr={maxDpr} />
           <color attach="background" args={["#dce8d8"]} />
-            <Experience shadowMapSize={512} infrastructureApproved={buildingsApproved} buildingSignature={buildingSignature} />
+            <Experience shadowMapSize={512} infrastructureApproved={buildingsApproved} buildingSignature={buildingSignature} allowHighQuality={!lowPowerDevice && !memoryPressure} />
           </Canvas>
         </FarmSceneRenderBoundary>
       )}
