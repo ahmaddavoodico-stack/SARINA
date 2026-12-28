@@ -60,12 +60,12 @@ type Snapshot = {
   source_manifest: Array<{ source?: string; source_type?: string; status?: string; limitation?: string }>;
   evidence_payload: { land?: LandContext; weather?: WeatherContext; climate?: ClimateContext; spatial?: SpatialContext };
 };
-type Props = { farmId: string; farmName: string; autoRun?: boolean };
+type Props = { farmId: string; farmName: string; autoRun?: boolean; readOnly?: boolean };
 
 const fa = (value: unknown) => typeof value === "number" ? value.toLocaleString("fa-IR", { maximumFractionDigits: 1 }) : "—";
 const statusLabel = (value: string) => value === "needs_review" ? "نیازمند تکمیل و بررسی" : value === "complete" ? "تکمیل‌شده" : "نسخه اولیه / ناقص";
 
-export default function FarmEnvironmentalAssessment({ farmId, farmName, autoRun = false }: Props) {
+export default function FarmEnvironmentalAssessment({ farmId, farmName, autoRun = false, readOnly = false }: Props) {
   const autoRunStarted = useRef(false);
   const [loading, setLoading] = useState(false);
   const [loadingHistory, setLoadingHistory] = useState(true);
@@ -270,11 +270,11 @@ export default function FarmEnvironmentalAssessment({ farmId, farmName, autoRun 
   return <article className="panel" style={{ marginTop: 18 }}>
     <div className="section-title">
       <div><span className="eyebrow">AUTOMATIC FARM ENVIRONMENTAL ASSESSMENT</span><h2>پرونده محیطی خودکار · {farmName}</h2></div>
-      <button className="text-button" type="button" onClick={() => void runAssessment()} disabled={loading || loadingHistory || !supabase}>
+      {!readOnly && <button className="text-button" type="button" onClick={() => void runAssessment()} disabled={loading || loadingHistory || !supabase}>
         {loading ? "در حال ارزیابی و ثبت نسخه..." : latest ? "به‌روزرسانی و ثبت نسخه جدید" : "شروع ارزیابی و تشکیل پرونده"}
-      </button>
+      </button>}
     </div>
-    <p className="muted">هر بار ارزیابی موفق، یک نسخه مستقل و غیرقابل بازنویسی ثبت می‌کند. برآوردهای منطقه‌ای، مدل‌های جوی و اندازه‌گیری‌های اختصاصی مزرعه جداگانه نگهداری می‌شوند.</p>
+    <p className="muted">{readOnly ? "نمای تخصصی و فقط‌خواندنی ارزیابی محیطی؛ اطلاعات و شواهد بر اساس سطح دسترسی تأییدشده این پرونده نمایش داده می‌شوند." : "هر بار ارزیابی موفق، یک نسخه مستقل و غیرقابل بازنویسی ثبت می‌کند. برآوردهای منطقه‌ای، مدل‌های جوی و اندازه‌گیری‌های اختصاصی مزرعه جداگانه نگهداری می‌شوند."}</p>
     {error && <div className="notice warning" role="alert">{error}</div>}
     {loadingHistory && <p className="muted" role="status">در حال بارگذاری تاریخچه پرونده...</p>}
     {!latest && !loading && !loadingHistory && !error && <p className="muted">برای تشکیل اولین نسخه پرونده، دکمه ارزیابی را انتخاب کنید.</p>}
