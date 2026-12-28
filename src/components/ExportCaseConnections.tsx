@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { supabase } from "../lib/supabase";
 
+const db = supabase as any;
+
 type ResearchRow = {
   research_request_id: string;
   product_name: string;
@@ -73,8 +75,8 @@ export default function ExportCaseConnections({
     setLoading(true);
     setError("");
     const [researchResult, buyerResult] = await Promise.all([
-      supabase.rpc("sarina_list_export_case_research", { p_case_id: caseId }),
-      supabase.rpc("sarina_list_export_case_buyer_candidates", { p_case_id: caseId }),
+      db.rpc("sarina_list_export_case_research", { p_case_id: caseId }),
+      db.rpc("sarina_list_export_case_buyer_candidates", { p_case_id: caseId }),
     ]);
     if (researchResult.error || buyerResult.error) {
       setError("دریافت ارتباط‌های تحقیق و خریدار کامل نشد. اطلاعات پرونده محفوظ است.");
@@ -90,7 +92,7 @@ export default function ExportCaseConnections({
     if (!supabase || busyId) return;
     setBusyId(row.research_request_id);
     setNotice("");
-    const result = await supabase.rpc("sarina_link_export_case_research", {
+    const result = await db.rpc("sarina_link_export_case_research", {
       p_case_id: caseId,
       p_research_request_id: row.research_request_id,
     });
@@ -107,7 +109,7 @@ export default function ExportCaseConnections({
     if (!supabase || busyId) return;
     setBusyId(row.buyer_requirement_id);
     setNotice("");
-    const result = await supabase.rpc("sarina_link_export_case_buyer_candidate", {
+    const result = await db.rpc("sarina_link_export_case_buyer_candidate", {
       p_case_id: caseId,
       p_buyer_requirement_id: row.buyer_requirement_id,
     });
