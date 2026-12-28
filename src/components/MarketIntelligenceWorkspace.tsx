@@ -144,7 +144,7 @@ export default function MarketIntelligenceWorkspace({userId,onOpenSpecialist}:{u
   <header className="page-heading">
    <span className="eyebrow">SARINA · EXPORT INTELLIGENCE</span>
    <h1>هوشمندی صادرات</h1>
-   <p>پرونده صادراتی هر مزرعه مستقل از بازارگاه و داشتن متخصص فعال می‌ماند؛ شما مسئولیت را انتخاب می‌کنید و سارینا مسیر را هماهنگ می‌کند.</p>
+   <p>مسیر صادرات هر مزرعه مستقل از بازارگاه و داشتن متخصص آغاز می‌شود؛ شما مسئولیت را انتخاب می‌کنید و سارینا مسیر را هماهنگ می‌کند.</p>
   </header>
   <article className="panel" style={{padding:20,display:"grid",gap:10,background:"linear-gradient(135deg,#f0f8ef 0%,#fbf8ee 100%)",border:"1px solid #dcebd9"}}>
    <div style={{display:"flex",alignItems:"center",gap:9,color:"#2d6a42",fontWeight:700}}><Globe2 size={21}/> همراه شما در مسیر بازارهای داخلی و جهانی</div>
