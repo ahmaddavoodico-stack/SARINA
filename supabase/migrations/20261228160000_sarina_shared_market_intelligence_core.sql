@@ -40,11 +40,6 @@ create index if not exists sarina_market_intelligence_product_freshness_idx
   on public.sarina_market_intelligence_versions(product_key, variety_key, valid_until desc, published_at desc)
   where status = 'published';
 
-alter table public.sarina_manus_market_research_drafts
-  add column if not exists shared_knowledge_version_id uuid
-    references public.sarina_market_intelligence_versions(id) on delete set null,
-  add column if not exists shared_knowledge_published_at timestamptz;
-
 alter table public.sarina_market_intelligence_versions enable row level security;
 revoke all on public.sarina_market_intelligence_versions from public, anon, authenticated;
 grant select on public.sarina_market_intelligence_versions to authenticated;
@@ -180,11 +175,6 @@ begin
     btrim(p_review_note), reviewer_id, now(), now()
   )
   returning id into version_id;
-
-  update public.sarina_manus_market_research_drafts
-  set shared_knowledge_version_id = version_id,
-      shared_knowledge_published_at = now()
-  where id = p_draft_id;
 
   return jsonb_build_object(
     'ok', true, 'status', 'published', 'version_id', version_id,
