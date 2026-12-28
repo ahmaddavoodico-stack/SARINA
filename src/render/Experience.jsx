@@ -192,11 +192,11 @@ function PlacementPreview({ geometry }) {
   finishTransformRef.current = finishTransform;
   return (
     <group position={[point[0], plotHeight(geometry.elevation, point[0], point[1]) + 0.14, point[1]]} rotation={[0, yaw, 0]}>
-      <Html position={[0, height + 1.7, 0]} center distanceFactor={7} zIndexRange={[100, 0]} style={{ pointerEvents: 'auto' }}>
+      <Html position={[0, height + 2.1, 0]} center zIndexRange={[100, 0]} style={{ pointerEvents: 'auto' }}>
         <div dir="rtl"
           onPointerDown={(event) => { event.stopPropagation(); event.nativeEvent.stopImmediatePropagation?.(); }}
           onTouchStart={(event) => event.stopPropagation()}
-          style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'center', gap: 12, width: 'min(480px, calc(100vw - 24px))', minWidth: 0, maxWidth: 480, padding: '18px', borderRadius: 20, background: '#fffffffa', border: '2px solid #b8d2bd', boxShadow: '0 8px 24px #203b2850', fontSize: 16 }}>
+          style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'center', gap: 8, width: 'min(700px, calc(100vw - 20px))', minWidth: 0, maxWidth: 700, padding: '12px', borderRadius: 16, background: '#fffffffa', border: '2px solid #b8d2bd', boxShadow: '0 8px 24px #203b2850', fontSize: 14 }}>
           {showControls ? <>
             <span style={{ fontSize: 14, fontWeight: 900, color: '#31543c', maxWidth: 120, overflow: 'hidden', textOverflow: 'ellipsis' }}>{draft.name || 'سازه'}</span>
             {draft.editAssetId && <select aria-label="تغییر نوع سازه" title="تغییر نوع سازه" value={draft.kind} onChange={sendKind}
