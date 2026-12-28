@@ -279,7 +279,7 @@ function PlacementPreview({ geometry }) {
   );
 }
 
-export default function Experience({ shadowMapSize, infrastructureApproved = false, buildingSignature = null }) {
+export default function Experience({ shadowMapSize, infrastructureApproved = false, buildingSignature = null, allowHighQuality = true }) {
   const model = useFarmStore((s) => s.model);
   const farmLocation = useFarmStore((s) => s.farmLocation);
   const layers = useFarmStore((s) => s.layers);
@@ -313,7 +313,7 @@ export default function Experience({ shadowMapSize, infrastructureApproved = fal
       <BirdFlight ring={geometry.ring} elevation={geometry.elevation} batches={model.plants.batches} />
       {on('structures') && <Structures structures={model.structures} />}
       {on('sensors') && <Sensors sensors={model.sensors} />}
-      <PlantLayer batches={model.plants.batches} templates={model.templates} layers={layers} />
+      <PlantLayer batches={model.plants.batches} templates={model.templates} layers={layers} allowHighQuality={allowHighQuality} />
       <PipeDrawingSurface geometry={geometry} />
       {!pipeDrawingMode && <PlacementSurface geometry={geometry} />}
       <PlacementPreview geometry={geometry} />
