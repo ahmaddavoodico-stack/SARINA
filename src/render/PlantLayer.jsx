@@ -101,7 +101,7 @@ function SpeciesBatch({ batch, geometries, highQualityReady }) {
     const d = nearestPlantDistance(batch, camera);
     const next = highQualityReady && d <= LOD_DISTANCE ? 'high' : 'low';
     if (next !== lod) setLod(next);
-  }, [highQualityReady, lod, batch]);
+  });
 
   // Map an instance hit back to its plant id: one plant owns `perPlant` consecutive instances.
   const plantAt = (part, e) => batch.plantIds[Math.floor(e.instanceId / part.perPlant)];
