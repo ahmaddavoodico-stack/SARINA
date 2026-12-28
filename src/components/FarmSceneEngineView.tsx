@@ -765,8 +765,8 @@ export default function FarmSceneEngineView({ farm, fields, crops, height = "cla
   }, [farm.id, fieldKey, cropKey, sourceFingerprint, sceneCacheKey, loadedSceneCacheKey, loadFarm]);
 
   const shell: CSSProperties = { position: "relative", width: "100%", height, minHeight: 300, maxHeight: 620, overflow: "hidden", borderRadius: 18, background: "#dce8d8", border: "1px solid #d5dfd1" };
-  const device = typeof navigator !== "undefined" ? navigator as Navigator & { deviceMemory?: number } : null;
-  const lowPowerDevice = !!device && ((device.deviceMemory != null && device.deviceMemory <= 4) || (device.hardwareConcurrency > 0 && device.hardwareConcurrency <= 4));
+  const device = typeof navigator !== "undefined" ? navigator as Navigator & { deviceMemory?: number; connection?: { saveData?: boolean } } : null;
+  const lowPowerDevice = !!device && (device.connection?.saveData === true || (device.deviceMemory != null && device.deviceMemory <= 4) || (device.hardwareConcurrency > 0 && device.hardwareConcurrency <= 4));
   const [memoryPressure, setMemoryPressure] = useState(false);
   useEffect(() => {
     const inspectHeap = () => {
