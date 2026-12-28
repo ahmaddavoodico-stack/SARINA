@@ -41,6 +41,17 @@ select public.admin_publish_sarina_market_research_knowledge(
 
 Use exact destination names that match the market names in farmer requests. Leave `p_destination_markets` empty only for a genuinely general/global report. Do not publish a report containing farmer-specific or private commercial information.
 
+## Domain routing
+
+The shared knowledge experience is one SARINA capability, but its source records remain domain-specific:
+
+- Market/export opportunity research → `sarina_market_intelligence_versions`.
+- Agronomic facts, diagnosis and crop-management guidance → the existing versioned `sarina_agri_knowledge_*` foundation.
+- A farmer's own farm dossier, private case, offer, quantity or catalog → remains private to that farmer or seller; it is not copied into shared knowledge.
+- Other Manus mission domains should add a reviewed domain adapter and retrieval path rather than dumping unrelated reports into one untyped table.
+
+This keeps one farmer-facing SARINA intelligence layer while preserving the correct evidence model, freshness rules and privacy boundary for each domain.
+
 ## Operational rule
 
 Knowledge lookup failure is fail-closed: SARINA does not silently launch another potentially duplicate mission when it cannot verify the shared knowledge store. It records an unavailable state for follow-up instead.
