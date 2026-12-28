@@ -182,3 +182,21 @@ The mission asks Manus to compare relevant importing countries and, only when th
 ### Deployment gate
 
 This source change includes a new service-role-only table and therefore requires the migration to be reviewed and applied before deploying the updated Edge Functions. Do not deploy the updated sarina-central-intelligence or sarina-manus-mcp while the migration is unapplied. No production database migration or Edge Function deployment is performed by this source-only change.
+
+## Structured export research contract (2026-12-29)
+
+New crop-level market-research missions use the versioned `structured_report` payload on `save_market_research_draft` (schema version `1.0`). Legacy `findings`, `sources`, and `recommendations` remain supported for older reports and the existing inbox.
+
+The structured report contains:
+- `market_overview`, `demand_signals`, `buyer_segments`, `price_benchmarks`, and `competitor_products`;
+- `destination_regulations`, `quality_and_packaging_expectations`, `logistics_and_cold_chain`, and `export_cost_components`;
+- `research_gaps`, `potential_leads`, `confirmed_buyers`, and `recommended_next_actions`;
+- `sources` and `limitations`.
+
+Every evidence item carries a claim, evidence status, responsible party, and (when available) source name, HTTPS source URL, checked timestamp, and confidence from 0 to 1. Regulation items distinguish official from non-official sources and retain an explicit verification status. Unknown data must remain unknown and be routed to a named research owner. Missing cost data must not be estimated without evidence.
+
+`confirmed_buyers` must always be empty. Publicly discoverable contacts or organizations may only be represented as `potential_leads` with `lead_status: "lead_only"`; Manus is not authorized to contact or validate buyers.
+
+The generic crop-research dispatch sends only the crop name, variety (when supplied), and farmer-selected destination-market preferences. Farm identity, production quantity, quality notes, private farm records, and buyer contacts are not sent through this generic research route. Farm-specific data may be read only through the separate minimized, explicitly farmer-consented produce-brief capability.
+
+Structured reports remain private drafts. A farmer must first link a report to an export case, then explicitly select individual findings for the dossier. Promoted items are recorded as `market_research`, `pending_review`, and `needs_current_review`; they are not official verification and never overwrite farmer-declared or specialist-assessed facts.
