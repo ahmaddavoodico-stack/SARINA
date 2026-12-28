@@ -17,7 +17,7 @@ function solarPosition(date, latitude, longitude, utcOffsetSeconds = -date.getTi
   return { elevation, azimuth, solarTime };
 }
 
-function RainField({ size, y }) {
+function RainField({ size, y, precipitation = 0, windSpeed = 0, windDirection = 0 }) {
   const points = useRef();
   const positions = useMemo(() => {
     const values = new Float32Array(180 * 3);
@@ -28,20 +28,30 @@ function RainField({ size, y }) {
     }
     return values;
   }, [size]);
+  const intensity = THREE.MathUtils.clamp(0.35 + Math.max(0, precipitation) * 0.35, 0.35, 1.8);
+  const windRadians = THREE.MathUtils.degToRad(Number(windDirection) || 0);
+  const driftX = Math.sin(windRadians) * Math.min(1.5, Math.max(0, windSpeed) / 24);
+  const driftZ = Math.cos(windRadians) * Math.min(1.5, Math.max(0, windSpeed) / 24);
   useFrame((_, delta) => {
     const attribute = points.current?.geometry?.attributes?.position;
     if (!attribute) return;
     const values = attribute.array;
     for (let i = 0; i < values.length; i += 3) {
-      values[i + 1] -= delta * size * 0.8;
-      if (values[i + 1] < 0) values[i + 1] = size * 0.75;
+      values[i + 1] -= delta * size * 0.8 * intensity;
+      values[i] += driftX * delta * size * 0.12;
+      values[i + 2] += driftZ * delta * size * 0.12;
+      if (values[i + 1] < 0) {
+        values[i + 1] = size * 0.75;
+        values[i] = (Math.random() - 0.5) * size * 1.8;
+        values[i + 2] = (Math.random() - 0.5) * size * 1.8;
+      }
     }
     attribute.needsUpdate = true;
   });
   return (
     <points ref={points} position={[0, y, 0]}>
       <bufferGeometry><bufferAttribute attach="attributes-position" args={[positions, 3]} /></bufferGeometry>
-      <pointsMaterial color="#c7d9e8" size={Math.max(0.035, size * 0.0012)} transparent opacity={0.72} sizeAttenuation />
+      <pointsMaterial color="#c7d9e8" size={Math.max(0.035, size * 0.0012)} transparent opacity={THREE.MathUtils.clamp(0.38 + intensity * 0.24, 0.38, 0.86)} sizeAttenuation />
     </points>
   );
 }
@@ -87,7 +97,7 @@ export default function Environment({ geometry, farmLocation, shadowMapSize }) {
     let active = true;
     const endpoint = 'https://api.open-meteo.com/v1/forecast?latitude=' + encodeURIComponent(farmLocation.latitude)
       + '&longitude=' + encodeURIComponent(farmLocation.longitude)
-      + '&current=weather_code,cloud_cover,precipitation,rain,is_day,wind_speed_10m,wind_gusts_10m&timezone=auto';
+      + '&current=weather_code,cloud_cover,precipitation,rain,is_day,wind_speed_10m,wind_direction_10m,wind_gusts_10m&timezone=auto';
     const refresh = async () => {
       try {
         const response = await fetch(endpoint);
@@ -102,6 +112,7 @@ export default function Environment({ geometry, farmLocation, shadowMapSize }) {
           precipitation: Number(payload.current.precipitation),
           rain: Number(payload.current.rain),
           windSpeed: Number(payload.current.wind_speed_10m),
+          windDirection: Number(payload.current.wind_direction_10m),
           windGusts: Number(payload.current.wind_gusts_10m),
           isDay: Number(payload.current.is_day) === 1,
         });
@@ -207,7 +218,7 @@ export default function Environment({ geometry, farmLocation, shadowMapSize }) {
           <Cloud position={[cx + size * 0.38, y0 + size * 0.78, cz + size * 0.18]} bounds={[size * 1.25, size * 0.2, size * 0.75]} volume={Math.max(5, size * 0.1)} segments={16} opacity={cloudOpacity} speed={0.02} color={heavyCloud ? '#77808d' : '#ffffff'} />
         </>
       )}
-      {raining && <RainField size={size} y={y0 + size * 0.42} />}
+      {raining && <RainField size={size} y={y0 + size * 0.42} precipitation={weather?.precipitation ?? weather?.rain ?? 0.5} windSpeed={weather?.windSpeed ?? 0} windDirection={weather?.windDirection ?? 0} />}
     </>
   );
 }
