@@ -119,6 +119,7 @@ export default function FarmerProduceMarketWorkspace({userId}:{userId:string}){
   })().catch((e)=>{if(!cancelled)setError(e instanceof Error?"دریافت تصاویر مزرعه انجام نشد: "+e.message:"دریافت تصاویر مزرعه انجام نشد.");});
   return()=>{cancelled=true;};
  },[activeOffer?.id,activeOffer?.farm_id]);
+ // Pricing assumptions live in a separate farmer-private record; never expose them in buyer projections.
  const matchingBuyers=useMemo(()=>activeOffer?buyers.map(b=>({buyer:b,score:matchNeed(activeOffer,cycleById[activeOffer.crop_cycle_id],b)})).filter(x=>x.score>=5).sort((a,b)=>b.score-a.score):[],[activeOffer,buyers,cycleById]);
 
  function beginNewOffer(){setForm({farm_id:farms[0]?.id||"",crop_cycle_id:"",category_id:categories[0]?.id||"",name:"",description:"",expected_quantity:"",unit_label:"kg",expected_ready_date:"",availability_state:"pre_harvest",quantity_source:"farmer_estimate",quantity_confidence:"low",packaging:"",quality_claims:"",quality_evidence_status:"farmer_declared",buyer_disclosure_level:"region_only",public_producer_name:"",image_url:"",gallery_post_id:""});setFormOpen(true);}
