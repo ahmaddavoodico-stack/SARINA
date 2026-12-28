@@ -214,6 +214,7 @@ export default function SpecialistWorkspace({session,profileId,sarinaUserId,veri
        <p className="specialist-panel-foot">{activeFarm.access_source==="accepted_case"?"این پرونده در مرحله مطالعه و کمک موردی است؛ بدون توافق طرفین، نظارت قراردادی آغاز نمی‌شود.":"اطلاعات این بخش از پرونده اصلی مزرعه و قرارداد خدمات خوانده می‌شود؛ تغییرات پرونده از مسیرهای مجاز SARINA ثبت می‌شوند."}</p>
       </article></div>}
      <SpecialistFarmCaseSummary farmId={activeFarmId} actions={actions.filter(action=>action.farm_id===activeFarmId)} onActionSaved={()=>void load()}/>
+     {activeFarm&&<SpecialistProductAdvocacyPanel farmId={activeFarmId} farmName={activeFarm.farm_name} onSaved={()=>void load()}/>}
      <div className="specialist-kpis"><article className="specialist-kpi"><span className="blue"><Activity size={19}/></span><small>مزارع نیازمند ثبت مشاهده</small><strong>{summary.stale.length.toLocaleString("fa-IR")}</strong><em>شاخص پایش پرونده‌های تحت نظارت</em></article></div>
       </div>
     </details>
@@ -585,5 +586,98 @@ function SpecialistWeeklyAvailability({farmId}:{farmId:string}){
  return <section className="specialist-weekly-availability" dir="rtl">
   <div><span className="eyebrow">FARMER AVAILABILITY</span><h3>روزها و ساعات کاری هفته آینده</h3><p>برای زمان‌بندی اقدام‌ها، برنامه کاری ثبت‌شده کشاورز را در نظر بگیرید.</p></div>
   {loading?<small>در حال دریافت برنامه کاری…</small>:error?<small>{error}</small>:working.length?<div className="specialist-weekly-availability-days">{working.map(day=><span key={day.weekday_index}><b>{names[day.weekday_index]}</b><small>{String(day.start_time||"").slice(0,5)} تا {String(day.end_time||"").slice(0,5)}</small></span>)}</div>:<small>کشاورز هنوز روزها و ساعات کاری هفته آینده را تنظیم نکرده است.</small>}
+ </section>;
+}
+
+
+type ProductSupportStage="quality"|"standards"|"documents"|"packaging"|"logistics"|"dispatch";
+const productSupportStages:Array<{value:ProductSupportStage;label:string;title:string;instructions:string;proof:string}>= [
+ {value:"quality",label:"ارزیابی کیفیت و درجه‌بندی",title:"ارزیابی کیفیت و درجه‌بندی محصول",instructions:"مشخصات محصول، رقم، یکنواختی، عیوب ظاهری، زمان برداشت و مقدار قابل عرضه را بررسی کنید. موارد تأییدشده را از اظهارات کشاورز و موارد نیازمند آزمایش جدا ثبت کنید.",proof:"گزارش ارزیابی، عکس‌های نمونه و نتایج آزمایش در صورت وجود"},
+ {value:"standards",label:"تعیین استاندارد بازار مقصد",title:"بررسی استانداردهای موردنیاز بازار مقصد",instructions:"با توجه به بازار هدف و نوع محصول، استانداردها و الزامات معتبر را از منابع رسمی شناسایی کنید. نام مرجع، عنوان الزام، لینک منبع و تاریخ بررسی را ثبت کنید؛ مورد نامطمئن را قطعی اعلام نکنید.",proof:"منبع رسمی، نام مرجع صادرکننده و تاریخ بررسی"},
+ {value:"documents",label:"آزمایش‌ها و مدارک",title:"پیگیری آزمایش‌ها و مدارک محصول",instructions:"آزمایش‌ها و مدارک لازم را مشخص کنید، آزمایشگاه یا سازمان صلاحیت‌دار را به کشاورز معرفی کنید و در صورت داشتن اختیار معتبر، پیگیری اداری را انجام دهید. صدور گواهی فقط توسط مرجع صلاحیت‌دار انجام می‌شود.",proof:"رسید درخواست، گزارش آزمایش یا گواهی صادرشده"},
+ {value:"packaging",label:"بسته‌بندی و آماده‌سازی",title:"بررسی بسته‌بندی و آماده‌سازی محصول",instructions:"نوع بسته‌بندی، وزن خالص، ابعاد، برچسب، شرایط نگهداری و تناسب آن با حمل و خریدار را بررسی کنید. پیش از هزینه‌کرد، گزینه‌ها و هزینه‌ها را برای تأیید کشاورز توضیح دهید.",proof:"مشخصات بسته‌بندی، نمونه برچسب و تأیید کشاورز"},
+ {value:"logistics",label:"هماهنگی حمل و قرارداد",title:"بررسی شرکت حمل‌ونقل و شرایط قرارداد",instructions:"گزینه‌های حمل معتبر را مقایسه کنید؛ هزینه، بیمه، مسئولیت‌ها، زمان، شرایط تحویل و مدارک را شفاف کنید. قرارداد یا تعهدی از طرف کشاورز بدون اجازه صریح او امضا یا پذیرفته نشود.",proof:"پیشنهاد قیمت مکتوب، مشخصات شرکت و پیش‌نویس قرارداد"},
+ {value:"dispatch",label:"نظارت بر ارسال و تحویل",title:"همراهی در آماده‌سازی و ارسال محموله",instructions:"چک‌لیست نهایی محموله، تطبیق مقدار و بسته‌بندی، مدارک همراه، شرایط تحویل و رسید دریافت را بررسی و نتیجه را ثبت کنید. اطلاعات تماس و محل دقیق مزرعه فقط در محدوده رضایت کشاورز به اشتراک گذاشته شود.",proof:"چک‌لیست بارگیری، اسناد حمل و رسید تحویل"}
+];
+function SpecialistProductAdvocacyPanel({farmId,farmName,onSaved}:{farmId:string;farmName:string;onSaved:()=>void}){
+ const [profileId,setProfileId]=useState("");
+ const [userId,setUserId]=useState("");
+ const [requests,setRequests]=useState<Array<{id:string;subject:string;consultationId:string}>>([]);
+ const [requestId,setRequestId]=useState("");
+ const [stage,setStage]=useState<ProductSupportStage>("quality");
+ const [instructions,setInstructions]=useState(productSupportStages[0].instructions);
+ const [dueOn,setDueOn]=useState("");
+ const [loading,setLoading]=useState(true);
+ const [saving,setSaving]=useState(false);
+ const [error,setError]=useState("");
+ const [notice,setNotice]=useState("");
+ const selectedStage=productSupportStages.find(item=>item.value===stage)||productSupportStages[0];
+ useEffect(()=>{
+  let active=true;
+  async function load(){
+   if(!supabase||!farmId){setLoading(false);return;}
+   setLoading(true);setError("");
+   const db=supabase as any;
+   const userResult=await db.rpc("current_sarina_user_id");
+   if(userResult.error||typeof userResult.data!=="string"){if(active){setError("شناسه حساب متخصص تأیید نشد.");setLoading(false);}return;}
+   const currentUserId=userResult.data;
+   const profileResult=await db.from("expert_profiles").select("id,user_id").eq("user_id",currentUserId).eq("verification_status","verified").order("created_at",{ascending:false}).limit(1).maybeSingle();
+   const ownProfile=profileResult.data;
+   if(profileResult.error||!ownProfile){if(active){setError("پروفایل تخصصی تأییدشده پیدا نشد.");setLoading(false);}return;}
+   const assignmentResult=await db.from("expert_request_assignments").select("request_id").eq("expert_profile_id",ownProfile.id).eq("assignment_status","accepted");
+   if(assignmentResult.error){if(active){setError("دریافت پرونده‌های پذیرفته‌شده ممکن نشد.");setLoading(false);}return;}
+   const ids=[...new Set((assignmentResult.data||[]).map((row:any)=>row.request_id).filter(Boolean))];
+   if(!ids.length){if(active){setUserId(currentUserId);setProfileId(ownProfile.id);setRequests([]);setLoading(false);}return;}
+   const requestResult=await db.from("expert_requests").select("id,subject").eq("farm_id",farmId).in("id",ids).in("status",["submitted","assigned","in_progress","waiting_user"]);
+   if(requestResult.error){if(active){setError("پرونده فعال این مزرعه بارگذاری نشد.");setLoading(false);}return;}
+   const rows=requestResult.data||[];
+   if(!rows.length){if(active){setUserId(currentUserId);setProfileId(ownProfile.id);setRequests([]);setLoading(false);}return;}
+   const consultationResult=await db.from("expert_consultations").select("id,request_id,created_at").in("request_id",rows.map((row:any)=>row.id)).order("created_at",{ascending:false});
+   if(consultationResult.error){if(active){setError("گفتگوی معتبر برای پرونده پیدا نشد.");setLoading(false);}return;}
+   const latest=new Map<string,string>();
+   for(const row of consultationResult.data||[])if(!latest.has(row.request_id))latest.set(row.request_id,row.id);
+   const options=rows.filter((row:any)=>latest.has(row.id)).map((row:any)=>({id:row.id,subject:row.subject||"پرونده محصول",consultationId:latest.get(row.id)!}));
+   if(active){setUserId(currentUserId);setProfileId(ownProfile.id);setRequests(options);setRequestId(options[0]?.id||"");setLoading(false);}
+  }
+  void load();return()=>{active=false;};
+ },[farmId]);
+ const save=async()=>{
+  const selected=requests.find(row=>row.id===requestId);
+  if(!supabase||!selected||!profileId||!userId||instructions.trim().length<12)return;
+  setSaving(true);setError("");setNotice("");
+  const db=supabase as any;
+  const {data:created,error:insertError}=await db.from("expert_recommendation_actions").insert({
+   request_id:selected.id,consultation_id:selected.consultationId,farm_id:farmId,expert_profile_id:profileId,author_user_id:userId,
+   title:"حمایت از محصول · "+selectedStage.title,instructions:instructions.trim(),priority:"normal",starts_on:new Date().toISOString().slice(0,10),due_on:dueOn||null,status:"approved",approved_at:new Date().toISOString(),
+   evidence:[{domain:"product_advocacy",stage,required_evidence:selectedStage.proof,farmer_approval_required_for_external_commitments:true}]
+  }).select("id").single();
+  if(insertError||!created?.id){setSaving(false);setError("وظیفه ثبت نشد: "+(insertError?.message||"خطای نامشخص"));return;}
+  const {data:notification,error:notificationError}=await db.functions.invoke("sarina-action-notification",{body:{action_id:created.id}});
+  setSaving(false);
+  if(notificationError||!notification?.ok){setNotice("وظیفه در کارتابل متخصص ثبت شد؛ اما پیام چت‌باکس کشاورز ارسال نشد. از مسیر برنامه اقدامات می‌توانید پیگیری کنید.");}
+  else setNotice("وظیفه ثبت شد و پیام آن در چت‌باکس کشاورز قرار گرفت.");
+  setInstructions(selectedStage.instructions);setDueOn("");onSaved();
+ };
+ return <section className="specialist-product-advocacy" dir="rtl" style={{border:"1px solid #cfe2d1",borderRadius:18,padding:16,background:"linear-gradient(180deg,#f7fcf7,#fff)",marginTop:16}}>
+  <div style={{display:"flex",alignItems:"center",gap:10,marginBottom:8}}><span aria-hidden="true" style={{fontSize:24}}>🌱</span><div><span className="eyebrow">PRODUCT ADVOCACY · SARINA</span><h3 style={{margin:"3px 0"}}>حمایت تخصصی از محصول تا بازار</h3></div></div>
+  <p style={{fontSize:13,color:"#52665a",lineHeight:1.9,margin:"4px 0 14px"}}>شما حامی تخصصی محصول {farmName} هستید. سارینا نیاز بازار را به وظایف روشن تبدیل می‌کند؛ شما ارزیابی و پیگیری تخصصی را انجام می‌دهید و نتیجه را به کشاورز توضیح می‌دهید.</p>
+  {loading?<p>در حال بررسی پرونده و دسترسی متخصص…</p>:error?<p role="alert" style={{color:"#a33"}}>{error}</p>:requests.length===0?<p style={{fontSize:13,color:"#6b7280"}}>برای ثبت وظیفه فروش، ابتدا باید درخواست مرتبط این مزرعه به متخصص واگذار و پذیرفته شده و گفتگوی معتبر آن ایجاد شده باشد.</p>:<>
+   <label style={{display:"grid",gap:6,fontSize:13,marginBottom:10}}>پرونده مرتبط
+    <select value={requestId} onChange={event=>setRequestId(event.target.value)} style={{minHeight:42,borderRadius:9,padding:8,border:"1px solid #cbd8cc",background:"#fff"}}>{requests.map(row=><option key={row.id} value={row.id}>{row.subject}</option>)}</select>
+   </label>
+   <label style={{display:"grid",gap:6,fontSize:13,marginBottom:10}}>مرحله حمایت از محصول
+    <select value={stage} onChange={event=>{const next=event.target.value as ProductSupportStage;setStage(next);setInstructions(productSupportStages.find(item=>item.value===next)?.instructions||"");}} style={{minHeight:42,borderRadius:9,padding:8,border:"1px solid #cbd8cc",background:"#fff"}}>{productSupportStages.map(item=><option key={item.value} value={item.value}>{item.label}</option>)}</select>
+   </label>
+   <label style={{display:"grid",gap:6,fontSize:13,marginBottom:10}}>شرح وظیفه و نتیجه مورد انتظار
+    <textarea value={instructions} onChange={event=>setInstructions(event.target.value)} rows={4} maxLength={4000} style={{borderRadius:9,padding:10,border:"1px solid #cbd8cc",background:"#fff",lineHeight:1.8}}/>
+   </label>
+   <label style={{display:"grid",gap:6,fontSize:13,marginBottom:12}}>مهلت پیگیری (اختیاری)
+    <input type="date" value={dueOn} onChange={event=>setDueOn(event.target.value)} min={new Date().toISOString().slice(0,10)} style={{minHeight:40,borderRadius:9,padding:8,border:"1px solid #cbd8cc",background:"#fff"}}/>
+   </label>
+   <div style={{background:"#eef7ef",borderRadius:10,padding:10,fontSize:12,lineHeight:1.8,marginBottom:12}}><b>مدرک مورد انتظار:</b> {selectedStage.proof}<br/>هیچ مراجعه، قرارداد حمل، افشای اطلاعات یا تعهد تجاری به‌جای کشاورز بدون اختیار و رضایت صریح او انجام نمی‌شود.</div>
+   <button type="button" onClick={()=>void save()} disabled={saving||instructions.trim().length<12||!requestId} style={{width:"100%",minHeight:44,border:0,borderRadius:10,background:"#287345",color:"#fff",fontWeight:700,cursor:"pointer"}}>{saving?"در حال ثبت وظیفه…":"ثبت وظیفه و اطلاع‌رسانی به کشاورز"}</button>
+   {notice&&<p role="status" style={{fontSize:13,color:"#27633a",marginTop:10}}>{notice}</p>}
+   {error&&<p role="alert" style={{fontSize:13,color:"#a33",marginTop:10}}>{error}</p>}
+  </>}
  </section>;
 }
