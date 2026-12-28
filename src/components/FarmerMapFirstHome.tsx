@@ -58,30 +58,45 @@ function IsoFarmMap({fields,crops,irrigation,recommendations,aiRecommendations,a
  </div>;
 }
 export default function FarmerMapFirstHome({session,onOpenFarms,onNavigate}:{session:Session;onOpenFarms:()=>void;onNavigate:(page:"weekly-plan"|"productivity"|"credits")=>void}){
- const[farm,setFarm]=useState<Farm|null>(null),[fields,setFields]=useState<Field[]>([]),[crops,setCrops]=useState<CropCycle[]>([]);
- const[loading,setLoading]=useState(true),[error,setError]=useState("");
+ const[farms,setFarms]=useState<Farm[]>([]),[selectedFarmId,setSelectedFarmId]=useState("");
+ const[fields,setFields]=useState<Field[]>([]),[crops,setCrops]=useState<CropCycle[]>([]);
+ const[loading,setLoading]=useState(true),[mapLoading,setMapLoading]=useState(false),[error,setError]=useState("");
+ const farm=farms.find(item=>item.id===selectedFarmId)??null;
  useEffect(()=>{
   let active=true;
-  async function load(){
+  async function loadFarms(){
    setLoading(true);setError("");
    try{
-    const{data:farms,error:farmsError}=await db.from("farms").select("id,farm_name,total_area,area_unit,water_structures,irrigation_systems,registration_profile").order("created_at",{ascending:false}).limit(1);
+    const{data,error:farmsError}=await db.from("farms").select("id,farm_name,total_area,area_unit,water_structures,irrigation_systems,registration_profile").order("created_at",{ascending:false}).limit(100);
     if(farmsError)throw farmsError;
-    const selectedFarm=(farms??[])[0] as Farm|undefined;
-    if(!selectedFarm){if(active){setFarm(null);setFields([]);setCrops([]);}return;}
+    if(!active)return;
+    const rows=(data??[]) as Farm[];
+    setFarms(rows);
+    setSelectedFarmId(current=>current&&rows.some(item=>item.id===current)?current:(rows[0]?.id??""));
+   }catch(e){if(active)setError(e instanceof Error?e.message:"دریافت فهرست مزارع انجام نشد.");}
+   finally{if(active)setLoading(false);}
+  }
+  void loadFarms();return()=>{active=false;};
+ },[session.user.id]);
+ useEffect(()=>{
+  let active=true;
+  async function loadSelectedFarm(){
+   if(!selectedFarmId){setFields([]);setCrops([]);return;}
+   setMapLoading(true);setError("");
+   try{
     const [fieldResult,cropResult]=await Promise.all([
-     db.from("farm_fields").select("id,farm_id,field_name,area,area_unit,boundary").eq("farm_id",selectedFarm.id).limit(500),
-     db.from("crop_cycles").select("id,farm_id,field_id,crop_id,crop_label,variety_label,crop_role,tree_age_years,yield_quantity,yield_unit,yield_period,tree_count,plant_spacing_m,row_spacing_m,planting_pattern,planted_area,area_unit,status").eq("farm_id",selectedFarm.id).in("status",["active","planned"]).limit(300),
+     db.from("farm_fields").select("id,farm_id,field_name,area,area_unit,boundary").eq("farm_id",selectedFarmId).limit(500),
+     db.from("crop_cycles").select("id,farm_id,field_id,crop_id,crop_label,variety_label,crop_role,tree_age_years,yield_quantity,yield_unit,yield_period,tree_count,plant_spacing_m,row_spacing_m,planting_pattern,planted_area,area_unit,status").eq("farm_id",selectedFarmId).in("status",["active","planned"]).limit(300),
     ]);
     if(fieldResult.error)throw fieldResult.error;
     if(cropResult.error)throw cropResult.error;
     if(!active)return;
-    setFarm(selectedFarm);setFields((fieldResult.data??[]) as Field[]);setCrops((cropResult.data??[]) as CropCycle[]);
-   }catch(e){if(active)setError(e instanceof Error?e.message:"دریافت نقشه مزرعه انجام نشد.");}
-   finally{if(active)setLoading(false);}
+    setFields((fieldResult.data??[]) as Field[]);setCrops((cropResult.data??[]) as CropCycle[]);
+   }catch(e){if(active)setError(e instanceof Error?e.message:"دریافت اطلاعات نقشه مزرعه انجام نشد.");}
+   finally{if(active)setMapLoading(false);}
   }
-  void load();return()=>{active=false;};
- },[session.user.id]);
+  void loadSelectedFarm();return()=>{active=false;};
+ },[selectedFarmId]);
  const completeName=Boolean(farm?.farm_name?.trim());
  const completeBoundary=fields.some(field=>boundaryRings(field.boundary).length>0);
  const completeCrops=crops.length>0;
@@ -98,13 +113,15 @@ export default function FarmerMapFirstHome({session,onOpenFarms,onNavigate}:{ses
     <span>اعتبار سبز</span><span aria-hidden="true" style={{height:3,flex:1,borderRadius:99,background:"linear-gradient(90deg,#2f8750 0%,#8dbd8c 100%)",opacity:.8}}/>
     <span style={{fontSize:10,fontWeight:700,color:"#66866b"}}>مشاهده جزئیات</span>
    </button>
-   <h2 style={{margin:"2px 0 0",lineHeight:1.45}}>نمای ایزومتریک مزرعه من</h2>
+   <h2 style={{margin:"2px 0 0",lineHeight:1.45}}>نمای ایزومتریک مزارع من</h2>
    <span className="muted" style={{fontSize:12,lineHeight:1.6}}>بازسازی تصویری بر پایه اطلاعات ثبت‌شده در پرونده مزرعه</span>
   </div>
   {loading?<div className="empty-state">در حال دریافت نقشه مزرعه…</div>:error?<div className="notice warning" role="alert">{error}</div>:!farm?<div className="myfarm-empty">
    <div className="myfarm-empty-map" aria-label="پیش‌نمایش نقشه پس از ثبت مرز" style={{height:"clamp(280px,58vw,520px)",minHeight:280,maxHeight:520,display:"grid",placeItems:"center",borderRadius:18,background:"linear-gradient(145deg,#e7efe2,#cbdcc7)",color:"#42624a",fontSize:13}}>پس از ثبت مرز مزرعه، موتور سه‌بعدی نقشه اختصاصی را می‌سازد.</div>
    <div className="myfarm-empty-copy"><h3>ماکت سه‌بعدی پیشنهادی SARINA</h3><p>با ثبت مزرعه و پاسخ به پرسش‌ها، این ماکت به طرح اختصاصی مزرعه شما تبدیل می‌شود.</p><button type="button" onClick={onOpenFarms}><Plus size={16}/> ثبت نخستین مزرعه</button></div>
   </div>:<div style={{width:"100%"}}>
+   {farms.length>1&&<div style={{display:"flex",alignItems:"center",gap:8,marginBottom:9}}><label htmlFor="farmer-isometric-farm-select" style={{fontSize:11,fontWeight:800,color:"#526b57",whiteSpace:"nowrap"}}>نمایش نقشه:</label><select id="farmer-isometric-farm-select" value={selectedFarmId} onChange={event=>setSelectedFarmId(event.target.value)} style={{flex:1,minWidth:0,padding:"9px 11px",borderRadius:10,border:"1px solid #d5e1d3",background:"#fff",color:"#315d40",font:"inherit",fontSize:12}}>{farms.map(item=><option key={item.id} value={item.id}>{item.farm_name}</option>)}</select></div>}
+   {mapLoading&&<div className="muted" role="status" style={{fontSize:10,marginBottom:6}}>در حال بارگذاری نقشه {farm.farm_name}…</div>}
    <section aria-label="کارت پرونده مزرعه" style={{marginBottom:10,padding:"12px 14px",borderRadius:15,border:"1px solid #e0e9df",background:"linear-gradient(135deg,#fff 0%,#f7faf6 100%)",boxShadow:"0 2px 9px rgba(37,76,48,.05)"}}>
     <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:10,flexWrap:"wrap"}}>
      <div style={{minWidth:0}}>
