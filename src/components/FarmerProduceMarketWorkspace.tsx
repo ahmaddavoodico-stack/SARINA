@@ -36,15 +36,60 @@ const confidenceLabels:Record<string,string>={low:"اطمینان کم",medium:"
 const sourceLabels:Record<string,string>={farmer_estimate:"برآورد کشاورز",measurement:"اندازه‌گیری",harvest_history:"سابقه برداشت"};
 
 
-function matchNeed(offer:Offer,cycle:Cycle|undefined,need:BuyerNeed){
- if(!cycle)return 0;
+type BuyerMatch={score:number;reasons:string[];gaps:string[];level:"strong"|"medium"|"preliminary"};
+function matchNeed(offer:Offer,cycle:Cycle|undefined,need:BuyerNeed):BuyerMatch|null{
+ if(!cycle)return null;
  const crop=normalize(cycle.crop_label||"");const target=normalize(need.crop_name||"");
- if(!crop||!target||!(crop.includes(target)||target.includes(crop)))return 0;
- let score=5;
- if(need.variety_label&&cycle.variety_label&&normalize(need.variety_label).includes(normalize(cycle.variety_label)))score+=3;
- if(need.needed_by&&offer.expected_ready_date){const diff=Math.abs(new Date(need.needed_by).getTime()-new Date(offer.expected_ready_date).getTime());if(diff<=45*86400000)score+=2;}
- const availableQuantity=offerAvailableQuantity(offer);if(need.target_quantity&&availableQuantity&&need.unit_label===offer.unit_label){const ratio=Math.min(need.target_quantity,availableQuantity)/Math.max(need.target_quantity,availableQuantity);if(ratio>=0.5)score+=2;}
- return score;
+ if(!crop||!target||!(crop===target||crop.includes(target)||target.includes(crop)))return null;
+ let score=30;const reasons=["نوع محصول با نیاز ثبت‌شده خریدار هم‌خوان است."];const gaps:string[]=[];
+ const variety=normalize(cycle.variety_label||"");const requestedVariety=normalize(need.variety_label||"");
+ if(requestedVariety){
+  if(variety&&variety===requestedVariety){score+=15;reasons.push("رقم محصول با رقم درخواستی خریدار یکسان است.");}
+  else if(variety)gaps.push("رقم محصول با رقم درخواستی خریدار تطابق ندارد.");
+  else gaps.push("رقم محصول هنوز در پرونده کشت ثبت نشده است.");
+ }
+ if(need.needed_by){
+  if(offer.expected_ready_date){
+   const delta=(Date.parse(need.needed_by+"T12:00:00Z")-Date.parse(offer.expected_ready_date+"T12:00:00Z"))/86400000;
+   if(delta>=0){score+=15;reasons.push("زمان آمادگی عرضه پیش از موعد موردنیاز خریدار است.");}
+   else gaps.push("زمان آمادگی عرضه پس از موعد موردنیاز خریدار است.");
+  }else gaps.push("تاریخ آمادگی عرضه ثبت نشده؛ تطبیق زمانی قطعی نیست.");
+ }
+ if(need.target_quantity&&need.target_quantity>0){
+  const available=offerAvailableQuantity(offer);
+  if(need.unit_label!==offer.unit_label)gaps.push("واحد مقدار خریدار و کشاورز متفاوت است و نیاز به تبدیل معتبر دارد.");
+  else if(available===null)gaps.push("مقدار قابل عرضه هنوز مشخص نیست.");
+  else if(available<=0)gaps.push("موجودی قابل عرضه پس از رزروها صفر است.");
+  else{
+   const ratio=available/need.target_quantity;
+   if(ratio>=1){score+=20;reasons.push("مقدار قابل عرضه برای پوشش کامل نیاز ثبت‌شده کافی است.");}
+   else if(ratio>=0.5){score+=12;reasons.push("مقدار قابل عرضه می‌تواند بخش قابل توجهی از نیاز خریدار را پوشش دهد.");}
+   else{score+=5;gaps.push("مقدار عرضه‌شده فقط بخش کوچکی از نیاز خریدار را پوشش می‌دهد.");}
+  }
+ }
+ const qualityNeed=normalize(need.quality_requirements||"");const qualityClaims=normalize(offer.quality_claims||"");
+ if(qualityNeed){
+  const terms=qualityNeed.split(" ").filter(x=>x.length>=3);
+  const overlap=terms.some(term=>qualityClaims.includes(term));
+  if(overlap){
+   score+=offer.quality_evidence_status==="specialist_verified"?10:offer.quality_evidence_status==="documented"?7:3;
+   reasons.push(offer.quality_evidence_status==="specialist_verified"?"ادعای کیفیت دارای تأیید متخصص ثبت شده است.":offer.quality_evidence_status==="documented"?"برای بخشی از ادعاهای کیفیت مدرک ثبت شده است.":"بخشی از نیاز کیفیت با اظهار کشاورز هم‌پوشانی دارد؛ هنوز تأیید مستقل نیست.");
+  }else gaps.push("شواهد ثبت‌شده برای الزامات کیفیت خریدار کافی نیست.");
+ }
+ const packagingNeed=normalize(need.packaging_requirements||"");
+ if(packagingNeed){
+  const packaging=(offer.packaging_capabilities||[]).map(normalize);
+  if(packaging.some(item=>item&&(packagingNeed.includes(item)||item.includes(packagingNeed)))){score+=5;reasons.push("قابلیت بسته‌بندی ثبت‌شده با نیاز خریدار هم‌خوان است.");}
+  else gaps.push("نوع بسته‌بندی درخواستی هنوز در قابلیت‌های عرضه ثبت نشده است.");
+ }
+ const requestedCerts=(need.certifications||[]).map(normalize).filter(Boolean);
+ if(requestedCerts.length){
+  const declared=Array.isArray(offer.product?.specifications?.certifications)?offer.product.specifications.certifications.map(normalize):[];
+  const matched=requestedCerts.filter(x=>declared.includes(x));
+  if(matched.length===requestedCerts.length){score+=5;reasons.push("همه گواهی‌های درخواستی در مشخصات محصول ثبت شده‌اند؛ اعتبار مدارک باید بررسی شود.");}
+  else gaps.push("یک یا چند گواهی درخواستی در مشخصات محصول ثبت نشده یا مدرک آن تأیید نشده است.");
+ }
+ return {score,reasons,gaps,level:score>=75?"strong":score>=50?"medium":"preliminary"};
 }
 
 export default function FarmerProduceMarketWorkspace({userId}:{userId:string}){
@@ -120,7 +165,7 @@ export default function FarmerProduceMarketWorkspace({userId}:{userId:string}){
   return()=>{cancelled=true;};
  },[activeOffer?.id,activeOffer?.farm_id]);
  // Pricing assumptions live in a separate farmer-private record; never expose them in buyer projections.
- const matchingBuyers=useMemo(()=>activeOffer?buyers.map(b=>({buyer:b,score:matchNeed(activeOffer,cycleById[activeOffer.crop_cycle_id],b)})).filter(x=>x.score>=5).sort((a,b)=>b.score-a.score):[],[activeOffer,buyers,cycleById]);
+ const matchingBuyers=useMemo(()=>activeOffer?buyers.map(b=>({buyer:b,match:matchNeed(activeOffer,cycleById[activeOffer.crop_cycle_id],b)})).filter((x):x is {buyer:BuyerNeed;match:BuyerMatch}=>x.match!==null).sort((a,b)=>b.match.score-a.match.score):[],[activeOffer,buyers,cycleById]);
 
  function beginNewOffer(){setForm({farm_id:farms[0]?.id||"",crop_cycle_id:"",category_id:categories[0]?.id||"",name:"",description:"",expected_quantity:"",unit_label:"kg",expected_ready_date:"",availability_state:"pre_harvest",quantity_source:"farmer_estimate",quantity_confidence:"low",packaging:"",quality_claims:"",quality_evidence_status:"farmer_declared",buyer_disclosure_level:"region_only",public_producer_name:"",image_url:"",gallery_post_id:""});setFormOpen(true);}
  async function getOrCreateSeller(farm:Farm){
@@ -439,7 +484,7 @@ export default function FarmerProduceMarketWorkspace({userId}:{userId:string}){
      {activeOffer.farmer_approved_at&&activeOffer.offer_status==="pending_review"&&seller?.verification_status==="verified"&&<button type="button" className="marketplace-action" disabled={busy||!cycleById[activeOffer.crop_cycle_id]||!(cycleById[activeOffer.crop_cycle_id].status==="active"||cycleById[activeOffer.crop_cycle_id].status==="planned")} onClick={()=>void publishAfterVerification(activeOffer)}>انتشار پس از تأیید فروشندگی</button>}
      {activeOffer.offer_status==="published"&&<><button type="button" onClick={()=>void setOfferStatus(activeOffer,"paused")} disabled={busy}>توقف موقت عرضه</button><button type="button" onClick={()=>void setOfferStatus(activeOffer,"closed")} disabled={busy}>بستن پرونده</button></>}
     </div>
-    {activeOffer.offer_status==="published"&&<section className="farmer-produce-subsection"><h4><Search size={17}/> خریداران متناسب با محصول</h4>{matchingBuyers.length===0?<p>در حال حاضر تقاضای ثبت‌شده و منطبق پیدا نشد. با ثبت نیاز خریداران در SARINA، تطبیق این بخش فعال می‌شود.</p>:matchingBuyers.map(({buyer,score})=><article className="farmer-produce-buyer" key={buyer.id}><div><b>{buyer.buyer_label}</b><small>{buyer.buyer_type} · {[buyer.city,buyer.region,buyer.country].filter(Boolean).join("، ")||"مقصد اعلام نشده"}</small><small>نیاز: {buyer.crop_name}{buyer.variety_label?" · "+buyer.variety_label:""} · {buyer.target_quantity??"مقدار نامشخص"} {buyer.unit_label}</small><small>تاریخ نیاز: {faDate(buyer.needed_by)} · تناسب اولیه: {score}/12</small></div><button type="button" disabled={busy} onClick={()=>void startConversation(buyer)}><MessageCircle size={15}/> گفت‌وگو در SARINA</button></article>)}</section>}
+    {activeOffer.offer_status==="published"&&<section className="farmer-produce-subsection"><h4><Search size={17}/> خریداران متناسب با محصول</h4>{matchingBuyers.length===0?<p>در حال حاضر تقاضای ثبت‌شده و منطبق پیدا نشد. با ثبت نیاز خریداران در SARINA، تطبیق این بخش فعال می‌شود.</p>:matchingBuyers.map(({buyer,match})=><article className="farmer-produce-buyer" key={buyer.id}><div><b>{buyer.buyer_label}</b><small>{buyer.buyer_type} · {[buyer.city,buyer.region,buyer.country].filter(Boolean).join("، ")||"مقصد اعلام نشده"}</small><small>نیاز: {buyer.crop_name}{buyer.variety_label?" · "+buyer.variety_label:""} · {buyer.target_quantity??"مقدار نامشخص"} {buyer.unit_label}</small><small>تناسب مستند: {match.score}/100 · {match.level==="strong"?"تناسب قوی":match.level==="medium"?"تناسب متوسط":"تطبیق مقدماتی"}</small><div className="farmer-produce-match-details">{match.reasons.map((reason,i)=><small key={"reason-"+i}>✓ {reason}</small>)}{match.gaps.map((gap,i)=><small key={"gap-"+i}>نیازمند بررسی: {gap}</small>)}</div></div><button type="button" disabled={busy} onClick={()=>void startConversation(buyer)}><MessageCircle size={15}/> گفت‌وگو در SARINA</button></article>)}</section>}
     <section className="farmer-produce-subsection"><h4><Sparkles size={17}/> کاتالوگ و تحلیل بازار با Manus</h4><p>فقط خلاصه‌ای که تأیید می‌کنید به Manus می‌رسد؛ هویت خصوصی، شناسه مزرعه و اطلاعات تماس ارسال نمی‌شود. نتیجه ابتدا پیش‌نویس خصوصی است و انتشار یا تماس با خریدار مجاز نیست.</p>{activeCatalogTask&&<article className="farmer-produce-draft"><b>وضعیت مأموریت کاتالوگ</b><small>{({queued:"در صف Manus · هنوز ارسال یا شروع تأیید نشده",dispatching:"در حال ارسال امن مأموریت به Manus",dispatched:"Manus مأموریت را پذیرفته؛ منتظر شروع اجرای عامل",in_progress:"شروع اجرای مأموریت توسط Manus تأیید شده",waiting_for_input:"Manus برای ادامه به ورودی نیاز دارد",awaiting_draft:"اجرای Manus متوقف شده؛ منتظر ثبت پیش‌نویس خصوصی در SARINA",dispatch_unknown:"پاسخ ارسال نامشخص است؛ برای جلوگیری از مأموریت تکراری، ارسال دوباره متوقف شده",draft_ready:"پیش‌نویس کاتالوگ آماده بررسی",revision_requested:"کاتالوگ نیازمند اصلاح",approved:"کاتالوگ تأیید شده",rejected:"کاتالوگ رد شده",failed:"اجرای مأموریت ناموفق بوده"} as Record<string,string>)[activeCatalogTask.status]||activeCatalogTask.status} · آخرین تغییر: {faDate(activeCatalogTask.updated_at)}</small>{activeCatalogTask.attempt_count>0&&<small>تعداد تلاش‌ها: {activeCatalogTask.attempt_count}</small>}{activeCatalogTask.provider_status&&<small>وضعیت تأییدشده Manus: {activeCatalogTask.provider_status}</small>}{activeCatalogTask.provider_message&&<small>{activeCatalogTask.provider_message}</small>}{activeCatalogTask.provider_stop_reason&&<small>علت توقف: {activeCatalogTask.provider_stop_reason}</small>}{activeCatalogTask.error_message&&<small>شرح خطا: {activeCatalogTask.error_message}</small>}{activeCatalogTask.catalog_title&&<b>{activeCatalogTask.catalog_title}</b>}{activeCatalogTask.external_task_url&&safeHttpUrl(activeCatalogTask.external_task_url)&&<a href={safeHttpUrl(activeCatalogTask.external_task_url)} target="_blank" rel="noreferrer">مشاهده مأموریت در Manus</a>}{activeCatalogTask.status==="failed"&&<button type="button" disabled={busy} onClick={()=>void retryCatalogTask(activeCatalogTask)}>تلاش دوباره</button>}</article>}<button type="button" disabled={busy} onClick={()=>void load()}>تازه‌سازی وضعیت مأموریت</button>{activeCatalogTask&&["queued","revision_requested"].includes(activeCatalogTask.status)&&<button type="button" disabled={busy} onClick={()=>void dispatchQueuedCatalogTask(activeCatalogTask)}>{activeCatalogTask.status==="revision_requested"?"ارسال برای اصلاح کاتالوگ":"ارسال مأموریت به Manus"}</button>}<label className="farmer-produce-consent"><input type="checkbox" checked={manusConsent} onChange={e=>setManusConsent(e.target.checked)}/> با اشتراک خلاصه همین محصول با Manus برای ساخت کاتالوگ و تحلیل بازار موافقم.</label><button type="button" disabled={!manusConsent||busy} onClick={()=>void shareWithManus()}><Globe2 size={15}/> تأیید اشتراک و ایجاد مأموریت</button><button type="button" disabled={busy} onClick={()=>void revokeManusAccess()}>لغو دسترسی Manus</button>{manusPrompt&&<label>دستور مأموریت Manus<textarea rows={6} readOnly value={manusPrompt}/></label>}{drafts.filter(d=>d.produce_offer_id===activeOffer.id).map(d=><article className="farmer-produce-draft" key={d.id}><b>{d.title}</b><small>{d.status==="pending_review"?"پیش‌نویس Manus · بررسی‌نشده":d.status==="approved"?"تأییدشده برای استفاده":"ردشده"} · {faDate(d.created_at)}</small><p>{d.summary}</p>{Array.isArray(d.findings)&&d.findings.slice(0,3).map((x:string,i:number)=><small key={"f"+i}>یافته: {x}</small>)}{Array.isArray(d.recommendations)&&d.recommendations.slice(0,5).map((x:string,i:number)=><small key={"r"+i}>پیشنهاد: {x}</small>)}{Array.isArray(d.sources)&&d.sources.length>0&&<div className="farmer-produce-source-list"><b>منابع اعلام‌شده Manus · نیازمند بررسی</b>{d.sources.slice(0,5).map((x:any,i:number)=>safeHttpUrl(x.url)?<a key={i} href={safeHttpUrl(x.url)} target="_blank" rel="noreferrer">{x.title}{x.publisher?" · "+x.publisher:""}</a>:<small key={i}>{x.title}{x.publisher?" · "+x.publisher:""} · نشانی معتبر ثبت نشده</small>)}</div>}</article>)}</section>
     <section className="farmer-produce-subsection"><h4><Send size={17}/> ارتباط با خریداران بیرونی</h4><small>وضعیت اجازه مکاتبه: {activeOffer.external_outreach_allowed?"فعال برای مکاتباتی که جداگانه تأیید کرده‌اید":"غیرفعال"}</small><button type="button" disabled={busy||!activeOffer.external_outreach_allowed} onClick={()=>void revokeExternalOutreachConsent()}>لغو اجازه مکاتبه بیرونی</button><p>تا زمان اتصال کانال مجاز ایمیل/پیام، SARINA متن را آماده می‌کند و ارسال به‌صورت دستی توسط شما انجام می‌شود. پاسخ بیرونی را می‌توانید در سوابق همین پرونده ثبت کنید.</p>
      <button type="button" onClick={fillOutreachTemplate}>ساخت متن معرفی از پرونده محصول</button><form className="farmer-produce-outreach-form" onSubmit={createOutreach}><label>نام خریدار<input required value={outreachForm.recipient_name} onChange={e=>setOutreachForm({...outreachForm,recipient_name:e.target.value})}/></label><label>کانال<select value={outreachForm.channel} onChange={e=>setOutreachForm({...outreachForm,channel:e.target.value})}><option value="email">ایمیل</option><option value="phone">تلفن / پیام‌رسان</option><option value="other">سایر</option></select></label><label>نشانی یا شماره تماس<input required value={outreachForm.destination} onChange={e=>setOutreachForm({...outreachForm,destination:e.target.value})}/></label><label>موضوع<input required value={outreachForm.subject} onChange={e=>setOutreachForm({...outreachForm,subject:e.target.value})} placeholder="معرفی محصول و پیشنهاد همکاری"/></label><label>متن پیام<textarea required rows={4} value={outreachForm.message_draft} onChange={e=>setOutreachForm({...outreachForm,message_draft:e.target.value})} placeholder="متن پیشنهادی معرفی محصول..."/></label><button type="submit" disabled={busy}>ذخیره پیش‌نویس مکاتبه</button></form>
