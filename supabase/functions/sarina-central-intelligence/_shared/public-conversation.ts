@@ -1911,9 +1911,6 @@ Use knowledge_gap only when you cannot give a reliable answer and the question r
             productName: crop.crop_name,
             variety: typeof crop.variety === "string" ? crop.variety : null,
             targetMarkets: Array.isArray(commercial.preferred_markets) ? commercial.preferred_markets : [],
-            quantity: typeof crop.yield_quantity === "number" ? crop.yield_quantity : null,
-            unit: typeof crop.yield_unit === "string" ? crop.yield_unit : null,
-            qualityNotes: typeof crop.quality_notes === "string" ? crop.quality_notes : null,
           };
           try {
             // Market research is deliberately detached from the live chat response.
