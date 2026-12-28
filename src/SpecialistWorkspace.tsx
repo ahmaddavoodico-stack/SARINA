@@ -3,6 +3,7 @@ import {Activity,Award,CalendarDays,CheckCircle2,ChevronLeft,ChevronRight,Clipbo
 import type {Session} from "@supabase/supabase-js";
 import {supabase} from "./lib/supabase";
 import {SpecialistFarmMapView} from "./components/FarmerMapFirstHome";
+import FarmEnvironmentalAssessment from "./FarmEnvironmentalAssessment";
 import SpecialistFarmAchievements from "./components/SpecialistFarmAchievements";
 import ExpertWeeklyPlanner from "./components/ExpertWeeklyPlanner";
 
@@ -214,6 +215,7 @@ export default function SpecialistWorkspace({session,profileId,sarinaUserId,veri
        <p className="specialist-panel-foot">{activeFarm.access_source==="accepted_case"?"این پرونده در مرحله مطالعه و کمک موردی است؛ بدون توافق طرفین، نظارت قراردادی آغاز نمی‌شود.":"اطلاعات این بخش از پرونده اصلی مزرعه و قرارداد خدمات خوانده می‌شود؛ تغییرات پرونده از مسیرهای مجاز SARINA ثبت می‌شوند."}</p>
       </article></div>}
      <SpecialistFarmCaseSummary farmId={activeFarmId} actions={actions.filter(action=>action.farm_id===activeFarmId)} onActionSaved={()=>void load()}/>
+     {activeFarm&&<FarmEnvironmentalAssessment key={activeFarmId} farmId={activeFarmId} farmName={activeFarm.farm_name} readOnly/>}
      {activeFarm&&<SpecialistProductAdvocacyPanel farmId={activeFarmId} farmName={activeFarm.farm_name} onSaved={()=>void load()}/>}
      <div className="specialist-kpis"><article className="specialist-kpi"><span className="blue"><Activity size={19}/></span><small>مزارع نیازمند ثبت مشاهده</small><strong>{summary.stale.length.toLocaleString("fa-IR")}</strong><em>شاخص پایش پرونده‌های تحت نظارت</em></article></div>
       </div>
