@@ -13,6 +13,11 @@ type ProductRow={id:string;name:string;description:string|null;status:string;ori
 type OfferCard=OfferRow&{product:ProductRow};
 type ExportCaseRow={id:string;farm_id:string;product_name:string;variety:string|null;destination_markets:string[];status:string;responsibility_mode:string;product_description:string|null;target_quantity:number|null;target_quantity_unit:string|null;harvest_window_start:string|null;harvest_window_end:string|null;quality_readiness_status:string;packaging_readiness_status:string;packaging_notes:string|null;certifications:string[];cold_chain_required:boolean|null;buyer_intro_enabled:boolean;buyer_intro_approved_at:string|null;created_at:string;updated_at:string};
 type MarketIntelRow={id:string;product_name:string;variety:string|null;market_scope:string;destination_markets:string[];summary:string;findings:any[];sources:any[];recommendations:any[];confidence:number;evidence_checked_at:string;valid_until:string;published_at:string};
+type ExportSpecialist={id:string;public_name:string;biography:string|null;years_experience:number|null;specialties:string[]};
+type ExportInvitationRow={id:string;status:string;created_at:string;expert_request_assignments:any[]};
+type InvitationResult={ok:boolean;message:string};
+const exportAdvocacyCodes=["export_product_advocacy","export_quality_standards","export_documents_compliance","export_institutional_followup"];
+const specialistShareFieldLabels:Record<string,string>={product_name:"نام محصول",variety:"رقم یا گونه",product_description:"معرفی محصول",destination_markets:"بازارهای هدف",target_quantity:"مقدار قابل عرضه",target_quantity_unit:"واحد مقدار",harvest_window_start:"شروع بازه برداشت",harvest_window_end:"پایان بازه برداشت",quality_readiness_status:"وضعیت اطلاعات کیفیت",packaging_readiness_status:"آمادگی بسته‌بندی",packaging_notes:"توضیحات بسته‌بندی",certifications:"گواهی‌های اظهارشده",cold_chain_required:"نیاز به زنجیره سرد"};
 const db=supabase as any;
 const offerLabels:Record<string,string>={draft:"پیش‌نویس",pending_review:"در انتظار بررسی فروشندگی",published:"منتشرشده برای خریداران",paused:"متوقف‌شده",closed:"بسته‌شده"};
 const qualityLabels:Record<string,string>={farmer_declared:"اظهار کشاورز · نیازمند بررسی",not_provided:"اطلاعات کیفیت ثبت نشده",documented:"مدرک ثبت شده · نیازمند راستی‌آزمایی",specialist_verified:"بررسی‌شده توسط متخصص"};
@@ -33,7 +38,7 @@ const entryTypeLabels:Record<string,string>={requirement:"الزام صادرا�
 const evidenceLabels:Record<string,string>={needs_current_review:"نیازمند بررسی روز",field_research:"نیازمند تحقیق میدانی",experience_recorded:"تجربه ثبت‌شده",unknown:"نامشخص",not_applicable:"قابل اعمال نیست"};
 const partyLabels:Record<string,string>={farmer:"کشاورز",specialist:"متخصص",shared:"مشترک",sarina:"سارینا",buyer:"خریدار"};
 
-function ExportCaseCard({item,userId,onUpdated}:{item:ExportCaseRow;userId:string;onUpdated:()=>void}){
+function ExportCaseCard({item,userId,experts,onUpdated,onInviteSpecialist}:{item:ExportCaseRow;userId:string;experts:ExportSpecialist[];onUpdated:()=>void;onInviteSpecialist:(caseId:string,expertId:string,fields:string[])=>Promise<InvitationResult>}){
  const[entries,setEntries]=useState<ExportCaseEntryRow[]>([]);
  const[loadingEntries,setLoadingEntries]=useState(false);
  const[saving,setSaving]=useState(false);
@@ -49,6 +54,13 @@ function ExportCaseCard({item,userId,onUpdated}:{item:ExportCaseRow;userId:strin
  const[country,setCountry]=useState("");
  const[expanded,setExpanded]=useState(false);
  const[markets,setMarkets]=useState((item.destination_markets||[]).join("، "));
+ const[responsibilityMode,setResponsibilityMode]=useState(item.responsibility_mode);
+ const[selectedExpertId,setSelectedExpertId]=useState("");
+ const[shareFields,setShareFields]=useState<string[]>(["product_name"]);
+ const[inviteConsent,setInviteConsent]=useState(false);
+ const[inviting,setInviting]=useState(false);
+ const[inviteNotice,setInviteNotice]=useState("");
+ const[invitations,setInvitations]=useState<ExportInvitationRow[]>([]);
  const[productDescription,setProductDescription]=useState(item.product_description||"");
  const[targetQuantity,setTargetQuantity]=useState(item.target_quantity===null?"":String(item.target_quantity));
  const[targetUnit,setTargetUnit]=useState(item.target_quantity_unit||"");
@@ -64,6 +76,10 @@ function ExportCaseCard({item,userId,onUpdated}:{item:ExportCaseRow;userId:strin
  const[buyerIntroEnabled,setBuyerIntroEnabled]=useState(item.buyer_intro_enabled);
  const[buyerIntroSaving,setBuyerIntroSaving]=useState(false);
  useEffect(()=>setBuyerIntroEnabled(item.buyer_intro_enabled),[item.buyer_intro_enabled]);
+ const loadInvitations=useCallback(async()=>{
+  const result=await db.from("expert_requests").select("id,status,created_at,expert_request_assignments(assignment_status,expert_profiles(public_name))").eq("requester_user_id",userId).contains("referral_context",{source:"export_case",export_case_id:item.id}).order("created_at",{ascending:false}).limit(5);
+  if(!result.error)setInvitations((result.data||[]) as ExportInvitationRow[]);
+ },[item.id,userId]);
  const loadEntries=useCallback(async()=>{
   setLoadingEntries(true);
   const result=await db.from("sarina_export_case_entries").select("id,entry_type,evidence_status,responsible_party,title,details,source_name,source_url,source_checked_at,country_or_market,reusable_experience_review,created_at").eq("case_id",item.id).eq("owner_user_id",userId).order("created_at",{ascending:false}).limit(50);
@@ -71,7 +87,7 @@ function ExportCaseCard({item,userId,onUpdated}:{item:ExportCaseRow;userId:strin
   if(result.error){setError("دریافت یادداشت‌های پرونده انجام نشد.");return;}
   setEntries((result.data||[]) as ExportCaseEntryRow[]);
  },[item.id,userId]);
- useEffect(()=>{if(expanded)void loadEntries();},[expanded,loadEntries]);
+ useEffect(()=>{if(expanded){void loadEntries();void loadInvitations();}},[expanded,loadEntries,loadInvitations]);
  async function saveCaseDetails(){
   if(caseSaving)return;
   const quantity=targetQuantity.trim()?Number(targetQuantity):null;
@@ -81,7 +97,7 @@ function ExportCaseCard({item,userId,onUpdated}:{item:ExportCaseRow;userId:strin
   const destinationMarkets=[...new Set(markets.split(/[،,;；]/).map(value=>value.trim()).filter(Boolean))].slice(0,12);
   const certificateList=[...new Set(certifications.split(/[،,;；]/).map(value=>value.trim()).filter(Boolean))].slice(0,20);
   const result=await db.from("sarina_export_cases").update({
-   destination_markets:destinationMarkets,product_description:productDescription.trim()||null,
+   responsibility_mode:responsibilityMode,destination_markets:destinationMarkets,product_description:productDescription.trim()||null,
    target_quantity:quantity,target_quantity_unit:targetUnit.trim()||null,
    harvest_window_start:harvestStart||null,harvest_window_end:harvestEnd||null,
    quality_readiness_status:qualityStatus,packaging_readiness_status:packagingStatus,
@@ -93,6 +109,13 @@ function ExportCaseCard({item,userId,onUpdated}:{item:ExportCaseRow;userId:strin
   if(result.error||!result.data){setCaseNotice("ذخیره اطلاعات پرونده انجام نشد؛ لطفاً دوباره تلاش کنید.");return;}
   setCaseNotice("اطلاعات پرونده ذخیره شد.");
   onUpdated();
+ }
+ async function sendSpecialistInvitation(){
+  if(inviting||!selectedExpertId||!inviteConsent||!shareFields.includes("product_name"))return;
+  setInviting(true);setInviteNotice("");
+  const result=await onInviteSpecialist(item.id,selectedExpertId,shareFields);
+  setInviting(false);setInviteNotice(result.message);
+  if(result.ok){setInviteConsent(false);await loadInvitations();}
  }
  async function toggleBuyerIntroConsent(){
   if(buyerIntroSaving)return;
@@ -135,6 +158,9 @@ function ExportCaseCard({item,userId,onUpdated}:{item:ExportCaseRow;userId:strin
    <summary style={{cursor:"pointer",fontSize:13,color:"var(--accent,#2f6d43)"}}>تکمیل اطلاعات محصول، مقصد و آمادگی صادرات</summary>
    <div style={{display:"grid",gap:9,paddingTop:10}}>
     <form onSubmit={event=>{event.preventDefault();void saveCaseDetails();}} style={{display:"grid",gap:8}}>
+     <label style={{display:"grid",gap:4,fontSize:12}}>شیوه مسئولیت در این پرونده
+      <select value={responsibilityMode} onChange={event=>setResponsibilityMode(event.target.value)} style={{padding:8,borderRadius:8,border:"1px solid var(--border,#dce5dc)",background:"var(--surface,#fff)",color:"inherit"}}>{Object.entries(responsibilityLabels).map(([v,l])=><option key={v} value={v}>{l}</option>)}</select>
+     </label>
      <label style={{display:"grid",gap:4,fontSize:12}}>بازارهای مقصد موردنظر
       <input value={markets} onChange={event=>setMarkets(event.target.value)} placeholder="مثلاً عراق، امارات، هند" style={{width:"100%",padding:9,borderRadius:8,border:"1px solid var(--border,#dce5dc)",background:"transparent",color:"inherit",font:"inherit"}}/>
      </label>
@@ -177,6 +203,34 @@ function ExportCaseCard({item,userId,onUpdated}:{item:ExportCaseRow;userId:strin
      <button type="submit" disabled={caseSaving} style={{justifySelf:"start",padding:"8px 12px",borderRadius:8,border:"1px solid #6c9b73",background:"#edf7ed",color:"#285b35",font:"inherit",cursor:"pointer"}}>{caseSaving?"در حال ذخیره…":"ذخیره اطلاعات پرونده"}</button>
      {caseNotice&&<div className="notice" role="status">{caseNotice}</div>}
     </form>
+    {responsibilityMode==="specialist_support"||responsibilityMode==="shared"?<details style={{borderTop:"1px solid var(--border,#e5e7eb)",paddingTop:10}}>
+     <summary style={{cursor:"pointer",fontWeight:700,fontSize:13}}>درخواست همراهی متخصص برای این پرونده</summary>
+     <div style={{display:"grid",gap:8,paddingTop:9}}>
+      {experts.length===0?<div className="notice" role="note">در حال حاضر متخصص تأییدشده با تخصص «حامی تخصصی محصول و آمادگی صادرات» در فهرست وجود ندارد. پرونده شما محفوظ است و بدون متخصص هم می‌توانید مسیر را ادامه دهید؛ پس از تأیید و ثبت تخصص مرتبط برای یک متخصص، امکان ارسال دعوت فعال می‌شود.</div>:<>
+       <label style={{display:"grid",gap:4,fontSize:12}}>متخصص موردنظر
+        <select value={selectedExpertId} onChange={event=>setSelectedExpertId(event.target.value)} style={{padding:8,borderRadius:8,border:"1px solid var(--border,#dce5dc)",background:"var(--surface,#fff)",color:"inherit"}}><option value="">انتخاب متخصص تأییدشده</option>{experts.map(expert=><option key={expert.id} value={expert.id}>{expert.public_name}{expert.years_experience!==null?" · "+expert.years_experience.toLocaleString("fa-IR")+" سال سابقه":""}</option>)}</select>
+       </label>
+       <div style={{display:"grid",gap:6}}>
+        <strong style={{fontSize:12}}>اطلاعاتی که فقط برای همین متخصص به اشتراک گذاشته می‌شود</strong>
+        <small style={{color:"var(--muted,#64748b)"}}>فقط موارد انتخاب‌شده در خلاصه مأموریت قرار می‌گیرند؛ یادداشت‌های خصوصی، مدارک داخلی و مذاکره با خریدار خارج از محدوده‌اند.</small>
+        {Object.entries(specialistShareFieldLabels).map(([field,label])=><label key={field} style={{display:"flex",alignItems:"center",gap:7,fontSize:12}}>
+         <input type="checkbox" checked={shareFields.includes(field)} onChange={event=>setShareFields(current=>event.target.checked?[...current,field]:current.filter(value=>value!==field))}/>
+         {label}
+        </label>)}
+       </div>
+       <label style={{display:"flex",alignItems:"flex-start",gap:8,fontSize:12,lineHeight:1.8}}>
+        <input type="checkbox" checked={inviteConsent} onChange={event=>setInviteConsent(event.target.checked)} style={{marginTop:4}}/>
+        من تأیید می‌کنم فقط اطلاعات انتخاب‌شده برای بررسی این پرونده در اختیار متخصص انتخابی قرار گیرد.
+       </label>
+       <button type="button" disabled={inviting||!selectedExpertId||!inviteConsent||!shareFields.includes("product_name")} onClick={()=>void sendSpecialistInvitation()} style={{justifySelf:"start",padding:"8px 11px",borderRadius:8,border:"1px solid #6c9b73",background:"#edf7ed",color:"#285b35",font:"inherit",cursor:"pointer"}}>{inviting?"در حال ارسال دعوت…":"ارسال دعوت همکاری به متخصص"}</button>
+      </>}
+      {inviteNotice&&<div className={inviteNotice.startsWith("دعوت")?"notice":"notice warning"} role="status">{inviteNotice}</div>}
+      {invitations.length>0&&<div style={{borderTop:"1px solid var(--border,#e5e7eb)",paddingTop:8,display:"grid",gap:6}}>
+       <strong style={{fontSize:12}}>وضعیت دعوت‌های قبلی</strong>
+       {invitations.map(invite=>{const assignment=Array.isArray(invite.expert_request_assignments)?invite.expert_request_assignments[0]:invite.expert_request_assignments;const status=assignment?.assignment_status||invite.status;const statusLabel=status==="accepted"?"متخصص دعوت را پذیرفته است":status==="declined"?"متخصص امکان پذیرش نداشته است":status==="offered"?"منتظر پاسخ متخصص":"در حال بررسی اولیه";return <small key={invite.id}>{assignment?.expert_profiles?.public_name||"متخصص انتخاب‌شده"} · {statusLabel}</small>;})}
+      </div>}
+     </div>
+    </details>:<div className="notice" role="note">در این پرونده، مسئولیت با خود کشاورز تعریف شده است. اگر بعداً همراهی متخصص لازم شد، شیوه مسئولیت را به «همراهی متخصص» یا «تقسیم مسئولیت» تغییر دهید.</div>}
     <details style={{borderTop:"1px solid var(--border,#e5e7eb)",paddingTop:10}}>
      <summary style={{cursor:"pointer",fontWeight:700,fontSize:13}}>پیش‌نمایش معرفی محصول برای خریدار</summary>
      <div style={{display:"grid",gap:7,paddingTop:9}}>
@@ -233,7 +287,7 @@ function ExportCaseCard({item,userId,onUpdated}:{item:ExportCaseRow;userId:strin
  </article>;
 }
 
-function FarmExportCard({farm,crops,offers,cases,userId,onOpenSpecialist,onUpdated,onCreateCase,creatingCase}:{farm:FarmRow;crops:CropRow[];offers:OfferCard[];cases:ExportCaseRow[];userId:string;onOpenSpecialist?:()=>void;onUpdated:()=>void;onCreateCase:(productName:string,variety:string|null)=>void;creatingCase:boolean}){
+function FarmExportCard({farm,crops,offers,cases,userId,experts,onUpdated,onCreateCase,onInviteSpecialist,creatingCase}:{farm:FarmRow;crops:CropRow[];offers:OfferCard[];cases:ExportCaseRow[];userId:string;experts:ExportSpecialist[];onUpdated:()=>void;onCreateCase:(productName:string,variety:string|null)=>void;onInviteSpecialist:(caseId:string,expertId:string,fields:string[])=>Promise<InvitationResult>;creatingCase:boolean}){
  const[interest,setInterest]=useState<boolean|null>(farm.export_interest);
  const[mode,setMode]=useState(farm.export_responsibility_mode||"");
  const[editingInterest,setEditingInterest]=useState(farm.export_interest===null);
@@ -286,7 +340,7 @@ function FarmExportCard({farm,crops,offers,cases,userId,onOpenSpecialist,onUpdat
   </div>}
   {cases.length>0&&<div style={{display:"grid",gap:8}}>
    <strong style={{fontSize:13}}>پرونده‌های صادراتی این مزرعه</strong>
-   {cases.map(item=><ExportCaseCard key={item.id} item={item} userId={userId} onUpdated={onUpdated}/>)}
+   {cases.map(item=><ExportCaseCard key={item.id} item={item} userId={userId} experts={experts} onUpdated={onUpdated} onInviteSpecialist={onInviteSpecialist}/>)}
   </div>}
   {interest===true&&<div style={{display:"grid",gap:8}}>
    <strong style={{fontSize:13}}>اگر آماده شروع جدی هستید، پرونده صادراتی محصول را ایجاد کنید.</strong>
@@ -325,13 +379,13 @@ function FarmExportCard({farm,crops,offers,cases,userId,onOpenSpecialist,onUpdat
  </article>;
 }
 
-export default function MarketIntelligenceWorkspace({userId,onOpenSpecialist}:{userId:string|null;onOpenSpecialist?:()=>void}){
+export default function MarketIntelligenceWorkspace({userId}:{userId:string|null}){
  const[farms,setFarms]=useState<FarmRow[]>([]);
  const[crops,setCrops]=useState<CropRow[]>([]);
  const[offers,setOffers]=useState<OfferCard[]>([]);
  const[exportCases,setExportCases]=useState<ExportCaseRow[]>([]);
  const[marketIntel,setMarketIntel]=useState<MarketIntelRow[]>([]);
- const[verifiedExpertCount,setVerifiedExpertCount]=useState<number|null>(null);
+ const[exportSpecialists,setExportSpecialists]=useState<ExportSpecialist[]>([]);
  const[creatingCase,setCreatingCase]=useState(false);
  const[loading,setLoading]=useState(true);
  const[error,setError]=useState("");
@@ -341,10 +395,17 @@ export default function MarketIntelligenceWorkspace({userId,onOpenSpecialist}:{u
   setError("");
   const [intelligenceResult,expertResult]=await Promise.all([
    db.from("sarina_market_intelligence_versions").select("id,product_name,variety,market_scope,destination_markets,summary,findings,sources,recommendations,confidence,evidence_checked_at,valid_until,published_at").eq("status","published").order("published_at",{ascending:false}).limit(8),
-   db.from("expert_profiles").select("id",{count:"exact",head:true}).eq("verification_status","verified").in("profile_visibility",["directory","public"])
+   db.from("expert_profiles").select("id,public_name,biography,years_experience,expert_specialties!inner(expertise_categories!inner(category_code,display_name)),expert_availability(availability_status,pause_new_cases,vacation_start,vacation_end)").eq("verification_status","verified").in("profile_visibility",["directory","public"]).in("expert_specialties.expertise_categories.category_code",exportAdvocacyCodes).order("public_name")
   ]);
   setMarketIntel(intelligenceResult.error?[]:(intelligenceResult.data||[]) as MarketIntelRow[]);
-  setVerifiedExpertCount(expertResult.error?null:(expertResult.count??0));
+  const eligibleExperts=(expertResult.error?[]:(expertResult.data||[]) as any[]).filter(expert=>{
+   const availability=Array.isArray(expert.expert_availability)?expert.expert_availability[0]:expert.expert_availability;
+   const now=Date.now();
+   return !availability?.pause_new_cases
+    && !(availability?.availability_status==="away"&&(!availability.vacation_end||now<=new Date(availability.vacation_end).getTime()))
+    && !(availability?.vacation_start&&now>=new Date(availability.vacation_start).getTime()&&(!availability.vacation_end||now<=new Date(availability.vacation_end).getTime()));
+  }).map(expert=>({id:expert.id,public_name:expert.public_name,biography:expert.biography,years_experience:expert.years_experience,specialties:(expert.expert_specialties||[]).flatMap((row:any)=>Array.isArray(row.expertise_categories)?row.expertise_categories.map((c:any)=>c.display_name):row.expertise_categories?.display_name?[row.expertise_categories.display_name]:[])})) as ExportSpecialist[];
+  setExportSpecialists(eligibleExperts);
   const farmResult=await db.from("farms").select("id,farm_name,total_area,area_unit,farm_province,farm_district,export_interest,export_responsibility_mode,export_responsibility_confirmed_at,registration_profile").eq("owner_user_id",userId).eq("status","active").order("created_at",{ascending:false}).limit(30);
   if(farmResult.error){setError("دریافت پرونده مزارع انجام نشد.");setLoading(false);return;}
   const farmRows=(farmResult.data||[]) as FarmRow[];
@@ -379,6 +440,12 @@ export default function MarketIntelligenceWorkspace({userId,onOpenSpecialist}:{u
   if(result.error||!result.data){setError("ایجاد پرونده صادراتی انجام نشد؛ لطفاً دوباره تلاش کنید.");return;}
   await load();
  }
+ async function inviteExportSpecialist(caseId:string,expertId:string,fields:string[]):Promise<InvitationResult>{
+  if(!supabase||!userId)return {ok:false,message:"ورود به حساب کاربری لازم است."};
+  const {data,error}=await db.rpc("create_export_specialist_invitation",{p_case_id:caseId,p_expert_profile_id:expertId,p_share_fields:fields});
+  if(error)return {ok:false,message:error.message.includes("Selected expert")?"متخصص انتخاب‌شده شرایط پذیرش این مأموریت را ندارد یا ظرفیت او تکمیل شده است.":"ارسال دعوت انجام نشد؛ وضعیت پرونده و دسترسی متخصص را بررسی کنید."};
+  return data?{ok:true,message:"دعوت همکاری برای متخصص ارسال شد؛ پرونده تا زمان پذیرش او خصوصی می‌ماند."}:{ok:false,message:"پاسخ معتبری از سامانه دریافت نشد."};
+ }
  async function refresh(){setRefreshing(true);setLoading(true);await load();setRefreshing(false);}
  return <section dir="rtl" style={{display:"grid",gap:18}}>
   <header className="page-heading">
@@ -411,14 +478,13 @@ export default function MarketIntelligenceWorkspace({userId,onOpenSpecialist}:{u
    </div>
    {error&&<div className="notice warning" role="alert">{error}</div>}
    {loading?<div className="empty-state">در حال دریافت پرونده مزارع شما...</div>:farms.length===0?<div className="empty-state"><Package size={30}/><strong>هنوز مزرعه فعالی در پرونده شما ثبت نشده است</strong><p>پس از ثبت مزرعه، می‌توانید بدون نیاز به ثبت محصول در بازارگاه، علاقه خود به صادرات را اعلام کنید.</p></div>:<div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(min(100%,310px),1fr))",gap:12}}>
-    {farms.map(farm=><FarmExportCard key={farm.id} farm={farm} crops={crops.filter(c=>c.farm_id===farm.id)} offers={offers.filter(o=>o.farm_id===farm.id)} cases={exportCases.filter(c=>c.farm_id===farm.id)} userId={userId||""} onOpenSpecialist={onOpenSpecialist} onUpdated={()=>void load()} onCreateCase={(name,variety)=>void createExportCase(farm,name,variety)} creatingCase={creatingCase}/>)}
+    {farms.map(farm=><FarmExportCard key={farm.id} farm={farm} crops={crops.filter(c=>c.farm_id===farm.id)} offers={offers.filter(o=>o.farm_id===farm.id)} cases={exportCases.filter(c=>c.farm_id===farm.id)} userId={userId||""} experts={exportSpecialists} onUpdated={()=>void load()} onCreateCase={(name,variety)=>void createExportCase(farm,name,variety)} onInviteSpecialist={inviteExportSpecialist} creatingCase={creatingCase}/>)}
    </div>}
   </section>
   <section className="panel" style={{padding:18,display:"grid",gap:10}}>
    <div style={{display:"flex",alignItems:"center",gap:9}}><ShieldCheck size={20} color="#64804f"/><div><span className="eyebrow">تقسیم مسئولیت</span><h2 style={{margin:"3px 0"}}>متخصص همراه اختیاری است</h2></div></div>
    <p style={{lineHeight:1.9,margin:0}}>در مسیر مستقل، کشاورز مسئول کنترل کیفیت، استانداردها و مدارک است و SARINA راهنمایی و هماهنگی می‌کند. در مسیر همراهی، متخصص فقط پس از انتخاب و پذیرش صریح مأموریت مسئولیت می‌گیرد. هیچ پرونده‌ای صرفاً به دلیل نداشتن متخصص متوقف نمی‌شود.</p>
-   {verifiedExpertCount===0?<div className="notice" role="note">در حال حاضر متخصص کشاورزیِ تأییدشده و قابل نمایش در فهرست عمومی وجود ندارد. پرونده صادراتی شما بدون متخصص قابل تکمیل است؛ پس از فراهم‌شدن متخصص تأییدشده، مسیر دعوت و پذیرش جداگانه فعال می‌شود.</div>:verifiedExpertCount!==null?<div className="notice" role="note">{verifiedExpertCount.toLocaleString("fa-IR")} پروفایل متخصص تأییدشده در فهرست وجود دارد. انتخاب و واگذاری هر مأموریت همچنان با تأیید شما انجام خواهد شد.</div>:null}
-   {onOpenSpecialist&&verifiedExpertCount!==0&&<button type="button" onClick={onOpenSpecialist} style={{justifySelf:"start",display:"inline-flex",alignItems:"center",gap:7,padding:"9px 12px",borderRadius:10,border:"1px solid var(--border,#dce5dc)",background:"transparent",color:"inherit",font:"inherit",cursor:"pointer"}}><UserRound size={15}/> مشاهده ارتباط با متخصصان <ArrowLeft size={15}/></button>}
+   {exportSpecialists.length===0?<div className="notice" role="note">در حال حاضر متخصص تأییدشده با تخصص‌های مرتبط «حامی تخصصی محصول و آمادگی صادرات» در فهرست وجود ندارد. پرونده شما بدون متخصص هم قابل تکمیل است؛ به‌محض ثبت و تأیید این تخصص برای یک متخصص، امکان دعوت با رضایت و محدوده اطلاعات انتخابی شما فعال می‌شود.</div>:<div className="notice" role="note">{exportSpecialists.length.toLocaleString("fa-IR")} متخصص تأییدشده با تخصص مرتبط و امکان دریافت پرونده در فهرست دیده می‌شود. واگذاری هر پرونده فقط با انتخاب و رضایت شما انجام خواهد شد.</div>}
   </section>
   <details className="panel" style={{padding:16}}>
    <summary style={{cursor:"pointer",fontWeight:700}}>گزارش‌های پژوهشی و جزئیات تخصصی Manus</summary>
