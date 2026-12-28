@@ -191,7 +191,7 @@ function CartDrawer({ items, onClose, onQuantityChange, onRemove, onContinue }) 
   );
 }
 
-function InquiryModal({ product, buyer, sessionToken, onClose, onOpenInbox, initialQuantity }) {
+function InquiryModal({ product, buyer, sessionToken, onClose, onOpenInbox, initialQuantity, quickMode = false }) {
   const [form, setForm] = useState({
     buyer_name: "", buyer_type: "other", contact_method: "phone", reply_channel: "site",
     packaging_option_id: "", package_count: "1",
@@ -296,8 +296,8 @@ function InquiryModal({ product, buyer, sessionToken, onClose, onOpenInbox, init
   };
 
   return (
-    <div className="inquiry-backdrop" onMouseDown={event => { if (event.target === event.currentTarget) onClose(); }}>
-      <section className="inquiry-modal" role="dialog" aria-modal="true" aria-labelledby="inquiry-title">
+    <div className={`inquiry-backdrop${quickMode ? " inquiry-backdrop-quick" : ""}`} onMouseDown={event => { if (event.target === event.currentTarget) onClose(); }}>
+      <section className={`inquiry-modal${quickMode ? " inquiry-modal-quick" : ""}`} role="dialog" aria-modal="true" aria-labelledby="inquiry-title">
         <button className="inquiry-close" type="button" onClick={onClose} aria-label="بستن">×</button>
         {orderNumber ? (
           <div className="inquiry-success">
@@ -924,9 +924,9 @@ function App() {
         <span>هیچ کشاورزی تنها نیست</span>
         <small>© SARINA</small>
       </footer>
-      {selectedFarmProfileId&&<FarmGalleryModal sellerId={selectedFarmProfileId} onRequestProduct={product=>{setSelectedFarmProfileId("");requestProduct(product);}} onClose={()=>{setSelectedFarmProfileId("");const url=new URL(window.location.href);url.searchParams.delete("farm_profile");window.history.replaceState({}, "", url.toString());}} />}
+      {selectedFarmProfileId&&<FarmGalleryModal sellerId={selectedFarmProfileId} onRequestProduct={product=>requestProduct(product)} onClose={()=>{setSelectedFarmProfileId("");const url=new URL(window.location.href);url.searchParams.delete("farm_profile");window.history.replaceState({}, "", url.toString());}} />}
       {cartOpen && <CartDrawer items={cartItems} onClose={() => setCartOpen(false)} onQuantityChange={updateCartQuantity} onRemove={removeFromCart} onContinue={item => { setCartOpen(false); requestProduct(item.product,item.quantity); }} />}
-      {selectedProduct && buyer && buyerSessionToken && <InquiryModal product={selectedProduct} buyer={buyer} sessionToken={buyerSessionToken} initialQuantity={selectedInitialQuantity} onClose={() => setSelectedProduct(null)} onOpenInbox={openBuyerInbox} />}
+      {selectedProduct && buyer && buyerSessionToken && <InquiryModal product={selectedProduct} buyer={buyer} sessionToken={buyerSessionToken} initialQuantity={selectedInitialQuantity} quickMode={Boolean(selectedFarmProfileId)} onClose={() => setSelectedProduct(null)} onOpenInbox={openBuyerInbox} />}
       {buyerAuthOpen && <BuyerAuthModal channelSessionToken={telegramChannelSessionToken} onClose={()=>{setBuyerAuthOpen(false);setPendingProduct(null);}} onSuccess={handleBuyerAuthSuccess} />}
       {buyerInboxOpen && buyer && buyerSessionToken && <BuyerInboxPanel sessionToken={buyerSessionToken} buyer={buyer} onClose={() => setBuyerInboxOpen(false)} />}
       <SarinaSalesChat onOpenInbox={openBuyerInbox} />
