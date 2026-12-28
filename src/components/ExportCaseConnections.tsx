@@ -17,6 +17,7 @@ type ResearchRow = {
   report_findings: unknown;
   report_sources: unknown;
   report_recommendations: unknown;
+  report_structured_report: Record<string, any> | null;
   linked: boolean;
 };
 
@@ -38,6 +39,20 @@ type BuyerCandidate = {
   logistics_requirements: string | null;
   already_linked: boolean;
 };
+
+const researchSections = [
+  ["demand_signals", "نشانه‌های تقاضا"],
+  ["buyer_segments", "گروه‌های خریدار"],
+  ["price_benchmarks", "شاخص‌های قیمت"],
+  ["competitor_products", "محصولات رقیب"],
+  ["destination_regulations", "الزامات و مقررات مقصد"],
+  ["quality_and_packaging_expectations", "کیفیت و بسته‌بندی"],
+  ["logistics_and_cold_chain", "لجستیک و زنجیره سرد"],
+  ["export_cost_components", "اجزای هزینه صادرات"],
+  ["research_gaps", "موارد نیازمند تحقیق"],
+  ["potential_leads", "سرنخ‌های عمومی · نه خریدار قطعی"],
+  ["recommended_next_actions", "اقدام‌های پیشنهادی"],
+] as const;
 
 const statusLabel: Record<string, string> = {
   queued: "در صف تحقیق",
@@ -105,6 +120,25 @@ export default function ExportCaseConnections({
     await load();
   }
 
+  async function promoteResearchItem(row: ResearchRow, section: string, index: number) {
+    if (!supabase || busyId) return;
+    const actionId = row.research_request_id + ":" + section + ":" + index;
+    setBusyId(actionId);
+    setNotice("");
+    const result = await db.rpc("sarina_promote_export_research_item", {
+      p_case_id: caseId,
+      p_research_request_id: row.research_request_id,
+      p_section: section,
+      p_item_index: index,
+    });
+    setBusyId("");
+    if (result.error) {
+      setError("افزودن این یافته به دفترچه انجام نشد؛ گزارش باید ابتدا به همین پرونده متصل شده باشد.");
+      return;
+    }
+    setNotice("یافته به دفترچه شواهد اضافه شد؛ وضعیت آن «در انتظار بررسی انسانی» است و تأییدشده محسوب نمی‌شود.");
+  }
+
   async function attachBuyer(row: BuyerCandidate) {
     if (!supabase || busyId) return;
     setBusyId(row.buyer_requirement_id);
@@ -156,6 +190,40 @@ export default function ExportCaseConnections({
               </button>
             ) : <small style={{ color: "var(--muted,#64748b)" }}>پس از دریافت گزارش قابل اتصال است.</small>}
             {row.external_task_url ? <a href={row.external_task_url} target="_blank" rel="noreferrer" style={{ fontSize: 11 }}>مشاهده مأموریت خصوصی در Manus</a> : null}
+            {row.linked && row.report_structured_report ? (
+              <details style={{ marginTop: 6 }}>
+                <summary style={{ cursor: "pointer", fontSize: 12, fontWeight: 600 }}>مرور یافته‌های ساختاریافته و انتخاب برای دفترچه پرونده</summary>
+                <p style={{ fontSize: 11, lineHeight: 1.8, color: "var(--muted,#64748b)" }}>
+                  فقط مواردی را اضافه کنید که برای این پرونده مفیدند. هر مورد با منشأ پژوهشی و وضعیت «نیازمند بررسی» ثبت می‌شود؛ هیچ یافته‌ای خودکار به اطلاعات قطعی مزرعه یا مقررات تأییدشده تبدیل نمی‌شود.
+                </p>
+                {researchSections.map(([section, label]) => {
+                  const items = Array.isArray(row.report_structured_report?.[section]) ? row.report_structured_report[section] : [];
+                  if (!items.length) return null;
+                  return (
+                    <div key={section} style={{ display: "grid", gap: 7, marginTop: 10 }}>
+                      <strong style={{ fontSize: 12 }}>{label}</strong>
+                      {items.map((item: any, index: number) => {
+                        const actionId = row.research_request_id + ":" + section + ":" + index;
+                        const itemTitle = item.claim || item.requirement || item.action || item.name || item.component || item.question || "یافته پژوهشی";
+                        return (
+                          <div key={actionId} style={{ borderTop: "1px solid var(--border,#e5e7eb)", paddingTop: 7, display: "grid", gap: 4 }}>
+                            <span style={{ fontSize: 12, lineHeight: 1.8 }}>{itemTitle}</span>
+                            <small style={{ color: "var(--muted,#64748b)" }}>
+                              {[item.market || item.jurisdiction, item.source_name, item.checked_at ? "بررسی: " + item.checked_at : null, typeof item.confidence === "number" ? "اطمینان: " + Math.round(item.confidence * 100) + "%" : null].filter(Boolean).join(" · ") || "منبع یا زمان بررسی در این مورد ثبت نشده است."}
+                            </small>
+                            {item.source_url ? <a href={item.source_url} target="_blank" rel="noreferrer" style={{ fontSize: 11 }}>مشاهده منبع</a> : null}
+                            <button type="button" disabled={!!busyId} onClick={() => void promoteResearchItem(row, section, index)} style={{ justifySelf: "start", padding: "5px 8px", borderRadius: 8, border: "1px solid var(--border,#dce5dc)", background: "transparent", color: "inherit", font: "inherit", fontSize: 11, cursor: "pointer" }}>
+                              {busyId === actionId ? "در حال افزودن…" : "افزودن به دفترچه برای بررسی"}
+                            </button>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  );
+                })}
+                {row.report_structured_report.confirmed_buyers?.length === 0 ? <small style={{ color: "var(--muted,#64748b)" }}>در این مأموریت هیچ خریدار تأییدشده‌ای ثبت نشده است؛ سرنخ‌ها صرفاً احتمالی‌اند.</small> : null}
+              </details>
+            ) : null}
           </article>
         ))}
       </div>
