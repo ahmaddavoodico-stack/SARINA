@@ -19,7 +19,7 @@ const qualityLabels:Record<string,string>={farmer_declared:"اظهار کشاو�
 const availabilityLabels:Record<string,string>={pre_harvest:"عرضه برنامه‌ریزی‌شده پیش از برداشت",ready_for_packaging:"قابل برنامه‌ریزی برای بسته‌بندی",ready_for_delivery:"آماده تحویل"};
 const responsibilityLabels:Record<string,string>={farmer_self_managed:"مدیریت و پیگیری با خود کشاورز",specialist_support:"نیازمند همراهی متخصص",shared:"تقسیم مسئولیت میان کشاورز و متخصص",undecided:"هنوز درباره شیوه اجرا تصمیم نگرفته‌ام"};
 const exportStatusLabels:Record<string,string>={draft:"پیش‌نویس پرونده",preparing:"آماده‌سازی اطلاعات",researching:"در حال تحقیق",market_matching:"بررسی تناسب خریدار",negotiating:"مذاکره",completed:"تکمیل‌شده",paused:"متوقف‌شده",cancelled:"لغوشده"};
-const qualityReadinessLabels:Record<string,string>={not_assessed:"هنوز ارزیابی نشده",farmer_declared:"اظهار کشاورز · نیازمند بررسی",documents_available:"مدارک موجود است · نیازمند بررسی",specialist_review_requested:"درخواست بررسی متخصص"};
+const qualityReadinessLabels:Record<string,string>={not_assessed:"هنوز ارزیابی نشده",farmer_declared:"اظهار کشاورز · نیازمند بررسی",documents_available:"مدارک موجود است · نیازمند بررسی"};
 const packagingReadinessLabels:Record<string,string>={not_assessed:"هنوز ارزیابی نشده",in_progress:"در حال آماده‌سازی",ready:"آماده بسته‌بندی"};
 const dateLabel=(value:string|null)=>value?new Date(value+"T12:00:00").toLocaleDateString("fa-IR"):"هنوز مشخص نشده";
 
