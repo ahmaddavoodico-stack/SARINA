@@ -189,13 +189,13 @@ export default function FarmAmbientAudio({ hasWater = false }) {
   };
 
   return (
-    <Html fullscreen zIndexRange={[30, 0]}>
-    <div dir="rtl" style={{ position: 'absolute', left: 12, bottom: 12, zIndex: 20, pointerEvents: 'auto' }}>
+    <Html fullscreen zIndexRange={[10000, 0]}>
+    <div dir="rtl" style={{ position: 'absolute', left: 14, bottom: 54, zIndex: 10000, pointerEvents: 'auto' }}>
       <button type="button" onClick={toggleAudio} aria-pressed={enabled}
         aria-label={enabled ? 'خاموش کردن صدای محیط مزرعه' : 'روشن کردن صدای محیط مزرعه'}
         title={enabled ? 'خاموش کردن صدا' : 'روشن کردن صدا'}
-        style={{ width: 46, height: 46, display: 'grid', placeItems: 'center', border: '1px solid #cbd9c8', borderRadius: '50%', background: enabled ? '#236b3d' : '#ffffffed', color: enabled ? '#fff' : '#31543c', boxShadow: '0 3px 12px #203b2840', cursor: 'pointer', padding: 0 }}>
-        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        style={{ width: 42, height: 42, display: 'grid', placeItems: 'center', border: '0', borderRadius: '50%', background: 'transparent', color: '#ffffff', filter: 'drop-shadow(0 2px 3px #14251bcc)', cursor: 'pointer', padding: 0, WebkitTapHighlightColor: 'transparent' }}>
+        <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
           <path d="M4 9v6h4l5 4V5L8 9H4Z" />
           {enabled ? <><path d="M16 9a5 5 0 0 1 0 6" /><path d="M18.5 6.5a8.5 8.5 0 0 1 0 11" /></> : <path d="m17 9 5 6m0-6-5 6" />}
         </svg>
