@@ -1,7 +1,7 @@
 import {useEffect,useState,lazy,Suspense} from "react";
 import FarmerDailyAgenda from "./FarmerDailyAgenda";
 import type {Session} from "@supabase/supabase-js";
-import {MapPin,Plus} from "lucide-react";
+import {MapPin,Plus,CheckCircle2,Circle,Pencil} from "lucide-react";
 import {supabase} from "../lib/supabase";
 import {parsePostgisGeometry} from "../engine/geo/postgis.js";
 import {FarmProductivityCompactLine} from "./FarmProductivitySummary";
@@ -82,10 +82,15 @@ export default function FarmerMapFirstHome({session,onOpenFarms,onNavigate}:{ses
   }
   void load();return()=>{active=false;};
  },[session.user.id]);
+ const completeName=Boolean(farm?.farm_name?.trim());
  const completeBoundary=fields.some(field=>boundaryRings(field.boundary).length>0);
  const completeCrops=crops.length>0;
- const completeWater=(Array.isArray(farm?.water_structures)&&farm.water_structures.length>0)||(Array.isArray(farm?.irrigation_systems)&&farm.irrigation_systems.length>0);
- const complete=completeBoundary&&completeCrops&&completeWater;
+ const completeWaterStructures=Array.isArray(farm?.water_structures)&&farm.water_structures.length>0;
+ const completeIrrigation=Array.isArray(farm?.irrigation_systems)&&farm.irrigation_systems.length>0;
+ const dossierStages=[{key:"name",label:"نام و مشخصات مزرعه",done:completeName},{key:"boundary",label:"محدوده و مرز زمین",done:completeBoundary},{key:"crops",label:"محصولات و کشت",done:completeCrops},{key:"water",label:"منابع و سازه‌های آب",done:completeWaterStructures},{key:"irrigation",label:"روش آبیاری",done:completeIrrigation}];
+ const completedStages=dossierStages.filter(stage=>stage.done).length;
+ const completionPercent=Math.round(completedStages/dossierStages.length*100);
+ const complete=completedStages===dossierStages.length;
  return <section className="farmer-map-first-home" dir="rtl">
   <div className="farmer-map-heading" style={{display:"flex",flexDirection:"column",alignItems:"stretch",gap:4,marginBottom:7}}>
    <button type="button" onClick={()=>onNavigate("credits")} aria-label="مشاهده اعتبار سبز" className="farmer-map-credit-link" style={{alignSelf:"stretch",display:"flex",alignItems:"center",gap:9,border:0,borderRadius:8,borderBottom:"2px solid #d9e9d8",padding:"5px 2px 8px",background:"transparent",color:"#28643b",font:"inherit",fontWeight:800,fontSize:12,cursor:"pointer",textAlign:"right"}}>
@@ -100,11 +105,21 @@ export default function FarmerMapFirstHome({session,onOpenFarms,onNavigate}:{ses
    <div className="myfarm-empty-map" aria-label="پیش‌نمایش نقشه پس از ثبت مرز" style={{height:"clamp(280px,58vw,520px)",minHeight:280,maxHeight:520,display:"grid",placeItems:"center",borderRadius:18,background:"linear-gradient(145deg,#e7efe2,#cbdcc7)",color:"#42624a",fontSize:13}}>پس از ثبت مرز مزرعه، موتور سه‌بعدی نقشه اختصاصی را می‌سازد.</div>
    <div className="myfarm-empty-copy"><h3>ماکت سه‌بعدی پیشنهادی SARINA</h3><p>با ثبت مزرعه و پاسخ به پرسش‌ها، این ماکت به طرح اختصاصی مزرعه شما تبدیل می‌شود.</p><button type="button" onClick={onOpenFarms}><Plus size={16}/> ثبت نخستین مزرعه</button></div>
   </div>:<div style={{width:"100%"}}>
-   <div style={{display:"flex",justifyContent:"flex-start",alignItems:"center",marginBottom:8,paddingInline:2}}>
-    <div aria-label={complete?"پرونده کامل":"پرونده ناقص"} title={complete?"پرونده کامل":"پرونده ناقص"} style={{display:"inline-flex",alignItems:"center",gap:6,padding:"5px 10px",borderRadius:999,background:"#ffffff",border:"1px solid #e0e8dc",boxShadow:"0 1px 5px rgba(37,76,48,.07)",color:complete?"#167342":"#a15b12",fontSize:11,fontWeight:800}}>
-     <span>{complete?"✓":"!"}</span><span>وضعیت پرونده: {complete?"کامل":"ناقص"}</span>
+   <section aria-label="کارت پرونده مزرعه" style={{marginBottom:10,padding:"12px 14px",borderRadius:15,border:"1px solid #e0e9df",background:"linear-gradient(135deg,#fff 0%,#f7faf6 100%)",boxShadow:"0 2px 9px rgba(37,76,48,.05)"}}>
+    <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:10,flexWrap:"wrap"}}>
+     <div style={{minWidth:0}}>
+      <div style={{display:"flex",alignItems:"center",gap:7,color:"#315d40",fontSize:13,fontWeight:850}}><MapPin size={15}/><span>پرونده مزرعه: {farm.farm_name}</span></div>
+      <div style={{marginTop:4,color:"#718274",fontSize:10}}>مراحل تکمیل‌شده: {completedStages} از {dossierStages.length}</div>
+     </div>
+     <button type="button" onClick={onOpenFarms} style={{display:"inline-flex",alignItems:"center",justifyContent:"center",gap:6,padding:"8px 11px",borderRadius:10,border:"1px solid #cbdcca",background:"#f1f7f0",color:"#326744",font:"inherit",fontSize:10,fontWeight:800,cursor:"pointer",whiteSpace:"nowrap"}}><Pencil size={13}/>ویرایش پرونده</button>
     </div>
-   </div>
+    <div role="progressbar" aria-label="درصد تکمیل پرونده مزرعه" aria-valuemin={0} aria-valuemax={100} aria-valuenow={completionPercent} style={{height:6,marginTop:11,overflow:"hidden",borderRadius:99,background:"#e8eee6"}}>
+     <div style={{height:"100%",width:completionPercent+"%",borderRadius:99,background:complete?"#2f8750":"#80a96f",transition:"width .25s ease"}}/>
+    </div>
+    <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(125px,1fr))",gap:"7px 10px",marginTop:11}}>
+     {dossierStages.map(stage=><div key={stage.key} style={{display:"flex",alignItems:"center",gap:6,minWidth:0,color:stage.done?"#39734d":"#8a806b",fontSize:10}}>{stage.done?<CheckCircle2 size={13} color="#398052"/>:<Circle size={13} color="#b49a6c"/>}<span>{stage.label}</span></div>)}
+    </div>
+   </section>
    <div style={{position:"relative",width:"100%",height:"clamp(280px,58vw,520px)",minHeight:280,maxHeight:520,overflow:"hidden",borderRadius:18,background:"#e8ece3"}}>
    <Suspense fallback={<div className="empty-state">در حال آماده‌سازی موتور نقشه سه‌بعدی…</div>}><FarmSceneEngineView farm={farm} crops={crops} fields={fields}/></Suspense>
   </div>
