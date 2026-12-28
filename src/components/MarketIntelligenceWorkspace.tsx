@@ -93,7 +93,7 @@ function FarmExportCard({farm,crops,offers,userId,onOpenSpecialist,onUpdated}:{f
      <span style={{fontSize:13}}>{responsibilityLabels[mode]||"شیوه مسئولیت ثبت شده است."}</span>
      <button type="button" onClick={()=>setEditingMode(true)} style={{border:0,background:"transparent",color:"var(--accent,#2f6d43)",font:"inherit",cursor:"pointer"}}>تغییر مسئولیت</button>
     </div>}
-    {mode==="farmer_self_managed"&&<div className="notice" role="note" style={{fontSize:13,lineHeight:1.8}}>مسیر مستقل فعال است. وظایف کیفیت، استانداردها و مدارک در کارتابل صادراتی به نام خود شما پیگیری می‌شود؛ SARINA راهنما و هماهنگ‌کننده خواهد بود.</div>}
+    {mode==="farmer_self_managed"&&<div className="notice" role="note" style={{fontSize:13,lineHeight:1.8}}>مسیر مستقل فعال است. مسئولیت کیفیت، استانداردها و مدارک با خود شما خواهد بود؛ SARINA الزامات و مسیر انجام کار را راهنمایی و هماهنگ می‌کند.</div>}
     {(mode==="specialist_support"||mode==="shared"||mode==="undecided")&&<div style={{display:"grid",gap:7}}>
      <p style={{margin:0,fontSize:13,lineHeight:1.8,color:"var(--muted,#64748b)"}}>می‌توانید در هر زمان از متخصص کمک بگیرید. انتخاب متخصص و پذیرش صریح هر مأموریت جداگانه انجام می‌شود.</p>
      {onOpenSpecialist&&<button type="button" onClick={onOpenSpecialist} style={{justifySelf:"start",display:"inline-flex",alignItems:"center",gap:7,padding:"9px 12px",borderRadius:10,border:"1px solid var(--border,#dce5dc)",background:"transparent",color:"inherit",font:"inherit",cursor:"pointer"}}>یافتن متخصص همراه <ArrowLeft size={15}/></button>}
