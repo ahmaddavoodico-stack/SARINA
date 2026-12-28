@@ -506,3 +506,15 @@ footer{background:#fbfaf5;border-top:1px solid #e7e8df}
 .farm-gallery-photo-caption p{margin:0;font-size:13px;line-height:1.8}
 .farm-gallery-photo-caption>button{margin-top:5px}
 @media(max-width:600px){.farm-gallery-products-grid{grid-template-columns:1fr}}
+
+
+/* Compact gallery-to-order sheet: the farm gallery stays mounted underneath. */
+.inquiry-backdrop-quick{z-index:10003;align-items:flex-end;justify-content:center;padding:10px;background:#071c16b8;backdrop-filter:blur(3px)}
+.inquiry-modal-quick{width:min(560px,100%);max-height:88dvh;border-radius:22px 22px 14px 14px;padding:22px 18px 18px;box-shadow:0 18px 60px #061b16a8}
+.inquiry-modal-quick h2{font-size:21px;margin:8px 0 6px}
+.inquiry-modal-quick .inquiry-product{font-size:11px;margin-bottom:12px;line-height:1.8}
+.inquiry-modal-quick .inquiry-form{gap:10px}
+.inquiry-modal-quick .inquiry-grid{gap:9px}
+.inquiry-modal-quick .inquiry-form input:not([type=checkbox]),.inquiry-modal-quick .inquiry-form select,.inquiry-modal-quick .inquiry-form textarea{padding:9px 10px}
+.inquiry-modal-quick .inquiry-form textarea{min-height:56px}
+@media(max-width:600px){.inquiry-backdrop-quick{padding:0}.inquiry-modal-quick{max-height:88dvh;border-radius:20px 20px 0 0;padding:22px 16px calc(16px + env(safe-area-inset-bottom))}.inquiry-modal-quick .inquiry-grid{grid-template-columns:1fr}}
