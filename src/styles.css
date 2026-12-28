@@ -3116,3 +3116,14 @@ button.green-credit-ribbon:active{background:#eaf4e7}
 .specialist-store-offer-form label{display:grid;gap:5px;color:#506354;font-size:11px;font-weight:700}
 .specialist-store-offer-form input,.specialist-store-offer-form textarea{width:100%;min-width:0;box-sizing:border-box;padding:10px 11px;border:1px solid #dce5dc;border-radius:9px;background:#fff;color:#263b2e;font:inherit;font-size:13px}
 .specialist-store-offer-form .specialist-store-row-actions{display:flex;gap:8px;flex-wrap:wrap}
+
+
+.farmer-produce-match-details{display:grid;gap:4px;margin-top:8px;padding:9px 11px;border-radius:10px;background:rgba(38,112,65,.06)}
+.farmer-produce-match-details small{line-height:1.7}
+.farmer-trade-route-summary,.farmer-trade-checklist,.farmer-trade-costs{display:grid;gap:10px;margin-top:12px;padding:12px;border:1px solid var(--border-subtle,rgba(120,130,120,.2));border-radius:12px}
+.farmer-trade-route-summary b,.farmer-trade-checklist>b,.farmer-trade-costs>b{display:flex;align-items:center;gap:7px}
+.farmer-trade-check{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid var(--border-subtle,rgba(120,130,120,.14))}
+.farmer-trade-check:last-child{border-bottom:0}
+.farmer-trade-check span{font-size:.9em;line-height:1.6}
+.farmer-trade-check select{max-width:145px;min-width:120px}
+.farmer-trade-costs>p{margin:0;font-size:.88em;opacity:.8}
