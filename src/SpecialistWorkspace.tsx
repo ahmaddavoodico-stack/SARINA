@@ -618,13 +618,11 @@ function SpecialistProductAdvocacyPanel({farmId,farmName,onSaved}:{farmId:string
    if(!supabase||!farmId){setLoading(false);return;}
    setLoading(true);setError("");
    const db=supabase as any;
-   const [userResult,profileResult]=await Promise.all([
-    db.rpc("current_sarina_user_id"),
-    db.from("expert_profiles").select("id").eq("verification_status","verified").order("created_at",{ascending:false}).limit(10)
-   ]);
+   const userResult=await db.rpc("current_sarina_user_id");
    if(userResult.error||typeof userResult.data!=="string"){if(active){setError("شناسه حساب متخصص تأیید نشد.");setLoading(false);}return;}
    const currentUserId=userResult.data;
-   const ownProfile=(profileResult.data||[]).find((row:any)=>row.user_id===currentUserId);
+   const profileResult=await db.from("expert_profiles").select("id,user_id").eq("user_id",currentUserId).eq("verification_status","verified").order("created_at",{ascending:false}).limit(1).maybeSingle();
+   const ownProfile=profileResult.data;
    if(profileResult.error||!ownProfile){if(active){setError("پروفایل تخصصی تأییدشده پیدا نشد.");setLoading(false);}return;}
    const assignmentResult=await db.from("expert_request_assignments").select("request_id").eq("expert_profile_id",ownProfile.id).eq("assignment_status","accepted");
    if(assignmentResult.error){if(active){setError("دریافت پرونده‌های پذیرفته‌شده ممکن نشد.");setLoading(false);}return;}
