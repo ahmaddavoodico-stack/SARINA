@@ -55,7 +55,7 @@ export default function FarmAmbientAudio({ hasWater = false }) {
     const wind = Math.max(Number(current?.windSpeed) || 0, (Number(current?.windGusts) || 0) * 0.72);
     const rainLevel = raining ? clamp(0.035 + rainMm * 0.018, 0.035, 0.19) : 0;
     const windLevel = wind > 3 ? clamp((wind - 3) * 0.012, 0, 0.15) : 0;
-    const waterLevel = hasWater && !raining && wind < 10 ? 0.025 : 0;
+    const waterLevel = hasWater && current?.isDay && !raining && wind < 10 ? 0.025 : 0;
     const masterLevel = enabledRef.current ? volumeRef.current / 100 : 0;
     audio.master.gain.setTargetAtTime(masterLevel, now, 0.35);
     audio.rain.gain.gain.setTargetAtTime(rainLevel, now, 0.8);
