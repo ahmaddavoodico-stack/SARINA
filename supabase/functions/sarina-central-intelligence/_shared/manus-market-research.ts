@@ -98,6 +98,12 @@ export async function dispatchSarinaMarketResearch(input: MissionInput) {
     "ایالات متحده": "united states",
     "usa": "united states",
     "us": "united states",
+    "روسیه": "russia",
+    "چین": "china",
+    "مالزی": "malaysia",
+    "پاکستان": "pakistan",
+    "سنگاپور": "singapore",
+    "تاجیکستان": "tajikistan",
   };
   const normalizeDestinationKey = (value: string | null | undefined) => {
     const key = normalizeMarketKey(value);
