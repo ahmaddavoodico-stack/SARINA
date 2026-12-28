@@ -98,88 +98,9 @@ export default function CameraRig({ model }) {
     return () => element.removeEventListener('wheel', onGroundAnchoredWheel, true);
   }, [domElement, camera, model.geometry.elevation, minDistance, maxDistance]);
 
-  // Aerial two-finger pinch: zoom toward the ground point beneath the
-  // previous midpoint. OrbitControls remains responsible for midpoint pan.
-  useEffect(() => {
-    const activeTouches = new Map();
-    const raycaster = new THREE.Raycaster();
-    const ndc = new THREE.Vector2();
-    const elevation = model.geometry.elevation ?? {};
-    const slope = elevation.slopePercent ?? { x: 0, z: 0 };
-    const normal = new THREE.Vector3(-(slope.x || 0) / 100, 1, -(slope.z || 0) / 100).normalize();
-    const groundPlane = new THREE.Plane(normal, -Number(elevation.baseMeters || 0) / Math.hypot(-(slope.x || 0) / 100, 1, -(slope.z || 0) / 100));
-    let pinch = null;
-
-    const groundPointAt = (clientX, clientY) => {
-      const rect = domElement.getBoundingClientRect();
-      if (!rect.width || !rect.height) return null;
-      ndc.set(
-        ((clientX - rect.left) / rect.width) * 2 - 1,
-        -((clientY - rect.top) / rect.height) * 2 + 1,
-      );
-      raycaster.setFromCamera(ndc, camera);
-      return raycaster.ray.intersectPlane(groundPlane, new THREE.Vector3());
-    };
-
-    const onPointerDown = (event) => {
-      if (event.pointerType !== 'touch') return;
-      activeTouches.set(event.pointerId, { x: event.clientX, y: event.clientY });
-      if (activeTouches.size === 2) {
-        const [a, b] = [...activeTouches.values()];
-        pinch = {
-          distance: Math.hypot(a.x - b.x, a.y - b.y),
-          midpoint: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 },
-        };
-      }
-    };
-
-    const onPointerMove = (event) => {
-      if (event.pointerType !== 'touch' || !activeTouches.has(event.pointerId)) return;
-      activeTouches.set(event.pointerId, { x: event.clientX, y: event.clientY });
-      if (activeTouches.size !== 2 || !pinch) return;
-
-      const [a, b] = [...activeTouches.values()];
-      const distance = Math.hypot(a.x - b.x, a.y - b.y);
-      const midpoint = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
-      if (distance > 0 && pinch.distance > 0 && controls.current?.enabled) {
-        const anchor = groundPointAt(pinch.midpoint.x, pinch.midpoint.y);
-        const target = controls.current.target;
-        const currentDistance = camera.position.distanceTo(target);
-        if (anchor && currentDistance > 0) {
-          const nextDistance = THREE.MathUtils.clamp(
-            currentDistance * (pinch.distance / distance),
-            2,
-            maxDistance,
-          );
-          const scale = nextDistance / currentDistance;
-          const cameraOffset = camera.position.clone().sub(anchor);
-          const targetOffset = target.clone().sub(anchor);
-          camera.position.copy(anchor).addScaledVector(cameraOffset, scale);
-          target.copy(anchor).addScaledVector(targetOffset, scale);
-          controls.current.update();
-        }
-      }
-      pinch = { distance, midpoint };
-    };
-
-    const onPointerUp = (event) => {
-      if (event.pointerType !== 'touch') return;
-      activeTouches.delete(event.pointerId);
-      if (activeTouches.size < 2) pinch = null;
-    };
-
-    domElement.addEventListener('pointerdown', onPointerDown, true);
-    domElement.addEventListener('pointermove', onPointerMove, true);
-    domElement.addEventListener('pointerup', onPointerUp, true);
-    domElement.addEventListener('pointercancel', onPointerUp, true);
-    return () => {
-      domElement.removeEventListener('pointerdown', onPointerDown, true);
-      domElement.removeEventListener('pointermove', onPointerMove, true);
-      domElement.removeEventListener('pointerup', onPointerUp, true);
-      domElement.removeEventListener('pointercancel', onPointerUp, true);
-      activeTouches.clear();
-    };
-  }, [domElement, camera, model.geometry.elevation, minDistance, maxDistance]);
+  // Use OrbitControls' native two-pointer gesture as the sole owner of
+  // pinch zoom and midpoint pan. A parallel custom pointer handler caused
+  // both systems to update the camera during the same gesture.
 
   // Reframe only when the farm's actual isometric preset changes.
   // Updating a building changes the scene model but must not reset the farmer's
@@ -343,7 +264,7 @@ export default function CameraRig({ model }) {
       screenSpacePanning={false}
       rotateSpeed={coarse ? 0.85 : 1}
       zoomSpeed={coarse ? 0.9 : 1}
-      touches={{ ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.PAN }}
+      touches={{ ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_PAN }}
     />
   );
 }
