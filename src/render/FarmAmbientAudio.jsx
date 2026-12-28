@@ -36,12 +36,12 @@ function makeNoiseChannel(context, buffer, master, type, frequency, q = 0.7) {
 /** Weather-aware ambient sound. Playback starts only after the farmer taps the control. */
 export default function FarmAmbientAudio({ hasWater = false }) {
   const [enabled, setEnabled] = useState(false);
-  const [volume, setVolume] = useState(28);
+  const [volume, setVolume] = useState(45);
   const [weather, setWeather] = useState(null);
   const graph = useRef(null);
   const chirpTimer = useRef(null);
   const enabledRef = useRef(false);
-  const volumeRef = useRef(28);
+  const volumeRef = useRef(45);
   const weatherRef = useRef(null);
 
   const updateLevels = useCallback(() => {
@@ -53,9 +53,9 @@ export default function FarmAmbientAudio({ hasWater = false }) {
     const code = Number(current?.code);
     const raining = rainMm > 0.1 || (code >= 51 && code <= 82);
     const wind = Math.max(Number(current?.windSpeed) || 0, (Number(current?.windGusts) || 0) * 0.72);
-    const rainLevel = raining ? clamp(0.035 + rainMm * 0.018, 0.035, 0.19) : 0;
-    const windLevel = wind > 3 ? clamp((wind - 3) * 0.012, 0, 0.15) : 0;
-    const waterLevel = hasWater && current?.isDay && !raining && wind < 10 ? 0.025 : 0;
+    const rainLevel = raining ? clamp(0.12 + rainMm * 0.04, 0.12, 0.38) : 0;
+    const windLevel = wind > 3 ? clamp(0.08 + (wind - 3) * 0.022, 0, 0.3) : 0;
+    const waterLevel = hasWater && current?.isDay && !raining && wind < 10 ? 0.1 : 0;
     const masterLevel = enabledRef.current ? volumeRef.current / 100 : 0;
     audio.master.gain.setTargetAtTime(masterLevel, now, 0.35);
     audio.rain.gain.gain.setTargetAtTime(rainLevel, now, 0.8);
@@ -96,7 +96,7 @@ export default function FarmAmbientAudio({ hasWater = false }) {
       oscillator.frequency.exponentialRampToValueAtTime(base * (1.25 + Math.random() * 0.25), now + 0.09);
       oscillator.frequency.exponentialRampToValueAtTime(base * 0.82, now + 0.22);
       envelope.gain.setValueAtTime(0.0001, now);
-      envelope.gain.exponentialRampToValueAtTime(0.055 * (volumeRef.current / 100), now + 0.035);
+      envelope.gain.exponentialRampToValueAtTime(0.13, now + 0.035);
       envelope.gain.exponentialRampToValueAtTime(0.0001, now + 0.25);
       oscillator.connect(envelope);
       envelope.connect(audio.master);
@@ -155,7 +155,7 @@ export default function FarmAmbientAudio({ hasWater = false }) {
       enabledRef.current = true;
       setEnabled(true);
       updateLevels();
-      chirpTimer.current = window.setTimeout(chirp, 2500 + Math.random() * 4500);
+      chirp();
     } catch {
       enabledRef.current = false;
       setEnabled(false);
@@ -181,7 +181,7 @@ export default function FarmAmbientAudio({ hasWater = false }) {
           {enabled ? '🔊 صدای مزرعه روشن' : '🔈 صدای مزرعه خاموش'}
         </button>
         <span style={{ whiteSpace: 'nowrap', opacity: 0.78 }}>{weatherLabel}</span>
-        {enabled && <input aria-label="میزان صدای مزرعه" title="میزان صدا" type="range" min="0" max="60" value={volume} onChange={changeVolume} style={{ width: 62, accentColor: '#39834f' }} />}
+        {enabled && <input aria-label="میزان صدای مزرعه" title="میزان صدا" type="range" min="0" max="80" value={volume} onChange={changeVolume} style={{ width: 62, accentColor: '#39834f' }} />}
       </div>
     </Html>
   );
