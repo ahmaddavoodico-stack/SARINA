@@ -40,7 +40,7 @@ export default function MarketIntelligenceWorkspace({userId,onOpenSpecialist}:{u
   <article className="panel" style={{padding:20,display:"grid",gap:10,background:"linear-gradient(135deg,#f0f8ef 0%,#fbf8ee 100%)",border:"1px solid #dcebd9"}}>
    <div style={{display:"flex",alignItems:"center",gap:9,color:"#2d6a42",fontWeight:700}}><Globe2 size={21}/> همراه شما در مسیر بازارهای داخلی و جهانی</div>
    <h2 style={{fontSize:22,margin:0,color:"#244d35"}}>شما لازم نیست متخصص صادرات باشید.</h2>
-   <p style={{lineHeight:1.9,margin:0,color:"#45624d"}}>Manus بازار و منابع را بررسی می‌کند؛ SARINA نتیجه را ساده و متناسب با محصول شما توضیح می‌دهد؛ متخصص کیفیت، مدارک و اقدامات لازم را پیگیری می‌کند. تصمیم نهایی همیشه با شماست.</p>
+   <p style={{lineHeight:1.9,margin:0,color:"#45624d"}}>وقتی برای محصول شما مأموریت پژوهشی ثبت شود، Manus بازار و منابع را بررسی می‌کند؛ SARINA نتیجه را ساده و متناسب با محصول توضیح می‌دهد؛ متخصص کیفیت، مدارک و اقدامات لازم را پیگیری می‌کند. تصمیم نهایی همیشه با شماست.</p>
    <div style={{display:"flex",flexWrap:"wrap",gap:8}}>{["تحقیق مستند بازار","توضیح ساده و مرحله‌ای","پیگیری انسانی متخصص"].map(item=><span key={item} style={{padding:"6px 10px",borderRadius:18,background:"#ffffffc9",color:"#356447",fontSize:12}}>{item}</span>)}</div>
   </article>
   <section className="panel" style={{padding:18,display:"grid",gap:14}}>
