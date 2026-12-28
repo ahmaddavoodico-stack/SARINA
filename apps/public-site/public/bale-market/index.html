@@ -255,14 +255,19 @@ async function openFarmGalleryProfile(sellerId, fallbackName) {
     } catch { like.disabled = false; like.textContent = fa ? "تلاش دوباره برای پسندیدن" : "Try liking again"; }
    });
    footer.append(date, like); viewer.addEventListener("click", event => { if (event.target === viewer) viewer.remove(); }); content.append(dismiss, image, category, caption);
-   const related = post.related_products || []; if (related.length) { const actions = document.createElement("div"); actions.className = "sarina-gallery-order-actions"; related.forEach(product => { const button = document.createElement("button"); button.type = "button"; button.className = "sarina-gallery-order-button"; button.textContent = (fa ? "سفارش فوری · " : "Quick order · ") + product.name; button.addEventListener("click", () => showOrder(product)); actions.append(button); }); content.append(actions); }
+   const related = post.related_products || []; if (related.length) { const actions = document.createElement("div"); actions.className = "sarina-gallery-order-actions"; related.forEach(product => { const button = document.createElement("button"); button.type = "button"; button.className = "sarina-gallery-order-button"; const mode = product.supply_mode === "made_to_order" || product.supply_mode === "stock_and_made_to_order" ? "production" : product.pricing_model === "request_quote" ? "quote" : "stock";
+    button.textContent = (fa ? (mode === "production" ? "درخواست تولید · " : mode === "quote" ? "استعلام قیمت · " : "سفارش فوری · ") : (mode === "production" ? "Production request · " : mode === "quote" ? "Price quote · " : "Quick order · ")) + product.name;
+    button.addEventListener("click", () => showOrder(product, mode)); actions.append(button);
+    if (product.supply_mode === "stock_and_made_to_order" && mode === "production") { const stock = document.createElement("button"); stock.type = "button"; stock.className = "sarina-gallery-order-button"; stock.textContent = fa ? "سفارش موجودی · " + product.name : "Order available stock · " + product.name; stock.addEventListener("click", () => showOrder(product, "stock")); actions.append(stock); } }); content.append(actions); }
    content.append(footer); viewer.append(content); overlay.append(viewer);
   }
   posts.forEach(post => {
    const tile = document.createElement("button"); tile.type = "button"; tile.className = "sarina-farm-gallery-item"; tile.dataset.postId = post.id;
    const image = document.createElement("img"); image.loading = "lazy"; image.src = SARINA_GALLERY_STORAGE + post.image_path.split("/").map(encodeURIComponent).join("/"); image.alt = profile.farm_name || (fa ? "تصویر مزرعه" : "Farm photo");
    const meta = document.createElement("span"); meta.textContent = "♥ " + (counts.get(post.id) || 0).toLocaleString(fa ? "fa-IR" : locale);
-   tile.append(image, meta); tile.setAttribute("aria-label", fa ? "برای مشاهده توضیحات تصویر لمس کنید" : "Tap to view photo caption"); tile.addEventListener("click", () => openPhoto(post)); grid.append(tile);
+   tile.append(image, meta);
+   if (post.related_products?.length) { tile.style.position = "relative"; const orderable = el("small", "sarina-farm-gallery-orderable", fa ? "🛒 قابل سفارش" : "🛒 Orderable"); orderable.style.cssText = "position:absolute;top:8px;right:8px;z-index:2;background:#123f32e8;color:#fff;border-radius:999px;padding:4px 8px;font-size:10px;font-weight:700"; tile.append(orderable); }
+   tile.setAttribute("aria-label", fa ? "برای مشاهده توضیحات تصویر لمس کنید" : "Tap to view photo caption"); tile.addEventListener("click", () => openPhoto(post)); grid.append(tile);
   });
  } catch { body.className = "sarina-farm-gallery-state"; body.textContent = fa ? "دریافت پروفایل عمومی مزرعه انجام نشد." : "Could not load the public farm profile."; }
 }

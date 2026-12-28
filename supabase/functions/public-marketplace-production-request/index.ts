@@ -47,6 +47,7 @@ Deno.serve(async (req: Request) => {
   const phone = clean(body.contact_phone, 40);
   const normalizedPhone = phone.replace(/[^0-9]/g, "").replace(/^00/, "");
   const requestKind = clean(body.request_kind, 32);
+  const replyChannel = clean(body.reply_channel, 20) || "site";
   const quantity = Number(body.target_quantity);
   const unitLabel = clean(body.unit_label, 32);
   const message = clean(body.message, 2000);
@@ -57,6 +58,7 @@ Deno.serve(async (req: Request) => {
   if (buyerName.length < 2) return respond({ error: "نام خریدار معتبر نیست." }, 400, origin);
   if (normalizedPhone.length < 7 || normalizedPhone.length > 20) return respond({ error: "شماره تماس معتبر نیست." }, 400, origin);
   if (!["price_quote", "custom_production"].includes(requestKind)) return respond({ error: "نوع درخواست معتبر نیست." }, 400, origin);
+  if (!["site", "bale", "telegram", "whatsapp"].includes(replyChannel)) return respond({ error: "روش دریافت پاسخ معتبر نیست." }, 400, origin);
   if (!Number.isFinite(quantity) || quantity <= 0 || quantity > 1_000_000_000) return respond({ error: "مقدار درخواستی معتبر نیست." }, 400, origin);
   if (message.length < 3) return respond({ error: "توضیح کوتاهی درباره درخواست بنویسید." }, 400, origin);
   if (body.consent !== true) return respond({ error: "برای ثبت درخواست، موافقت با پردازش اطلاعات لازم است." }, 400, origin);
@@ -79,11 +81,14 @@ Deno.serve(async (req: Request) => {
   if (buyerError || !buyer || buyer.display_name !== buyerName || buyer.phone_normalized !== normalizedPhone) {
     return respond({ error: "اطلاعات خریدار با حساب واردشده مطابقت ندارد." }, 403, origin);
   }
-  if (!buyer.sarina_user_id) return respond({ error: "حساب خریدار هنوز به هویت مرکزی SARINA متصل نشده است." }, 403, origin);
-  const { data: canonicalUser, error: canonicalError } = await admin.from("users")
-    .select("id,account_status").eq("id", buyer.sarina_user_id).maybeSingle();
-  if (canonicalError || !canonicalUser || canonicalUser.account_status !== "active") {
-    return respond({ error: "حساب مرکزی SARINA فعال نیست." }, 403, origin);
+  let canonicalUserId: string | null = null;
+  if (buyer.sarina_user_id) {
+    const { data: canonicalUser, error: canonicalError } = await admin.from("users")
+      .select("id,account_status").eq("id", buyer.sarina_user_id).maybeSingle();
+    if (canonicalError || !canonicalUser || canonicalUser.account_status !== "active") {
+      return respond({ error: "حساب مرکزی SARINA فعال نیست." }, 403, origin);
+    }
+    canonicalUserId = canonicalUser.id;
   }
 
   const { data: product, error: productError } = await admin.from("marketplace_products")
@@ -112,19 +117,41 @@ Deno.serve(async (req: Request) => {
   }
 
   const since = new Date(Date.now() - 30 * 60 * 1000).toISOString();
-  const { count, error: countError } = await admin.from("marketplace_quote_requests")
-    .select("id", { count: "exact", head: true }).eq("buyer_user_id", canonicalUser.id)
-    .eq("product_id", product.id).gte("created_at", since);
-  if (countError) return respond({ error: "بررسی درخواست‌های قبلی ممکن نشد." }, 503, origin);
-  if ((count || 0) >= 3) return respond({ error: "تعداد درخواست‌ها زیاد است؛ کمی بعد دوباره تلاش کنید." }, 429, origin);
+  if (canonicalUserId) {
+    const { count, error: countError } = await admin.from("marketplace_quote_requests")
+      .select("id", { count: "exact", head: true }).eq("buyer_user_id", canonicalUserId)
+      .eq("product_id", product.id).gte("created_at", since);
+    if (countError) return respond({ error: "بررسی درخواست‌های قبلی ممکن نشد." }, 503, origin);
+    if ((count || 0) >= 3) return respond({ error: "تعداد درخواست‌ها زیاد است؛ کمی بعد دوباره تلاش کنید." }, 429, origin);
+    const { data: request, error: insertError } = await admin.from("marketplace_quote_requests").insert({
+      buyer_user_id: canonicalUserId, seller_id: seller.id, product_id: product.id,
+      quantity, unit_label: unitLabel || product.unit_label || "واحد",
+      message, request_kind: requestKind,
+      requested_delivery_date: requestKind === "custom_production" ? (requestedDate || null) : null,
+    }).select("id,status,created_at").single();
+    if (insertError || !request) return respond({ error: "ثبت درخواست انجام نشد؛ دوباره تلاش کنید." }, 500, origin);
+    return respond({ ok: true, request_id: request.id, status: request.status, request_kind: requestKind, request_type: "quote_request" }, 200, origin);
+  }
 
-  const { data: request, error: insertError } = await admin.from("marketplace_quote_requests").insert({
-    buyer_user_id: canonicalUser.id, seller_id: seller.id, product_id: product.id,
-    quantity, unit_label: unitLabel || product.unit_label || "واحد",
-    message, request_kind: requestKind,
-    requested_delivery_date: requestKind === "custom_production" ? (requestedDate || null) : null,
-  }).select("id,status,created_at").single();
-  if (insertError || !request) return respond({ error: "ثبت درخواست انجام نشد؛ دوباره تلاش کنید." }, 500, origin);
-
-  return respond({ ok: true, request_id: request.id, status: request.status, request_kind: requestKind }, 200, origin);
+  // Guest/channel buyer profiles without a linked SARINA user are kept in the existing seller lead workflow.
+  const { count: leadCount, error: leadCountError } = await admin.from("marketplace_sales_leads")
+    .select("id", { count: "exact", head: true }).eq("buyer_profile_id", buyer.id)
+    .eq("product_id", product.id).eq("source_name", "SARINA Public Market").gte("created_at", since);
+  if (leadCountError) return respond({ error: "بررسی درخواست‌های قبلی ممکن نشد." }, 503, origin);
+  if ((leadCount || 0) >= 3) return respond({ error: "تعداد درخواست‌ها زیاد است؛ کمی بعد دوباره تلاش کنید." }, 429, origin);
+  const leadDescription = (requestKind === "custom_production" ? "درخواست تولید سفارشی" : "درخواست استعلام قیمت")
+    + " برای محصول " + product.name + "؛ " + message
+    + (requestedDate ? "؛ تاریخ تحویل درخواستی: " + requestedDate : "");
+  const { data: lead, error: leadError } = await admin.from("marketplace_sales_leads").insert({
+    seller_id: seller.id, product_id: product.id, buyer_profile_id: buyer.id,
+    buyer_reply_channel: replyChannel, buyer_name: buyerName, buyer_type: "other",
+    need_description: leadDescription, target_quantity: quantity,
+    unit_label: unitLabel || product.unit_label || "واحد", source_type: "inbound",
+    source_name: "SARINA Public Market", source_url: "https://sarina-public-site.vercel.app",
+    contact_name: buyerName, contact_phone: phone, contact_method: "phone",
+    stage: "identified", verification_status: "unverified",
+    provenance: { channel: replyChannel, request_kind: requestKind, requested_delivery_date: requestedDate || null, buyer_session_verified: true },
+  }).select("id").single();
+  if (leadError || !lead) return respond({ error: "ثبت درخواست انجام نشد؛ دوباره تلاش کنید." }, 500, origin);
+  return respond({ ok: true, request_id: lead.id, status: "identified", request_kind: requestKind, request_type: "sales_lead" }, 200, origin);
 });
