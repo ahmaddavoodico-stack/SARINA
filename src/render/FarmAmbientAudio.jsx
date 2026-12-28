@@ -1,3 +1,4 @@
+import { Html } from '@react-three/drei';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
@@ -197,6 +198,7 @@ export default function FarmAmbientAudio({ hasWater = false }) {
   };
 
   return (
+    <Html fullscreen zIndexRange={[30, 0]}>
     <div dir="rtl" style={{ position: 'absolute', left: 12, bottom: 12, zIndex: 20, pointerEvents: 'auto' }}>
       <button type="button" onClick={toggleAudio} aria-pressed={enabled}
         aria-label={enabled ? 'خاموش کردن صدای محیط مزرعه' : 'روشن کردن صدای محیط مزرعه'}
@@ -208,5 +210,6 @@ export default function FarmAmbientAudio({ hasWater = false }) {
         </svg>
       </button>
     </div>
+    </Html>
   );
 }
