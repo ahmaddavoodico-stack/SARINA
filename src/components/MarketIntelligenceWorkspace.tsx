@@ -11,7 +11,7 @@ type CropRow={id:string;farm_id:string;crop_label:string|null;variety_label:stri
 type OfferRow={id:string;farm_id:string;product_id:string;offer_status:string;availability_state:string;expected_quantity:number|null;reserved_quantity:number;unit_label:string;expected_ready_date:string|null;quality_evidence_status:string;farmer_approved_at:string|null};
 type ProductRow={id:string;name:string;description:string|null;status:string;origin_country:string|null;origin_region:string|null;image_urls:unknown};
 type OfferCard=OfferRow&{product:ProductRow};
-type ExportCaseRow={id:string;farm_id:string;product_name:string;variety:string|null;destination_markets:string[];status:string;responsibility_mode:string;product_description:string|null;target_quantity:number|null;target_quantity_unit:string|null;harvest_window_start:string|null;harvest_window_end:string|null;quality_readiness_status:string;packaging_readiness_status:string;packaging_notes:string|null;certifications:string[];cold_chain_required:boolean|null;created_at:string;updated_at:string};
+type ExportCaseRow={id:string;farm_id:string;product_name:string;variety:string|null;destination_markets:string[];status:string;responsibility_mode:string;product_description:string|null;target_quantity:number|null;target_quantity_unit:string|null;harvest_window_start:string|null;harvest_window_end:string|null;quality_readiness_status:string;packaging_readiness_status:string;packaging_notes:string|null;certifications:string[];cold_chain_required:boolean|null;buyer_intro_enabled:boolean;buyer_intro_approved_at:string|null;created_at:string;updated_at:string};
 type MarketIntelRow={id:string;product_name:string;variety:string|null;market_scope:string;destination_markets:string[];summary:string;findings:any[];sources:any[];recommendations:any[];confidence:number;evidence_checked_at:string;valid_until:string;published_at:string};
 const db=supabase as any;
 const offerLabels:Record<string,string>={draft:"پیش‌نویس",pending_review:"در انتظار بررسی فروشندگی",published:"منتشرشده برای خریداران",paused:"متوقف‌شده",closed:"بسته‌شده"};
@@ -61,6 +61,8 @@ function ExportCaseCard({item,userId,onUpdated}:{item:ExportCaseRow;userId:strin
  const[coldChain,setColdChain]=useState(item.cold_chain_required===null?"unknown":item.cold_chain_required?"yes":"no");
  const[caseSaving,setCaseSaving]=useState(false);
  const[caseNotice,setCaseNotice]=useState("");
+ const[buyerIntroEnabled,setBuyerIntroEnabled]=useState(item.buyer_intro_enabled);
+ const[buyerIntroSaving,setBuyerIntroSaving]=useState(false);
  const loadEntries=useCallback(async()=>{
   setLoadingEntries(true);
   const result=await db.from("sarina_export_case_entries").select("id,entry_type,evidence_status,responsible_party,title,details,source_name,source_url,source_checked_at,country_or_market,reusable_experience_review,created_at").eq("case_id",item.id).eq("owner_user_id",userId).order("created_at",{ascending:false}).limit(50);
@@ -89,6 +91,19 @@ function ExportCaseCard({item,userId,onUpdated}:{item:ExportCaseRow;userId:strin
   setCaseSaving(false);
   if(result.error||!result.data){setCaseNotice("ذخیره اطلاعات پرونده انجام نشد؛ لطفاً دوباره تلاش کنید.");return;}
   setCaseNotice("اطلاعات پرونده ذخیره شد.");
+  onUpdated();
+ }
+ async function toggleBuyerIntroConsent(){
+  if(buyerIntroSaving)return;
+  const next=!buyerIntroEnabled;
+  setBuyerIntroSaving(true);setCaseNotice("");
+  const result=await db.from("sarina_export_cases").update({
+   buyer_intro_enabled:next,buyer_intro_approved_at:next?new Date().toISOString():null,updated_at:new Date().toISOString()
+  }).eq("id",item.id).eq("owner_user_id",userId).select("id").maybeSingle();
+  setBuyerIntroSaving(false);
+  if(result.error||!result.data){setCaseNotice("ثبت اجازه معرفی محصول انجام نشد.");return;}
+  setBuyerIntroEnabled(next);
+  setCaseNotice(next?"اجازه آماده‌سازی پیش‌نویس معرفی ثبت شد؛ هنوز هیچ اطلاعاتی منتشر یا برای خریداری ارسال نشده است.":"اجازه آماده‌سازی معرفی لغو شد.");
   onUpdated();
  }
  async function saveEntry(){
@@ -161,6 +176,26 @@ function ExportCaseCard({item,userId,onUpdated}:{item:ExportCaseRow;userId:strin
      <button type="submit" disabled={caseSaving} style={{justifySelf:"start",padding:"8px 12px",borderRadius:8,border:"1px solid #6c9b73",background:"#edf7ed",color:"#285b35",font:"inherit",cursor:"pointer"}}>{caseSaving?"در حال ذخیره…":"ذخیره اطلاعات پرونده"}</button>
      {caseNotice&&<div className="notice" role="status">{caseNotice}</div>}
     </form>
+    <details style={{borderTop:"1px solid var(--border,#e5e7eb)",paddingTop:10}}>
+     <summary style={{cursor:"pointer",fontWeight:700,fontSize:13}}>پیش‌نمایش معرفی محصول برای خریدار</summary>
+     <div style={{display:"grid",gap:7,paddingTop:9}}>
+      <small style={{lineHeight:1.8,color:"var(--muted,#64748b)"}}>این پیش‌نمایش فقط شامل اطلاعاتی است که برای معرفی محصول مناسب‌اند؛ یادداشت‌های خصوصی، مکاتبات، مدارک داخلی و سوابق تحقیق در آن قرار نمی‌گیرند.</small>
+      <div style={{padding:10,border:"1px solid var(--border,#e5e7eb)",borderRadius:9,display:"grid",gap:5}}>
+       <strong>{item.product_name}{item.variety?" · "+item.variety:""}</strong>
+       {productDescription&&<p style={{margin:0,lineHeight:1.8,fontSize:13}}>{productDescription}</p>}
+       <small>مقدار اظهارشده: {targetQuantity?targetQuantity+" "+(targetUnit||""): "ثبت نشده"}</small>
+       <small>بازه برداشت: {harvestStart||harvestEnd?[harvestStart,harvestEnd].filter(Boolean).join(" تا "):"ثبت نشده"}</small>
+       <small>بازارهای هدف: {markets.trim()||"ثبت نشده"}</small>
+       <small>وضعیت بسته‌بندی: {packagingReadinessLabels[packagingStatus]||"نامشخص"}</small>
+       {packagingNotes&&<small>توضیحات بسته‌بندی: {packagingNotes}</small>}
+       {certifications.trim()&&<small>گواهی‌های اظهارشده: {certifications}</small>}
+       <small style={{color:"var(--muted,#64748b)"}}>اطلاعات فوق اظهاری است و پیش از معامله باید جداگانه بررسی شود.</small>
+      </div>
+      <button type="button" disabled={buyerIntroSaving} onClick={()=>void toggleBuyerIntroConsent()} style={{justifySelf:"start",padding:"8px 11px",borderRadius:8,border:"1px solid var(--border,#dce5dc)",background:buyerIntroEnabled?"transparent":"#edf7ed",color:buyerIntroEnabled?"inherit":"#285b35",font:"inherit",cursor:"pointer"}}>{buyerIntroSaving?"در حال ثبت…":buyerIntroEnabled?"لغو اجازه آماده‌سازی معرفی":"اجازه آماده‌سازی پیش‌نویس معرفی"}</button>
+      {buyerIntroEnabled&&<div className="notice" role="status">اجازه شما ثبت شده است؛ این کار به معنی انتشار یا دسترسی خریدار نیست. ارسال یا اشتراک واقعی در مرحله‌ای جداگانه و با تأیید مجدد شما انجام خواهد شد.</div>}
+      {caseNotice&&<small role="status">{caseNotice}</small>}
+     </div>
+    </details>
     <div style={{borderTop:"1px solid var(--border,#e5e7eb)",paddingTop:10,display:"grid",gap:7}}>
      <strong style={{fontSize:13}}>دفترچه مدارک، تحقیق و تجربه پرونده</strong>
      <small style={{color:"var(--muted,#64748b)",lineHeight:1.7}}>وضعیت‌ها در این مرحله خوداظهاری هستند. تأیید مستقل مدرک یا استفاده عمومی از تجربه فقط پس از بررسی جداگانه سارینا انجام می‌شود.</small>
@@ -315,7 +350,7 @@ export default function MarketIntelligenceWorkspace({userId,onOpenSpecialist}:{u
   setFarms(farmRows);
   const farmIds=farmRows.map(f=>f.id);
   if(!farmIds.length){setCrops([]);setOffers([]);setExportCases([]);setLoading(false);return;}
-  const caseResult=await db.from("sarina_export_cases").select("id,farm_id,product_name,variety,destination_markets,status,responsibility_mode,product_description,target_quantity,target_quantity_unit,harvest_window_start,harvest_window_end,quality_readiness_status,packaging_readiness_status,packaging_notes,certifications,cold_chain_required,created_at,updated_at").eq("owner_user_id",userId).in("farm_id",farmIds).order("updated_at",{ascending:false}).limit(100);
+  const caseResult=await db.from("sarina_export_cases").select("id,farm_id,product_name,variety,destination_markets,status,responsibility_mode,product_description,target_quantity,target_quantity_unit,harvest_window_start,harvest_window_end,quality_readiness_status,packaging_readiness_status,packaging_notes,certifications,cold_chain_required,buyer_intro_enabled,buyer_intro_approved_at,created_at,updated_at").eq("owner_user_id",userId).in("farm_id",farmIds).order("updated_at",{ascending:false}).limit(100);
   if(caseResult.error){setExportCases([]);setError("دریافت پرونده‌های صادراتی انجام نشد.");}else setExportCases((caseResult.data||[]) as ExportCaseRow[]);
   const cropResult=await db.from("crop_cycles").select("id,farm_id,crop_label,variety_label,crop_role,tree_count,yield_quantity,yield_unit,yield_period,expected_harvest_date,status").in("farm_id",farmIds).order("created_at",{ascending:false}).limit(150);
   if(cropResult.error){setError("دریافت محصولات پرونده مزرعه کامل نشد.");setLoading(false);return;}
