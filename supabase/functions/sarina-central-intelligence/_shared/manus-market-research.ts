@@ -86,6 +86,23 @@ export async function dispatchSarinaMarketResearch(input: MissionInput) {
   // Empty destination_markets means a genuinely general/global crop overview.
   const normalizeMarketKey = (value: string | null | undefined) =>
     (value ?? "").normalize("NFKC").trim().toLocaleLowerCase().replace(/\s+/g, " ");
+  const marketAliases: Record<string, string> = {
+    "uae": "united arab emirates",
+    "امارات": "united arab emirates",
+    "امارات متحده عربی": "united arab emirates",
+    "هند": "india",
+    "آلمان": "germany",
+    "فرانسه": "france",
+    "امریکا": "united states",
+    "آمریکا": "united states",
+    "ایالات متحده": "united states",
+    "usa": "united states",
+    "us": "united states",
+  };
+  const normalizeDestinationKey = (value: string | null | undefined) => {
+    const key = normalizeMarketKey(value);
+    return marketAliases[key] ?? key;
+  };
   const today = new Date().toISOString().slice(0, 10);
   const { data: knowledgeRows, error: knowledgeError } = await input.serviceClient
     .from("sarina_market_intelligence_versions")
@@ -103,13 +120,14 @@ export async function dispatchSarinaMarketResearch(input: MissionInput) {
       .eq("id", requestId);
     return { ok: false, status: "unavailable", code: "KNOWLEDGE_LOOKUP_FAILED" };
   }
-  const requestedMarkets = markets.map(normalizeMarketKey);
+  const requestedMarkets = markets.map(normalizeDestinationKey);
   const cachedKnowledge = (knowledgeRows ?? []).find((row: any) => {
     const destinations = Array.isArray(row.destination_markets)
-      ? row.destination_markets.map((value: string) => normalizeMarketKey(value))
+      ? row.destination_markets.map((value: string) => normalizeDestinationKey(value))
       : [];
-    return destinations.length === 0 || (requestedMarkets.length > 0 &&
-      destinations.some((value: string) => requestedMarkets.includes(value)));
+    return destinations.length === 0 ||
+      (requestedMarkets.length === 0 && destinations.length >= 3) ||
+      (requestedMarkets.length > 0 && destinations.some((value: string) => requestedMarkets.includes(value)));
   });
   if (cachedKnowledge) {
     const { data: cachedDraft, error: cachedDraftError } = await input.serviceClient
