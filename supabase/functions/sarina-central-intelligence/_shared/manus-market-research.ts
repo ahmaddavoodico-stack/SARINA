@@ -108,8 +108,8 @@ export async function dispatchSarinaMarketResearch(input: MissionInput) {
     const destinations = Array.isArray(row.destination_markets)
       ? row.destination_markets.map((value: string) => normalizeMarketKey(value))
       : [];
-    return destinations.length === 0 || requestedMarkets.length === 0 ||
-      destinations.some((value: string) => requestedMarkets.includes(value));
+    return destinations.length === 0 || (requestedMarkets.length > 0 &&
+      destinations.some((value: string) => requestedMarkets.includes(value)));
   });
   if (cachedKnowledge) {
     const { data: cachedDraft, error: cachedDraftError } = await input.serviceClient
