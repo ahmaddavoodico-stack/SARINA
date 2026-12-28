@@ -1567,7 +1567,7 @@ export async function handlePublicConversation(input: {
     if (pendingResearch?.report_draft_id) {
       const { data: researchDraft } = await serviceClient.from("sarina_manus_market_research_drafts")
         .select("id,title,market_scope,summary,findings,sources,recommendations,status")
-        .eq("id", pendingResearch.report_draft_id).eq("status", "pending_review").maybeSingle();
+        .eq("id", pendingResearch.report_draft_id).in("status", ["pending_review", "approved"]).maybeSingle();
       if (researchDraft) {
         marketResearchReport = researchDraft;
         marketResearchRequestId = pendingResearch.id;
