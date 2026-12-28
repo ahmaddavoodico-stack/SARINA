@@ -200,7 +200,7 @@ function PartMesh({ part, geometry, visible, selIndex, hovIndex, onPick, onHover
         next.userData.sarinaWindStrength = shader.uniforms.uSarinaWindStrength;
         shader.vertexShader = shader.vertexShader.replace(
           '#include <common>',
-          '#include <common>\nuniform float uSarinaWindTime;\\nuniform float uSarinaWindStrength;'
+          '#include <common>\nuniform float uSarinaWindTime;\nuniform float uSarinaWindStrength;'
         );
         shader.vertexShader = shader.vertexShader.replace(
           '#include <begin_vertex>',
