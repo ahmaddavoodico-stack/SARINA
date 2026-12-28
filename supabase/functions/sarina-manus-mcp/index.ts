@@ -307,7 +307,7 @@ const structuredReportSchema = z.object({
     lead_status: z.literal("lead_only"),
     market: z.string().max(160).optional(),
   })).max(30).default([]),
-  confirmed_buyers: z.array(z.never()).max(0).default([]),
+  confirmed_buyers: z.array(z.unknown()).max(0).default([]),
   recommended_next_actions: z.array(evidenceItemSchema.extend({
     owner_role: z.enum(["farmer", "specialist", "buyer", "manus", "sarina"]).default("sarina"),
     priority: z.enum(["high", "medium", "low"]).default("medium"),
