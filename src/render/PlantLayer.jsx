@@ -14,24 +14,53 @@ const HIGHLIGHT = 1.7;
  * is about 20 draw calls, not 20,000 meshes. Picking uses instanceId.
  */
 export default function PlantLayer({ batches, templates, layers }) {
-  const geometries = useMemo(() => {
+  // Start with the light geometry. Only prepare the detailed meshes after the
+  // scene has sustained stable frames, so first paint and touch interaction win.
+  const [highQualityReady, setHighQualityReady] = useState(false);
+  const stableFrames = useRef(0);
+  useFrame((_state, delta) => {
+    if (highQualityReady) return;
+    if (delta > 0.045) {
+      stableFrames.current = 0;
+      return;
+    }
+    stableFrames.current += 1;
+    if (stableFrames.current >= 180) setHighQualityReady(true);
+  });
+
+  const lowGeometries = useMemo(() => {
     const cache = new Map();
-    for (const quality of ['high', 'low']) {
-      for (const [model, set] of Object.entries(templates)) {
-        for (const [name, arrays] of Object.entries(set[quality])) {
-          cache.set(`${quality}:${model}:${name}`, toBufferGeometry(arrays));
-        }
+    for (const [model, set] of Object.entries(templates)) {
+      for (const [name, arrays] of Object.entries(set.low || {})) {
+        cache.set(`low:${model}:${name}`, toBufferGeometry(arrays));
       }
     }
     return cache;
   }, [templates]);
 
-  useEffect(() => () => geometries.forEach((g) => g.dispose()), [geometries]);
+  const highGeometries = useMemo(() => {
+    if (!highQualityReady) return new Map();
+    const cache = new Map();
+    for (const [model, set] of Object.entries(templates)) {
+      for (const [name, arrays] of Object.entries(set.high || {})) {
+        cache.set(`high:${model}:${name}`, toBufferGeometry(arrays));
+      }
+    }
+    return cache;
+  }, [templates, highQualityReady]);
+
+  const geometries = useMemo(
+    () => new Map([...lowGeometries, ...highGeometries]),
+    [lowGeometries, highGeometries]
+  );
+
+  useEffect(() => () => lowGeometries.forEach((g) => g.dispose()), [lowGeometries]);
+  useEffect(() => () => highGeometries.forEach((g) => g.dispose()), [highGeometries]);
 
   return (
     <group>
       {batches.map((b) => (layers[`species:${b.speciesId}`] === false ? null : (
-        <SpeciesBatch key={b.speciesId} batch={b} geometries={geometries} />
+        <SpeciesBatch key={b.speciesId} batch={b} geometries={geometries} highQualityReady={highQualityReady} />
       )))}
     </group>
   );
@@ -55,12 +84,12 @@ function nearestPlantDistance(batch, camera) {
   return nearest;
 }
 
-function SpeciesBatch({ batch, geometries }) {
+function SpeciesBatch({ batch, geometries, highQualityReady }) {
   const selectedId = useFarmStore((s) => s.selectedId);
   const hoveredId = useFarmStore((s) => s.hoveredId);
   const select = useFarmStore((s) => s.select);
   const hover = useFarmStore((s) => s.hover);
-  const [lod, setLod] = useState('high');
+  const [lod, setLod] = useState('low');
     const indexOf = useMemo(() => new Map(batch.plantIds.map((id, i) => [id, i])), [batch]);
 
   const selIndex = indexOf.has(selectedId) ? indexOf.get(selectedId) : null;
@@ -70,9 +99,9 @@ function SpeciesBatch({ batch, geometries }) {
   useFrame(({ camera }) => {
     if (++frame.current % 15) return;
     const d = nearestPlantDistance(batch, camera);
-    const next = d > LOD_DISTANCE ? 'low' : 'high';
+    const next = highQualityReady && d <= LOD_DISTANCE ? 'high' : 'low';
     if (next !== lod) setLod(next);
-  });
+  }, [highQualityReady, lod, batch]);
 
   // Map an instance hit back to its plant id: one plant owns `perPlant` consecutive instances.
   const plantAt = (part, e) => batch.plantIds[Math.floor(e.instanceId / part.perPlant)];
