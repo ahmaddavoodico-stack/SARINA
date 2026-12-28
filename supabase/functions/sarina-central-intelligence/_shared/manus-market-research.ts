@@ -82,6 +82,80 @@ export async function dispatchSarinaMarketResearch(input: MissionInput) {
     requestId = data.id;
   }
 
+  // Reuse reviewed, current, shared knowledge before spending a new Manus mission.
+  // Empty destination_markets means a genuinely general/global crop overview.
+  const normalizeMarketKey = (value: string | null | undefined) =>
+    (value ?? "").normalize("NFKC").trim().toLocaleLowerCase().replace(/\\s+/g, " ");
+  const today = new Date().toISOString().slice(0, 10);
+  const { data: knowledgeRows, error: knowledgeError } = await input.serviceClient
+    .from("sarina_market_intelligence_versions")
+    .select("id,product_name,variety,market_scope,destination_markets,summary,findings,sources,recommendations,confidence,valid_until,published_at")
+    .eq("product_key", normalizeMarketKey(productName))
+    .eq("variety_key", normalizeMarketKey(variety))
+    .eq("status", "published")
+    .gte("valid_until", today)
+    .order("published_at", { ascending: false })
+    .limit(20);
+  if (knowledgeError) {
+    // A failed knowledge lookup must not silently trigger a potentially duplicate billable mission.
+    await input.serviceClient.from("sarina_manus_market_research_requests")
+      .update({ status: "unavailable", error_code: "KNOWLEDGE_LOOKUP_FAILED", updated_at: new Date().toISOString() })
+      .eq("id", requestId);
+    return { ok: false, status: "unavailable", code: "KNOWLEDGE_LOOKUP_FAILED" };
+  }
+  const requestedMarkets = markets.map(normalizeMarketKey);
+  const cachedKnowledge = (knowledgeRows ?? []).find((row: any) => {
+    const destinations = Array.isArray(row.destination_markets)
+      ? row.destination_markets.map((value: string) => normalizeMarketKey(value))
+      : [];
+    return destinations.length === 0 || requestedMarkets.length === 0 ||
+      destinations.some((value: string) => requestedMarkets.includes(value));
+  });
+  if (cachedKnowledge) {
+    const { data: cachedDraft, error: cachedDraftError } = await input.serviceClient
+      .from("sarina_manus_market_research_drafts")
+      .insert({
+        title: ("SARINA Knowledge Core · " + productName).slice(0, 180),
+        market_scope: cachedKnowledge.market_scope,
+        summary: cachedKnowledge.summary,
+        findings: cachedKnowledge.findings,
+        sources: cachedKnowledge.sources,
+        recommendations: cachedKnowledge.recommendations,
+        status: "approved",
+        submitted_by: "sarina_knowledge_core",
+      })
+      .select("id")
+      .single();
+    if (cachedDraftError || !cachedDraft) {
+      await input.serviceClient.from("sarina_manus_market_research_requests")
+        .update({ status: "unavailable", error_code: "KNOWLEDGE_MATERIALIZATION_FAILED", updated_at: new Date().toISOString() })
+        .eq("id", requestId);
+      return { ok: false, status: "unavailable", code: "KNOWLEDGE_MATERIALIZATION_FAILED" };
+    }
+    const now = new Date().toISOString();
+    const { error: cacheLinkError } = await input.serviceClient
+      .from("sarina_manus_market_research_requests")
+      .update({
+        status: "report_received",
+        report_draft_id: cachedDraft.id,
+        report_received_at: now,
+        updated_at: now,
+        error_code: null,
+      })
+      .eq("id", requestId);
+    if (cacheLinkError) {
+      return { ok: false, status: "unavailable", code: "KNOWLEDGE_REQUEST_LINK_FAILED" };
+    }
+    return {
+      ok: true,
+      status: "report_received",
+      cached: true,
+      knowledge_version_id: cachedKnowledge.id,
+      valid_until: cachedKnowledge.valid_until,
+      request_id: requestId,
+    };
+  }
+
   const apiKey = Deno.env.get("MANUS_API_KEY");
   if (!apiKey) {
     await input.serviceClient.from("sarina_manus_market_research_requests")
