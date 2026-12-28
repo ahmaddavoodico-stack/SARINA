@@ -17,6 +17,16 @@ export default function PlantLayer({ batches, templates, layers }) {
   // Start with the light geometry. Only prepare the detailed meshes after the
   // scene has sustained stable frames, so first paint and touch interaction win.
   const [highQualityReady, setHighQualityReady] = useState(false);
+  const [windStrength, setWindStrength] = useState(0);
+  useEffect(() => {
+    const receiveWeather = (event) => {
+      const weather = event.detail || {};
+      const speed = Math.max(Number(weather.windSpeed) || 0, (Number(weather.windGusts) || 0) * 0.72);
+      setWindStrength(THREE.MathUtils.clamp((speed - 2) / 28, 0, 1));
+    };
+    window.addEventListener('sarina:farm-weather', receiveWeather);
+    return () => window.removeEventListener('sarina:farm-weather', receiveWeather);
+  }, []);
   const stableFrames = useRef(0);
   useFrame((_state, delta) => {
     if (highQualityReady) return;
@@ -91,7 +101,7 @@ export default function PlantLayer({ batches, templates, layers }) {
   return (
     <group>
       {batches.map((b) => (layers[`species:${b.speciesId}`] === false ? null : (
-        <SpeciesBatch key={b.speciesId} batch={b} geometries={geometries} highQualityModels={highQualityModels} />
+        <SpeciesBatch key={b.speciesId} batch={b} geometries={geometries} highQualityModels={highQualityModels} windStrength={windStrength} />
       )))}
     </group>
   );
@@ -115,7 +125,7 @@ function nearestPlantDistance(batch, camera) {
   return nearest;
 }
 
-function SpeciesBatch({ batch, geometries, highQualityModels }) {
+function SpeciesBatch({ batch, geometries, highQualityModels, windStrength }) {
   const selectedId = useFarmStore((s) => s.selectedId);
   const hoveredId = useFarmStore((s) => s.hoveredId);
   const select = useFarmStore((s) => s.select);
@@ -148,6 +158,7 @@ function SpeciesBatch({ batch, geometries, highQualityModels }) {
     onHover: (e) => { e.stopPropagation(); hover(plantAt(part, e)); },
     onLeave: () => hover(null),
     windAnimated: batch.model === 'palm' && part.part === 'frond',
+    windStrength,
   });
 
   return (
@@ -158,7 +169,7 @@ function SpeciesBatch({ batch, geometries, highQualityModels }) {
   );
 }
 
-function PartMesh({ part, geometry, visible, selIndex, hovIndex, onPick, onHover, onLeave, windAnimated = false }) {
+function PartMesh({ part, geometry, visible, selIndex, hovIndex, onPick, onHover, onLeave, windAnimated = false, windStrength = 0 }) {
   const ref = useRef();
   const [motionAllowed, setMotionAllowed] = useState(() => {
     return typeof window === 'undefined' || !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
@@ -184,7 +195,9 @@ function PartMesh({ part, geometry, visible, selIndex, hovIndex, onPick, onHover
     if (windAnimated) {
       next.onBeforeCompile = (shader) => {
         shader.uniforms.uSarinaWindTime = { value: 0 };
+        shader.uniforms.uSarinaWindStrength = { value: 0 };
         next.userData.sarinaWindUniform = shader.uniforms.uSarinaWindTime;
+        next.userData.sarinaWindStrength = shader.uniforms.uSarinaWindStrength;
         shader.vertexShader = shader.vertexShader.replace(
           '#include <common>',
           '#include <common>\nuniform float uSarinaWindTime;'
@@ -195,8 +208,8 @@ function PartMesh({ part, geometry, visible, selIndex, hovIndex, onPick, onHover
           float sarinaTreePhase = instanceMatrix[3].x * 0.17 + instanceMatrix[3].z * 0.11;
           float sarinaFrondMask = clamp(position.z, 0.0, 1.0);
           float sarinaWindWave = sin(uSarinaWindTime * 0.72 + sarinaTreePhase + position.z * 2.7);
-          transformed.x += sarinaWindWave * 0.012 * sarinaFrondMask;
-          transformed.y += cos(uSarinaWindTime * 0.55 + sarinaTreePhase + position.z * 2.1) * 0.004 * sarinaFrondMask;`
+          transformed.x += sarinaWindWave * (0.003 + uSarinaWindStrength * 0.022) * sarinaFrondMask;
+          transformed.y += cos(uSarinaWindTime * 0.55 + sarinaTreePhase + position.z * 2.1) * (0.001 + uSarinaWindStrength * 0.007) * sarinaFrondMask;`
         );
       };
       next.customProgramCacheKey = () => 'sarina-date-palm-frond-wind-v1';
@@ -213,7 +226,9 @@ function PartMesh({ part, geometry, visible, selIndex, hovIndex, onPick, onHover
     if (!windAnimated || !motionAllowed || document.visibilityState === 'hidden') return;
     const uniform = material.userData.sarinaWindUniform;
     if (uniform) uniform.value = clock.elapsedTime;
-  });
+    const strength = material.userData.sarinaWindStrength;
+    if (strength) strength.value = windStrength;
+  }, [material, windAnimated, motionAllowed, windStrength]);
 
   // Upload transforms and base colours once per part.
   useEffect(() => {
