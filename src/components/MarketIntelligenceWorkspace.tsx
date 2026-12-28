@@ -11,11 +11,14 @@ type CropRow={id:string;farm_id:string;crop_label:string|null;variety_label:stri
 type OfferRow={id:string;farm_id:string;product_id:string;offer_status:string;availability_state:string;expected_quantity:number|null;reserved_quantity:number;unit_label:string;expected_ready_date:string|null;quality_evidence_status:string;farmer_approved_at:string|null};
 type ProductRow={id:string;name:string;description:string|null;status:string;origin_country:string|null;origin_region:string|null;image_urls:unknown};
 type OfferCard=OfferRow&{product:ProductRow};
+type ExportCaseRow={id:string;farm_id:string;product_name:string;variety:string|null;destination_markets:string[];status:string;responsibility_mode:string;created_at:string;updated_at:string};
+type MarketIntelRow={id:string;product_name:string;variety:string|null;market_scope:string;destination_markets:string[];summary:string;findings:any[];sources:any[];recommendations:any[];confidence:number;evidence_checked_at:string;valid_until:string;published_at:string};
 const db=supabase as any;
 const offerLabels:Record<string,string>={draft:"پیش‌نویس",pending_review:"در انتظار بررسی فروشندگی",published:"منتشرشده برای خریداران",paused:"متوقف‌شده",closed:"بسته‌شده"};
 const qualityLabels:Record<string,string>={farmer_declared:"اظهار کشاورز · نیازمند بررسی",not_provided:"اطلاعات کیفیت ثبت نشده",documented:"مدرک ثبت شده · نیازمند راستی‌آزمایی",specialist_verified:"بررسی‌شده توسط متخصص"};
 const availabilityLabels:Record<string,string>={pre_harvest:"عرضه برنامه‌ریزی‌شده پیش از برداشت",ready_for_packaging:"قابل برنامه‌ریزی برای بسته‌بندی",ready_for_delivery:"آماده تحویل"};
 const responsibilityLabels:Record<string,string>={farmer_self_managed:"مدیریت و پیگیری با خود کشاورز",specialist_support:"نیازمند همراهی متخصص",shared:"تقسیم مسئولیت میان کشاورز و متخصص",undecided:"هنوز درباره شیوه اجرا تصمیم نگرفته‌ام"};
+const exportStatusLabels:Record<string,string>={draft:"پیش‌نویس پرونده",preparing:"آماده‌سازی اطلاعات",researching:"در حال تحقیق",market_matching:"بررسی تناسب خریدار",negotiating:"مذاکره",completed:"تکمیل‌شده",paused:"متوقف‌شده",cancelled:"لغوشده"};
 const dateLabel=(value:string|null)=>value?new Date(value+"T12:00:00").toLocaleDateString("fa-IR"):"هنوز مشخص نشده";
 
 function profileCropNames(profile:any):string[]{
@@ -23,7 +26,7 @@ function profileCropNames(profile:any):string[]{
  return crops.map((crop:any)=>String(crop?.crop_name||crop?.crop_label||crop?.name||"").trim()).filter(Boolean).slice(0,12);
 }
 
-function FarmExportCard({farm,crops,offers,userId,onOpenSpecialist,onUpdated}:{farm:FarmRow;crops:CropRow[];offers:OfferCard[];userId:string;onOpenSpecialist?:()=>void;onUpdated:()=>void}){
+function FarmExportCard({farm,crops,offers,cases,userId,onOpenSpecialist,onUpdated,onCreateCase,creatingCase}:{farm:FarmRow;crops:CropRow[];offers:OfferCard[];cases:ExportCaseRow[];userId:string;onOpenSpecialist?:()=>void;onUpdated:()=>void;onCreateCase:(productName:string,variety:string|null)=>void;creatingCase:boolean}){
  const[interest,setInterest]=useState<boolean|null>(farm.export_interest);
  const[mode,setMode]=useState(farm.export_responsibility_mode||"");
  const[editingInterest,setEditingInterest]=useState(farm.export_interest===null);
@@ -74,6 +77,19 @@ function FarmExportCard({farm,crops,offers,userId,onOpenSpecialist,onUpdated}:{f
     <small style={{color:"var(--muted,#64748b)"}}>شواهد کیفیت: {qualityLabels[offer.quality_evidence_status]||"نیازمند بررسی"}</small>
    </div>)}
   </div>}
+  {cases.length>0&&<div style={{display:"grid",gap:8}}>
+   <strong style={{fontSize:13}}>پرونده‌های صادراتی این مزرعه</strong>
+   {cases.map(item=><div key={item.id} style={{border:"1px solid var(--border,#e5e7eb)",borderRadius:10,padding:10,display:"grid",gap:4}}>
+    <strong style={{fontSize:13}}>{item.product_name}{item.variety?" · "+item.variety:""}</strong>
+    <small style={{color:"var(--muted,#64748b)"}}>{exportStatusLabels[item.status]||"در جریان"} · {item.destination_markets?.length?item.destination_markets.join("، "):"بازار مقصد هنوز انتخاب نشده"}</small>
+   </div>)}
+  </div>}
+  {interest===true&&<div style={{display:"grid",gap:8}}>
+   <strong style={{fontSize:13}}>اگر آماده شروع جدی هستید، پرونده صادراتی محصول را ایجاد کنید.</strong>
+   <small style={{color:"var(--muted,#64748b)",lineHeight:1.8}}>این پرونده مستقل از فروشگاه و عرضه در بازارگاه است. بازار مقصد و جزئیات بعداً همراه با خودتان تکمیل می‌شود.</small>
+   {(crops.length?crops.map(c=>({name:c.crop_label||"محصول ثبت‌شده",variety:c.variety_label})):profileNames.map(name=>({name,variety:null}))).map((product,index)=><button key={index} type="button" disabled={creatingCase} onClick={()=>onCreateCase(product.name,product.variety)} style={{justifySelf:"start",padding:"8px 11px",borderRadius:9,border:"1px solid #6c9b73",background:"#edf7ed",color:"#285b35",font:"inherit",cursor:"pointer"}}>شروع پرونده «{product.name}»{product.variety?" · "+product.variety:""}</button>)}
+   {!crops.length&&!profileNames.length&&<small style={{color:"var(--muted,#64748b)"}}>برای شروع، ابتدا محصول را در پرونده مزرعه ثبت کنید.</small>}
+  </div>}
   <div style={{borderTop:"1px solid var(--border,#e5e7eb)",paddingTop:12,display:"grid",gap:10}}>
    <div><span className="eyebrow">شروع مسیر صادرات</span><strong style={{display:"block",marginTop:3}}>آیا تمایل دارید محصولات این مزرعه را به بازارهای صادراتی عرضه کنید؟</strong></div>
    {editingInterest||interest===null?<div style={{display:"flex",gap:8,flexWrap:"wrap"}}>
@@ -109,18 +125,25 @@ export default function MarketIntelligenceWorkspace({userId,onOpenSpecialist}:{u
  const[farms,setFarms]=useState<FarmRow[]>([]);
  const[crops,setCrops]=useState<CropRow[]>([]);
  const[offers,setOffers]=useState<OfferCard[]>([]);
+ const[exportCases,setExportCases]=useState<ExportCaseRow[]>([]);
+ const[marketIntel,setMarketIntel]=useState<MarketIntelRow[]>([]);
+ const[creatingCase,setCreatingCase]=useState(false);
  const[loading,setLoading]=useState(true);
  const[error,setError]=useState("");
  const[refreshing,setRefreshing]=useState(false);
  const load=useCallback(async()=>{
-  if(!supabase||!userId){setFarms([]);setCrops([]);setOffers([]);setLoading(false);return;}
+  if(!supabase||!userId){setFarms([]);setCrops([]);setOffers([]);setExportCases([]);setMarketIntel([]);setLoading(false);return;}
   setError("");
+  const intelligenceResult=await db.from("sarina_market_intelligence_versions").select("id,product_name,variety,market_scope,destination_markets,summary,findings,sources,recommendations,confidence,evidence_checked_at,valid_until,published_at").eq("status","published").order("published_at",{ascending:false}).limit(8);
+  setMarketIntel(intelligenceResult.error?[]:(intelligenceResult.data||[]) as MarketIntelRow[]);
   const farmResult=await db.from("farms").select("id,farm_name,total_area,area_unit,farm_province,farm_district,export_interest,export_responsibility_mode,export_responsibility_confirmed_at,registration_profile").eq("owner_user_id",userId).eq("status","active").order("created_at",{ascending:false}).limit(30);
   if(farmResult.error){setError("دریافت پرونده مزارع انجام نشد.");setLoading(false);return;}
   const farmRows=(farmResult.data||[]) as FarmRow[];
   setFarms(farmRows);
   const farmIds=farmRows.map(f=>f.id);
-  if(!farmIds.length){setCrops([]);setOffers([]);setLoading(false);return;}
+  if(!farmIds.length){setCrops([]);setOffers([]);setExportCases([]);setLoading(false);return;}
+  const caseResult=await db.from("sarina_export_cases").select("id,farm_id,product_name,variety,destination_markets,status,responsibility_mode,created_at,updated_at").eq("owner_user_id",userId).in("farm_id",farmIds).order("updated_at",{ascending:false}).limit(100);
+  if(caseResult.error){setExportCases([]);setError("دریافت پرونده‌های صادراتی انجام نشد.");}else setExportCases((caseResult.data||[]) as ExportCaseRow[]);
   const cropResult=await db.from("crop_cycles").select("id,farm_id,crop_label,variety_label,crop_role,tree_count,yield_quantity,yield_unit,yield_period,expected_harvest_date,status").in("farm_id",farmIds).order("created_at",{ascending:false}).limit(150);
   if(cropResult.error){setError("دریافت محصولات پرونده مزرعه کامل نشد.");setLoading(false);return;}
   setCrops((cropResult.data||[]) as CropRow[]);
@@ -139,6 +162,14 @@ export default function MarketIntelligenceWorkspace({userId,onOpenSpecialist}:{u
   setLoading(false);
  },[userId]);
  useEffect(()=>{void load();},[load]);
+ async function createExportCase(farm:FarmRow,productName:string,variety:string|null){
+  if(!supabase||!userId||creatingCase)return;
+  setCreatingCase(true);setError("");
+  const result=await db.from("sarina_export_cases").insert({farm_id:farm.id,owner_user_id:userId,product_name:productName,variety,responsibility_mode:farm.export_responsibility_mode||"undecided"}).select("id").maybeSingle();
+  setCreatingCase(false);
+  if(result.error||!result.data){setError("ایجاد پرونده صادراتی انجام نشد؛ لطفاً دوباره تلاش کنید.");return;}
+  await load();
+ }
  async function refresh(){setRefreshing(true);setLoading(true);await load();setRefreshing(false);}
  return <section dir="rtl" style={{display:"grid",gap:18}}>
   <header className="page-heading">
@@ -154,6 +185,16 @@ export default function MarketIntelligenceWorkspace({userId,onOpenSpecialist}:{u
     {["پرونده مستقل برای هر مزرعه","مسئولیت به انتخاب کشاورز","متخصص به‌صورت اختیاری","تحقیق بازار با مأموریت مشخص"].map(item=><span key={item} style={{padding:"6px 10px",borderRadius:18,background:"#ffffffc9",color:"#356447",fontSize:12}}>{item}</span>)}
    </div>
   </article>
+  <section className="panel" style={{padding:18,display:"grid",gap:11}}>
+   <div><span className="eyebrow">فرصت‌های بررسی‌شده بازار</span><h2 style={{margin:"4px 0"}}>چه فرصت‌هایی برای محصولات شما دیده شده است؟</h2></div>
+   {marketIntel.length?marketIntel.map(item=><article key={item.id} style={{borderTop:"1px solid var(--border,#e5e7eb)",paddingTop:10,display:"grid",gap:5}}>
+    <div style={{display:"flex",alignItems:"center",gap:7,flexWrap:"wrap"}}><strong>{item.product_name}{item.variety?" · "+item.variety:""}</strong><span className="admin-status-chip">بررسی و منتشرشده</span></div>
+    <small style={{color:"var(--muted,#64748b)"}}>{item.market_scope}{item.destination_markets?.length?" · "+item.destination_markets.join("، "):""}</small>
+    <p style={{margin:0,lineHeight:1.8,fontSize:13}}>{item.summary}</p>
+    <small style={{color:"var(--muted,#64748b)"}}>اعتبار بررسی تا {dateLabel(item.valid_until)} · {Array.isArray(item.sources)?item.sources.length:0} منبع ثبت‌شده</small>
+   </article>):<p style={{margin:0,lineHeight:1.8,color:"var(--muted,#64748b)"}}>هنوز گزارش بازارِ بررسی‌شده و منتشرشده‌ای برای نمایش عمومی آماده نیست. سارینا فرصت احتمالی را بدون سند و منبع به‌عنوان واقعیت معرفی نمی‌کند.</p>}
+   <small style={{lineHeight:1.8,color:"var(--muted,#64748b)"}}>این اطلاعات برای آگاهی و ایجاد انگیزه است؛ فرصت احتمالی بازار به معنی خریدار قطعی، سفارش یا تضمین صادرات نیست.</small>
+  </section>
   <section style={{display:"grid",gap:12}}>
    <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:10,flexWrap:"wrap"}}>
     <div><span className="eyebrow">پرونده‌های کشاورزی</span><h2 style={{margin:"4px 0"}}>مزارع شما و مسیر صادرات آن‌ها</h2></div>
@@ -161,7 +202,7 @@ export default function MarketIntelligenceWorkspace({userId,onOpenSpecialist}:{u
    </div>
    {error&&<div className="notice warning" role="alert">{error}</div>}
    {loading?<div className="empty-state">در حال دریافت پرونده مزارع شما...</div>:farms.length===0?<div className="empty-state"><Package size={30}/><strong>هنوز مزرعه فعالی در پرونده شما ثبت نشده است</strong><p>پس از ثبت مزرعه، می‌توانید بدون نیاز به ثبت محصول در بازارگاه، علاقه خود به صادرات را اعلام کنید.</p></div>:<div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(min(100%,310px),1fr))",gap:12}}>
-    {farms.map(farm=><FarmExportCard key={farm.id} farm={farm} crops={crops.filter(c=>c.farm_id===farm.id)} offers={offers.filter(o=>o.farm_id===farm.id)} userId={userId} onOpenSpecialist={onOpenSpecialist} onUpdated={()=>void load()}/>)}
+    {farms.map(farm=><FarmExportCard key={farm.id} farm={farm} crops={crops.filter(c=>c.farm_id===farm.id)} offers={offers.filter(o=>o.farm_id===farm.id)} cases={exportCases.filter(c=>c.farm_id===farm.id)} userId={userId} onOpenSpecialist={onOpenSpecialist} onUpdated={()=>void load()} onCreateCase={(name,variety)=>void createExportCase(farm,name,variety)} creatingCase={creatingCase}/>)}
    </div>}
   </section>
   <section className="panel" style={{padding:18,display:"grid",gap:10}}>
