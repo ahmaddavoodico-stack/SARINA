@@ -11,7 +11,7 @@ type CropRow={id:string;farm_id:string;crop_label:string|null;variety_label:stri
 type OfferRow={id:string;farm_id:string;product_id:string;offer_status:string;availability_state:string;expected_quantity:number|null;reserved_quantity:number;unit_label:string;expected_ready_date:string|null;quality_evidence_status:string;farmer_approved_at:string|null};
 type ProductRow={id:string;name:string;description:string|null;status:string;origin_country:string|null;origin_region:string|null;image_urls:unknown};
 type OfferCard=OfferRow&{product:ProductRow};
-type ExportCaseRow={id:string;farm_id:string;product_name:string;variety:string|null;destination_markets:string[];status:string;responsibility_mode:string;created_at:string;updated_at:string};
+type ExportCaseRow={id:string;farm_id:string;product_name:string;variety:string|null;destination_markets:string[];status:string;responsibility_mode:string;product_description:string|null;target_quantity:number|null;target_quantity_unit:string|null;harvest_window_start:string|null;harvest_window_end:string|null;quality_readiness_status:string;packaging_readiness_status:string;packaging_notes:string|null;certifications:string[];cold_chain_required:boolean|null;created_at:string;updated_at:string};
 type MarketIntelRow={id:string;product_name:string;variety:string|null;market_scope:string;destination_markets:string[];summary:string;findings:any[];sources:any[];recommendations:any[];confidence:number;evidence_checked_at:string;valid_until:string;published_at:string};
 const db=supabase as any;
 const offerLabels:Record<string,string>={draft:"پیش‌نویس",pending_review:"در انتظار بررسی فروشندگی",published:"منتشرشده برای خریداران",paused:"متوقف‌شده",closed:"بسته‌شده"};
@@ -19,6 +19,8 @@ const qualityLabels:Record<string,string>={farmer_declared:"اظهار کشاو�
 const availabilityLabels:Record<string,string>={pre_harvest:"عرضه برنامه‌ریزی‌شده پیش از برداشت",ready_for_packaging:"قابل برنامه‌ریزی برای بسته‌بندی",ready_for_delivery:"آماده تحویل"};
 const responsibilityLabels:Record<string,string>={farmer_self_managed:"مدیریت و پیگیری با خود کشاورز",specialist_support:"نیازمند همراهی متخصص",shared:"تقسیم مسئولیت میان کشاورز و متخصص",undecided:"هنوز درباره شیوه اجرا تصمیم نگرفته‌ام"};
 const exportStatusLabels:Record<string,string>={draft:"پیش‌نویس پرونده",preparing:"آماده‌سازی اطلاعات",researching:"در حال تحقیق",market_matching:"بررسی تناسب خریدار",negotiating:"مذاکره",completed:"تکمیل‌شده",paused:"متوقف‌شده",cancelled:"لغوشده"};
+const qualityReadinessLabels:Record<string,string>={not_assessed:"هنوز ارزیابی نشده",farmer_declared:"اظهار کشاورز · نیازمند بررسی",documents_available:"مدارک موجود است · نیازمند بررسی",specialist_review_requested:"درخواست بررسی متخصص"};
+const packagingReadinessLabels:Record<string,string>={not_assessed:"هنوز ارزیابی نشده",in_progress:"در حال آماده‌سازی",ready:"آماده بسته‌بندی"};
 const dateLabel=(value:string|null)=>value?new Date(value+"T12:00:00").toLocaleDateString("fa-IR"):"هنوز مشخص نشده";
 
 function profileCropNames(profile:any):string[]{
@@ -31,7 +33,7 @@ const entryTypeLabels:Record<string,string>={requirement:"الزام صادرا�
 const evidenceLabels:Record<string,string>={verified:"تأییدشده",needs_current_review:"نیازمند بررسی روز",field_research:"نیازمند تحقیق میدانی",experience_recorded:"تجربه ثبت‌شده",unknown:"نامشخص",not_applicable:"قابل اعمال نیست"};
 const partyLabels:Record<string,string>={farmer:"کشاورز",specialist:"متخصص",shared:"مشترک",sarina:"سارینا",buyer:"خریدار"};
 
-function ExportCaseCard({item,userId}:{item:ExportCaseRow;userId:string}){
+function ExportCaseCard({item,userId,onUpdated}:{item:ExportCaseRow;userId:string;onUpdated:()=>void}){
  const[entries,setEntries]=useState<ExportCaseEntryRow[]>([]);
  const[loadingEntries,setLoadingEntries]=useState(false);
  const[saving,setSaving]=useState(false);
@@ -44,6 +46,19 @@ function ExportCaseCard({item,userId}:{item:ExportCaseRow;userId:string}){
  const[sourceUrl,setSourceUrl]=useState("");
  const[country,setCountry]=useState("");
  const[expanded,setExpanded]=useState(false);
+ const[markets,setMarkets]=useState((item.destination_markets||[]).join("، "));
+ const[productDescription,setProductDescription]=useState(item.product_description||"");
+ const[targetQuantity,setTargetQuantity]=useState(item.target_quantity===null?"":String(item.target_quantity));
+ const[targetUnit,setTargetUnit]=useState(item.target_quantity_unit||"");
+ const[harvestStart,setHarvestStart]=useState(item.harvest_window_start||"");
+ const[harvestEnd,setHarvestEnd]=useState(item.harvest_window_end||"");
+ const[qualityStatus,setQualityStatus]=useState(item.quality_readiness_status||"not_assessed");
+ const[packagingStatus,setPackagingStatus]=useState(item.packaging_readiness_status||"not_assessed");
+ const[packagingNotes,setPackagingNotes]=useState(item.packaging_notes||"");
+ const[certifications,setCertifications]=useState((item.certifications||[]).join("، "));
+ const[coldChain,setColdChain]=useState(item.cold_chain_required===null?"unknown":item.cold_chain_required?"yes":"no");
+ const[caseSaving,setCaseSaving]=useState(false);
+ const[caseNotice,setCaseNotice]=useState("");
  const loadEntries=useCallback(async()=>{
   setLoadingEntries(true);
   const result=await db.from("sarina_export_case_entries").select("id,entry_type,evidence_status,responsible_party,title,details,source_name,source_url,source_checked_at,country_or_market,reusable_experience_review,created_at").eq("case_id",item.id).eq("owner_user_id",userId).order("created_at",{ascending:false}).limit(50);
@@ -52,6 +67,28 @@ function ExportCaseCard({item,userId}:{item:ExportCaseRow;userId:string}){
   setEntries((result.data||[]) as ExportCaseEntryRow[]);
  },[item.id,userId]);
  useEffect(()=>{if(expanded)void loadEntries();},[expanded,loadEntries]);
+ async function saveCaseDetails(){
+  if(caseSaving)return;
+  const quantity=targetQuantity.trim()?Number(targetQuantity):null;
+  if(quantity!==null&&(!Number.isFinite(quantity)||quantity<=0)){setCaseNotice("مقدار محصول باید عددی بزرگ‌تر از صفر باشد.");return;}
+  if(harvestStart&&harvestEnd&&harvestStart>harvestEnd){setCaseNotice("پایان بازه برداشت نمی‌تواند قبل از شروع آن باشد.");return;}
+  setCaseSaving(true);setCaseNotice("");
+  const destinationMarkets=[...new Set(markets.split(/[،,;；]/).map(value=>value.trim()).filter(Boolean))].slice(0,12);
+  const certificateList=[...new Set(certifications.split(/[،,;；]/).map(value=>value.trim()).filter(Boolean))].slice(0,20);
+  const result=await db.from("sarina_export_cases").update({
+   destination_markets:destinationMarkets,product_description:productDescription.trim()||null,
+   target_quantity:quantity,target_quantity_unit:targetUnit.trim()||null,
+   harvest_window_start:harvestStart||null,harvest_window_end:harvestEnd||null,
+   quality_readiness_status:qualityStatus,packaging_readiness_status:packagingStatus,
+   packaging_notes:packagingNotes.trim()||null,certifications:certificateList,
+   cold_chain_required:coldChain==="unknown"?null:coldChain==="yes",
+   status:item.status==="draft"?"preparing":item.status,updated_at:new Date().toISOString()
+  }).eq("id",item.id).eq("owner_user_id",userId).select("id").maybeSingle();
+  setCaseSaving(false);
+  if(result.error||!result.data){setCaseNotice("ذخیره اطلاعات پرونده انجام نشد؛ لطفاً دوباره تلاش کنید.");return;}
+  setCaseNotice("اطلاعات پرونده ذخیره شد.");
+  onUpdated();
+ }
  async function saveEntry(){
   if(!title.trim()||saving)return;
   if(sourceUrl.trim()&&!/^https:\/\//i.test(sourceUrl.trim())){setError("نشانی منبع باید با https شروع شود.");return;}
@@ -71,10 +108,60 @@ function ExportCaseCard({item,userId}:{item:ExportCaseRow;userId:string}){
  return <article style={{border:"1px solid var(--border,#e5e7eb)",borderRadius:10,padding:10,display:"grid",gap:6}}>
   <strong style={{fontSize:13}}>{item.product_name}{item.variety?" · "+item.variety:""}</strong>
   <small style={{color:"var(--muted,#64748b)"}}>{exportStatusLabels[item.status]||"در جریان"} · {item.destination_markets?.length?item.destination_markets.join("، "):"بازار مقصد هنوز انتخاب نشده"}</small>
+  <div style={{display:"flex",gap:6,flexWrap:"wrap"}}>
+   {item.target_quantity!==null&&<span className="admin-status-chip">مقدار: {Number(item.target_quantity).toLocaleString("fa-IR")} {item.target_quantity_unit||""}</span>}
+   <span className="admin-status-chip">کیفیت: {qualityReadinessLabels[item.quality_readiness_status]||"ارزیابی‌نشده"}</span>
+   <span className="admin-status-chip">بسته‌بندی: {packagingReadinessLabels[item.packaging_readiness_status]||"ارزیابی‌نشده"}</span>
+  </div>
   <details onToggle={event=>setExpanded((event.currentTarget as HTMLDetailsElement).open)}>
-   <summary style={{cursor:"pointer",fontSize:13,color:"var(--accent,#2f6d43)"}}>مشاهده مسیر و ثبت یافته یا تجربه</summary>
+   <summary style={{cursor:"pointer",fontSize:13,color:"var(--accent,#2f6d43)"}}>تکمیل اطلاعات محصول، مقصد و آمادگی صادرات</summary>
    <div style={{display:"grid",gap:9,paddingTop:10}}>
-    <form onSubmit={event=>{event.preventDefault();void saveEntry();}} style={{display:"grid",gap:8}}>
+    <form onSubmit={event=>{event.preventDefault();void saveCaseDetails();}} style={{display:"grid",gap:8}}>
+     <label style={{display:"grid",gap:4,fontSize:12}}>بازارهای مقصد موردنظر
+      <input value={markets} onChange={event=>setMarkets(event.target.value)} placeholder="مثلاً عراق، امارات، هند" style={{width:"100%",padding:9,borderRadius:8,border:"1px solid var(--border,#dce5dc)",background:"transparent",color:"inherit",font:"inherit"}}/>
+     </label>
+     <label style={{display:"grid",gap:4,fontSize:12}}>معرفی کوتاه محصول
+      <textarea value={productDescription} onChange={event=>setProductDescription(event.target.value)} placeholder="نوع محصول، ویژگی‌های مهم و تفاوت آن" rows={3} style={{width:"100%",padding:9,borderRadius:8,border:"1px solid var(--border,#dce5dc)",background:"transparent",color:"inherit",font:"inherit",resize:"vertical"}}/>
+     </label>
+     <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(min(100%,140px),1fr))",gap:7}}>
+      <label style={{display:"grid",gap:4,fontSize:12}}>مقدار قابل عرضه
+       <input type="number" min="0.001" step="0.001" value={targetQuantity} onChange={event=>setTargetQuantity(event.target.value)} placeholder="مثلاً ۲۰" style={{width:"100%",padding:9,borderRadius:8,border:"1px solid var(--border,#dce5dc)",background:"transparent",color:"inherit",font:"inherit"}}/>
+      </label>
+      <label style={{display:"grid",gap:4,fontSize:12}}>واحد مقدار
+       <input value={targetUnit} onChange={event=>setTargetUnit(event.target.value)} placeholder="کیلوگرم، تن، جعبه…" style={{width:"100%",padding:9,borderRadius:8,border:"1px solid var(--border,#dce5dc)",background:"transparent",color:"inherit",font:"inherit"}}/>
+      </label>
+     </div>
+     <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(min(100%,140px),1fr))",gap:7}}>
+      <label style={{display:"grid",gap:4,fontSize:12}}>شروع بازه برداشت
+       <input type="date" value={harvestStart} onChange={event=>setHarvestStart(event.target.value)} style={{width:"100%",padding:9,borderRadius:8,border:"1px solid var(--border,#dce5dc)",background:"transparent",color:"inherit",font:"inherit"}}/>
+      </label>
+      <label style={{display:"grid",gap:4,fontSize:12}}>پایان بازه برداشت
+       <input type="date" value={harvestEnd} onChange={event=>setHarvestEnd(event.target.value)} style={{width:"100%",padding:9,borderRadius:8,border:"1px solid var(--border,#dce5dc)",background:"transparent",color:"inherit",font:"inherit"}}/>
+      </label>
+     </div>
+     <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(min(100%,180px),1fr))",gap:7}}>
+      <label style={{display:"grid",gap:4,fontSize:12}}>وضعیت اطلاعات کیفیت
+       <select value={qualityStatus} onChange={event=>setQualityStatus(event.target.value)} style={{padding:8,borderRadius:8,border:"1px solid var(--border,#dce5dc)",background:"var(--surface,#fff)",color:"inherit"}}>{Object.entries(qualityReadinessLabels).map(([v,l])=><option key={v} value={v}>{l}</option>)}</select>
+      </label>
+      <label style={{display:"grid",gap:4,fontSize:12}}>آمادگی بسته‌بندی
+       <select value={packagingStatus} onChange={event=>setPackagingStatus(event.target.value)} style={{padding:8,borderRadius:8,border:"1px solid var(--border,#dce5dc)",background:"var(--surface,#fff)",color:"inherit"}}>{Object.entries(packagingReadinessLabels).map(([v,l])=><option key={v} value={v}>{l}</option>)}</select>
+      </label>
+     </div>
+     <label style={{display:"grid",gap:4,fontSize:12}}>گواهی‌ها و مدارک موجود (نام هر مورد را با ویرگول جدا کنید)
+      <input value={certifications} onChange={event=>setCertifications(event.target.value)} placeholder="مثلاً گواهی بهداشت، آنالیز محصول…" style={{width:"100%",padding:9,borderRadius:8,border:"1px solid var(--border,#dce5dc)",background:"transparent",color:"inherit",font:"inherit"}}/>
+     </label>
+     <label style={{display:"grid",gap:4,fontSize:12}}>توضیحات بسته‌بندی
+      <textarea value={packagingNotes} onChange={event=>setPackagingNotes(event.target.value)} placeholder="نوع بسته‌بندی، وزن هر بسته، برچسب و موارد موردنیاز" rows={2} style={{width:"100%",padding:9,borderRadius:8,border:"1px solid var(--border,#dce5dc)",background:"transparent",color:"inherit",font:"inherit",resize:"vertical"}}/>
+     </label>
+     <label style={{display:"grid",gap:4,fontSize:12}}>نیاز به زنجیره سرد یا حمل کنترل‌شده؟
+      <select value={coldChain} onChange={event=>setColdChain(event.target.value)} style={{padding:8,borderRadius:8,border:"1px solid var(--border,#dce5dc)",background:"var(--surface,#fff)",color:"inherit"}}><option value="unknown">هنوز بررسی نشده</option><option value="yes">بله</option><option value="no">خیر</option></select>
+     </label>
+     <button type="submit" disabled={caseSaving} style={{justifySelf:"start",padding:"8px 12px",borderRadius:8,border:"1px solid #6c9b73",background:"#edf7ed",color:"#285b35",font:"inherit",cursor:"pointer"}}>{caseSaving?"در حال ذخیره…":"ذخیره اطلاعات پرونده"}</button>
+     {caseNotice&&<div className="notice" role="status">{caseNotice}</div>}
+    </form>
+    <div style={{borderTop:"1px solid var(--border,#e5e7eb)",paddingTop:10,display:"grid",gap:7}}>
+     <strong style={{fontSize:13}}>دفترچه مدارک، تحقیق و تجربه پرونده</strong>
+     <form onSubmit={event=>{event.preventDefault();void saveEntry();}} style={{display:"grid",gap:8}}>
      <input value={title} onChange={event=>setTitle(event.target.value)} placeholder="عنوان یافته، الزام یا تجربه" required maxLength={180} style={{width:"100%",padding:9,borderRadius:8,border:"1px solid var(--border,#dce5dc)",background:"transparent",color:"inherit",font:"inherit"}}/>
      <textarea value={details} onChange={event=>setDetails(event.target.value)} placeholder="شرح، اقدام انجام‌شده یا نتیجه بررسی" rows={3} style={{width:"100%",padding:9,borderRadius:8,border:"1px solid var(--border,#dce5dc)",background:"transparent",color:"inherit",font:"inherit",resize:"vertical"}}/>
      <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(min(100%,170px),1fr))",gap:7}}>
@@ -155,7 +242,7 @@ function FarmExportCard({farm,crops,offers,cases,userId,onOpenSpecialist,onUpdat
   </div>}
   {cases.length>0&&<div style={{display:"grid",gap:8}}>
    <strong style={{fontSize:13}}>پرونده‌های صادراتی این مزرعه</strong>
-   {cases.map(item=><ExportCaseCard key={item.id} item={item} userId={userId}/>)}
+   {cases.map(item=><ExportCaseCard key={item.id} item={item} userId={userId} onUpdated={onUpdated}/>)}
   </div>}
   {interest===true&&<div style={{display:"grid",gap:8}}>
    <strong style={{fontSize:13}}>اگر آماده شروع جدی هستید، پرونده صادراتی محصول را ایجاد کنید.</strong>
@@ -200,6 +287,7 @@ export default function MarketIntelligenceWorkspace({userId,onOpenSpecialist}:{u
  const[offers,setOffers]=useState<OfferCard[]>([]);
  const[exportCases,setExportCases]=useState<ExportCaseRow[]>([]);
  const[marketIntel,setMarketIntel]=useState<MarketIntelRow[]>([]);
+ const[verifiedExpertCount,setVerifiedExpertCount]=useState<number|null>(null);
  const[creatingCase,setCreatingCase]=useState(false);
  const[loading,setLoading]=useState(true);
  const[error,setError]=useState("");
@@ -207,15 +295,19 @@ export default function MarketIntelligenceWorkspace({userId,onOpenSpecialist}:{u
  const load=useCallback(async()=>{
   if(!supabase||!userId){setFarms([]);setCrops([]);setOffers([]);setExportCases([]);setMarketIntel([]);setLoading(false);return;}
   setError("");
-  const intelligenceResult=await db.from("sarina_market_intelligence_versions").select("id,product_name,variety,market_scope,destination_markets,summary,findings,sources,recommendations,confidence,evidence_checked_at,valid_until,published_at").eq("status","published").order("published_at",{ascending:false}).limit(8);
+  const [intelligenceResult,expertResult]=await Promise.all([
+   db.from("sarina_market_intelligence_versions").select("id,product_name,variety,market_scope,destination_markets,summary,findings,sources,recommendations,confidence,evidence_checked_at,valid_until,published_at").eq("status","published").order("published_at",{ascending:false}).limit(8),
+   db.from("expert_profiles").select("id",{count:"exact",head:true}).eq("verification_status","verified").in("profile_visibility",["directory","public"])
+  ]);
   setMarketIntel(intelligenceResult.error?[]:(intelligenceResult.data||[]) as MarketIntelRow[]);
+  setVerifiedExpertCount(expertResult.error?null:(expertResult.count??0));
   const farmResult=await db.from("farms").select("id,farm_name,total_area,area_unit,farm_province,farm_district,export_interest,export_responsibility_mode,export_responsibility_confirmed_at,registration_profile").eq("owner_user_id",userId).eq("status","active").order("created_at",{ascending:false}).limit(30);
   if(farmResult.error){setError("دریافت پرونده مزارع انجام نشد.");setLoading(false);return;}
   const farmRows=(farmResult.data||[]) as FarmRow[];
   setFarms(farmRows);
   const farmIds=farmRows.map(f=>f.id);
   if(!farmIds.length){setCrops([]);setOffers([]);setExportCases([]);setLoading(false);return;}
-  const caseResult=await db.from("sarina_export_cases").select("id,farm_id,product_name,variety,destination_markets,status,responsibility_mode,created_at,updated_at").eq("owner_user_id",userId).in("farm_id",farmIds).order("updated_at",{ascending:false}).limit(100);
+  const caseResult=await db.from("sarina_export_cases").select("id,farm_id,product_name,variety,destination_markets,status,responsibility_mode,product_description,target_quantity,target_quantity_unit,harvest_window_start,harvest_window_end,quality_readiness_status,packaging_readiness_status,packaging_notes,certifications,cold_chain_required,created_at,updated_at").eq("owner_user_id",userId).in("farm_id",farmIds).order("updated_at",{ascending:false}).limit(100);
   if(caseResult.error){setExportCases([]);setError("دریافت پرونده‌های صادراتی انجام نشد.");}else setExportCases((caseResult.data||[]) as ExportCaseRow[]);
   const cropResult=await db.from("crop_cycles").select("id,farm_id,crop_label,variety_label,crop_role,tree_count,yield_quantity,yield_unit,yield_period,expected_harvest_date,status").in("farm_id",farmIds).order("created_at",{ascending:false}).limit(150);
   if(cropResult.error){setError("دریافت محصولات پرونده مزرعه کامل نشد.");setLoading(false);return;}
@@ -281,7 +373,8 @@ export default function MarketIntelligenceWorkspace({userId,onOpenSpecialist}:{u
   <section className="panel" style={{padding:18,display:"grid",gap:10}}>
    <div style={{display:"flex",alignItems:"center",gap:9}}><ShieldCheck size={20} color="#64804f"/><div><span className="eyebrow">تقسیم مسئولیت</span><h2 style={{margin:"3px 0"}}>متخصص همراه اختیاری است</h2></div></div>
    <p style={{lineHeight:1.9,margin:0}}>در مسیر مستقل، کشاورز مسئول کنترل کیفیت، استانداردها و مدارک است و SARINA راهنمایی و هماهنگی می‌کند. در مسیر همراهی، متخصص فقط پس از انتخاب و پذیرش صریح مأموریت مسئولیت می‌گیرد. هیچ پرونده‌ای صرفاً به دلیل نداشتن متخصص متوقف نمی‌شود.</p>
-   {onOpenSpecialist&&<button type="button" onClick={onOpenSpecialist} style={{justifySelf:"start",display:"inline-flex",alignItems:"center",gap:7,padding:"9px 12px",borderRadius:10,border:"1px solid var(--border,#dce5dc)",background:"transparent",color:"inherit",font:"inherit",cursor:"pointer"}}><UserRound size={15}/> مشاهده متخصصان <ArrowLeft size={15}/></button>}
+   {verifiedExpertCount===0?<div className="notice" role="note">در حال حاضر متخصص کشاورزیِ تأییدشده و قابل نمایش در فهرست عمومی وجود ندارد. پرونده صادراتی شما بدون متخصص قابل تکمیل است؛ پس از فراهم‌شدن متخصص تأییدشده، مسیر دعوت و پذیرش جداگانه فعال می‌شود.</div>:verifiedExpertCount!==null?<div className="notice" role="note">{verifiedExpertCount.toLocaleString("fa-IR")} پروفایل متخصص تأییدشده در فهرست وجود دارد. انتخاب و واگذاری هر مأموریت همچنان با تأیید شما انجام خواهد شد.</div>:null}
+   {onOpenSpecialist&&verifiedExpertCount!==0&&<button type="button" onClick={onOpenSpecialist} style={{justifySelf:"start",display:"inline-flex",alignItems:"center",gap:7,padding:"9px 12px",borderRadius:10,border:"1px solid var(--border,#dce5dc)",background:"transparent",color:"inherit",font:"inherit",cursor:"pointer"}}><UserRound size={15}/> مشاهده ارتباط با متخصصان <ArrowLeft size={15}/></button>}
   </section>
   <details className="panel" style={{padding:16}}>
    <summary style={{cursor:"pointer",fontWeight:700}}>گزارش‌های پژوهشی و جزئیات تخصصی Manus</summary>
