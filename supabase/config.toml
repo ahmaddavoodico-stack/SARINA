@@ -1,2 +1,5 @@
 [functions.sarina-marketplace-session]
 verify_jwt = false
+
+[functions.public-marketplace-production-request]
+verify_jwt = false

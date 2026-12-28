@@ -198,7 +198,7 @@ function InquiryModal({ product, buyer, sessionToken, onClose, onOpenInbox, init
     contact_phone: "", contact_email: "", country: "", region: "", city: "",
     target_quantity: initialQuantity ? String(initialQuantity) : "", unit_label: product.unit_label || "kg", message: "",
     address_line: "", postal_code: "", delivery_preference: "coordinate_after_confirmation",
-    consent: false, company_website: ""
+    consent: false, company_website: "", requested_delivery_date: ""
   });
   const [sending, setSending] = useState(false);
   const [error, setError] = useState("");
@@ -211,7 +211,9 @@ function InquiryModal({ product, buyer, sessionToken, onClose, onOpenInbox, init
   const [invoiceSummary, setInvoiceSummary] = useState(null);
   const [statusLoading, setStatusLoading] = useState(false);
   const [cancelLoading, setCancelLoading] = useState(false);
-  const isPricedOrder = product.pricing_model === "fixed" && product.price !== null && product.price !== undefined;
+  const isCustomProduction = product.request_mode === "production" || product.supply_mode === "made_to_order";
+  const isQuoteRequest = isCustomProduction || product.pricing_model === "request_quote";
+  const isPricedOrder = !isCustomProduction && !isQuoteRequest && product.pricing_model === "fixed" && product.price !== null && product.price !== undefined;
   const isFarmerProduce = product.market_section === "farmer_products";
   const estimatedProductQuantity = Number(form.target_quantity || 0);
   const estimatedProductAmount = estimatedProductQuantity * Number(product.price || 0);
@@ -222,8 +224,14 @@ function InquiryModal({ product, buyer, sessionToken, onClose, onOpenInbox, init
     setError("");
     if (!supabase) { setError("ارتباط با سامانه برقرار نیست. لطفاً بعداً تلاش کنید."); return; }
     setSending(true);
-    const endpoint = isPricedOrder ? "public-marketplace-order" : "public-marketplace-inquiry";
-    const body = isPricedOrder
+    const endpoint = isQuoteRequest ? "public-marketplace-production-request" : isPricedOrder ? "public-marketplace-order" : "public-marketplace-inquiry";
+    const body = isQuoteRequest
+      ? { ...form, buyer_name: buyer.display_name, contact_phone: buyer.contact_phone, buyer_session_token: sessionToken,
+          product_id: product.product_id || product.id, request_kind: isCustomProduction ? "custom_production" : "price_quote",
+          target_quantity: Number(form.target_quantity), unit_label: form.unit_label || product.unit_label || "واحد",
+          requested_delivery_date: isCustomProduction ? (form.requested_delivery_date || null) : null,
+          message: form.message.trim() || (isCustomProduction ? "درخواست تولید سفارشی این محصول را دارم." : "لطفاً قیمت و شرایط عرضه این محصول را اعلام کنید.") }
+      : isPricedOrder
       ? { ...form, buyer_name: buyer.display_name, contact_phone: buyer.contact_phone, buyer_session_token: sessionToken,
           product_id: product.product_id || product.id,
           produce_offer_id: product.isProduceOffer ? product.id.replace(/^offer-/, "") : null,
@@ -335,7 +343,7 @@ function InquiryModal({ product, buyer, sessionToken, onClose, onOpenInbox, init
         ) : (
           <>
             <span className="eyebrow">SARINA MARKET · {isPricedOrder ? "ثبت سفارش" : "درخواست خریدار"}</span>
-            <h2 id="inquiry-title">{isPricedOrder ? "ثبت سفارش محصول" : "درخواست خرید و پیش‌فاکتور"}</h2>
+            <h2 id="inquiry-title">{isCustomProduction ? "درخواست تولید سفارشی" : isPricedOrder ? "ثبت سفارش محصول" : isQuoteRequest ? "درخواست قیمت" : "درخواست خرید و پیش‌فاکتور"}</h2>
             <p className="inquiry-product">محصول انتخاب‌شده: <b>{product.name}</b>{isPricedOrder && <span> · قیمت واحد: <b>{formatPrice(product.price, product.currency, product.unit_label)}{isFarmerProduce ? " (بدون بسته‌بندی و ارسال)" : ""}</b></span>}</p>
             <form onSubmit={submit} className="inquiry-form">
               <div className="inquiry-grid">
@@ -359,11 +367,11 @@ function InquiryModal({ product, buyer, sessionToken, onClose, onOpenInbox, init
                    {!isFarmerProduce && <label>روش ترجیحی دریافت<select value={form.delivery_preference} onChange={e => update("delivery_preference", e.target.value)}><option value="coordinate_after_confirmation">هماهنگی پس از تأیید فروشنده</option><option value="postal">پست (در صورت امکان)</option><option value="local_delivery">ارسال محلی (در صورت امکان)</option><option value="freight">باربری (برای سفارش عمده)</option></select></label>}
                  </>}
                </div>
-               {isFarmerProduce ? <label>توضیح اضافی (اختیاری)<textarea rows="2" maxLength="2000" value={form.message} onChange={e => update("message", e.target.value)} placeholder="در صورت نیاز توضیحی بنویسید..." /></label> : <label>توضیحات یا شرایط خرید<textarea rows="3" maxLength="2000" value={form.message} onChange={e => update("message", e.target.value)} placeholder="زمان تحویل، بسته‌بندی، کیفیت یا شرایط موردنظر..." /></label>}
+               {isCustomProduction && <label>زمان موردنظر برای تحویل (اختیاری)<input type="date" min={new Date().toISOString().slice(0,10)} value={form.requested_delivery_date} onChange={e => update("requested_delivery_date", e.target.value)} /></label>}{isFarmerProduce ? <label>توضیح اضافی (اختیاری)<textarea rows="2" maxLength="2000" value={form.message} onChange={e => update("message", e.target.value)} placeholder="در صورت نیاز توضیحی بنویسید..." /></label> : <label>توضیحات یا شرایط خرید<textarea rows="3" maxLength="2000" value={form.message} onChange={e => update("message", e.target.value)} placeholder="زمان تحویل، بسته‌بندی، کیفیت یا شرایط موردنظر..." /></label>}
               <label className="inquiry-consent"><input type="checkbox" required checked={form.consent} onChange={e => update("consent", e.target.checked)} /> موافقم اطلاعات من برای پردازش این درخواست استفاده شود؛ اطلاعات تماس پس از تأیید اولیه کشاورز برای هماهنگی در اختیار طرفین قرار می‌گیرد.</label>
               <label className="inquiry-honeypot" aria-hidden="true">وب‌سایت<input tabIndex="-1" autoComplete="off" value={form.company_website} onChange={e => update("company_website", e.target.value)} /></label>
               {error && <p className="inquiry-error" role="alert">{error}</p>}
-              <button className="primary inquiry-submit" type="submit" disabled={sending}>{sending ? "در حال ثبت..." : isPricedOrder ? "ثبت درخواست خرید" : "ارسال درخواست خرید"}</button>
+              <button className="primary inquiry-submit" type="submit" disabled={sending}>{sending ? "در حال ثبت..." : isCustomProduction ? "ارسال درخواست تولید" : isPricedOrder ? "ثبت درخواست خرید" : isQuoteRequest ? "ارسال درخواست قیمت" : "ارسال درخواست خرید"}</button>
               {isPricedOrder && <p className="inquiry-privacy">ثبت سفارش به معنی پرداخت نیست. ترجیح دریافت پاسخ شما ثبت می‌شود؛ اتصال خودکار پیام‌رسان‌های بیرونی در مرحله بعد فعال خواهد شد.</p>}
               <p className="inquiry-privacy">اطلاعات تماس از حساب خریدار شما دریافت شده است. کد ورود این نسخه آزمایشی، مالکیت شماره تماس را اثبات نمی‌کند.</p>
             </form>
@@ -556,7 +564,7 @@ function ConnectionDiagram() {
 
 function farmGalleryVisitorKey(){try{let key=localStorage.getItem("sarina_farm_gallery_visitor_v1");if(!key){key=crypto.randomUUID();localStorage.setItem("sarina_farm_gallery_visitor_v1",key);}return key;}catch{return crypto.randomUUID();}}
 function FarmGalleryModal({sellerId,onClose,onRequestProduct}){
- const [profile,setProfile]=useState(null),[posts,setPosts]=useState([]),[products,setProducts]=useState([]),[loading,setLoading]=useState(true),[error,setError]=useState(""),[selectedPost,setSelectedPost]=useState(null),[likedIds,setLikedIds]=useState(()=>{try{return JSON.parse(localStorage.getItem("sarina_farm_gallery_liked_v1")||"[]");}catch{return [];}});
+ const [profile,setProfile]=useState(null),[posts,setPosts]=useState([]),[loading,setLoading]=useState(true),[error,setError]=useState(""),[selectedPost,setSelectedPost]=useState(null),[likedIds,setLikedIds]=useState(()=>{try{return JSON.parse(localStorage.getItem("sarina_farm_gallery_liked_v1")||"[]");}catch{return [];}});
  useEffect(()=>{let alive=true;(async()=>{
   if(!supabase){setError("اتصال گالری در دسترس نیست.");setLoading(false);return;}
   const {data:profileRow,error:profileError}=await supabase.from("farm_gallery_profiles_public").select("seller_id,display_name,region,city,farm_id,farm_name").eq("seller_id",sellerId).maybeSingle();
@@ -567,9 +575,9 @@ function FarmGalleryModal({sellerId,onClose,onRequestProduct}){
   if(!alive)return;
   if(postsError){setError("دریافت تصاویر مزرعه انجام نشد.");setLoading(false);return;}
   const ids=(rows||[]).map(row=>row.id);
-  const [{data:likeRows},{data:viewRows},{data:linkRows},{data:productRows}]=await Promise.all([ids.length?supabase.from("farm_gallery_likes").select("post_id").in("post_id",ids):Promise.resolve({data:[]}),ids.length?supabase.from("farm_gallery_post_view_counts").select("post_id,views_count").in("post_id",ids):Promise.resolve({data:[]}),ids.length?supabase.from("marketplace_product_gallery_images").select("gallery_post_id,product_id").in("gallery_post_id",ids):Promise.resolve({data:[]}),supabase.from("marketplace_products").select("id,name,description,image_urls,price,currency,unit_label,minimum_order_qty,pricing_model,stock_qty,category_id,market_section").eq("seller_id",sellerId).eq("status","published").eq("market_section","farmer_products").order("published_at",{ascending:false}).limit(30)]);
+  const [{data:likeRows},{data:viewRows},{data:linkRows},{data:productRows}]=await Promise.all([ids.length?supabase.from("farm_gallery_likes").select("post_id").in("post_id",ids):Promise.resolve({data:[]}),ids.length?supabase.from("farm_gallery_post_view_counts").select("post_id,views_count").in("post_id",ids):Promise.resolve({data:[]}),ids.length?supabase.from("marketplace_product_gallery_images").select("gallery_post_id,product_id").in("gallery_post_id",ids):Promise.resolve({data:[]}),supabase.from("marketplace_products").select("id,name,description,image_urls,price,currency,unit_label,minimum_order_qty,pricing_model,stock_qty,category_id,market_section,supply_mode,production_capacity_qty,production_lead_time_days,production_minimum_qty,production_notes").eq("seller_id",sellerId).eq("status","published").eq("market_section","farmer_products").order("published_at",{ascending:false}).limit(30)]);
   if(!alive)return;
-  const countById=(likeRows||[]).reduce((acc,row)=>{acc[row.post_id]=(acc[row.post_id]||0)+1;return acc;},{});const viewsById=(viewRows||[]).reduce((acc,row)=>{acc[row.post_id]=row.views_count;return acc;},{});const productById=Object.fromEntries((productRows||[]).map(product=>[product.id,{...product,seller_id:sellerId,seller_display_name:profileRow.display_name}]));const linksByPost=(linkRows||[]).reduce((acc,row)=>{(acc[row.gallery_post_id]||=[]).push(row.product_id);return acc;},{});setProducts((productRows||[]).map(product=>({...product,seller_id:sellerId,seller_display_name:profileRow.display_name})));setPosts((rows||[]).map(row=>({...row,image_url:supabase.storage.from("farm-gallery-images").getPublicUrl(row.image_path).data.publicUrl,likes_count:countById[row.id]||0,views_count:viewsById[row.id]||0,related_products:(linksByPost[row.id]||[]).map(id=>productById[id]).filter(Boolean)})));
+  const countById=(likeRows||[]).reduce((acc,row)=>{acc[row.post_id]=(acc[row.post_id]||0)+1;return acc;},{});const viewsById=(viewRows||[]).reduce((acc,row)=>{acc[row.post_id]=row.views_count;return acc;},{});const productById=Object.fromEntries((productRows||[]).map(product=>[product.id,{...product,seller_id:sellerId,seller_display_name:profileRow.display_name}]));const linksByPost=(linkRows||[]).reduce((acc,row)=>{(acc[row.gallery_post_id]||=[]).push(row.product_id);return acc;},{});setPosts((rows||[]).map(row=>({...row,image_url:supabase.storage.from("farm-gallery-images").getPublicUrl(row.image_path).data.publicUrl,likes_count:countById[row.id]||0,views_count:viewsById[row.id]||0,related_products:(linksByPost[row.id]||[]).map(id=>productById[id]).filter(Boolean)})));
   setLoading(false);
  })();return()=>{alive=false;};},[sellerId]);
  async function recordGalleryView(post){if(!supabase)return;const {error}=await supabase.from("farm_gallery_views").insert({post_id:post.id,visitor_key:farmGalleryVisitorKey()});if(!error){setPosts(current=>current.map(item=>item.id===post.id?{...item,views_count:item.views_count+1}:item));setSelectedPost(current=>current?.id===post.id?{...current,views_count:current.views_count+1}:current);}}
@@ -588,9 +596,9 @@ function FarmGalleryModal({sellerId,onClose,onRequestProduct}){
    {loading?<div className="farm-gallery-public-state">در حال دریافت پروفایل مزرعه...</div>:error?<div className="farm-gallery-public-state">{error}</div>:<>
     <header className="farm-gallery-public-header"><span>پروفایل عمومی مزرعه</span><h2>{profile?.farm_name}</h2><p>{profile?.display_name}{[profile?.city,profile?.region].filter(Boolean).length?" · "+[profile?.city,profile?.region].filter(Boolean).join("، "):""}</p></header>
     <div className="farm-gallery-public-heading"><strong>گالری تصاویر مزرعه</strong><small>{posts.length.toLocaleString("fa-IR")} تصویر</small></div>
-    {posts.length?<div className="farm-gallery-public-grid">{posts.map(post=><button type="button" key={post.id} onClick={()=>{setSelectedPost(post);void recordGalleryView(post);}}><img src={post.image_url} alt={post.caption||"تصویر عمومی مزرعه"} loading="lazy"/><span>♥ {post.likes_count.toLocaleString("fa-IR")} · ◉ {post.views_count.toLocaleString("fa-IR")}</span>{post.caption&&<small>{post.caption}</small>}</button>)}</div>:<div className="farm-gallery-public-state">هنوز تصویری در گالری عمومی این مزرعه منتشر نشده است.</div>}{products.length>0&&<section className="farm-gallery-products"><div className="farm-gallery-public-heading"><strong>محصولات این مزرعه</strong><small>{products.length.toLocaleString("fa-IR")} محصول</small></div><div className="farm-gallery-products-grid">{products.map(product=><article key={product.id}><strong>{product.name}</strong><p>{product.description||"برای دریافت جزئیات بیشتر با فروشنده هماهنگ کنید."}</p><small>{formatPrice(product.price,product.currency,product.unit_label)}</small><button type="button" onClick={()=>onRequestProduct(product)}>مشاهده و درخواست محصول ←</button></article>)}</div></section>}
+    {posts.length?<div className="farm-gallery-public-grid">{posts.map(post=><button type="button" key={post.id} style={{position:"relative"}} onClick={()=>{setSelectedPost(post);void recordGalleryView(post);}}><img src={post.image_url} alt={post.caption||"تصویر عمومی مزرعه"} loading="lazy"/><span>♥ {post.likes_count.toLocaleString("fa-IR")} · ◉ {post.views_count.toLocaleString("fa-IR")}</span>{post.related_products?.length>0&&<small style={{position:"absolute",top:8,right:8,zIndex:2,background:"rgba(18,63,50,.92)",color:"#fff",borderRadius:999,padding:"4px 8px",fontSize:10,fontWeight:700}}>🛒 قابل سفارش</small>}{post.caption&&<small>{post.caption}</small>}</button>)}</div>:<div className="farm-gallery-public-state">هنوز تصویری در گالری عمومی این مزرعه منتشر نشده است.</div>}
    </>}
-   {selectedPost&&<div className="farm-gallery-public-lightbox" onClick={()=>setSelectedPost(null)}><div onClick={event=>event.stopPropagation()}><button type="button" onClick={()=>setSelectedPost(null)} aria-label="بستن تصویر">×</button><img src={selectedPost.image_url} alt={selectedPost.caption||"تصویر مزرعه"}/><div className="farm-gallery-photo-caption"><small>{({product:"محصول",harvest:"برداشت",cultivation:"کاشت و داشت",farm_life:"زندگی مزرعه",livestock:"دام و طیور",family_activity:"فعالیت خانوادگی",other:"سایر"})[selectedPost.category_code]||"تصویر مزرعه"}</small><p>{selectedPost.caption||"برای این تصویر توضیحی ثبت نشده است."}</p>{selectedPost.related_products?.map(product=><button type="button" key={product.id} onClick={()=>onRequestProduct(product)}>{product.name} · مشاهده محصول</button>)}</div><footer><span>{new Date(selectedPost.created_at).toLocaleDateString("fa-IR")} · {Number(selectedPost.views_count||0).toLocaleString("fa-IR")} بازدید</span><button type="button" disabled={likedIds.includes(selectedPost.id)} onClick={()=>void likePost(selectedPost)}>♥ {selectedPost.likes_count.toLocaleString("fa-IR")} پسند</button></footer></div></div>}
+   {selectedPost&&<div className="farm-gallery-public-lightbox" onClick={()=>setSelectedPost(null)}><div onClick={event=>event.stopPropagation()}><button type="button" onClick={()=>setSelectedPost(null)} aria-label="بستن تصویر">×</button><img src={selectedPost.image_url} alt={selectedPost.caption||"تصویر مزرعه"}/><div className="farm-gallery-photo-caption"><small>{({product:"محصول",harvest:"برداشت",cultivation:"کاشت و داشت",farm_life:"زندگی مزرعه",livestock:"دام و طیور",family_activity:"فعالیت خانوادگی",other:"سایر"})[selectedPost.category_code]||"تصویر مزرعه"}</small><p>{selectedPost.caption||"برای این تصویر توضیحی ثبت نشده است."}</p>{selectedPost.related_products?.map(product=><div key={product.id} style={{display:"flex",gap:8,flexWrap:"wrap"}}><button type="button" onClick={()=>onRequestProduct(product)}>{product.supply_mode==="made_to_order"?"درخواست تولید":product.pricing_model==="request_quote"?"استعلام قیمت":"سفارش محصول"} · {product.name}</button>{product.supply_mode==="stock_and_made_to_order"&&<button type="button" onClick={()=>onRequestProduct({...product,request_mode:"production"})}>درخواست تولید سفارشی</button>}</div>)}</div><footer><span>{new Date(selectedPost.created_at).toLocaleDateString("fa-IR")} · {Number(selectedPost.views_count||0).toLocaleString("fa-IR")} بازدید</span><button type="button" disabled={likedIds.includes(selectedPost.id)} onClick={()=>void likePost(selectedPost)}>♥ {selectedPost.likes_count.toLocaleString("fa-IR")} پسند</button></footer></div></div>}
   </section>
  </div>;
 }
