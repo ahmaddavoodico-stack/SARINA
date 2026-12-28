@@ -127,7 +127,7 @@ export async function dispatchSarinaMarketResearch(input: MissionInput) {
       : [];
     return destinations.length === 0 ||
       (requestedMarkets.length === 0 && destinations.length >= 3) ||
-      (requestedMarkets.length > 0 && destinations.some((value: string) => requestedMarkets.includes(value)));
+      (requestedMarkets.length > 0 && requestedMarkets.every((value: string) => destinations.includes(value)));
   });
   if (cachedKnowledge) {
     const { data: cachedDraft, error: cachedDraftError } = await input.serviceClient
