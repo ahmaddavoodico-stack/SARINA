@@ -88,7 +88,7 @@ export default function FarmerTradeRoutePlanner({productId,sellerId,unitLabel,de
    if(error)throw error;
    const next=items.map(x=>x.id===item.id?{...x,status}:x);setItems(next);
    const complete=next.length>0&&next.every(x=>x.status==="done"||x.status==="not_applicable");
-   await db.from("marketplace_trade_routes").update({status:complete?"ready_for_quote":"preparing",updated_at:new Date().toISOString()}).eq("id",selectedId).eq("seller_id",sellerId);
+   const routeUpdate=await db.from("marketplace_trade_routes").update({status:complete?"ready_for_quote":"preparing",updated_at:new Date().toISOString()}).eq("id",selectedId).eq("seller_id",sellerId);if(routeUpdate.error)throw routeUpdate.error;
    setRoutes(old=>old.map(x=>x.id===selectedId?{...x,status:complete?"ready_for_quote":"preparing"}:x));
   }
   catch(e){setError(e instanceof Error?e.message:"به‌روزرسانی چک‌لیست انجام نشد.");}
