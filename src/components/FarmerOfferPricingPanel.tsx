@@ -8,13 +8,13 @@ type FormState={
  packaging_cost_per_unit:string;inland_transport_cost_per_unit:string;export_document_cost_per_unit:string;
  international_freight_cost_per_unit:string;other_cost_per_unit:string;payment_risk_pct:string;platform_fee_pct:string;notes:string;
 };
-const defaults=(unit:string):FormState=>({currency_code:"USD",price_basis:"farm_gate",minimum_farmer_net_per_unit:"0",target_farmer_net_per_unit:"0",packaging_cost_per_unit:"0",inland_transport_cost_per_unit:"0",export_document_cost_per_unit:"0",international_freight_cost_per_unit:"0",other_cost_per_unit:"0",payment_risk_pct:"0",platform_fee_pct:"0",notes:""});
+const defaults=():FormState=>({currency_code:"USD",price_basis:"farm_gate",minimum_farmer_net_per_unit:"0",target_farmer_net_per_unit:"0",packaging_cost_per_unit:"0",inland_transport_cost_per_unit:"0",export_document_cost_per_unit:"0",international_freight_cost_per_unit:"0",other_cost_per_unit:"0",payment_risk_pct:"0",platform_fee_pct:"0",notes:""});
 const db=supabase as any;
 const numeric=(v:string)=>{const n=Number(v);return Number.isFinite(n)&&n>=0?n:0;};
 const money=(n:number,currency:string)=>new Intl.NumberFormat("en-US",{maximumFractionDigits:4}).format(n)+" "+currency;
 
 export default function FarmerOfferPricingPanel({offerId,sellerId,unitLabel}:Props){
- const[form,setForm]=useState<FormState>(()=>defaults(unitLabel));
+ const[form,setForm]=useState<FormState>(()=>defaults());
  const[loading,setLoading]=useState(true);const[saving,setSaving]=useState(false);const[error,setError]=useState("");const[notice,setNotice]=useState("");
  useEffect(()=>{
   let live=true;setLoading(true);setError("");setNotice("");setForm(defaults(unitLabel));
@@ -39,6 +39,7 @@ export default function FarmerOfferPricingPanel({offerId,sellerId,unitLabel}:Pro
   if(!supabase)return;
   if(!/^[A-Z]{3}$/.test(form.currency_code)){setError("کد ارز باید سه حرف انگلیسی بزرگ باشد؛ مانند USD یا EUR.");return;}
   if(targetNet<minNet){setError("درآمد هدف کشاورز نمی‌تواند کمتر از حداقل دریافتی او باشد.");return;}
+  if(numeric(form.payment_risk_pct)>50||numeric(form.platform_fee_pct)>30){setError("ذخیره ریسک پرداخت حداکثر ۵۰ و کارمزد سامانه حداکثر ۳۰ درصد است.");return;}
   if(pct>=90){setError("مجموع درصد ریسک پرداخت و کارمزد باید کمتر از ۹۰ درصد باشد.");return;}
   setSaving(true);setError("");setNotice("");
   try{
