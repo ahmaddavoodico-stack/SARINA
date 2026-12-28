@@ -200,7 +200,7 @@ function PartMesh({ part, geometry, visible, selIndex, hovIndex, onPick, onHover
         next.userData.sarinaWindStrength = shader.uniforms.uSarinaWindStrength;
         shader.vertexShader = shader.vertexShader.replace(
           '#include <common>',
-          '#include <common>\nuniform float uSarinaWindTime;'
+          '#include <common>\nuniform float uSarinaWindTime;\\nuniform float uSarinaWindStrength;'
         );
         shader.vertexShader = shader.vertexShader.replace(
           '#include <begin_vertex>',
@@ -228,7 +228,7 @@ function PartMesh({ part, geometry, visible, selIndex, hovIndex, onPick, onHover
     if (uniform) uniform.value = clock.elapsedTime;
     const strength = material.userData.sarinaWindStrength;
     if (strength) strength.value = windStrength;
-  }, [material, windAnimated, motionAllowed, windStrength]);
+  });
 
   // Upload transforms and base colours once per part.
   useEffect(() => {
