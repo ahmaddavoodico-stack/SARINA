@@ -230,7 +230,7 @@ export default function MarketIntelligenceWorkspace({userId,onOpenSpecialist}:{u
   if(!productIds.length){setOffers([]);setLoading(false);return;}
   const productResult=await db.from("marketplace_products").select("id,name,description,status,origin_country,origin_region,image_urls").in("id",productIds);
   if(productResult.error){setOffers([]);setLoading(false);return;}
-  const productMap=new Map((productResult.data||[]).map((p:ProductRow)=>[p.id,p]));
+  const productMap=new Map<string,ProductRow>((productResult.data||[]).map((p:ProductRow)=>[p.id,p] as [string,ProductRow]));
   setOffers(offerRows.flatMap(offer=>{const product=productMap.get(offer.product_id);return product?[{...offer,product}]:[];}));
   setLoading(false);
  },[userId]);
@@ -275,7 +275,7 @@ export default function MarketIntelligenceWorkspace({userId,onOpenSpecialist}:{u
    </div>
    {error&&<div className="notice warning" role="alert">{error}</div>}
    {loading?<div className="empty-state">در حال دریافت پرونده مزارع شما...</div>:farms.length===0?<div className="empty-state"><Package size={30}/><strong>هنوز مزرعه فعالی در پرونده شما ثبت نشده است</strong><p>پس از ثبت مزرعه، می‌توانید بدون نیاز به ثبت محصول در بازارگاه، علاقه خود به صادرات را اعلام کنید.</p></div>:<div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(min(100%,310px),1fr))",gap:12}}>
-    {farms.map(farm=><FarmExportCard key={farm.id} farm={farm} crops={crops.filter(c=>c.farm_id===farm.id)} offers={offers.filter(o=>o.farm_id===farm.id)} cases={exportCases.filter(c=>c.farm_id===farm.id)} userId={userId} onOpenSpecialist={onOpenSpecialist} onUpdated={()=>void load()} onCreateCase={(name,variety)=>void createExportCase(farm,name,variety)} creatingCase={creatingCase}/>)}
+    {farms.map(farm=><FarmExportCard key={farm.id} farm={farm} crops={crops.filter(c=>c.farm_id===farm.id)} offers={offers.filter(o=>o.farm_id===farm.id)} cases={exportCases.filter(c=>c.farm_id===farm.id)} userId={userId||""} onOpenSpecialist={onOpenSpecialist} onUpdated={()=>void load()} onCreateCase={(name,variety)=>void createExportCase(farm,name,variety)} creatingCase={creatingCase}/>)}
    </div>}
   </section>
   <section className="panel" style={{padding:18,display:"grid",gap:10}}>
