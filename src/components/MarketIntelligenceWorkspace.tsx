@@ -1,5 +1,5 @@
 import {useCallback,useEffect,useState} from "react";
-import {ArrowLeft,CheckCircle2,Globe2,Leaf,Package,RefreshCw,ShieldCheck,UserRound} from "lucide-react";
+import {CheckCircle2,Globe2,Leaf,Package,RefreshCw,ShieldCheck} from "lucide-react";
 import {supabase} from "../lib/supabase";
 import ManusReportInbox from "./ManusReportInbox";
 
@@ -76,6 +76,7 @@ function ExportCaseCard({item,userId,experts,onUpdated,onInviteSpecialist}:{item
  const[buyerIntroEnabled,setBuyerIntroEnabled]=useState(item.buyer_intro_enabled);
  const[buyerIntroSaving,setBuyerIntroSaving]=useState(false);
  useEffect(()=>setBuyerIntroEnabled(item.buyer_intro_enabled),[item.buyer_intro_enabled]);
+ useEffect(()=>setResponsibilityMode(item.responsibility_mode),[item.responsibility_mode]);
  const loadInvitations=useCallback(async()=>{
   const result=await db.from("expert_requests").select("id,status,created_at,expert_request_assignments(assignment_status,expert_profiles(public_name))").eq("requester_user_id",userId).contains("referral_context",{source:"export_case",export_case_id:item.id}).order("created_at",{ascending:false}).limit(5);
   if(!result.error)setInvitations((result.data||[]) as ExportInvitationRow[]);
@@ -370,7 +371,7 @@ function FarmExportCard({farm,crops,offers,cases,userId,experts,onUpdated,onCrea
     {mode==="farmer_self_managed"&&<div className="notice" role="note" style={{fontSize:13,lineHeight:1.8}}>مسیر مستقل فعال است. مسئولیت کیفیت، استانداردها و مدارک با خود شما خواهد بود؛ SARINA الزامات و مسیر انجام کار را راهنمایی و هماهنگ می‌کند.</div>}
     {(mode==="specialist_support"||mode==="shared"||mode==="undecided")&&<div style={{display:"grid",gap:7}}>
      <p style={{margin:0,fontSize:13,lineHeight:1.8,color:"var(--muted,#64748b)"}}>می‌توانید در هر زمان از متخصص کمک بگیرید. انتخاب متخصص و پذیرش صریح هر مأموریت جداگانه انجام می‌شود.</p>
-     {onOpenSpecialist&&<button type="button" onClick={onOpenSpecialist} style={{justifySelf:"start",display:"inline-flex",alignItems:"center",gap:7,padding:"9px 12px",borderRadius:10,border:"1px solid var(--border,#dce5dc)",background:"transparent",color:"inherit",font:"inherit",cursor:"pointer"}}>یافتن متخصص همراه <ArrowLeft size={15}/></button>}
+     <small style={{color:"var(--muted,#64748b)"}}>دعوت متخصص را از داخل پرونده محصول و با تعیین دقیق اطلاعات قابل اشتراک ارسال کنید.</small>
     </div>}
    </div>}
    {error&&<div className="notice warning" role="alert">{error}</div>}
@@ -391,7 +392,7 @@ export default function MarketIntelligenceWorkspace({userId}:{userId:string|null
  const[error,setError]=useState("");
  const[refreshing,setRefreshing]=useState(false);
  const load=useCallback(async()=>{
-  if(!supabase||!userId){setFarms([]);setCrops([]);setOffers([]);setExportCases([]);setMarketIntel([]);setLoading(false);return;}
+  if(!supabase||!userId){setFarms([]);setCrops([]);setOffers([]);setExportCases([]);setMarketIntel([]);setExportSpecialists([]);setLoading(false);return;}
   setError("");
   const [intelligenceResult,expertResult]=await Promise.all([
    db.from("sarina_market_intelligence_versions").select("id,product_name,variety,market_scope,destination_markets,summary,findings,sources,recommendations,confidence,evidence_checked_at,valid_until,published_at").eq("status","published").order("published_at",{ascending:false}).limit(8),
