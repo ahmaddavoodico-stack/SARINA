@@ -2,32 +2,33 @@ import {useEffect,useMemo,useState} from "react";
 import {Calculator,Save,ShieldCheck} from "lucide-react";
 import {supabase} from "../lib/supabase";
 
-type Props={offerId:string;sellerId:string;unitLabel:string};
+type Props={offerId?:string;productId?:string;sellerId:string;unitLabel:string;defaultCurrency?:string};
 type FormState={
  currency_code:string;price_basis:string;minimum_farmer_net_per_unit:string;target_farmer_net_per_unit:string;
  packaging_cost_per_unit:string;inland_transport_cost_per_unit:string;export_document_cost_per_unit:string;
  international_freight_cost_per_unit:string;other_cost_per_unit:string;payment_risk_pct:string;platform_fee_pct:string;notes:string;
 };
-const defaults=():FormState=>({currency_code:"USD",price_basis:"farm_gate",minimum_farmer_net_per_unit:"0",target_farmer_net_per_unit:"0",packaging_cost_per_unit:"0",inland_transport_cost_per_unit:"0",export_document_cost_per_unit:"0",international_freight_cost_per_unit:"0",other_cost_per_unit:"0",payment_risk_pct:"0",platform_fee_pct:"0",notes:""});
+const defaults=(currency="USD"):FormState=>({currency_code:currency,price_basis:"farm_gate",minimum_farmer_net_per_unit:"0",target_farmer_net_per_unit:"0",packaging_cost_per_unit:"0",inland_transport_cost_per_unit:"0",export_document_cost_per_unit:"0",international_freight_cost_per_unit:"0",other_cost_per_unit:"0",payment_risk_pct:"0",platform_fee_pct:"0",notes:""});
 const db=supabase as any;
 const numeric=(v:string)=>{const n=Number(v);return Number.isFinite(n)&&n>=0?n:0;};
 const money=(n:number,currency:string)=>new Intl.NumberFormat("en-US",{maximumFractionDigits:4}).format(n)+" "+currency;
 
-export default function FarmerOfferPricingPanel({offerId,sellerId,unitLabel}:Props){
- const[form,setForm]=useState<FormState>(()=>defaults());
+export default function FarmerOfferPricingPanel({offerId,productId,sellerId,unitLabel,defaultCurrency="USD"}:Props){
+ const targetKey=productId?"product_id":"offer_id";const targetId=productId||offerId||"";
+ const[form,setForm]=useState<FormState>(()=>defaults(defaultCurrency));
  const[loading,setLoading]=useState(true);const[saving,setSaving]=useState(false);const[error,setError]=useState("");const[notice,setNotice]=useState("");
  useEffect(()=>{
   let live=true;setLoading(true);setError("");setNotice("");setForm(defaults(unitLabel));
   (async()=>{
    if(!supabase){if(live){setLoading(false);setError("اتصال امن به سامانه آماده نیست.");}return;}
-   const {data,error}=await db.from("marketplace_offer_pricing_profiles").select("currency_code,price_basis,minimum_farmer_net_per_unit,target_farmer_net_per_unit,packaging_cost_per_unit,inland_transport_cost_per_unit,export_document_cost_per_unit,international_freight_cost_per_unit,other_cost_per_unit,payment_risk_pct,platform_fee_pct,notes").eq("offer_id",offerId).maybeSingle();
+   const {data,error}=await db.from("marketplace_offer_pricing_profiles").select("currency_code,price_basis,minimum_farmer_net_per_unit,target_farmer_net_per_unit,packaging_cost_per_unit,inland_transport_cost_per_unit,export_document_cost_per_unit,international_freight_cost_per_unit,other_cost_per_unit,payment_risk_pct,platform_fee_pct,notes").eq(targetKey,targetId).maybeSingle();
    if(!live)return;
    if(error){setError("دریافت برآورد قیمت انجام نشد: "+error.message);}
    else if(data){setForm({currency_code:data.currency_code||"USD",price_basis:data.price_basis||"farm_gate",minimum_farmer_net_per_unit:String(data.minimum_farmer_net_per_unit??0),target_farmer_net_per_unit:String(data.target_farmer_net_per_unit??0),packaging_cost_per_unit:String(data.packaging_cost_per_unit??0),inland_transport_cost_per_unit:String(data.inland_transport_cost_per_unit??0),export_document_cost_per_unit:String(data.export_document_cost_per_unit??0),international_freight_cost_per_unit:String(data.international_freight_cost_per_unit??0),other_cost_per_unit:String(data.other_cost_per_unit??0),payment_risk_pct:String(data.payment_risk_pct??0),platform_fee_pct:String(data.platform_fee_pct??0),notes:data.notes||""});}
    setLoading(false);
   })().catch(e=>{if(live){setError(e instanceof Error?e.message:"خطا در دریافت اطلاعات قیمت.");setLoading(false);}});
   return()=>{live=false;};
- },[offerId,unitLabel]);
+ },[targetKey,targetId,unitLabel,defaultCurrency]);
  const costs=useMemo(()=>["packaging_cost_per_unit","inland_transport_cost_per_unit","export_document_cost_per_unit","international_freight_cost_per_unit","other_cost_per_unit"].reduce((sum,key)=>sum+numeric(form[key as keyof FormState] as string),0),[form]);
  const pct=numeric(form.payment_risk_pct)+numeric(form.platform_fee_pct);
  const minNet=numeric(form.minimum_farmer_net_per_unit),targetNet=numeric(form.target_farmer_net_per_unit);
@@ -43,13 +44,13 @@ export default function FarmerOfferPricingPanel({offerId,sellerId,unitLabel}:Pro
   if(pct>=90){setError("مجموع درصد ریسک پرداخت و کارمزد باید کمتر از ۹۰ درصد باشد.");return;}
   setSaving(true);setError("");setNotice("");
   try{
-   const payload={offer_id:offerId,seller_id:sellerId,currency_code:form.currency_code,unit_label:unitLabel,price_basis:form.price_basis,
+   const payload={...(productId?{product_id:productId}:{offer_id:offerId}),seller_id:sellerId,currency_code:form.currency_code,unit_label:unitLabel,price_basis:form.price_basis,
     minimum_farmer_net_per_unit:minNet,target_farmer_net_per_unit:targetNet,
     packaging_cost_per_unit:numeric(form.packaging_cost_per_unit),inland_transport_cost_per_unit:numeric(form.inland_transport_cost_per_unit),
     export_document_cost_per_unit:numeric(form.export_document_cost_per_unit),international_freight_cost_per_unit:numeric(form.international_freight_cost_per_unit),
     other_cost_per_unit:numeric(form.other_cost_per_unit),payment_risk_pct:numeric(form.payment_risk_pct),platform_fee_pct:numeric(form.platform_fee_pct),
     notes:form.notes.trim()||null,updated_at:new Date().toISOString()};
-   const {error}=await db.from("marketplace_offer_pricing_profiles").upsert(payload,{onConflict:"offer_id"});
+   const {error}=await db.from("marketplace_offer_pricing_profiles").upsert(payload,{onConflict:targetKey});
    if(error)throw error;
    setNotice("فرض‌های هزینه و قیمت در پرونده خصوصی همین محصول ذخیره شد؛ هیچ قیمت عمومی یا پیشنهادی برای خریدار منتشر نشده است.");
   }catch(e){setError(e instanceof Error?e.message:"ذخیره برآورد قیمت انجام نشد.");}
