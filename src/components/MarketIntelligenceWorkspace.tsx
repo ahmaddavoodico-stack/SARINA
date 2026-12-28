@@ -1,63 +1,181 @@
 import {useCallback,useEffect,useState} from "react";
-import {ArrowLeft,CheckCircle2,ClipboardCheck,Globe2,Leaf,Package,RefreshCw,ShieldCheck,Truck} from "lucide-react";
+import {ArrowLeft,CheckCircle2,Globe2,Leaf,Package,RefreshCw,ShieldCheck,UserRound} from "lucide-react";
 import {supabase} from "../lib/supabase";
 import ManusReportInbox from "./ManusReportInbox";
 
+type FarmRow={
+ id:string;farm_name:string;total_area:number|null;area_unit:string|null;farm_province:string|null;farm_district:string|null;
+ export_interest:boolean|null;export_responsibility_mode:string|null;export_responsibility_confirmed_at:string|null;registration_profile:any;
+};
+type CropRow={id:string;farm_id:string;crop_label:string|null;variety_label:string|null;crop_role:string|null;tree_count:number|null;yield_quantity:number|null;yield_unit:string|null;yield_period:string|null;expected_harvest_date:string|null;status:string};
 type OfferRow={id:string;farm_id:string;product_id:string;offer_status:string;availability_state:string;expected_quantity:number|null;reserved_quantity:number;unit_label:string;expected_ready_date:string|null;quality_evidence_status:string;farmer_approved_at:string|null};
 type ProductRow={id:string;name:string;description:string|null;status:string;origin_country:string|null;origin_region:string|null;image_urls:unknown};
-type ProductCard=OfferRow&{product:ProductRow;farmName:string};
+type OfferCard=OfferRow&{product:ProductRow};
 const db=supabase as any;
 const offerLabels:Record<string,string>={draft:"پیش‌نویس",pending_review:"در انتظار بررسی فروشندگی",published:"منتشرشده برای خریداران",paused:"متوقف‌شده",closed:"بسته‌شده"};
 const qualityLabels:Record<string,string>={farmer_declared:"اظهار کشاورز · نیازمند بررسی",not_provided:"اطلاعات کیفیت ثبت نشده",documented:"مدرک ثبت شده · نیازمند راستی‌آزمایی",specialist_verified:"بررسی‌شده توسط متخصص"};
 const availabilityLabels:Record<string,string>={pre_harvest:"عرضه برنامه‌ریزی‌شده پیش از برداشت",ready_for_packaging:"قابل برنامه‌ریزی برای بسته‌بندی",ready_for_delivery:"آماده تحویل"};
+const responsibilityLabels:Record<string,string>={farmer_self_managed:"مدیریت و پیگیری با خود کشاورز",specialist_support:"نیازمند همراهی متخصص",shared:"تقسیم مسئولیت میان کشاورز و متخصص",undecided:"هنوز درباره شیوه اجرا تصمیم نگرفته‌ام"};
 const dateLabel=(value:string|null)=>value?new Date(value+"T12:00:00").toLocaleDateString("fa-IR"):"هنوز مشخص نشده";
 
+function profileCropNames(profile:any):string[]{
+ const crops=Array.isArray(profile?.crops)?profile.crops:[];
+ return crops.map((crop:any)=>String(crop?.crop_name||crop?.crop_label||crop?.name||"").trim()).filter(Boolean).slice(0,12);
+}
+
+function FarmExportCard({farm,crops,offers,userId,onOpenSpecialist,onUpdated}:{farm:FarmRow;crops:CropRow[];offers:OfferCard[];userId:string;onOpenSpecialist?:()=>void;onUpdated:()=>void}){
+ const[interest,setInterest]=useState<boolean|null>(farm.export_interest);
+ const[mode,setMode]=useState(farm.export_responsibility_mode||"");
+ const[editingInterest,setEditingInterest]=useState(farm.export_interest===null);
+ const[editingMode,setEditingMode]=useState(farm.export_interest===true&&!farm.export_responsibility_mode);
+ const[saving,setSaving]=useState(false);
+ const[error,setError]=useState("");
+ useEffect(()=>{
+  setInterest(farm.export_interest);
+  setMode(farm.export_responsibility_mode||"");
+  setEditingInterest(farm.export_interest===null);
+  setEditingMode(farm.export_interest===true&&!farm.export_responsibility_mode);
+ },[farm.export_interest,farm.export_responsibility_mode]);
+ async function saveInterest(next:boolean){
+  if(!supabase)return;
+  setSaving(true);setError("");
+  const patch={export_interest:next,export_responsibility_mode:next?farm.export_responsibility_mode:null,export_responsibility_confirmed_at:next?farm.export_responsibility_confirmed_at:null,updated_at:new Date().toISOString()};
+  const result=await db.from("farms").update(patch).eq("id",farm.id).eq("owner_user_id",userId).select("id").maybeSingle();
+  setSaving(false);
+  if(result.error||!result.data){setError("ثبت پاسخ انجام نشد. لطفاً دوباره تلاش کنید.");return;}
+  setInterest(next);setMode(next?(farm.export_responsibility_mode||""):"");setEditingInterest(false);setEditingMode(next&&!farm.export_responsibility_mode);onUpdated();
+ }
+ async function saveMode(next:string){
+  if(!supabase)return;
+  setSaving(true);setError("");
+  const result=await db.from("farms").update({export_responsibility_mode:next,export_responsibility_confirmed_at:new Date().toISOString(),updated_at:new Date().toISOString()}).eq("id",farm.id).eq("owner_user_id",userId).select("id").maybeSingle();
+  setSaving(false);
+  if(result.error||!result.data){setError("ثبت شیوه مسئولیت انجام نشد. لطفاً دوباره تلاش کنید.");return;}
+  setMode(next);setEditingMode(false);onUpdated();
+ }
+ const profileNames=profileCropNames(farm.registration_profile);
+ const cropNames=crops.map(c=>[c.crop_label||"محصول ثبت‌شده",c.variety_label].filter(Boolean).join(" · "));
+ const visibleCropNames=cropNames.length?cropNames:profileNames;
+ return <article className="panel" style={{padding:18,display:"grid",gap:13}}>
+  <div style={{display:"flex",alignItems:"center",gap:10}}>
+   <span className="round-icon"><Leaf size={19}/></span>
+   <div style={{minWidth:0,flex:1}}><strong>{farm.farm_name}</strong><small style={{display:"block",color:"var(--muted,#64748b)"}}>{[farm.farm_province,farm.farm_district].filter(Boolean).join(" · ")||"پرونده مزرعه"}{farm.total_area?" · "+farm.total_area.toLocaleString("fa-IR")+" "+(farm.area_unit||"هکتار"):""}</small></div>
+  </div>
+  <div style={{display:"grid",gap:6}}>
+   <strong style={{fontSize:13}}>محصولات ثبت‌شده در پرونده مزرعه</strong>
+   {visibleCropNames.length?<div style={{display:"flex",flexWrap:"wrap",gap:6}}>{visibleCropNames.map((name,i)=><span key={i} className="admin-status-chip">{name}</span>)}</div>:<p style={{margin:0,fontSize:13,color:"var(--muted,#64748b)"}}>هنوز محصولی در پرونده این مزرعه ثبت نشده است؛ با این حال می‌توانید علاقه خود به صادرات را اعلام کنید.</p>}
+  </div>
+  {offers.length>0&&<div style={{display:"grid",gap:8}}>
+   <strong style={{fontSize:13}}>عرضه‌های متصل به بازارگاه</strong>
+   {offers.map(offer=><div key={offer.id} style={{border:"1px solid var(--border,#e5e7eb)",borderRadius:10,padding:10,display:"grid",gap:5}}>
+    <strong style={{fontSize:13}}>{offer.product.name}</strong>
+    <div style={{display:"flex",gap:6,flexWrap:"wrap"}}><span className="admin-status-chip">{offerLabels[offer.offer_status]||offer.offer_status}</span><span className="admin-status-chip">{availabilityLabels[offer.availability_state]||offer.availability_state}</span></div>
+    <small style={{color:"var(--muted,#64748b)"}}>مقدار برنامه‌ریزی‌شده: {offer.expected_quantity===null?"ثبت نشده":offer.expected_quantity.toLocaleString("fa-IR")+" "+offer.unit_label} · زمان آمادگی: {dateLabel(offer.expected_ready_date)}</small>
+    <small style={{color:"var(--muted,#64748b)"}}>شواهد کیفیت: {qualityLabels[offer.quality_evidence_status]||"نیازمند بررسی"}</small>
+   </div>)}
+  </div>}
+  <div style={{borderTop:"1px solid var(--border,#e5e7eb)",paddingTop:12,display:"grid",gap:10}}>
+   <div><span className="eyebrow">شروع مسیر صادرات</span><strong style={{display:"block",marginTop:3}}>آیا تمایل دارید محصولات این مزرعه را به بازارهای صادراتی عرضه کنید؟</strong></div>
+   {editingInterest||interest===null?<div style={{display:"flex",gap:8,flexWrap:"wrap"}}>
+    <button type="button" disabled={saving} onClick={()=>void saveInterest(true)} style={{padding:"9px 14px",borderRadius:10,border:"1px solid #6c9b73",background:"#edf7ed",color:"#285b35",font:"inherit",cursor:"pointer"}}>بله، علاقه‌مندم</button>
+    <button type="button" disabled={saving} onClick={()=>void saveInterest(false)} style={{padding:"9px 14px",borderRadius:10,border:"1px solid var(--border,#dce5dc)",background:"transparent",color:"inherit",font:"inherit",cursor:"pointer"}}>خیر، فعلاً نه</button>
+   </div>:interest===false?<div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:8,flexWrap:"wrap"}}><span style={{fontSize:13,color:"var(--muted,#64748b)"}}>فعلاً مسیر صادرات برای این مزرعه فعال نیست؛ هر زمان بخواهید می‌توانید پاسخ را تغییر دهید.</span><button type="button" onClick={()=>setEditingInterest(true)} style={{border:0,background:"transparent",color:"var(--accent,#2f6d43)",font:"inherit",cursor:"pointer"}}>تغییر پاسخ</button></div>:<div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:8,flexWrap:"wrap"}}><span style={{fontSize:13,color:"#2d6a42"}}><CheckCircle2 size={15} style={{verticalAlign:"middle",marginLeft:5}}/>علاقه به صادرات ثبت شده است.</span><button type="button" onClick={()=>setEditingInterest(true)} style={{border:0,background:"transparent",color:"var(--accent,#2f6d43)",font:"inherit",cursor:"pointer"}}>تغییر پاسخ</button></div>}
+   {interest===true&&<div style={{display:"grid",gap:9}}>
+    <strong style={{fontSize:13}}>مسئولیت کنترل کیفیت، پیگیری استانداردها و آماده‌سازی مدارک صادراتی را چه کسی انجام می‌دهد؟</strong>
+    {editingMode||!mode?<div style={{display:"grid",gap:7}}>
+     {[
+      ["farmer_self_managed","خودم توانایی و تخصص لازم را دارم و مسئولیت را می‌پذیرم."],
+      ["specialist_support","به همراهی متخصص نیاز دارم."],
+      ["shared","بخشی را خودم انجام می‌دهم و برای بقیه کمک متخصص می‌خواهم."],
+      ["undecided","هنوز مطمئن نیستم؛ ابتدا راهنمایی می‌خواهم."]
+     ].map(([value,label])=><button key={value} type="button" disabled={saving} onClick={()=>void saveMode(value)} style={{textAlign:"right",padding:"10px 12px",borderRadius:10,border:"1px solid var(--border,#dce5dc)",background:mode===value?"#edf7ed":"transparent",color:"inherit",font:"inherit",cursor:"pointer"}}>{label}</button>)}
+    </div>:<div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:8,flexWrap:"wrap"}}>
+     <span style={{fontSize:13}}>{responsibilityLabels[mode]||"شیوه مسئولیت ثبت شده است."}</span>
+     <button type="button" onClick={()=>setEditingMode(true)} style={{border:0,background:"transparent",color:"var(--accent,#2f6d43)",font:"inherit",cursor:"pointer"}}>تغییر مسئولیت</button>
+    </div>}
+    {mode==="farmer_self_managed"&&<div className="notice" role="note" style={{fontSize:13,lineHeight:1.8}}>مسیر مستقل فعال است. وظایف کیفیت، استانداردها و مدارک در کارتابل صادراتی به نام خود شما پیگیری می‌شود؛ SARINA راهنما و هماهنگ‌کننده خواهد بود.</div>}
+    {(mode==="specialist_support"||mode==="shared"||mode==="undecided")&&<div style={{display:"grid",gap:7}}>
+     <p style={{margin:0,fontSize:13,lineHeight:1.8,color:"var(--muted,#64748b)"}}>می‌توانید در هر زمان از متخصص کمک بگیرید. انتخاب متخصص و پذیرش صریح هر مأموریت جداگانه انجام می‌شود.</p>
+     {onOpenSpecialist&&<button type="button" onClick={onOpenSpecialist} style={{justifySelf:"start",display:"inline-flex",alignItems:"center",gap:7,padding:"9px 12px",borderRadius:10,border:"1px solid var(--border,#dce5dc)",background:"transparent",color:"inherit",font:"inherit",cursor:"pointer"}}>یافتن متخصص همراه <ArrowLeft size={15}/></button>}
+    </div>}
+   </div>}
+   {error&&<div className="notice warning" role="alert">{error}</div>}
+   {saving&&<small style={{color:"var(--muted,#64748b)"}}>در حال ثبت پاسخ…</small>}
+  </div>
+ </article>;
+}
+
 export default function MarketIntelligenceWorkspace({userId,onOpenSpecialist}:{userId:string|null;onOpenSpecialist?:()=>void}){
- const[products,setProducts]=useState<ProductCard[]>([]);const[loading,setLoading]=useState(true);const[error,setError]=useState("");const[refreshing,setRefreshing]=useState(false);
+ const[farms,setFarms]=useState<FarmRow[]>([]);
+ const[crops,setCrops]=useState<CropRow[]>([]);
+ const[offers,setOffers]=useState<OfferCard[]>([]);
+ const[loading,setLoading]=useState(true);
+ const[error,setError]=useState("");
+ const[refreshing,setRefreshing]=useState(false);
  const load=useCallback(async()=>{
-  if(!supabase||!userId){setProducts([]);setLoading(false);return;}
+  if(!supabase||!userId){setFarms([]);setCrops([]);setOffers([]);setLoading(false);return;}
   setError("");
+  const farmResult=await db.from("farms").select("id,farm_name,total_area,area_unit,farm_province,farm_district,export_interest,export_responsibility_mode,export_responsibility_confirmed_at,registration_profile").eq("owner_user_id",userId).eq("status","active").order("created_at",{ascending:false}).limit(30);
+  if(farmResult.error){setError("دریافت پرونده مزارع انجام نشد.");setLoading(false);return;}
+  const farmRows=(farmResult.data||[]) as FarmRow[];
+  setFarms(farmRows);
+  const farmIds=farmRows.map(f=>f.id);
+  if(!farmIds.length){setCrops([]);setOffers([]);setLoading(false);return;}
+  const cropResult=await db.from("crop_cycles").select("id,farm_id,crop_label,variety_label,crop_role,tree_count,yield_quantity,yield_unit,yield_period,expected_harvest_date,status").in("farm_id",farmIds).order("created_at",{ascending:false}).limit(150);
+  if(cropResult.error){setError("دریافت محصولات پرونده مزرعه کامل نشد.");setLoading(false);return;}
+  setCrops((cropResult.data||[]) as CropRow[]);
   const sellerResult=await db.from("marketplace_sellers").select("id").eq("owner_user_id",userId).eq("seller_type","farmer").eq("is_produce_market_profile",true).limit(1).maybeSingle();
-  if(sellerResult.error){setError("دریافت فروشگاه محصولات مزرعه انجام نشد.");setLoading(false);return;}
-  if(!sellerResult.data){setProducts([]);setLoading(false);return;}
-  const [offerResult,farmResult]=await Promise.all([
-   db.from("marketplace_produce_offers").select("id,farm_id,product_id,offer_status,availability_state,expected_quantity,reserved_quantity,unit_label,expected_ready_date,quality_evidence_status,farmer_approved_at").eq("seller_id",sellerResult.data.id).order("created_at",{ascending:false}).limit(50),
-   db.from("farms").select("id,farm_name").eq("owner_user_id",userId).eq("status","active")
-  ]);
-  if(offerResult.error||farmResult.error){setError("دریافت اطلاعات محصولات و مزارع کامل نشد.");setLoading(false);return;}
-  const offers=(offerResult.data||[]) as OfferRow[];const productIds=[...new Set(offers.map(x=>x.product_id))];
-  if(!productIds.length){setProducts([]);setLoading(false);return;}
+  if(sellerResult.error){setOffers([]);setLoading(false);return;}
+  if(!sellerResult.data){setOffers([]);setLoading(false);return;}
+  const offerResult=await db.from("marketplace_produce_offers").select("id,farm_id,product_id,offer_status,availability_state,expected_quantity,reserved_quantity,unit_label,expected_ready_date,quality_evidence_status,farmer_approved_at").eq("seller_id",sellerResult.data.id).in("farm_id",farmIds).order("created_at",{ascending:false}).limit(100);
+  if(offerResult.error){setOffers([]);setLoading(false);return;}
+  const offerRows=(offerResult.data||[]) as OfferRow[];
+  const productIds=[...new Set(offerRows.map(o=>o.product_id))];
+  if(!productIds.length){setOffers([]);setLoading(false);return;}
   const productResult=await db.from("marketplace_products").select("id,name,description,status,origin_country,origin_region,image_urls").in("id",productIds);
-  if(productResult.error){setError("دریافت مشخصات محصولات انجام نشد.");setLoading(false);return;}
-  const productMap=new Map((productResult.data||[]).map((p:ProductRow)=>[p.id,p]));const farmMap=new Map((farmResult.data||[]).map((f:any)=>[f.id,f.farm_name]));
-  setProducts(offers.flatMap(offer=>{const product=productMap.get(offer.product_id);return product?[{...offer,product,farmName:farmMap.get(offer.farm_id)||"مزرعه ثبت‌شده"}]:[];}));
+  if(productResult.error){setOffers([]);setLoading(false);return;}
+  const productMap=new Map((productResult.data||[]).map((p:ProductRow)=>[p.id,p]));
+  setOffers(offerRows.flatMap(offer=>{const product=productMap.get(offer.product_id);return product?[{...offer,product}]:[];}));
   setLoading(false);
  },[userId]);
  useEffect(()=>{void load();},[load]);
  async function refresh(){setRefreshing(true);setLoading(true);await load();setRefreshing(false);}
  return <section dir="rtl" style={{display:"grid",gap:18}}>
-  <header className="page-heading"><span className="eyebrow">SARINA · EXPORT INTELLIGENCE</span><h1>هوشمندی صادرات</h1><p>از شناخت بازار تا آمادگی محصول؛ سارینا مسیر را روشن می‌کند و متخصص، اقدامات تخصصی را پیگیری می‌کند.</p></header>
+  <header className="page-heading">
+   <span className="eyebrow">SARINA · EXPORT INTELLIGENCE</span>
+   <h1>هوشمندی صادرات</h1>
+   <p>پرونده صادراتی هر مزرعه مستقل از بازارگاه و داشتن متخصص فعال می‌ماند؛ شما مسئولیت را انتخاب می‌کنید و سارینا مسیر را هماهنگ می‌کند.</p>
+  </header>
   <article className="panel" style={{padding:20,display:"grid",gap:10,background:"linear-gradient(135deg,#f0f8ef 0%,#fbf8ee 100%)",border:"1px solid #dcebd9"}}>
    <div style={{display:"flex",alignItems:"center",gap:9,color:"#2d6a42",fontWeight:700}}><Globe2 size={21}/> همراه شما در مسیر بازارهای داخلی و جهانی</div>
-   <h2 style={{fontSize:22,margin:0,color:"#244d35"}}>شما لازم نیست متخصص صادرات باشید.</h2>
-   <p style={{lineHeight:1.9,margin:0,color:"#45624d"}}>وقتی برای محصول شما مأموریت پژوهشی ثبت شود، Manus بازار و منابع را بررسی می‌کند؛ SARINA نتیجه را ساده و متناسب با محصول توضیح می‌دهد؛ متخصص کیفیت، مدارک و اقدامات لازم را پیگیری می‌کند. تصمیم نهایی همیشه با شماست.</p>
-   <div style={{display:"flex",flexWrap:"wrap",gap:8}}>{["تحقیق مستند بازار","توضیح ساده و مرحله‌ای","پیگیری انسانی متخصص"].map(item=><span key={item} style={{padding:"6px 10px",borderRadius:18,background:"#ffffffc9",color:"#356447",fontSize:12}}>{item}</span>)}</div>
+   <h2 style={{fontSize:22,margin:0,color:"#244d35"}}>برای شروع صادرات، داشتن متخصص الزامی نیست.</h2>
+   <p style={{lineHeight:1.9,margin:0,color:"#45624d"}}>اگر دانش و توانایی لازم را دارید، می‌توانید کنترل کیفیت، پیگیری استانداردها و آماده‌سازی مدارک را خودتان انجام دهید. اگر به همراهی نیاز داشتید، متخصص به‌صورت اختیاری وارد پرونده می‌شود. Manus فقط پس از ثبت مأموریت پژوهشی بازار را بررسی می‌کند و SARINA نتیجه را ساده‌سازی می‌کند.</p>
+   <div style={{display:"flex",flexWrap:"wrap",gap:8}}>
+    {["پرونده مستقل برای هر مزرعه","مسئولیت به انتخاب کشاورز","متخصص به‌صورت اختیاری","تحقیق بازار با مأموریت مشخص"].map(item=><span key={item} style={{padding:"6px 10px",borderRadius:18,background:"#ffffffc9",color:"#356447",fontSize:12}}>{item}</span>)}
+   </div>
   </article>
-  <section className="panel" style={{padding:18,display:"grid",gap:14}}>
-   <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:10,flexWrap:"wrap"}}><div><span className="eyebrow">پرونده محصولات شما</span><h2 style={{margin:"4px 0"}}>برای کدام محصول مسیر صادرات را بررسی کنیم؟</h2></div><button className="admin-refresh" type="button" onClick={()=>void refresh()} disabled={loading||refreshing}><RefreshCw size={15}/> تازه‌سازی</button></div>
+  <section style={{display:"grid",gap:12}}>
+   <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:10,flexWrap:"wrap"}}>
+    <div><span className="eyebrow">پرونده‌های کشاورزی</span><h2 style={{margin:"4px 0"}}>مزارع شما و مسیر صادرات آن‌ها</h2></div>
+    <button className="admin-refresh" type="button" onClick={()=>void refresh()} disabled={loading||refreshing}><RefreshCw size={15}/> تازه‌سازی</button>
+   </div>
    {error&&<div className="notice warning" role="alert">{error}</div>}
-   {loading?<div className="empty-state">در حال دریافت محصولات مزرعه شما...</div>:products.length===0?<div className="empty-state"><Package size={30}/><strong>هنوز محصولی در فروشگاه محصولات مزرعه ثبت نشده است</strong><p>پس از ثبت محصول یا عرضه کشاورزی، مسیر بررسی بازار و آمادگی صادرات آن در اینجا نمایش داده می‌شود.</p></div>:<div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(min(100%,270px),1fr))",gap:12}}>
-    {products.map(item=><article key={item.id} style={{border:"1px solid var(--border,#dce5dc)",borderRadius:14,padding:15,display:"grid",gap:9}}>
-     <div style={{display:"flex",alignItems:"center",gap:9}}><span className="round-icon"><Leaf size={19}/></span><div><strong>{item.product.name}</strong><small style={{display:"block",color:"var(--muted,#64748b)"}}>{item.farmName}</small></div></div>
-     <div style={{display:"flex",gap:7,flexWrap:"wrap"}}><span className="admin-status-chip">{offerLabels[item.offer_status]||item.offer_status}</span><span className="admin-status-chip">{availabilityLabels[item.availability_state]||item.availability_state}</span></div>
-     <div style={{fontSize:13,lineHeight:1.8,color:"var(--muted,#64748b)"}}><div>مقدار برنامه‌ریزی‌شده: {item.expected_quantity===null?"ثبت نشده":item.expected_quantity.toLocaleString("fa-IR")+" "+item.unit_label}</div><div>زمان آمادگی: {dateLabel(item.expected_ready_date)}</div><div>وضعیت شواهد کیفیت: {qualityLabels[item.quality_evidence_status]||"نیازمند بررسی"}</div></div>
-     <div style={{borderTop:"1px solid var(--border,#e5e7eb)",paddingTop:9,display:"grid",gap:6}}><strong style={{fontSize:13}}>قدم بعدی در مسیر صادرات</strong><div style={{display:"flex",alignItems:"center",gap:7,fontSize:13}}><CheckCircle2 size={15} color="#64804f"/> ثبت محصول در پرونده بازار</div><div style={{display:"flex",alignItems:"center",gap:7,fontSize:13}}><ClipboardCheck size={15} color="#9a8245"/> بررسی کیفیت، استاندارد و مدارک توسط متخصص</div><div style={{display:"flex",alignItems:"center",gap:7,fontSize:13}}><Truck size={15} color="#9a8245"/> بررسی بسته‌بندی و مسیر حمل‌ونقل</div></div>
-     {onOpenSpecialist&&<button type="button" onClick={onOpenSpecialist} style={{display:"flex",alignItems:"center",justifyContent:"center",gap:7,width:"100%",padding:"10px 12px",borderRadius:10,border:"1px solid var(--border,#dce5dc)",background:"transparent",color:"inherit",font:"inherit",cursor:"pointer"}}>پیگیری با متخصص <ArrowLeft size={15}/></button>}
-    </article>)}
+   {loading?<div className="empty-state">در حال دریافت پرونده مزارع شما...</div>:farms.length===0?<div className="empty-state"><Package size={30}/><strong>هنوز مزرعه فعالی در پرونده شما ثبت نشده است</strong><p>پس از ثبت مزرعه، می‌توانید بدون نیاز به ثبت محصول در بازارگاه، علاقه خود به صادرات را اعلام کنید.</p></div>:<div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(min(100%,310px),1fr))",gap:12}}>
+    {farms.map(farm=><FarmExportCard key={farm.id} farm={farm} crops={crops.filter(c=>c.farm_id===farm.id)} offers={offers.filter(o=>o.farm_id===farm.id)} userId={userId} onOpenSpecialist={onOpenSpecialist} onUpdated={()=>void load()}/>)}
    </div>}
   </section>
-  <section className="panel" style={{padding:18,display:"grid",gap:10}}><div style={{display:"flex",alignItems:"center",gap:9}}><ShieldCheck size={20} color="#64804f"/><div><span className="eyebrow">متخصص همراه محصول</span><h2 style={{margin:"3px 0"}}>پیگیری تخصصی، نه فقط آموزش</h2></div></div><p style={{lineHeight:1.9,margin:0}}>متخصص باید آمادگی کیفی محصول، مدارک و استانداردهای لازم را بررسی کند، موارد ناقص را مشخص کند و نتیجه هر اقدام را در پرونده ثبت کند. تا وقتی مسئولیت یک پرونده به متخصص واگذار و پذیرفته نشده باشد، SARINA آن را «در حال پیگیری» نشان نمی‌دهد.</p>{onOpenSpecialist&&<button type="button" onClick={onOpenSpecialist} style={{justifySelf:"start",display:"inline-flex",alignItems:"center",gap:7,padding:"9px 12px",borderRadius:10,border:"1px solid var(--border,#dce5dc)",background:"transparent",color:"inherit",font:"inherit",cursor:"pointer"}}>ورود به گفت‌وگو با متخصصان <ArrowLeft size={15}/></button>}</section>
-  <details className="panel" style={{padding:16}}><summary style={{cursor:"pointer",fontWeight:700}}>گزارش‌های پژوهشی و جزئیات تخصصی Manus</summary><p style={{lineHeight:1.8,color:"var(--muted,#64748b)"}}>گزارش کامل، منابع، یافته‌ها و بررسی ساختاری SARINA در این بخش قرار دارد؛ متن تخصصی برای مراجعه و بررسی حفظ می‌شود و جایگزین توضیح ساده مراحل کار نیست.</p><ManusReportInbox/></details>
-  <div className="notice" role="note" style={{lineHeight:1.9}}><strong>اصل اعتماد:</strong> فرصت بازار با خریدار قطعی یکی نیست. قیمت خرده‌فروشی، آمار تجارت کلی و برآوردها از پیشنهاد خرید یا قیمت صادراتی جدا می‌مانند. الزامات قانونی فقط با منبع رسمی، تاریخ و انطباق محصول و کشور مبدأ/مقصد قابل تأیید هستند. پیش‌نویس Manus تا بررسی انسانی، توصیه تأییدشده محسوب نمی‌شود.</div>
+  <section className="panel" style={{padding:18,display:"grid",gap:10}}>
+   <div style={{display:"flex",alignItems:"center",gap:9}}><ShieldCheck size={20} color="#64804f"/><div><span className="eyebrow">تقسیم مسئولیت</span><h2 style={{margin:"3px 0"}}>متخصص همراه اختیاری است</h2></div></div>
+   <p style={{lineHeight:1.9,margin:0}}>در مسیر مستقل، کشاورز مسئول کنترل کیفیت، استانداردها و مدارک است و SARINA راهنمایی و هماهنگی می‌کند. در مسیر همراهی، متخصص فقط پس از انتخاب و پذیرش صریح مأموریت مسئولیت می‌گیرد. هیچ پرونده‌ای صرفاً به دلیل نداشتن متخصص متوقف نمی‌شود.</p>
+   {onOpenSpecialist&&<button type="button" onClick={onOpenSpecialist} style={{justifySelf:"start",display:"inline-flex",alignItems:"center",gap:7,padding:"9px 12px",borderRadius:10,border:"1px solid var(--border,#dce5dc)",background:"transparent",color:"inherit",font:"inherit",cursor:"pointer"}}><UserRound size={15}/> مشاهده متخصصان <ArrowLeft size={15}/></button>}
+  </section>
+  <details className="panel" style={{padding:16}}>
+   <summary style={{cursor:"pointer",fontWeight:700}}>گزارش‌های پژوهشی و جزئیات تخصصی Manus</summary>
+   <p style={{lineHeight:1.8,color:"var(--muted,#64748b)"}}>گزارش کامل، منابع، یافته‌ها و بررسی ساختاری SARINA در این بخش قرار دارد؛ متن تخصصی برای مراجعه و بررسی حفظ می‌شود و جایگزین توضیح ساده مراحل کار نیست.</p>
+   <ManusReportInbox/>
+  </details>
+  <div className="notice" role="note" style={{lineHeight:1.9}}>
+   <strong>اصل اعتماد:</strong> فرصت بازار با خریدار قطعی یکی نیست. قیمت خرده‌فروشی، آمار تجارت کلی و برآوردها از پیشنهاد خرید یا قیمت صادراتی جدا می‌مانند. الزامات قانونی فقط با منبع رسمی، تاریخ و انطباق محصول و کشور مبدأ/مقصد قابل تأیید هستند. پیش‌نویس Manus تا بررسی انسانی، توصیه تأییدشده محسوب نمی‌شود.
+  </div>
  </section>;
 }
