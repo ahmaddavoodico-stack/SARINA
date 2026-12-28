@@ -199,20 +199,4 @@ export default function FarmAmbientAudio({ hasWater = false }) {
 
   return null;
 
-  /* Floating control is rendered in the map's DOM shell, outside the 3D canvas. */
-  /*
-  return (
-    <div dir="rtl" style={{ position: 'absolute', left: 14, bottom: 54, zIndex: 10000, pointerEvents: 'auto' }}>
-      <button type="button" onClick={toggleAudio} aria-pressed={enabled}
-        aria-label={enabled ? 'خاموش کردن صدای محیط مزرعه' : 'روشن کردن صدای محیط مزرعه'}
-        title={enabled ? 'خاموش کردن صدا' : 'روشن کردن صدا'}
-        style={{ width: 42, height: 42, display: 'grid', placeItems: 'center', border: '0', borderRadius: '50%', background: 'transparent', color: '#ffffff', filter: 'drop-shadow(0 2px 3px #14251bcc)', cursor: 'pointer', padding: 0, WebkitTapHighlightColor: 'transparent' }}>
-        <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-          <path d="M4 9v6h4l5 4V5L8 9H4Z" />
-          {enabled ? <><path d="M16 9a5 5 0 0 1 0 6" /><path d="M18.5 6.5a8.5 8.5 0 0 1 0 11" /></> : <path d="m17 9 5 6m0-6-5 6" />}
-        </svg>
-      </button>
-    </div>
-  );
-  */
 }
