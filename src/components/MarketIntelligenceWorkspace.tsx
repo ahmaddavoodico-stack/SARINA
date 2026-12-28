@@ -34,10 +34,14 @@ function profileCropNames(profile:any):string[]{
  return crops.map((crop:any)=>String(crop?.crop_name||crop?.crop_label||crop?.name||"").trim()).filter(Boolean).slice(0,12);
 }
 
-type ExportCaseEntryRow={id:string;entry_type:string;evidence_status:string;responsible_party:string;title:string;details:string|null;source_name:string|null;source_url:string|null;source_checked_at:string|null;country_or_market:string|null;reusable_experience_review:string;created_at:string};
+type ExportCaseEntryRow={id:string;entry_type:string;evidence_status:string;responsible_party:string;title:string;details:string|null;outcome:string|null;source_name:string|null;source_url:string|null;source_checked_at:string|null;country_or_market:string|null;source_kind:string;confidence:number|null;review_status:string;source_research_section:string|null;reusable_experience_review:string;created_at:string};
 const entryTypeLabels:Record<string,string>={requirement:"الزام صادراتی",field_research:"تحقیق میدانی",document:"مدرک",decision:"تصمیم",outcome:"نتیجه",note:"یادداشت",connection:"ارتباط"};
 const evidenceLabels:Record<string,string>={needs_current_review:"نیازمند بررسی روز",field_research:"نیازمند تحقیق میدانی",experience_recorded:"تجربه ثبت‌شده",unknown:"نامشخص",not_applicable:"قابل اعمال نیست"};
 const partyLabels:Record<string,string>={farmer:"کشاورز",specialist:"متخصص",shared:"مشترک",sarina:"سارینا",buyer:"خریدار"};
+const sourceKindLabels:Record<string,string>={market_research:"پژوهش Manus",farmer_declared:"اظهار کشاورز",specialist_assessed:"ارزیابی متخصص",buyer_declared:"اظهار خریدار",officially_verified:"تأیید رسمی",unknown:"منشأ نامشخص"};
+const reviewStatusLabels:Record<string,string>={pending_review:"در انتظار بررسی انسانی",accepted:"پذیرفته‌شده توسط مالک پرونده",rejected:"ردشده توسط مالک پرونده"};
+const researchSectionLabels:Record<string,string>={demand_signals:"نشانه‌های تقاضا",buyer_segments:"گروه‌های خریدار",price_benchmarks:"شاخص‌های قیمت",competitor_products:"محصولات رقیب",destination_regulations:"الزامات مقصد",quality_and_packaging_expectations:"کیفیت و بسته‌بندی",logistics_and_cold_chain:"لجستیک و زنجیره سرد",export_cost_components:"هزینه‌های صادرات",research_gaps:"شکاف‌های تحقیق",potential_leads:"سرنخ‌های احتمالی",recommended_next_actions:"اقدام پیشنهادی"};
+function parseResearchOutcome(value:string|null):unknown{if(!value)return null;try{return JSON.parse(value);}catch{return value;}}
 
 function ExportCaseCard({item,userId,experts,onUpdated,onInviteSpecialist}:{item:ExportCaseRow;userId:string;experts:ExportSpecialist[];onUpdated:()=>void;onInviteSpecialist:(caseId:string,expertId:string,fields:string[])=>Promise<InvitationResult>}){
  const[entries,setEntries]=useState<ExportCaseEntryRow[]>([]);
@@ -84,7 +88,7 @@ function ExportCaseCard({item,userId,experts,onUpdated,onInviteSpecialist}:{item
  },[item.id,userId]);
  const loadEntries=useCallback(async()=>{
   setLoadingEntries(true);
-  const result=await db.from("sarina_export_case_entries").select("id,entry_type,evidence_status,responsible_party,title,details,source_name,source_url,source_checked_at,country_or_market,reusable_experience_review,created_at").eq("case_id",item.id).eq("owner_user_id",userId).order("created_at",{ascending:false}).limit(50);
+  const result=await db.from("sarina_export_case_entries").select("id,entry_type,evidence_status,responsible_party,title,details,outcome,source_name,source_url,source_checked_at,country_or_market,source_kind,confidence,review_status,source_research_section,reusable_experience_review,created_at").eq("case_id",item.id).eq("owner_user_id",userId).order("created_at",{ascending:false}).limit(50);
   setLoadingEntries(false);
   if(result.error){setError("دریافت یادداشت‌های پرونده انجام نشد.");return;}
   setEntries((result.data||[]) as ExportCaseEntryRow[]);
@@ -278,9 +282,12 @@ function ExportCaseCard({item,userId,experts,onUpdated,onInviteSpecialist}:{item
      {loadingEntries?<small>در حال دریافت…</small>:entries.length?entries.map(entry=><div key={entry.id} style={{padding:"7px 0",borderBottom:"1px solid var(--border,#e5e7eb)",display:"grid",gap:4}}>
       <div style={{display:"flex",gap:6,alignItems:"center",flexWrap:"wrap"}}><strong style={{fontSize:13}}>{entry.title}</strong><span className="admin-status-chip">{evidenceLabels[entry.evidence_status]||entry.evidence_status}</span></div>
       <small style={{color:"var(--muted,#64748b)"}}>{entryTypeLabels[entry.entry_type]||entry.entry_type} · مسئول: {partyLabels[entry.responsible_party]||entry.responsible_party}{entry.country_or_market?" · "+entry.country_or_market:""}</small>
+      <small style={{color:"var(--muted,#64748b)"}}>{sourceKindLabels[entry.source_kind]||entry.source_kind} · {reviewStatusLabels[entry.review_status]||entry.review_status}{entry.source_research_section?" · "+(researchSectionLabels[entry.source_research_section]||entry.source_research_section):""}{typeof entry.confidence==="number"?" · اطمینان پژوهش: "+Math.round(entry.confidence*100)+"%":""}</small>
       {entry.details&&<p style={{margin:0,fontSize:13,lineHeight:1.8}}>{entry.details}</p>}
+      {entry.source_name&&<small>منبع: {entry.source_name}{entry.source_checked_at?" · بررسی‌شده در: "+new Date(entry.source_checked_at).toLocaleDateString("fa-IR"):""}</small>}
       {entry.source_url&&<a href={entry.source_url} target="_blank" rel="noreferrer" style={{fontSize:12,overflowWrap:"anywhere"}}>مشاهده منبع</a>}
-      <small style={{color:"var(--muted,#64748b)"}}>تجربه این مزرعه خصوصی است و تا بررسی جداگانه، به‌عنوان قاعده عمومی استفاده نمی‌شود.</small>
+      {entry.source_kind==="market_research"&&entry.outcome?<details><summary style={{cursor:"pointer",fontSize:12}}>جزئیات ساختاریافته پژوهش</summary><pre style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere",fontSize:11,lineHeight:1.7}}>{JSON.stringify(parseResearchOutcome(entry.outcome),null,2)}</pre></details>:null}
+      <small style={{color:"var(--muted,#64748b)"}}>{entry.source_kind==="market_research"?"این یافته از پیش‌نویس Manus آمده و هنوز تأیید انسانی نشده است.":"تجربه این مزرعه خصوصی است و تا بررسی جداگانه، به‌عنوان قاعده عمومی استفاده نمی‌شود."}</small>
      </div>):<small style={{color:"var(--muted,#64748b)"}}>هنوز یافته یا تجربه‌ای ثبت نشده است.</small>}
     </div>
    </div>
