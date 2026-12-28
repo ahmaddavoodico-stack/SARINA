@@ -45,7 +45,14 @@ export default function FarmerTradeRoutePlanner({productId,sellerId,unitLabel,de
     db.from("marketplace_trade_cost_models").select("currency,farmgate_cost,grading_cost,packaging_cost,certification_cost,storage_cost,inland_transport_cost,international_freight_cost,customs_cost,insurance_cost,other_cost,contingency_percent,platform_fee_percent,target_margin_percent,notes").eq("product_id",productId).eq("seller_id",sellerId).eq("destination_country",selected.destination_country).order("created_at",{ascending:false}).limit(1).maybeSingle()
    ]);
    if(!live)return;if(checkResult.error)throw checkResult.error;if(costResult.error)throw costResult.error;
-   setItems((checkResult.data||[]) as CheckItem[]);
+   let checklistRows=checkResult.data||[];
+   if(checklistRows.length<checks.length){
+    const seeded=await db.from("marketplace_trade_checklist_items").upsert(checks.map(x=>({...x,route_id:selected.id,seller_id:sellerId,status:"to_check"})),{onConflict:"route_id,item_code",ignoreDuplicates:true});
+    if(seeded.error)throw seeded.error;
+    const refreshed=await db.from("marketplace_trade_checklist_items").select("id,category,item_code,title,status,source_url,provider_name,notes").eq("route_id",selected.id).eq("seller_id",sellerId).order("created_at");
+    if(refreshed.error)throw refreshed.error;checklistRows=refreshed.data||[];
+   }
+   setItems(checklistRows as CheckItem[]);
    const d=costResult.data;
    if(d){setCost({currency:d.currency||defaultCurrency,...Object.fromEntries(costKeys.map(k=>[k,String(d[k]??0)])) as Pick<CostForm,typeof costKeys[number]>,contingency_percent:String(d.contingency_percent??0),platform_fee_percent:String(d.platform_fee_percent??0),target_margin_percent:String(d.target_margin_percent??15),notes:d.notes||""});}
    else setCost(emptyCost(defaultCurrency));
