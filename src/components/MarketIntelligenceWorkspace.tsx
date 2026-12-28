@@ -387,18 +387,20 @@ export default function MarketIntelligenceWorkspace({userId}:{userId:string|null
  const[exportCases,setExportCases]=useState<ExportCaseRow[]>([]);
  const[marketIntel,setMarketIntel]=useState<MarketIntelRow[]>([]);
  const[exportSpecialists,setExportSpecialists]=useState<ExportSpecialist[]>([]);
+ const[exportSpecialistDirectoryAvailable,setExportSpecialistDirectoryAvailable]=useState(true);
  const[creatingCase,setCreatingCase]=useState(false);
  const[loading,setLoading]=useState(true);
  const[error,setError]=useState("");
  const[refreshing,setRefreshing]=useState(false);
  const load=useCallback(async()=>{
-  if(!supabase||!userId){setFarms([]);setCrops([]);setOffers([]);setExportCases([]);setMarketIntel([]);setExportSpecialists([]);setLoading(false);return;}
+  if(!supabase||!userId){setFarms([]);setCrops([]);setOffers([]);setExportCases([]);setMarketIntel([]);setExportSpecialists([]);setExportSpecialistDirectoryAvailable(false);setLoading(false);return;}
   setError("");
   const [intelligenceResult,expertResult]=await Promise.all([
    db.from("sarina_market_intelligence_versions").select("id,product_name,variety,market_scope,destination_markets,summary,findings,sources,recommendations,confidence,evidence_checked_at,valid_until,published_at").eq("status","published").order("published_at",{ascending:false}).limit(8),
    db.from("expert_profiles").select("id,public_name,biography,years_experience,expert_specialties!inner(expertise_categories!inner(category_code,display_name)),expert_availability(availability_status,pause_new_cases,vacation_start,vacation_end)").eq("verification_status","verified").in("profile_visibility",["directory","public"]).in("expert_specialties.expertise_categories.category_code",exportAdvocacyCodes).order("public_name")
   ]);
   setMarketIntel(intelligenceResult.error?[]:(intelligenceResult.data||[]) as MarketIntelRow[]);
+  setExportSpecialistDirectoryAvailable(!expertResult.error);
   const eligibleExperts=(expertResult.error?[]:(expertResult.data||[]) as any[]).filter(expert=>{
    const availability=Array.isArray(expert.expert_availability)?expert.expert_availability[0]:expert.expert_availability;
    const now=Date.now();
@@ -485,7 +487,7 @@ export default function MarketIntelligenceWorkspace({userId}:{userId:string|null
   <section className="panel" style={{padding:18,display:"grid",gap:10}}>
    <div style={{display:"flex",alignItems:"center",gap:9}}><ShieldCheck size={20} color="#64804f"/><div><span className="eyebrow">تقسیم مسئولیت</span><h2 style={{margin:"3px 0"}}>متخصص همراه اختیاری است</h2></div></div>
    <p style={{lineHeight:1.9,margin:0}}>در مسیر مستقل، کشاورز مسئول کنترل کیفیت، استانداردها و مدارک است و SARINA راهنمایی و هماهنگی می‌کند. در مسیر همراهی، متخصص فقط پس از انتخاب و پذیرش صریح مأموریت مسئولیت می‌گیرد. هیچ پرونده‌ای صرفاً به دلیل نداشتن متخصص متوقف نمی‌شود.</p>
-   {exportSpecialists.length===0?<div className="notice" role="note">در حال حاضر متخصص تأییدشده با تخصص‌های مرتبط «حامی تخصصی محصول و آمادگی صادرات» در فهرست وجود ندارد. پرونده شما بدون متخصص هم قابل تکمیل است؛ به‌محض ثبت و تأیید این تخصص برای یک متخصص، امکان دعوت با رضایت و محدوده اطلاعات انتخابی شما فعال می‌شود.</div>:<div className="notice" role="note">{exportSpecialists.length.toLocaleString("fa-IR")} متخصص تأییدشده با تخصص مرتبط و امکان دریافت پرونده در فهرست دیده می‌شود. واگذاری هر پرونده فقط با انتخاب و رضایت شما انجام خواهد شد.</div>}
+   {!exportSpecialistDirectoryAvailable?<div className="notice warning" role="note">دریافت فهرست متخصصان در حال حاضر ممکن نشد. پرونده شما محفوظ است و می‌توانید اطلاعات محصول را تکمیل کنید؛ دعوت متخصص پس از دسترسی به فهرست انجام می‌شود.</div>:exportSpecialists.length===0?<div className="notice" role="note">در حال حاضر متخصص تأییدشده با تخصص‌های مرتبط «حامی تخصصی محصول و آمادگی صادرات» در فهرست وجود ندارد. پرونده شما بدون متخصص هم قابل تکمیل است؛ به‌محض ثبت و تأیید این تخصص برای یک متخصص، امکان دعوت با رضایت و محدوده اطلاعات انتخابی شما فعال می‌شود.</div>:<div className="notice" role="note">{exportSpecialists.length.toLocaleString("fa-IR")} متخصص تأییدشده با تخصص مرتبط و امکان دریافت پرونده در فهرست دیده می‌شود. واگذاری هر پرونده فقط با انتخاب و رضایت شما انجام خواهد شد.</div>}
   </section>
   <details className="panel" style={{padding:16}}>
    <summary style={{cursor:"pointer",fontWeight:700}}>گزارش‌های پژوهشی و جزئیات تخصصی Manus</summary>
