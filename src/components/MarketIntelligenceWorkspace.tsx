@@ -2,6 +2,7 @@ import {useCallback,useEffect,useState} from "react";
 import {CheckCircle2,Globe2,Leaf,Package,RefreshCw,ShieldCheck} from "lucide-react";
 import {supabase} from "../lib/supabase";
 import ManusReportInbox from "./ManusReportInbox";
+import ExportCaseConnections from "./ExportCaseConnections";
 
 type FarmRow={
  id:string;farm_name:string;total_area:number|null;area_unit:string|null;farm_province:string|null;farm_district:string|null;
@@ -283,6 +284,7 @@ function ExportCaseCard({item,userId,experts,onUpdated,onInviteSpecialist}:{item
      </div>):<small style={{color:"var(--muted,#64748b)"}}>هنوز یافته یا تجربه‌ای ثبت نشده است.</small>}
     </div>
    </div>
+   <ExportCaseConnections caseId={item.id} productName={item.product_name} destinationMarkets={item.destination_markets||[]} />
   </div>
   </details>
  </article>;
