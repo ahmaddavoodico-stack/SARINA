@@ -1,11 +1,9 @@
 import {useEffect,useMemo,useState} from "react";
 import type {FormEvent} from "react";
 import type {Session} from "@supabase/supabase-js";
-import {ArrowLeft,ArrowRight,MapPin,Plus,RefreshCw,Sprout,Ruler,Trash2} from "lucide-react";
+import {ArrowLeft,MapPin,Plus,RefreshCw,Sprout,Ruler} from "lucide-react";
 import {supabase} from "./lib/supabase";
 import FarmMap,{type FarmLocationCapture,type FarmPoint} from "./FarmMap";
-import FarmEnvironmentalAssessment from "./FarmEnvironmentalAssessment";
-import FarmProductivityBaselineCard from "./components/FarmProductivityBaselineCard";
 import {createInitialFarmProductivityBaseline} from "./lib/farm-productivity-baseline";
 import {getMemoryCached,invalidateMemoryCache} from "./lib/memory-cache";
 import type {Json,TablesInsert} from "./lib/database.types";
@@ -53,7 +51,7 @@ export default function FarmWorkspace({session}:{session:Session}){
  const areaM2=useMemo(()=>points.length>=3?polygonAreaM2(points):0,[points]);
  const perimeterM=useMemo(()=>points.length>=3?points.reduce((sum,p,i)=>sum+haversine(p,points[(i+1)%points.length]),0):0,[points]);
  function resetForm(){setName("");setProvince("");setDistrict("");setFieldName("قطعه اول");setPoints([]);setCapture(null);setBoundaryConfirmed(false);setCropDrafts([emptyCrop()]);setWaterStructures([]);setIrrigationDrafts([emptyIrrigation()]);}
- function startFarmRegistration(){setError("");setNotice("");setShowForm(true);if(!navigator.geolocation){setNotice("موقعیت‌یابی این دستگاه در دسترس نیست؛ می‌توانی محل مزرعه را روی نقشه ماهواره‌ای مشخص کنی.");return;}navigator.geolocation.getCurrentPosition(position=>{setCapture({lat:position.coords.latitude,lng:position.coords.longitude,accuracy:Number.isFinite(position.coords.accuracy)?position.coords.accuracy:null,source:"device_gps"});setNotice("موقعیت گوشی دریافت شد؛ حالا مرز مزرعه را روی تصویر ماهواره‌ای بازبینی و تأیید کن.");},error=>{setCapture(null);setNotice(error.code===1?"اجازه موقعیت‌یابی داده نشد؛ می‌توانی محل مزرعه را دستی روی نقشه مشخص کنی.":error.code===2?"موقعیت گوشی در دسترس نیست؛ GPS را روشن کن یا محل مزرعه را روی نقشه مشخص کن.":"دریافت موقعیت طول کشید؛ می‌توانی دوباره تلاش کنی یا محل را روی نقشه مشخص کنی.");},{enableHighAccuracy:true,timeout:20000,maximumAge:10000});}
+ function startFarmRegistration(){resetForm();setError("");setNotice("");setShowForm(true);if(!navigator.geolocation){setNotice("موقعیت‌یابی این دستگاه در دسترس نیست؛ می‌توانی محل مزرعه را روی نقشه ماهواره‌ای مشخص کنی.");return;}navigator.geolocation.getCurrentPosition(position=>{setCapture({lat:position.coords.latitude,lng:position.coords.longitude,accuracy:Number.isFinite(position.coords.accuracy)?position.coords.accuracy:null,source:"device_gps"});setNotice("موقعیت گوشی دریافت شد؛ حالا مرز مزرعه را روی تصویر ماهواره‌ای بازبینی و تأیید کن.");},error=>{setCapture(null);setNotice(error.code===1?"اجازه موقعیت‌یابی داده نشد؛ می‌توانی محل مزرعه را دستی روی نقشه مشخص کنی.":error.code===2?"موقعیت گوشی در دسترس نیست؛ GPS را روشن کن یا محل مزرعه را روی نقشه مشخص کن.":"دریافت موقعیت طول کشید؛ می‌توانی دوباره تلاش کنی یا محل را روی نقشه مشخص کنی.");},{enableHighAccuracy:true,timeout:20000,maximumAge:10000});}
  async function createFarm(e:FormEvent){e.preventDefault();if(!supabase)return;if(!name.trim()){setError("نام مزرعه را وارد کنید.");return;}if(points.length<3){setError("برای ثبت مزرعه حداقل سه نقطه مرزی روی نقشه مشخص کنید.");return;}if(isSelfIntersecting(points)){setError("مرز مزرعه با خودش تداخل دارد. ترتیب نقاط را اصلاح کنید.");return;}if(!Number.isFinite(areaM2)||areaM2<10||areaM2>1e10){setError("مساحت محاسبه‌شده معتبر نیست؛ نقاط مرزی را بررسی کنید.");return;}if(!boundaryConfirmed){setError("لطفاً پس از بازبینی محدوده، مرز مزرعه را تأیید کنید.");return;}
  setSaving(true);setError("");setNotice("");try{const{data:profile,error:profileError}=await supabase.from("users").select("id").eq("auth_user_id",session.user.id).single();if(profileError)throw new Error("پرونده کاربری شما پیدا نشد. دوباره وارد شوید. "+profileError.message);
  const areaHa=areaM2/10000,ring=[...points.map(p=>[p.lng,p.lat]),[points[0].lng,points[0].lat]],boundary={type:"MultiPolygon",coordinates:[[ring]]} as unknown as Json;
@@ -103,7 +101,6 @@ invalidateMemoryCache("farm-workspace:"+session.user.id);setFarms(current=>[farm
    <div style={{marginTop:10,fontSize:12,color:"#66816c"}}>{statusText(f.status)}</div>
   </article>)}
  </div>}
- <div className="section-title" style={{marginTop:28}}><div><span className="eyebrow">شناخت خودکار محیط مزرعه</span><h2>ارزیابی محیطی مزارع</h2></div></div>
- {farms.map(f=><FarmEnvironmentalAssessment key={f.id} farmId={f.id} farmName={f.farm_name} autoRun={true}/>)}
+ 
 </section>;
 }
