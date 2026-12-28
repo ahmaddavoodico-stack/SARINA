@@ -63,6 +63,7 @@ function ExportCaseCard({item,userId,onUpdated}:{item:ExportCaseRow;userId:strin
  const[caseNotice,setCaseNotice]=useState("");
  const[buyerIntroEnabled,setBuyerIntroEnabled]=useState(item.buyer_intro_enabled);
  const[buyerIntroSaving,setBuyerIntroSaving]=useState(false);
+ useEffect(()=>setBuyerIntroEnabled(item.buyer_intro_enabled),[item.buyer_intro_enabled]);
  const loadEntries=useCallback(async()=>{
   setLoadingEntries(true);
   const result=await db.from("sarina_export_case_entries").select("id,entry_type,evidence_status,responsible_party,title,details,source_name,source_url,source_checked_at,country_or_market,reusable_experience_review,created_at").eq("case_id",item.id).eq("owner_user_id",userId).order("created_at",{ascending:false}).limit(50);
