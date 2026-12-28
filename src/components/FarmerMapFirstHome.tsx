@@ -4,11 +4,12 @@ import type {Session} from "@supabase/supabase-js";
 import {MapPin,Plus,CheckCircle2,Circle,Pencil} from "lucide-react";
 import {supabase} from "../lib/supabase";
 import {parsePostgisGeometry} from "../engine/geo/postgis.js";
+import FarmMap,{type FarmLocationCapture,type FarmPoint} from "../FarmMap";
 import {FarmProductivityCompactLine} from "./FarmProductivitySummary";
 const FarmSceneEngineView=lazy(()=>import("./FarmSceneEngineView"));
 
 type Farm={id:string;farm_name:string;total_area:number|null;area_unit:string;water_structures?:unknown[]|null;irrigation_systems?:unknown[]|null;registration_profile?:any;};
-type Field={id:string;farm_id:string;field_name:string;area:number|null;area_unit:string;boundary:any};
+type Field={id:string;farm_id:string;field_name:string;area:number|null;area_unit:string;boundary:any;boundary_capture_method?:"device_gps"|"map_pin"|"mixed"|null;gps_accuracy_m?:number|null;boundary_confirmed_at?:string|null};
 type Recommendation={id:string;request_id:string;farm_id:string;title:string;instructions:string;priority:string;starts_on:string;due_on:string|null;status:string;farmer_note:string|null;field_id:string|null};
 type AIRecommendation={id:string;farm_id:string;field_id:string|null;title:string;recommendation_text:string;recommendation_type:string;confidence_level:string|null;risk_level:string;status:string;valid_until:string|null;requires_expert_review:boolean};
 type CropCycle={id:string;farm_id:string;field_id:string|null;crop_id:string;crop_label:string|null;variety_label:string|null;crop_role:string;tree_age_years:number|null;yield_quantity:number|null;yield_unit:string|null;yield_period:string|null;tree_count:number|null;plant_spacing_m:number|null;row_spacing_m:number|null;planting_pattern:string|null;planted_area:number|null;area_unit?:string|null;status:string};
@@ -23,6 +24,8 @@ const db=supabase as any;
 const assetTypeFa=(t:FarmAssetType,metadata?:Record<string,any>)=>({tree:"درخت",house:"خانه",warehouse:"انبار",livestock:"دامداری",greenhouse:"گلخانه",gate:"ورودی",fence:"حصار",pump:"پمپ",well:"چاه",crop:"کشت",irrigation_valve:"شیر آبیاری",irrigation_pump:"پمپ",irrigation_line:"خط آبیاری",water_tank:"مخزن آب",canal:"کانال",drainage:"زهکش",building:"ساختمان",sensor:"حسگر",other:"سایر"}[String(metadata?.kind||t)]||"دارایی");
 const n=(v:number)=>v.toLocaleString("fa-IR",{maximumFractionDigits:2});
 function boundaryRings(value:any):[number,number][][]{const g=parsePostgisGeometry(value);if(!g?.coordinates)return[];const polygons=g.type==="MultiPolygon"?g.coordinates:g.type==="Polygon"?[g.coordinates]:[];return polygons.flatMap((p:any[])=>p.filter((r:any)=>Array.isArray(r)&&r.length>=4).map((r:any)=>r.map((xy:any)=>[Number(xy[1]),Number(xy[0])] as [number,number])));}
+function editableBoundaryPoints(value:any):FarmPoint[]|null{const g=parsePostgisGeometry(value);if(!g)return[];const polygons=g.type==="MultiPolygon"?g.coordinates:g.type==="Polygon"?[g.coordinates]:[];if(polygons.length!==1||!Array.isArray(polygons[0])||polygons[0].length!==1)return null;const ring=polygons[0][0];if(!Array.isArray(ring)||ring.length<4)return[];const points=ring.slice(0,-1).map((xy:any)=>({lat:Number(xy[1]),lng:Number(xy[0])}));return points.every(p=>Number.isFinite(p.lat)&&Number.isFinite(p.lng))?points:null;}
+function boundaryAreaM2(points:FarmPoint[]){const radius=6371008.8;let sum=0;for(let i=0;i<points.length;i++){const a=points[i],b=points[(i+1)%points.length];sum+=(b.lng-a.lng)*Math.PI/180*(2+Math.sin(a.lat*Math.PI/180)+Math.sin(b.lat*Math.PI/180));}return Math.abs(sum)*radius*radius/2;}
 type MapSelection={kind:"field"|"crop"|"water"|"task"|"pond";id:string;title:string;detail:string;fieldId:string|null};
 function projectRing(ring:[number,number][],bounds:{minLat:number;maxLat:number;minLng:number;maxLng:number}){
  const meanLat=(bounds.minLat+bounds.maxLat)/2*Math.PI/180,cosLat=Math.max(Math.cos(meanLat),0.05),centerLat=(bounds.minLat+bounds.maxLat)/2,centerLng=(bounds.minLng+bounds.maxLng)/2,span=Math.max((bounds.maxLng-bounds.minLng)*cosLat,bounds.maxLat-bounds.minLat,0.00001);
@@ -60,7 +63,7 @@ function IsoFarmMap({fields,crops,irrigation,recommendations,aiRecommendations,a
 export default function FarmerMapFirstHome({session,onOpenFarms,onNavigate}:{session:Session;onOpenFarms:()=>void;onNavigate:(page:"weekly-plan"|"productivity"|"credits")=>void}){
  const[farms,setFarms]=useState<Farm[]>([]),[selectedFarmId,setSelectedFarmId]=useState("");
  const[fields,setFields]=useState<Field[]>([]),[crops,setCrops]=useState<CropCycle[]>([]);
- const[loading,setLoading]=useState(true),[mapLoading,setMapLoading]=useState(false),[error,setError]=useState("");
+ const[loading,setLoading]=useState(true),[mapLoading,setMapLoading]=useState(false),[error,setError]=useState("");\n const[boundaryEditorOpen,setBoundaryEditorOpen]=useState(false),[boundaryFieldId,setBoundaryFieldId]=useState(""),[boundaryDraft,setBoundaryDraft]=useState<FarmPoint[]>([]),[boundaryCapture,setBoundaryCapture]=useState<FarmLocationCapture|null>(null),[boundarySaving,setBoundarySaving]=useState(false),[boundaryError,setBoundaryError]=useState("");
  const farm=farms.find(item=>item.id===selectedFarmId)??null;
  useEffect(()=>{
   let active=true;
@@ -85,7 +88,7 @@ export default function FarmerMapFirstHome({session,onOpenFarms,onNavigate}:{ses
    setMapLoading(true);setError("");
    try{
     const [fieldResult,cropResult]=await Promise.all([
-     db.from("farm_fields").select("id,farm_id,field_name,area,area_unit,boundary").eq("farm_id",selectedFarmId).limit(500),
+     db.from("farm_fields").select("id,farm_id,field_name,area,area_unit,boundary,boundary_capture_method,gps_accuracy_m,boundary_confirmed_at").eq("farm_id",selectedFarmId).limit(500),
      db.from("crop_cycles").select("id,farm_id,field_id,crop_id,crop_label,variety_label,crop_role,tree_age_years,yield_quantity,yield_unit,yield_period,tree_count,plant_spacing_m,row_spacing_m,planting_pattern,planted_area,area_unit,status").eq("farm_id",selectedFarmId).in("status",["active","planned"]).limit(300),
     ]);
     if(fieldResult.error)throw fieldResult.error;
@@ -97,6 +100,43 @@ export default function FarmerMapFirstHome({session,onOpenFarms,onNavigate}:{ses
   }
   void loadSelectedFarm();return()=>{active=false;};
  },[selectedFarmId]);
+ const boundaryField=fields.find(field=>field.id===boundaryFieldId)??null;
+ function openBoundaryEditor(){
+  if(!farm||!fields.length){setError("برای این مزرعه هنوز قطعه‌ای ثبت نشده است.");return;}
+  const target=fields.find(field=>boundaryRings(field.boundary).length>0)??fields[0];
+  const points=editableBoundaryPoints(target.boundary);
+  if(points===null){setError("مرز این قطعه چندبخشی یا دارای حفره داخلی است؛ برای جلوگیری از حذف ناخواسته اجزای مرز، ویرایش ساده آن فعلاً فعال نمی‌شود.");return;}
+  setBoundaryFieldId(target.id);setBoundaryDraft(points);setBoundaryCapture(null);setBoundaryError("");setBoundaryEditorOpen(true);
+ }
+ function chooseBoundaryField(id:string){
+  const target=fields.find(field=>field.id===id);if(!target)return;
+  const points=editableBoundaryPoints(target.boundary);
+  if(points===null){setBoundaryError("این مرز چندبخشی است و در ویرایشگر ساده قابل بازسازی امن نیست.");return;}
+  setBoundaryFieldId(id);setBoundaryDraft(points);setBoundaryCapture(null);setBoundaryError("");
+ }
+ async function saveBoundary(){
+  if(!farm||!boundaryField)return;
+  if(boundaryDraft.length<3){setBoundaryError("برای ثبت مرز حداقل سه نقطه لازم است.");return;}
+  if(boundaryDraft.some(point=>!Number.isFinite(point.lat)||!Number.isFinite(point.lng)||Math.abs(point.lat)>90||Math.abs(point.lng)>180)){setBoundaryError("مختصات مرز معتبر نیست؛ نقاط را بررسی کن.");return;}
+  const area=boundaryAreaM2(boundaryDraft);
+  if(!Number.isFinite(area)||area<10||area>1e10){setBoundaryError("مساحت مرز معتبر نیست؛ نقاط را بررسی کن.");return;}
+  const ring=[...boundaryDraft.map(point=>[point.lng,point.lat]),[boundaryDraft[0].lng,boundaryDraft[0].lat]];
+  const boundary={type:"MultiPolygon",coordinates:[[ring]]};
+  setBoundarySaving(true);setBoundaryError("");
+  try{
+   const{data,error:saveError}=await db.from("farm_fields").update({
+    boundary,
+    boundary_capture_method:boundaryCapture?.source??boundaryField.boundary_capture_method??"map_pin",
+    gps_accuracy_m:boundaryCapture?.accuracy??(boundaryCapture?null:boundaryField.gps_accuracy_m??null),
+    boundary_confirmed_at:new Date().toISOString()
+   }).eq("id",boundaryField.id).eq("farm_id",farm.id).select("id,area,area_unit,boundary,boundary_capture_method,gps_accuracy_m,boundary_confirmed_at").maybeSingle();
+   if(saveError)throw saveError;
+   if(!data)throw new Error("ذخیره مرز انجام نشد؛ دسترسی مالک مزرعه یا انتخاب قطعه را بررسی کن.");
+   setFields(current=>current.map(field=>field.id===data.id?{...field,...data} as Field:field));
+   setBoundaryEditorOpen(false);setBoundaryCapture(null);setBoundaryError("");
+  }catch(e){setBoundaryError(e instanceof Error?e.message:"ذخیره مرز مزرعه ناموفق بود.");}
+  finally{setBoundarySaving(false);}
+ }
  const completeName=Boolean(farm?.farm_name?.trim());
  const completeBoundary=fields.some(field=>boundaryRings(field.boundary).length>0);
  const completeCrops=crops.length>0;
@@ -128,7 +168,7 @@ export default function FarmerMapFirstHome({session,onOpenFarms,onNavigate}:{ses
       <div style={{display:"flex",alignItems:"center",gap:7,color:"#315d40",fontSize:13,fontWeight:850}}><MapPin size={15}/><span>پرونده مزرعه: {farm.farm_name}</span></div>
       <div style={{marginTop:4,color:"#718274",fontSize:10}}>مراحل تکمیل‌شده: {completedStages} از {dossierStages.length}</div>
      </div>
-     <button type="button" onClick={onOpenFarms} style={{display:"inline-flex",alignItems:"center",justifyContent:"center",gap:6,padding:"8px 11px",borderRadius:10,border:"1px solid #cbdcca",background:"#f1f7f0",color:"#326744",font:"inherit",fontSize:10,fontWeight:800,cursor:"pointer",whiteSpace:"nowrap"}}><Pencil size={13}/>ویرایش پرونده</button>
+     <button type="button" onClick={openBoundaryEditor} style={{display:"inline-flex",alignItems:"center",justifyContent:"center",gap:6,padding:"8px 11px",borderRadius:10,border:"1px solid #cbdcca",background:"#f1f7f0",color:"#326744",font:"inherit",fontSize:10,fontWeight:800,cursor:"pointer",whiteSpace:"nowrap"}}><Pencil size={13}/>ویرایش مرز مزرعه</button>
     </div>
     <div role="progressbar" aria-label="درصد تکمیل پرونده مزرعه" aria-valuemin={0} aria-valuemax={100} aria-valuenow={completionPercent} style={{height:6,marginTop:11,overflow:"hidden",borderRadius:99,background:"#e8eee6"}}>
      <div style={{height:"100%",width:completionPercent+"%",borderRadius:99,background:complete?"#2f8750":"#80a96f",transition:"width .25s ease"}}/>
@@ -141,6 +181,26 @@ export default function FarmerMapFirstHome({session,onOpenFarms,onNavigate}:{ses
    <Suspense fallback={<div className="empty-state">در حال آماده‌سازی موتور نقشه سه‌بعدی…</div>}><FarmSceneEngineView farm={farm} crops={crops} fields={fields}/></Suspense>
   </div>
   <FarmProductivityCompactLine farmId={farm.id} onOpen={()=>onNavigate("productivity")}/>
+  </div>}
+  {boundaryEditorOpen&&farm&&boundaryField&&<div role="dialog" aria-modal="true" aria-label="ویرایش مرز مزرعه" style={{position:"fixed",inset:0,zIndex:10000,overflowY:"auto",background:"rgba(12,25,18,.72)",padding:"max(12px,env(safe-area-inset-top)) 12px max(16px,env(safe-area-inset-bottom))"}}>
+   <section style={{width:"100%",maxWidth:920,margin:"0 auto",padding:14,borderRadius:18,background:"#fff",boxShadow:"0 16px 50px rgba(0,0,0,.24)"}}>
+    <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:10,marginBottom:8}}>
+     <div><h2 style={{margin:0,fontSize:17,color:"#28543b"}}>ویرایش مرز مزرعه</h2><p style={{margin:"4px 0 0",fontSize:11,color:"#68796d"}}>{farm.farm_name} · فقط محدوده جغرافیایی تغییر می‌کند.</p></div>
+     <button type="button" onClick={()=>setBoundaryEditorOpen(false)} disabled={boundarySaving} style={{border:"1px solid #dce5dc",borderRadius:10,padding:"8px 11px",background:"#fff",color:"#385a43",font:"inherit",fontSize:11}}>بازگشت</button>
+    </div>
+    {fields.length>1&&<div style={{display:"flex",alignItems:"center",gap:8,margin:"10px 0"}}><label htmlFor="boundary-field-select" style={{fontSize:11,fontWeight:700,color:"#526b57"}}>قطعه:</label><select id="boundary-field-select" value={boundaryFieldId} onChange={event=>chooseBoundaryField(event.target.value)} style={{flex:1,minWidth:0,padding:8,borderRadius:9,border:"1px solid #d5e1d3",background:"#fff",font:"inherit",fontSize:12}}>{fields.map(field=><option key={field.id} value={field.id}>{field.field_name}</option>)}</select></div>}
+    <div style={{margin:"8px 0 10px",padding:"9px 11px",borderRadius:10,background:"#f1f7f0",color:"#45644d",fontSize:11,lineHeight:1.8}}>تصویر ماهواره‌ای را بررسی کن و فقط نقاط مرزی را جابه‌جا یا مرز را دوباره ترسیم کن. محصولات، سازه‌ها و دارایی‌ها در نقشه ایزومتریک باقی می‌مانند و با این ویرایش تغییر نمی‌کنند.</div>
+    <FarmMap key={boundaryFieldId} initialPoints={boundaryDraft} onBoundaryChange={(points,capture)=>{setBoundaryDraft(points);setBoundaryCapture(capture);}}/>
+    <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:8,flexWrap:"wrap",marginTop:10,padding:"9px 11px",borderRadius:10,background:"#f7f9f6",fontSize:12,color:"#3d6047"}}>
+     <span>مساحت تقریبی مرز: {boundaryDraft.length>=3?(boundaryAreaM2(boundaryDraft)/10000).toLocaleString("fa-IR",{maximumFractionDigits:2})+" هکتار": "پس از ترسیم محاسبه می‌شود"}</span>
+     <span>{boundaryDraft.length.toLocaleString("fa-IR")} رأس مرزی</span>
+    </div>
+    {boundaryError&&<div role="alert" style={{marginTop:9,padding:9,borderRadius:9,background:"#fff1ed",color:"#9c3e2d",fontSize:11}}>{boundaryError}</div>}
+    <div style={{display:"flex",gap:8,justifyContent:"flex-end",flexWrap:"wrap",marginTop:12}}>
+     <button type="button" onClick={()=>setBoundaryEditorOpen(false)} disabled={boundarySaving} style={{padding:"10px 14px",borderRadius:10,border:"1px solid #d5e1d3",background:"#fff",color:"#45644d",font:"inherit",fontSize:12}}>انصراف</button>
+     <button type="button" onClick={()=>void saveBoundary()} disabled={boundarySaving||boundaryDraft.length<3} style={{padding:"10px 16px",border:0,borderRadius:10,background:"#287348",color:"#fff",font:"inherit",fontSize:12,fontWeight:800,opacity:boundarySaving||boundaryDraft.length<3?.65:1}}>{boundarySaving?"در حال ذخیره مرز…":"تأیید و ذخیره مرز"}</button>
+    </div>
+   </section>
   </div>}
   {farm&&<FarmerDailyAgenda farmId={farm.id}/>}
  </section>;
