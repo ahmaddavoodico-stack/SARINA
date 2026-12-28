@@ -99,7 +99,7 @@ function ExportCaseCard({item,userId,onUpdated}:{item:ExportCaseRow;userId:strin
    case_id:item.id,owner_user_id:userId,created_by:userId,entry_type:entryType,
    evidence_status:evidenceStatus,responsible_party:responsibleParty,title:title.trim(),
    details:details.trim()||null,source_url:sourceUrl.trim()||null,
-   source_name:sourceName.trim()||null,source_checked_at:sourceCheckedAt||null,
+   source_name:sourceName.trim()||null,source_checked_at:sourceCheckedAt?new Date(sourceCheckedAt+"T12:00:00").toISOString():null,
    country_or_market:country.trim()||null
   }).select("id").maybeSingle();
   setSaving(false);
@@ -176,7 +176,7 @@ function ExportCaseCard({item,userId,onUpdated}:{item:ExportCaseRow;userId:strin
      <input value={sourceName} onChange={event=>setSourceName(event.target.value)} placeholder="نام مرجع یا عنوان مدرک (اختیاری)" style={{width:"100%",padding:9,borderRadius:8,border:"1px solid var(--border,#dce5dc)",background:"transparent",color:"inherit",font:"inherit"}}/>
      <input value={sourceUrl} onChange={event=>setSourceUrl(event.target.value)} placeholder="پیوند منبع یا مدرک https:// (اختیاری)" type="url" style={{width:"100%",padding:9,borderRadius:8,border:"1px solid var(--border,#dce5dc)",background:"transparent",color:"inherit",font:"inherit"}}/>
      <label style={{display:"grid",gap:4,fontSize:12}}>تاریخ بررسی اعلام‌شده منبع (اختیاری)
-      <input type="date" value={sourceCheckedAt} onChange={event=>setSourceCheckedAt(event.target.value?new Date(event.target.value+"T12:00:00").toISOString(): "")} style={{width:"100%",padding:9,borderRadius:8,border:"1px solid var(--border,#dce5dc)",background:"transparent",color:"inherit",font:"inherit"}}/>
+      <input type="date" value={sourceCheckedAt} onChange={event=>setSourceCheckedAt(event.target.value)} style={{width:"100%",padding:9,borderRadius:8,border:"1px solid var(--border,#dce5dc)",background:"transparent",color:"inherit",font:"inherit"}}/>
      </label>
      <button type="submit" disabled={saving||!title.trim()} style={{justifySelf:"start",padding:"8px 12px",borderRadius:8,border:"1px solid #6c9b73",background:"#edf7ed",color:"#285b35",font:"inherit",cursor:"pointer"}}>{saving?"در حال ثبت…":"ثبت در دفترچه پرونده"}</button>
     </form>
