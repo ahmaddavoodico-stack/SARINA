@@ -1,4 +1,3 @@
-import { Html } from '@react-three/drei';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
@@ -188,8 +187,21 @@ export default function FarmAmbientAudio({ hasWater = false }) {
     }
   };
 
+  useEffect(() => {
+    const onToggle = () => { void toggleAudio(); };
+    window.addEventListener('sarina:toggle-farm-audio', onToggle);
+    return () => window.removeEventListener('sarina:toggle-farm-audio', onToggle);
+  }, [toggleAudio]);
+
+  useEffect(() => {
+    window.dispatchEvent(new CustomEvent('sarina:farm-audio-state', { detail: enabled }));
+  }, [enabled]);
+
+  return null;
+
+  /* Floating control is rendered in the map's DOM shell, outside the 3D canvas. */
+  /*
   return (
-    <Html fullscreen zIndexRange={[10000, 0]}>
     <div dir="rtl" style={{ position: 'absolute', left: 14, bottom: 54, zIndex: 10000, pointerEvents: 'auto' }}>
       <button type="button" onClick={toggleAudio} aria-pressed={enabled}
         aria-label={enabled ? 'خاموش کردن صدای محیط مزرعه' : 'روشن کردن صدای محیط مزرعه'}
@@ -201,6 +213,6 @@ export default function FarmAmbientAudio({ hasWater = false }) {
         </svg>
       </button>
     </div>
-    </Html>
   );
+  */
 }
