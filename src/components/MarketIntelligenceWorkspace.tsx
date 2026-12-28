@@ -30,7 +30,7 @@ function profileCropNames(profile:any):string[]{
 
 type ExportCaseEntryRow={id:string;entry_type:string;evidence_status:string;responsible_party:string;title:string;details:string|null;source_name:string|null;source_url:string|null;source_checked_at:string|null;country_or_market:string|null;reusable_experience_review:string;created_at:string};
 const entryTypeLabels:Record<string,string>={requirement:"الزام صادراتی",field_research:"تحقیق میدانی",document:"مدرک",decision:"تصمیم",outcome:"نتیجه",note:"یادداشت",connection:"ارتباط"};
-const evidenceLabels:Record<string,string>={verified:"تأییدشده",needs_current_review:"نیازمند بررسی روز",field_research:"نیازمند تحقیق میدانی",experience_recorded:"تجربه ثبت‌شده",unknown:"نامشخص",not_applicable:"قابل اعمال نیست"};
+const evidenceLabels:Record<string,string>={needs_current_review:"نیازمند بررسی روز",field_research:"نیازمند تحقیق میدانی",experience_recorded:"تجربه ثبت‌شده",unknown:"نامشخص",not_applicable:"قابل اعمال نیست"};
 const partyLabels:Record<string,string>={farmer:"کشاورز",specialist:"متخصص",shared:"مشترک",sarina:"سارینا",buyer:"خریدار"};
 
 function ExportCaseCard({item,userId,onUpdated}:{item:ExportCaseRow;userId:string;onUpdated:()=>void}){
@@ -44,6 +44,8 @@ function ExportCaseCard({item,userId,onUpdated}:{item:ExportCaseRow;userId:strin
  const[evidenceStatus,setEvidenceStatus]=useState("unknown");
  const[responsibleParty,setResponsibleParty]=useState("farmer");
  const[sourceUrl,setSourceUrl]=useState("");
+ const[sourceName,setSourceName]=useState("");
+ const[sourceCheckedAt,setSourceCheckedAt]=useState("");
  const[country,setCountry]=useState("");
  const[expanded,setExpanded]=useState(false);
  const[markets,setMarkets]=useState((item.destination_markets||[]).join("، "));
@@ -97,12 +99,12 @@ function ExportCaseCard({item,userId,onUpdated}:{item:ExportCaseRow;userId:strin
    case_id:item.id,owner_user_id:userId,created_by:userId,entry_type:entryType,
    evidence_status:evidenceStatus,responsible_party:responsibleParty,title:title.trim(),
    details:details.trim()||null,source_url:sourceUrl.trim()||null,
-   source_checked_at:sourceUrl.trim()?new Date().toISOString():null,
+   source_name:sourceName.trim()||null,source_checked_at:sourceCheckedAt||null,
    country_or_market:country.trim()||null
   }).select("id").maybeSingle();
   setSaving(false);
   if(result.error||!result.data){setError("ثبت یافته در پرونده انجام نشد.");return;}
-  setTitle("");setDetails("");setSourceUrl("");setCountry("");
+  setTitle("");setDetails("");setSourceUrl("");setSourceName("");setSourceCheckedAt("");setCountry("");
   await loadEntries();
  }
  return <article style={{border:"1px solid var(--border,#e5e7eb)",borderRadius:10,padding:10,display:"grid",gap:6}}>
@@ -161,6 +163,7 @@ function ExportCaseCard({item,userId,onUpdated}:{item:ExportCaseRow;userId:strin
     </form>
     <div style={{borderTop:"1px solid var(--border,#e5e7eb)",paddingTop:10,display:"grid",gap:7}}>
      <strong style={{fontSize:13}}>دفترچه مدارک، تحقیق و تجربه پرونده</strong>
+     <small style={{color:"var(--muted,#64748b)",lineHeight:1.7}}>وضعیت‌ها در این مرحله خوداظهاری هستند. تأیید مستقل مدرک یا استفاده عمومی از تجربه فقط پس از بررسی جداگانه سارینا انجام می‌شود.</small>
      <form onSubmit={event=>{event.preventDefault();void saveEntry();}} style={{display:"grid",gap:8}}>
      <input value={title} onChange={event=>setTitle(event.target.value)} placeholder="عنوان یافته، الزام یا تجربه" required maxLength={180} style={{width:"100%",padding:9,borderRadius:8,border:"1px solid var(--border,#dce5dc)",background:"transparent",color:"inherit",font:"inherit"}}/>
      <textarea value={details} onChange={event=>setDetails(event.target.value)} placeholder="شرح، اقدام انجام‌شده یا نتیجه بررسی" rows={3} style={{width:"100%",padding:9,borderRadius:8,border:"1px solid var(--border,#dce5dc)",background:"transparent",color:"inherit",font:"inherit",resize:"vertical"}}/>
@@ -170,7 +173,11 @@ function ExportCaseCard({item,userId,onUpdated}:{item:ExportCaseRow;userId:strin
       <select value={responsibleParty} onChange={event=>setResponsibleParty(event.target.value)} style={{padding:8,borderRadius:8,border:"1px solid var(--border,#dce5dc)",background:"var(--surface,#fff)",color:"inherit"}}>{Object.entries(partyLabels).map(([v,l])=><option key={v} value={v}>{l}</option>)}</select>
      </div>
      <input value={country} onChange={event=>setCountry(event.target.value)} placeholder="کشور یا بازار مرتبط (اختیاری)" style={{width:"100%",padding:9,borderRadius:8,border:"1px solid var(--border,#dce5dc)",background:"transparent",color:"inherit",font:"inherit"}}/>
-     <input value={sourceUrl} onChange={event=>setSourceUrl(event.target.value)} placeholder="پیوند منبع معتبر https:// (اختیاری)" type="url" style={{width:"100%",padding:9,borderRadius:8,border:"1px solid var(--border,#dce5dc)",background:"transparent",color:"inherit",font:"inherit"}}/>
+     <input value={sourceName} onChange={event=>setSourceName(event.target.value)} placeholder="نام مرجع یا عنوان مدرک (اختیاری)" style={{width:"100%",padding:9,borderRadius:8,border:"1px solid var(--border,#dce5dc)",background:"transparent",color:"inherit",font:"inherit"}}/>
+     <input value={sourceUrl} onChange={event=>setSourceUrl(event.target.value)} placeholder="پیوند منبع یا مدرک https:// (اختیاری)" type="url" style={{width:"100%",padding:9,borderRadius:8,border:"1px solid var(--border,#dce5dc)",background:"transparent",color:"inherit",font:"inherit"}}/>
+     <label style={{display:"grid",gap:4,fontSize:12}}>تاریخ بررسی اعلام‌شده منبع (اختیاری)
+      <input type="date" value={sourceCheckedAt} onChange={event=>setSourceCheckedAt(event.target.value?new Date(event.target.value+"T12:00:00").toISOString(): "")} style={{width:"100%",padding:9,borderRadius:8,border:"1px solid var(--border,#dce5dc)",background:"transparent",color:"inherit",font:"inherit"}}/>
+     </label>
      <button type="submit" disabled={saving||!title.trim()} style={{justifySelf:"start",padding:"8px 12px",borderRadius:8,border:"1px solid #6c9b73",background:"#edf7ed",color:"#285b35",font:"inherit",cursor:"pointer"}}>{saving?"در حال ثبت…":"ثبت در دفترچه پرونده"}</button>
     </form>
     {error&&<div className="notice warning" role="alert">{error}</div>}
