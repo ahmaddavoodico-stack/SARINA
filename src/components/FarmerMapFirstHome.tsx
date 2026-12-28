@@ -142,7 +142,7 @@ export default function FarmerMapFirstHome({session,onOpenFarms,onNavigate}:{ses
     if(totalAreaError)throw totalAreaError;
     setFarms(current=>current.map(item=>item.id===farm.id?{...item,total_area:totalAreaHa,area_unit:"hectare"}:item));
    }
-   const centroid=boundaryDraft.reduce((acc,point,index)=>{const next=boundaryDraft[(index+1)%boundaryDraft.length],cross=point.lng*next.lat-next.lng*point.lat;return{area2:acc.area2+cross,lng:acc.lng+(point.lng+next.lng)*cross,lat:acc.lat+(point.lat+next.lat)*cross};},{area2:0,lng:0,lat:0});
+   const centroid=boundaryDraft.reduce<{area2:number;lng:number;lat:number}>((acc,point,index)=>{const next=boundaryDraft[(index+1)%boundaryDraft.length],cross=point.lng*next.lat-next.lng*point.lat;return{area2:acc.area2+cross,lng:acc.lng+(point.lng+next.lng)*cross,lat:acc.lat+(point.lat+next.lat)*cross};},{area2:0,lng:0,lat:0});
    const boundaryCenter=Math.abs(centroid.area2)>1e-12?{lat:centroid.lat/(3*centroid.area2),lng:centroid.lng/(3*centroid.area2)}:boundaryDraft.reduce((point,next)=>({lat:point.lat+next.lat/boundaryDraft.length,lng:point.lng+next.lng/boundaryDraft.length}),{lat:0,lng:0});
    const center=boundaryCapture?.source==="device_gps"?{lat:boundaryCapture.lat,lng:boundaryCapture.lng}:boundaryCenter;
    const locationPayload={latitude:center.lat,longitude:center.lng,location_source:boundaryCapture?.source==="device_gps"?"device_gps":"user_pin",precision_m:boundaryCapture?.source==="device_gps"?boundaryCapture.accuracy:null,is_primary:true,confirmed_by_user:true,captured_at:new Date().toISOString()};
