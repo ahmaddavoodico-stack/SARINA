@@ -11,6 +11,7 @@ import { Roads, Waterways, BuriedPipes, Structures, Sensors } from './Infrastruc
 import Selection from './Selection.jsx';
 import SurroundingVegetation from './SurroundingVegetation.jsx';
 import BirdFlight from './BirdFlight.jsx';
+import FarmAmbientAudio from './FarmAmbientAudio.jsx';
 import { plotHeight } from './geometry.js';
 import { FarmBuildingModel, PrefabricatedPoolModel, EarthenPondModel } from './StructureArchitecture.jsx';
 
@@ -296,6 +297,7 @@ export default function Experience({ shadowMapSize, infrastructureApproved = fal
   return (
     <>
       <Environment geometry={geometry} farmLocation={farmLocation} shadowMapSize={shadowMapSize} />
+      <FarmAmbientAudio hasWater={Boolean((model.waterways || []).length || (model.structures || []).some((item) => /pool|pond|reservoir|canal/i.test(String(item.type || item.kind || ''))))} />
       {cameraMode === 'firstPerson' ? <FirstPersonRig model={model} /> : <CameraRig model={model} />}
       {on('plot') && (
         <Terrain plot={model.plot} soil={on('soil') ? model.soil : []} ring={geometry.ring} elevation={geometry.elevation} waterways={model.waterways}
