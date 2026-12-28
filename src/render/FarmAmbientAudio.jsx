@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Html } from '@react-three/drei';
 
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 
@@ -40,6 +39,7 @@ export default function FarmAmbientAudio({ hasWater = false }) {
   const [weather, setWeather] = useState(null);
   const graph = useRef(null);
   const chirpTimer = useRef(null);
+  const windTimer = useRef(null);
   const enabledRef = useRef(false);
   const volumeRef = useRef(45);
   const weatherRef = useRef(null);
@@ -59,7 +59,8 @@ export default function FarmAmbientAudio({ hasWater = false }) {
     const masterLevel = enabledRef.current ? volumeRef.current / 100 : 0;
     audio.master.gain.setTargetAtTime(masterLevel, now, 0.35);
     audio.rain.gain.gain.setTargetAtTime(rainLevel, now, 0.8);
-    audio.wind.gain.gain.setTargetAtTime(windLevel, now, 1.1);
+    // Wind is rendered as occasional soft gusts rather than a constant drone.
+    if (windLevel <= 0.001) audio.wind.gain.gain.setTargetAtTime(0, now, 0.8);
     audio.water.gain.gain.setTargetAtTime(waterLevel, now, 1.2);
   }, [hasWater]);
 
@@ -78,6 +79,24 @@ export default function FarmAmbientAudio({ hasWater = false }) {
       wind: makeNoiseChannel(context, buffer, master, 'lowpass', 360, 0.6),
       water: makeNoiseChannel(context, buffer, master, 'bandpass', 850, 0.35),
     };
+  }, []);
+
+  const scheduleWindPulse = useCallback(() => {
+    if (windTimer.current) window.clearTimeout(windTimer.current);
+    const pulse = () => {
+      const audio = graph.current;
+      const current = weatherRef.current;
+      if (!audio || !enabledRef.current || audio.context.state !== 'running') return;
+      const wind = Math.max(Number(current?.windSpeed) || 0, (Number(current?.windGusts) || 0) * 0.72);
+      const level = wind > 3 ? clamp(0.08 + (wind - 3) * 0.022, 0, 0.3) : 0;
+      const now = audio.context.currentTime;
+      const gain = audio.wind.gain.gain;
+      gain.cancelScheduledValues(now);
+      gain.setTargetAtTime(level, now, 0.9);
+      gain.setTargetAtTime(0, now + 1.7, 0.8);
+      windTimer.current = window.setTimeout(pulse, 3800 + Math.random() * 2600);
+    };
+    windTimer.current = window.setTimeout(pulse, 900 + Math.random() * 1800);
   }, []);
 
   const chirp = useCallback(() => {
@@ -122,10 +141,12 @@ export default function FarmAmbientAudio({ hasWater = false }) {
       if (document.visibilityState === 'hidden') {
         void context.suspend();
         if (chirpTimer.current) window.clearTimeout(chirpTimer.current);
+        if (windTimer.current) window.clearTimeout(windTimer.current);
       } else if (enabledRef.current) {
         void context.resume().then(() => {
           updateLevels();
           chirpTimer.current = window.setTimeout(chirp, 3500 + Math.random() * 5000);
+          scheduleWindPulse();
         }).catch(() => {});
       }
     };
@@ -135,12 +156,13 @@ export default function FarmAmbientAudio({ hasWater = false }) {
       window.removeEventListener('sarina:farm-weather', receiveWeather);
       document.removeEventListener('visibilitychange', onVisibility);
       if (chirpTimer.current) window.clearTimeout(chirpTimer.current);
+      if (windTimer.current) window.clearTimeout(windTimer.current);
       if (graph.current) {
         graph.current.context.close().catch(() => {});
         graph.current = null;
       }
     };
-  }, [chirp, updateLevels]);
+  }, [chirp, scheduleWindPulse, updateLevels]);
 
   const toggleAudio = async () => {
     if (enabledRef.current) {
@@ -148,6 +170,7 @@ export default function FarmAmbientAudio({ hasWater = false }) {
       setEnabled(false);
       updateLevels();
       if (chirpTimer.current) window.clearTimeout(chirpTimer.current);
+      if (windTimer.current) window.clearTimeout(windTimer.current);
       return;
     }
     try {
@@ -159,6 +182,7 @@ export default function FarmAmbientAudio({ hasWater = false }) {
       setEnabled(true);
       updateLevels();
       chirp();
+      scheduleWindPulse();
     } catch {
       enabledRef.current = false;
       setEnabled(false);
@@ -172,20 +196,17 @@ export default function FarmAmbientAudio({ hasWater = false }) {
     updateLevels();
   };
 
-  const weatherLabel = weather
-    ? ((Number(weather.precipitation) > 0.1 || Number(weather.rain) > 0.1) ? 'باران' : (Number(weather.windSpeed) >= 8 ? 'باد' : 'صدای محیط'))
-    : 'هواشناسی در انتظار · صدای پرندگان';
-
   return (
-    <Html fullscreen zIndexRange={[30, 0]}>
-      <div dir="rtl" style={{ position: 'absolute', right: 10, bottom: 10, display: 'flex', alignItems: 'center', gap: 7, padding: '7px 9px', borderRadius: 14, background: '#ffffffed', border: '1px solid #cbd9c8', boxShadow: '0 2px 10px #203b2825', color: '#294a34', font: '700 11px system-ui', pointerEvents: 'auto' }}>
-        <button type="button" onClick={toggleAudio} aria-pressed={enabled} title={enabled ? 'خاموش کردن صدای مزرعه' : 'روشن کردن صدای مزرعه'}
-          style={{ border: 0, borderRadius: 10, background: enabled ? '#236b3d' : '#edf4eb', color: enabled ? '#fff' : '#31543c', padding: '8px 10px', font: 'inherit', whiteSpace: 'nowrap' }}>
-          {enabled ? '🔊 صدای مزرعه روشن' : '🔈 صدای مزرعه خاموش'}
-        </button>
-        <span style={{ whiteSpace: 'nowrap', opacity: 0.78 }}>{weatherLabel}</span>
-        {enabled && <input aria-label="میزان صدای مزرعه" title="میزان صدا" type="range" min="0" max="80" value={volume} onChange={changeVolume} style={{ width: 62, accentColor: '#39834f' }} />}
-      </div>
-    </Html>
+    <div dir="rtl" style={{ position: 'absolute', left: 12, bottom: 12, zIndex: 20, pointerEvents: 'auto' }}>
+      <button type="button" onClick={toggleAudio} aria-pressed={enabled}
+        aria-label={enabled ? 'خاموش کردن صدای محیط مزرعه' : 'روشن کردن صدای محیط مزرعه'}
+        title={enabled ? 'خاموش کردن صدا' : 'روشن کردن صدا'}
+        style={{ width: 46, height: 46, display: 'grid', placeItems: 'center', border: '1px solid #cbd9c8', borderRadius: '50%', background: enabled ? '#236b3d' : '#ffffffed', color: enabled ? '#fff' : '#31543c', boxShadow: '0 3px 12px #203b2840', cursor: 'pointer', padding: 0 }}>
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="M4 9v6h4l5 4V5L8 9H4Z" />
+          {enabled ? <><path d="M16 9a5 5 0 0 1 0 6" /><path d="M18.5 6.5a8.5 8.5 0 0 1 0 11" /></> : <path d="m17 9 5 6m0-6-5 6" />}
+        </svg>
+      </button>
+    </div>
   );
 }
