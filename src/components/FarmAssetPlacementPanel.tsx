@@ -229,6 +229,24 @@ export default function FarmAssetPlacementPanel({ farmId, fields, placementEnabl
     setScale(currentScale);
     beginPlacement({ kind, scale: currentScale, name: String(data.asset_name || def.label), yawRad, editAssetId: assetId }, local);
     lockPlacement();
+    // Editing must recenter the camera on this exact asset so orbit gestures
+    // rotate around the selected structure, not the farm's previous target.
+    const elevation = sceneGeometry?.elevation || { baseMeters: 0.9, slopePercent: { x: 0, z: 0 } };
+    const assetY = Number(elevation.baseMeters || 0)
+      + (Number(elevation.slopePercent?.x) || 0) / 100 * local[0]
+      + (Number(elevation.slopePercent?.z) || 0) / 100 * local[1];
+    const currentCameraMode = useFarmStore.getState().cameraMode;
+    if (currentCameraMode !== "isometric") useFarmStore.getState().setCameraMode("isometric");
+    window.requestAnimationFrame(() => {
+      window.dispatchEvent(new CustomEvent("sarina:focus-asset-select", {
+        detail: {
+          x: local[0], y: assetY, z: local[1],
+          width: def.width * currentScale,
+          depth: def.depth * currentScale,
+          height: def.height * currentScale,
+        },
+      }));
+    });
   }
 
   function changeScale(value: number) {
@@ -252,7 +270,7 @@ export default function FarmAssetPlacementPanel({ farmId, fields, placementEnabl
     }
     const p = projection.toWgs84(activePoint[0], activePoint[1]);
     const def = catalog[intent.kind];
-    const visualScale = Math.max(0.5, Math.min(8, scale));
+    const visualScale = Math.max(0.5, Math.min(8, Number(activeDraft?.scale) || scale));
     const yawRad = Number(activeDraft?.yawRad) || 0;
     const payload = {
       farm_id: farmId,
