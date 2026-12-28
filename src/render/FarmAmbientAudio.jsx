@@ -86,7 +86,9 @@ export default function FarmAmbientAudio({ hasWater = false }) {
     if (!audio || !enabledRef.current || audio.context.state !== 'running') return;
     const wind = Math.max(Number(current?.windSpeed) || 0, (Number(current?.windGusts) || 0) * 0.72);
     const raining = (Number(current?.precipitation) || Number(current?.rain) || 0) > 0.1;
-    if (current?.isDay && !raining && wind < 9) {
+    // If weather data has not arrived yet, do not leave the farmer in silence:
+    // use a conservative daytime fallback until the farm's weather state is known.
+    if (current?.isDay !== false && !raining && wind < 9) {
       const now = audio.context.currentTime;
       const oscillator = audio.context.createOscillator();
       const envelope = audio.context.createGain();
@@ -96,7 +98,7 @@ export default function FarmAmbientAudio({ hasWater = false }) {
       oscillator.frequency.exponentialRampToValueAtTime(base * (1.25 + Math.random() * 0.25), now + 0.09);
       oscillator.frequency.exponentialRampToValueAtTime(base * 0.82, now + 0.22);
       envelope.gain.setValueAtTime(0.0001, now);
-      envelope.gain.exponentialRampToValueAtTime(0.13, now + 0.035);
+      envelope.gain.exponentialRampToValueAtTime(0.2, now + 0.035);
       envelope.gain.exponentialRampToValueAtTime(0.0001, now + 0.25);
       oscillator.connect(envelope);
       envelope.connect(audio.master);
@@ -152,6 +154,7 @@ export default function FarmAmbientAudio({ hasWater = false }) {
       if (!graph.current) graph.current = buildGraph();
       if (!graph.current) return;
       await graph.current.context.resume();
+      if (graph.current.context.state !== 'running') throw new Error('AudioContext did not start');
       enabledRef.current = true;
       setEnabled(true);
       updateLevels();
@@ -171,7 +174,7 @@ export default function FarmAmbientAudio({ hasWater = false }) {
 
   const weatherLabel = weather
     ? ((Number(weather.precipitation) > 0.1 || Number(weather.rain) > 0.1) ? 'باران' : (Number(weather.windSpeed) >= 8 ? 'باد' : 'صدای محیط'))
-    : 'در انتظار هواشناسی';
+    : 'هواشناسی در انتظار · صدای پرندگان';
 
   return (
     <Html fullscreen zIndexRange={[30, 0]}>
