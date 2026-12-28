@@ -26,6 +26,82 @@ function profileCropNames(profile:any):string[]{
  return crops.map((crop:any)=>String(crop?.crop_name||crop?.crop_label||crop?.name||"").trim()).filter(Boolean).slice(0,12);
 }
 
+type ExportCaseEntryRow={id:string;entry_type:string;evidence_status:string;responsible_party:string;title:string;details:string|null;source_name:string|null;source_url:string|null;source_checked_at:string|null;country_or_market:string|null;reusable_experience_review:string;created_at:string};
+const entryTypeLabels:Record<string,string>={requirement:"الزام صادراتی",field_research:"تحقیق میدانی",document:"مدرک",decision:"تصمیم",outcome:"نتیجه",note:"یادداشت",connection:"ارتباط"};
+const evidenceLabels:Record<string,string>={verified:"تأییدشده",needs_current_review:"نیازمند بررسی روز",field_research:"نیازمند تحقیق میدانی",experience_recorded:"تجربه ثبت‌شده",unknown:"نامشخص",not_applicable:"قابل اعمال نیست"};
+const partyLabels:Record<string,string>={farmer:"کشاورز",specialist:"متخصص",shared:"مشترک",sarina:"سارینا",buyer:"خریدار"};
+
+function ExportCaseCard({item,userId}:{item:ExportCaseRow;userId:string}){
+ const[entries,setEntries]=useState<ExportCaseEntryRow[]>([]);
+ const[loadingEntries,setLoadingEntries]=useState(false);
+ const[saving,setSaving]=useState(false);
+ const[error,setError]=useState("");
+ const[title,setTitle]=useState("");
+ const[details,setDetails]=useState("");
+ const[entryType,setEntryType]=useState("note");
+ const[evidenceStatus,setEvidenceStatus]=useState("unknown");
+ const[responsibleParty,setResponsibleParty]=useState("farmer");
+ const[sourceUrl,setSourceUrl]=useState("");
+ const[country,setCountry]=useState("");
+ const[expanded,setExpanded]=useState(false);
+ const loadEntries=useCallback(async()=>{
+  setLoadingEntries(true);
+  const result=await db.from("sarina_export_case_entries").select("id,entry_type,evidence_status,responsible_party,title,details,source_name,source_url,source_checked_at,country_or_market,reusable_experience_review,created_at").eq("case_id",item.id).eq("owner_user_id",userId).order("created_at",{ascending:false}).limit(50);
+  setLoadingEntries(false);
+  if(result.error){setError("دریافت یادداشت‌های پرونده انجام نشد.");return;}
+  setEntries((result.data||[]) as ExportCaseEntryRow[]);
+ },[item.id,userId]);
+ useEffect(()=>{if(expanded)void loadEntries();},[expanded,loadEntries]);
+ async function saveEntry(){
+  if(!title.trim()||saving)return;
+  if(sourceUrl.trim()&&!/^https:\/\//i.test(sourceUrl.trim())){setError("نشانی منبع باید با https شروع شود.");return;}
+  setSaving(true);setError("");
+  const result=await db.from("sarina_export_case_entries").insert({
+   case_id:item.id,owner_user_id:userId,created_by:userId,entry_type:entryType,
+   evidence_status:evidenceStatus,responsible_party:responsibleParty,title:title.trim(),
+   details:details.trim()||null,source_url:sourceUrl.trim()||null,
+   source_checked_at:sourceUrl.trim()?new Date().toISOString():null,
+   country_or_market:country.trim()||null
+  }).select("id").maybeSingle();
+  setSaving(false);
+  if(result.error||!result.data){setError("ثبت یافته در پرونده انجام نشد.");return;}
+  setTitle("");setDetails("");setSourceUrl("");setCountry("");
+  await loadEntries();
+ }
+ return <article style={{border:"1px solid var(--border,#e5e7eb)",borderRadius:10,padding:10,display:"grid",gap:6}}>
+  <strong style={{fontSize:13}}>{item.product_name}{item.variety?" · "+item.variety:""}</strong>
+  <small style={{color:"var(--muted,#64748b)"}}>{exportStatusLabels[item.status]||"در جریان"} · {item.destination_markets?.length?item.destination_markets.join("، "):"بازار مقصد هنوز انتخاب نشده"}</small>
+  <details onToggle={event=>setExpanded((event.currentTarget as HTMLDetailsElement).open)}>
+   <summary style={{cursor:"pointer",fontSize:13,color:"var(--accent,#2f6d43)"}}>مشاهده مسیر و ثبت یافته یا تجربه</summary>
+   <div style={{display:"grid",gap:9,paddingTop:10}}>
+    <form onSubmit={event=>{event.preventDefault();void saveEntry();}} style={{display:"grid",gap:8}}>
+     <input value={title} onChange={event=>setTitle(event.target.value)} placeholder="عنوان یافته، الزام یا تجربه" required maxLength={180} style={{width:"100%",padding:9,borderRadius:8,border:"1px solid var(--border,#dce5dc)",background:"transparent",color:"inherit",font:"inherit"}}/>
+     <textarea value={details} onChange={event=>setDetails(event.target.value)} placeholder="شرح، اقدام انجام‌شده یا نتیجه بررسی" rows={3} style={{width:"100%",padding:9,borderRadius:8,border:"1px solid var(--border,#dce5dc)",background:"transparent",color:"inherit",font:"inherit",resize:"vertical"}}/>
+     <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(min(100%,170px),1fr))",gap:7}}>
+      <select value={entryType} onChange={event=>setEntryType(event.target.value)} style={{padding:8,borderRadius:8,border:"1px solid var(--border,#dce5dc)",background:"var(--surface,#fff)",color:"inherit"}}>{Object.entries(entryTypeLabels).map(([v,l])=><option key={v} value={v}>{l}</option>)}</select>
+      <select value={evidenceStatus} onChange={event=>setEvidenceStatus(event.target.value)} style={{padding:8,borderRadius:8,border:"1px solid var(--border,#dce5dc)",background:"var(--surface,#fff)",color:"inherit"}}>{Object.entries(evidenceLabels).map(([v,l])=><option key={v} value={v}>{l}</option>)}</select>
+      <select value={responsibleParty} onChange={event=>setResponsibleParty(event.target.value)} style={{padding:8,borderRadius:8,border:"1px solid var(--border,#dce5dc)",background:"var(--surface,#fff)",color:"inherit"}}>{Object.entries(partyLabels).map(([v,l])=><option key={v} value={v}>{l}</option>)}</select>
+     </div>
+     <input value={country} onChange={event=>setCountry(event.target.value)} placeholder="کشور یا بازار مرتبط (اختیاری)" style={{width:"100%",padding:9,borderRadius:8,border:"1px solid var(--border,#dce5dc)",background:"transparent",color:"inherit",font:"inherit"}}/>
+     <input value={sourceUrl} onChange={event=>setSourceUrl(event.target.value)} placeholder="پیوند منبع معتبر https:// (اختیاری)" type="url" style={{width:"100%",padding:9,borderRadius:8,border:"1px solid var(--border,#dce5dc)",background:"transparent",color:"inherit",font:"inherit"}}/>
+     <button type="submit" disabled={saving||!title.trim()} style={{justifySelf:"start",padding:"8px 12px",borderRadius:8,border:"1px solid #6c9b73",background:"#edf7ed",color:"#285b35",font:"inherit",cursor:"pointer"}}>{saving?"در حال ثبت…":"ثبت در دفترچه پرونده"}</button>
+    </form>
+    {error&&<div className="notice warning" role="alert">{error}</div>}
+    <div style={{borderTop:"1px solid var(--border,#e5e7eb)",paddingTop:8,display:"grid",gap:7}}>
+     <strong style={{fontSize:13}}>سوابق ثبت‌شده</strong>
+     {loadingEntries?<small>در حال دریافت…</small>:entries.length?entries.map(entry=><div key={entry.id} style={{padding:"7px 0",borderBottom:"1px solid var(--border,#e5e7eb)",display:"grid",gap:4}}>
+      <div style={{display:"flex",gap:6,alignItems:"center",flexWrap:"wrap"}}><strong style={{fontSize:13}}>{entry.title}</strong><span className="admin-status-chip">{evidenceLabels[entry.evidence_status]||entry.evidence_status}</span></div>
+      <small style={{color:"var(--muted,#64748b)"}}>{entryTypeLabels[entry.entry_type]||entry.entry_type} · مسئول: {partyLabels[entry.responsible_party]||entry.responsible_party}{entry.country_or_market?" · "+entry.country_or_market:""}</small>
+      {entry.details&&<p style={{margin:0,fontSize:13,lineHeight:1.8}}>{entry.details}</p>}
+      {entry.source_url&&<a href={entry.source_url} target="_blank" rel="noreferrer" style={{fontSize:12,overflowWrap:"anywhere"}}>مشاهده منبع</a>}
+      <small style={{color:"var(--muted,#64748b)"}}>تجربه این مزرعه خصوصی است و تا بررسی جداگانه، به‌عنوان قاعده عمومی استفاده نمی‌شود.</small>
+     </div>):<small style={{color:"var(--muted,#64748b)"}}>هنوز یافته یا تجربه‌ای ثبت نشده است.</small>}
+    </div>
+   </div>
+  </details>
+ </article>;
+}
+
 function FarmExportCard({farm,crops,offers,cases,userId,onOpenSpecialist,onUpdated,onCreateCase,creatingCase}:{farm:FarmRow;crops:CropRow[];offers:OfferCard[];cases:ExportCaseRow[];userId:string;onOpenSpecialist?:()=>void;onUpdated:()=>void;onCreateCase:(productName:string,variety:string|null)=>void;creatingCase:boolean}){
  const[interest,setInterest]=useState<boolean|null>(farm.export_interest);
  const[mode,setMode]=useState(farm.export_responsibility_mode||"");
@@ -79,10 +155,7 @@ function FarmExportCard({farm,crops,offers,cases,userId,onOpenSpecialist,onUpdat
   </div>}
   {cases.length>0&&<div style={{display:"grid",gap:8}}>
    <strong style={{fontSize:13}}>پرونده‌های صادراتی این مزرعه</strong>
-   {cases.map(item=><div key={item.id} style={{border:"1px solid var(--border,#e5e7eb)",borderRadius:10,padding:10,display:"grid",gap:4}}>
-    <strong style={{fontSize:13}}>{item.product_name}{item.variety?" · "+item.variety:""}</strong>
-    <small style={{color:"var(--muted,#64748b)"}}>{exportStatusLabels[item.status]||"در جریان"} · {item.destination_markets?.length?item.destination_markets.join("، "):"بازار مقصد هنوز انتخاب نشده"}</small>
-   </div>)}
+   {cases.map(item=><ExportCaseCard key={item.id} item={item} userId={userId}/>)}
   </div>}
   {interest===true&&<div style={{display:"grid",gap:8}}>
    <strong style={{fontSize:13}}>اگر آماده شروع جدی هستید، پرونده صادراتی محصول را ایجاد کنید.</strong>
