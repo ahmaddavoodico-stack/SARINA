@@ -6,11 +6,11 @@ begin;
 create table if not exists public.sarina_market_intelligence_versions (
   id uuid primary key default gen_random_uuid(),
   product_name text not null check (char_length(btrim(product_name)) between 1 and 160),
-  product_key text generated always as (lower(regexp_replace(btrim(product_name), '\\s+', ' ', 'g'))) stored,
+  product_key text generated always as (lower(regexp_replace(btrim(product_name), '[[:space:]]+', ' ', 'g'))) stored,
   variety text,
-  variety_key text generated always as (lower(regexp_replace(coalesce(btrim(variety), ''), '\\s+', ' ', 'g'))) stored,
+  variety_key text generated always as (lower(regexp_replace(coalesce(btrim(variety), ''), '[[:space:]]+', ' ', 'g'))) stored,
   market_scope text not null check (char_length(btrim(market_scope)) between 1 and 240),
-  market_scope_key text generated always as (lower(regexp_replace(btrim(market_scope), '\\s+', ' ', 'g'))) stored,
+  market_scope_key text generated always as (lower(regexp_replace(btrim(market_scope), '[[:space:]]+', ' ', 'g'))) stored,
   destination_markets text[] not null default '{}',
   summary text not null check (char_length(btrim(summary)) between 2 and 8000),
   findings jsonb not null default '[]'::jsonb check (jsonb_typeof(findings) = 'array'),
@@ -40,7 +40,7 @@ create index if not exists sarina_market_intelligence_product_freshness_idx
   on public.sarina_market_intelligence_versions(product_key, variety_key, valid_until desc, published_at desc)
   where status = 'published';
 
-alter table public.sarina_market_research_drafts
+alter table public.sarina_manus_market_research_drafts
   add column if not exists shared_knowledge_version_id uuid
     references public.sarina_market_intelligence_versions(id) on delete set null,
   add column if not exists shared_knowledge_published_at timestamptz;
@@ -132,9 +132,9 @@ begin
   from unnest(coalesce(p_destination_markets, '{}')) as m
   where length(btrim(m)) between 2 and 80;
 
-  product_key_value := lower(regexp_replace(btrim(p_product_name), '\\s+', ' ', 'g'));
-  variety_key_value := lower(regexp_replace(coalesce(btrim(p_variety), ''), '\\s+', ' ', 'g'));
-  market_scope_key_value := lower(regexp_replace(btrim(draft_row.market_scope), '\\s+', ' ', 'g'));
+  product_key_value := lower(regexp_replace(btrim(p_product_name), '[[:space:]]+', ' ', 'g'));
+  variety_key_value := lower(regexp_replace(coalesce(btrim(p_variety), ''), '[[:space:]]+', ' ', 'g'));
+  market_scope_key_value := lower(regexp_replace(btrim(draft_row.market_scope), '[[:space:]]+', ' ', 'g'));
   validity_date := coalesce(p_valid_until, current_date + 90);
   if validity_date < current_date or validity_date > current_date + 365 then
     raise exception 'VALIDITY_MUST_BE_WITHIN_365_DAYS' using errcode = '22023';
