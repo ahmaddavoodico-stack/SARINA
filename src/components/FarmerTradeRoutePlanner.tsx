@@ -75,9 +75,22 @@ export default function FarmerTradeRoutePlanner({productId,sellerId,unitLabel,de
   }catch(e){setError(e instanceof Error?e.message:"ساخت مسیر تجاری انجام نشد.");}
   finally{setBusy(false);}
  }
+ function editEvidence(itemId:string,key:"source_url"|"provider_name"|"notes",value:string){
+  setItems(old=>old.map(x=>x.id===itemId?{...x,[key]:value}:x));
+ }
  async function updateCheck(item:CheckItem,status:string){
+  if(status==="done"&&(!/^https?:\/\//i.test(item.source_url||"")||!item.provider_name?.trim())){
+   setError("برای تکمیل این مورد، نشانی منبع معتبر و نام مرجع یا ارائه‌دهنده مدرک را ثبت کن.");return;
+  }
   setBusy(true);setError("");setNotice("");
-  try{const {error}=await db.from("marketplace_trade_checklist_items").update({status,updated_at:new Date().toISOString()}).eq("id",item.id).eq("route_id",selectedId).eq("seller_id",sellerId);if(error)throw error;setItems(old=>old.map(x=>x.id===item.id?{...x,status}:x));}
+  try{
+   const {error}=await db.from("marketplace_trade_checklist_items").update({status,source_url:item.source_url||null,provider_name:item.provider_name?.trim()||null,notes:item.notes||null,updated_at:new Date().toISOString()}).eq("id",item.id).eq("route_id",selectedId).eq("seller_id",sellerId);
+   if(error)throw error;
+   const next=items.map(x=>x.id===item.id?{...x,status}:x);setItems(next);
+   const complete=next.length>0&&next.every(x=>x.status==="done"||x.status==="not_applicable");
+   await db.from("marketplace_trade_routes").update({status:complete?"ready_for_quote":"preparing",updated_at:new Date().toISOString()}).eq("id",selectedId).eq("seller_id",sellerId);
+   setRoutes(old=>old.map(x=>x.id===selectedId?{...x,status:complete?"ready_for_quote":"preparing"}:x));
+  }
   catch(e){setError(e instanceof Error?e.message:"به‌روزرسانی چک‌لیست انجام نشد.");}
   finally{setBusy(false);}
  }
@@ -111,7 +124,7 @@ export default function FarmerTradeRoutePlanner({productId,sellerId,unitLabel,de
   {loading?<small>در حال دریافت مسیرها...</small>:routes.length===0?<small>هنوز مقصدی برای این محصول ثبت نشده است.</small>:<>
    <label>پرونده مقصد<select value={selectedId} onChange={e=>setSelectedId(e.target.value)}>{routes.map(x=><option key={x.id} value={x.id}>{x.destination_country} · {x.status==="researching"?"در حال بررسی":x.status==="preparing"?"در حال آماده‌سازی":x.status==="ready_for_quote"?"آماده استعلام":x.status==="in_negotiation"?"در مذاکره":x.status}</option>)}</select></label>
    {selected&&<><div className="farmer-trade-route-summary"><b><Truck size={15}/> {selected.destination_country}</b><small>حمل: {selected.shipment_mode} · شرط تحویل: {selected.incoterm||"تعیین نشده"} · HS: {selected.hs_code||"نیازمند تأیید"}</small><small>پیشرفت بررسی: {completed} از {items.length} مورد تکمیل‌شده</small></div>
-    <div className="farmer-trade-checklist"><b><ClipboardCheck size={16}/> چک‌لیست بررسی مقصد</b>{items.map(item=><div className="farmer-trade-check" key={item.id}><span>{item.title}</span><select value={item.status} disabled={busy} onChange={e=>void updateCheck(item,e.target.value)}><option value="to_check">نیازمند بررسی</option><option value="in_progress">در حال بررسی</option><option value="done">تکمیل با مدرک</option><option value="not_applicable">نامرتبط</option></select></div>)}</div>
+    <div className="farmer-trade-checklist"><b><ClipboardCheck size={16}/> چک‌لیست بررسی مقصد</b>{items.map(item=><div className="farmer-trade-check" key={item.id}><div className="farmer-trade-check-content"><span>{item.title}</span><input aria-label="نشانی مدرک یا منبع رسمی" type="url" placeholder="نشانی منبع رسمی (https://...)" value={item.source_url||""} onChange={e=>editEvidence(item.id,"source_url",e.target.value)}/><input aria-label="نام مرجع صادرکننده" placeholder="نام مرجع / صادرکننده مدرک" value={item.provider_name||""} onChange={e=>editEvidence(item.id,"provider_name",e.target.value)}/></div><select value={item.status} disabled={busy} onChange={e=>void updateCheck(item,e.target.value)}><option value="to_check">نیازمند بررسی</option><option value="in_progress">در حال بررسی</option><option value="done">تکمیل با مدرک</option><option value="not_applicable">نامرتبط</option></select></div>)}</div>
     <div className="farmer-trade-costs"><b>محاسبه هزینه و قیمت هدف · {selected.destination_country}</b><p>همه مبالغ برای هر {unitLabel} هستند. هزینه‌های واقعی را از تأمین‌کننده یا سند معتبر وارد کن.</p>
      <div className="farmer-produce-form">
       <label>ارز<input maxLength={3} value={cost.currency} onChange={e=>setCost(x=>({...x,currency:e.target.value.toUpperCase().replace(/[^A-Z]/g,"").slice(0,3)}))}/></label>
