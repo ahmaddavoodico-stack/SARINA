@@ -63,7 +63,8 @@ function IsoFarmMap({fields,crops,irrigation,recommendations,aiRecommendations,a
 export default function FarmerMapFirstHome({session,onOpenFarms,onNavigate}:{session:Session;onOpenFarms:()=>void;onNavigate:(page:"weekly-plan"|"productivity"|"credits")=>void}){
  const[farms,setFarms]=useState<Farm[]>([]),[selectedFarmId,setSelectedFarmId]=useState("");
  const[fields,setFields]=useState<Field[]>([]),[crops,setCrops]=useState<CropCycle[]>([]);
- const[loading,setLoading]=useState(true),[mapLoading,setMapLoading]=useState(false),[error,setError]=useState("");\n const[boundaryEditorOpen,setBoundaryEditorOpen]=useState(false),[boundaryFieldId,setBoundaryFieldId]=useState(""),[boundaryDraft,setBoundaryDraft]=useState<FarmPoint[]>([]),[boundaryCapture,setBoundaryCapture]=useState<FarmLocationCapture|null>(null),[boundarySaving,setBoundarySaving]=useState(false),[boundaryError,setBoundaryError]=useState("");
+ const[loading,setLoading]=useState(true),[mapLoading,setMapLoading]=useState(false),[error,setError]=useState("");
+ const[boundaryEditorOpen,setBoundaryEditorOpen]=useState(false),[boundaryFieldId,setBoundaryFieldId]=useState(""),[boundaryDraft,setBoundaryDraft]=useState<FarmPoint[]>([]),[boundaryCapture,setBoundaryCapture]=useState<FarmLocationCapture|null>(null),[boundarySaving,setBoundarySaving]=useState(false),[boundaryError,setBoundaryError]=useState("");
  const farm=farms.find(item=>item.id===selectedFarmId)??null;
  useEffect(()=>{
   let active=true;
