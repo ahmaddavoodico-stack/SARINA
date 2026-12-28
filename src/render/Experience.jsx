@@ -196,7 +196,7 @@ function PlacementPreview({ geometry }) {
         <div dir="rtl"
           onPointerDown={(event) => { event.stopPropagation(); event.nativeEvent.stopImmediatePropagation?.(); }}
           onTouchStart={(event) => event.stopPropagation()}
-          style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'center', gap: 8, width: 'min(700px, calc(100vw - 20px))', minWidth: 0, maxWidth: 700, padding: '12px', borderRadius: 16, background: '#fffffffa', border: '2px solid #b8d2bd', boxShadow: '0 8px 24px #203b2850', fontSize: 14 }}>
+          style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'center', gap: 6, width: 'min(460px, calc(100vw - 20px))', minWidth: 0, maxWidth: 460, padding: '8px', borderRadius: 14, background: '#fffffffa', border: '1px solid #b8d2bd', boxShadow: '0 6px 18px #203b2840', fontSize: 12 }}>
           {showControls ? <>
             <span style={{ fontSize: 14, fontWeight: 900, color: '#31543c', maxWidth: 120, overflow: 'hidden', textOverflow: 'ellipsis' }}>{draft.name || 'سازه'}</span>
             {draft.editAssetId && <select aria-label="تغییر نوع سازه" title="تغییر نوع سازه" value={draft.kind} onChange={sendKind}
@@ -212,12 +212,12 @@ function PlacementPreview({ geometry }) {
             </select>}
             {draft.editAssetId ? <>
               {[
-                ['translate', 'جابجایی'],
+                ['translate', 'جابجایی مستقیم'],
                 ['rotate', 'چرخش'],
                 ['scale', 'اندازه'],
               ].map(([mode, label]) => <button key={mode} type="button" aria-pressed={transformMode === mode}
                 onClick={(event) => { event.stopPropagation(); setTransformMode(mode); }}
-                style={{ border: '1px solid #c8d8c6', borderRadius: 11, minHeight: 46, padding: '10px 16px', background: transformMode === mode ? '#236b3d' : '#fff', color: transformMode === mode ? '#fff' : '#31543c', fontSize: 16, fontWeight: 900 }}>{label}</button>)}
+                style={{ border: '1px solid #c8d8c6', borderRadius: 11, minHeight: 40, padding: '8px 12px', background: transformMode === mode ? '#236b3d' : '#fff', color: transformMode === mode ? '#fff' : '#31543c', fontSize: 16, fontWeight: 900 }}>{label}</button>)}
               <span style={{ fontSize: 11, color: '#526b56' }}>{scale.toFixed(1)}×</span>
               <label style={{ display: 'flex', alignItems: 'center', gap: 7, color: '#31543c', fontSize: 12, fontWeight: 800 }}>
                 زاویه
@@ -232,7 +232,7 @@ function PlacementPreview({ geometry }) {
               <input aria-label="تنظیم زاویه سازه" title="تنظیم زاویه" type="range" min="-180" max="180" step="1" value={Math.round(yaw * 180 / Math.PI)} onChange={sendRotation} style={{ width: 66, accentColor: '#39834f', margin: 0 }} />
             </>}
             <button type="button" aria-label={draft.editAssetId ? 'ذخیره تغییرات' : 'تثبیت سازه'} title={draft.editAssetId ? 'ذخیره تغییرات' : 'تثبیت و رفتن به سازه بعدی'} onClick={confirmPlacement}
-              disabled={!locked && !draft.editAssetId} style={{ minWidth: 96, minHeight: 48, border: 0, borderRadius: 11, background: (locked || draft.editAssetId) ? '#238447' : '#aeb9ae', color: 'white', fontSize: 15, fontWeight: 900, padding: '0 16px', cursor: (locked || draft.editAssetId) ? 'pointer' : 'not-allowed' }}>{draft.editAssetId ? 'ذخیره' : '✓'}</button>
+              disabled={!locked && !draft.editAssetId} style={{ minWidth: 96, minHeight: 42, border: 0, borderRadius: 10, background: (locked || draft.editAssetId) ? '#238447' : '#aeb9ae', color: 'white', fontSize: 15, fontWeight: 900, padding: '0 16px', cursor: (locked || draft.editAssetId) ? 'pointer' : 'not-allowed' }}>{draft.editAssetId ? 'ذخیره' : '✓'}</button>
             {draft.editAssetId && <button type="button" onClick={cancelEditing} style={{ height: 29, border: '1px solid #e0c8c2', borderRadius: 9, background: '#fff', color: '#8a4436', padding: '0 8px', fontSize: 12, fontWeight: 800 }}>انصراف</button>}
             <button type="button" aria-label="بستن کنترل‌های سازه" title="بستن کنترل‌ها" onClick={(event) => { event.stopPropagation(); setShowControls(false); }}
               style={{ width: 25, height: 25, border: '1px solid #d5dfd3', borderRadius: '50%', background: '#fff', color: '#526b56', fontSize: 17, lineHeight: '22px', padding: 0, cursor: 'pointer' }}>×</button>
@@ -252,7 +252,7 @@ function PlacementPreview({ geometry }) {
               : draft.kind === 'fish_pond'
                 ? <EarthenPondModel structure={{ type: draft.kind, footprint: { width, depth, height } }} />
                 : <FarmBuildingModel structure={{ type: draft.kind, footprint: { width, depth, height } }} />}
-          {!draft.editAssetId && <mesh
+          {(!draft.editAssetId || transformMode === 'translate') && <mesh
             position={[0, (height + 0.8) / 2, 0]}
             onPointerDown={start}
             onPointerMove={move}
@@ -263,7 +263,7 @@ function PlacementPreview({ geometry }) {
             <meshBasicMaterial transparent opacity={0} depthWrite={false} side={2} />
           </mesh>}
         </group>
-      {draft.editAssetId && <TransformControls
+      {draft.editAssetId && transformMode !== 'translate' && <TransformControls
         object={transformTarget}
         mode={transformMode}
         space="local"
