@@ -192,6 +192,7 @@ function ExportCaseCard({item,userId,onUpdated}:{item:ExportCaseRow;userId:strin
      </div>):<small style={{color:"var(--muted,#64748b)"}}>هنوز یافته یا تجربه‌ای ثبت نشده است.</small>}
     </div>
    </div>
+  </div>
   </details>
  </article>;
 }
