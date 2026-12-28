@@ -254,8 +254,9 @@ async function openFarmGalleryProfile(sellerId, fallbackName) {
      const tileCount = grid.querySelector('[data-post-id="' + post.id + '"] span'); if (tileCount) tileCount.textContent = "♥ " + refreshed.length.toLocaleString(fa ? "fa-IR" : locale);
     } catch { like.disabled = false; like.textContent = fa ? "تلاش دوباره برای پسندیدن" : "Try liking again"; }
    });
+   footer.append(date, like); viewer.addEventListener("click", event => { if (event.target === viewer) viewer.remove(); }); content.append(dismiss, image, category, caption);
    const related = post.related_products || []; if (related.length) { const actions = document.createElement("div"); actions.className = "sarina-gallery-order-actions"; related.forEach(product => { const button = document.createElement("button"); button.type = "button"; button.className = "sarina-gallery-order-button"; button.textContent = (fa ? "سفارش فوری · " : "Quick order · ") + product.name; button.addEventListener("click", () => showOrder(product)); actions.append(button); }); content.append(actions); }
-   footer.append(date, like); viewer.addEventListener("click", event => { if (event.target === viewer) viewer.remove(); }); content.append(dismiss, image, category, caption, footer); viewer.append(content); overlay.append(viewer);
+   content.append(footer); viewer.append(content); overlay.append(viewer);
   }
   posts.forEach(post => {
    const tile = document.createElement("button"); tile.type = "button"; tile.className = "sarina-farm-gallery-item"; tile.dataset.postId = post.id;
