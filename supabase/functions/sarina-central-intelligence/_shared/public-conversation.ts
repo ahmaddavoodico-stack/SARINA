@@ -77,11 +77,15 @@ export function formatMarketResearchReport(draft: Record<string, any>, productNa
   const retail = take(/^خرده.?فروشی\s*[|:：-]\s*/i, 2);
   const wholesale = take(/^عمده.?فروشی\s*[|:：-]\s*/i);
   const importingCountries = take(/^(?:کشورها(?:ی|ي) واردکننده|کشورها(?:ی|ي) خریدار|بازارها(?:ی|ي) واردکننده)\s*[|:：-]\s*/i);
+  const sourceLine = draft.submitted_by === "sarina_knowledge_core"
+    ? "منبع: دانش مشترکِ بررسی‌شده SARINA؛ بدون ایجاد مأموریت تازه برای Manus."
+    : "منبع: گزارش پژوهشی دریافت‌شده از Manus.";
   const summary = typeof draft.summary === "string" && draft.summary.trim()
     ? draft.summary.trim().slice(0, 240)
     : "بازار این محصول در منابع در دسترس بررسی شد.";
   const lines = [
     "خلاصه بازار «" + productName + "»:",
+    sourceLine,
     summary,
     "قیمت فروشگاهی: " + (retail.length ? retail.join("؛ ") : "قیمت خرده‌فروشی قابل اتکا پیدا نشد."),
     "قیمت عمده: " + (wholesale[0] || "قیمت عمده‌فروشی قابل اتکا پیدا نشد؛ قیمت فروشگاهی، قیمت عمده نیست."),
@@ -1566,7 +1570,7 @@ export async function handlePublicConversation(input: {
       .order("report_received_at", { ascending: true }).limit(1).maybeSingle();
     if (pendingResearch?.report_draft_id) {
       const { data: researchDraft } = await serviceClient.from("sarina_manus_market_research_drafts")
-        .select("id,title,market_scope,summary,findings,sources,recommendations,status")
+        .select("id,title,market_scope,summary,findings,sources,recommendations,status,submitted_by")
         .eq("id", pendingResearch.report_draft_id).in("status", ["pending_review", "approved"]).maybeSingle();
       if (researchDraft) {
         marketResearchReport = researchDraft;
@@ -1938,7 +1942,7 @@ Use knowledge_gap only when you cannot give a reliable answer and the question r
                 open_questions: [],
               },
             } });
-            finalAnswer += "\n\n## پیگیری پژوهش بازار\nدرخواست بررسی محصولت را در مسیر پس‌زمینه قرار دادم تا گفت‌وگوی ما معطل تحقیق نشود. هنوز ارسال به Manus یا آماده‌شدن گزارش تأیید نشده است؛ نتیجه را فقط پس از دریافت گزارش مستند به تو ارائه می‌کنم.";
+            finalAnswer += "\n\n## پیگیری پژوهش بازار\nابتدا دانش مشترک و بررسی‌شدهٔ SARINA را جست‌وجو می‌کنم. اگر اطلاعات معتبر و به‌روز موجود باشد همان را به کار می‌برم؛ فقط در صورت وجود خلأ اطلاعاتی، مأموریت تازه‌ای برای Manus لازم خواهد بود.";
           } catch (scheduleError) {
             marketResearchDispatch = { ok: false, status: "unavailable", code: "BACKGROUND_TASK_SCHEDULING_FAILED" };
             console.error("SARINA market research background scheduling failed",
