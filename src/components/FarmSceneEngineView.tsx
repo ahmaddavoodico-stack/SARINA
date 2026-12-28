@@ -768,6 +768,12 @@ export default function FarmSceneEngineView({ farm, fields, crops, height = "cla
   const device = typeof navigator !== "undefined" ? navigator as Navigator & { deviceMemory?: number; connection?: { saveData?: boolean } } : null;
   const lowPowerDevice = !!device && (device.connection?.saveData === true || (device.deviceMemory != null && device.deviceMemory <= 4) || (device.hardwareConcurrency > 0 && device.hardwareConcurrency <= 4));
   const [memoryPressure, setMemoryPressure] = useState(false);
+  const [farmAudioEnabled, setFarmAudioEnabled] = useState(false);
+  useEffect(() => {
+    const onAudioState = (event: Event) => setFarmAudioEnabled(Boolean((event as CustomEvent).detail));
+    window.addEventListener('sarina:farm-audio-state', onAudioState);
+    return () => window.removeEventListener('sarina:farm-audio-state', onAudioState);
+  }, []);
   useEffect(() => {
     const inspectHeap = () => {
       const memory = (performance as Performance & { memory?: { usedJSHeapSize: number; jsHeapSizeLimit: number } }).memory;
@@ -831,6 +837,10 @@ export default function FarmSceneEngineView({ farm, fields, crops, height = "cla
         </FarmSceneRenderBoundary>
       )}
       <FarmAssetPlacementPanel farmId={farm.id} fields={fields} placementEnabled={infrastructureStageActive} />
+      <button type="button" aria-label={farmAudioEnabled ? "خاموش کردن صدای مزرعه" : "روشن کردن صدای مزرعه"} title={farmAudioEnabled ? "خاموش کردن صدا" : "روشن کردن صدا"} aria-pressed={farmAudioEnabled} onClick={() => window.dispatchEvent(new Event('sarina:toggle-farm-audio'))} style={{ position: "absolute", left: 14, bottom: 18, zIndex: 10020, width: 44, height: 44, display: "grid", placeItems: "center", border: 0, borderRadius: "50%", background: "transparent", color: farmAudioEnabled ? "#8ff0a8" : "#fff", filter: "drop-shadow(0 2px 4px #102018e0)", cursor: "pointer", padding: 0, pointerEvents: "auto", WebkitTapHighlightColor: "transparent" }}>
+        <svg viewBox="0 0 24 24" width="27" height="27" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4Z" />{farmAudioEnabled ? <><path d="M16 9a5 5 0 0 1 0 6" /><path d="M18.5 6.5a8.5 8.5 0 0 1 0 11" /></> : <path d="m17 9 5 6m0-6-5 6" />}</svg>
+      </button>
+
       {infrastructureStageActive && showInfrastructurePanel && <div dir="rtl" style={{ position: "absolute", right: 10, top: 10, width: "min(270px, calc(100% - 20px))", zIndex: 2, pointerEvents: "auto", background: "#ffffffed", border: "1px solid #cbd9c8", borderRadius: 12, padding: 9, color: "#294a34", boxShadow: "0 3px 14px #203b2820" }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, marginBottom: 5 }}>
           <span style={{ fontSize: 11, fontWeight: 800 }}>راهنمای مرحلهٔ مزرعه</span>
