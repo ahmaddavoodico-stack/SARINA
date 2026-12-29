@@ -232,3 +232,12 @@ The two-per-day cap and global aggregation are enforced in the database and cent
 - sarina-manus-mcp: ACTIVE version 30, existing custom bearer authentication retained (verify_jwt=false).
 - New shared-topic and daily-dispatch tables have RLS enabled and no anon or authenticated table privileges; only service_role has table access.
 - The queue was empty at verification time: 0 shared topics, 0 request links, and 0 daily reservations. No live Manus research mission was created as part of this deployment.
+
+
+## Autonomous daily public research
+
+SARINA now maintains a curated autonomous research catalog with market and agronomy topics. A daily Supabase Cron job runs at 07:15 UTC, asks the planner for one eligible topic in each domain, and invokes `sarina-autonomous-research-worker` through pg_net. The worker authenticates with a random scheduler token held in Supabase Vault and verified by a service-role-only RPC; the Edge Function has JWT verification disabled only because it performs this explicit custom-token check.
+
+The worker reserves no more than two shared public research slots per UTC day using the existing atomic quota RPC. It sends only the public topic brief, crop/variety and public target markets to Manus. It does not send farmer identities, farm dossiers, private conversations, quantities, or private offers. Manus reports are saved as private drafts. The MCP report-save path links autonomous drafts back to their shared topic; human review and the appropriate knowledge-publication workflow remain mandatory. No report is auto-published.
+
+Initial catalog themes include Barhi/date market access, fresh produce trade, export compliance, date-palm salinity and drainage, irrigation efficiency, integrated pest management, and soil nutrition. Topics rotate based on last selection and active/recent topic state.
