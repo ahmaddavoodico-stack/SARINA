@@ -31,6 +31,8 @@ Deno.serve(async (req: Request) => {
   const url = Deno.env.get("SUPABASE_URL");
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
   const manusKey = Deno.env.get("MANUS_API_KEY");
+  const connectorId = Deno.env.get("MANUS_SARINA_CONNECTOR_ID");
+  const manusProjectId = Deno.env.get("MANUS_PROJECT_ID");
   if (!url || !serviceKey) return reply(503, { ok: false, code: "WORKER_CONFIGURATION_MISSING" });
   const db = createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
   const { data: authorized, error: authError } = await db.rpc("sarina_verify_autonomous_research_scheduler_token", { p_token: token });
@@ -42,7 +44,7 @@ Deno.serve(async (req: Request) => {
       .select("topic_key,research_domain,product_name,status")
       .eq("status", "queued").order("priority_score", { ascending: false }).limit(10);
     return reply(queueCheckError ? 503 : 200, {
-      ok: !queueCheckError, dry_run: true, manus_api_key_configured: Boolean(manusKey),
+      ok: !queueCheckError, dry_run: true, manus_api_key_configured: Boolean(manusKey), sarina_connector_configured: Boolean(connectorId), manus_project_configured: Boolean(manusProjectId),
       queued_topics: queuedCheck ?? [], code: queueCheckError ? "RESEARCH_QUEUE_UNAVAILABLE" : "WORKER_READY_NO_MISSION_CREATED",
     });
   }
@@ -63,14 +65,18 @@ Deno.serve(async (req: Request) => {
     }
     let response: Response; let created: any;
     try {
+      const message: Record<string, unknown> = { content: [{ type: "text", text: buildPrompt(topic) }] };
+      if (connectorId) message.connectors = [connectorId];
+      const taskBody: Record<string, unknown> = {
+        message,
+        title: ("SARINA · " + (topic.research_domain === "market" ? "پژوهش بازار " : "پژوهش کشاورزی ") + topic.product_name).slice(0, 180),
+        agent_profile: "manus-1.6", share_visibility: "private", interactive_mode: false, hide_in_task_list: false,
+      };
+      if (manusProjectId) taskBody.project_id = manusProjectId;
       response = await fetch("https://api.manus.ai/v2/task.create", {
         method: "POST",
         headers: { "x-manus-api-key": manusKey, "Content-Type": "application/json" },
-        body: JSON.stringify({
-          message: { content: [{ type: "text", text: buildPrompt(topic) }] },
-          title: ("SARINA · " + (topic.research_domain === "market" ? "پژوهش بازار " : "پژوهش کشاورزی ") + topic.product_name).slice(0, 180),
-          agent_profile: "manus-1.6", share_visibility: "private", interactive_mode: false, hide_in_task_list: false,
-        }),
+        body: JSON.stringify(taskBody),
         signal: AbortSignal.timeout(30000),
       });
       created = await readJson(response);
