@@ -173,10 +173,11 @@ Deno.serve(async(req:Request)=>{
    media_storage_path:mediaPath,media_mime_type:voiceFile?.type||null,media_file_name:voiceFile?.name||null
   }).select("id,thread_id,source_order_id,sender_type,message_text,reply_to_message_id,source_type,delivery_status,created_at,message_type,media_storage_path,media_mime_type,media_file_name").single();
   if(createError||!created){if(mediaPath)await admin.storage.from(mediaBucket).remove([mediaPath]);return reply(503,{ok:false,code:"MESSAGE_SAVE_FAILED"},origin);}
-  let deliveryStatus="site_only";
+  let deliveryStatus="site_only",sourceChannel="site";
   if(thread.buyer_channel_identity_id){
    const {data:identity,error:identityError}=await admin.from("marketplace_channel_identities")
     .select("id,external_chat_id,channel,identity_status").eq("id",thread.buyer_channel_identity_id).maybeSingle();
+   sourceChannel=identity?.channel||"site";
    if(identityError)deliveryStatus="failed";
    else if(identity?.channel==="bale"&&identity.identity_status==="active"){
     try{
@@ -203,7 +204,7 @@ Deno.serve(async(req:Request)=>{
     .eq("buyer_inbox_thread_id",thread.id).eq("seller_id",thread.seller_id).order("updated_at",{ascending:false}).limit(1);
    if(["telegram","whatsapp"].includes(String(ordersForThread?.[0]?.buyer_reply_channel||"")))deliveryStatus="not_connected";
   }
-  const {data:updatedMessage}=await admin.from("marketplace_buyer_inbox_messages").update({delivery_status:deliveryStatus,source_type:identity?.channel||"site"})
+  const {data:updatedMessage}=await admin.from("marketplace_buyer_inbox_messages").update({delivery_status:deliveryStatus,source_type:sourceChannel})
    .eq("id",created.id).select("id,thread_id,source_order_id,sender_type,message_text,reply_to_message_id,source_type,delivery_status,created_at,message_type,media_storage_path,media_mime_type,media_file_name").single();
   let mediaUrl:string|null=null;
   if(mediaPath){const {data:signed}=await admin.storage.from(mediaBucket).createSignedUrl(mediaPath,3600);mediaUrl=signed?.signedUrl||null;}
