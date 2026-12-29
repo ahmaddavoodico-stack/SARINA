@@ -104,7 +104,7 @@ const messages: Record<string, Record<string, string>> = {
   fa: {
     underReview: "درخواست خرید عمده شما دریافت شد. SARINA در حال بررسی موجودی و ظرفیت عرضه، الزامات کیفیت و استاندارد مقصد، بسته‌بندی، اسناد صادراتی و هزینه‌های حمل است. پس از تکمیل بررسی، پیشنهاد اولیه تفکیک‌شده برای شما ارسال می‌شود.",
     interest: "تمایل شما برای ادامه بررسی پیشنهاد ثبت شد. کشاورز و متخصص محصول اکنون درخواست را بررسی می‌کنند.",
-    approved: "امکان‌سنجی سفارش شما با تأیید کشاورز و متخصص محصول تکمیل شد. برای ادامه مذاکره درباره مقدار، قیمت نهایی، تحویل و شرایط سفارش، وارد بخش «پیام به فروشنده» در SARINA شوید.",
+    approved: "امکان‌سنجی سفارش شما با تأیید کشاورز و متخصص محصول تکمیل شد. برای ادامه مذاکره درباره مقدار، قیمت نهایی، تحویل و شرایط سفارش، وارد بخش «پیام به نماینده محصول» در SARINA شوید.",
     declined: "در شرایط فعلی امکان تأیید این سفارش فراهم نشد. می‌توانید مقدار یا شرایط درخواستی را اصلاح کنید تا دوباره بررسی شود.",
     proposalIntro: "پیشنهاد اولیه صادراتی SARINA", total: "جمع برآورد", validUntil: "اعتبار پیشنهاد تا",
     note: "این پیشنهاد بر اساس اطلاعات و هزینه‌های ثبت‌شده تهیه شده است. موارد برآوردی از موارد مستند یا تأییدشده مشخص شده‌اند و این پیشنهاد به‌تنهایی تعهد فروش یا قرارداد قطعی نیست.",
@@ -113,7 +113,7 @@ const messages: Record<string, Record<string, string>> = {
   en: {
     underReview: "Your wholesale request has been received. SARINA is reviewing available supply, destination quality and standards, packaging, export documents, and shipping costs. An itemized preliminary proposal will follow when the review is complete.",
     interest: "Your interest in proceeding has been recorded. The farmer and product specialist are now reviewing the request.",
-    approved: "Your order feasibility has been confirmed by both the farmer and the product specialist. To continue discussing final quantity, price, delivery, and order terms, open the SARINA 'Message seller' conversation.",
+    approved: "Your order feasibility has been confirmed by both the farmer and the product specialist. To continue discussing final quantity, price, delivery, and order terms, open the SARINA 'Message product representative' conversation.",
     declined: "The order could not be approved under the current conditions. You may revise the quantity or requirements and request another review.",
     proposalIntro: "SARINA preliminary export proposal", total: "Estimated total", validUntil: "Proposal valid until",
     note: "This proposal is based on the recorded information and cost items. Estimates are distinguished from documented or verified items. It is not a binding sale or contract.",
@@ -244,8 +244,10 @@ function buildProposalMessage(inquiry: any, productName: string, costs: any[], l
     productName,
     numberText(Number(inquiry.quantity), locale) + " " + inquiry.unit_label,
     inquiry.origin_country_code + " → " + inquiry.destination_country_code,
-    "",
   ];
+  if (inquiry.destination_location) lines.push("Destination: " + inquiry.destination_location);
+  if (inquiry.delivery_term && inquiry.delivery_term !== "undecided") lines.push("Delivery term: " + inquiry.delivery_term);
+  lines.push("");
   for (const item of costs.filter((x: any) => x.included)) {
     if (item.amount === null || item.amount === undefined) {
       if (item.required) lines.push(item.label + ": " + msg(locale, "pending"));
