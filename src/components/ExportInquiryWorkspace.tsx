@@ -253,7 +253,9 @@ export default function ExportInquiryWorkspace({ mode, userId, farmId }: { mode:
         {visible.map(inquiry => {
           const costs = drafts[inquiry.id] || inquiry.costs || [];
           const pendingInvitation = !!inquiry.expert_request_id && !inquiry.specialist_profile_id;
-          const canDecide = !!inquiry.buyer_interest_at && ["buyer_interested", "awaiting_farmer_approval", "awaiting_specialist_approval"].includes(inquiry.status);
+          const myDecision = mode === "farmer" ? inquiry.farmer_decision : inquiry.specialist_decision;
+          const canDecide = !!inquiry.buyer_interest_at && myDecision === "pending" && ["buyer_interested", "awaiting_farmer_approval", "awaiting_specialist_approval"].includes(inquiry.status);
+          const isFinal = ["approved", "declined", "cancelled", "expired"].includes(inquiry.status);
           const isBusy = busyId === inquiry.id;
           return <article key={inquiry.id} style={{ border: "1px solid var(--expert-border, #dce5dc)", borderRadius: 12, padding: 13, display: "grid", gap: 10 }}>
             <div style={{ display: "flex", justifyContent: "space-between", gap: 10, flexWrap: "wrap" }}>
@@ -296,7 +298,7 @@ export default function ExportInquiryWorkspace({ mode, userId, farmId }: { mode:
                   <strong style={{ fontSize: 13 }}>{cost.label || costLabels[cost.cost_code] || "هزینه دیگر"}</strong>
                   <div style={{ display: "grid", gridTemplateColumns: "minmax(120px,1fr) minmax(100px,1fr)", gap: 8 }}>
                     <label style={{ fontSize: 12 }}>مبلغ ({inquiry.proposal_currency})
-                      <input type="number" min="0" step="0.01" value={cost.amount ?? ""} disabled={inquiry.proposal_status === "sent" || inquiry.status === "approved"} onChange={e => updateCost(inquiry.id, cost.cost_code, { amount: e.target.value })} />
+                      <input type="number" min="0" step="0.01" value={cost.amount ?? ""} disabled={inquiry.proposal_status === "sent" || isFinal} onChange={e => updateCost(inquiry.id, cost.cost_code, { amount: e.target.value })} />
                     </label>
                     <label style={{ fontSize: 12 }}>وضعیت مدرک
                       <select value={cost.evidence_status} disabled={inquiry.proposal_status === "sent" || inquiry.status === "approved"} onChange={e => updateCost(inquiry.id, cost.cost_code, { evidence_status: e.target.value })}>
@@ -308,13 +310,13 @@ export default function ExportInquiryWorkspace({ mode, userId, farmId }: { mode:
                     <input value={cost.source_name || ""} disabled={inquiry.proposal_status === "sent" || inquiry.status === "approved"} onChange={e => updateCost(inquiry.id, cost.cost_code, { source_name: e.target.value })} placeholder="مثلاً استعلام شرکت حمل یا برآورد متخصص" />
                   </label>
                   <div style={{ display: "flex", gap: 12, flexWrap: "wrap", fontSize: 12 }}>
-                    <label><input type="checkbox" checked={!!cost.required} disabled={inquiry.proposal_status === "sent"} onChange={e => updateCost(inquiry.id, cost.cost_code, { required: e.target.checked })} /> الزامی برای پیشنهاد</label>
+                    <label><input type="checkbox" checked={!!cost.required} disabled={inquiry.proposal_status === "sent" || isFinal} onChange={e => updateCost(inquiry.id, cost.cost_code, { required: e.target.checked })} /> الزامی برای پیشنهاد</label>
                     <label><input type="checkbox" checked={!!cost.included} disabled={inquiry.proposal_status === "sent"} onChange={e => updateCost(inquiry.id, cost.cost_code, { included: e.target.checked })} /> محاسبه در جمع</label>
                   </div>
                 </div>)}
-                {inquiry.proposal_status !== "sent" && inquiry.status !== "approved" && <>
+                {inquiry.proposal_status !== "sent" && !isFinal && <>
                   <button type="button" disabled={isBusy} onClick={() => void saveCosts(inquiry)}>ذخیره هزینه‌ها</button>
-                  {mode === "farmer" && inquiry.specialist_profile_id && <button type="button" disabled={isBusy} onClick={() => void sendProposal(inquiry)}><Send size={14} />محاسبه و ارسال پیشنهاد اولیه به خریدار</button>}
+                  {mode === "farmer" && inquiry.specialist_profile_id && ["under_review", "proposal_ready", "needs_revision"].includes(inquiry.status) && <button type="button" disabled={isBusy} onClick={() => void sendProposal(inquiry)}><Send size={14} />محاسبه و ارسال پیشنهاد اولیه به خریدار</button>}
                 </>}
               </div>
             </details>
