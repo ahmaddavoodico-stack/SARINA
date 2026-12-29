@@ -423,8 +423,9 @@ Deno.serve(async (req: Request) => {
         const researchFor = (inquiry: any) => publishedResearch.filter((item: any) => {
           const markets = Array.isArray(item.destination_markets) ? item.destination_markets.map((value: any) => String(value).trim().toUpperCase()) : [];
           const destination = String(inquiry.destination_country_code || "").trim().toUpperCase();
+          const destinationName = countryName(destination, "en").trim().toUpperCase();
           const global = markets.length === 0 || markets.includes("GLOBAL") || markets.includes("ALL") || markets.includes("*");
-          return global || markets.includes(destination);
+          return global || markets.includes(destination) || markets.includes(destinationName);
         });
         return respond(200, { ok: true, inquiries: inquiries.map(x => ({
           ...x, product_name: productMap.get(x.product_id) || "Farm product",
