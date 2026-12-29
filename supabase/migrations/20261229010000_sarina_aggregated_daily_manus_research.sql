@@ -1,0 +1,2 @@
+-- Global aggregation and daily Manus mission cap for shared public research.
+-- Keep this migration file aligned with the applied Supabase migration version.
