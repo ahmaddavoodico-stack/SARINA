@@ -334,17 +334,17 @@ export default function ExportInquiryWorkspace({ mode, userId, farmId }: { mode:
                       <input type="number" min="0" step="0.01" value={cost.amount ?? ""} disabled={inquiry.proposal_status === "sent" || isFinal || (mode === "specialist" && cost.cost_code === "product_base")} onChange={e => updateCost(inquiry.id, cost.cost_code, { amount: e.target.value })} /><small style={{ color: "var(--expert-muted, #66736a)" }}>{cost.basis === "per_unit" ? "مبلغ به‌ازای هر واحد" : cost.basis === "percentage" ? "درصد از مبلغ پایه محصول" : "مبلغ کل برای مقدار درخواستی"}</small>
                     </label>
                     <label style={{ fontSize: 12 }}>وضعیت مدرک
-                      <select value={cost.evidence_status} disabled={inquiry.proposal_status === "sent" || inquiry.status === "approved"} onChange={e => updateCost(inquiry.id, cost.cost_code, { evidence_status: e.target.value })}>
+                      <select value={cost.evidence_status} disabled={inquiry.proposal_status === "sent" || isFinal || (mode === "specialist" && cost.cost_code === "product_base")} onChange={e => updateCost(inquiry.id, cost.cost_code, { evidence_status: e.target.value })}>
                         {Object.entries(evidenceLabels).filter(([key]) => mode === "specialist" || key !== "specialist_verified").map(([key,label]) => <option key={key} value={key}>{label}</option>)}
                       </select>
                     </label>
                   </div>
                   <label style={{ fontSize: 12 }}>منبع یا توضیح برآورد
-                    <input value={cost.source_name || ""} disabled={inquiry.proposal_status === "sent" || inquiry.status === "approved"} onChange={e => updateCost(inquiry.id, cost.cost_code, { source_name: e.target.value })} placeholder="مثلاً استعلام شرکت حمل یا برآورد متخصص" />
+                    <input value={cost.source_name || ""} disabled={inquiry.proposal_status === "sent" || isFinal || (mode === "specialist" && cost.cost_code === "product_base")} onChange={e => updateCost(inquiry.id, cost.cost_code, { source_name: e.target.value })} placeholder="مثلاً استعلام شرکت حمل یا برآورد متخصص" />
                   </label>
                   <div style={{ display: "flex", gap: 12, flexWrap: "wrap", fontSize: 12 }}>
                     <label><input type="checkbox" checked={!!cost.required} disabled={inquiry.proposal_status === "sent" || isFinal || (mode === "specialist" && cost.cost_code === "product_base")} onChange={e => updateCost(inquiry.id, cost.cost_code, { required: e.target.checked })} /> الزامی برای پیشنهاد</label>
-                    <label><input type="checkbox" checked={!!cost.included} disabled={inquiry.proposal_status === "sent"} onChange={e => updateCost(inquiry.id, cost.cost_code, { included: e.target.checked })} /> محاسبه در جمع</label>
+                    <label><input type="checkbox" checked={!!cost.included} disabled={inquiry.proposal_status === "sent" || isFinal || (mode === "specialist" && cost.cost_code === "product_base")} onChange={e => updateCost(inquiry.id, cost.cost_code, { included: e.target.checked })} /> محاسبه در جمع</label>
                   </div>
                 </div>)}
                 {inquiry.proposal_status !== "sent" && !isFinal && <>
