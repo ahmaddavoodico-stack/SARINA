@@ -26,6 +26,7 @@
 .sarina-farm-gallery-item{position:relative;min-width:0;border:1px solid #e3e9e0;border-radius:12px;background:#fff;padding:0;overflow:hidden;text-align:start}
 .sarina-farm-gallery-item img{display:block;width:100%;aspect-ratio:1;object-fit:cover;background:#edf2e9}
 .sarina-farm-gallery-item span{display:block;padding:6px;color:#758278;font-size:10px}
+.sarina-farm-gallery-item.has-order::after{content:attr(data-order-label);position:absolute;top:7px;inset-inline-start:7px;z-index:2;padding:5px 8px;border:1px solid #ffffffb8;border-radius:999px;background:#123f32eF;color:#fff;font-size:9px;font-weight:850;line-height:1.4;box-shadow:0 2px 8px #071c1640;pointer-events:none}
 .sarina-farm-gallery-state{padding:22px 12px;border-radius:12px;background:#f0f4ed;color:#758278;text-align:center;font-size:12px;line-height:1.8}
 .sarina-farm-gallery-lightbox{position:fixed;inset:0;z-index:10001;display:flex;align-items:center;justify-content:center;padding:18px;background:#061b16f2;color:#fff}
 .sarina-farm-gallery-lightbox>div{width:min(560px,100%);display:flex;flex-direction:column;align-items:center;gap:12px}
@@ -296,8 +297,15 @@ async function openFarmGalleryProfile(sellerId, fallbackName) {
    const tile = document.createElement("button"); tile.type = "button"; tile.className = "sarina-farm-gallery-item"; tile.dataset.postId = post.id;
    const image = document.createElement("img"); image.loading = "lazy"; image.src = SARINA_GALLERY_STORAGE + post.image_path.split("/").map(encodeURIComponent).join("/"); image.alt = profile.farm_name || (fa ? "تصویر مزرعه" : "Farm photo");
    const meta = document.createElement("span"); meta.textContent = "♥ " + (counts.get(post.id) || 0).toLocaleString(fa ? "fa-IR" : locale);
-   const caption = document.createElement("small"); caption.textContent = post.caption || "";
-   tile.append(image, meta, caption); tile.addEventListener("click", () => openPhoto(post)); grid.append(tile);
+   tile.append(image, meta);
+   if (post.related_products && post.related_products.length) {
+    tile.classList.add("has-order");
+    tile.dataset.orderLabel = fa ? "🛒 قابل سفارش" : "🛒 Orderable";
+    tile.setAttribute("aria-label", (fa ? "مشاهده تصویر و سفارش محصول مرتبط" : "View photo and order linked product") + " · " + (profile.farm_name || ""));
+   } else {
+    tile.setAttribute("aria-label", fa ? "مشاهده تصویر مزرعه" : "View farm photo");
+   }
+   tile.addEventListener("click", () => openPhoto(post)); grid.append(tile);
   });
  } catch { body.className = "sarina-farm-gallery-state"; body.textContent = fa ? "دریافت پروفایل عمومی مزرعه انجام نشد." : "Could not load the public farm profile."; }
 }
