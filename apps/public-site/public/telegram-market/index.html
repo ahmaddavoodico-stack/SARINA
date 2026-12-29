@@ -278,7 +278,7 @@ function renderCatalog(data){
  const buyer=telegramBuyer||{};account.innerHTML="";const an=document.createElement("strong");an.textContent=buyer.display_name||"SARINA buyer";account.append(an);
  const ap=document.createElement("small");ap.textContent=(data.locale==="fa"?"شماره تماس: ":"Phone: ")+(buyer.contact_phone||"Not registered");account.append(ap);
  const ah=document.createElement("small");ah.textContent=data.locale==="fa"?"حساب شما به هویت مرکزی سارینا متصل است.":"Your Telegram identity is linked to your central SARINA account.";account.append(ah);const countryChange=document.createElement("button");countryChange.className="link-button";countryChange.style.marginTop="12px";countryChange.textContent=t.change;countryChange.addEventListener("click",()=>{showCountryPicker();wireCountryPicker()});account.append(countryChange);panel.append(account);
- const custom=document.createElement("div");custom.className="custom-intro";custom.style.display="none";const ct=document.createElement("strong");ct.textContent=data.locale==="fa"?"خرید سفارشی و عمده":"Custom and bulk purchase";custom.append(ct);const cp=document.createElement("p");cp.textContent=data.locale==="fa"?"محصول، مقدار و قیمت پیشنهادی خود را اعلام کن.":"Tell SARINA what product and quantity you need. The custom-request workflow will be connected in a later step.";custom.append(cp);panel.append(custom);
+ const custom=document.createElement("div");custom.className="custom-intro";custom.style.display="none";const ct=document.createElement("strong");ct.textContent=data.locale==="fa"?"سفارش عمده و صادراتی":"Wholesale and export request";custom.append(ct);const cp=document.createElement("p");cp.textContent=data.locale==="fa"?"محصول، کشور مقصد، مقدار و شرایط بسته‌بندی را مشخص کنید. سارینا امکان عرضه و هزینه‌های صادرات را بررسی می‌کند.":"Choose a product, destination country, quantity and packaging. SARINA will review supply, compliance and export costs.";custom.append(cp);const bulkHost=document.createElement("div");bulkHost.className="bulk-request-host";custom.append(bulkHost);panel.append(custom);
  const assistant=document.createElement("div");assistant.className="custom-intro";assistant.style.display="none";const at=document.createElement("strong");at.textContent="😊 "+(data.locale==="fa"?"پاسخ‌گوی سارینا":"Ask SARINA");assistant.append(at);const apt=document.createElement("p");apt.textContent=data.locale==="fa"?"اتصال گفت‌وگوی هوشمند هنوز آماده نشده است.":"The intelligent conversation service is not connected yet.";assistant.append(apt);panel.append(assistant);
  const search=document.createElement("input");search.className="search";search.placeholder=t.search;panel.append(search);
  const heading=document.createElement("div");heading.className="section-heading";heading.textContent=data.locale==="fa"?"دسته‌بندی محصولات":"Product categories";panel.append(heading);
@@ -288,6 +288,63 @@ function renderCatalog(data){
  const keys=[["fruit","produce","میوه"],["vegetable","veg","سبزی"],["paste","pickle","رب","ترشی"],["egg","تخم"],["dairy","milk","لبنی"],["dry","nut","خشک"]];
  const categories=Array.isArray(data.categories)?data.categories:[];
  const products=Array.isArray(data.products)?data.products:[];
+  const bulkForm=document.createElement("form");bulkForm.style.cssText="display:grid;gap:9px;margin-top:12px";
+  const makeField=(labelText,element)=>{const label=document.createElement("label");label.textContent=labelText;label.style.cssText="display:grid;gap:5px;font-size:13px";label.append(element);return label};
+  const productSelect=document.createElement("select");productSelect.className="search";productSelect.required=true;
+  const emptyProduct=document.createElement("option");emptyProduct.value="";emptyProduct.textContent=data.locale==="fa"?"انتخاب محصول":"Choose a product";productSelect.append(emptyProduct);
+  products.forEach(p=>{const option=document.createElement("option");option.value=p.id;option.textContent=(p.name||"Farm product")+" · "+(p.seller?.display_name||"Farmer");productSelect.append(option)});
+  const requestKind=document.createElement("select");requestKind.className="search";requestKind.innerHTML=data.locale==="fa"?'<option value="bulk">خرید عمده</option><option value="custom">تولید سفارشی</option>':'<option value="bulk">Wholesale purchase</option><option value="custom">Custom production</option>';
+  const quantity=document.createElement("input");quantity.className="search";quantity.type="number";quantity.min="1";quantity.step="any";quantity.required=true;
+  const destination=document.createElement("select");destination.className="search";destination.required=true;
+  entries.forEach(entry=>{const option=document.createElement("option");option.value=entry.code;option.textContent=entry.flag+" "+entry.name+" ("+entry.code+")";destination.append(option)});
+  destination.value=data.country_code||telegramCatalog?.country_code||"";
+  const location=document.createElement("input");location.className="search";location.maxLength=180;location.placeholder=data.locale==="fa"?"شهر، بندر یا محل تحویل":"City, port or delivery location";
+  const packaging=document.createElement("textarea");packaging.className="search";packaging.rows=2;packaging.maxLength=1000;packaging.placeholder=data.locale==="fa"?"نوع بسته‌بندی و شرایط موردنیاز":"Packaging type and requirements";
+  const delivery=document.createElement("select");delivery.className="search";
+  const deliveryOptions=data.locale==="fa"?[["undecided","تعیین شرایط تحویل با SARINA"],["EXW","EXW"],["FCA","FCA"],["FOB","FOB"],["CFR","CFR"],["CIF","CIF"],["DAP","DAP"],["DDP","DDP"]]:[["undecided","To be agreed with SARINA"],["EXW","EXW"],["FCA","FCA"],["FOB","FOB"],["CFR","CFR"],["CIF","CIF"],["DAP","DAP"],["DDP","DDP"]];
+  deliveryOptions.forEach(item=>{const option=document.createElement("option");option.value=item[0];option.textContent=item[1];delivery.append(option)});
+  const buyerMessage=document.createElement("textarea");buyerMessage.className="search";buyerMessage.rows=3;buyerMessage.maxLength=1800;buyerMessage.placeholder=data.locale==="fa"?"توضیحات، استانداردها یا نیازهای خریدار":"Additional requirements, standards or buyer notes";
+  bulkForm.append(makeField(data.locale==="fa"?"محصول":"Product",productSelect),makeField(data.locale==="fa"?"نوع درخواست":"Request type",requestKind),
+   makeField(data.locale==="fa"?"مقدار موردنیاز":"Required quantity",quantity),makeField(data.locale==="fa"?"کشور مقصد":"Destination country",destination),
+   makeField(data.locale==="fa"?"شهر یا بندر مقصد (اختیاری)":"Destination city or port (optional)",location),
+   makeField(data.locale==="fa"?"بسته‌بندی":"Packaging",packaging),makeField(data.locale==="fa"?"شرایط تحویل":"Delivery terms",delivery),
+   makeField(data.locale==="fa"?"نیازها و توضیحات تکمیلی":"Additional requirements",buyerMessage));
+  const consent=document.createElement("label");consent.style.cssText="display:flex;gap:8px;align-items:flex-start;font-size:12px";
+  const consentCheck=document.createElement("input");consentCheck.type="checkbox";consentCheck.required=true;
+  consent.append(consentCheck,document.createTextNode(data.locale==="fa"?"با پردازش اطلاعات برای بررسی و پیگیری درخواست صادراتی موافقم.":"I agree to process my information to assess and track this export request."));
+  const submitBulk=document.createElement("button");submitBulk.type="submit";submitBulk.className="link-button";submitBulk.textContent=data.locale==="fa"?"ارسال درخواست بررسی صادرات":"Submit export feasibility request";
+  bulkForm.append(consent,submitBulk);bulkHost.append(bulkForm);
+  function updateBulkLimits(){
+   const p=products.find(x=>x.id===productSelect.value),min=Number(p?.minimum_order_qty||1);
+   const customAllowed=["made_to_order","stock_and_made_to_order"].includes(p?.supply_mode);
+   requestKind.querySelector('option[value="custom"]').disabled=!customAllowed;
+   if(!customAllowed&&requestKind.value==="custom")requestKind.value="bulk";
+   quantity.min=String(requestKind.value==="custom"?Math.max(min,Number(p?.production_minimum_qty||0)):min);
+   quantity.max=requestKind.value==="custom"?(p?.production_capacity_qty?String(p.production_capacity_qty):""):(p?.available_quantity?String(p.available_quantity):"");
+   quantity.value=quantity.min;
+  }
+  productSelect.addEventListener("change",updateBulkLimits);requestKind.addEventListener("change",updateBulkLimits);
+  let bulkRequestKey=crypto.randomUUID();
+  bulkForm.addEventListener("submit",async event=>{
+   event.preventDefault();const p=products.find(x=>x.id===productSelect.value);
+   if(!p||!p.produce_offer_id){notify(data.locale==="fa"?"برای این محصول پیشنهاد عرضه تأییدشده در دسترس نیست.":"An approved supply offer is not available for this product.");return}
+   if(submitBulk.disabled)return;submitBulk.disabled=true;submitBulk.textContent="…";
+   try{
+    const response=await fetch("https://wwgkiclcpgpdktneovrx.supabase.co/functions/v1/public-marketplace-export-inquiry",{method:"POST",headers:{"Content-Type":"application/json"},
+     body:JSON.stringify({action:"create",buyer_session_token:telegramSessionToken,product_id:p.id,produce_offer_id:p.produce_offer_id,
+      destination_country_code:destination.value,quantity:Number(quantity.value),unit_label:p.unit_label||"unit",request_kind:requestKind.value,
+      packaging_requirements:packaging.value,destination_location:location.value,delivery_term:delivery.value,buyer_message:buyerMessage.value,idempotency_key:bulkRequestKey})});
+    const result=await response.json();
+    if(!response.ok||!result.ok){
+     if(result.code==="DOMESTIC_REQUEST_ROUTE"){notify(data.locale==="fa"?"کشور مقصد با مبدأ محصول یکسان است. برای خرید داخلی از سفارش فوری محصول استفاده کنید.":"The destination matches the product origin. Use the product's quick-order flow for domestic purchases.");showTelegramOrder(p,notify);return;}
+     throw new Error(result.message||result.code||"EXPORT_REQUEST_FAILED");
+    }
+    notify(data.locale==="fa"?"درخواست صادراتی ثبت شد. پس از بررسی موجودی، استانداردها و هزینه‌ها، پیشنهاد برای شما ارسال می‌شود.":"Export request received. SARINA will review supply, standards and costs before sending a proposal.");
+    bulkRequestKey=crypto.randomUUID();bulkForm.reset();destination.value=data.country_code||telegramCatalog?.country_code||"";updateBulkLimits();
+   }catch(error){notify(error instanceof Error?error.message:"Could not submit export request.");}
+   finally{submitBulk.disabled=false;submitBulk.textContent=data.locale==="fa"?"ارسال درخواست بررسی صادرات":"Submit export feasibility request";}
+  });
+
  let selected="all",selectedProductId="";
  const list=document.createElement("div");list.className="products";panel.append(list);
 
@@ -300,10 +357,80 @@ function renderCatalog(data){
   found.forEach(p=>{const card=document.createElement("article");card.className="product"+(selectedProductId===p.id?" selected-product":"");card.dir=data.locale==="fa"?"rtl":"ltr";const src=Array.isArray(p.image_urls)?p.image_urls[0]:p.image_urls;if(typeof src==="string"&&/^https?:/.test(src)){const img=document.createElement("img");img.src=src;img.alt=p.name||"Farm product";img.loading="lazy";img.onerror=()=>{img.replaceWith(makeProductPlaceholder())};card.append(img)}else{card.append(makeProductPlaceholder())}const info=document.createElement("div");info.className="product-info";const name=document.createElement("strong");name.textContent=p.name||"Farm product";info.append(name);if(p.description){const d=document.createElement("p");d.className="sub";d.textContent=p.description;info.append(d)}const meta=document.createElement("div");meta.className="meta";meta.textContent=Number(p.price||0).toLocaleString(data.locale||"en")+" "+(p.currency||"")+" / "+(p.unit_label||"unit")+" · "+Number(p.available_quantity||0).toLocaleString(data.locale||"en")+" "+(p.unit_label||"unit");info.append(meta);const seller=document.createElement("button");seller.type="button";seller.className="seller-profile-link";seller.textContent=(data.locale==="fa"?"فروشنده: ":"Store: ")+(p.seller?.display_name||"Farmer");seller.addEventListener("click",event=>{event.stopPropagation();void openFarmGalleryProfile(p.seller?.id||p.seller_id,p.seller?.display_name)});seller.addEventListener("keydown",event=>event.stopPropagation());info.append(seller);card.append(info);card.style.cursor="pointer";card.setAttribute("role","button");card.tabIndex=0;const selectProduct=()=>{selectedProductId=p.id;draw()};card.addEventListener("click",selectProduct);card.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();selectProduct()}});list.append(card);if(selectedProductId===p.id){const request=document.createElement("div");request.className="account-card purchase-request-card";const requestTitle=document.createElement("strong");requestTitle.textContent=data.locale==="fa"?"درخواست خرید این محصول":"Request this product";const requestText=document.createElement("small");requestText.textContent=data.locale==="fa"?"برای ادامه، مقدار موردنیاز و توضیحات خود را ثبت کنید.":"Continue by entering the quantity and any additional details.";const buy=document.createElement("button");buy.className="buy";buy.type="button";buy.disabled=Boolean(data.stale);buy.textContent=data.stale?(data.locale==="fa"?"در حال به‌روزرسانی…":"Updating…"):(data.locale==="fa"?"ثبت درخواست خرید":"Continue to purchase request");buy.addEventListener("click",()=>showTelegramOrder(p,notify));request.append(requestTitle,requestText,buy);list.append(request)}});
  }
  search.addEventListener("input",draw);draw();
- const nav=document.createElement("nav");nav.className="market-bottom-nav";
+ async function showTelegramHistory(){
+   const box=document.createElement("div");box.className="store-list";box.textContent=data.locale==="fa"?"در حال دریافت سوابق…":"Loading purchase history…";
+   const old=panel.querySelector(".store-list");old?.remove();panel.insertBefore(box,nav);
+   try{
+    const results=await Promise.all([
+     fetch("https://wwgkiclcpgpdktneovrx.supabase.co/functions/v1/public-marketplace-buyer-inbox",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"buyer_list",buyer_session_token:telegramSessionToken})}),
+     fetch("https://wwgkiclcpgpdktneovrx.supabase.co/functions/v1/public-marketplace-export-inquiry",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"buyer_list",buyer_session_token:telegramSessionToken})})
+    ]);
+    const inbox=await results[0].json(),exports=await results[1].json();
+    if(!results[0].ok||!inbox.ok||!results[1].ok||!exports.ok)throw new Error("History unavailable");
+    box.replaceChildren();const exportMap=new Map((exports.inquiries||[]).map(item=>[item.buyer_inbox_thread_id,item]));
+    const threads=inbox.threads||[];
+    if(!threads.length){box.textContent=data.locale==="fa"?"هنوز سابقه خرید یا مذاکره‌ای ثبت نشده است.":"No purchase or negotiation history yet.";return}
+    threads.forEach(thread=>{
+     const exp=exportMap.get(thread.id),order=(thread.orders||[])[0],item=order?.items?.[0]||{};
+     const row=document.createElement("button");row.className="store-row";row.type="button";
+     row.textContent=(exp?exp.product_name+" · "+(data.locale==="fa"?"صادراتی":"Export"):(item.product_name_snapshot||thread.leads?.[0]?.need_description||"Conversation"))+" · "+(exp?exp.status:(order?.status||thread.status||"open"));
+     row.addEventListener("click",()=>openTelegramThread(thread,exp,box));box.append(row);
+    });
+   }catch(error){box.textContent=data.locale==="fa"?"دریافت سوابق ممکن نشد. دوباره تلاش کنید.":"Could not load history. Please try again.";}
+  }
+  async function openTelegramThread(thread,exportInquiry,box){
+   box.replaceChildren();const back=document.createElement("button");back.type="button";back.className="link-button";
+   back.textContent=data.locale==="fa"?"بازگشت به سوابق":"Back to history";back.addEventListener("click",()=>void showTelegramHistory());box.append(back);
+   const heading=document.createElement("strong");heading.textContent=(exportInquiry?.product_name||thread.orders?.[0]?.items?.[0]?.product_name_snapshot||thread.seller?.display_name||"SARINA conversation");
+   heading.style.display="block";heading.style.margin="10px 0";box.append(heading);
+   if(exportInquiry){
+    const status=document.createElement("p");status.textContent=(data.locale==="fa"?"وضعیت: ":"Status: ")+(exportInquiry.status||"under_review");box.append(status);
+    if(exportInquiry.proposal_status==="sent"){
+     const proposal=document.createElement("div");proposal.className="account-card";
+     const total=document.createElement("strong");total.textContent=(data.locale==="fa"?"جمع پیشنهاد: ":"Proposal total: ")+Number(exportInquiry.proposal_total_amount||0).toLocaleString(data.locale||"en")+" "+(exportInquiry.proposal_currency||"");proposal.append(total);
+     (exportInquiry.costs||[]).forEach(cost=>{const line=document.createElement("small");line.style.display="block";line.textContent=cost.label+": "+(cost.amount===null?(data.locale==="fa"?"در انتظار استعلام":"Pending"):Number(cost.amount).toLocaleString(data.locale||"en")+" "+cost.currency);proposal.append(line)});
+     box.append(proposal);
+     if(exportInquiry.status==="proposal_sent"){
+      const interest=document.createElement("button");interest.type="button";interest.className="buy";interest.textContent=data.locale==="fa"?"تمایل به ادامه دارم":"I want to proceed";
+      interest.addEventListener("click",async()=>{interest.disabled=true;try{
+       const r=await fetch("https://wwgkiclcpgpdktneovrx.supabase.co/functions/v1/public-marketplace-export-inquiry",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"buyer_interest",buyer_session_token:telegramSessionToken,inquiry_id:exportInquiry.id})});
+       const d=await r.json();if(!r.ok||!d.ok)throw new Error(d.code||"Could not record interest");
+       notify(data.locale==="fa"?"تمایل شما ثبت شد؛ منتظر تأیید کشاورز و متخصص باشید.":"Your interest is recorded. Please wait for farmer and specialist approval.");await showTelegramHistory();
+      }catch(error){notify(error instanceof Error?error.message:"Could not record interest");interest.disabled=false;}});box.append(interest);
+     }
+    }
+    if(["buyer_interested","awaiting_farmer_approval","awaiting_specialist_approval"].includes(exportInquiry.status)){
+     const wait=document.createElement("p");wait.textContent=data.locale==="fa"?"درخواست شما برای تأیید نهایی نزد کشاورز و متخصص محصول است.":"Your request is awaiting final approval from the farmer and product specialist.";box.append(wait);
+    }
+    if(exportInquiry.status==="approved"){
+     const approved=document.createElement("p");approved.textContent=data.locale==="fa"?"امکان‌سنجی تأیید شد. اکنون می‌توانید مستقیماً با نماینده محصول گفتگو کنید.":"Feasibility approved. You can now message the product representative.";box.append(approved);
+    }
+   }
+   (thread.messages||[]).forEach(message=>{
+    const bubble=document.createElement("div");bubble.className="account-card";bubble.style.margin="7px 0";bubble.style.maxWidth="94%";
+    bubble.style.marginInlineStart=message.sender_type==="buyer"?"auto":"0";
+    const who=document.createElement("small");who.textContent=message.sender_type==="buyer"?(data.locale==="fa"?"شما":"You"):message.sender_type==="seller"?(data.locale==="fa"?"نماینده فروشنده":"Seller representative"):"SARINA";
+    const body=document.createElement("p");body.textContent=message.message_text||"";body.style.whiteSpace="pre-wrap";body.style.margin="5px 0 0";bubble.append(who,body);box.append(bubble);
+   });
+   const canMessage=!exportInquiry||exportInquiry.status==="approved";
+   if(canMessage){
+    const chatTitle=document.createElement("strong");chatTitle.textContent=data.locale==="fa"?"پیام به فروشنده":"Message seller";chatTitle.style.display="block";chatTitle.style.marginTop="12px";box.append(chatTitle);
+    const form=document.createElement("form");form.style.cssText="display:grid;gap:8px;margin-top:8px";
+    const message=document.createElement("textarea");message.className="search";message.rows=3;message.maxLength=2000;message.placeholder=data.locale==="fa"?"پیام خود را برای نماینده محصول بنویسید…":"Write a message to the product representative…";message.required=true;
+    const send=document.createElement("button");send.type="submit";send.className="link-button";send.textContent=data.locale==="fa"?"ارسال پیام":"Send message";form.append(message,send);
+    form.addEventListener("submit",async event=>{event.preventDefault();if(!message.value.trim()||send.disabled)return;send.disabled=true;try{
+     const r=await fetch("https://wwgkiclcpgpdktneovrx.supabase.co/functions/v1/public-marketplace-buyer-inbox",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"buyer_send",buyer_session_token:telegramSessionToken,thread_id:thread.id,seller_id:thread.seller_id,message:message.value.trim()})});
+     const d=await r.json();if(!r.ok||!d.ok)throw new Error(d.code||"MESSAGE_FAILED");
+     const bubble=document.createElement("div");bubble.className="account-card";bubble.style.margin="7px 0 7px auto";
+     const who=document.createElement("small");who.textContent=data.locale==="fa"?"شما":"You";const body=document.createElement("p");body.textContent=message.value.trim();body.style.whiteSpace="pre-wrap";bubble.append(who,body);box.insertBefore(bubble,form);message.value="";notify(data.locale==="fa"?"پیام شما ثبت شد.":"Your message was sent.");
+    }catch(error){notify(error instanceof Error?error.message:"Could not send message");}finally{send.disabled=false;}});box.append(form);
+   }else if(exportInquiry){
+    const wait=document.createElement("small");wait.textContent=data.locale==="fa"?"گفت‌وگوی مستقیم پس از تأیید کشاورز و متخصص فعال می‌شود.":"Direct messaging opens after both farmer and specialist approve the request.";box.append(wait);
+   }
+  }
+  const nav=document.createElement("nav");nav.className="market-bottom-nav";
  const navItems=[["👤 "+(data.locale==="fa"?"حساب من":"My account"),account],["🧾 "+(data.locale==="fa"? "سوابق خرید":t.history),null],["📦 "+t.bulk,custom],["😊 "+(data.locale==="fa"?"پاسخ‌گوی سارینا":"SARINA assistant"),assistant]];
- navItems.forEach(([label,target],i)=>{const b=document.createElement("button");b.type="button";b.textContent=label;b.addEventListener("click",async()=>{[account,custom,assistant].forEach(x=>x.style.display="none");if(i===1){const box=document.createElement("div");box.className="store-list";box.textContent=data.locale==="fa"?"در حال دریافت سوابق…":"Loading purchase history…";const old=panel.querySelector(".store-list");old?.remove();panel.insertBefore(box,nav);try{const r=await fetch("https://wwgkiclcpgpdktneovrx.supabase.co/functions/v1/public-marketplace-buyer-inbox",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"buyer_list",buyer_session_token:telegramSessionToken})});const d=await r.json();if(!r.ok||!d.ok)throw new Error(d.code||"History unavailable");box.replaceChildren();(d.threads||[]).forEach(t=>{const row=document.createElement("button");row.className="store-row";row.type="button";const o=(t.orders||[])[0],it=o?.items?.[0]||{};row.textContent=(it.product_name_snapshot||"Conversation")+" · "+(t.seller?.display_name||"Farmer");row.addEventListener("click",()=>notify("Seller conversation is available in your SARINA purchase history."));box.append(row)});if(!d.threads?.length)box.textContent=data.locale==="fa"?"هنوز سابقه خریدی ثبت نشده است.":"No purchases yet."}catch(e){box.textContent="Could not load purchase history."}}else if(target){target.style.display=target.style.display==="block"?"none":"block";}b.classList.toggle("active")});nav.append(b)});
- panel.append(nav);
+ navItems.forEach(([label,target],i)=>{const b=document.createElement("button");b.type="button";b.textContent=label;b.addEventListener("click",()=>{[account,custom,assistant].forEach(x=>x.style.display="none");panel.querySelector(".store-list")?.remove();if(i===1){void showTelegramHistory();}else if(target){target.style.display=target.style.display==="block"?"none":"block";}b.classList.toggle("active")});nav.append(b)});panel.append(nav);
 }
 function showTelegramOrder(p,notify){
  const fa=telegramCatalog?.locale==="fa";document.getElementById("sarina-quick-order-overlay")?.remove();
