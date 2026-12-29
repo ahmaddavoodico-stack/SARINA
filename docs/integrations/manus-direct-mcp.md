@@ -25,7 +25,10 @@ The deployed Edge Function exposes:
 - `sarina_integration_capabilities` — read-only capability and permission description;
 - `save_market_research_draft` — insert-only private draft submission;
 - `list_market_research_drafts` — list drafts submitted through the integration;
-- `get_market_research_draft` — retrieve one draft by ID;\n- `sarina_agent_heartbeat` — authenticated runtime/capability telemetry;\n- `get_shared_produce_offer_brief` — read only an active farmer-consented offer snapshot;\n- `list_pending_catalog_tasks`, `get_catalog_production_task`, and `save_catalog_draft` — pull-based catalog production workflow.
+- `get_market_research_draft` — retrieve one draft by ID;
+- `sarina_agent_heartbeat` — authenticated runtime/capability telemetry;
+- `get_shared_produce_offer_brief` — read only an active farmer-consented offer snapshot;
+- `list_pending_catalog_tasks`, `get_catalog_production_task`, and `save_catalog_draft` — pull-based catalog production workflow.
 
 The deployed function was observed as ACTIVE (version 1, platform JWT verification disabled because the function performs its own bearer-token authentication). A previous authenticated connection check returned `ok=true`, `database_connected=true`, and `draft_store_ready=true`. These are historical observations, not a live health assertion for every future moment.
 
