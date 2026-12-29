@@ -25,7 +25,7 @@ The deployed Edge Function exposes:
 - `sarina_integration_capabilities` — read-only capability and permission description;
 - `save_market_research_draft` — insert-only private draft submission;
 - `list_market_research_drafts` — list drafts submitted through the integration;
-- `get_market_research_draft` — retrieve one draft by ID.
+- `get_market_research_draft` — retrieve one draft by ID;\n- `sarina_agent_heartbeat` — authenticated runtime/capability telemetry;\n- `get_shared_produce_offer_brief` — read only an active farmer-consented offer snapshot;\n- `list_pending_catalog_tasks`, `get_catalog_production_task`, and `save_catalog_draft` — pull-based catalog production workflow.
 
 The deployed function was observed as ACTIVE (version 1, platform JWT verification disabled because the function performs its own bearer-token authentication). A previous authenticated connection check returned `ok=true`, `database_connected=true`, and `draft_store_ready=true`. These are historical observations, not a live health assertion for every future moment.
 
@@ -71,8 +71,8 @@ The first report is intentionally presented to the project owner for a one-time 
 
 - The connection check has previously succeeded, but a real research-draft save/get round-trip has not yet been verified.
 - The first mission's report quality and Manus performance have not yet been assessed.
-- The current MCP flow is Manus → SARINA (tool calls and draft submission). A secure SCI → Manus mission-dispatch path has not yet been demonstrated.
-- The SCI durable queue primitives exist, but a production worker does not yet consume them.
+- Generic crop-level research now uses the authenticated SCI → Manus API v2 dispatch path and the aggregated daily queue documented below.
+- The separate SCI durable task queue still has no general-purpose worker; the shared market-research queue has its own daily reservation guard and event-driven dispatch path.
 - The current specialist collaboration planner and aggregator still require human review; exception-based automated quality review is a target operating policy, not an active runtime feature.\n- Catalog queue records are created automatically when a farmer shares a produce brief with Manus. Manus must call the new list/get/save tools to consume and complete the task. This is pull-based MCP task pickup, not a push notification or background worker.\n- A saved catalog is private and not yet attached to farmer/expert chat messages. The chat approval workflow and the rule that both parties approve before marketing starts still need implementation.
 - No Manus heartbeat/capacity report has yet been received to support a truthful `ready` status.
 
@@ -94,7 +94,7 @@ Disable or delete the Edge Function and revoke/rotate `SARINA_MANUS_ACCESS_TOKEN
 
 The gateway now exposes `sarina_agent_heartbeat`. It accepts Manus-reported active task count, declared capacity, and the MCP capability names it can access. The gateway persists an authenticated heartbeat and append-only health event for the `manus_market_intelligence` runtime. The existing `sarina_connection_check` also records a capability/connection signal after the database draft store check succeeds.
 
-SCI derives readiness from a fresh heartbeat and capability signal; stale heartbeats become offline and incomplete capability evidence remains responding/unknown. A heartbeat does not enable provider dispatch: `dispatch_enabled` remains false, and there is still no production queue worker or SCI-to-Manus dispatch path.
+SCI derives readiness from a fresh heartbeat and capability signal; stale heartbeats become offline and incomplete capability evidence remains responding/unknown. A heartbeat reports adapter health and capacity only; it does not itself authorize a mission. Generic crop-level market research dispatch is governed separately by the shared research queue and the MANUS_API_KEY secret.
 
 `save_market_research_draft` accepts an optional `external_task_id`. When it matches a mission already registered in SCI, the private draft is linked to that mission and the mission enters owner review. The existing Khuzestan dates → UAE task is recorded as an external mission link; no farmer, farm, or owner identity is fabricated. The owner console can also link a saved Manus draft explicitly. A successful draft save also refreshes or creates a minimal responding runtime signal; this never claims capacity or ready status, and telemetry failure does not invalidate a successfully saved draft.
 
@@ -166,22 +166,21 @@ A Manus catalog is not treated as publishable when the provider stops. Only a su
 The review transaction writes a `catalog_result` notification linked to the catalog task. `SarinaCompanion` reads that notification type alongside market research results and presents the reviewed summary in the farmer's SARINA conversation. Client-side notification inserts remain revoked; only trusted server-side review functions can create notifications. A revision request returns the task to the Manus MCP revision path, and the next saved draft clears the previous review markers.
 
 
-## Farmer chat → Manus market research → next SARINA reply (prepared 2026-12-10)
+## Farmer chat → aggregated Manus research → SARINA shared knowledge
 
-The new implementation is designed for the exact point where a farmer has already identified a crop/variety and explicitly expressed interest in selling or exporting:
+A farmer's explicit product-sales/export interest can create a public crop-level research request. The central handler sends only the product, variety, and selected destination-market set; it does not forward farm identity, production quantities, quality notes, private farm records, or chat history.
 
-1. The central conversation handler reads only the saved crop/variety and explicit sales/export intent from the authenticated farmer's private registration draft.
-2. A private idempotent request row is created in sarina_manus_market_research_requests. The request key is scoped to conversation + product + variety, so repeated chat turns do not create duplicate Manus tasks.
-3. sarina-central-intelligence calls Manus API v2 task.create with a minimized crop-level brief. It excludes farmer identity, farm name, private chat history, farm records and unrelated personal data. Historical yield, when present, is labelled as historical production and never treated as current stock.
-4. A real returned task ID/HTTPS URL is linked to sci_external_missions. SARINA tells the farmer that Manus received the task only after both provider creation and central mission linkage are confirmed.
-5. Manus uses save_market_research_draft to submit a private report. The MCP gateway links that report to the request ledger and marks it report_received. Reports require at least one finding and one dated HTTPS source; the draft remains pending_review.
-6. On the farmer's next SARINA chat turn, the server retrieves the pending report, presents its summary/findings/recommendations/sources, then advances the saved conversation flow to map_design. The report is presented as preliminary evidence, not a guaranteed offer or confirmed sale.
+The request is attached to a global topic key, not dispatched as a separate mission for each farmer. Matching requests from different users increase the same topic's demand count and are linked to the shared result. Topic identity includes product, variety, and destination-market set so unlike research scopes are not accidentally merged.
 
-The mission asks Manus to compare relevant importing countries and, only when the origin country is explicitly known, the domestic market. Every price must identify currency, unit, product/grade, market level, country/market and date. It forbids buyer outreach, publication, price changes and commercial commitments.
+The database reserves at most two shared Manus mission slots per UTC day. It serializes concurrent claims and evaluates queued topics by aggregated request volume and knowledge freshness. A reviewed service-side priority boost can elevate an economically important or urgent regulatory topic. A lower-priority request can trigger dispatch of the highest-priority queued topic instead.
 
-### Deployment gate
+Manus receives only a minimized public research brief. Its report is saved as a private draft and linked to every request associated with that shared topic. A real Manus task ID and HTTPS task URL are required before SARINA can report that a task was dispatched.
 
-This source change includes a new service-role-only table and therefore requires the migration to be reviewed and applied before deploying the updated Edge Functions. Do not deploy the updated sarina-central-intelligence or sarina-manus-mcp while the migration is unapplied. No production database migration or Edge Function deployment is performed by this source-only change.
+Farmers do not receive private Manus drafts. SARINA answers market questions from the current, reviewed, published shared knowledge layer (sarina_market_intelligence_versions). If no suitable published entry exists, SARINA must say that the answer is not yet available; a private draft is not treated as verified knowledge or automatically published.
+
+The existing structured research schema continues to distinguish retail, wholesale, import unit value and farmgate prices; official and non-official regulatory sources; potential leads and confirmed buyers. confirmed_buyers remains empty, and Manus cannot contact buyers, publish listings, change prices, or make commercial commitments.
+
+The two-per-day cap is active, but the queue is currently event-driven. A clock-triggered worker that dispatches queued topics on a quiet day without a new qualifying user request remains a follow-up implementation item. The system must not claim that it automatically runs two missions every calendar day until that worker is deployed.
 
 ## Structured export research contract (2026-12-29)
 
