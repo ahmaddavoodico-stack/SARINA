@@ -8,13 +8,14 @@ type Cost = {
   basis: "per_unit" | "total" | "percentage"; evidence_status: string;
   source_name: string | null; source_url: string | null; required: boolean; included: boolean;
 };
+type ResearchItem = { id: string; product_name: string; variety: string | null; market_scope: string; summary: string; confidence: number | null; evidence_checked_at: string | null; valid_until: string | null; published_at: string | null; version_no: number; sources: any[] };
 type Inquiry = {
   id: string; export_case_id: string; expert_request_id: string | null; specialist_profile_id: string | null;
   farm_id: string; status: string; proposal_status: string; product_name: string; quantity: number | string;
   unit_label: string; origin_country_code: string; destination_country_code: string; destination_location: string | null;
   proposal_currency: string; proposal_total_amount: number | string | null; proposal_expires_at: string | null;
   proposal_version: number; farmer_decision: string; specialist_decision: string; buyer_interest_at: string | null;
-  my_role: string; buyer: { display_name: string } | null; costs: Cost[];
+  my_role: string; buyer: { display_name: string } | null; costs: Cost[]; research?: ResearchItem[];
 };
 
 const db = supabase as any;
@@ -268,6 +269,37 @@ export default function ExportInquiryWorkspace({ mode, userId, farmId }: { mode:
               <span style={{ borderRadius: 20, background: "#eef5ef", padding: "5px 9px", fontSize: 12 }}>{statusLabels[inquiry.status] || inquiry.status}</span>
             </div>
 
+            <details style={{ border: "1px solid var(--expert-border, #dce5dc)", borderRadius: 9, padding: 10, background: "#fbfdfb" }}>
+              <summary style={{ cursor: "pointer", fontWeight: 600, fontSize: 13 }}>دانش منتشرشده SARINA برای مقصد · {(inquiry.research || []).length}</summary>
+              {(inquiry.research || []).length === 0 ? (
+                <p style={{ fontSize: 12, color: "var(--expert-muted, #66736a)", marginBottom: 0 }}>
+                  هنوز دانش منتشرشده و معتبرِ منطبق با این مقصد در دسترس نیست. پیش‌نویس‌های Manus تا بررسی و انتشار انسانی در پیشنهاد تجاری استفاده نمی‌شوند؛ الزامات و هزینه‌ها باید با منبع معتبر بررسی و ثبت شوند.
+                </p>
+              ) : (
+                <div style={{ display: "grid", gap: 10, marginTop: 10 }}>
+                  {(inquiry.research || []).map(item => (
+                    <div key={item.id} style={{ borderTop: "1px solid var(--expert-border, #e5ebe5)", paddingTop: 8 }}>
+                      <strong style={{ fontSize: 13 }}>{item.product_name}{item.variety ? " · " + item.variety : ""}</strong>
+                      <small style={{ display: "block", color: "var(--expert-muted, #66736a)" }}>{item.market_scope} · نسخه {item.version_no} · اطمینان {item.confidence == null ? "نامشخص" : Math.round(Number(item.confidence) * 100) + "%"}</small>
+                      <p style={{ fontSize: 12, whiteSpace: "pre-wrap", margin: "6px 0" }}>{item.summary}</p>
+                      <small style={{ color: "var(--expert-muted, #66736a)" }}>
+                        بررسی شواهد: {item.evidence_checked_at ? new Date(item.evidence_checked_at).toLocaleDateString("fa-IR") : "ثبت نشده"}
+                        {item.valid_until ? " · اعتبار تا " + new Date(item.valid_until).toLocaleDateString("fa-IR") : ""}
+                      </small>
+                      {Array.isArray(item.sources) && item.sources.length > 0 && (
+                        <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 6 }}>
+                          {item.sources.slice(0, 5).map((source: any, index: number) => {
+                            const url = source?.url || source?.source_url || source?.link;
+                            const label = source?.title || source?.name || source?.domain || "منبع " + (index + 1);
+                            return url ? <a key={index} href={url} target="_blank" rel="noreferrer" style={{ fontSize: 12 }}>{label}</a> : <span key={index} style={{ fontSize: 12 }}>{label}</span>;
+                          })}
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </details>
             <div style={{ display: "flex", gap: 14, flexWrap: "wrap", fontSize: 12, color: "var(--expert-muted, #66736a)" }}>
               <span>مبلغ پیشنهاد: {inquiry.proposal_total_amount === null ? "هنوز محاسبه نشده" : Number(inquiry.proposal_total_amount).toLocaleString("fa-IR") + " " + inquiry.proposal_currency}</span>
               <span>وضعیت تأیید کشاورز: {inquiry.farmer_decision === "pending" ? "در انتظار" : inquiry.farmer_decision}</span>
