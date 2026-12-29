@@ -148,7 +148,8 @@ async function bootstrap(initData: string): Promise<ResponseData> {
        ? 0 : Math.max(0, Number(offer.expected_quantity) - Number(offer.reserved_quantity || 0));
      const stockAvailable = p.stock_qty === null ? offerAvailable : Math.min(offerAvailable, Math.max(0, Number(p.stock_qty) - Number(p.reserved_qty || 0)));
      const productionAvailable = p.production_capacity_qty === null || p.production_capacity_qty === undefined
-       ? 0 : Math.max(0, Number(p.production_capacity_qty) - Number(p.production_reserved_qty || 0));
+       ? Math.max(0, offerAvailable - Number(p.production_reserved_qty || 0))
+       : Math.max(0, Number(p.production_capacity_qty) - Number(p.production_reserved_qty || 0));
      const supplyMode = p.supply_mode || "ready_stock";
      const visibleCapacity = supplyMode === "made_to_order" ? productionAvailable
        : supplyMode === "stock_and_made_to_order" ? Math.max(stockAvailable, productionAvailable) : stockAvailable;
