@@ -195,16 +195,46 @@ function moneyText(value: number, currency: string, locale: string): string {
   try { return new Intl.NumberFormat(locale || "en", { style: "currency", currency, maximumFractionDigits: 2 }).format(value); }
   catch { return numberText(value, locale) + " " + currency; }
 }
-const evidenceLabel = (status: string, locale: string) => {
-  const fa = localeKey(locale) === "fa";
-  const en: Record<string,string> = {
-    farmer_declared:"seller-declared", specialist_verified:"specialist-verified", documented:"documented", estimated:"estimated", needs_quote:"quote pending", unknown:"not verified",
-  };
-  const faLabels: Record<string,string> = {
-    farmer_declared:"اعلام‌شده توسط فروشنده", specialist_verified:"تأیید متخصص", documented:"مستند", estimated:"برآوردی", needs_quote:"در انتظار استعلام", unknown:"تأییدنشده",
-  };
-  return (fa ? faLabels : en)[status] || status;
+const evidenceLabels: Record<string, Record<string,string>> = {
+  fa:{farmer_declared:"اعلام‌شده توسط فروشنده",specialist_verified:"تأیید متخصص",documented:"مستند",estimated:"برآوردی",needs_quote:"در انتظار استعلام",unknown:"تأییدنشده"},
+  en:{farmer_declared:"seller-declared",specialist_verified:"specialist-verified",documented:"documented",estimated:"estimated",needs_quote:"quote pending",unknown:"not verified"},
+  ru:{farmer_declared:"заявлено продавцом",specialist_verified:"проверено специалистом",documented:"подтверждено документами",estimated:"оценка",needs_quote:"ожидает расчёта",unknown:"не проверено"},
+  zh:{farmer_declared:"卖家申报",specialist_verified:"专家已核实",documented:"有文件证明",estimated:"估算",needs_quote:"待报价",unknown:"未核实"},
+  ms:{farmer_declared:"dinyatakan penjual",specialist_verified:"disahkan pakar",documented:"berdokumen",estimated:"anggaran",needs_quote:"menunggu sebut harga",unknown:"belum disahkan"},
+  hi:{farmer_declared:"विक्रेता द्वारा घोषित",specialist_verified:"विशेषज्ञ द्वारा सत्यापित",documented:"दस्तावेज़ित",estimated:"अनुमानित",needs_quote:"कोटेशन लंबित",unknown:"असत्यापित"},
+  ur:{farmer_declared:"فروخت کنندہ کا بیان",specialist_verified:"ماہر کی تصدیق",documented:"دستاویزی",estimated:"تخمینی",needs_quote:"قیمت کے انتظار میں",unknown:"غیر تصدیق شدہ"},
+  tg:{farmer_declared:"эълони фурӯшанда",specialist_verified:"тасдиқи мутахассис",documented:"ҳуҷҷатдор",estimated:"тахминӣ",needs_quote:"интизори нархнома",unknown:"тасдиқнашуда"},
+  ar:{farmer_declared:"مصرّح به من البائع",specialist_verified:"تم التحقق من المختص",documented:"موثق بالمستندات",estimated:"تقديري",needs_quote:"بانتظار عرض السعر",unknown:"غير متحقق منه"},
 };
+const costLabels: Record<string, Record<string,string>> = {
+  fa:{product_base:"قیمت پایه محصول",packaging:"آماده‌سازی و بسته‌بندی",export_documents:"اسناد و خدمات صادراتی",inland_transport:"حمل داخلی تا مبدأ خروج",international_freight:"حمل بین‌المللی",insurance:"بیمه حمل",customs_and_destination:"هزینه‌های گمرکی و مقصد",other:"هزینه دیگر"},
+  en:{product_base:"Base product price",packaging:"Preparation and packaging",export_documents:"Export documents and services",inland_transport:"Inland transport to exit point",international_freight:"International freight",insurance:"Cargo insurance",customs_and_destination:"Customs and destination charges",other:"Other costs"},
+  ru:{product_base:"Базовая цена товара",packaging:"Подготовка и упаковка",export_documents:"Экспортные документы и услуги",inland_transport:"Внутренняя доставка до пункта вывоза",international_freight:"Международная перевозка",insurance:"Страхование груза",customs_and_destination:"Таможенные расходы и расходы в стране назначения",other:"Прочие расходы"},
+  zh:{product_base:"产品基础价格",packaging:"准备与包装",export_documents:"出口文件及服务",inland_transport:"至出口口岸的国内运输",international_freight:"国际运输",insurance:"货运保险",customs_and_destination:"目的地海关及相关费用",other:"其他费用"},
+  ms:{product_base:"Harga asas produk",packaging:"Penyediaan dan pembungkusan",export_documents:"Dokumen dan perkhidmatan eksport",inland_transport:"Pengangkutan domestik ke pintu keluar",international_freight:"Pengangkutan antarabangsa",insurance:"Insurans kargo",customs_and_destination:"Caj kastam dan destinasi",other:"Kos lain"},
+  hi:{product_base:"उत्पाद का आधार मूल्य",packaging:"तैयारी और पैकेजिंग",export_documents:"निर्यात दस्तावेज़ और सेवाएँ",inland_transport:"निकास बिंदु तक घरेलू परिवहन",international_freight:"अंतरराष्ट्रीय माल ढुलाई",insurance:"कार्गो बीमा",customs_and_destination:"सीमा शुल्क और गंतव्य शुल्क",other:"अन्य लागत"},
+  ur:{product_base:"مصنوعات کی بنیادی قیمت",packaging:"تیاری اور پیکنگ",export_documents:"برآمدی دستاویزات اور خدمات",inland_transport:"خروجی مقام تک اندرونی ترسیل",international_freight:"بین الاقوامی ترسیل",insurance:"کارگو انشورنس",customs_and_destination:"کسٹم اور منزل کے اخراجات",other:"دیگر اخراجات"},
+  tg:{product_base:"Нархи асосии маҳсулот",packaging:"Омодасозӣ ва бастабандӣ",export_documents:"Ҳуҷҷатҳо ва хизматрасониҳои содиротӣ",inland_transport:"Интиқоли дохилӣ то нуқтаи баромад",international_freight:"Интиқоли байналмилалӣ",insurance:"Суғуртаи бор",customs_and_destination:"Хароҷоти гумрукӣ ва таъинот",other:"Хароҷоти дигар"},
+  ar:{product_base:"السعر الأساسي للمنتج",packaging:"التجهيز والتعبئة",export_documents:"وثائق وخدمات التصدير",inland_transport:"النقل الداخلي إلى نقطة الخروج",international_freight:"الشحن الدولي",insurance:"تأمين الشحنة",customs_and_destination:"الرسوم الجمركية ورسوم الوجهة",other:"تكاليف أخرى"},
+};
+const proposalLabels: Record<string, Record<string,string>> = {
+  fa:{destination:"محل مقصد",deliveryTerm:"شرایط تحویل"},
+  en:{destination:"Destination location",deliveryTerm:"Delivery term"},
+  ru:{destination:"Место назначения",deliveryTerm:"Условия поставки"},
+  zh:{destination:"目的地",deliveryTerm:"交付条款"},
+  ms:{destination:"Lokasi destinasi",deliveryTerm:"Terma penghantaran"},
+  hi:{destination:"गंतव्य स्थान",deliveryTerm:"डिलीवरी शर्त"},
+  ur:{destination:"منزل کا مقام",deliveryTerm:"ترسیل کی شرط"},
+  tg:{destination:"Ҷойи таъинот",deliveryTerm:"Шартҳои таҳвил"},
+  ar:{destination:"موقع الوجهة",deliveryTerm:"شرط التسليم"},
+};
+const evidenceLabel = (status: string, locale: string) => evidenceLabels[localeKey(locale)]?.[status] || evidenceLabels.en[status] || status;
+const costLabel = (code: string, fallback: string, locale: string) => costLabels[localeKey(locale)]?.[code] || costLabels.en[code] || fallback;
+const proposalLabel = (key: string, locale: string) => proposalLabels[localeKey(locale)]?.[key] || proposalLabels.en[key] || key;
+function countryName(code: string, locale: string): string {
+  try { return new Intl.DisplayNames([locale || "en"], { type: "region" }).of(code) || code; }
+  catch { return code; }
+}
 
 async function sendTelegram(chatId: string, text: string): Promise<boolean> {
   if (!TELEGRAM_BOT_TOKEN || !chatId) return false;
@@ -243,20 +273,20 @@ function buildProposalMessage(inquiry: any, productName: string, costs: any[], l
     msg(locale, "proposalIntro"),
     productName,
     numberText(Number(inquiry.quantity), locale) + " " + inquiry.unit_label,
-    inquiry.origin_country_code + " → " + inquiry.destination_country_code,
+    countryName(inquiry.origin_country_code, locale) + " → " + countryName(inquiry.destination_country_code, locale),
   ];
-  if (inquiry.destination_location) lines.push("Destination: " + inquiry.destination_location);
-  if (inquiry.delivery_term && inquiry.delivery_term !== "undecided") lines.push("Delivery term: " + inquiry.delivery_term);
+  if (inquiry.destination_location) lines.push(proposalLabel("destination", locale) + ": " + inquiry.destination_location);
+  if (inquiry.delivery_term && inquiry.delivery_term !== "undecided") lines.push(proposalLabel("deliveryTerm", locale) + ": " + inquiry.delivery_term);
   lines.push("");
   for (const item of costs.filter((x: any) => x.included)) {
     if (item.amount === null || item.amount === undefined) {
-      if (item.required) lines.push(item.label + ": " + msg(locale, "pending"));
+      if (item.required) lines.push(costLabel(item.cost_code, item.label, locale) + ": " + msg(locale, "pending"));
       continue;
     }
     const value = item.basis === "per_unit" ? Number(item.amount) * Number(inquiry.quantity)
       : item.basis === "percentage" ? Number(inquiry.base_unit_price) * Number(inquiry.quantity) * Number(item.amount) / 100
       : Number(item.amount);
-    lines.push(item.label + ": " + moneyText(value, item.currency, locale) + " (" + evidenceLabel(item.evidence_status, locale) + ")");
+    lines.push(costLabel(item.cost_code, item.label, locale) + ": " + moneyText(value, item.currency, locale) + " (" + evidenceLabel(item.evidence_status, locale) + ")");
   }
   lines.push("", msg(locale, "total") + ": " + moneyText(Number(inquiry.proposal_total_amount), inquiry.proposal_currency, locale));
   if (inquiry.proposal_expires_at) {
