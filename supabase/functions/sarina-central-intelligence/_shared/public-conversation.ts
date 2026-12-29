@@ -1585,12 +1585,25 @@ export async function handlePublicConversation(input: {
       if (sharedKnowledgeError) {
         console.error("SARINA published market knowledge lookup failed", sharedKnowledgeError.code ?? "UNKNOWN");
       } else {
+        const marketAliases: Record<string, string> = {
+          "uae": "united arab emirates", "امارات": "united arab emirates",
+          "امارات متحده عربی": "united arab emirates", "هند": "india",
+          "آلمان": "germany", "فرانسه": "france", "امریکا": "united states",
+          "آمریکا": "united states", "ایالات متحده": "united states",
+          "usa": "united states", "us": "united states", "روسیه": "russia",
+          "چین": "china", "مالزی": "malaysia", "پاکستان": "pakistan",
+          "سنگاپور": "singapore", "تاجیکستان": "tajikistan",
+        };
+        const normalizeMarket = (value: string) => {
+          const key = value.normalize("NFKC").trim().toLocaleLowerCase().replace(/\s+/g, " ");
+          return marketAliases[key] ?? key;
+        };
         const requestedMarkets = Array.isArray(pendingResearch.target_markets)
-          ? pendingResearch.target_markets.map((value: string) => value.normalize("NFKC").trim().toLocaleLowerCase()).filter(Boolean)
+          ? pendingResearch.target_markets.map((value: string) => normalizeMarket(value)).filter(Boolean)
           : [];
         const sharedKnowledge = (sharedKnowledgeRows ?? []).find((row: any) => {
           const destinations = Array.isArray(row.destination_markets)
-            ? row.destination_markets.map((value: string) => String(value).normalize("NFKC").trim().toLocaleLowerCase())
+            ? row.destination_markets.map((value: string) => normalizeMarket(String(value)))
             : [];
           return destinations.length === 0 || requestedMarkets.length === 0 ||
             requestedMarkets.every((value: string) => destinations.includes(value));
