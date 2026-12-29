@@ -1564,18 +1564,54 @@ export async function handlePublicConversation(input: {
       }
     }
     const { data: pendingResearch } = await serviceClient.from("sarina_manus_market_research_requests")
-      .select("id,product_name,report_draft_id")
+      .select("id,product_name,variety,target_markets")
       .eq("owner_user_id", profile.id).eq("status", "report_received")
-      .not("report_draft_id", "is", null)
       .order("report_received_at", { ascending: true }).limit(1).maybeSingle();
-    if (pendingResearch?.report_draft_id) {
-      const { data: researchDraft } = await serviceClient.from("sarina_manus_market_research_drafts")
-        .select("id,title,market_scope,summary,findings,sources,recommendations,status,submitted_by")
-        .eq("id", pendingResearch.report_draft_id).in("status", ["pending_review", "approved"]).maybeSingle();
-      if (researchDraft) {
-        marketResearchReport = researchDraft;
-        marketResearchRequestId = pendingResearch.id;
-        marketResearchProductName = pendingResearch.product_name;
+    if (pendingResearch) {
+      // Farmer-facing answers must come from reviewed, published SARINA knowledge,
+      // never directly from a private Manus draft awaiting human review.
+      const productKey = String(pendingResearch.product_name ?? "").normalize("NFKC").trim().toLocaleLowerCase().replace(/\\s+/g, " ");
+      const varietyKey = String(pendingResearch.variety ?? "").normalize("NFKC").trim().toLocaleLowerCase().replace(/\\s+/g, " ");
+      const today = new Date().toISOString().slice(0, 10);
+      const { data: sharedKnowledgeRows, error: sharedKnowledgeError } = await serviceClient
+        .from("sarina_market_intelligence_versions")
+        .select("id,product_name,variety,market_scope,destination_markets,summary,findings,sources,recommendations,confidence,valid_until,published_at")
+        .eq("product_key", productKey)
+        .eq("variety_key", varietyKey)
+        .eq("status", "published")
+        .gte("valid_until", today)
+        .order("published_at", { ascending: false })
+        .limit(20);
+      if (sharedKnowledgeError) {
+        console.error("SARINA published market knowledge lookup failed", sharedKnowledgeError.code ?? "UNKNOWN");
+      } else {
+        const requestedMarkets = Array.isArray(pendingResearch.target_markets)
+          ? pendingResearch.target_markets.map((value: string) => value.normalize("NFKC").trim().toLocaleLowerCase()).filter(Boolean)
+          : [];
+        const sharedKnowledge = (sharedKnowledgeRows ?? []).find((row: any) => {
+          const destinations = Array.isArray(row.destination_markets)
+            ? row.destination_markets.map((value: string) => String(value).normalize("NFKC").trim().toLocaleLowerCase())
+            : [];
+          return destinations.length === 0 || requestedMarkets.length === 0 ||
+            requestedMarkets.every((value: string) => destinations.includes(value));
+        });
+        if (sharedKnowledge) {
+          marketResearchReport = {
+            id: sharedKnowledge.id,
+            title: "دانش تأییدشده بازار · " + sharedKnowledge.product_name,
+            market_scope: sharedKnowledge.market_scope,
+            summary: sharedKnowledge.summary,
+            findings: sharedKnowledge.findings,
+            sources: sharedKnowledge.sources,
+            recommendations: sharedKnowledge.recommendations,
+            status: "approved",
+            submitted_by: "sarina_knowledge_core",
+            confidence: sharedKnowledge.confidence,
+            valid_until: sharedKnowledge.valid_until,
+          };
+          marketResearchRequestId = pendingResearch.id;
+          marketResearchProductName = pendingResearch.product_name;
+        }
       }
     }
   }
@@ -1597,7 +1633,7 @@ export async function handlePublicConversation(input: {
     "MAP DESIGN HANDOFF: During initial farm registration, do not wait for a market discussion before acknowledging a boundary the farmer has just registered. First inspect SERVER-VERIFIED FARM BOUNDARY context. If boundary_available=true, confirm that the saved boundary will be reused and, when reliable environmental layers are available, present the first concise soil/land insight before moving to market exploration. If boundary_available=false, guide the farmer to open the farm map and mark the land corners visually; never ask for coordinate values, KML/GPX, length, width, or orientation. When the farmer is ready for the isometric map, set conversation_flow.current_section to map_design and explain that SARINA will shape the farmer’s own land into an attractive, rotatable model. Ask only for useful crop/row details not already stored. Continue infrastructure, irrigation, vegetation and productivity details in small steps; never restart a topic the farmer has already completed.",
     "BACKGROUND STATUS OUTPUT RULE: Never append a fixed «پیگیری پژوهش بازار» or other background-task footer to ordinary replies. Mention a background task only when its status actually changes, the farmer explicitly asks about it, or a newly received result is relevant. Never repeat a queued/pending status copied from earlier conversation turns. Do not add a market-status section to a soil, map, crop or unrelated answer.",
     "MANUS DISPATCH TRUTH: A conversational promise or a prepared mission description is not a dispatched task. Only say that Manus has received or is researching a task when a trusted server action confirms successful dispatch and returns its external task ID/status. If no market-research dispatch confirmation is available, tell the farmer honestly that the research request is prepared but has not yet been sent; show no researched prices until a completed report with dated, verifiable sources is received.",
-    marketResearchReport ? "A NEW PRIVATE MANUS MARKET RESEARCH REPORT HAS ARRIVED for " + marketResearchProductName + ". The complete report and source details remain stored internally. Present ONLY a concise farmer-facing summary (maximum 5 short sentences, about 90 words) covering the clearest retail price example, wholesale-price availability or absence, importing countries when supported, and the distinction between retail prices and farmer income. Never read or reproduce the full report, long findings, recommendations, source lists or URLs in the chat reply; only the separate short speech_messages are converted to audio. Do not force a topic change after presenting the report. Continue with the farmer’s current question or response. Offer the map-design step only when it is the agreed and contextually useful next step. Treat the research as preliminary pending review; do not claim guaranteed prices or confirmed buyers. Do not say the mission is still running." : "",
+    marketResearchReport ? "A NEW REVIEWED AND PUBLISHED SARINA SHARED MARKET-KNOWLEDGE ENTRY IS AVAILABLE for " + marketResearchProductName + ". The source is the approved shared knowledge layer, not a private Manus draft. Present ONLY a concise farmer-facing summary (maximum 5 short sentences, about 90 words), clearly distinguishing verified evidence from indicative estimates and noting the validity period when relevant. Never reproduce full source lists or URLs in chat. Do not claim guaranteed prices or confirmed buyers. Continue with the farmer’s current question or response." : "",
 
     "VOICE SUMMARY: In every farmer JSON response, include speech_messages as an array of 1–3 short Persian spoken messages. Summarize, do not read the full answer. Each item must be at most 180 characters, sound natural when spoken, avoid URLs/source lists/markdown, and cover the most important result plus the single next action. Preserve urgent warnings and critical constraints. Split genuinely important multi-part information into separate short messages; ordinary replies should use one. The full answer remains in answer for on-screen reading. If the answer is already very short, speech_messages may contain one concise version of it.",
     "The SARINA application has built-in text-to-speech. It synthesizes only the separate short speech_messages queue for a newly received reply; it must never synthesize old conversation history merely because the chat opens. Audio failure or exhausted quota must not affect text delivery or conversation state.",
