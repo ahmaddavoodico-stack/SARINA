@@ -188,7 +188,7 @@ export default function FarmerMapFirstHome({session,onOpenFarms,onNavigate}:{ses
    <section aria-label="کارت پرونده مزرعه" style={{marginBottom:10,padding:"12px 14px",borderRadius:15,border:"1px solid #e0e9df",background:"linear-gradient(135deg,#fff 0%,#f7faf6 100%)",boxShadow:"0 2px 9px rgba(37,76,48,.05)"}}>
     <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:10,flexWrap:"wrap"}}>
      <div style={{minWidth:0}}>
-      <div style={{display:"flex",alignItems:"center",gap:7,color:"#315d40",fontSize:13,fontWeight:850}}><MapPin size={15}/><span>پرونده مزرعه: {farm.farm_name}</span></div>
+      <div style={{display:"flex",alignItems:"center",gap:7,flexWrap:"wrap",color:"#315d40",fontSize:13,fontWeight:850}}><MapPin size={15}/><span>پرونده مزرعه: {farm.farm_name}</span><button type="button" onClick={openBoundaryEditor} aria-label="ویرایش مرز مزرعه" style={{display:"inline-flex",alignItems:"center",justifyContent:"center",gap:5,padding:"6px 9px",borderRadius:9,border:"1px solid #cbdcca",background:"#edf5ec",color:"#326744",font:"inherit",fontSize:10,fontWeight:850,cursor:"pointer",whiteSpace:"nowrap"}}><Pencil size={13}/>ویرایش مرز</button></div>
       <div style={{marginTop:4,color:"#718274",fontSize:10}}>مراحل تکمیل‌شده: {completedStages} از {dossierStages.length}</div>
      </div>
     </div>
@@ -200,7 +200,7 @@ export default function FarmerMapFirstHome({session,onOpenFarms,onNavigate}:{ses
     </div>
    </section>
    <div style={{position:"relative",width:"100%",height:"clamp(280px,58vw,520px)",minHeight:280,maxHeight:520,overflow:"hidden",borderRadius:18,background:"#e8ece3"}}>
-    <button type="button" onClick={openBoundaryEditor} style={{position:"absolute",top:12,right:12,zIndex:5,display:"inline-flex",alignItems:"center",justifyContent:"center",gap:6,padding:"9px 12px",borderRadius:11,border:"1px solid #cbdcca",background:"#ffffffed",color:"#326744",font:"inherit",fontSize:11,fontWeight:850,cursor:"pointer",boxShadow:"0 2px 10px #203b2825"}}><Pencil size={14}/>ویرایش مرز مزرعه</button>
+    
    <Suspense fallback={<div className="empty-state">در حال آماده‌سازی موتور نقشه سه‌بعدی…</div>}><FarmSceneEngineView farm={farm} crops={crops} fields={fields}/></Suspense>
   </div>
   <FarmProductivityCompactLine farmId={farm.id} onOpen={()=>onNavigate("productivity")}/>
