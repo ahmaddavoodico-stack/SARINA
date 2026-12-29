@@ -175,7 +175,7 @@ A farmer's explicit product-sales/export interest can create a public crop-level
 
 The request is attached to a global topic key, not dispatched as a separate mission for each farmer. Matching requests from different users increase the same topic's demand count and are linked to the shared result. Topic identity includes product, variety, and destination-market set so unlike research scopes are not accidentally merged.
 
-The database reserves at most two shared Manus mission slots per UTC day. It serializes concurrent claims and evaluates queued topics by aggregated request volume and knowledge freshness. A reviewed service-side priority boost can elevate an economically important or urgent regulatory topic. A lower-priority request can trigger dispatch of the highest-priority queued topic instead.
+The database reserves at most two shared Manus mission slots per UTC day. It serializes concurrent claims and evaluates queued topics by aggregated request volume and knowledge freshness. An admin-only RPC, sarina_admin_set_shared_research_priority, records a reasoned priority boost (0–100) to elevate an economically important or urgent regulatory topic. A lower-priority request can trigger dispatch of the highest-priority queued topic instead.
 
 Manus receives only a minimized public research brief. Its report is saved as a private draft and linked to every request associated with that shared topic. A real Manus task ID and HTTPS task URL are required before SARINA can report that a task was dispatched.
 
@@ -227,7 +227,7 @@ The two-per-day cap and global aggregation are enforced in the database and cent
 
 ### Production verification
 
-- Supabase migrations applied: 20261229073306, 20261229073449, and 20261229073609.
+- Supabase migrations applied: 20261229073306, 20261229073449, 20261229073609, and 20261229073934.
 - sarina-central-intelligence: ACTIVE version 118, JWT verification enabled.
 - sarina-manus-mcp: ACTIVE version 30, existing custom bearer authentication retained (verify_jwt=false).
 - New shared-topic and daily-dispatch tables have RLS enabled and no anon or authenticated table privileges; only service_role has table access.
