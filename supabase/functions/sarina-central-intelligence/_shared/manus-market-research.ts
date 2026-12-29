@@ -247,9 +247,17 @@ export async function dispatchSarinaMarketResearch(input: MissionInput) {
 
   const apiKey = Deno.env.get("MANUS_API_KEY");
   if (!apiKey) {
+    const failedAt = new Date().toISOString();
     await input.serviceClient.from("sarina_manus_market_research_requests")
-      .update({ status: "unavailable", error_code: "MANUS_API_KEY_NOT_CONFIGURED", updated_at: new Date().toISOString() })
+      .update({ status: "unavailable", error_code: "MANUS_API_KEY_NOT_CONFIGURED", updated_at: failedAt })
       .eq("id", requestId);
+    await input.serviceClient.from("sarina_manus_shared_research_topics")
+      .update({ status: "failed", updated_at: failedAt })
+      .eq("topic_key", topicKey);
+    await input.serviceClient.from("sarina_manus_daily_research_dispatches")
+      .update({ status: "failed" })
+      .eq("topic_key", topicKey)
+      .eq("dispatch_date", failedAt.slice(0, 10));
     return { ok: false, status: "unavailable", code: "MANUS_API_KEY_NOT_CONFIGURED" };
   }
 
