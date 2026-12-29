@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { CheckCircle2, Clock3, Globe2, RefreshCw, Send, ShieldCheck, UserRoundCheck } from "lucide-react";
+import { CheckCircle2, Clock3, Globe2, MessageCircle, RefreshCw, Send, ShieldCheck, UserRoundCheck } from "lucide-react";
 import { supabase } from "../lib/supabase";
 
 type Mode = "farmer" | "specialist";
@@ -61,6 +61,9 @@ export default function ExportInquiryWorkspace({ mode, userId, farmId }: { mode:
   const [busyId, setBusyId] = useState("");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [conversations, setConversations] = useState<Record<string, any>>({});
+  const [chatDrafts, setChatDrafts] = useState<Record<string, string>>({});
+  const [chatLoadingId, setChatLoadingId] = useState("");
 
   const load = useCallback(async () => {
     if (!supabase) return;
@@ -195,6 +198,41 @@ export default function ExportInquiryWorkspace({ mode, userId, farmId }: { mode:
     } finally { setBusyId(""); }
   }
 
+  async function loadConversation(inquiry: Inquiry) {
+    setChatLoadingId(inquiry.id); setError("");
+    try {
+      const { data, error: invokeError } = await db.functions.invoke("farmer-marketplace-buyer-inbox", {
+        body: { action: "specialist_thread", inquiry_id: inquiry.id },
+      });
+      if (invokeError) throw invokeError;
+      if (!data?.ok || !data?.thread) throw new Error(data?.message || data?.code || "دریافت گفت‌وگو انجام نشد.");
+      setConversations(current => ({ ...current, [inquiry.id]: data.thread }));
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "دریافت گفت‌وگو انجام نشد.");
+    } finally { setChatLoadingId(""); }
+  }
+
+  async function sendSpecialistMessage(inquiry: Inquiry) {
+    const message = (chatDrafts[inquiry.id] || "").trim();
+    if (!message) return;
+    setBusyId(inquiry.id); setError(""); setNotice("");
+    try {
+      const { data, error: invokeError } = await db.functions.invoke("farmer-marketplace-buyer-inbox", {
+        body: { action: "specialist_send", inquiry_id: inquiry.id, message },
+      });
+      if (invokeError) throw invokeError;
+      if (!data?.ok || !data?.message) throw new Error(data?.message || data?.code || "ارسال پیام انجام نشد.");
+      setConversations(current => {
+        const previous = current[inquiry.id] || {};
+        return { ...current, [inquiry.id]: { ...previous, messages: [...(previous.messages || []), data.message] } };
+      });
+      setChatDrafts(current => ({ ...current, [inquiry.id]: "" }));
+      setNotice(data.delivery_status === "sent" ? "پیام شما برای خریدار ارسال شد." : "پیام در پرونده ثبت شد، اما تحویل تلگرام تأیید نشد.");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "ارسال پیام انجام نشد.");
+    } finally { setBusyId(""); }
+  }
+
   const title = mode === "farmer" ? "درخواست‌های صادراتی محصولات شما" : "پرونده‌های صادراتی ارجاع‌شده به شما";
   const visible = useMemo(() => inquiries, [inquiries]);
 
@@ -281,6 +319,31 @@ export default function ExportInquiryWorkspace({ mode, userId, farmId }: { mode:
               </div>
             </details>
 
+            {mode === "specialist" && inquiry.status === "approved" && (
+              <div style={{ borderTop: "1px solid var(--expert-border, #e5ebe5)", paddingTop: 10, display: "grid", gap: 9 }}>
+                {!conversations[inquiry.id] ? (
+                  <button type="button" disabled={chatLoadingId === inquiry.id} onClick={() => void loadConversation(inquiry)}>
+                    <MessageCircle size={14} />{chatLoadingId === inquiry.id ? "در حال دریافت گفتگو..." : "گفتگو با خریدار"}
+                  </button>
+                ) : (
+                  <>
+                    <strong style={{ display: "flex", alignItems: "center", gap: 7 }}><MessageCircle size={15} />گفتگو با خریدار · {conversations[inquiry.id].buyer?.display_name || "خریدار"}</strong>
+                    <div style={{ display: "grid", gap: 7, maxHeight: 260, overflowY: "auto", padding: 8, background: "#f7faf7", borderRadius: 9 }}>
+                      {(conversations[inquiry.id].messages || []).map((message: any) => (
+                        <div key={message.id} style={{ justifySelf: message.sender_type === "buyer" ? "start" : "end", maxWidth: "92%", padding: 9, borderRadius: 9, background: message.sender_type === "buyer" ? "#fff" : "#e8f3e9", border: "1px solid #e0e9e0" }}>
+                          <small style={{ color: "#637267" }}>{message.sender_type === "buyer" ? "خریدار" : message.sender_type === "seller" ? "نماینده محصول" : "SARINA"}</small>
+                          <div style={{ whiteSpace: "pre-wrap", fontSize: 13, marginTop: 4 }}>{message.message_text}</div>
+                        </div>
+                      ))}
+                    </div>
+                    <form onSubmit={event => { event.preventDefault(); void sendSpecialistMessage(inquiry); }} style={{ display: "grid", gap: 7 }}>
+                      <textarea rows={3} maxLength={2000} value={chatDrafts[inquiry.id] || ""} onChange={event => setChatDrafts(current => ({ ...current, [inquiry.id]: event.target.value }))} placeholder="پاسخ تخصصی خود را برای خریدار بنویسید..." />
+                      <button type="submit" disabled={busyId === inquiry.id || !(chatDrafts[inquiry.id] || "").trim()}><Send size={14} />ارسال پاسخ به خریدار</button>
+                    </form>
+                  </>
+                )}
+              </div>
+            )}
             {canDecide && (
               <div style={{ borderTop: "1px solid var(--expert-border, #e5ebe5)", paddingTop: 10, display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
                 <span style={{ fontSize: 12, color: "var(--expert-muted, #66736a)" }}>تأیید شما برای امکان عرضه با شرایط پیشنهادشده:</span>
