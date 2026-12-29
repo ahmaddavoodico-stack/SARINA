@@ -214,6 +214,9 @@ const {data:sellers,error:sellerError}=await admin.from("marketplace_sellers").s
   const {data:thread,error:threadError}=await admin.from("marketplace_buyer_inbox_threads")
    .select("id,seller_id,buyer_profile_id,buyer_channel_identity_id").eq("id",threadId).in("seller_id",sellerIds).maybeSingle();
   if(threadError||!thread)return reply(404,{ok:false,code:"BUYER_SELLER_THREAD_NOT_FOUND"},origin);
+  const {data:exportInquiries,error:exportInquiryError}=await admin.from("marketplace_export_inquiries").select("status").eq("buyer_inbox_thread_id",thread.id);
+  if(exportInquiryError)return reply(503,{ok:false,code:"EXPORT_THREAD_STATUS_FAILED"},origin);
+  if((exportInquiries||[]).length&&(exportInquiries||[]).some((item:any)=>item.status!=="approved"))return reply(403,{ok:false,code:"EXPORT_FEASIBILITY_NOT_APPROVED"},origin);
   let sourceOrder:string|null=null;
   if(isUuid(orderId)){
    const {data:order,error:orderError}=await admin.from("marketplace_orders").select("id,buyer_inbox_thread_id")
