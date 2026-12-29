@@ -8,7 +8,7 @@ async function readJson(response: Response) {
   const raw = await response.text();
   try { return raw ? JSON.parse(raw) : {}; } catch { return { raw: raw.slice(0, 1000) }; }
 }
-function buildPrompt(topic: Record<string, any>, externalTaskId: string) {
+function buildPrompt(topic: Record<string, any>) {
   return [
     "You are SARINA's independent agricultural knowledge researcher. This is an autonomous public research mission initiated by SARINA, not by an individual farmer.",
     "Research domain: " + topic.research_domain,
@@ -18,7 +18,7 @@ function buildPrompt(topic: Record<string, any>, externalTaskId: string) {
     "Research broadly using current, credible public sources. Prefer official government, customs, standards bodies, universities, peer-reviewed research and recognized market data. Include source dates and access dates. Distinguish facts, estimates, indicative signals, conflicting evidence and unknowns. Never invent prices, volumes, regulations, thresholds, buyers or recommendations.",
     "This is shared public knowledge only. Do not access or request farmer identities, farm dossiers, private conversations, quantities, personal data or private offers. Do not contact buyers, publish listings, set prices, or make commercial commitments.",
     "For market research, strictly separate retail, wholesale, import unit values and farmgate prices. For agronomic research, state the crop, region, soil/water conditions, study design and limits behind any numeric recommendation. Do not give universal fertilizer/pesticide rates or field prescriptions without necessary context.",
-    "Use the SARINA MCP tool save_market_research_draft to submit a private review draft. external_task_id must be exactly: " + externalTaskId,
+    "Use the SARINA MCP tool save_market_research_draft to submit a private review draft. Set external_task_id to the actual task_id of this current Manus task. Never use a placeholder or invent an ID.",
     "Draft title should identify the research domain and subject. market_scope should identify the geographic scope or say 'Agronomic evidence review'. Summary and findings should be Persian-first and practical. Include 1–30 concise findings and at least one HTTPS source with publisher and accessed_at ISO timestamp.",
     "Include structured_report with schema_version='1.0', market_overview (or agronomic_overview), demand_signals, buyer_segments, price_benchmarks, competitor_products, destination_regulations, quality_and_packaging_expectations, logistics_and_cold_chain, export_cost_components, research_gaps, potential_leads, confirmed_buyers=[], recommended_next_actions, sources, limitations. For agronomy, put findings in market_overview and the closest applicable evidence arrays, and clearly state this is agronomic research. Each evidence item must carry claim, evidence_status, responsible_party and source details when available. Do not invent confirmed buyers.",
     "All outputs remain pending human review. Do not claim that knowledge has been published. SARINA will decide whether and where the report can be curated after review.",
@@ -31,10 +31,22 @@ Deno.serve(async (req: Request) => {
   const url = Deno.env.get("SUPABASE_URL");
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
   const manusKey = Deno.env.get("MANUS_API_KEY");
-  if (!url || !serviceKey || !manusKey) return reply(503, { ok: false, code: "WORKER_CONFIGURATION_MISSING" });
+  if (!url || !serviceKey) return reply(503, { ok: false, code: "WORKER_CONFIGURATION_MISSING" });
   const db = createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
   const { data: authorized, error: authError } = await db.rpc("sarina_verify_autonomous_research_scheduler_token", { p_token: token });
   if (authError || authorized !== true) return reply(401, { ok: false, code: "SCHEDULER_AUTH_INVALID" });
+  let incoming: Record<string, unknown> = {};
+  try { incoming = await req.json(); } catch { /* cron may send an empty body */ }
+  if (incoming.dry_run === true) {
+    const { data: queuedCheck, error: queueCheckError } = await db.from("sarina_manus_shared_research_topics")
+      .select("topic_key,research_domain,product_name,status")
+      .eq("status", "queued").order("priority_score", { ascending: false }).limit(10);
+    return reply(queueCheckError ? 503 : 200, {
+      ok: !queueCheckError, dry_run: true, manus_api_key_configured: Boolean(manusKey),
+      queued_topics: queuedCheck ?? [], code: queueCheckError ? "RESEARCH_QUEUE_UNAVAILABLE" : "WORKER_READY_NO_MISSION_CREATED",
+    });
+  }
+  if (!manusKey) return reply(503, { ok: false, code: "MANUS_API_KEY_NOT_CONFIGURED" });
   const { data: planner, error: plannerError } = await db.rpc("sarina_prepare_autonomous_research_topics");
   if (plannerError) return reply(503, { ok: false, code: "TOPIC_PLANNER_FAILED" });
   const { data: queued, error: queueError } = await db.from("sarina_manus_shared_research_topics")
@@ -49,14 +61,13 @@ Deno.serve(async (req: Request) => {
       results.push({ topic_key: topic.topic_key, status: "not_dispatched", reason: claim?.reason ?? "CLAIM_FAILED" });
       continue;
     }
-    const externalTaskId = "sarina-auto-" + topic.topic_key.slice(0, 24) + "-" + new Date().toISOString().slice(0, 10).replaceAll("-", "");
     let response: Response; let created: any;
     try {
       response = await fetch("https://api.manus.ai/v2/task.create", {
         method: "POST",
         headers: { "x-manus-api-key": manusKey, "Content-Type": "application/json" },
         body: JSON.stringify({
-          message: { content: [{ type: "text", text: buildPrompt(topic, externalTaskId) }] },
+          message: { content: [{ type: "text", text: buildPrompt(topic) }] },
           title: ("SARINA · " + (topic.research_domain === "market" ? "پژوهش بازار " : "پژوهش کشاورزی ") + topic.product_name).slice(0, 180),
           agent_profile: "manus-1.6", share_visibility: "private", interactive_mode: false, hide_in_task_list: false,
         }),
