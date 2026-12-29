@@ -55,6 +55,13 @@ export default function CameraRig({ model }) {
   const maxDistance = selectedSpan ? Math.max(size * 1.4, selectedSpan * 8, selectedFocusDistance * 4) : size * 2.2;
   const presets = useMemo(() => presetsFor(model), [model.geometry]);
   const target = useRef({ pos: new THREE.Vector3(), look: new THREE.Vector3(), active: false, rate: 3.2 });
+  // Edit-only orbit state: a fixed-radius 180° vertical arc over the asset,
+  // plus an unlimited 360° horizontal orbit. Normal farm/walk cameras are untouched.
+  const editOrbit = useRef({
+    pending: false, active: false, pointerId: null, lastX: 0, lastY: 0,
+    center: new THREE.Vector3(), distance: 14, azimuth: 0, elevation: Math.PI / 4,
+    previousTouchAction: '',
+  });
   const frame = useRef(0);
 
   // Keep aerial wheel zoom anchored to the ground point beneath the cursor.
@@ -172,8 +179,73 @@ export default function CameraRig({ model }) {
   }, [camera, presetKey, farmKey]);
 
   useEffect(() => {
-    if (controls.current) controls.current.enabled = !placementDragging && !gizmoDragging;
+    if (controls.current) controls.current.enabled = !placementDragging && !gizmoDragging && !editOrbit.current.active;
   }, [placementDragging, gizmoDragging]);
+
+  // A single-finger/mouse drag in asset-edit mode owns the camera. We attach
+  // only to the WebGL canvas (never the HTML toolbar), and defer activation one
+  // frame so R3F placement drags and TransformControls can claim their gestures.
+  useEffect(() => {
+    const element = domElement;
+    const orbit = editOrbit.current;
+    const clearPointer = () => {
+      if (orbit.pointerId !== null) {
+        try { if (element.hasPointerCapture(orbit.pointerId)) element.releasePointerCapture(orbit.pointerId); } catch {}
+      }
+      orbit.pointerId = null;
+    };
+    const onPointerDown = (event) => {
+      if (!orbit.active || event.target !== element || event.button > 0) return;
+      if (orbit.pointerId !== null) { clearPointer(); return; }
+      const pointerId = event.pointerId;
+      orbit.lastX = event.clientX;
+      orbit.lastY = event.clientY;
+      window.requestAnimationFrame(() => {
+        if (!orbit.active || orbit.pointerId !== null) return;
+        const state = useFarmStore.getState();
+        if (state.placementDragging || state.gizmoDragging) return;
+        orbit.pointerId = pointerId;
+        try { element.setPointerCapture(pointerId); } catch {}
+      });
+      event.preventDefault();
+    };
+    const onPointerMove = (event) => {
+      if (!orbit.active || orbit.pointerId !== event.pointerId) return;
+      event.preventDefault();
+      const dx = event.clientX - orbit.lastX;
+      const dy = event.clientY - orbit.lastY;
+      orbit.lastX = event.clientX;
+      orbit.lastY = event.clientY;
+      orbit.azimuth -= dx * 0.008;
+      orbit.elevation = THREE.MathUtils.clamp(orbit.elevation + dy * 0.008, 0.01, Math.PI - 0.01);
+      const horizontal = orbit.distance * Math.cos(orbit.elevation);
+      const vertical = orbit.distance * Math.sin(orbit.elevation);
+      camera.position.set(
+        orbit.center.x + Math.sin(orbit.azimuth) * horizontal,
+        orbit.center.y + vertical,
+        orbit.center.z + Math.cos(orbit.azimuth) * horizontal,
+      );
+      camera.lookAt(orbit.center);
+    };
+    const onPointerUp = (event) => {
+      if (orbit.pointerId !== event.pointerId) return;
+      clearPointer();
+    };
+    const onBlur = clearPointer;
+    element.addEventListener('pointerdown', onPointerDown, { passive: false });
+    element.addEventListener('pointermove', onPointerMove, { passive: false });
+    element.addEventListener('pointerup', onPointerUp);
+    element.addEventListener('pointercancel', onPointerUp);
+    window.addEventListener('blur', onBlur);
+    return () => {
+      clearPointer();
+      element.removeEventListener('pointerdown', onPointerDown);
+      element.removeEventListener('pointermove', onPointerMove);
+      element.removeEventListener('pointerup', onPointerUp);
+      element.removeEventListener('pointercancel', onPointerUp);
+      window.removeEventListener('blur', onBlur);
+    };
+  }, [domElement, camera]);
 
   // Bring a tapped structure into a comfortable, close isometric view.
   useEffect(() => {
@@ -197,10 +269,15 @@ export default function CameraRig({ model }) {
       target.current.pos.set(x + direction.x * distance, y + direction.y * distance, z + direction.z * distance);
       target.current.look.set(x, y + Math.max(1, Math.min(height * 0.48 || 1.5, span * 0.5)), z);
       target.current.active = true;
+      if (placementDraft?.editAssetId) {
+        editOrbit.current.pending = true;
+        editOrbit.current.active = false;
+        editOrbit.current.pointerId = null;
+      }
     };
     window.addEventListener('sarina:focus-asset-select', onSelectAsset);
     return () => window.removeEventListener('sarina:focus-asset-select', onSelectAsset);
-  }, [camera]);
+  }, [camera, placementDraft?.editAssetId]);
 
   // Editing uses a true overhead view with enough clearance to see and drag the asset.
   useEffect(() => {
@@ -236,7 +313,34 @@ export default function CameraRig({ model }) {
       camera.position.lerp(t.pos, step);
       c.target.lerp(t.look, step);
       c.update();
-      if (camera.position.distanceTo(t.pos) < 0.05 && c.target.distanceTo(t.look) < 0.05) t.active = false;
+      if (camera.position.distanceTo(t.pos) < 0.05 && c.target.distanceTo(t.look) < 0.05) {
+        t.active = false;
+        if (editOrbit.current.pending && placementDraft?.editAssetId) {
+          const orbit = editOrbit.current;
+          orbit.center.copy(c.target);
+          const offset = camera.position.clone().sub(orbit.center);
+          orbit.distance = Math.max(0.1, offset.length());
+          orbit.azimuth = Math.atan2(offset.x, offset.z);
+          // Elevation is measured from the asset's horizon: 0° at one side,
+          // 90° directly above, 180° at the opposite side. The camera never
+          // travels below the asset centre or changes its locked radius.
+          orbit.elevation = Math.acos(THREE.MathUtils.clamp(Math.hypot(offset.x, offset.z) / orbit.distance, 0, 1));
+          if (offset.y < 0) orbit.elevation = Math.PI - orbit.elevation;
+          orbit.active = true;
+          orbit.pending = false;
+          orbit.previousTouchAction = domElement.style.touchAction;
+          domElement.style.touchAction = 'none';
+          c.enabled = false;
+        }
+      }
+    }
+    if (editOrbit.current.active && !placementDraft?.editAssetId) {
+      const orbit = editOrbit.current;
+      orbit.active = false;
+      orbit.pending = false;
+      orbit.pointerId = null;
+      domElement.style.touchAction = orbit.previousTouchAction;
+      c.enabled = !placementDragging && !gizmoDragging;
     }
     if (++frame.current % 4 === 0) {
       const dx = camera.position.x - c.target.x, dz = camera.position.z - c.target.z;
@@ -260,7 +364,7 @@ export default function CameraRig({ model }) {
       maxPolarAngle={Math.PI / 2 - 0.08}
       minAzimuthAngle={-Infinity}
       maxAzimuthAngle={Infinity}
-      enableRotate={!placementDragging && !gizmoDragging}
+      enableRotate={!placementDragging && !gizmoDragging && !editOrbit.current.active}
       screenSpacePanning={false}
       rotateSpeed={coarse ? 0.85 : 1}
       zoomSpeed={coarse ? 0.9 : 1}
