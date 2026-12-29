@@ -1570,8 +1570,8 @@ export async function handlePublicConversation(input: {
     if (pendingResearch) {
       // Farmer-facing answers must come from reviewed, published SARINA knowledge,
       // never directly from a private Manus draft awaiting human review.
-      const productKey = String(pendingResearch.product_name ?? "").normalize("NFKC").trim().toLocaleLowerCase().replace(/\\s+/g, " ");
-      const varietyKey = String(pendingResearch.variety ?? "").normalize("NFKC").trim().toLocaleLowerCase().replace(/\\s+/g, " ");
+      const productKey = String(pendingResearch.product_name ?? "").normalize("NFKC").trim().toLocaleLowerCase().replace(/\s+/g, " ");
+      const varietyKey = String(pendingResearch.variety ?? "").normalize("NFKC").trim().toLocaleLowerCase().replace(/\s+/g, " ");
       const today = new Date().toISOString().slice(0, 10);
       const { data: sharedKnowledgeRows, error: sharedKnowledgeError } = await serviceClient
         .from("sarina_market_intelligence_versions")
