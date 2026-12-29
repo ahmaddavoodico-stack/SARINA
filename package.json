@@ -7,7 +7,7 @@
     "dev": "vite --host 0.0.0.0",
     "build": "npm run test:farm-scene-engine && tsc -b && vite build && node --input-type=module -e \"import { copyFileSync } from 'node:fs'; copyFileSync('public/farm-cultivation-design-preview.html', 'dist/farm-cultivation-design-preview.html')\"",
     "preview": "vite preview --host 0.0.0.0",
-    "test:farm-scene-engine": "node --test tests/engine/*.test.mjs tests/sarina/bridge.test.mjs"
+    "test:farm-scene-engine": "node --test tests/engine/*.test.mjs tests/sarina/*.test.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "2.119.2",
