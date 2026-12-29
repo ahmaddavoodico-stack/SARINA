@@ -358,8 +358,8 @@ function renderCatalog(data){
  }
  search.addEventListener("input",draw);draw();
  async function showTelegramHistory(){
-   const box=document.createElement("div");box.className="store-list";box.textContent=data.locale==="fa"?"در حال دریافت سوابق…":"Loading purchase history…";
-   const old=panel.querySelector(".store-list");old?.remove();panel.insertBefore(box,nav);
+   const box=document.createElement("div");box.className="store-list telegram-history-list";box.textContent=data.locale==="fa"?"در حال دریافت سوابق…":"Loading purchase history…";
+   const old=panel.querySelector(".telegram-history-list");old?.remove();list.style.display="none";panel.insertBefore(box,nav);
    try{
     const results=await Promise.all([
      fetch("https://wwgkiclcpgpdktneovrx.supabase.co/functions/v1/public-marketplace-buyer-inbox",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"buyer_list",buyer_session_token:telegramSessionToken})}),
@@ -430,7 +430,7 @@ function renderCatalog(data){
   }
   const nav=document.createElement("nav");nav.className="market-bottom-nav";
  const navItems=[["👤 "+(data.locale==="fa"?"حساب من":"My account"),account],["🧾 "+(data.locale==="fa"? "سوابق خرید":t.history),null],["📦 "+t.bulk,custom],["😊 "+(data.locale==="fa"?"پاسخ‌گوی سارینا":"SARINA assistant"),assistant]];
- navItems.forEach(([label,target],i)=>{const b=document.createElement("button");b.type="button";b.textContent=label;b.addEventListener("click",()=>{[account,custom,assistant].forEach(x=>x.style.display="none");panel.querySelector(".store-list")?.remove();if(i===1){void showTelegramHistory();}else if(target){target.style.display=target.style.display==="block"?"none":"block";}b.classList.toggle("active")});nav.append(b)});panel.append(nav);
+ navItems.forEach(([label,target],i)=>{const b=document.createElement("button");b.type="button";b.textContent=label;b.addEventListener("click",()=>{[account,custom,assistant].forEach(x=>x.style.display="none");panel.querySelector(".telegram-history-list")?.remove();list.style.display="";if(i===1){list.style.display="none";void showTelegramHistory();}else if(target){target.style.display=target.style.display==="block"?"none":"block";}b.classList.toggle("active")});nav.append(b)});panel.append(nav);
 }
 function showTelegramOrder(p,notify){
  const fa=telegramCatalog?.locale==="fa";document.getElementById("sarina-quick-order-overlay")?.remove();
