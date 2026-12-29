@@ -60,6 +60,30 @@ Deno.serve(async (req: Request) => {
         .map((item: any) => ({ id: item.id, name: item.name, type: item.type })),
     });
   }
+  if (Array.isArray(incoming.attach_connector_to_tasks)) {
+    if (!manusKey || !effectiveConnectorId) return reply(503, { ok: false, code: "SARINA_CONNECTOR_NOT_CONFIGURED" });
+    const taskIds = incoming.attach_connector_to_tasks.filter((value): value is string =>
+      typeof value === "string" && /^[A-Za-z0-9]{22}$/.test(value)).slice(0, 5);
+    const results: Array<Record<string, unknown>> = [];
+    for (const taskId of taskIds) {
+      const followup = await fetch("https://api.manus.ai/v2/task.sendMessage", {
+        method: "POST",
+        headers: { "x-manus-api-key": manusKey, "Content-Type": "application/json" },
+        body: JSON.stringify({
+          task_id: taskId,
+          message: {
+            content: [{ type: "text", text: "Continue the current SARINA research assignment without restarting it. The SARINA MCP connector is now enabled for this task. When your research is ready, save the complete private review draft using the SARINA MCP tool save_market_research_draft. Set external_task_id to this exact current Manus task ID. Do not publish or contact buyers." }],
+            connectors: [effectiveConnectorId],
+          },
+          delivery_mode: "steer",
+        }),
+        signal: AbortSignal.timeout(15000),
+      });
+      const payload = await readJson(followup);
+      results.push({ task_id: taskId, status: followup.ok ? (payload.status ?? "accepted") : "failed", http_status: followup.status });
+    }
+    return reply(200, { ok: results.every((item) => item.status !== "failed"), connector_attached: true, results });
+  }
   if (incoming.dry_run === true) {
     const { data: queuedCheck, error: queueCheckError } = await db.from("sarina_manus_shared_research_topics")
       .select("topic_key,research_domain,product_name,status")
