@@ -25,8 +25,7 @@ async function sendTelegramReply(chatId:string,message:string):Promise<void>{
  const token=Deno.env.get("SARINA_TELEGRAM_BOT_TOKEN")??"";
  if(!token)throw new Error("TELEGRAM_BOT_NOT_CONFIGURED");
  const response=await fetch("https://api.telegram.org/bot"+token+"/sendMessage",{method:"POST",headers:{"content-type":"application/json"},
-  signal:AbortSignal.timeout(10000),body:JSON.stringify({chat_id:chatId,text:message.slice(0,3500),disable_web_page_preview:true,
-   reply_markup:{inline_keyboard:[[{text:"Open SARINA conversation",web_app:{url:"https://sarina-public-site.vercel.app/telegram-market/"}}]]}})});
+  signal:AbortSignal.timeout(10000),body:JSON.stringify({chat_id:chatId,text:message.slice(0,3500),disable_web_page_preview:true})});
  let result:Record<string,unknown>={};try{result=await response.json();}catch{throw new Error("TELEGRAM_INVALID_RESPONSE");}
  if(!response.ok||result.ok!==true)throw new Error("TELEGRAM_SEND_FAILED");
 }
