@@ -41,7 +41,7 @@ Deno.serve(async (req: Request) => {
     });
   }
 
-  if (req.method === "OPTIONS") return json(204, {}, origin);
+  if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: { "access-control-allow-origin": origin, "access-control-allow-methods": "POST, OPTIONS", "access-control-allow-headers": "apikey, authorization, content-type, x-client-info", "access-control-max-age": "600", "vary": "Origin" } });
   if (req.method !== "POST") return json(405, { ok: false, error: "METHOD_NOT_ALLOWED" }, origin);
   if (!req.headers.get("apikey")) return json(401, { ok: false, error: "API_KEY_REQUIRED" }, origin);
 
