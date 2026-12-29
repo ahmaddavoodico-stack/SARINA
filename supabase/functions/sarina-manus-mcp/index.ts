@@ -370,7 +370,7 @@ mcp.tool(
       }
       const { data: mission, error: missionError } = await supabase
         .from("sci_external_missions")
-        .select("id,draft_id,status")
+        .select("id,draft_id,status,shared_topic_key")
         .eq("external_task_id", args.external_task_id)
         .maybeSingle();
       if (missionError) throw missionError;
@@ -469,6 +469,14 @@ mcp.tool(
           if (requestUpdateError) throw requestUpdateError;
           requestLinked = Boolean(updatedRequests?.length);
         }
+      } else if (mission.shared_topic_key) {
+        const { error: autonomousTopicError } = await supabase
+          .from("sarina_manus_shared_research_topics")
+          .update({ status: "report_received", report_draft_id: data.id, updated_at: now })
+          .eq("topic_key", mission.shared_topic_key)
+          .eq("autonomous", true);
+        if (autonomousTopicError) throw autonomousTopicError;
+        requestLinked = true;
       } else {
         const { data: linkedRequest, error: requestUpdateError } = await supabase.from("sarina_manus_market_research_requests")
           .update({ status: "report_received", report_draft_id: data.id, report_received_at: now, updated_at: now })
