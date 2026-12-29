@@ -280,7 +280,7 @@ export default function ExportInquiryWorkspace({ mode, userId, farmId }: { mode:
                   {(inquiry.research || []).map(item => (
                     <div key={item.id} style={{ borderTop: "1px solid var(--expert-border, #e5ebe5)", paddingTop: 8 }}>
                       <strong style={{ fontSize: 13 }}>{item.product_name}{item.variety ? " · " + item.variety : ""}</strong>
-                      <small style={{ display: "block", color: "var(--expert-muted, #66736a)" }}>{item.market_scope} · نسخه {item.version_no} · اطمینان {item.confidence == null ? "نامشخص" : Math.round(Number(item.confidence) * 100) + "%"}</small>
+                      <small style={{ display: "block", color: "var(--expert-muted, #66736a)" }}>{item.market_scope} · نسخه {item.version_no} · اطمینان {item.confidence == null ? "نامشخص" : (Number(item.confidence) > 1 ? Math.round(Number(item.confidence)) : Math.round(Number(item.confidence) * 100)) + "%"}</small>
                       <p style={{ fontSize: 12, whiteSpace: "pre-wrap", margin: "6px 0" }}>{item.summary}</p>
                       <small style={{ color: "var(--expert-muted, #66736a)" }}>
                         بررسی شواهد: {item.evidence_checked_at ? new Date(item.evidence_checked_at).toLocaleDateString("fa-IR") : "ثبت نشده"}
@@ -289,7 +289,8 @@ export default function ExportInquiryWorkspace({ mode, userId, farmId }: { mode:
                       {Array.isArray(item.sources) && item.sources.length > 0 && (
                         <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 6 }}>
                           {item.sources.slice(0, 5).map((source: any, index: number) => {
-                            const url = source?.url || source?.source_url || source?.link;
+                            const rawUrl = source?.url || source?.source_url || source?.link;
+                            const url = typeof rawUrl === "string" && /^https?:\/\//i.test(rawUrl) ? rawUrl : null;
                             const label = source?.title || source?.name || source?.domain || "منبع " + (index + 1);
                             return url ? <a key={index} href={url} target="_blank" rel="noreferrer" style={{ fontSize: 12 }}>{label}</a> : <span key={index} style={{ fontSize: 12 }}>{label}</span>;
                           })}
