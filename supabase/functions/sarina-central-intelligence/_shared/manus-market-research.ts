@@ -8,6 +8,7 @@ type MissionInput = {
   productName: string;
   variety?: string | null;
   targetMarkets?: string[];
+  queueSelectionDepth?: number;
 };
 
 function cleanText(value: unknown, max: number): string | null {
@@ -235,6 +236,55 @@ export async function dispatchSarinaMarketResearch(input: MissionInput) {
     await input.serviceClient.from("sarina_manus_market_research_requests")
       .update({ status: "queued", error_code: null, updated_at: new Date().toISOString() })
       .eq("id", requestId);
+
+    // If another topic outranks this one, use this invocation to dispatch the
+    // highest-priority queued topic rather than leaving the queue blocked.
+    if (slotResult?.reason === "HIGHER_PRIORITY_TOPIC_QUEUED" && (input.queueSelectionDepth ?? 0) < 1) {
+      const { data: nextTopic } = await input.serviceClient
+        .from("sarina_manus_shared_research_topics")
+        .select("topic_key")
+        .eq("status", "queued")
+        .order("priority_score", { ascending: false })
+        .order("request_count", { ascending: false })
+        .order("last_requested_at", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      if (nextTopic?.topic_key && nextTopic.topic_key !== topicKey) {
+        const { data: nextLink } = await input.serviceClient
+          .from("sarina_manus_shared_research_topic_requests")
+          .select("request_id")
+          .eq("topic_key", nextTopic.topic_key)
+          .order("created_at", { ascending: true })
+          .limit(1)
+          .maybeSingle();
+        if (nextLink?.request_id) {
+          const { data: nextRequest } = await input.serviceClient
+            .from("sarina_manus_market_research_requests")
+            .select("id,owner_user_id,conversation_id,product_name,variety,target_markets")
+            .eq("id", nextLink.request_id)
+            .maybeSingle();
+          if (nextRequest) {
+            const { data: requestOwner } = await input.serviceClient
+              .from("users")
+              .select("auth_user_id")
+              .eq("id", nextRequest.owner_user_id)
+              .maybeSingle();
+            if (requestOwner?.auth_user_id) {
+              return await dispatchSarinaMarketResearch({
+                serviceClient: input.serviceClient,
+                ownerUserId: nextRequest.owner_user_id,
+                authUserId: requestOwner.auth_user_id,
+                conversationId: nextRequest.conversation_id,
+                productName: nextRequest.product_name,
+                variety: nextRequest.variety,
+                targetMarkets: nextRequest.target_markets ?? [],
+                queueSelectionDepth: 1,
+              });
+            }
+          }
+        }
+      }
+    }
     return {
       ok: true,
       status: "queued",
