@@ -39,6 +39,24 @@ Deno.serve(async (req: Request) => {
   if (authError || authorized !== true) return reply(401, { ok: false, code: "SCHEDULER_AUTH_INVALID" });
   let incoming: Record<string, unknown> = {};
   try { incoming = await req.json(); } catch { /* cron may send an empty body */ }
+  if (incoming.list_connectors === true) {
+    if (!manusKey) return reply(503, { ok: false, code: "MANUS_API_KEY_NOT_CONFIGURED" });
+    const connectorResponse = await fetch("https://api.manus.ai/v2/connector.list", {
+      headers: { "x-manus-api-key": manusKey, "Accept": "application/json" },
+      signal: AbortSignal.timeout(15000),
+    });
+    const connectorPayload = await readJson(connectorResponse);
+    if (!connectorResponse.ok || connectorPayload?.ok === false) {
+      return reply(502, { ok: false, code: "MANUS_CONNECTOR_LIST_FAILED", status: connectorResponse.status });
+    }
+    const rows = Array.isArray(connectorPayload?.data) ? connectorPayload.data : [];
+    return reply(200, {
+      ok: true,
+      connectors: rows.map((item: any) => ({ id: item.id ?? null, name: item.name ?? null, type: item.type ?? null })),
+      sarina_candidates: rows.filter((item: any) => /sarina/i.test(String(item.name ?? "") + " " + String(item.description ?? "")))
+        .map((item: any) => ({ id: item.id, name: item.name, type: item.type })),
+    });
+  }
   if (incoming.dry_run === true) {
     const { data: queuedCheck, error: queueCheckError } = await db.from("sarina_manus_shared_research_topics")
       .select("topic_key,research_domain,product_name,status")
