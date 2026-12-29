@@ -345,7 +345,7 @@ function renderCatalog(data){
   const emptyProduct=document.createElement("option");emptyProduct.value="";emptyProduct.textContent=tx("chooseProduct");productSelect.append(emptyProduct);
   products.forEach(p=>{const option=document.createElement("option");option.value=p.id;option.textContent=(p.name||"Farm product")+" · "+(p.seller?.display_name||"Farmer");productSelect.append(option)});
   const requestKind=document.createElement("select");requestKind.className="search";const bulkOption=document.createElement("option");bulkOption.value="bulk";bulkOption.textContent=tx("wholesale");const customOption=document.createElement("option");customOption.value="custom";customOption.textContent=tx("customProduction");requestKind.append(bulkOption,customOption);
-  const quantity=document.createElement("input");quantity.className="search";quantity.type="number";quantity.min="1";quantity.step="any";quantity.required=true;
+  const quantity=document.createElement("input");quantity.className="search";quantity.type="number";quantity.min="0.1";quantity.step="0.1";quantity.value="1";quantity.required=true;
   const destination=document.createElement("select");destination.className="search";destination.required=true;
   entries.forEach(entry=>{const option=document.createElement("option");option.value=entry.code;option.textContent=entry.flag+" "+entry.name+" ("+entry.code+")";destination.append(option)});
   destination.value=data.country_code||telegramCatalog?.country_code||"";
@@ -356,7 +356,7 @@ function renderCatalog(data){
   deliveryOptions.forEach(item=>{const option=document.createElement("option");option.value=item[0];option.textContent=item[1];delivery.append(option)});
   const buyerMessage=document.createElement("textarea");buyerMessage.className="search";buyerMessage.rows=3;buyerMessage.maxLength=1800;buyerMessage.placeholder=tx("buyerNotes");
   bulkForm.append(makeField(data.locale==="fa"?"محصول":"Product",productSelect),makeField(data.locale==="fa"?"نوع درخواست":"Request type",requestKind),
-   makeField(tx("requiredQty"),quantity),makeField(tx("destinationCountry"),destination),
+   makeField(data.locale==="fa"?"مقدار خرید (تن)":"Purchase quantity (metric tons)",quantity),makeField(tx("destinationCountry"),destination),
    makeField(data.locale==="fa"?"شهر یا بندر مقصد (اختیاری)":"Destination city or port (optional)",location),
    makeField(data.locale==="fa"?"بسته‌بندی":"Packaging",packaging),makeField(data.locale==="fa"?"شرایط تحویل":"Delivery terms",delivery),
    makeField(data.locale==="fa"?"نیازها و توضیحات تکمیلی":"Additional requirements",buyerMessage));
@@ -366,13 +366,26 @@ function renderCatalog(data){
   const submitBulk=document.createElement("button");submitBulk.type="submit";submitBulk.className="link-button";submitBulk.textContent=tx("submitExport");
   bulkForm.append(consent,submitBulk);bulkHost.append(bulkForm);
   function updateBulkLimits(){
-   const p=products.find(x=>x.id===productSelect.value),min=Number(p?.minimum_order_qty||1);
+   const p=products.find(x=>x.id===productSelect.value),unit=String(p?.unit_label||"").trim().toLowerCase();
+   const kgUnits=["kg","kgs","kilogram","kilograms","کیلو","کیلوگرم","کيلو","کيلوگرم"];
+   const tonUnits=["t","ton","tons","tonne","tonnes","metric ton","metric tons","تن"];
+   const unitsPerTon=kgUnits.includes(unit)?1000:tonUnits.includes(unit)?1:null;
    const customAllowed=["made_to_order","stock_and_made_to_order"].includes(p?.supply_mode);
    requestKind.querySelector('option[value="custom"]').disabled=!customAllowed;
    if(!customAllowed&&requestKind.value==="custom")requestKind.value="bulk";
-   quantity.min=String(requestKind.value==="custom"?Math.max(min,Number(p?.production_minimum_qty||0)):min);
-   quantity.max=requestKind.value==="custom"?(p?.production_capacity_qty?String(p.production_capacity_qty):""):(p?.available_quantity?String(p.available_quantity):"");
-   quantity.value=quantity.min;
+   const rawMin=requestKind.value==="custom"?Math.max(Number(p?.minimum_order_qty||0),Number(p?.production_minimum_qty||0)):Number(p?.minimum_order_qty||0);
+   const rawMax=requestKind.value==="custom"?Number(p?.production_capacity_qty||0):Number(p?.available_quantity||0);
+   if(p&&unitsPerTon===null){
+    quantity.min="0.1";quantity.max="";quantity.step="0.1";quantity.value=quantity.value||"1";
+    quantity.dataset.unitsPerTon="";quantity.dataset.unitLabel=unit||"unit";
+    quantity.title=data.locale==="fa"?"این محصول با واحد وزنی تن ثبت نشده؛ مقدار را با واحد محصول وارد کنید.":"This product is not listed by weight; enter the quantity in its listed unit.";
+    const field=quantity.closest("label");if(field)field.firstChild.textContent=data.locale==="fa"?"مقدار خرید ("+(p.unit_label||"واحد محصول")+")":"Purchase quantity ("+(p.unit_label||"product unit")+")";
+   }else{
+    quantity.dataset.unitsPerTon=String(unitsPerTon||1);quantity.dataset.unitLabel=p?.unit_label||"ton";
+    quantity.title="";const field=quantity.closest("label");if(field)field.firstChild.textContent=data.locale==="fa"?"مقدار خرید (تن)":"Purchase quantity (metric tons)";
+    quantity.min=String(Math.max(0.1,rawMin/(unitsPerTon||1)));quantity.max=rawMax>0?String(rawMax/(unitsPerTon||1)):"";quantity.step="0.1";
+    const current=Number(quantity.value);if(!Number.isFinite(current)||current<Number(quantity.min))quantity.value=quantity.min;
+   }
   }
   productSelect.addEventListener("change",updateBulkLimits);requestKind.addEventListener("change",updateBulkLimits);
   let bulkRequestKey=crypto.randomUUID();
@@ -383,7 +396,7 @@ function renderCatalog(data){
    try{
     const response=await fetch("https://wwgkiclcpgpdktneovrx.supabase.co/functions/v1/public-marketplace-export-inquiry",{method:"POST",headers:{"Content-Type":"application/json"},
      body:JSON.stringify({action:"create",buyer_session_token:telegramSessionToken,product_id:p.id,produce_offer_id:p.produce_offer_id,
-      destination_country_code:destination.value,quantity:Number(quantity.value),unit_label:p.unit_label||"unit",request_kind:requestKind.value,
+      destination_country_code:destination.value,quantity:Number(quantity.value)*(Number(quantity.dataset.unitsPerTon)||1),unit_label:quantity.dataset.unitLabel||p.unit_label||"unit",request_kind:requestKind.value,
       packaging_requirements:packaging.value,destination_location:location.value,delivery_term:delivery.value,buyer_message:buyerMessage.value,idempotency_key:bulkRequestKey})});
     const result=await response.json();
     if(!response.ok||!result.ok){
@@ -536,8 +549,8 @@ function renderCatalog(data){
    }
   }
   const nav=document.createElement("nav");nav.className="market-bottom-nav";
- const navItems=[["👤 "+(data.locale==="fa"?"حساب من":"My account"),account],["🧾 "+(data.locale==="fa"? "سوابق خرید":t.history),null],["😊 "+(data.locale==="fa"?"پاسخ‌گوی سارینا":"SARINA assistant"),assistant]];
- navItems.forEach(([label,target],i)=>{const b=document.createElement("button");b.type="button";b.textContent=label;b.addEventListener("click",()=>{[account,custom,assistant].forEach(x=>x.style.display="none");panel.querySelector(".telegram-history-list")?.remove();list.style.display="";if(i===1){list.style.display="none";void showTelegramHistory();}else if(target){target.style.display=target.style.display==="block"?"none":"block";}b.classList.toggle("active")});nav.append(b)});panel.append(nav);
+ const navItems=[["👤 "+(data.locale==="fa"?"حساب من":"My account"),"account"],["📦 "+(data.locale==="fa"?"خرید عمده":"Wholesale request"),"bulk"],["🧾 "+(data.locale==="fa"?"سوابق خرید":t.history),"history"],["😊 "+(data.locale==="fa"?"پاسخ‌گوی سارینا":"SARINA assistant"),"assistant"]];
+ navItems.forEach(([label,action])=>{const b=document.createElement("button");b.type="button";b.textContent=label;b.addEventListener("click",()=>{[account,custom,assistant].forEach(x=>x.style.display="none");panel.querySelector(".telegram-history-list")?.remove();list.style.display="";if(action==="history"){list.style.display="none";void showTelegramHistory();}else if(action==="bulk"){custom.style.display="block";requestKind.value="bulk";updateBulkLimits();custom.scrollIntoView({behavior:"smooth",block:"start"});}else{const target=action==="account"?account:assistant;target.style.display=target.style.display==="block"?"none":"block";}nav.querySelectorAll("button").forEach(x=>x.classList.remove("active"));b.classList.add("active")});nav.append(b)});panel.append(nav);
 }
 function showTelegramOrder(p,notify){
  const fa=telegramCatalog?.locale==="fa";document.getElementById("sarina-quick-order-overlay")?.remove();
