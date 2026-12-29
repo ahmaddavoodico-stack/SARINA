@@ -37,6 +37,9 @@ Deno.serve(async (req: Request) => {
   const db = createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
   const { data: authorized, error: authError } = await db.rpc("sarina_verify_autonomous_research_scheduler_token", { p_token: token });
   if (authError || authorized !== true) return reply(401, { ok: false, code: "SCHEDULER_AUTH_INVALID" });
+  const { data: connectorSetting } = await db.from("sarina_autonomous_research_settings")
+    .select("setting_value").eq("setting_key", "manus_sarina_connector_id").maybeSingle();
+  const effectiveConnectorId = connectorSetting?.setting_value ?? connectorId;
   let incoming: Record<string, unknown> = {};
   try { incoming = await req.json(); } catch { /* cron may send an empty body */ }
   if (incoming.list_connectors === true) {
@@ -62,7 +65,7 @@ Deno.serve(async (req: Request) => {
       .select("topic_key,research_domain,product_name,status")
       .eq("status", "queued").order("priority_score", { ascending: false }).limit(10);
     return reply(queueCheckError ? 503 : 200, {
-      ok: !queueCheckError, dry_run: true, manus_api_key_configured: Boolean(manusKey), sarina_connector_configured: Boolean(connectorId), manus_project_configured: Boolean(manusProjectId),
+      ok: !queueCheckError, dry_run: true, manus_api_key_configured: Boolean(manusKey), sarina_connector_configured: Boolean(effectiveConnectorId), manus_project_configured: Boolean(manusProjectId),
       queued_topics: queuedCheck ?? [], code: queueCheckError ? "RESEARCH_QUEUE_UNAVAILABLE" : "WORKER_READY_NO_MISSION_CREATED",
     });
   }
@@ -84,7 +87,7 @@ Deno.serve(async (req: Request) => {
     let response: Response; let created: any;
     try {
       const message: Record<string, unknown> = { content: [{ type: "text", text: buildPrompt(topic) }] };
-      if (connectorId) message.connectors = [connectorId];
+      if (effectiveConnectorId) message.connectors = [effectiveConnectorId];
       const taskBody: Record<string, unknown> = {
         message,
         title: ("SARINA · " + (topic.research_domain === "market" ? "پژوهش بازار " : "پژوهش کشاورزی ") + topic.product_name).slice(0, 180),
