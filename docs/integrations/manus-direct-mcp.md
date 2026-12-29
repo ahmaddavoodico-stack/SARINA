@@ -1,6 +1,6 @@
 # SARINA ↔ Manus direct MCP integration
 
-**Status:** The crop-level farmer-chat Manus market-research dispatch and next-reply report-delivery implementation is prepared on feature/farmer-portal-foundation. It is not live until migration 20261210120000 is approved/applied and the sarina-central-intelligence and sarina-manus-mcp Edge Functions are deployed.
+**Status:** The aggregated shared-research queue is applied to Supabase and active in production. sarina-central-intelligence is ACTIVE version 118 and sarina-manus-mcp is ACTIVE version 30. The daily database guard reserves at most two shared Manus research missions per UTC day. A clock-triggered worker to wake and drain the backlog on quiet days remains a follow-up; queued work is reconsidered when a qualifying research request enters SARINA.
 **First adapter:** Manus for the Market Intelligence specialist role.
 **Authority:** SARINA Central Intelligence (SCI).
 
@@ -200,3 +200,33 @@ Every evidence item carries a claim, evidence status, responsible party, and (wh
 The generic crop-research dispatch sends only the crop name, variety (when supplied), and farmer-selected destination-market preferences. Farm identity, production quantity, quality notes, private farm records, and buyer contacts are not sent through this generic research route. Farm-specific data may be read only through the separate minimized, explicitly farmer-consented produce-brief capability.
 
 Structured reports remain private drafts. A farmer must first link a report to an export case, then explicitly select individual findings for the dossier. Promoted items are recorded as `market_research`, `pending_review`, and `needs_current_review`; they are not official verification and never overwrite farmer-declared or specialist-assessed facts.
+
+## Aggregated shared research and daily mission budget (2026-12-29)
+
+The farmer-chat research path now separates a farmer's request ledger from the global public research topic:
+
+- Equivalent public requests are grouped by a normalized topic key based on product, variety, and destination-market set. The grouping key is language-normalized and does not include farmer identity, farm identity, conversation ID, or private farm data.
+- Individual request rows are associated with one shared topic. The first request does not own the research result; the result is linked back to all associated requests when Manus submits it.
+- sarina_manus_shared_research_topics stores only the minimized public topic, aggregated request count, queue state, priority score, and provider/report references.
+- sarina_manus_daily_research_dispatches is a UTC ledger with a database-serialized reservation guard. It allows no more than two shared research mission reservations per UTC day, including concurrent requests.
+- Queue priority combines aggregated request volume and whether current published SARINA knowledge is missing or expired. A service-side priority_boost and priority_reason field are available for reviewed economic or regulatory urgency.
+- When a lower-priority request arrives, the current invocation attempts to dispatch the highest-priority queued topic instead. The request that triggered the check remains associated with its topic and receives the shared report when it arrives.
+- A queued topic is not claimed or reported as sent until the database slot is reserved and Manus API v2 returns a real task ID and HTTPS task URL. Uncertain provider responses remain non-retryable until reconciled to avoid duplicate billable missions.
+
+### Shared knowledge is the answer layer
+
+Manus output remains a private draft. It is not shown directly to farmers and is not automatically trusted or published. A SARINA reviewer must use the existing controlled publication workflow to create a current version in sarina_market_intelligence_versions. Farmer-facing market answers are retrieved only from current, reviewed, published shared knowledge. If no suitable published entry exists, SARINA must say that the answer is not yet available rather than presenting a private Manus draft as established knowledge.
+
+The separate private export-case research path remains governed by its own farmer consent and case linkage. Private case findings are not automatically copied into the shared knowledge base.
+
+### Current scheduler boundary
+
+The two-per-day cap and global aggregation are enforced in the database and central dispatch path. Queue selection is event-driven: a qualifying research request causes SARINA to evaluate the backlog and use an available daily slot. A clock-triggered scheduled worker that wakes independently every day and drains queued topics when no farmer sends a new request has not yet been installed. Do not describe the system as automatically running two tasks every calendar day until that worker and its secure scheduler trigger are deployed.
+
+### Production verification
+
+- Supabase migrations applied: 20261229073306, 20261229073449, and 20261229073609.
+- sarina-central-intelligence: ACTIVE version 118, JWT verification enabled.
+- sarina-manus-mcp: ACTIVE version 30, existing custom bearer authentication retained (verify_jwt=false).
+- New shared-topic and daily-dispatch tables have RLS enabled and no anon or authenticated table privileges; only service_role has table access.
+- The queue was empty at verification time: 0 shared topics, 0 request links, and 0 daily reservations. No live Manus research mission was created as part of this deployment.
