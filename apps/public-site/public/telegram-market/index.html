@@ -406,7 +406,7 @@ function renderCatalog(data){
        const domesticKind=requestKind.value==="custom"?"custom_production":"price_quote";
        const domesticResponse=await fetch("https://wwgkiclcpgpdktneovrx.supabase.co/functions/v1/public-marketplace-production-request",{method:"POST",headers:{"Content-Type":"application/json"},
         body:JSON.stringify({buyer_session_token:telegramSessionToken,product_id:p.id,request_kind:domesticKind,buyer_name:telegramBuyer.display_name||"Telegram buyer",
-         contact_phone:telegramBuyer.contact_phone,reply_channel:"telegram",consent:true,target_quantity:Number(quantity.value),unit_label:p.unit_label||"unit",message:buyerMessage.value})});
+         contact_phone:telegramBuyer.contact_phone,reply_channel:"telegram",consent:true,target_quantity:Number(quantity.value)*(Number(quantity.dataset.unitsPerTon)||1),unit_label:quantity.dataset.unitLabel||p.unit_label||"unit",message:buyerMessage.value})});
        const domesticResult=await domesticResponse.json();if(!domesticResponse.ok||!domesticResult.ok)throw new Error(domesticResult.error||domesticResult.code||"DOMESTIC_REQUEST_FAILED");
        notify(tx("domesticRequestSuccess"));
        bulkForm.reset();destination.value=data.country_code||telegramCatalog?.country_code||"";updateBulkLimits();return;
