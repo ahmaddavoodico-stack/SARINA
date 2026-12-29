@@ -405,21 +405,31 @@ Deno.serve(async (req: Request) => {
         for (const row of [...(farmerRows.data || []), ...specialistRows]) map.set(row.id, row);
         const inquiries = [...map.values()].sort((a, b) => Date.parse(b.updated_at) - Date.parse(a.updated_at));
         const ids = inquiries.map(x => x.id);
-        const [costs, approvals, products, buyers] = await Promise.all([
+        const [costs, approvals, products, buyers, researchResult] = await Promise.all([
           ids.length ? db.from("marketplace_export_inquiry_costs").select("*").in("inquiry_id", ids) : Promise.resolve({ data: [], error: null }),
           ids.length ? db.from("marketplace_export_inquiry_approvals").select("*").in("inquiry_id", ids) : Promise.resolve({ data: [], error: null }),
           inquiries.length ? db.from("marketplace_products").select("id,name").in("id", [...new Set(inquiries.map(x => x.product_id))]) : Promise.resolve({ data: [], error: null }),
           inquiries.length ? db.from("marketplace_buyer_profiles").select("id,display_name").in("id", [...new Set(inquiries.map(x => x.buyer_profile_id))]) : Promise.resolve({ data: [], error: null }),
+          db.from("sarina_market_intelligence_versions").select("id,product_name,variety,market_scope,destination_markets,summary,findings,sources,recommendations,confidence,evidence_checked_at,valid_until,published_at,version_no")
+            .eq("status", "published").order("published_at", { ascending: false }).limit(100),
         ]);
-        if (costs.error || approvals.error || products.error || buyers.error) return respond(503, { ok: false, code: "EXPORT_INQUIRY_DETAILS_FAILED" }, origin);
+        if (costs.error || approvals.error || products.error || buyers.error || researchResult.error) return respond(503, { ok: false, code: "EXPORT_INQUIRY_DETAILS_FAILED" }, origin);
         const group = (rows: any[], key: string) => rows.reduce((m: Map<string, any[]>, x: any) => m.set(x[key], [...(m.get(x[key]) || []), x]), new Map<string, any[]>());
         const costMap = group(costs.data || [], "inquiry_id"), approvalMap = group(approvals.data || [], "inquiry_id");
         const productMap = new Map((products.data || []).map((x: any) => [x.id, x.name]));
         const buyerMap = new Map((buyers.data || []).map((x: any) => [x.id, x]));
+        const today = new Date().toISOString().slice(0, 10);
+        const publishedResearch = (researchResult.data || []).filter((item: any) => !item.valid_until || item.valid_until >= today);
+        const researchFor = (inquiry: any) => publishedResearch.filter((item: any) => {
+          const markets = Array.isArray(item.destination_markets) ? item.destination_markets.map((value: any) => String(value).trim().toUpperCase()) : [];
+          const destination = String(inquiry.destination_country_code || "").trim().toUpperCase();
+          const global = markets.length === 0 || markets.includes("GLOBAL") || markets.includes("ALL") || markets.includes("*");
+          return global || markets.includes(destination);
+        });
         return respond(200, { ok: true, inquiries: inquiries.map(x => ({
           ...x, product_name: productMap.get(x.product_id) || "Farm product",
           buyer: buyerMap.get(x.buyer_profile_id) || null, costs: costMap.get(x.id) || [],
-          approvals: approvalMap.get(x.id) || [], my_role: x.owner_user_id === auth.userId ? "farmer" : "specialist",
+          approvals: approvalMap.get(x.id) || [], research: researchFor(x), my_role: x.owner_user_id === auth.userId ? "farmer" : "specialist",
         })) }, origin);
       }
       const inquiryId = clean(body.inquiry_id, 50);
