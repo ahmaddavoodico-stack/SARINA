@@ -409,12 +409,12 @@ function renderCatalog(data){
    (thread.messages||[]).forEach(message=>{
     const bubble=document.createElement("div");bubble.className="account-card";bubble.style.margin="7px 0";bubble.style.maxWidth="94%";
     bubble.style.marginInlineStart=message.sender_type==="buyer"?"auto":"0";
-    const who=document.createElement("small");who.textContent=message.sender_type==="buyer"?(data.locale==="fa"?"شما":"You"):message.sender_type==="seller"?(data.locale==="fa"?"نماینده فروشنده":"Seller representative"):"SARINA";
+    const who=document.createElement("small");who.textContent=message.sender_type==="buyer"?(data.locale==="fa"?"شما":"You"):message.sender_type==="seller"?(data.locale==="fa"?"نماینده محصول":"Product representative"):"SARINA";
     const body=document.createElement("p");body.textContent=message.message_text||"";body.style.whiteSpace="pre-wrap";body.style.margin="5px 0 0";bubble.append(who,body);box.append(bubble);
    });
    const canMessage=!exportInquiry||exportInquiry.status==="approved";
    if(canMessage){
-    const chatTitle=document.createElement("strong");chatTitle.textContent=data.locale==="fa"?"پیام به فروشنده":"Message seller";chatTitle.style.display="block";chatTitle.style.marginTop="12px";box.append(chatTitle);
+    const chatTitle=document.createElement("strong");chatTitle.textContent=data.locale==="fa"?"پیام به نماینده محصول":"Message product representative";chatTitle.style.display="block";chatTitle.style.marginTop="12px";box.append(chatTitle);
     const form=document.createElement("form");form.style.cssText="display:grid;gap:8px;margin-top:8px";
     const message=document.createElement("textarea");message.className="search";message.rows=3;message.maxLength=2000;message.placeholder=data.locale==="fa"?"پیام خود را برای نماینده محصول بنویسید…":"Write a message to the product representative…";message.required=true;
     const send=document.createElement("button");send.type="submit";send.className="link-button";send.textContent=data.locale==="fa"?"ارسال پیام":"Send message";form.append(message,send);
