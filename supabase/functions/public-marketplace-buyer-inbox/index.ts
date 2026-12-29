@@ -38,6 +38,14 @@ Deno.serve(async(req:Request)=>{
   const {data:session,error:sessionError}=await admin.from("marketplace_buyer_sessions")
    .select("buyer_profile_id").eq("token_hash",sessionHash).gt("expires_at",new Date().toISOString()).maybeSingle();
   if(sessionError||!session)return respond(401,{ok:false,code:"BUYER_SESSION_INVALID"},origin);
+  const {data:channelSession,error:channelSessionError}=await admin.from("marketplace_channel_sessions")
+   .select("id,channel_identity_id,revoked_at,expires_at").eq("token_hash",sessionHash).maybeSingle();
+  if(channelSessionError)return respond(503,{ok:false,code:"BUYER_CHANNEL_SESSION_CHECK_FAILED"},origin);
+  if(channelSession){
+   if(channelSession.revoked_at||new Date(channelSession.expires_at).getTime()<=Date.now())return respond(401,{ok:false,code:"BUYER_CHANNEL_SESSION_INVALID"},origin);
+   const {data:channelIdentity,error:channelIdentityError}=await admin.from("marketplace_channel_identities").select("identity_status").eq("id",channelSession.channel_identity_id).maybeSingle();
+   if(channelIdentityError||channelIdentity?.identity_status!=="active")return respond(401,{ok:false,code:"BUYER_CHANNEL_IDENTITY_INACTIVE"},origin);
+  }
   if(action==="buyer_send"){
    let thread:any=null;
    const sourceOrderCandidate=sourceOrderId||orderId;
