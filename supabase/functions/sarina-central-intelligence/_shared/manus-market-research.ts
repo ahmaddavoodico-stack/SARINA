@@ -17,7 +17,7 @@ function cleanText(value: unknown, max: number): string | null {
 }
 
 async function requestKey(input: MissionInput, product: string, variety: string | null) {
-  const raw = [product.normalize("NFKC").trim().toLocaleLowerCase(), (variety ?? "").normalize("NFKC").trim().toLocaleLowerCase(), [...new Set((input.targetMarkets ?? []).map((value) => value.normalize("NFKC").trim().toLocaleLowerCase()).filter(Boolean))].sort().join(",")].join("|");
+  const raw = [input.conversationId, product.toLocaleLowerCase(), (variety ?? "").toLocaleLowerCase()].join("|");
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(raw));
   return Array.from(new Uint8Array(digest), (value) => value.toString(16).padStart(2, "0")).join("");
 }
@@ -307,6 +307,13 @@ export async function dispatchSarinaMarketResearch(input: MissionInput) {
     await input.serviceClient.from("sarina_manus_market_research_requests")
       .update({ status: "failed", error_code: "MANUS_TASK_CREATE_REJECTED", updated_at: new Date().toISOString() })
       .eq("id", requestId);
+    await input.serviceClient.from("sarina_manus_shared_research_topics")
+      .update({ status: "failed", updated_at: new Date().toISOString() })
+      .eq("topic_key", topicKey);
+    await input.serviceClient.from("sarina_manus_daily_research_dispatches")
+      .update({ status: "failed" })
+      .eq("topic_key", topicKey)
+      .eq("dispatch_date", new Date().toISOString().slice(0, 10));
     return { ok: false, status: "failed", code: "MANUS_TASK_CREATE_REJECTED" };
   }
 
@@ -342,5 +349,22 @@ export async function dispatchSarinaMarketResearch(input: MissionInput) {
       error_code: null,
     }).eq("id", requestId);
   if (updateError) return { ok: false, status: "dispatch_unknown", code: "MISSION_LINK_UPDATE_FAILED" };
-  return { ok: true, status: "dispatched", task_id: created.task_id, task_url: created.task_url, request_id: requestId };
+
+  const { error: topicUpdateError } = await input.serviceClient
+    .from("sarina_manus_shared_research_topics")
+    .update({ status: "dispatched", external_task_id: created.task_id, dispatched_at: now, updated_at: now })
+    .eq("topic_key", topicKey);
+  const { error: dailyUpdateError } = await input.serviceClient
+    .from("sarina_manus_daily_research_dispatches")
+    .update({ status: "dispatched", external_task_id: created.task_id })
+    .eq("topic_key", topicKey)
+    .eq("dispatch_date", now.slice(0, 10));
+  if (topicUpdateError || dailyUpdateError) {
+    console.error("SARINA shared research topic link failed", {
+      topic_update: topicUpdateError?.code ?? null,
+      daily_update: dailyUpdateError?.code ?? null,
+    });
+    return { ok: false, status: "dispatch_unknown", code: "SHARED_TOPIC_LINK_UPDATE_FAILED" };
+  }
+  return { ok: true, status: "dispatched", task_id: created.task_id, task_url: created.task_url, request_id: requestId, topic_key: topicKey };
 }
