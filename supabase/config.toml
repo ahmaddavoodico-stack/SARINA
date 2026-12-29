@@ -3,3 +3,6 @@ verify_jwt = false
 
 [functions.public-marketplace-production-request]
 verify_jwt = false
+
+[functions.public-marketplace-export-inquiry]
+verify_jwt = false
