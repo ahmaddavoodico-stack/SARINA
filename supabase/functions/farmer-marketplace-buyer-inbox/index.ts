@@ -3,7 +3,8 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2.57.4";
 const allowedOrigin=(value:string|null)=>{
  if(!value)return "";
  try{const u=new URL(value),h=u.hostname.toLowerCase();if(u.protocol!=="https:")return "";
-  if(h==="sarina-two.vercel.app"||h==="sarina-two-sarina6.vercel.app")return value;
+  if(h==="sarina-two.vercel.app"||h==="sarina-two-sarina6.vercel.app"||h==="sarina-public-site.vercel.app"||h==="sarina-public-site-sarina6.vercel.app")return value;
+  if(h.startsWith("sarina-public-site-")&&h.endsWith("-sarina6.vercel.app"))return value;
   if(h.startsWith("sarina-")&&!h.startsWith("sarina-public-site-")&&h.endsWith("-sarina6.vercel.app"))return value;
  }catch{} return "";
 };
@@ -19,6 +20,23 @@ async function sendBaleReply(chatId:string,message:string,unreadCount:number):Pr
  const response=await fetch("https://tapi.bale.ai/bot"+token+"/sendMessage",{method:"POST",headers:{"content-type":"application/json"},signal:AbortSignal.timeout(10000),body:JSON.stringify({chat_id:chatId,text:message.slice(0,3500),reply_markup:{inline_keyboard:[[{text:unreadCount?"🧾 سوابق خرید ("+unreadCount+")":"🧾 سوابق خرید",callback_data:"service:sellers"}]]}})});
  let result:Record<string,unknown>={};try{result=await response.json();}catch{throw new Error("BALE_INVALID_RESPONSE");}
  if(!response.ok||result.ok!==true)throw new Error("BALE_SEND_FAILED");
+}
+async function sendTelegramReply(chatId:string,message:string):Promise<void>{
+ const token=Deno.env.get("SARINA_TELEGRAM_BOT_TOKEN")??"";
+ if(!token)throw new Error("TELEGRAM_BOT_NOT_CONFIGURED");
+ const response=await fetch("https://api.telegram.org/bot"+token+"/sendMessage",{method:"POST",headers:{"content-type":"application/json"},
+  signal:AbortSignal.timeout(10000),body:JSON.stringify({chat_id:chatId,text:message.slice(0,3500),disable_web_page_preview:true,
+   reply_markup:{inline_keyboard:[[{text:"باز کردن گفت‌وگوی SARINA",web_app:{url:"https://sarina-public-site.vercel.app/telegram-market/"}}]]}})});
+ let result:Record<string,unknown>={};try{result=await response.json();}catch{throw new Error("TELEGRAM_INVALID_RESPONSE");}
+ if(!response.ok||result.ok!==true)throw new Error("TELEGRAM_SEND_FAILED");
+}
+async function sendTelegramVoiceReply(chatId:string,audio:Blob,fileName:string):Promise<void>{
+ const token=Deno.env.get("SARINA_TELEGRAM_BOT_TOKEN")??"";
+ if(!token)throw new Error("TELEGRAM_BOT_NOT_CONFIGURED");
+ const form=new FormData();form.set("chat_id",chatId);form.set("voice",audio,fileName||"sarina-voice.ogg");
+ const response=await fetch("https://api.telegram.org/bot"+token+"/sendVoice",{method:"POST",body:form,signal:AbortSignal.timeout(20000)});
+ let result:Record<string,unknown>={};try{result=await response.json();}catch{throw new Error("TELEGRAM_INVALID_RESPONSE");}
+ if(!response.ok||result.ok!==true)throw new Error("TELEGRAM_VOICE_SEND_FAILED");
 }
 async function sendBaleVoiceReply(chatId:string,audio:Blob,fileName:string):Promise<void>{
  const token=Deno.env.get("SARINA_BALE_BOT_TOKEN")??"";
@@ -170,13 +188,22 @@ Deno.serve(async(req:Request)=>{
      }else await sendBaleReply(identity.external_chat_id,message,await getBuyerHistoryUnreadCount(admin,identity.id,identity.external_chat_id));
      deliveryStatus="sent";
     }catch(error){deliveryStatus="failed";console.warn("FARMER_BALE_MESSAGE_DELIVERY_FAILED",error instanceof Error?error.message:"UNKNOWN");}
+   }else if(identity?.channel==="telegram"&&identity.identity_status==="active"){
+    try{
+     if(voiceFile&&mediaPath){
+      const {data:audio,error:downloadError}=await admin.storage.from(mediaBucket).download(mediaPath);
+      if(downloadError||!audio)throw new Error("VOICE_MEDIA_NOT_FOUND");
+      await sendTelegramVoiceReply(identity.external_chat_id,audio,created.media_file_name||("sarina-voice."+mediaExtension(voiceFile.type)));
+     }else await sendTelegramReply(identity.external_chat_id,message);
+     deliveryStatus="sent";
+    }catch(error){deliveryStatus="failed";console.warn("FARMER_TELEGRAM_MESSAGE_DELIVERY_FAILED",error instanceof Error?error.message:"UNKNOWN");}
    }else deliveryStatus="not_connected";
   }else{
    const {data:ordersForThread}=await admin.from("marketplace_orders").select("buyer_reply_channel")
     .eq("buyer_inbox_thread_id",thread.id).eq("seller_id",thread.seller_id).order("updated_at",{ascending:false}).limit(1);
    if(["telegram","whatsapp"].includes(String(ordersForThread?.[0]?.buyer_reply_channel||"")))deliveryStatus="not_connected";
   }
-  const {data:updatedMessage}=await admin.from("marketplace_buyer_inbox_messages").update({delivery_status:deliveryStatus})
+  const {data:updatedMessage}=await admin.from("marketplace_buyer_inbox_messages").update({delivery_status:deliveryStatus,source_type:identity?.channel||"site"})
    .eq("id",created.id).select("id,thread_id,source_order_id,sender_type,message_text,reply_to_message_id,source_type,delivery_status,created_at,message_type,media_storage_path,media_mime_type,media_file_name").single();
   let mediaUrl:string|null=null;
   if(mediaPath){const {data:signed}=await admin.storage.from(mediaBucket).createSignedUrl(mediaPath,3600);mediaUrl=signed?.signedUrl||null;}
