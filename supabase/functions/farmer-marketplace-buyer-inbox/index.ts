@@ -185,16 +185,17 @@ const {data:sellers,error:sellerError}=await admin.from("marketplace_sellers").s
   const {data:thread,error:threadError}=await admin.from("marketplace_buyer_inbox_threads")
    .select("id,seller_id,buyer_profile_id,last_message_at,status").eq("id",threadId).in("seller_id",sellerIds).maybeSingle();
   if(threadError||!thread)return reply(404,{ok:false,code:"BUYER_SELLER_THREAD_NOT_FOUND"},origin);
-  const [ordersResult,leadsResult,messagesResult,profileResult]=await Promise.all([
+  const [ordersResult,leadsResult,messagesResult,profileResult,exportInquiryResult]=await Promise.all([
    admin.from("marketplace_orders").select("id,order_number,status,buyer_inbox_thread_id,placed_at,updated_at,seller_id,total_amount,currency")
     .eq("buyer_inbox_thread_id",thread.id).eq("seller_id",thread.seller_id).order("updated_at",{ascending:false}).limit(100),
    admin.from("marketplace_sales_leads").select("id,seller_id,buyer_profile_id,buyer_inbox_thread_id,buyer_name,stage,need_description,target_quantity,unit_label,created_at,updated_at")
     .eq("buyer_inbox_thread_id",thread.id).eq("seller_id",thread.seller_id).order("updated_at",{ascending:false}).limit(100),
    admin.from("marketplace_buyer_inbox_messages").select("id,thread_id,source_order_id,sender_type,sender_user_id,message_text,reply_to_message_id,source_type,delivery_status,created_at,read_at,message_type,media_storage_path,media_mime_type,media_file_name")
     .eq("thread_id",thread.id).order("created_at",{ascending:false}).limit(300),
-   thread.buyer_profile_id?admin.from("marketplace_buyer_profiles").select("id,display_name,contact_phone").eq("id",thread.buyer_profile_id).maybeSingle():Promise.resolve({data:null,error:null})
+   thread.buyer_profile_id?admin.from("marketplace_buyer_profiles").select("id,display_name,contact_phone").eq("id",thread.buyer_profile_id).maybeSingle():Promise.resolve({data:null,error:null}),
+   admin.from("marketplace_export_inquiries").select("status").eq("buyer_inbox_thread_id",thread.id).order("created_at",{ascending:false}).limit(10)
   ]);
-  if(ordersResult.error||leadsResult.error||messagesResult.error||profileResult.error)return reply(503,{ok:false,code:"BUYER_THREAD_DETAILS_LOAD_FAILED"},origin);
+  if(ordersResult.error||leadsResult.error||messagesResult.error||profileResult.error||exportInquiryResult.error)return reply(503,{ok:false,code:"BUYER_THREAD_DETAILS_LOAD_FAILED"},origin);
   const unreadBuyerMessageIds=(messagesResult.data||[]).filter((item:any)=>item.sender_type==="buyer"&&!item.read_at).map((item:any)=>item.id);
   const readAt=new Date().toISOString();
   if(unreadBuyerMessageIds.length){
@@ -208,7 +209,9 @@ const {data:sellers,error:sellerError}=await admin.from("marketplace_sellers").s
    if(item.media_storage_path){const {data:signed}=await admin.storage.from(mediaBucket).createSignedUrl(item.media_storage_path,3600);mediaUrl=signed?.signedUrl||null;}
    return {...item,read_at:item.read_at||(item.sender_type==="buyer"&&unreadBuyerMessageIds.includes(item.id)?readAt:null),media_url:mediaUrl};
   }));
-  return reply(200,{ok:true,thread:{...thread,buyer:profileResult.data||null,orders:ordersResult.data||[],leads:leadsResult.data||[],messages:hydratedMessages}},origin);
+  const exportStatuses=(exportInquiryResult.data||[]).map((item:any)=>item.status);
+  const exportInquiryStatus=exportStatuses.length?(exportStatuses.every((status:string)=>status==="approved")?"approved":exportStatuses.find((status:string)=>status!=="approved")):null;
+  return reply(200,{ok:true,thread:{...thread,buyer:profileResult.data||null,orders:ordersResult.data||[],leads:leadsResult.data||[],messages:hydratedMessages,export_inquiry_status:exportInquiryStatus}},origin);
  }
  if(action==="send"){
   const {data:thread,error:threadError}=await admin.from("marketplace_buyer_inbox_threads")
