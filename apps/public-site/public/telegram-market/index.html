@@ -104,6 +104,43 @@ function showCountryPicker(){
  document.querySelector(".panel").innerHTML='<div class="eyebrow">WELCOME TO SARINA</div><h1 class="headline">A world of growers.<br>One community.</h1><p class="sub">No farmer is alone. Choose the country where you are based to discover your marketplace experience.</p><h2 class="section-title">Choose your country or territory</h2><div class="search-wrap"><span>⌕</span><input id="search" class="search" type="search" autocomplete="off" placeholder="Search by country name or code" aria-label="Search countries"></div><p class="count" id="count">All countries and territories</p><div class="countries" id="countries" aria-live="polite"></div><div class="status" id="status"></div><div class="foot">Your country helps SARINA tailor your marketplace.<br><b>Your language can be changed separately later.</b></div>';
 }
 let telegramSessionToken="",telegramBuyer=null,telegramCatalog=null;
+let telegramFxRate=null;
+const TELEGRAM_FX_CACHE_KEY="sarina.telegram.fx.usd.v1";
+const TELEGRAM_FX_MAX_AGE_MS=30*60*1000;
+function validTelegramFxRate(value){
+ if(!value||!Number.isFinite(Number(value.usdIrt))||Number(value.usdIrt)<=0||value.stale===true||Number(value.sources)<2||value.method!=="average")return false;
+ const updated=Date.parse(value.updated_utc||"");
+ const age=Date.now()-updated;
+ return Number.isFinite(updated)&&age>=-60000&&age<=TELEGRAM_FX_MAX_AGE_MS;
+}
+async function loadTelegramFxRate(){
+ const cached=(()=>{try{return JSON.parse(localStorage.getItem(TELEGRAM_FX_CACHE_KEY)||"null")}catch{return null}})();
+ try{
+  const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),2500);
+  let response;
+  try{response=await fetch("https://nerkhara.com/api/v1/latest.json",{cache:"no-store",signal:controller.signal})}finally{clearTimeout(timeout)}
+  if(!response.ok)throw new Error("FX_SOURCE_UNAVAILABLE");
+  const payload=await response.json(),items=Array.isArray(payload.items)?payload.items:[];
+  const usd=items.find(item=>item&&item.id==="usd");
+  const rate={usdIrt:Number(usd?.price),updated_utc:usd?.updated_utc,sources:Number(usd?.sources),method:usd?.method,stale:usd?.stale===true,rates:Object.fromEntries(items.filter(item=>item&&typeof item.id==="string"&&Number.isFinite(Number(item.price))&&Number(item.price)>0).map(item=>[item.id.toUpperCase(),Number(item.price)]))};
+  if(!validTelegramFxRate(rate))throw new Error("FX_RATE_NOT_FRESH_OR_VERIFIED");
+  try{localStorage.setItem(TELEGRAM_FX_CACHE_KEY,JSON.stringify(rate))}catch{}
+  return rate;
+ }catch{
+  return validTelegramFxRate(cached)?cached:null;
+ }
+}
+function convertTelegramProductPriceToUsd(amount,currency,rate){
+ const value=Number(amount);if(!Number.isFinite(value)||value<0)return null;
+ const code=String(currency||"").trim().toUpperCase();
+ if(code==="USD")return value;
+ if(!rate||!validTelegramFxRate(rate))return null;
+ if(["IRT","TOMAN","TMN","تومان"].includes(code))return value/rate.usdIrt;
+ if(["IRR","RIAL","ریال"].includes(code))return value/10/rate.usdIrt;
+ const currencyIrt=rate.rates?.[code];
+ if(!Number.isFinite(currencyIrt)||currencyIrt<=0)return null;
+ return value*currencyIrt/rate.usdIrt;
+}
 const TELEGRAM_CATALOG_CACHE_PREFIX="sarina.telegram.catalog.v1:";
 const TELEGRAM_CATALOG_CACHE_MAX_AGE=7*24*60*60*1000;
 function readTelegramCatalogCache(){
@@ -146,6 +183,7 @@ async function loadCatalog(){
   const resolvedLocale=savedLocale||((session.country_code||savedCountry)?session.locale:detectedLocale)||"en";
   try{localStorage.setItem("sarina.telegram.locale",resolvedLocale);if(session.country_code)localStorage.setItem("sarina.telegram.country",session.country_code)}catch(e){}
   const readySession={...session,locale:resolvedLocale,country_code:session.country_code||savedCountry||""};
+  telegramFxRate=await loadTelegramFxRate();
   saveTelegramCatalogCache(readySession);
   if(session.profile_required||!session.buyer){showTelegramProfileForm(session.suggested_name||"");return}
   status.style.display="none";
@@ -508,7 +546,30 @@ function showTelegramOrder(p,notify){
  const head=document.createElement("header");head.style.cssText="display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:12px";const heading=document.createElement("strong");heading.textContent=fa?"سفارش فوری":"Quick order";const close=document.createElement("button");close.type="button";close.textContent="×";close.setAttribute("aria-label",fa?"بستن":"Close");close.style.cssText="border:0;border-radius:10px;background:#edf3eb;color:#123f32;width:36px;height:36px;font-size:22px";head.append(heading,close);sheet.append(head);
  const oldOverflow=document.body.style.overflow;function closeSheet(){overlay.remove();document.body.style.overflow=oldOverflow;}close.addEventListener("click",closeSheet);
  const productTitle=document.createElement("strong");productTitle.textContent=(fa?"محصول: ":"Product: ")+(p.name||"");sheet.append(productTitle);const seller=document.createElement("small");seller.textContent=(fa?"فروشنده: ":"Seller: ")+(p.seller_display_name||p.producer_label||"SARINA verified seller");seller.style.cssText="display:block;color:#718074;margin:5px 0 12px";sheet.append(seller);
- const price=document.createElement("small");price.textContent=(fa?"قیمت واحد: ":"Unit price: ")+(p.price!=null&&p.pricing_model==="fixed"?Number(p.price).toLocaleString(fa?"fa-IR":undefined)+" "+(p.currency||"")+" / "+(p.unit_label||"unit"):(fa?"استعلام قیمت و توافق با فروشنده":"Price on request"));price.style.cssText="display:block;color:#286347;font-weight:800;margin:-5px 0 12px";sheet.append(price);
+ const price=document.createElement("small");price.style.cssText="display:block;color:#286347;font-weight:800;margin:-5px 0 5px";
+ const baseCurrency=String(p.currency||"").toUpperCase(),basePrice=Number(p.price),fixedPrice=p.price!=null&&p.pricing_model==="fixed";
+ let showUsd=false;
+ const usdPrice=fixedPrice?convertTelegramProductPriceToUsd(basePrice,baseCurrency,telegramFxRate):null;
+ const fxNote=document.createElement("small");fxNote.style.cssText="display:none;color:#718074;font-size:10px;line-height:1.6";
+ function updateTelegramPrice(){
+  if(!fixedPrice){price.textContent=(fa?"قیمت واحد: ":"Unit price: ")+(fa?"استعلام قیمت و توافق با فروشنده":"Price on request");return;}
+  const shown=showUsd&&usdPrice!==null?usdPrice:basePrice;
+  const currency=showUsd?"USD":(p.currency||"");
+  price.textContent=(fa?"قیمت واحد: ":"Unit price: ")+shown.toLocaleString(fa?"fa-IR":undefined,{maximumFractionDigits:2})+" "+currency+" / "+(p.unit_label||"unit");
+  fxNote.style.display=showUsd?"block":"none";
+ }
+ sheet.append(price);
+ const priceControls=document.createElement("div");priceControls.style.cssText="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 12px";
+ if(fixedPrice&&baseCurrency!=="USD"&&usdPrice!==null){
+  const currencyToggle=document.createElement("button");currencyToggle.type="button";currencyToggle.textContent=fa?"نمایش به دلار":"Show in USD";currencyToggle.style.cssText="border:1px solid #dce8dc;border-radius:9px;background:#f2f7f1;color:#1d6b4d;padding:7px 10px;font-size:11px;font-weight:800";
+  currencyToggle.addEventListener("click",()=>{showUsd=!showUsd;currencyToggle.textContent=showUsd?(fa?"نمایش ارز اصلی":"Show original currency"):(fa?"نمایش به دلار":"Show in USD");updateTelegramPrice()});
+  priceControls.append(currencyToggle);
+  const updatedLabel=new Date(telegramFxRate.updated_utc).toLocaleString(fa?"fa-IR":"en",{dateStyle:"short",timeStyle:"short",timeZone:"Asia/Tehran"});
+  fxNote.append(document.createTextNode(fa?"نرخ آزاد تهران · ":"Tehran free-market rate · "));
+  const sourceLink=document.createElement("a");sourceLink.href="https://nerkhara.com/api/";sourceLink.target="_blank";sourceLink.rel="noopener noreferrer";sourceLink.textContent="نرخ‌آرا / NerkhAra";sourceLink.style.color="#1d6b4d";fxNote.append(sourceLink,document.createTextNode((fa?" · آخرین به‌روزرسانی: ":" · Updated: ")+updatedLabel));
+  sheet.append(fxNote);
+ }
+ updateTelegramPrice();if(priceControls.childNodes.length)sheet.append(priceControls);
   const destinationLabel=document.createElement("label");destinationLabel.textContent=fa?"کشور مقصد ارسال":"Destination country";destinationLabel.style.cssText="display:grid;gap:5px;margin:0 0 10px;font-size:12px;font-weight:700";const destinationSelect=document.createElement("select");destinationSelect.className="search";destinationSelect.required=true;entries.forEach(entry=>{const option=document.createElement("option");option.value=entry.code;option.textContent=entry.flag+" "+entry.name;destinationSelect.append(option)});destinationSelect.value=telegramCatalog?.country_code||"";destinationLabel.append(destinationSelect);sheet.append(destinationLabel);
  const form=document.createElement("form");form.id="telegram-order-form";form.style.cssText="display:grid;gap:10px;margin:0;padding:0;border:0;background:transparent";
  const qty=document.createElement("input");qty.className="search";qty.type="number";qty.min=String(p.minimum_order_qty||1);qty.max=String(p.available_quantity||"");qty.step="any";qty.value=String(p.minimum_order_qty||1);qty.required=true;
