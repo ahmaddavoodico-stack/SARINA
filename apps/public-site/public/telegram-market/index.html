@@ -406,6 +406,18 @@ function renderCatalog(data){
    ar:{farmer_declared:"مصرّح به",specialist_verified:"تم التحقق منه",documented:"موثق",estimated:"تقديري",needs_quote:"بانتظار عرض السعر",unknown:"غير متحقق منه"}
   };
   function exportLocaleKey(){const locale=(data.locale||"en").toLowerCase();if(locale.startsWith("zh"))return "zh";if(locale.startsWith("fa"))return "fa";if(locale.startsWith("ru"))return "ru";if(locale.startsWith("ms"))return "ms";if(locale.startsWith("hi"))return "hi";if(locale.startsWith("ur"))return "ur";if(locale.startsWith("tg"))return "tg";if(locale.startsWith("ar"))return "ar";return "en";}
+  const exportStatusLabels={
+   fa:{awaiting_specialist_assignment:"در انتظار انتخاب متخصص",under_review:"در حال بررسی",proposal_ready:"پیشنهاد آماده است",proposal_sent:"پیشنهاد ارسال شد",buyer_interested:"خریدار تمایل به ادامه دارد",awaiting_farmer_approval:"در انتظار تأیید کشاورز",awaiting_specialist_approval:"در انتظار تأیید متخصص",approved:"تأیید نهایی",declined:"رد شد",needs_revision:"نیازمند اصلاح",cancelled:"لغوشده",expired:"منقضی‌شده"},
+   en:{awaiting_specialist_assignment:"Awaiting specialist",under_review:"Under review",proposal_ready:"Proposal ready",proposal_sent:"Proposal sent",buyer_interested:"Buyer interested",awaiting_farmer_approval:"Awaiting farmer approval",awaiting_specialist_approval:"Awaiting specialist approval",approved:"Approved",declined:"Declined",needs_revision:"Needs revision",cancelled:"Cancelled",expired:"Expired"},
+   ru:{awaiting_specialist_assignment:"Ожидает специалиста",under_review:"На рассмотрении",proposal_ready:"Предложение готово",proposal_sent:"Предложение отправлено",buyer_interested:"Покупатель заинтересован",awaiting_farmer_approval:"Ожидает подтверждения фермера",awaiting_specialist_approval:"Ожидает подтверждения специалиста",approved:"Одобрено",declined:"Отклонено",needs_revision:"Требует исправления",cancelled:"Отменено",expired:"Истекло"},
+   zh:{awaiting_specialist_assignment:"等待专家",under_review:"审核中",proposal_ready:"报价已准备",proposal_sent:"报价已发送",buyer_interested:"买家有意继续",awaiting_farmer_approval:"等待农场主确认",awaiting_specialist_approval:"等待专家确认",approved:"已批准",declined:"已拒绝",needs_revision:"需要修改",cancelled:"已取消",expired:"已过期"},
+   ms:{awaiting_specialist_assignment:"Menunggu pakar",under_review:"Dalam semakan",proposal_ready:"Cadangan sedia",proposal_sent:"Cadangan dihantar",buyer_interested:"Pembeli berminat",awaiting_farmer_approval:"Menunggu pengesahan petani",awaiting_specialist_approval:"Menunggu pengesahan pakar",approved:"Diluluskan",declined:"Ditolak",needs_revision:"Perlu pindaan",cancelled:"Dibatalkan",expired:"Tamat tempoh"},
+   hi:{awaiting_specialist_assignment:"विशेषज्ञ की प्रतीक्षा",under_review:"समीक्षा जारी",proposal_ready:"प्रस्ताव तैयार",proposal_sent:"प्रस्ताव भेजा गया",buyer_interested:"खरीदार इच्छुक",awaiting_farmer_approval:"किसान की मंजूरी लंबित",awaiting_specialist_approval:"विशेषज्ञ की मंजूरी लंबित",approved:"स्वीकृत",declined:"अस्वीकृत",needs_revision:"संशोधन आवश्यक",cancelled:"रद्द",expired:"समाप्त"},
+   ur:{awaiting_specialist_assignment:"ماہر کا انتظار",under_review:"جائزہ جاری",proposal_ready:"پیشکش تیار",proposal_sent:"پیشکش بھیج دی گئی",buyer_interested:"خریدار دلچسپی رکھتا ہے",awaiting_farmer_approval:"کسان کی منظوری درکار",awaiting_specialist_approval:"ماہر کی منظوری درکار",approved:"منظور شدہ",declined:"مسترد",needs_revision:"ترمیم درکار",cancelled:"منسوخ",expired:"میعاد ختم"},
+   tg:{awaiting_specialist_assignment:"Интизори мутахассис",under_review:"Дар баррасӣ",proposal_ready:"Пешниҳод омода",proposal_sent:"Пешниҳод фиристода шуд",buyer_interested:"Харидор ҳавасманд аст",awaiting_farmer_approval:"Интизори тасдиқи деҳқон",awaiting_specialist_approval:"Интизори тасдиқи мутахассис",approved:"Тасдиқ шуд",declined:"Рад шуд",needs_revision:"Ислоҳ лозим",cancelled:"Бекор шуд",expired:"Муҳлат гузашт"},
+   ar:{awaiting_specialist_assignment:"بانتظار المختص",under_review:"قيد المراجعة",proposal_ready:"العرض جاهز",proposal_sent:"تم إرسال العرض",buyer_interested:"المشتري مهتم",awaiting_farmer_approval:"بانتظار موافقة المزارع",awaiting_specialist_approval:"بانتظار موافقة المختص",approved:"تمت الموافقة",declined:"مرفوض",needs_revision:"يحتاج إلى تعديل",cancelled:"ملغى",expired:"منتهي الصلاحية"}
+  };
+  function exportStatusLabel(status){return exportStatusLabels[exportLocaleKey()]?.[status]||exportStatusLabels.en[status]||status;}
   function formatExportCost(cost,inquiry){
    if(cost.amount===null||cost.amount===undefined)return (exportCostLabels[exportLocaleKey()][cost.cost_code]||cost.label)+": "+(tx("pending"));
    const quantity=Number(inquiry.quantity||0),base=Number(inquiry.base_unit_price||0);
@@ -430,7 +442,7 @@ function renderCatalog(data){
     threads.forEach(thread=>{
      const exp=exportMap.get(thread.id),order=(thread.orders||[])[0],item=order?.items?.[0]||{};
      const row=document.createElement("button");row.className="store-row";row.type="button";
-     row.textContent=(exp?exp.product_name+" · "+(data.locale==="fa"?"صادراتی":"Export"):(item.product_name_snapshot||thread.leads?.[0]?.need_description||"Conversation"))+" · "+(exp?exp.status:(order?.status||thread.status||"open"));
+     row.textContent=(exp?exp.product_name+" · "+(data.locale==="fa"?"صادراتی":"Export"):(item.product_name_snapshot||thread.leads?.[0]?.need_description||"Conversation"))+" · "+(exp?exportStatusLabel(exp.status):(order?.status||thread.status||"open"));
      row.addEventListener("click",()=>openTelegramThread(thread,exp,box));box.append(row);
     });
    }catch(error){box.textContent=tx("historyError");}
@@ -441,7 +453,7 @@ function renderCatalog(data){
    const heading=document.createElement("strong");heading.textContent=(exportInquiry?.product_name||thread.orders?.[0]?.items?.[0]?.product_name_snapshot||thread.seller?.display_name||"SARINA conversation");
    heading.style.display="block";heading.style.margin="10px 0";box.append(heading);
    if(exportInquiry){
-    const status=document.createElement("p");status.textContent=(tx("status")+": ")+(exportInquiry.status||"under_review");box.append(status);
+    const status=document.createElement("p");status.textContent=(tx("status")+": ")+exportStatusLabel(exportInquiry.status||"under_review");box.append(status);
     if(exportInquiry.proposal_status==="sent"){
      const proposal=document.createElement("div");proposal.className="account-card";
      const total=document.createElement("strong");total.textContent=(tx("proposalTotal")+": ")+Number(exportInquiry.proposal_total_amount||0).toLocaleString(data.locale||"en")+" "+(exportInquiry.proposal_currency||"");proposal.append(total);
