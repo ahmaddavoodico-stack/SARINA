@@ -373,7 +373,8 @@ function renderCatalog(data){
    const customAllowed=["made_to_order","stock_and_made_to_order"].includes(p?.supply_mode);
    requestKind.querySelector('option[value="custom"]').disabled=!customAllowed;
    if(!customAllowed&&requestKind.value==="custom")requestKind.value="bulk";
-   const rawMin=requestKind.value==="custom"?Math.max(Number(p?.minimum_order_qty||0),Number(p?.production_minimum_qty||0)):Number(p?.minimum_order_qty||0);
+   const isCrossBorder=Boolean(p?.origin_country&&destination.value&&String(p.origin_country).toUpperCase()!==String(destination.value).toUpperCase());const exportMin=isCrossBorder?Number(p?.minimum_export_qty||0):0;
+   const rawMin=requestKind.value==="custom"?Math.max(Number(p?.minimum_order_qty||0),Number(p?.production_minimum_qty||0),exportMin):Math.max(Number(p?.minimum_order_qty||0),exportMin);
    const rawMax=requestKind.value==="custom"?Number(p?.production_capacity_qty||0):Number(p?.available_quantity||0);
    if(p&&unitsPerTon===null){
     quantity.min="0.1";quantity.max="";quantity.step="0.1";quantity.value=quantity.value||"1";
@@ -387,7 +388,7 @@ function renderCatalog(data){
     const current=Number(quantity.value);if(!Number.isFinite(current)||current<Number(quantity.min))quantity.value=quantity.min;
    }
   }
-  productSelect.addEventListener("change",updateBulkLimits);requestKind.addEventListener("change",updateBulkLimits);
+  productSelect.addEventListener("change",updateBulkLimits);requestKind.addEventListener("change",updateBulkLimits);destination.addEventListener("change",updateBulkLimits);
   let bulkRequestKey=crypto.randomUUID();
   bulkForm.addEventListener("submit",async event=>{
    event.preventDefault();const p=products.find(x=>x.id===productSelect.value);
