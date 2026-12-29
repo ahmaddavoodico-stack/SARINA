@@ -116,7 +116,7 @@ async function bootstrap(initData: string): Promise<ResponseData> {
   const [categoryResult, productResult] = await Promise.all([
     admin.from("marketplace_categories").select("id,code,name_fa,name_en,sort_order")
       .eq("market_section", "farmer_products").eq("is_active", true).order("sort_order", { ascending: true }),
-    admin.from("marketplace_products").select("id,seller_id,category_id,name,description,image_urls,price,currency,unit_label,minimum_order_qty,stock_qty,reserved_qty,quality_grade,pricing_model,market_section,published_at")
+    admin.from("marketplace_products").select("id,seller_id,category_id,name,description,image_urls,price,currency,unit_label,minimum_order_qty,stock_qty,reserved_qty,quality_grade,pricing_model,market_section,published_at,origin_country,supply_mode,production_capacity_qty,production_reserved_qty,production_minimum_qty,production_lead_time_days,production_notes")
       .eq("status", "published").eq("market_section", "farmer_products").eq("pricing_model", "fixed").not("price", "is", null).gt("price", 0)
       .order("published_at", { ascending: false }).limit(80),
   ]);
@@ -142,16 +142,22 @@ async function bootstrap(initData: string): Promise<ResponseData> {
   if (offerError) return { status: 503, body: { ok: false, error: "CATALOG_OFFERS_UNAVAILABLE" } };
   const offerMap = new Map((offers ?? []).map((o: { product_id: string }) => [o.product_id, o]));
   const products = validProducts.flatMap((p: any) => {
-    const offer: any = offerMap.get(p.id);
-    if (!offer || offer.expected_quantity === null || offer.expected_quantity === undefined) return [];
-    const offerAvailable = Math.max(0, Number(offer.expected_quantity) - Number(offer.reserved_quantity || 0));
-    const stockAvailable = p.stock_qty === null ? null : Math.max(0, Number(p.stock_qty) - Number(p.reserved_qty || 0));
-    const available = stockAvailable === null ? offerAvailable : Math.min(offerAvailable, stockAvailable);
-    if (!Number.isFinite(available) || available <= 0) return [];
-    return [{ ...p, seller: sellerMap.get(p.seller_id), produce_offer_id: offer.id, farm_id: offer.farm_id,
-      available_quantity: available, unit_label: offer.unit_label || p.unit_label || "واحد",
-      quality_evidence_status: offer.quality_evidence_status || null }];
-  });
+     const offer: any = offerMap.get(p.id);
+     if (!offer) return [];
+     const offerAvailable = offer.expected_quantity === null || offer.expected_quantity === undefined
+       ? 0 : Math.max(0, Number(offer.expected_quantity) - Number(offer.reserved_quantity || 0));
+     const stockAvailable = p.stock_qty === null ? offerAvailable : Math.min(offerAvailable, Math.max(0, Number(p.stock_qty) - Number(p.reserved_qty || 0)));
+     const productionAvailable = p.production_capacity_qty === null || p.production_capacity_qty === undefined
+       ? 0 : Math.max(0, Number(p.production_capacity_qty) - Number(p.production_reserved_qty || 0));
+     const supplyMode = p.supply_mode || "ready_stock";
+     const visibleCapacity = supplyMode === "made_to_order" ? productionAvailable
+       : supplyMode === "stock_and_made_to_order" ? Math.max(stockAvailable, productionAvailable) : stockAvailable;
+     if (!Number.isFinite(visibleCapacity) || visibleCapacity <= 0) return [];
+     return [{ ...p, seller: sellerMap.get(p.seller_id), produce_offer_id: offer.id, farm_id: offer.farm_id,
+       available_quantity: stockAvailable, production_capacity_qty: productionAvailable,
+       supply_mode: supplyMode, unit_label: offer.unit_label || p.unit_label || "واحد",
+       quality_evidence_status: offer.quality_evidence_status || null }];
+   });
   const { data: buyerUser } = await admin.from("users").select("full_name").eq("id", canonicalUser.id).maybeSingle();
   const { data: buyerProfile, error: buyerProfileError } = await admin.from("marketplace_buyer_profiles")
     .select("id,first_name,last_name,display_name,contact_phone,identity_status")
