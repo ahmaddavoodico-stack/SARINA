@@ -256,10 +256,29 @@ async function openFarmGalleryProfile(sellerId, fallbackName) {
   const posts = await sarinaGalleryRead("farm_gallery_posts?" + postsQuery.toString());
   const galleryIds = posts.map(post => post.id);
   let galleryLinks = [];
-  if (galleryIds.length) { try { const linkQuery = new URLSearchParams({ select: "gallery_post_id,product_id", gallery_post_id: "in.(" + galleryIds.join(",") + ")" }); galleryLinks = await sarinaGalleryRead("marketplace_product_gallery_images?" + linkQuery.toString()); } catch {} }
-  const catalogProducts = Array.isArray(telegramCatalog?.products) ? telegramCatalog.products : [];
-  const productsById = new Map(catalogProducts.map(product => [product.id, product]));
-  const linksByPost = new Map(); galleryLinks.forEach(link => { if (!linksByPost.has(link.gallery_post_id)) linksByPost.set(link.gallery_post_id, []); const product = productsById.get(link.product_id); if (product && !linksByPost.get(link.gallery_post_id).some(item => item.id === product.id)) linksByPost.get(link.gallery_post_id).push(product); });
+  if (galleryIds.length) {
+   const linkQuery = new URLSearchParams({ select: "gallery_post_id,product_id", gallery_post_id: "in.(" + galleryIds.join(",") + ")" });
+   galleryLinks = await sarinaGalleryRead("marketplace_product_gallery_images?" + linkQuery.toString());
+  }
+  const linkedProductIds = [...new Set(galleryLinks.map(link => link.product_id).filter(Boolean))];
+  let galleryProducts = [];
+  if (linkedProductIds.length && telegramSessionToken) {
+   const productResponse = await fetch("https://wwgkiclcpgpdktneovrx.supabase.co/functions/v1/sarina-marketplace-session", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ action: "gallery_products", session_token: telegramSessionToken, seller_id: sellerId, product_ids: linkedProductIds }),
+    cache: "no-store"
+   });
+   const productResult = await productResponse.json();
+   if (!productResponse.ok || !productResult.ok) throw new Error(productResult.error || "GALLERY_PRODUCTS_UNAVAILABLE");
+   galleryProducts = Array.isArray(productResult.products) ? productResult.products : [];
+  }
+  const productsById = new Map(galleryProducts.map(product => [product.id, product]));
+  const linksByPost = new Map();
+  galleryLinks.forEach(link => {
+   if (!linksByPost.has(link.gallery_post_id)) linksByPost.set(link.gallery_post_id, []);
+   const product = productsById.get(link.product_id);
+   if (product && !linksByPost.get(link.gallery_post_id).some(item => item.id === product.id)) linksByPost.get(link.gallery_post_id).push(product);
+  });
   posts.forEach(post => { post.related_products = linksByPost.get(post.id) || []; });
   const titleRow = document.createElement("div"); titleRow.className = "sarina-farm-gallery-title"; titleRow.textContent = fa ? "گالری تصاویر مزرعه · " + (posts.length).toLocaleString("fa-IR") + " تصویر" : "Farm photo gallery · " + posts.length + " photos";
   body.className = ""; body.replaceChildren(titleRow);
