@@ -180,7 +180,7 @@ export async function dispatchSarinaMarketResearch(input: MissionInput) {
   const topicKeyRaw = [
     productName.normalize("NFKC").trim().toLocaleLowerCase(),
     (variety ?? "").normalize("NFKC").trim().toLocaleLowerCase(),
-    [...markets].map((value) => value.normalize("NFKC").trim().toLocaleLowerCase()).sort().join(","),
+    [...new Set(markets.map((value) => normalizeDestinationKey(value)))].sort().join(","),
   ].join("|");
   const topicDigest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(topicKeyRaw));
   const topicKey = Array.from(new Uint8Array(topicDigest), (value) => value.toString(16).padStart(2, "0")).join("");
