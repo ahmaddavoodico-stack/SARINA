@@ -441,11 +441,41 @@ mcp.tool(
       const missionLinked = !missionLinkError;
       if (missionLinkError) throw missionLinkError;
       let requestLinked = false;
-      const { data: linkedRequest, error: requestUpdateError } = await supabase.from("sarina_manus_market_research_requests")
-        .update({ status: "report_received", report_draft_id: data.id, report_received_at: now, updated_at: now })
-        .eq("external_task_id", args.external_task_id).select("id").maybeSingle();
-      if (!requestUpdateError && linkedRequest) requestLinked = true;
-      else console.error("market research request delivery link failed", requestUpdateError?.code ?? "NO_ROW_UPDATED");
+      const { data: canonicalRequest, error: canonicalRequestError } = await supabase
+        .from("sarina_manus_market_research_requests")
+        .select("id,shared_topic_key")
+        .eq("external_task_id", args.external_task_id)
+        .maybeSingle();
+      if (canonicalRequestError) throw canonicalRequestError;
+      if (canonicalRequest?.shared_topic_key) {
+        const topicKey = canonicalRequest.shared_topic_key;
+        const { error: topicUpdateError } = await supabase
+          .from("sarina_manus_shared_research_topics")
+          .update({ status: "report_received", report_draft_id: data.id, updated_at: now })
+          .eq("topic_key", topicKey);
+        if (topicUpdateError) throw topicUpdateError;
+        const { data: linkedRequests, error: linkedRequestsError } = await supabase
+          .from("sarina_manus_shared_research_topic_requests")
+          .select("request_id")
+          .eq("topic_key", topicKey);
+        if (linkedRequestsError) throw linkedRequestsError;
+        const requestIds = (linkedRequests ?? []).map((row: { request_id: string }) => row.request_id);
+        if (requestIds.length) {
+          const { data: updatedRequests, error: requestUpdateError } = await supabase
+            .from("sarina_manus_market_research_requests")
+            .update({ status: "report_received", report_draft_id: data.id, report_received_at: now, updated_at: now })
+            .in("id", requestIds)
+            .select("id");
+          if (requestUpdateError) throw requestUpdateError;
+          requestLinked = Boolean(updatedRequests?.length);
+        }
+      } else {
+        const { data: linkedRequest, error: requestUpdateError } = await supabase.from("sarina_manus_market_research_requests")
+          .update({ status: "report_received", report_draft_id: data.id, report_received_at: now, updated_at: now })
+          .eq("external_task_id", args.external_task_id).select("id").maybeSingle();
+        if (!requestUpdateError && linkedRequest) requestLinked = true;
+        else console.error("market research request delivery link failed", requestUpdateError?.code ?? "NO_ROW_UPDATED");
+      }
       // A successful report submission is itself a verified MCP interaction.
       // Telemetry is best-effort: it must never turn a successfully saved draft into
       // an error that could cause the caller to retry and create duplicate reports.
