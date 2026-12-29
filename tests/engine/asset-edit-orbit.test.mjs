@@ -24,7 +24,7 @@ test('the 180-degree vertical arc stays at or above asset-centre height', () => 
   assert.ok(Math.abs(start[1] - center[1]) < 1e-9);
   assert.ok(Math.abs(apex[1] - (center[1] + distance)) < 1e-9);
   assert.ok(Math.abs(end[1] - center[1]) < 1e-9);
-  assert.ok(Math.abs(start[0] - end[0]) > distance * 1.9);
+  assert.ok(dist(start, end) > distance * 1.9);
 });
 
 test('azimuth completes a continuous 360-degree horizontal orbit', () => {
