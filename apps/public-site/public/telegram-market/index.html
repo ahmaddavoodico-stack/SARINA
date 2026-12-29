@@ -230,6 +230,25 @@ function sarinaGalleryLikedIds() {
  try { const value = JSON.parse(localStorage.getItem("sarina_farm_gallery_liked_v1") || "[]"); return Array.isArray(value) ? value : []; } catch { return []; }
 }
 function sarinaGallerySaveLikedIds(ids) { try { localStorage.setItem("sarina_farm_gallery_liked_v1", JSON.stringify(ids)); } catch {} }
+
+const SARINA_GALLERY_TRANSLATION_URL = "https://wwgkiclcpgpdktneovrx.supabase.co/functions/v1/sarina-gallery-caption-translate";
+async function sarinaTranslateGalleryCaption(post, locale) {
+ const source = typeof post?.caption === "string" ? post.caption.trim() : "";
+ if (!source || !post?.id) return source;
+ try {
+  const response = await fetch(SARINA_GALLERY_TRANSLATION_URL, {
+   method: "POST",
+   headers: { ...SARINA_GALLERY_HEADERS, "Content-Type": "application/json" },
+   body: JSON.stringify({ post_id: post.id, locale: locale || "en" }),
+   cache: "no-store"
+  });
+  const result = await response.json();
+  if (response.ok && result?.ok && typeof result.translated_caption === "string" && result.translated_caption.trim()) {
+   return result.translated_caption.trim();
+  }
+ } catch {}
+ return source;
+}
 async function openFarmGalleryProfile(sellerId, fallbackName) {
  if (!sellerId) return;
  const locale = window.__SARINA_MARKET_LOCALE__ || document.documentElement.lang || "fa";
@@ -311,6 +330,7 @@ async function openFarmGalleryProfile(sellerId, fallbackName) {
    footer.append(date, like); viewer.addEventListener("click", event => { if (event.target === viewer) viewer.remove(); }); content.append(dismiss, image, category, caption);
    const related = post.related_products || []; if (related.length) { const actions = document.createElement("div"); actions.className = "sarina-gallery-order-actions"; related.forEach(product => { const button = document.createElement("button"); button.type = "button"; button.className = "sarina-gallery-order-button"; button.textContent = (fa ? "سفارش فوری · " : "Quick order · ") + product.name; button.addEventListener("click", () => showTelegramOrder(product, window.__SARINA_TELEGRAM_NOTIFY__ || (text => window.alert(text)))); actions.append(button); }); content.append(actions); }
    content.append(footer); viewer.append(content); overlay.append(viewer);
+   if (post.caption) void sarinaTranslateGalleryCaption(post, locale).then(translated => { if (viewer.isConnected && translated) caption.textContent = translated; });
   }
   posts.forEach(post => {
    const tile = document.createElement("button"); tile.type = "button"; tile.className = "sarina-farm-gallery-item"; tile.dataset.postId = post.id;
