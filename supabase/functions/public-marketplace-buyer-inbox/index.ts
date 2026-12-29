@@ -59,6 +59,9 @@ Deno.serve(async(req:Request)=>{
     thread={id:data.buyer_inbox_thread_id,seller_id:data.seller_id,buyer_profile_id:session.buyer_profile_id};
    }
    if(!thread)return respond(404,{ok:false,code:"BUYER_SELLER_THREAD_NOT_FOUND"},origin);
+   const {data:exportRows,error:exportRowsError}=await admin.from("marketplace_export_inquiries").select("status").eq("buyer_inbox_thread_id",thread.id);
+   if(exportRowsError)return respond(503,{ok:false,code:"EXPORT_THREAD_STATUS_FAILED"},origin);
+   if((exportRows||[]).length&&(exportRows||[]).some((item:any)=>item.status!=="approved"))return respond(403,{ok:false,code:"EXPORT_FEASIBILITY_NOT_APPROVED"},origin);
    let buyerSourceType="site";
    if(thread.buyer_channel_identity_id){
     const {data:identity}=await admin.from("marketplace_channel_identities").select("channel,identity_status").eq("id",thread.buyer_channel_identity_id).maybeSingle();
