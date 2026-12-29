@@ -43,7 +43,7 @@ Deno.serve(async(req:Request)=>{
    const sourceOrderCandidate=sourceOrderId||orderId;
    if(isUuid(threadId)&&isUuid(sellerId)){
     const {data,error}=await admin.from("marketplace_buyer_inbox_threads")
-     .select("id,seller_id,buyer_profile_id").eq("id",threadId).eq("seller_id",sellerId)
+     .select("id,seller_id,buyer_profile_id,buyer_channel_identity_id").eq("id",threadId).eq("seller_id",sellerId)
      .eq("buyer_profile_id",session.buyer_profile_id).maybeSingle();
     if(error||!data)return respond(404,{ok:false,code:"BUYER_SELLER_THREAD_NOT_FOUND"},origin);
     thread=data;
@@ -59,6 +59,11 @@ Deno.serve(async(req:Request)=>{
     thread={id:data.buyer_inbox_thread_id,seller_id:data.seller_id,buyer_profile_id:session.buyer_profile_id};
    }
    if(!thread)return respond(404,{ok:false,code:"BUYER_SELLER_THREAD_NOT_FOUND"},origin);
+   let buyerSourceType="site";
+   if(thread.buyer_channel_identity_id){
+    const {data:identity}=await admin.from("marketplace_channel_identities").select("channel,identity_status").eq("id",thread.buyer_channel_identity_id).maybeSingle();
+    if(identity?.identity_status==="active"&&["telegram","bale","site"].includes(identity.channel))buyerSourceType=identity.channel;
+   }
    let sourceOrder:string|null=null;
    if(isUuid(sourceOrderCandidate)){
     const {data:order,error}=await admin.from("marketplace_orders").select("id,buyer_inbox_thread_id")
@@ -78,7 +83,7 @@ Deno.serve(async(req:Request)=>{
    if((count||0)>=30)return respond(429,{ok:false,code:"MESSAGE_RATE_LIMIT"},origin);
    const {data:created,error:createError}=await admin.from("marketplace_buyer_inbox_messages").insert({
     thread_id:thread.id,source_order_id:sourceOrder,sender_type:"buyer",message_text:message,
-    reply_to_message_id:replyToMessageId||null,source_type:"site",delivery_status:"site_only"
+    reply_to_message_id:replyToMessageId||null,source_type:buyerSourceType,delivery_status:"site_only"
    }).select("id,thread_id,source_order_id,sender_type,message_text,reply_to_message_id,source_type,delivery_status,created_at").single();
    if(createError||!created)return respond(503,{ok:false,code:"MESSAGE_SAVE_FAILED"},origin);
    return respond(200,{ok:true,message:created},origin);
