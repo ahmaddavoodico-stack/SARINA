@@ -1,0 +1,101 @@
+import "jsr:@supabase/functions-js/edge-runtime.d.ts";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2.57.4";
+const cors = { "content-type": "application/json", "cache-control": "no-store" };
+function reply(status: number, body: Record<string, unknown>) {
+  return new Response(JSON.stringify(body), { status, headers: cors });
+}
+async function readJson(response: Response) {
+  const raw = await response.text();
+  try { return raw ? JSON.parse(raw) : {}; } catch { return { raw: raw.slice(0, 1000) }; }
+}
+function buildPrompt(topic: Record<string, any>, externalTaskId: string) {
+  return [
+    "You are SARINA's independent agricultural knowledge researcher. This is an autonomous public research mission initiated by SARINA, not by an individual farmer.",
+    "Research domain: " + topic.research_domain,
+    "Subject: " + topic.product_name + (topic.variety ? " / " + topic.variety : ""),
+    "Target markets: " + ((topic.target_markets ?? []).join(", ") || "not applicable; focus on agronomic evidence"),
+    "Research brief: " + topic.research_brief,
+    "Research broadly using current, credible public sources. Prefer official government, customs, standards bodies, universities, peer-reviewed research and recognized market data. Include source dates and access dates. Distinguish facts, estimates, indicative signals, conflicting evidence and unknowns. Never invent prices, volumes, regulations, thresholds, buyers or recommendations.",
+    "This is shared public knowledge only. Do not access or request farmer identities, farm dossiers, private conversations, quantities, personal data or private offers. Do not contact buyers, publish listings, set prices, or make commercial commitments.",
+    "For market research, strictly separate retail, wholesale, import unit values and farmgate prices. For agronomic research, state the crop, region, soil/water conditions, study design and limits behind any numeric recommendation. Do not give universal fertilizer/pesticide rates or field prescriptions without necessary context.",
+    "Use the SARINA MCP tool save_market_research_draft to submit a private review draft. external_task_id must be exactly: " + externalTaskId,
+    "Draft title should identify the research domain and subject. market_scope should identify the geographic scope or say 'Agronomic evidence review'. Summary and findings should be Persian-first and practical. Include 1–30 concise findings and at least one HTTPS source with publisher and accessed_at ISO timestamp.",
+    "Include structured_report with schema_version='1.0', market_overview (or agronomic_overview), demand_signals, buyer_segments, price_benchmarks, competitor_products, destination_regulations, quality_and_packaging_expectations, logistics_and_cold_chain, export_cost_components, research_gaps, potential_leads, confirmed_buyers=[], recommended_next_actions, sources, limitations. For agronomy, put findings in market_overview and the closest applicable evidence arrays, and clearly state this is agronomic research. Each evidence item must carry claim, evidence_status, responsible_party and source details when available. Do not invent confirmed buyers.",
+    "All outputs remain pending human review. Do not claim that knowledge has been published. SARINA will decide whether and where the report can be curated after review.",
+  ].join("\n\n");
+}
+Deno.serve(async (req: Request) => {
+  if (req.method !== "POST") return reply(405, { ok: false, code: "METHOD_NOT_ALLOWED" });
+  const token = req.headers.get("x-sarina-scheduler-token") ?? "";
+  if (token.length < 32) return reply(401, { ok: false, code: "SCHEDULER_AUTH_REQUIRED" });
+  const url = Deno.env.get("SUPABASE_URL");
+  const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  const manusKey = Deno.env.get("MANUS_API_KEY");
+  if (!url || !serviceKey || !manusKey) return reply(503, { ok: false, code: "WORKER_CONFIGURATION_MISSING" });
+  const db = createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
+  const { data: authorized, error: authError } = await db.rpc("sarina_verify_autonomous_research_scheduler_token", { p_token: token });
+  if (authError || authorized !== true) return reply(401, { ok: false, code: "SCHEDULER_AUTH_INVALID" });
+  const { data: planner, error: plannerError } = await db.rpc("sarina_prepare_autonomous_research_topics");
+  if (plannerError) return reply(503, { ok: false, code: "TOPIC_PLANNER_FAILED" });
+  const { data: queued, error: queueError } = await db.from("sarina_manus_shared_research_topics")
+    .select("topic_key,product_name,variety,target_markets,research_domain,research_brief,request_count")
+    .eq("status", "queued").order("priority_score", { ascending: false }).order("last_requested_at", { ascending: true }).limit(10);
+  if (queueError) return reply(503, { ok: false, code: "RESEARCH_QUEUE_UNAVAILABLE" });
+  const results: Array<Record<string, unknown>> = [];
+  for (const topic of (queued ?? [])) {
+    if (results.length >= 2) break;
+    const { data: claim, error: claimError } = await db.rpc("sarina_claim_daily_shared_research_slot", { p_topic_key: topic.topic_key });
+    if (claimError || claim?.claimed !== true) {
+      results.push({ topic_key: topic.topic_key, status: "not_dispatched", reason: claim?.reason ?? "CLAIM_FAILED" });
+      continue;
+    }
+    const externalTaskId = "sarina-auto-" + topic.topic_key.slice(0, 24) + "-" + new Date().toISOString().slice(0, 10).replaceAll("-", "");
+    let response: Response; let created: any;
+    try {
+      response = await fetch("https://api.manus.ai/v2/task.create", {
+        method: "POST",
+        headers: { "x-manus-api-key": manusKey, "Content-Type": "application/json" },
+        body: JSON.stringify({
+          message: { content: [{ type: "text", text: buildPrompt(topic, externalTaskId) }] },
+          title: ("SARINA · " + (topic.research_domain === "market" ? "پژوهش بازار " : "پژوهش کشاورزی ") + topic.product_name).slice(0, 180),
+          agent_profile: "manus-1.6", share_visibility: "private", interactive_mode: false, hide_in_task_list: false,
+        }),
+        signal: AbortSignal.timeout(30000),
+      });
+      created = await readJson(response);
+    } catch {
+      results.push({ topic_key: topic.topic_key, status: "dispatch_unknown", code: "MANUS_CREATE_RESPONSE_UNCERTAIN" });
+      continue;
+    }
+    if (!response.ok || created?.ok === false || typeof created?.task_id !== "string" ||
+        typeof created?.task_url !== "string" || !created.task_url.startsWith("https://")) {
+      const now = new Date().toISOString();
+      await db.from("sarina_manus_shared_research_topics").update({ status: "failed", updated_at: now }).eq("topic_key", topic.topic_key);
+      await db.from("sarina_manus_daily_research_dispatches").update({ status: "failed" }).eq("topic_key", topic.topic_key).eq("dispatch_date", now.slice(0,10));
+      results.push({ topic_key: topic.topic_key, status: "failed", code: "MANUS_TASK_CREATE_REJECTED" });
+      continue;
+    }
+    const now = new Date().toISOString();
+    const { error: missionError } = await db.from("sci_external_missions").insert({
+      external_task_id: created.task_id, external_task_url: created.task_url,
+      title: ("SARINA · " + topic.product_name + " · " + topic.research_domain).slice(0, 180),
+      adapter_id: "manus_api_v2",
+      specialist_role: topic.research_domain === "market" ? "market_intelligence_specialist" : "agronomy_research_specialist",
+      domain: topic.research_domain === "market" ? "market_intelligence" : "agronomy",
+      status: "submitted_external", linked_by_auth_user_id: null, external_started_at: now,
+      shared_topic_key: topic.topic_key,
+    });
+    if (missionError) {
+      await db.from("sarina_manus_shared_research_topics").update({ status: "dispatching", external_task_id: created.task_id, updated_at: now }).eq("topic_key", topic.topic_key);
+      results.push({ topic_key: topic.topic_key, status: "dispatch_unknown", code: "MISSION_LINK_FAILED" });
+      continue;
+    }
+    const { error: topicUpdateError } = await db.from("sarina_manus_shared_research_topics")
+      .update({ status: "dispatched", external_task_id: created.task_id, dispatched_at: now, updated_at: now }).eq("topic_key", topic.topic_key);
+    const { error: dailyUpdateError } = await db.from("sarina_manus_daily_research_dispatches")
+      .update({ status: "dispatched", external_task_id: created.task_id }).eq("topic_key", topic.topic_key).eq("dispatch_date", now.slice(0,10));
+    results.push({ topic_key: topic.topic_key, domain: topic.research_domain,
+      status: topicUpdateError || dailyUpdateError ? "dispatch_unknown" : "dispatched", task_id: created.task_id });
+  }
+  return reply(200, { ok: true, planner, attempted: results.length, results });
+});
