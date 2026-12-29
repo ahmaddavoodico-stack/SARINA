@@ -192,6 +192,25 @@ function sarinaGalleryLikedIds() {
  try { const value = JSON.parse(localStorage.getItem("sarina_farm_gallery_liked_v1") || "[]"); return Array.isArray(value) ? value : []; } catch { return []; }
 }
 function sarinaGallerySaveLikedIds(ids) { try { localStorage.setItem("sarina_farm_gallery_liked_v1", JSON.stringify(ids)); } catch {} }
+
+const SARINA_GALLERY_TRANSLATION_URL = "https://wwgkiclcpgpdktneovrx.supabase.co/functions/v1/sarina-gallery-caption-translate";
+async function sarinaTranslateGalleryCaption(post, locale) {
+ const source = typeof post?.caption === "string" ? post.caption.trim() : "";
+ if (!source || !post?.id) return source;
+ try {
+  const response = await fetch(SARINA_GALLERY_TRANSLATION_URL, {
+   method: "POST",
+   headers: { ...SARINA_GALLERY_HEADERS, "Content-Type": "application/json" },
+   body: JSON.stringify({ post_id: post.id, locale: locale || "en" }),
+   cache: "no-store"
+  });
+  const result = await response.json();
+  if (response.ok && result?.ok && typeof result.translated_caption === "string" && result.translated_caption.trim()) {
+   return result.translated_caption.trim();
+  }
+ } catch {}
+ return source;
+}
 async function openFarmGalleryProfile(sellerId, fallbackName) {
  if (!sellerId) return;
  const locale = window.__SARINA_MARKET_LOCALE__ || document.documentElement.lang || "fa";
@@ -260,6 +279,7 @@ async function openFarmGalleryProfile(sellerId, fallbackName) {
     button.addEventListener("click", () => showOrder(product, mode)); actions.append(button);
     if (product.supply_mode === "stock_and_made_to_order" && mode === "production") { const stock = document.createElement("button"); stock.type = "button"; stock.className = "sarina-gallery-order-button"; stock.textContent = fa ? "سفارش موجودی · " + product.name : "Order available stock · " + product.name; stock.addEventListener("click", () => showOrder(product, "stock")); actions.append(stock); } }); content.append(actions); }
    content.append(footer); viewer.append(content); overlay.append(viewer);
+   if (post.caption) void sarinaTranslateGalleryCaption(post, locale).then(translated => { if (viewer.isConnected && translated) caption.textContent = translated; });
   }
   posts.forEach(post => {
    const tile = document.createElement("button"); tile.type = "button"; tile.className = "sarina-farm-gallery-item"; tile.dataset.postId = post.id;
