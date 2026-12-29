@@ -195,6 +195,98 @@ async function bootstrap(initData: string): Promise<ResponseData> {
   };
 }
 
+
+async function galleryProducts(sessionToken: string, sellerId: string, productIds: string[]): Promise<ResponseData> {
+  if (!SUPABASE_URL || !SERVICE_ROLE_KEY) {
+    return { status: 503, body: { ok: false, error: "SERVICE_UNAVAILABLE" } };
+  }
+  if (!/^[a-f0-9-]{36}$/i.test(sellerId) || !Array.isArray(productIds) ||
+      productIds.length < 1 || productIds.length > 60 ||
+      productIds.some((id) => typeof id !== "string" || !/^[a-f0-9-]{36}$/i.test(id))) {
+    return { status: 400, body: { ok: false, error: "INVALID_GALLERY_PRODUCT_REQUEST" } };
+  }
+  if (typeof sessionToken !== "string" || sessionToken.length !== 64) {
+    return { status: 401, body: { ok: false, error: "INVALID_MARKETPLACE_SESSION" } };
+  }
+  const admin = createClient(SUPABASE_URL, SERVICE_ROLE_KEY, {
+    auth: { autoRefreshToken: false, persistSession: false },
+  });
+  const now = new Date().toISOString();
+  const { data: session, error: sessionError } = await admin
+    .from("marketplace_channel_sessions")
+    .select("id,sarina_user_id,expires_at")
+    .eq("channel", "telegram")
+    .eq("token_hash", await sha256Hex(sessionToken))
+    .gt("expires_at", now)
+    .maybeSingle();
+  if (sessionError || !session) {
+    return { status: 401, body: { ok: false, error: "INVALID_OR_EXPIRED_MARKETPLACE_SESSION" } };
+  }
+  const { data: user, error: userError } = await admin
+    .from("users").select("id,account_status").eq("id", session.sarina_user_id).maybeSingle();
+  if (userError || !user || user.account_status !== "active") {
+    return { status: 403, body: { ok: false, error: "SARINA_ACCOUNT_INACTIVE" } };
+  }
+  const { data: seller, error: sellerError } = await admin
+    .from("marketplace_sellers")
+    .select("id,display_name,seller_type,verification_status")
+    .eq("id", sellerId).maybeSingle();
+  if (sellerError) return { status: 503, body: { ok: false, error: "GALLERY_SELLER_LOOKUP_FAILED" } };
+  if (!seller || seller.seller_type !== "farmer" || seller.verification_status !== "verified") {
+    return { status: 200, body: { ok: true, products: [] } };
+  }
+  const { data: productRows, error: productError } = await admin
+    .from("marketplace_products")
+    .select("id,seller_id,category_id,name,description,image_urls,price,currency,unit_label,minimum_order_qty,minimum_export_qty,stock_qty,reserved_qty,quality_grade,pricing_model,market_section,published_at,origin_country,supply_mode,production_capacity_qty,production_reserved_qty,production_minimum_qty,production_lead_time_days,production_notes,status")
+    .in("id", [...new Set(productIds)])
+    .eq("seller_id", sellerId)
+    .eq("status", "published")
+    .eq("market_section", "farmer_products")
+    .in("pricing_model", ["fixed", "request_quote"]);
+  if (productError) return { status: 503, body: { ok: false, error: "GALLERY_PRODUCTS_LOOKUP_FAILED" } };
+  const rows = productRows ?? [];
+  if (!rows.length) return { status: 200, body: { ok: true, products: [] } };
+  const categoryIds = [...new Set(rows.map((p: any) => p.category_id).filter(Boolean))];
+  const { data: categories, error: categoryError } = await admin
+    .from("marketplace_categories").select("id")
+    .in("id", categoryIds).eq("market_section", "farmer_products").eq("is_active", true);
+  if (categoryError) return { status: 503, body: { ok: false, error: "GALLERY_CATEGORIES_LOOKUP_FAILED" } };
+  const activeCategoryIds = new Set((categories ?? []).map((c: { id: string }) => c.id));
+  const candidates = rows.filter((p: any) => activeCategoryIds.has(p.category_id));
+  const candidateIds = candidates.map((p: any) => p.id);
+  const { data: offers, error: offerError } = candidateIds.length
+    ? await admin.from("marketplace_produce_offers")
+      .select("id,product_id,farm_id,expected_quantity,reserved_quantity,unit_label,availability_state,quality_evidence_status,updated_at")
+      .in("product_id", candidateIds).eq("offer_status", "published").not("farmer_approved_at", "is", null)
+    : { data: [], error: null };
+  if (offerError) return { status: 503, body: { ok: false, error: "GALLERY_OFFERS_LOOKUP_FAILED" } };
+  const offerMap = new Map((offers ?? []).map((o: { product_id: string }) => [o.product_id, o]));
+  const products = candidates.flatMap((p: any) => {
+    const offer: any = offerMap.get(p.id);
+    if (!offer) return [];
+    const offerAvailable = offer.expected_quantity === null || offer.expected_quantity === undefined
+      ? 0 : Math.max(0, Number(offer.expected_quantity) - Number(offer.reserved_quantity || 0));
+    const stockAvailable = p.stock_qty === null ? offerAvailable
+      : Math.min(offerAvailable, Math.max(0, Number(p.stock_qty) - Number(p.reserved_qty || 0)));
+    const productionAvailable = p.production_capacity_qty === null || p.production_capacity_qty === undefined
+      ? Math.max(0, offerAvailable - Number(p.production_reserved_qty || 0))
+      : Math.max(0, Number(p.production_capacity_qty) - Number(p.production_reserved_qty || 0));
+    const supplyMode = p.supply_mode || "ready_stock";
+    const visibleCapacity = supplyMode === "made_to_order" ? productionAvailable
+      : supplyMode === "stock_and_made_to_order" ? Math.max(stockAvailable, productionAvailable) : stockAvailable;
+    if (!Number.isFinite(visibleCapacity) || visibleCapacity <= 0) return [];
+    return [{
+      ...p, seller: { id: seller.id, display_name: seller.display_name },
+      seller_id: seller.id, seller_display_name: seller.display_name,
+      produce_offer_id: offer.id, farm_id: offer.farm_id,
+      available_quantity: stockAvailable, production_capacity_qty: productionAvailable,
+      supply_mode: supplyMode, unit_label: offer.unit_label || p.unit_label || "واحد",
+      quality_evidence_status: offer.quality_evidence_status || null,
+    }];
+  });
+  return { status: 200, body: { ok: true, products } };
+}
+
 if (import.meta.main) Deno.serve(async (req: Request) => {
   const origin = req.headers.get("origin");
   if (req.method === "OPTIONS") {
@@ -225,6 +317,14 @@ if (import.meta.main) Deno.serve(async (req: Request) => {
     return json({ ok: false, error: "INVALID_JSON" }, 400, origin);
   }
 
+  if (body.action === "gallery_products") {
+    const result = await galleryProducts(
+      typeof body.session_token === "string" ? body.session_token : "",
+      typeof body.seller_id === "string" ? body.seller_id : "",
+      Array.isArray(body.product_ids) ? body.product_ids : [],
+    );
+    return json(result.body, result.status, origin);
+  }
   if (body.action !== "bootstrap" || typeof body.init_data !== "string") {
     return json({ ok: false, error: "UNSUPPORTED_ACTION" }, 400, origin);
   }
