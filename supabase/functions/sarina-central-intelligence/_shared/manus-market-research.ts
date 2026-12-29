@@ -17,7 +17,7 @@ function cleanText(value: unknown, max: number): string | null {
 }
 
 async function requestKey(input: MissionInput, product: string, variety: string | null) {
-  const raw = [input.conversationId, product.toLocaleLowerCase(), (variety ?? "").toLocaleLowerCase()].join("|");
+  const raw = [product.normalize("NFKC").trim().toLocaleLowerCase(), (variety ?? "").normalize("NFKC").trim().toLocaleLowerCase(), [...new Set((input.targetMarkets ?? []).map((value) => value.normalize("NFKC").trim().toLocaleLowerCase()).filter(Boolean))].sort().join(",")].join("|");
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(raw));
   return Array.from(new Uint8Array(digest), (value) => value.toString(16).padStart(2, "0")).join("");
 }
@@ -50,14 +50,14 @@ export async function dispatchSarinaMarketResearch(input: MissionInput) {
     .eq("request_key", key)
     .maybeSingle();
   if (existingError) return { ok: false, status: "unavailable", code: "MISSION_LOOKUP_FAILED" };
-  if (existing && ["queued", "dispatching", "dispatched", "report_received", "presented", "dispatch_unknown"].includes(existing.status)) {
+  if (existing && ["dispatching", "dispatched", "report_received", "presented", "dispatch_unknown"].includes(existing.status)) {
     return { ok: true, status: existing.status, task_id: existing.external_task_id, task_url: existing.external_task_url, duplicate: true };
   }
 
   let requestId = existing?.id as string | undefined;
   if (requestId) {
     if (!existing) return { ok: false, status: "unavailable", code: "MISSION_STATE_MISSING" };
-    if (!["failed", "unavailable"].includes(existing.status)) return { ok: false, status: existing.status, code: "MISSION_NOT_RETRYABLE" };
+    if (!["failed", "unavailable", "queued"].includes(existing.status)) return { ok: false, status: existing.status, code: "MISSION_NOT_RETRYABLE" };
     const { data: claimed, error } = await input.serviceClient.from("sarina_manus_market_research_requests")
       .update(payload).eq("id", requestId).eq("status", existing.status).select("id").maybeSingle();
     if (error) return { ok: false, status: "unavailable", code: "MISSION_RETRY_CLAIM_FAILED" };
@@ -170,6 +170,77 @@ export async function dispatchSarinaMarketResearch(input: MissionInput) {
       cached: true,
       knowledge_version_id: cachedKnowledge.id,
       valid_until: cachedKnowledge.valid_until,
+      request_id: requestId,
+    };
+  }
+
+  // Aggregate equivalent public research requests across all farmers and enforce a global
+  // maximum of two shared Manus mission reservations per UTC day.
+  const topicKeyRaw = [
+    productName.normalize("NFKC").trim().toLocaleLowerCase(),
+    (variety ?? "").normalize("NFKC").trim().toLocaleLowerCase(),
+    [...markets].map((value) => value.normalize("NFKC").trim().toLocaleLowerCase()).sort().join(","),
+  ].join("|");
+  const topicDigest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(topicKeyRaw));
+  const topicKey = Array.from(new Uint8Array(topicDigest), (value) => value.toString(16).padStart(2, "0")).join("");
+  const { data: topicResult, error: topicError } = await input.serviceClient.rpc(
+    "sarina_enqueue_shared_research_topic",
+    {
+      p_topic_key: topicKey,
+      p_product_name: productName,
+      p_variety: variety,
+      p_target_markets: markets,
+      p_request_id: requestId,
+    },
+  );
+  if (topicError || !topicResult?.ok) {
+    await input.serviceClient.from("sarina_manus_market_research_requests")
+      .update({ status: "unavailable", error_code: "SHARED_TOPIC_ENQUEUE_FAILED", updated_at: new Date().toISOString() })
+      .eq("id", requestId);
+    return { ok: false, status: "unavailable", code: "SHARED_TOPIC_ENQUEUE_FAILED" };
+  }
+
+  const { data: topicState, error: topicStateError } = await input.serviceClient
+    .from("sarina_manus_shared_research_topics")
+    .select("status,external_task_id,report_draft_id,request_count")
+    .eq("topic_key", topicKey)
+    .maybeSingle();
+  if (topicStateError || !topicState) {
+    return { ok: false, status: "unavailable", code: "SHARED_TOPIC_STATE_UNAVAILABLE" };
+  }
+  if (["dispatching", "dispatched", "report_received", "published"].includes(topicState.status)) {
+    await input.serviceClient.from("sarina_manus_market_research_requests")
+      .update({
+        status: topicState.status === "report_received" || topicState.status === "published" ? "report_received" : "queued",
+        external_task_id: topicState.external_task_id,
+        report_draft_id: topicState.report_draft_id,
+        updated_at: new Date().toISOString(),
+      })
+      .eq("id", requestId);
+    return {
+      ok: true,
+      status: topicState.status === "dispatched" ? "queued" : topicState.status,
+      aggregated: true,
+      request_count: topicState.request_count,
+      task_id: topicState.external_task_id,
+      request_id: requestId,
+    };
+  }
+
+  const { data: slotResult, error: slotError } = await input.serviceClient.rpc(
+    "sarina_claim_daily_shared_research_slot",
+    { p_topic_key: topicKey },
+  );
+  if (slotError || !slotResult?.ok || slotResult.claimed !== true) {
+    await input.serviceClient.from("sarina_manus_market_research_requests")
+      .update({ status: "queued", error_code: null, updated_at: new Date().toISOString() })
+      .eq("id", requestId);
+    return {
+      ok: true,
+      status: "queued",
+      aggregated: true,
+      queue_reason: slotResult?.reason ?? "DAILY_SLOT_NOT_AVAILABLE",
+      request_count: topicState.request_count,
       request_id: requestId,
     };
   }
