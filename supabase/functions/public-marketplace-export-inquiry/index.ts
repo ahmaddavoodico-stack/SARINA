@@ -364,7 +364,7 @@ Deno.serve(async (req: Request) => {
       }
 
       const { data: inquiries, error } = await db.from("marketplace_export_inquiries")
-        .select("id,product_id,seller_id,origin_country_code,destination_country_code,destination_location,quantity,unit_label,request_kind,delivery_term,status,proposal_status,proposal_total_amount,proposal_currency,proposal_expires_at,proposal_version,buyer_inbox_thread_id,created_at,updated_at")
+        .select("id,product_id,seller_id,origin_country_code,destination_country_code,destination_location,quantity,unit_label,request_kind,delivery_term,status,proposal_status,base_unit_price,proposal_total_amount,proposal_currency,proposal_expires_at,proposal_version,buyer_inbox_thread_id,created_at,updated_at")
         .eq("buyer_profile_id", buyer.buyerProfileId).order("created_at", { ascending: false }).limit(50);
       if (error) return respond(503, { ok: false, code: "BUYER_EXPORT_HISTORY_FAILED" }, origin);
       const ids = (inquiries || []).map((x: any) => x.id);
