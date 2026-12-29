@@ -328,14 +328,14 @@ export default function ExportInquiryWorkspace({ mode, userId, farmId }: { mode:
               <summary style={{ cursor: "pointer", fontWeight: 600 }}>بررسی و تکمیل ریزهزینه‌ها ({costs.length})</summary>
               <div style={{ display: "grid", gap: 9, marginTop: 10 }}>
                 {costs.map(cost => <div key={cost.cost_code} style={{ borderTop: "1px solid var(--expert-border, #e5ebe5)", paddingTop: 8, display: "grid", gap: 6 }}>
-                  <strong style={{ fontSize: 13 }}>{cost.label || costLabels[cost.cost_code] || "هزینه دیگر"}</strong>
+                  <strong style={{ fontSize: 13 }}>{cost.label || costLabels[cost.cost_code] || "هزینه دیگر"}</strong>{mode === "specialist" && cost.cost_code === "product_base" && <small style={{ display: "block", color: "var(--expert-muted, #66736a)" }}>قیمت پایه و تعهد مالی این سفارش را کشاورز تعیین می‌کند؛ نقش شما بررسی تخصصی سایر هزینه‌ها و الزامات است.</small>}
                   <div style={{ display: "grid", gridTemplateColumns: "minmax(120px,1fr) minmax(100px,1fr)", gap: 8 }}>
                     <label style={{ fontSize: 12 }}>مبلغ ({inquiry.proposal_currency})
                       <input type="number" min="0" step="0.01" value={cost.amount ?? ""} disabled={inquiry.proposal_status === "sent" || isFinal || (mode === "specialist" && cost.cost_code === "product_base")} onChange={e => updateCost(inquiry.id, cost.cost_code, { amount: e.target.value })} /><small style={{ color: "var(--expert-muted, #66736a)" }}>{cost.basis === "per_unit" ? "مبلغ به‌ازای هر واحد" : cost.basis === "percentage" ? "درصد از مبلغ پایه محصول" : "مبلغ کل برای مقدار درخواستی"}</small>
                     </label>
                     <label style={{ fontSize: 12 }}>وضعیت مدرک
                       <select value={cost.evidence_status} disabled={inquiry.proposal_status === "sent" || isFinal || (mode === "specialist" && cost.cost_code === "product_base")} onChange={e => updateCost(inquiry.id, cost.cost_code, { evidence_status: e.target.value })}>
-                        {Object.entries(evidenceLabels).filter(([key]) => mode === "specialist" || key !== "specialist_verified").map(([key,label]) => <option key={key} value={key}>{label}</option>)}
+                        {mode === "farmer" && cost.evidence_status === "specialist_verified" && <option value="specialist_verified" disabled>{evidenceLabels.specialist_verified}</option>}{Object.entries(evidenceLabels).filter(([key]) => mode === "specialist" || key !== "specialist_verified").map(([key,label]) => <option key={key} value={key}>{label}</option>)}
                       </select>
                     </label>
                   </div>
