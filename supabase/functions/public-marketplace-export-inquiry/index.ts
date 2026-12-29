@@ -323,6 +323,18 @@ Deno.serve(async (req: Request) => {
         const destination = clean(body.destination_country_code, 2).toUpperCase();
         const quantity = Number(body.quantity);
         const unit = clean(body.unit_label, 32);
+        const { data: productGate, error: productGateError } = await db.from("marketplace_products")
+          .select("id,origin_country,minimum_export_qty").eq("id", productId).eq("status", "published").maybeSingle();
+        if (productGateError || !productGate) return respond(404, { ok: false, code: "PRODUCT_NOT_AVAILABLE" }, origin);
+        if (String(productGate.origin_country || "").toUpperCase() !== destination) {
+          const minimumExport = Number(productGate.minimum_export_qty);
+          if (!Number.isFinite(minimumExport) || minimumExport <= 0) {
+            return respond(422, { ok: false, code: "EXPORT_MINIMUM_NOT_CONFIGURED", message: "The seller has not set a minimum export quantity for this product." }, origin);
+          }
+          if (quantity < minimumExport) {
+            return respond(422, { ok: false, code: "EXPORT_MINIMUM_NOT_MET", minimum_export_qty: minimumExport, unit_label: unit, message: "This quantity is below the minimum export quantity for this product." }, origin);
+          }
+        }
         const requestKind = clean(body.request_kind, 16) || "bulk";
         if (!isUuid(productId) || !isUuid(offerId)) return respond(422, { ok: false, code: "INVALID_PRODUCT" }, origin);
         if (!/^[A-Z]{2}$/.test(destination)) return respond(422, { ok: false, code: "INVALID_DESTINATION_COUNTRY" }, origin);

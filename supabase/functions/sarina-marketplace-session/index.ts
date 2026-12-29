@@ -116,7 +116,7 @@ async function bootstrap(initData: string): Promise<ResponseData> {
   const [categoryResult, productResult] = await Promise.all([
     admin.from("marketplace_categories").select("id,code,name_fa,name_en,sort_order")
       .eq("market_section", "farmer_products").eq("is_active", true).order("sort_order", { ascending: true }),
-    admin.from("marketplace_products").select("id,seller_id,category_id,name,description,image_urls,price,currency,unit_label,minimum_order_qty,stock_qty,reserved_qty,quality_grade,pricing_model,market_section,published_at,origin_country,supply_mode,production_capacity_qty,production_reserved_qty,production_minimum_qty,production_lead_time_days,production_notes")
+    admin.from("marketplace_products").select("id,seller_id,category_id,name,description,image_urls,price,currency,unit_label,minimum_order_qty,minimum_export_qty,stock_qty,reserved_qty,quality_grade,pricing_model,market_section,published_at,origin_country,supply_mode,production_capacity_qty,production_reserved_qty,production_minimum_qty,production_lead_time_days,production_notes")
       .eq("status", "published").eq("market_section", "farmer_products").in("pricing_model", ["fixed", "request_quote"])
       .order("published_at", { ascending: false }).limit(80),
   ]);
