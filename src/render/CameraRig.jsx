@@ -3,6 +3,7 @@ import { useFrame, useThree } from '@react-three/fiber';
 import { OrbitControls } from '@react-three/drei';
 import * as THREE from 'three';
 import useFarmStore from '../state/farmStore.js';
+import { assetEditOrbitPosition } from '../engine/nav/assetEditOrbit.js';
 
 /**
  * Management-view orbit camera. First-person walking is owned exclusively by FirstPersonRig.
@@ -218,13 +219,12 @@ export default function CameraRig({ model }) {
       orbit.lastY = event.clientY;
       orbit.azimuth -= dx * 0.008;
       orbit.elevation = THREE.MathUtils.clamp(orbit.elevation + dy * 0.008, 0.01, Math.PI - 0.01);
-      const horizontal = orbit.distance * Math.cos(orbit.elevation);
-      const vertical = orbit.distance * Math.sin(orbit.elevation);
-      camera.position.set(
-        orbit.center.x + Math.sin(orbit.azimuth) * horizontal,
-        orbit.center.y + vertical,
-        orbit.center.z + Math.cos(orbit.azimuth) * horizontal,
-      );
+      camera.position.fromArray(assetEditOrbitPosition(
+        [orbit.center.x, orbit.center.y, orbit.center.z],
+        orbit.distance,
+        orbit.azimuth,
+        orbit.elevation,
+      ));
       camera.lookAt(orbit.center);
     };
     const onPointerUp = (event) => {
@@ -239,6 +239,7 @@ export default function CameraRig({ model }) {
     window.addEventListener('blur', onBlur);
     return () => {
       clearPointer();
+      if (orbit.active) element.style.touchAction = orbit.previousTouchAction;
       element.removeEventListener('pointerdown', onPointerDown);
       element.removeEventListener('pointermove', onPointerMove);
       element.removeEventListener('pointerup', onPointerUp);
@@ -334,6 +335,7 @@ export default function CameraRig({ model }) {
         }
       }
     }
+    if (!placementDraft?.editAssetId && editOrbit.current.pending) editOrbit.current.pending = false;
     if (editOrbit.current.active && !placementDraft?.editAssetId) {
       const orbit = editOrbit.current;
       orbit.active = false;
