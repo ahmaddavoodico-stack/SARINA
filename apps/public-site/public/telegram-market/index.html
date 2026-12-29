@@ -306,7 +306,7 @@ function renderCatalog(data){
   const productSelect=document.createElement("select");productSelect.className="search";productSelect.required=true;
   const emptyProduct=document.createElement("option");emptyProduct.value="";emptyProduct.textContent=tx("chooseProduct");productSelect.append(emptyProduct);
   products.forEach(p=>{const option=document.createElement("option");option.value=p.id;option.textContent=(p.name||"Farm product")+" · "+(p.seller?.display_name||"Farmer");productSelect.append(option)});
-  const requestKind=document.createElement("select");requestKind.className="search";requestKind.innerHTML='<option value="bulk">\'+tx("wholesale")+\'</option><option value="custom">\'+tx("customProduction")+\'</option>';
+  const requestKind=document.createElement("select");requestKind.className="search";const bulkOption=document.createElement("option");bulkOption.value="bulk";bulkOption.textContent=tx("wholesale");const customOption=document.createElement("option");customOption.value="custom";customOption.textContent=tx("customProduction");requestKind.append(bulkOption,customOption);
   const quantity=document.createElement("input");quantity.className="search";quantity.type="number";quantity.min="1";quantity.step="any";quantity.required=true;
   const destination=document.createElement("select");destination.className="search";destination.required=true;
   entries.forEach(entry=>{const option=document.createElement("option");option.value=entry.code;option.textContent=entry.flag+" "+entry.name+" ("+entry.code+")";destination.append(option)});
@@ -314,7 +314,7 @@ function renderCatalog(data){
   const location=document.createElement("input");location.className="search";location.maxLength=180;location.placeholder=tx("destinationLocation");
   const packaging=document.createElement("textarea");packaging.className="search";packaging.rows=2;packaging.maxLength=1000;packaging.placeholder=tx("packaging");
   const delivery=document.createElement("select");delivery.className="search";
-  const deliveryOptions=data.locale==="fa"?[["undecided","تعیین شرایط تحویل با SARINA"],["EXW","EXW"],["FCA","FCA"],["FOB","FOB"],["CFR","CFR"],["CIF","CIF"],["DAP","DAP"],["DDP","DDP"]]:[["undecided","To be agreed with SARINA"],["EXW","EXW"],["FCA","FCA"],["FOB","FOB"],["CFR","CFR"],["CIF","CIF"],["DAP","DAP"],["DDP","DDP"]];
+  const deliveryOptions=[["undecided",tx("deliveryUndecided")],["EXW","EXW"],["FCA","FCA"],["FOB","FOB"],["CFR","CFR"],["CIF","CIF"],["DAP","DAP"],["DDP","DDP"]];
   deliveryOptions.forEach(item=>{const option=document.createElement("option");option.value=item[0];option.textContent=item[1];delivery.append(option)});
   const buyerMessage=document.createElement("textarea");buyerMessage.className="search";buyerMessage.rows=3;buyerMessage.maxLength=1800;buyerMessage.placeholder=tx("buyerNotes");
   bulkForm.append(makeField(data.locale==="fa"?"محصول":"Product",productSelect),makeField(data.locale==="fa"?"نوع درخواست":"Request type",requestKind),
@@ -386,7 +386,7 @@ function renderCatalog(data){
  const exportCostLabels={
    fa:{product_base:"قیمت پایه محصول",packaging:"آماده‌سازی و بسته‌بندی",export_documents:"اسناد و خدمات صادراتی",inland_transport:"حمل داخلی",international_freight:"حمل بین‌المللی",insurance:"بیمه حمل",customs_and_destination:"هزینه‌های گمرکی و مقصد",other:"هزینه دیگر"},
    en:{product_base:"Base product price",packaging:"Preparation and packaging",export_documents:"Export documents and services",inland_transport:"Inland transport",international_freight:"International freight",insurance:"Cargo insurance",customs_and_destination:"Customs and destination charges",other:"Other costs"},
-   ru:{product_base:"Базовая цена товара",packaging:"Подготовка и упаковка",export_documents:"Экспортные документы",inland_transport:"Внутренняя доставка",international_freight:"Международная перевозка",insurance:"Страхование груза",customs_and_destination:"Таможенные и destination расходы",other:"Прочие расходы"},
+   ru:{product_base:"Базовая цена товара",packaging:"Подготовка и упаковка",export_documents:"Экспортные документы",inland_transport:"Внутренняя доставка",international_freight:"Международная перевозка",insurance:"Страхование груза",customs_and_destination:"Таможенные и расходы в стране назначения",other:"Прочие расходы"},
    zh:{product_base:"产品基础价格",packaging:"准备与包装",export_documents:"出口文件及服务",inland_transport:"国内运输",international_freight:"国际运输",insurance:"货运保险",customs_and_destination:"目的地海关及费用",other:"其他费用"},
    ms:{product_base:"Harga asas produk",packaging:"Penyediaan dan pembungkusan",export_documents:"Dokumen eksport",inland_transport:"Pengangkutan domestik",international_freight:"Pengangkutan antarabangsa",insurance:"Insurans kargo",customs_and_destination:"Caj kastam dan destinasi",other:"Kos lain"},
    hi:{product_base:"उत्पाद का आधार मूल्य",packaging:"तैयारी और पैकेजिंग",export_documents:"निर्यात दस्तावेज़",inland_transport:"घरेलू परिवहन",international_freight:"अंतरराष्ट्रीय माल ढुलाई",insurance:"कार्गो बीमा",customs_and_destination:"सीमा शुल्क और गंतव्य शुल्क",other:"अन्य लागत"},
