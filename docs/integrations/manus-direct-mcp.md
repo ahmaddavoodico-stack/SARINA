@@ -1,6 +1,6 @@
 # SARINA ↔ Manus direct MCP integration
 
-**Status:** The aggregated shared-research queue is applied to Supabase and active in production. sarina-central-intelligence is ACTIVE version 118 and sarina-manus-mcp is ACTIVE version 30. The daily database guard reserves at most two shared Manus research missions per UTC day. A clock-triggered worker to wake and drain the backlog on quiet days remains a follow-up; queued work is reconsidered when a qualifying research request enters SARINA.
+**Status:** The aggregated shared-research queue is applied to Supabase and active in production. sarina-central-intelligence is ACTIVE version 119 and sarina-manus-mcp is ACTIVE version 30. The daily database guard reserves at most two shared Manus research missions per UTC day. A clock-triggered worker to wake and drain the backlog on quiet days remains a follow-up; queued work is reconsidered when a qualifying research request enters SARINA.
 **First adapter:** Manus for the Market Intelligence specialist role.
 **Authority:** SARINA Central Intelligence (SCI).
 
@@ -228,7 +228,7 @@ The two-per-day cap and global aggregation are enforced in the database and cent
 ### Production verification
 
 - Supabase migrations applied: 20261229073306, 20261229073449, 20261229073609, and 20261229073934.
-- sarina-central-intelligence: ACTIVE version 118, JWT verification enabled.
+- sarina-central-intelligence: ACTIVE version 119, JWT verification enabled.
 - sarina-manus-mcp: ACTIVE version 30, existing custom bearer authentication retained (verify_jwt=false).
 - New shared-topic and daily-dispatch tables have RLS enabled and no anon or authenticated table privileges; only service_role has table access.
 - The queue was empty at verification time: 0 shared topics, 0 request links, and 0 daily reservations. No live Manus research mission was created as part of this deployment.
