@@ -11,7 +11,7 @@ function Surface({ color, roughness = 0.78, metalness = 0, transparent = false, 
 }
 
 // Low, segmented natural-stone plinth at the foot of the farmhouse walls.
-function StoneBaseCourse({ x = 0, y = 0.31, z = 0, length, height = 0.58, thickness = 0.16, faded = false, rotation = [0, 0, 0] }) {
+function StoneBaseCourse({ x = 0, y = 0.87, z = 0, length, height = 1.74, thickness = 0.16, faded = false, rotation = [0, 0, 0] }) {
   const opacity = faded ? 0.18 : 1;
   const palette = ['#8b8172', '#a09583', '#786f63', '#b0a38e', '#918675'];
   const count = Math.max(3, Math.min(16, Math.ceil(length / 0.82)));
@@ -260,11 +260,11 @@ export function FarmBuildingModel({ structure, highlighted = false, faded = fals
           <Surface color="#a78c6c" transparent={faded} opacity={opacity} />
         </mesh>
         {/* A modest two-course stone plinth protects the wall foot and visually anchors the house to the soil. */}
-        <StoneBaseCourse x={-(width - sideWidth) / 2} y={0.31} z={frontZ + wallDepth / 2 + 0.035} length={sideWidth} height={0.58} faded={faded} />
-        <StoneBaseCourse x={(width - sideWidth) / 2} y={0.31} z={frontZ + wallDepth / 2 + 0.035} length={sideWidth} height={0.58} faded={faded} />
-        <StoneBaseCourse x={0} y={0.31} z={-depth / 2 - wallDepth / 2 - 0.035} length={width} height={0.58} faded={faded} rotation={[0, Math.PI, 0]} />
-        <StoneBaseCourse x={-width / 2 - wallDepth / 2 - 0.035} y={0.31} z={0} length={depth} height={0.58} faded={faded} rotation={[0, -Math.PI / 2, 0]} />
-        <StoneBaseCourse x={width / 2 + wallDepth / 2 + 0.035} y={0.31} z={0} length={depth} height={0.58} faded={faded} rotation={[0, Math.PI / 2, 0]} />
+        <StoneBaseCourse x={-(width - sideWidth) / 2} y={0.87} z={frontZ + wallDepth / 2 + 0.035} length={sideWidth} height={1.74} faded={faded} />
+        <StoneBaseCourse x={(width - sideWidth) / 2} y={0.87} z={frontZ + wallDepth / 2 + 0.035} length={sideWidth} height={1.74} faded={faded} />
+        <StoneBaseCourse x={0} y={0.87} z={-depth / 2 - wallDepth / 2 - 0.035} length={width} height={1.74} faded={faded} rotation={[0, Math.PI, 0]} />
+        <StoneBaseCourse x={-width / 2 - wallDepth / 2 - 0.035} y={0.87} z={0} length={depth} height={1.74} faded={faded} rotation={[0, -Math.PI / 2, 0]} />
+        <StoneBaseCourse x={width / 2 + wallDepth / 2 + 0.035} y={0.87} z={0} length={depth} height={1.74} faded={faded} rotation={[0, Math.PI / 2, 0]} />
         {/* Flat roof slab and raised parapet, characteristic of warm-climate homes. */}
         <mesh position={[0, height + 0.12, 0]} castShadow>
           <boxGeometry args={[width + 0.48, 0.24, depth + 0.48]} />
