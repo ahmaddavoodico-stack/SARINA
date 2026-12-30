@@ -17,3 +17,18 @@ export function assetEditOrbitPosition(center, distance, azimuth, elevation) {
     Number(center[2]) + Math.cos(Number(azimuth) || 0) * horizontal,
   ];
 }
+
+/**
+ * Continuous camera-up direction for a full vertical orbit.
+ * It stays tangent to the viewing sphere, avoiding the world-up singularity
+ * at zenith/nadir and the roll discontinuity when crossing the horizon.
+ */
+export function assetEditOrbitUp(azimuth, elevation) {
+  const angle = Math.min(Math.PI, Math.max(0, Number(elevation) || 0));
+  const heading = Number(azimuth) || 0;
+  return [
+    -Math.cos(angle) * Math.sin(heading),
+    Math.sin(angle),
+    -Math.cos(angle) * Math.cos(heading),
+  ];
+}
