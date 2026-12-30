@@ -19,7 +19,7 @@ test("global demand matching is centralized, authenticated, and limited to appro
 test("matching evaluates quantity, delivery, quality, packaging, origin, price and certifications", () => {
   for (const term of [
     "minimum_quantity", "delivery_window_start", "delivery_window_end",
-    "quantity_covers_target", "date_ok", "quality_ok", "packaging_ok",
+    "target_ok", "date_ok", "quality_ok", "packaging_ok",
     "certs_ok", "origin_ok", "price_ok", "max_shipping_cost"
   ]) assert.ok(matcher.includes(term), "missing matching dimension: " + term);
   assert.match(matcher, /هزینه حمل این مسیر هنوز قیمت‌گذاری نشده/);
