@@ -60,7 +60,7 @@ export default function CameraRig({ model }) {
   // through the horizon to nadir, plus an unlimited 360° horizontal orbit.
   // This state is deliberately independent of React panel/menu visibility.
   const editOrbit = useRef({
-    pending: false, active: false, pointerId: null, lastX: 0, lastY: 0,
+    pending: false, active: false, pointerId: null, pendingPointerId: null, lastX: 0, lastY: 0,
     center: new THREE.Vector3(), distance: 14, azimuth: 0, elevation: Math.PI / 4,
     previousTouchAction: '',
   });
@@ -195,19 +195,27 @@ export default function CameraRig({ model }) {
         try { if (element.hasPointerCapture(orbit.pointerId)) element.releasePointerCapture(orbit.pointerId); } catch {}
       }
       orbit.pointerId = null;
+      orbit.pendingPointerId = null;
     };
     const onPointerDown = (event) => {
       if (!orbit.active || event.target !== element || event.button > 0) return;
-      if (orbit.pointerId !== null) { clearPointer(); return; }
+      if (orbit.pointerId !== null || orbit.pendingPointerId !== null) { clearPointer(); return; }
       const pointerId = event.pointerId;
+      orbit.pendingPointerId = pointerId;
       orbit.lastX = event.clientX;
       orbit.lastY = event.clientY;
       window.requestAnimationFrame(() => {
-        if (!orbit.active || orbit.pointerId !== null) return;
+        // A quick tap can end before this deferred ownership check. Never
+        // capture a pointer whose matching pointerup/cancel already arrived.
+        if (!orbit.active || orbit.pendingPointerId !== pointerId || orbit.pointerId !== null) return;
         const state = useFarmStore.getState();
-        if (state.placementDragging || state.gizmoDragging) return;
+        if (state.placementDragging || state.gizmoDragging) {
+          orbit.pendingPointerId = null;
+          return;
+        }
+        orbit.pendingPointerId = null;
         orbit.pointerId = pointerId;
-        try { element.setPointerCapture(pointerId); } catch {}
+        try { element.setPointerCapture(pointerId); } catch { orbit.pointerId = null; }
       });
       event.preventDefault();
     };
@@ -230,6 +238,10 @@ export default function CameraRig({ model }) {
       camera.lookAt(orbit.center);
     };
     const onPointerUp = (event) => {
+      if (orbit.pendingPointerId === event.pointerId) {
+        orbit.pendingPointerId = null;
+        return;
+      }
       if (orbit.pointerId !== event.pointerId) return;
       clearPointer();
     };
