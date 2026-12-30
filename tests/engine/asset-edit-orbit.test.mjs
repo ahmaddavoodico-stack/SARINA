@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { assetEditOrbitPosition } from '../../src/engine/nav/assetEditOrbit.js';
+import { assetEditOrbitPosition, assetEditOrbitUp } from '../../src/engine/nav/assetEditOrbit.js';
 
 const center = [12, 4, -7];
 const distance = 14;
@@ -40,7 +40,6 @@ test('vertical input is clamped to the approved 180-degree arc', () => {
 });
 
 test('camera up remains unit length and perpendicular throughout the full vertical orbit', () => {
-  const { assetEditOrbitUp } = requireOrbitHelpers();
   for (let i = 0; i <= 180; i++) {
     const angle = i * Math.PI / 180;
     const position = assetEditOrbitPosition([0, 0, 0], 1, 0.73, angle);
@@ -52,10 +51,3 @@ test('camera up remains unit length and perpendicular throughout the full vertic
   }
 });
 
-function requireOrbitHelpers() {
-  return { assetEditOrbitUp: (azimuth, elevation) => {
-    const angle = Math.min(Math.PI, Math.max(0, Number(elevation) || 0));
-    const heading = Number(azimuth) || 0;
-    return [-Math.cos(angle) * Math.sin(heading), Math.sin(angle), -Math.cos(angle) * Math.cos(heading)];
-  }};
-}
