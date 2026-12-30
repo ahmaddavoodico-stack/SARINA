@@ -89,6 +89,7 @@ export default function FarmAssetPlacementPanel({ farmId, fields, placementEnabl
   const [assetQueue, setAssetQueue] = useState<AssetIntent[]>([]);
   const [scale, setScale] = useState(1);
   const [editingAssetId, setEditingAssetId] = useState<string | null>(null);
+  const editingInitialYawRef = useRef(0);
   const placementEnabledRef = useRef(placementEnabled);
   placementEnabledRef.current = placementEnabled;
   const seenAssetKeysRef = useRef(new Set<string>());
@@ -106,6 +107,7 @@ export default function FarmAssetPlacementPanel({ farmId, fields, placementEnabl
   const updatePlacementDraft = useFarmStore((s: any) => s.updatePlacementDraft);
   const lockPlacement = useFarmStore((s: any) => s.lockPlacement);
   const cancelPlacement = useFarmStore((s: any) => s.cancelPlacement);
+  const setPlacementTransformMode = useFarmStore((s: any) => s.setPlacementTransformMode);
   const primary = useMemo(() => fields.map((field) => ({ field, ring: ringOf(field.boundary) }))
     .filter((item) => item.ring.length >= 4)
     .sort((a, b) => (Number(b.field.area) || 0) - (Number(a.field.area) || 0))[0], [fields]);
@@ -222,7 +224,9 @@ export default function FarmAssetPlacementPanel({ farmId, fields, placementEnabl
     }
     const local = projection.toLocal(Number(coordinates[0]), Number(coordinates[1]));
     const currentScale = Math.max(0.5, Math.min(8, Number(meta.visual_scale) || (Number(meta.width_m) / def.width) || 1));
-    const yawRad = Number(meta.rotation_deg || 0) * Math.PI / 180;
+    const savedRotationDeg = Number(meta.rotation_deg);
+    const yawRad = Number.isFinite(savedRotationDeg) ? savedRotationDeg * Math.PI / 180 : 0;
+    editingInitialYawRef.current = yawRad;
     // Enter edit mode without changing the camera mode, zoom, position, or viewing angle.
     // The farmer should retain the exact scene framing they chose before tapping Edit.
     setIntent({ kind, name: String(data.asset_name || def.label), locationHint: String(data.notes || ''), use: String(meta.farmer_reported_use || ''), status: String(meta.farmer_reported_status || '') });
@@ -230,6 +234,8 @@ export default function FarmAssetPlacementPanel({ farmId, fields, placementEnabl
     setScale(currentScale);
     beginPlacement({ kind, scale: currentScale, name: String(data.asset_name || def.label), yawRad, editAssetId: assetId }, local);
     lockPlacement();
+    // Make the rotation controls immediately available when editing an existing building.
+    setPlacementTransformMode("rotate");
     // Editing must recenter the camera on this exact asset so orbit gestures
     // rotate around the selected structure, not the farm's previous target.
     const elevation = sceneGeometry?.elevation || { baseMeters: 0.9, slopePercent: { x: 0, z: 0 } };
@@ -272,7 +278,8 @@ export default function FarmAssetPlacementPanel({ farmId, fields, placementEnabl
     const p = projection.toWgs84(activePoint[0], activePoint[1]);
     const def = catalog[intent.kind];
     const visualScale = Math.max(0.5, Math.min(8, Number(activeDraft?.scale) || scale));
-    const yawRad = Number(activeDraft?.yawRad) || 0;
+    const draftYaw = Number(activeDraft?.yawRad);
+    const yawRad = Number.isFinite(draftYaw) ? draftYaw : (editingAssetId ? editingInitialYawRef.current : 0);
     const payload = {
       farm_id: farmId,
       field_id: primary.field.id,
@@ -323,7 +330,9 @@ export default function FarmAssetPlacementPanel({ farmId, fields, placementEnabl
       invalidateMemoryCache("farm-scene:" + farmId + ":");
       useFarmStore.getState().invalidateSceneCache();
 
-      const local = projection.toLocal(p.longitude, p.latitude);
+      // Keep the exact local edit point; do not round-trip it through geographic coordinates,
+      // which can introduce a visible offset on the next scene refresh.
+      const local = [Number(activePoint[0]), Number(activePoint[1])] as [number, number];
       const elevation = sceneGeometry?.elevation || { baseMeters: 0.9, slopePercent: { x: 0, z: 0 } };
       const width = def.width * visualScale, depth = def.depth * visualScale, height = def.height * visualScale;
       const placedStructure = {
@@ -358,7 +367,7 @@ export default function FarmAssetPlacementPanel({ farmId, fields, placementEnabl
         window.dispatchEvent(new CustomEvent("sarina:placement-save-status", { detail: { message: "جانمایی بنا با موفقیت ذخیره شد." } }));
       }
       savedAssetNamesRef.current.add(intent.name.toLowerCase());
-      setIntent(null); setScale(1); setEditingAssetId(null); cancelPlacement();
+      setIntent(null); setScale(1); setEditingAssetId(null); editingInitialYawRef.current = 0; cancelPlacement();
     } catch (error) {
       const message = error instanceof Error ? error.message : "ذخیره تغییرات بنا انجام نشد.";
       console.error("Failed to save farm asset placement:", error);
@@ -372,7 +381,7 @@ export default function FarmAssetPlacementPanel({ farmId, fields, placementEnabl
     const onRotation = (event: Event) => changeRotation(Number((event as CustomEvent).detail));
     const onKind = (event: Event) => changeKind(String((event as CustomEvent).detail || ''));
     const onEdit = (event: Event) => { const id = String((event as CustomEvent).detail?.assetId || ''); if (id) void startEditing(id); };
-    const onCancel = () => { setIntent(null); setScale(1); setEditingAssetId(null); cancelPlacement(); };
+    const onCancel = () => { setIntent(null); setScale(1); setEditingAssetId(null); editingInitialYawRef.current = 0; cancelPlacement(); };
     window.addEventListener("sarina:placement-scale", onScale);
     window.addEventListener("sarina:placement-confirm", onConfirm);
     window.addEventListener('sarina:placement-rotation', onRotation);
