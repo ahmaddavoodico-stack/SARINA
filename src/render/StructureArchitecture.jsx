@@ -10,9 +10,9 @@ function Surface({ color, roughness = 0.78, metalness = 0, transparent = false, 
   return <meshStandardMaterial color={color} roughness={roughness} metalness={metalness} transparent={transparent} opacity={opacity} depthWrite={opacity >= 0.98} />;
 }
 
-function Window({ x, y, z, width = 0.85, height = 0.65, faded = false }) {
+function Window({ x, y, z, width = 0.85, height = 0.65, faded = false, rotation = [0, 0, 0] }) {
   return (
-    <group position={[x, y, z]}>
+    <group position={[x, y, z]} rotation={rotation}>
       <mesh>
         <boxGeometry args={[width + 0.12, height + 0.12, 0.08]} />
         <Surface color="#e7e2d5" transparent={faded} opacity={faded ? 0.2 : 1} />
@@ -110,8 +110,8 @@ export function FarmBuildingModel({ structure, highlighted = false, faded = fals
   if (type === 'house') {
     const frontZ = depth / 2;
     const wallDepth = Math.max(0.22, Math.min(0.34, width * 0.035));
-    const doorWidth = Math.min(2.35, width * 0.27);
-    const doorHeight = Math.min(2.85, height * 0.84);
+    const doorWidth = Math.min(4.7, width * 0.54);
+    const doorHeight = Math.min(5.7, height * 0.94);
     const sideWidth = Math.max(0.55, (width - doorWidth) / 2);
     const archRadius = doorWidth * 0.62;
     const trim = faded ? 0.18 : 1;
@@ -186,6 +186,11 @@ export function FarmBuildingModel({ structure, highlighted = false, faded = fals
         {/* Recessed front windows with timber frames and subtle grilles. */}
         <Window x={-width * 0.34} y={height * 0.62} z={frontZ + 0.04} width={Math.min(4.3, width * 0.32)} height={Math.min(3.3, height * 0.62)} faded={faded} />
         <Window x={width * 0.34} y={height * 0.62} z={frontZ + 0.04} width={Math.min(4.3, width * 0.32)} height={Math.min(3.3, height * 0.62)} faded={faded} />
+        {/* Matching windows on both side elevations and the rear wall. */}
+        <Window x={-width / 2 - 0.04} y={height * 0.62} z={0} width={Math.min(2.4, depth * 0.34)} height={Math.min(3.0, height * 0.58)} faded={faded} rotation={[0, -Math.PI / 2, 0]} />
+        <Window x={width / 2 + 0.04} y={height * 0.62} z={0} width={Math.min(2.4, depth * 0.34)} height={Math.min(3.0, height * 0.58)} faded={faded} rotation={[0, Math.PI / 2, 0]} />
+        <Window x={-width * 0.27} y={height * 0.62} z={-depth / 2 - 0.04} width={Math.min(2.4, width * 0.24)} height={Math.min(3.0, height * 0.58)} faded={faded} rotation={[0, Math.PI, 0]} />
+        <Window x={width * 0.27} y={height * 0.62} z={-depth / 2 - 0.04} width={Math.min(2.4, width * 0.24)} height={Math.min(3.0, height * 0.58)} faded={faded} rotation={[0, Math.PI, 0]} />
         {[-1, 1].flatMap((side) => Array.from({ length: 3 }, (_, i) => (
           <mesh key={`grille-${side}-${i}`} position={[side * width * 0.34 + (i - 1) * Math.min(0.62, width * 0.09), height * 0.62, frontZ + 0.13]}>
             <boxGeometry args={[0.035, Math.min(1.55, height * 0.5), 0.035]} />
