@@ -199,7 +199,7 @@ export default function FarmerMapFirstHome({session,onOpenFarms,onNavigate}:{ses
      {dossierStages.map(stage=><div key={stage.key} style={{display:"flex",alignItems:"center",gap:6,minWidth:0,color:stage.done?"#39734d":"#8a806b",fontSize:10}}>{stage.done?<CheckCircle2 size={13} color="#398052"/>:<Circle size={13} color="#b49a6c"/>}<span>{stage.label}</span></div>)}
     </div>
    </section>
-   <div style={{position:"relative",width:"100%",height:"clamp(280px,58vw,520px)",minHeight:280,maxHeight:520,overflow:"hidden",borderRadius:18,background:"#e8ece3"}}>
+   <div style={{position:"relative",width:"100%",borderRadius:18,background:"#e8ece3",overflow:"visible"}}>
     
    <Suspense fallback={<div className="empty-state">در حال آماده‌سازی موتور نقشه سه‌بعدی…</div>}><FarmSceneEngineView farm={farm} crops={crops} fields={fields}/></Suspense>
   </div>
