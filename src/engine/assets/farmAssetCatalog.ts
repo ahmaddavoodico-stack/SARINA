@@ -293,13 +293,13 @@ export const SARINA_FARM_ASSET_BANK: FarmAssetRecord[] = [
   {
     id: "sarina.agriculture.farmhouse.gable.v1",
     category: "farm_building",
-    title: "SARINA farmhouse with correctly oriented gable roof",
+    title: "SARINA Arabic-inspired farmhouse with flat roof and arched entrance",
     runtimePath: "src/render/StructureArchitecture.jsx",
     source: "sarina",
     runtimeFormat: "procedural",
     licenseStatus: "verified",
     reviewStatus: "approved",
-    notes: "Reusable metre-scaled farmhouse component with ridge at the centre and eaves sloping down outwards. Existing farm asset IDs, GIS position, orientation and display-only scale remain authoritative.",
+    notes: "Original SARINA procedural residential model inspired by the user-approved Traditional Arabic House reference: flat roof and parapet, warm plaster and brick belt, arched timber entrance, deep-set windows, side shade canopy and rooftop water tank. Existing farm asset IDs, GIS position, orientation and display-only scale remain authoritative; mobile visual validation is still required.",
   },
   {
     id: "sarina.agriculture.livestock-shelter.parametric.v1",
