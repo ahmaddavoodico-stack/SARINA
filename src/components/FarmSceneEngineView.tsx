@@ -884,7 +884,7 @@ function FarmAssetEditToolbar() {
   const button = (label: string, value: string, icon: string) => (
     <button key={value} type="button" aria-pressed={mode === value} onClick={() => setMode(value)} style={{ minHeight: 42, flex: "1 1 0", border: "1px solid #c8d8c6", borderRadius: 10, padding: "7px 9px", background: mode === value ? "#236b3d" : "#fff", color: mode === value ? "#fff" : "#31543c", fontSize: 12, fontWeight: 850, display: "flex", alignItems: "center", justifyContent: "center", gap: 5, touchAction: "manipulation" }}><span aria-hidden="true">{icon}</span>{label}</button>
   );
-  const save = () => emit("sarina:placement-confirm");
+  const save = () => { emit("sarina:placement-before-confirm"); emit("sarina:placement-confirm"); };
   const cancel = () => emit("sarina:placement-cancel");
   return (
     <div dir="rtl" aria-label="ابزار ویرایش دارایی مزرعه" onPointerDown={(event) => event.stopPropagation()} onTouchStart={(event) => event.stopPropagation()} style={{ position: "absolute", left: 8, right: 8, bottom: "max(10px, env(safe-area-inset-bottom))", zIndex: 10010, display: "flex", justifyContent: "center", pointerEvents: "none" }}>
