@@ -184,11 +184,11 @@ export function FarmBuildingModel({ structure, highlighted = false, faded = fals
           </mesh>
         ))}
         {/* Recessed front windows with timber frames and subtle grilles. */}
-        <Window x={-width * 0.31} y={height * 0.62} z={frontZ + 0.04} width={Math.min(2.15, width * 0.235)} height={Math.min(1.65, height * 0.48)} faded={faded} />
-        <Window x={width * 0.31} y={height * 0.62} z={frontZ + 0.04} width={Math.min(1.35, width * 0.19)} height={Math.min(1.65, height * 0.48)} faded={faded} />
+        <Window x={-width * 0.34} y={height * 0.62} z={frontZ + 0.04} width={Math.min(4.3, width * 0.32)} height={Math.min(3.3, height * 0.62)} faded={faded} />
+        <Window x={width * 0.34} y={height * 0.62} z={frontZ + 0.04} width={Math.min(4.3, width * 0.32)} height={Math.min(3.3, height * 0.62)} faded={faded} />
         {[-1, 1].flatMap((side) => Array.from({ length: 3 }, (_, i) => (
-          <mesh key={`grille-${side}-${i}`} position={[side * width * 0.31 + (i - 1) * 0.48, height * 0.62, frontZ + 0.13]}>
-            <boxGeometry args={[0.035, Math.min(1.05, height * 0.31), 0.035]} />
+          <mesh key={`grille-${side}-${i}`} position={[side * width * 0.34 + (i - 1) * Math.min(0.62, width * 0.09), height * 0.62, frontZ + 0.13]}>
+            <boxGeometry args={[0.035, Math.min(1.55, height * 0.5), 0.035]} />
             <Surface color="#453b32" transparent={faded} opacity={opacity} />
           </mesh>
         )))}
