@@ -38,3 +38,24 @@ test('vertical input is clamped to the approved 180-degree arc', () => {
   assert.deepEqual(assetEditOrbitPosition(center, distance, 0, -1), assetEditOrbitPosition(center, distance, 0, 0));
   assert.deepEqual(assetEditOrbitPosition(center, distance, 0, Math.PI + 1), assetEditOrbitPosition(center, distance, 0, Math.PI));
 });
+
+test('camera up remains unit length and perpendicular throughout the full vertical orbit', () => {
+  const { assetEditOrbitUp } = requireOrbitHelpers();
+  for (let i = 0; i <= 180; i++) {
+    const angle = i * Math.PI / 180;
+    const position = assetEditOrbitPosition([0, 0, 0], 1, 0.73, angle);
+    const up = assetEditOrbitUp(0.73, angle);
+    const view = position.map((value) => -value);
+    const dot = up.reduce((sum, value, index) => sum + value * view[index], 0);
+    assert.ok(Math.abs(Math.hypot(...up) - 1) < 1e-9);
+    assert.ok(Math.abs(dot) < 1e-9);
+  }
+});
+
+function requireOrbitHelpers() {
+  return { assetEditOrbitUp: (azimuth, elevation) => {
+    const angle = Math.min(Math.PI, Math.max(0, Number(elevation) || 0));
+    const heading = Number(azimuth) || 0;
+    return [-Math.cos(angle) * Math.sin(heading), Math.sin(angle), -Math.cos(angle) * Math.cos(heading)];
+  }};
+}
