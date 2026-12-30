@@ -58,7 +58,6 @@ function PlacementSurface({ geometry }) {
 
 function PlacementPreview({ geometry }) {
   const transformMode = useFarmStore((s) => s.placementTransformMode);
-  const [transformDragging, setTransformDragging] = useState(false);
   const transformTarget = useRef(null);
   const transformDraggingRef = useRef(false);
   const finishTransformRef = useRef(null);
@@ -143,7 +142,6 @@ function PlacementPreview({ geometry }) {
       target.scale.set(1, 1, 1);
       target.updateMatrix();
       transformDraggingRef.current = false;
-      setTransformDragging(false);
       setGizmoDragging(false);
       window.dispatchEvent(new CustomEvent('sarina:placement-save-status', { detail: { message: 'دارایی باید داخل محدوده مزرعه باقی بماند؛ جابه‌جایی خارج از مرز پذیرفته نشد.' } }));
       return false;
@@ -159,7 +157,6 @@ function PlacementPreview({ geometry }) {
     target.updateMatrix();
     target.updateMatrixWorld(true);
     transformDraggingRef.current = false;
-    setTransformDragging(false);
     setGizmoDragging(false);
     return true;
   };
