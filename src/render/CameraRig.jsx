@@ -253,7 +253,14 @@ export default function CameraRig({ model }) {
     window.addEventListener('blur', onBlur);
     return () => {
       clearPointer();
-      if (orbit.active) element.style.touchAction = orbit.previousTouchAction;
+      if (orbit.active) {
+        element.style.touchAction = orbit.previousTouchAction;
+        // Never leak the asset-orbit roll into walk mode or a later camera rig.
+        camera.up.set(0, 1, 0);
+        if (controls.current) camera.lookAt(controls.current.target);
+      }
+      orbit.active = false;
+      orbit.pending = false;
       element.removeEventListener('pointerdown', onPointerDown);
       element.removeEventListener('pointermove', onPointerMove);
       element.removeEventListener('pointerup', onPointerUp);
