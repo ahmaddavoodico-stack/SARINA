@@ -300,11 +300,14 @@ export default function CameraRig({ model }) {
   useEffect(() => {
     const p = presets[mode];
     if (!p) return;
+    // Reframe only for an explicit camera-mode/sequence request or when the
+    // actual preset coordinates change. Object identity changes in model data
+    // must never reset a farmer's manually calibrated camera.
     if (controls.current) controls.current.enabled = true;
     target.current.pos.set(...p.position);
     target.current.look.set(...p.target);
     target.current.active = true;
-  }, [mode, seq, presets]);
+  }, [mode, seq, presetKey]);
 
   useFrame((_, delta) => {
     const c = controls.current;
@@ -357,6 +360,9 @@ export default function CameraRig({ model }) {
   return (
     <OrbitControls
       ref={controls}
+      // A real user gesture takes ownership immediately; never let an
+      // unfinished scripted camera transition pull against the user's input.
+      onStart={() => { target.current.active = false; }}
       makeDefault
       enableDamping
       dampingFactor={0.07}
