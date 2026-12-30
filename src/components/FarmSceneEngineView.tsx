@@ -836,8 +836,6 @@ export default function FarmSceneEngineView({ farm, fields, crops, height = "cla
           </Canvas>
         </FarmSceneRenderBoundary>
       )}
-      <FarmAssetPlacementPanel farmId={farm.id} fields={fields} placementEnabled={infrastructureStageActive} />
-      <FarmAssetEditToolbar />
       <button type="button" aria-label={farmAudioEnabled ? "خاموش کردن صدای مزرعه" : "روشن کردن صدای مزرعه"} title={farmAudioEnabled ? "خاموش کردن صدا" : "روشن کردن صدا"} aria-pressed={farmAudioEnabled} onClick={() => window.dispatchEvent(new Event('sarina:toggle-farm-audio'))} style={{ position: "absolute", top: 12, left: 12, zIndex: 10020, width: 44, height: 44, display: "grid", placeItems: "center", border: "1px solid #d5ead9", borderRadius: "50%", background: farmAudioEnabled ? "#1f7547" : "#183b2c", color: "#fff", boxShadow: "0 3px 12px #10201870", cursor: "pointer", padding: 0, pointerEvents: "auto", WebkitTapHighlightColor: "transparent" }}>
         <svg viewBox="0 0 24 24" width="27" height="27" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4Z" />{farmAudioEnabled ? <><path d="M16 9a5 5 0 0 1 0 6" /><path d="M18.5 6.5a8.5 8.5 0 0 1 0 11" /></> : <path d="m17 9 5 6m0-6-5 6" />}</svg>
       </button>
@@ -867,6 +865,8 @@ export default function FarmSceneEngineView({ farm, fields, crops, height = "cla
       <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer" style={{ position: "absolute", right: 10, bottom: 8, padding: "3px 6px", borderRadius: 6, background: "#ffffffc9", color: "#52675a", fontSize: 9, textDecoration: "none", zIndex: 1 }}>© OpenStreetMap contributors</a>
       {workflowNotice && <div role="alert" aria-live="assertive" style={{ position: "absolute", left: 10, right: 10, top: 10, zIndex: 10000, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, padding: "10px 12px", borderRadius: 12, background: "#fffef5", border: "2px solid #d5a83b", color: "#493812", boxShadow: "0 5px 20px #203b2850", fontSize: 13, lineHeight: 1.5, fontWeight: 900, textAlign: "right", pointerEvents: "auto" }}><span style={{ flex: 1 }}>{workflowNotice}</span><button type="button" aria-label="بستن پیام" title="بستن پیام" onClick={() => setWorkflowNotice("")} style={{ flex: "0 0 32px", width: 32, height: 32, border: "1px solid #c9b979", borderRadius: 9, background: "#fff", color: "#493812", fontSize: 22, lineHeight: 1, fontWeight: 700, cursor: "pointer" }}>×</button></div>}
     </div>
+      <FarmAssetPlacementPanel farmId={farm.id} fields={fields} placementEnabled={infrastructureStageActive} />
+      <FarmAssetEditToolbar />
     </div>
   );
 }
@@ -887,7 +887,7 @@ function FarmAssetEditToolbar() {
   const save = () => { emit("sarina:placement-before-confirm"); emit("sarina:placement-confirm"); };
   const cancel = () => emit("sarina:placement-cancel");
   return (
-    <div dir="rtl" aria-label="ابزار ویرایش دارایی مزرعه" onPointerDown={(event) => event.stopPropagation()} onTouchStart={(event) => event.stopPropagation()} style={{ position: "absolute", left: 8, right: 8, bottom: "max(10px, env(safe-area-inset-bottom))", zIndex: 10010, display: "flex", justifyContent: "center", pointerEvents: "none" }}>
+    <div dir="rtl" aria-label="ابزار ویرایش دارایی مزرعه" onPointerDown={(event) => event.stopPropagation()} onTouchStart={(event) => event.stopPropagation()} style={{ position: "relative", zIndex: 1, width: "100%", display: "flex", justifyContent: "center", pointerEvents: "auto", boxSizing: "border-box", padding: "0 8px max(8px, env(safe-area-inset-bottom))" }}>
       <div style={{ width: "min(460px, 100%)", display: "flex", flexDirection: "column", gap: 8, padding: 10, borderRadius: 15, background: "#fffffffa", border: "1px solid #b8d2bd", boxShadow: "0 6px 22px #203b2840", pointerEvents: "auto", boxSizing: "border-box" }}>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, minWidth: 0 }}>
           <span style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", color: "#31543c", fontSize: 13, fontWeight: 900 }}>{draft.name || "دارایی مزرعه"}</span>
