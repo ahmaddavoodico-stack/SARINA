@@ -33,6 +33,49 @@ function Window({ x, y, z, width = 0.85, height = 0.65, faded = false, rotation 
   );
 }
 
+// Paired traditional wall lanterns. Their warm glow follows the farm's astronomical night state.
+function FarmWindowLanternPair({ x, y, z, windowWidth, faded = false, rotation = [0, 0, 0] }) {
+  const [night, setNight] = useState(false);
+  useEffect(() => {
+    const update = (event) => setNight(Boolean(event.detail?.night));
+    window.addEventListener('sarina:farm-night', update);
+    return () => window.removeEventListener('sarina:farm-night', update);
+  }, []);
+  const lit = night && !faded;
+  const opacity = faded ? 0.2 : 1;
+  const lantern = (side) => (
+    <group key={side} position={[side * (windowWidth / 2 + 0.34), 0, 0.02]}>
+      <mesh position={[0, 0.31, 0]}>
+        <boxGeometry args={[0.19, 0.08, 0.18]} />
+        <Surface color="#45372b" metalness={0.68} roughness={0.32} transparent={faded} opacity={opacity} />
+      </mesh>
+      <mesh position={[0, 0.08, 0]} castShadow>
+        <boxGeometry args={[0.15, 0.38, 0.14]} />
+        <meshStandardMaterial color={lit ? '#ffc66e' : '#806344'} emissive="#ff9b35" emissiveIntensity={lit ? 2.1 : 0} roughness={0.28} metalness={0.18} transparent={faded} opacity={opacity} />
+      </mesh>
+      <mesh position={[0, -0.14, 0]} rotation={[Math.PI, 0, 0]}>
+        <coneGeometry args={[0.14, 0.12, 4]} />
+        <Surface color="#45372b" metalness={0.68} roughness={0.32} transparent={faded} opacity={opacity} />
+      </mesh>
+      <mesh position={[0, 0.3, 0]}>
+        <coneGeometry args={[0.14, 0.12, 4]} />
+        <Surface color="#45372b" metalness={0.68} roughness={0.32} transparent={faded} opacity={opacity} />
+      </mesh>
+      <mesh position={[0, 0.08, 0.078]}>
+        <boxGeometry args={[0.085, 0.25, 0.012]} />
+        <meshBasicMaterial color={lit ? '#ffe3a6' : '#b8a17d'} transparent opacity={lit ? 1 : 0.48} />
+      </mesh>
+    </group>
+  );
+  return (
+    <group position={[x, y, z]} rotation={rotation}>
+      {lantern(-1)}
+      {lantern(1)}
+      <pointLight position={[0, 0.08, 0.42]} color="#ffbd70" intensity={lit ? 0.72 : 0} distance={4.8} decay={2} />
+    </group>
+  );
+}
+
 // A slim exterior sill with small terracotta flower pots beneath each farmhouse window.
 function WindowPlanter({ x, y, z, width = 2.4, faded = false, rotation = [0, 0, 0] }) {
   const opacity = faded ? 0.18 : 1;
@@ -225,15 +268,21 @@ export function FarmBuildingModel({ structure, highlighted = false, faded = fals
         <Window x={width * 0.34} y={height * 0.62} z={frontZ + 0.04} width={Math.min(4.3, width * 0.32)} height={Math.min(3.3, height * 0.62)} faded={faded} />
         <WindowPlanter x={-width * 0.34} y={height * 0.62 - Math.min(3.3, height * 0.62) / 2 - 0.16} z={frontZ + 0.13} width={Math.min(4.0, width * 0.30)} faded={faded} />
         <WindowPlanter x={width * 0.34} y={height * 0.62 - Math.min(3.3, height * 0.62) / 2 - 0.16} z={frontZ + 0.13} width={Math.min(4.0, width * 0.30)} faded={faded} />
+        <FarmWindowLanternPair x={-width * 0.34} y={height * 0.62 + 0.12} z={frontZ + 0.15} windowWidth={Math.min(4.3, width * 0.32)} faded={faded} />
+        <FarmWindowLanternPair x={width * 0.34} y={height * 0.62 + 0.12} z={frontZ + 0.15} windowWidth={Math.min(4.3, width * 0.32)} faded={faded} />
         {/* Matching windows on both side elevations and the rear wall. */}
         <Window x={-width / 2 - 0.04} y={height * 0.62} z={0} width={Math.min(2.4, depth * 0.34)} height={Math.min(3.0, height * 0.58)} faded={faded} rotation={[0, -Math.PI / 2, 0]} />
         <Window x={width / 2 + 0.04} y={height * 0.62} z={0} width={Math.min(2.4, depth * 0.34)} height={Math.min(3.0, height * 0.58)} faded={faded} rotation={[0, Math.PI / 2, 0]} />
         <WindowPlanter x={-width / 2 - 0.13} y={height * 0.62 - Math.min(3.0, height * 0.58) / 2 - 0.16} z={0} width={Math.min(2.1, depth * 0.30)} faded={faded} rotation={[0, -Math.PI / 2, 0]} />
         <WindowPlanter x={width / 2 + 0.13} y={height * 0.62 - Math.min(3.0, height * 0.58) / 2 - 0.16} z={0} width={Math.min(2.1, depth * 0.30)} faded={faded} rotation={[0, Math.PI / 2, 0]} />
+        <FarmWindowLanternPair x={-width / 2 - 0.16} y={height * 0.62 + 0.12} z={0} windowWidth={Math.min(2.4, depth * 0.34)} faded={faded} rotation={[0, -Math.PI / 2, 0]} />
+        <FarmWindowLanternPair x={width / 2 + 0.16} y={height * 0.62 + 0.12} z={0} windowWidth={Math.min(2.4, depth * 0.34)} faded={faded} rotation={[0, Math.PI / 2, 0]} />
         <Window x={-width * 0.27} y={height * 0.62} z={-depth / 2 - 0.04} width={Math.min(2.4, width * 0.24)} height={Math.min(3.0, height * 0.58)} faded={faded} rotation={[0, Math.PI, 0]} />
         <Window x={width * 0.27} y={height * 0.62} z={-depth / 2 - 0.04} width={Math.min(2.4, width * 0.24)} height={Math.min(3.0, height * 0.58)} faded={faded} rotation={[0, Math.PI, 0]} />
         <WindowPlanter x={-width * 0.27} y={height * 0.62 - Math.min(3.0, height * 0.58) / 2 - 0.16} z={-depth / 2 - 0.13} width={Math.min(2.1, width * 0.22)} faded={faded} rotation={[0, Math.PI, 0]} />
         <WindowPlanter x={width * 0.27} y={height * 0.62 - Math.min(3.0, height * 0.58) / 2 - 0.16} z={-depth / 2 - 0.13} width={Math.min(2.1, width * 0.22)} faded={faded} rotation={[0, Math.PI, 0]} />
+        <FarmWindowLanternPair x={-width * 0.27} y={height * 0.62 + 0.12} z={-depth / 2 - 0.16} windowWidth={Math.min(2.4, width * 0.24)} faded={faded} rotation={[0, Math.PI, 0]} />
+        <FarmWindowLanternPair x={width * 0.27} y={height * 0.62 + 0.12} z={-depth / 2 - 0.16} windowWidth={Math.min(2.4, width * 0.24)} faded={faded} rotation={[0, Math.PI, 0]} />
         {[-1, 1].flatMap((side) => Array.from({ length: 3 }, (_, i) => (
           <mesh key={`grille-${side}-${i}`} position={[side * width * 0.34 + (i - 1) * Math.min(0.62, width * 0.09), height * 0.62, frontZ + 0.13]}>
             <boxGeometry args={[0.035, Math.min(1.55, height * 0.5), 0.035]} />
