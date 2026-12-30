@@ -143,9 +143,12 @@ export default function Environment({ geometry, farmLocation, shadowMapSize }) {
   const night = solarElevation < -6;
   const twilight = !night && solarElevation < 8;
   useEffect(() => {
-    if (typeof window !== 'undefined') {
+    if (typeof window === 'undefined') return undefined;
+    // Defer one tick so all farmhouse lantern listeners have mounted first.
+    const timer = window.setTimeout(() => {
       window.dispatchEvent(new CustomEvent('sarina:farm-night', { detail: { night } }));
-    }
+    }, 0);
+    return () => window.clearTimeout(timer);
   }, [night]);
   const dawn = twilight && sun.solarTime < 12;
   const dusk = twilight && !dawn;
