@@ -132,7 +132,7 @@ function PlacementPreview({ geometry }) {
   };
   const finishTransform = () => {
     const target = transformTarget.current;
-    if (!target) { transformDraggingRef.current = false; setTransformDragging(false); setGizmoDragging(false); return true; }
+    if (!target) { transformDraggingRef.current = false;  setGizmoDragging(false); return true; }
     target.updateMatrixWorld(true);
     const localX = Number(target.position.x || 0), localZ = Number(target.position.z || 0);
     const nextPoint = [point[0] + Math.cos(yaw) * localX + Math.sin(yaw) * localZ, point[1] - Math.sin(yaw) * localX + Math.cos(yaw) * localZ];
@@ -194,7 +194,7 @@ function PlacementPreview({ geometry }) {
         showX={transformMode !== 'rotate'}
         showY={transformMode === 'rotate'}
         showZ={transformMode === 'translate'}
-        onMouseDown={() => { transformDraggingRef.current = true; setTransformDragging(true); setGizmoDragging(true); }}
+        onMouseDown={() => { transformDraggingRef.current = true;  setGizmoDragging(true); }}
         onObjectChange={normalizeUniformScale}
         onMouseUp={finishTransform}
       />}
