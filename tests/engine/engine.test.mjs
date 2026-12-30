@@ -249,6 +249,21 @@ test('WGS84 boundary is projected to metres: a 100 m square has ~10,000 m² area
   assert.ok(Math.abs(r.farm.geometry.areaSqM - 10000) / 10000 < 0.005, `area ${r.farm.geometry.areaSqM}`);
 });
 
+test('structure yawRad is preserved through schema normalization and scene rendering', () => {
+  const doc = clone(irregularEastBlock);
+  const structure = doc.structures[0];
+  const expectedYaw = Math.PI / 4;
+  structure.yawRad = expectedYaw;
+  delete structure.rotationDeg;
+  delete structure.rotation;
+
+  const { e } = loaded(doc);
+  const rendered = e.getModel().structures.find((item) => item.id === structure.id);
+  assert.ok(rendered, 'structure should remain in the rendered scene');
+  assert.ok(Math.abs(rendered.yawRad - expectedYaw) < 1e-10,
+    `expected yawRad ${expectedYaw}, received ${rendered.yawRad}`);
+});
+
 test('structure overlapping a canal is flagged as a warning (real source-data issue)', () => {
   const { e } = loaded(alWahaPlot4);
   assert.ok(e.getSummary().warnings.some((w) => w.code === 'W_STRUCTURE_WATERWAY_OVERLAP' && w.message.includes('STRUCT-PUMP')));
