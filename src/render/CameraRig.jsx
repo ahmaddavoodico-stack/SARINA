@@ -56,8 +56,9 @@ export default function CameraRig({ model }) {
   const maxDistance = selectedSpan ? Math.max(size * 1.4, selectedSpan * 8, selectedFocusDistance * 4) : size * 2.2;
   const presets = useMemo(() => presetsFor(model), [model.geometry]);
   const target = useRef({ pos: new THREE.Vector3(), look: new THREE.Vector3(), active: false, rate: 3.2 });
-  // Edit-only orbit state: a fixed-radius 180° vertical arc over the asset,
-  // plus an unlimited 360° horizontal orbit. Normal farm/walk cameras are untouched.
+  // Edit-only orbit state: a fixed-radius 180° vertical sweep from zenith
+  // through the horizon to nadir, plus an unlimited 360° horizontal orbit.
+  // This state is deliberately independent of React panel/menu visibility.
   const editOrbit = useRef({
     pending: false, active: false, pointerId: null, lastX: 0, lastY: 0,
     center: new THREE.Vector3(), distance: 14, azimuth: 0, elevation: Math.PI / 4,
@@ -322,11 +323,10 @@ export default function CameraRig({ model }) {
           const offset = camera.position.clone().sub(orbit.center);
           orbit.distance = Math.max(0.1, offset.length());
           orbit.azimuth = Math.atan2(offset.x, offset.z);
-          // Elevation is measured from the asset's horizon: 0° at one side,
-          // 90° directly above, 180° at the opposite side. The camera never
-          // travels below the asset centre or changes its locked radius.
-          orbit.elevation = Math.acos(THREE.MathUtils.clamp(Math.hypot(offset.x, offset.z) / orbit.distance, 0, 1));
-          if (offset.y < 0) orbit.elevation = Math.PI - orbit.elevation;
+          // Polar elevation is measured from the vertical axis:
+          // 0° directly above, 90° at the horizon, 180° directly below.
+          // The same fixed radius is retained for the complete 180° sweep.
+          orbit.elevation = Math.acos(THREE.MathUtils.clamp(offset.y / orbit.distance, -1, 1));
           orbit.active = true;
           orbit.pending = false;
           orbit.previousTouchAction = domElement.style.touchAction;
