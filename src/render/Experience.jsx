@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
-import { Html, Line, TransformControls } from '@react-three/drei';
+import { useEffect, useRef } from 'react';
+import { Line, TransformControls } from '@react-three/drei';
 import { containsPoint } from '../engine/index.js';
 import useFarmStore from '../state/farmStore.js';
 import Environment from './Environment.jsx';
@@ -57,8 +57,7 @@ function PlacementSurface({ geometry }) {
 }
 
 function PlacementPreview({ geometry }) {
-  const [showControls, setShowControls] = useState(true);
-  const [transformMode, setTransformMode] = useState('translate');
+  const transformMode = useFarmStore((s) => s.placementTransformMode);
   const [transformDragging, setTransformDragging] = useState(false);
   const transformTarget = useRef(null);
   const transformDraggingRef = useRef(false);
@@ -120,36 +119,6 @@ function PlacementPreview({ geometry }) {
     else cancelDrag();
     event.target.releasePointerCapture?.(event.pointerId);
   };
-  const sendRotation = (event) => {
-    event.stopPropagation();
-    window.dispatchEvent(new CustomEvent('sarina:placement-rotation', { detail: Number(event.target.value) }));
-  };
-  const sendKind = (event) => {
-    event.stopPropagation();
-    window.dispatchEvent(new CustomEvent('sarina:placement-kind', { detail: String(event.target.value) }));
-  };
-  const sendScale = (event) => {
-    event.stopPropagation();
-    window.dispatchEvent(new CustomEvent('sarina:placement-scale', { detail: Number(event.target.value) }));
-  };
-  const confirmPlacement = (event) => {
-    event.stopPropagation();
-    // Touch input can occasionally leave TransformControls' drag flag stale.
-    // Finalize the current transform before accepting the save tap.
-    if (transformDragging) {
-      const finalized = finishTransform();
-      if (!finalized) return;
-    }
-    transformDraggingRef.current = false;
-    setTransformDragging(false);
-    setGizmoDragging(false);
-    window.dispatchEvent(new CustomEvent('sarina:placement-save-status', { detail: { message: 'در حال ذخیره تغییرات بنا…' } }));
-    window.dispatchEvent(new CustomEvent('sarina:placement-confirm'));
-  };
-  const cancelEditing = (event) => {
-    event.stopPropagation();
-    window.dispatchEvent(new CustomEvent('sarina:placement-cancel'));
-  };
   const normalizeUniformScale = () => {
     const target = transformTarget.current;
     if (transformMode !== 'scale' || !target) return;
@@ -192,54 +161,6 @@ function PlacementPreview({ geometry }) {
   finishTransformRef.current = finishTransform;
   return (
     <group position={[point[0], plotHeight(geometry.elevation, point[0], point[1]) + 0.14, point[1]]} rotation={[0, yaw, 0]}>
-      <Html fullscreen zIndexRange={[100, 0]} style={{ pointerEvents: 'none' }}>
-        <div dir="rtl"
-          onPointerDown={(event) => { event.stopPropagation(); event.nativeEvent.stopImmediatePropagation?.(); }}
-          onTouchStart={(event) => event.stopPropagation()}
-          style={{ position: 'absolute', top: 'max(8px, env(safe-area-inset-top))', left: 8, right: 8, margin: '0 auto', display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'center', gap: 6, width: 'min(720px, calc(100vw - 16px))', minWidth: 0, maxWidth: 720, padding: '8px', borderRadius: 14, background: '#fffffffa', border: '1px solid #b8d2bd', boxShadow: '0 6px 18px #203b2840', fontSize: 12, pointerEvents: 'auto' }}>
-          {showControls ? <>
-            <span style={{ fontSize: 14, fontWeight: 900, color: '#31543c', maxWidth: 120, overflow: 'hidden', textOverflow: 'ellipsis' }}>{draft.name || 'سازه'}</span>
-            {draft.editAssetId && <select aria-label="تغییر نوع سازه" title="تغییر نوع سازه" value={draft.kind} onChange={sendKind}
-              style={{ maxWidth: 112, minWidth: 88, border: '1px solid #c8d8c6', borderRadius: 9, padding: '4px 5px', background: '#fff', color: '#31543c', fontSize: 12, fontWeight: 700 }}>
-              <option value="house">خانه و ساختمان</option>
-              <option value="warehouse">انبار کشاورزی</option>
-              <option value="livestock_shed">دامداری و آغل</option>
-              <option value="greenhouse">گلخانه</option>
-              <option value="water_tank">مخزن آب</option>
-              <option value="water_reservoir">استخر بتنی</option>
-              <option value="fish_pond">استخر خاکی</option>
-              <option value="pump_house">ایستگاه پمپاژ</option>
-            </select>}
-            {draft.editAssetId ? <>
-              {[
-                ['translate', 'جابجایی مستقیم'],
-                ['rotate', 'چرخش'],
-                ['scale', 'اندازه'],
-              ].map(([mode, label]) => <button key={mode} type="button" aria-pressed={transformMode === mode}
-                onClick={(event) => { event.stopPropagation(); setTransformMode(mode); }}
-                style={{ border: '1px solid #c8d8c6', borderRadius: 11, minHeight: 40, padding: '8px 12px', background: transformMode === mode ? '#236b3d' : '#fff', color: transformMode === mode ? '#fff' : '#31543c', fontSize: 16, fontWeight: 900 }}>{label}</button>)}
-              <span style={{ fontSize: 11, color: '#526b56' }}>{scale.toFixed(1)}×</span>
-              <label style={{ display: 'flex', alignItems: 'center', gap: 7, color: '#31543c', fontSize: 12, fontWeight: 800 }}>
-                زاویه
-                <input aria-label="چرخش بنا به درجه" title="چرخش بنا به درجه" type="range" min="-180" max="180" step="1" value={Math.round(yaw * 180 / Math.PI)} onChange={sendRotation} style={{ width: 132, accentColor: '#39834f', margin: 0 }} />
-                <span style={{ minWidth: 34, textAlign: 'center' }}>{Math.round(yaw * 180 / Math.PI)}°</span>
-              </label>
-            </> : <>
-              <input aria-label="تنظیم اندازه ماکت" title="اندازه ماکت" type="range" min="0.5" max="8" step="0.1" value={scale}
-                onChange={sendScale} style={{ width: 90, accentColor: '#39834f', margin: 0 }} />
-              <span style={{ fontSize: 9, color: '#526b56' }}>{scale.toFixed(1)}×</span>
-              <span style={{ fontSize: 9, color: '#526b56' }}>زاویه</span>
-              <input aria-label="تنظیم زاویه سازه" title="تنظیم زاویه" type="range" min="-180" max="180" step="1" value={Math.round(yaw * 180 / Math.PI)} onChange={sendRotation} style={{ width: 66, accentColor: '#39834f', margin: 0 }} />
-            </>}
-            <button type="button" aria-label={draft.editAssetId ? 'ذخیره تغییرات' : 'تثبیت سازه'} title={draft.editAssetId ? 'ذخیره تغییرات' : 'تثبیت و رفتن به سازه بعدی'} onClick={confirmPlacement}
-              disabled={!locked && !draft.editAssetId} style={{ minWidth: 96, minHeight: 42, border: 0, borderRadius: 10, background: (locked || draft.editAssetId) ? '#238447' : '#aeb9ae', color: 'white', fontSize: 15, fontWeight: 900, padding: '0 16px', cursor: (locked || draft.editAssetId) ? 'pointer' : 'not-allowed' }}>{draft.editAssetId ? 'ذخیره' : '✓'}</button>
-            {draft.editAssetId && <button type="button" onClick={cancelEditing} style={{ height: 29, border: '1px solid #e0c8c2', borderRadius: 9, background: '#fff', color: '#8a4436', padding: '0 8px', fontSize: 12, fontWeight: 800 }}>انصراف</button>}
-            <button type="button" aria-label="بستن کنترل‌های سازه" title="بستن کنترل‌ها" onClick={(event) => { event.stopPropagation(); setShowControls(false); }}
-              style={{ width: 25, height: 25, border: '1px solid #d5dfd3', borderRadius: '50%', background: '#fff', color: '#526b56', fontSize: 17, lineHeight: '22px', padding: 0, cursor: 'pointer' }}>×</button>
-          </> : <button type="button" onClick={(event) => { event.stopPropagation(); setShowControls(true); }}
-            style={{ border: 0, borderRadius: 18, background: '#ffffffed', color: '#31543c', padding: '6px 10px', fontSize: 12, fontWeight: 800, cursor: 'pointer' }}>نمایش کنترل‌های سازه</button>}
-        </div>
-      </Html>
       <group ref={transformTarget}>
           <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.035, 0]}>
             <ringGeometry args={[Math.max(width, depth) * 0.48, Math.max(width, depth) * 0.52, 40]} />
