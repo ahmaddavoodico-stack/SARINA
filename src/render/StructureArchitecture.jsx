@@ -154,10 +154,10 @@ export function FarmBuildingModel({ structure, highlighted = false, faded = fals
           <Surface color="#e4d8c4" transparent={faded} opacity={opacity} />
         </mesh>
         {[
-          [0, height + 0.43, -depth / 2 + 0.08, width + 0.35, 0.42, 0.18],
-          [0, height + 0.43, depth / 2 - 0.08, width + 0.35, 0.42, 0.18],
-          [-width / 2 + 0.08, height + 0.43, 0, 0.18, 0.42, depth],
-          [width / 2 - 0.08, height + 0.43, 0, 0.18, 0.42, depth],
+          [0, height + 1.08, -depth / 2 + 0.08, width + 0.35, 1.68, 0.18],
+          [0, height + 1.08, depth / 2 - 0.08, width + 0.35, 1.68, 0.18],
+          [-width / 2 + 0.08, height + 1.08, 0, 0.18, 1.68, depth],
+          [width / 2 - 0.08, height + 1.08, 0, 0.18, 1.68, depth],
         ].map(([x, y, z, w, h, d], i) => (
           <mesh key={`parapet-${i}`} position={[x, y, z]}>
             <boxGeometry args={[w, h, d]} />
@@ -208,13 +208,13 @@ export function FarmBuildingModel({ structure, highlighted = false, faded = fals
             <Surface color="#806447" transparent={faded} opacity={opacity} />
           </mesh>
         ))}
-        {/* Rooftop water tank, kept small relative to the house. */}
-        <mesh position={[width * 0.27, height + 0.85, -depth * 0.18]}>
-          <cylinderGeometry args={[0.48, 0.48, 0.78, 20]} />
+        {/* Rooftop water tank enlarged sixfold; its base remains at the same roof clearance. */}
+        <mesh position={[width * 0.27, height + 2.80, -depth * 0.18]}>
+          <cylinderGeometry args={[2.88, 2.88, 4.68, 20]} />
           <meshStandardMaterial color="#d9e0df" roughness={0.42} metalness={0.12} transparent={faded} opacity={trim} />
         </mesh>
-        <mesh position={[width * 0.27, height + 1.27, -depth * 0.18]}>
-          <cylinderGeometry args={[0.12, 0.12, 0.08, 12]} />
+        <mesh position={[width * 0.27, height + 5.18, -depth * 0.18]}>
+          <cylinderGeometry args={[0.72, 0.72, 0.48, 12]} />
           <Surface color="#64747a" transparent={faded} opacity={opacity} />
         </mesh>
       </group>
