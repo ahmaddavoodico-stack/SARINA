@@ -6,6 +6,7 @@ import { createProjection } from "../engine/geo/projection.js";
 import { parsePostgisGeometry } from "../engine/geo/postgis.js";
 // @ts-ignore - shared scene interaction state.
 import useFarmStore from "../state/farmStore.js";
+import { invalidateMemoryCache } from "../lib/memory-cache";
 
 type Field = { id: string; field_name: string; boundary: any; area?: number | null };
 type Kind = "house" | "field_shed" | "warehouse" | "livestock_shed" | "greenhouse" | "water_tank" | "water_reservoir" | "fish_pond" | "pump_house";
@@ -311,6 +312,17 @@ export default function FarmAssetPlacementPanel({ farmId, fields, placementEnabl
         if (insertError) throw insertError;
         savedId = String(inserted?.id || '');
       }
+      // The farm asset is canonical data. Expire the derived scene snapshot and
+      // invalidate both in-memory caches so the next load rebuilds from farm_assets.
+      const snapshotExpiry = await db.from("farm_scene_snapshots")
+        .update({ expires_at: new Date(0).toISOString() })
+        .eq("farm_id", farmId);
+      if (snapshotExpiry.error) {
+        throw new Error("دارایی در پایگاه داده ذخیره شد، اما تازه‌سازی نقشه انجام نشد: " + snapshotExpiry.error.message);
+      }
+      invalidateMemoryCache("farm-scene:" + farmId + ":");
+      useFarmStore.getState().invalidateSceneCache();
+
       const local = projection.toLocal(p.longitude, p.latitude);
       const elevation = sceneGeometry?.elevation || { baseMeters: 0.9, slopePercent: { x: 0, z: 0 } };
       const width = def.width * visualScale, depth = def.depth * visualScale, height = def.height * visualScale;
