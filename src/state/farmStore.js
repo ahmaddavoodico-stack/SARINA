@@ -24,6 +24,7 @@ const useFarmStore = create((set, get) => ({
   placementStartPoint: null,
   placementDragOffset: [0, 0],
   placementDraft: null,
+  placementTransformMode: 'translate',
   placementDragging: false,
   placementLocked: false,
   gizmoDragging: false,
@@ -132,6 +133,7 @@ const useFarmStore = create((set, get) => ({
   setHeading(h) { if (get().heading !== h) set({ heading: h }); },
   beginPlacement(draft, initialPoint = [0, 0]) { set({ placementMode: true, placementPoint: initialPoint, placementStartPoint: null, placementDragOffset: [0, 0], placementDraft: draft, placementDragging: false, placementLocked: false, gizmoDragging: false, selectedId: null, inspector: null }); },
   setGizmoDragging(active) { set({ gizmoDragging: Boolean(active) }); },
+  setPlacementTransformMode(mode) { if (['translate', 'scale', 'rotate'].includes(mode)) set({ placementTransformMode: mode }); },
   commitPlacementTransform(point, yawRad, scale) {
     set((s) => s.placementDraft ? ({
       placementPoint: point,
@@ -169,7 +171,7 @@ const useFarmStore = create((set, get) => ({
   movePlacementDrag(point) { if (get().placementMode && get().placementDragging) { const offset = get().placementDragOffset || [0, 0]; set({ placementPoint: [point[0] + offset[0], point[1] + offset[1]], placementLocked: false }); } },
   endPlacementDrag(point) { if (get().placementMode) { const offset = get().placementDragOffset || [0, 0]; set({ placementPoint: [point[0] + offset[0], point[1] + offset[1]], placementStartPoint: null, placementDragOffset: [0, 0], placementDragging: false, placementLocked: true }); } },
   cancelPlacementDrag() { if (get().placementMode) set({ placementStartPoint: null, placementDragOffset: [0, 0], placementDragging: false, placementLocked: false }); },
-  cancelPlacement() { set({ placementMode: false, placementPoint: null, placementStartPoint: null, placementDragOffset: [0, 0], placementDraft: null, placementDragging: false, placementLocked: false, gizmoDragging: false }); },
+  cancelPlacement() { set({ placementMode: false, placementPoint: null, placementStartPoint: null, placementDragOffset: [0, 0], placementDraft: null, placementTransformMode: 'translate', placementDragging: false, placementLocked: false, gizmoDragging: false }); },
   setPipeDrawingMode(active) { set({ pipeDrawingMode: Boolean(active), pipeDraftPoints: [], selectedId: null, inspector: null, placementMode: false, placementPoint: null, placementDraft: null, placementDragging: false, placementLocked: false, gizmoDragging: false }); },
   registerExpectedStructureNames(names) { set((s) => { const merged = [...(s.expectedStructureNames || []), ...(Array.isArray(names) ? names : [])].map((name) => String(name || '').trim()).filter(Boolean); return { expectedStructureNames: [...new Set(merged)] }; }); },
   setExpectedStructureInventoryLoaded(loaded) { set({ expectedStructureInventoryLoaded: Boolean(loaded) }); },
