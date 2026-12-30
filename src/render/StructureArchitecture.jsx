@@ -44,7 +44,7 @@ function FarmWindowLanternPair({ x, y, z, windowWidth, faded = false, rotation =
   const lit = night && !faded;
   const opacity = faded ? 0.2 : 1;
   const lantern = (side) => (
-    <group key={side} position={[side * (windowWidth / 2 + 0.34), 0, 0.02]}>
+    <group key={side} position={[side * (windowWidth / 2 + 1.05), 0, 0.02]} scale={5}>
       <mesh position={[0, 0.31, 0]}>
         <boxGeometry args={[0.19, 0.08, 0.18]} />
         <Surface color="#45372b" metalness={0.68} roughness={0.32} transparent={faded} opacity={opacity} />
