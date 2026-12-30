@@ -13,17 +13,18 @@ test('asset edit orbit preserves the exact locked camera radius', () => {
   }
 });
 
-test('the 180-degree vertical arc stays at or above asset-centre height', () => {
+test('the 180-degree vertical sweep runs from zenith through horizon to nadir', () => {
   for (let i = 0; i <= 180; i++) {
     const point = assetEditOrbitPosition(center, distance, 0.4, i * Math.PI / 180);
-    assert.ok(point[1] >= center[1] - 1e-9);
+    assert.ok(point[1] <= center[1] + distance + 1e-9);
+    assert.ok(point[1] >= center[1] - distance - 1e-9);
   }
   const start = assetEditOrbitPosition(center, distance, 0, 0);
   const apex = assetEditOrbitPosition(center, distance, 0, Math.PI / 2);
   const end = assetEditOrbitPosition(center, distance, 0, Math.PI);
-  assert.ok(Math.abs(start[1] - center[1]) < 1e-9);
-  assert.ok(Math.abs(apex[1] - (center[1] + distance)) < 1e-9);
-  assert.ok(Math.abs(end[1] - center[1]) < 1e-9);
+  assert.ok(Math.abs(start[1] - (center[1] + distance)) < 1e-9);
+  assert.ok(Math.abs(apex[1] - center[1]) < 1e-9);
+  assert.ok(Math.abs(end[1] - (center[1] - distance)) < 1e-9);
   assert.ok(dist(start, end) > distance * 1.9);
 });
 
