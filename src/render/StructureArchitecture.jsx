@@ -260,8 +260,8 @@ export function FarmBuildingModel({ structure, highlighted = false, faded = fals
           <Surface color="#a78c6c" transparent={faded} opacity={opacity} />
         </mesh>
         {/* A modest two-course stone plinth protects the wall foot and visually anchors the house to the soil. */}
-        <StoneBaseCourse x={-(width + sideWidth) / 4} y={0.31} z={frontZ + wallDepth / 2 + 0.035} length={sideWidth} height={0.58} faded={faded} />
-        <StoneBaseCourse x={(width + sideWidth) / 4} y={0.31} z={frontZ + wallDepth / 2 + 0.035} length={sideWidth} height={0.58} faded={faded} />
+        <StoneBaseCourse x={-(width - sideWidth) / 2} y={0.31} z={frontZ + wallDepth / 2 + 0.035} length={sideWidth} height={0.58} faded={faded} />
+        <StoneBaseCourse x={(width - sideWidth) / 2} y={0.31} z={frontZ + wallDepth / 2 + 0.035} length={sideWidth} height={0.58} faded={faded} />
         <StoneBaseCourse x={0} y={0.31} z={-depth / 2 - wallDepth / 2 - 0.035} length={width} height={0.58} faded={faded} rotation={[0, Math.PI, 0]} />
         <StoneBaseCourse x={-width / 2 - wallDepth / 2 - 0.035} y={0.31} z={0} length={depth} height={0.58} faded={faded} rotation={[0, -Math.PI / 2, 0]} />
         <StoneBaseCourse x={width / 2 + wallDepth / 2 + 0.035} y={0.31} z={0} length={depth} height={0.58} faded={faded} rotation={[0, Math.PI / 2, 0]} />
