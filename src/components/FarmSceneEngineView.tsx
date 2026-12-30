@@ -836,10 +836,6 @@ export default function FarmSceneEngineView({ farm, fields, crops, height = "cla
           </Canvas>
         </FarmSceneRenderBoundary>
       )}
-      <button type="button" aria-label={farmAudioEnabled ? "خاموش کردن صدای مزرعه" : "روشن کردن صدای مزرعه"} title={farmAudioEnabled ? "خاموش کردن صدا" : "روشن کردن صدا"} aria-pressed={farmAudioEnabled} onClick={() => window.dispatchEvent(new Event('sarina:toggle-farm-audio'))} style={{ position: "absolute", top: 12, left: 12, zIndex: 10020, width: 44, height: 44, display: "grid", placeItems: "center", border: "1px solid #d5ead9", borderRadius: "50%", background: farmAudioEnabled ? "#1f7547" : "#183b2c", color: "#fff", boxShadow: "0 3px 12px #10201870", cursor: "pointer", padding: 0, pointerEvents: "auto", WebkitTapHighlightColor: "transparent" }}>
-        <svg viewBox="0 0 24 24" width="27" height="27" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4Z" />{farmAudioEnabled ? <><path d="M16 9a5 5 0 0 1 0 6" /><path d="M18.5 6.5a8.5 8.5 0 0 1 0 11" /></> : <path d="m17 9 5 6m0-6-5 6" />}</svg>
-      </button>
-
       {infrastructureStageActive && showInfrastructurePanel && <div dir="rtl" style={{ position: "absolute", right: 10, top: 10, width: "min(270px, calc(100% - 20px))", zIndex: 2, pointerEvents: "auto", background: "#ffffffed", border: "1px solid #cbd9c8", borderRadius: 12, padding: 9, color: "#294a34", boxShadow: "0 3px 14px #203b2820" }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, marginBottom: 5 }}>
           <span style={{ fontSize: 11, fontWeight: 800 }}>راهنمای مرحلهٔ مزرعه</span>
@@ -865,6 +861,11 @@ export default function FarmSceneEngineView({ farm, fields, crops, height = "cla
       <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer" style={{ position: "absolute", right: 10, bottom: 8, padding: "3px 6px", borderRadius: 6, background: "#ffffffc9", color: "#52675a", fontSize: 9, textDecoration: "none", zIndex: 1 }}>© OpenStreetMap contributors</a>
       {workflowNotice && <div role="alert" aria-live="assertive" style={{ position: "absolute", left: 10, right: 10, top: 10, zIndex: 10000, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, padding: "10px 12px", borderRadius: 12, background: "#fffef5", border: "2px solid #d5a83b", color: "#493812", boxShadow: "0 5px 20px #203b2850", fontSize: 13, lineHeight: 1.5, fontWeight: 900, textAlign: "right", pointerEvents: "auto" }}><span style={{ flex: 1 }}>{workflowNotice}</span><button type="button" aria-label="بستن پیام" title="بستن پیام" onClick={() => setWorkflowNotice("")} style={{ flex: "0 0 32px", width: 32, height: 32, border: "1px solid #c9b979", borderRadius: 9, background: "#fff", color: "#493812", fontSize: 22, lineHeight: 1, fontWeight: 700, cursor: "pointer" }}>×</button></div>}
     </div>
+      <div dir="rtl" style={{ display: "flex", justifyContent: "flex-start", alignItems: "center", minHeight: 34, marginTop: 2, pointerEvents: "auto" }}>
+        <button type="button" aria-label={farmAudioEnabled ? "خاموش کردن صدای مزرعه" : "روشن کردن صدای مزرعه"} title={farmAudioEnabled ? "خاموش کردن صدا" : "روشن کردن صدا"} aria-pressed={farmAudioEnabled} onClick={() => window.dispatchEvent(new Event('sarina:toggle-farm-audio'))} style={{ width: 34, height: 34, display: "grid", placeItems: "center", border: "none", borderRadius: 0, background: "transparent", color: farmAudioEnabled ? "#238447" : "#31543c", boxShadow: "none", cursor: "pointer", padding: 0, pointerEvents: "auto", WebkitTapHighlightColor: "transparent" }}>
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4Z" />{farmAudioEnabled ? <><path d="M16 9a5 5 0 0 1 0 6" /><path d="M18.5 6.5a8.5 8.5 0 0 1 0 11" /></> : <path d="m17 9 5 6m0-6-5 6" />}</svg>
+        </button>
+      </div>
       <FarmAssetPlacementPanel farmId={farm.id} fields={fields} placementEnabled={infrastructureStageActive} />
       <FarmAssetEditToolbar />
     </div>
