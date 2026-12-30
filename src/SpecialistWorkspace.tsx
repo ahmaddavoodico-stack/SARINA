@@ -217,8 +217,8 @@ export default function SpecialistWorkspace({session,profileId,sarinaUserId,veri
       </article></div>}
      <SpecialistFarmCaseSummary farmId={activeFarmId} actions={actions.filter(action=>action.farm_id===activeFarmId)} onActionSaved={()=>void load()}/>
      {activeFarm&&<FarmEnvironmentalAssessment key={activeFarmId} farmId={activeFarmId} farmName={activeFarm.farm_name} readOnly/>}
-     {activeFarm&&<SpecialistProductAdvocacyPanel farmId={activeFarmId} farmName={activeFarm.farm_name} onSaved={()=>void load()}/>
-      <ExportInquiryWorkspace mode="specialist" farmId={activeFarmId}/>}
+     {activeFarm&&<SpecialistProductAdvocacyPanel farmId={activeFarmId} farmName={activeFarm.farm_name} onSaved={()=>void load()}/>}
+      <ExportInquiryWorkspace mode="specialist" farmId={activeFarmId}/>
      <div className="specialist-kpis"><article className="specialist-kpi"><span className="blue"><Activity size={19}/></span><small>مزارع نیازمند ثبت مشاهده</small><strong>{summary.stale.length.toLocaleString("fa-IR")}</strong><em>شاخص پایش پرونده‌های تحت نظارت</em></article></div>
       </div>
     </details>
