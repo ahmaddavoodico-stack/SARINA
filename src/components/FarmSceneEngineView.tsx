@@ -886,6 +886,11 @@ function FarmAssetEditToolbar() {
   );
   const save = () => { emit("sarina:placement-before-confirm"); emit("sarina:placement-confirm"); };
   const cancel = () => emit("sarina:placement-cancel");
+  const rotateBy = (delta: number) => {
+    const current = Math.round((Number(draft.yawRad) || 0) * 180 / Math.PI);
+    const next = ((current + delta + 540) % 360) - 180;
+    emit("sarina:placement-rotation", next);
+  };
   return (
     <div dir="rtl" aria-label="ابزار ویرایش دارایی مزرعه" onPointerDown={(event) => event.stopPropagation()} onTouchStart={(event) => event.stopPropagation()} style={{ position: "relative", zIndex: 1, width: "100%", display: "flex", justifyContent: "center", pointerEvents: "auto", boxSizing: "border-box", padding: "0 8px max(8px, env(safe-area-inset-bottom))" }}>
       <div style={{ width: "min(460px, 100%)", display: "flex", flexDirection: "column", gap: 8, padding: 10, borderRadius: 15, background: "#fffffffa", border: "1px solid #b8d2bd", boxShadow: "0 6px 22px #203b2840", pointerEvents: "auto", boxSizing: "border-box" }}>
@@ -899,7 +904,11 @@ function FarmAssetEditToolbar() {
           {button("چرخش", "rotate", "⟳")}
         </div>
         {mode === "scale" && <label style={{ display: "flex", alignItems: "center", gap: 9, color: "#31543c", fontSize: 11, fontWeight: 800 }}>اندازه <input aria-label="اندازه دارایی" type="range" min="0.5" max="8" step="0.1" value={Number(draft.scale) || 1} onChange={(event) => emit("sarina:placement-scale", Number(event.target.value))} style={{ flex: 1, accentColor: "#39834f", minWidth: 0 }} /><span style={{ minWidth: 34, textAlign: "left" }}>{(Number(draft.scale) || 1).toFixed(1)}×</span></label>}
-        {mode === "rotate" && <label style={{ display: "flex", alignItems: "center", gap: 9, color: "#31543c", fontSize: 11, fontWeight: 800 }}>زاویه <input aria-label="زاویه دارایی" type="range" min="-180" max="180" step="1" value={Math.round((Number(draft.yawRad) || 0) * 180 / Math.PI)} onChange={(event) => emit("sarina:placement-rotation", Number(event.target.value))} style={{ flex: 1, accentColor: "#39834f", minWidth: 0 }} /><span style={{ minWidth: 38, textAlign: "left" }}>{Math.round((Number(draft.yawRad) || 0) * 180 / Math.PI)}°</span></label>}
+        {mode === "rotate" && <div style={{ display: "flex", alignItems: "center", gap: 7 }}>
+          <button type="button" aria-label="چرخش ۱۵ درجه به چپ" onClick={() => rotateBy(-15)} style={{ minWidth: 48, minHeight: 40, border: "1px solid #c8d8c6", borderRadius: 9, background: "#f5faf4", color: "#31543c", fontSize: 12, fontWeight: 900, touchAction: "manipulation" }}>−۱۵°</button>
+          <label style={{ flex: 1, minWidth: 0, display: "flex", alignItems: "center", gap: 9, color: "#31543c", fontSize: 11, fontWeight: 800 }}>زاویه <input aria-label="زاویه دارایی" type="range" min="-180" max="180" step="1" value={Math.round((Number(draft.yawRad) || 0) * 180 / Math.PI)} onChange={(event) => emit("sarina:placement-rotation", Number(event.target.value))} style={{ flex: 1, accentColor: "#39834f", minWidth: 0, touchAction: "pan-x" }} /><span style={{ minWidth: 38, textAlign: "left" }}>{Math.round((Number(draft.yawRad) || 0) * 180 / Math.PI)}°</span></label>
+          <button type="button" aria-label="چرخش ۱۵ درجه به راست" onClick={() => rotateBy(15)} style={{ minWidth: 48, minHeight: 40, border: "1px solid #c8d8c6", borderRadius: 9, background: "#f5faf4", color: "#31543c", fontSize: 12, fontWeight: 900, touchAction: "manipulation" }}>+۱۵°</button>
+        </div>}
         <div style={{ display: "flex", gap: 7 }}>
           <button type="button" onClick={save} disabled={!locked && !editing} style={{ flex: 1, minHeight: 44, border: 0, borderRadius: 10, background: locked || editing ? "#238447" : "#aeb9ae", color: "#fff", fontSize: 14, fontWeight: 900, touchAction: "manipulation" }}>✓ ذخیره</button>
           <button type="button" onClick={cancel} style={{ flex: 1, minHeight: 44, border: "1px solid #e0c8c2", borderRadius: 10, background: "#fff", color: "#8a4436", fontSize: 13, fontWeight: 850, touchAction: "manipulation" }}>انصراف</button>
