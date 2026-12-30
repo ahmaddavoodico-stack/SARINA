@@ -902,7 +902,7 @@ function FarmAssetEditToolbar() {
         {mode === "rotate" && <label style={{ display: "flex", alignItems: "center", gap: 9, color: "#31543c", fontSize: 11, fontWeight: 800 }}>زاویه <input aria-label="زاویه دارایی" type="range" min="-180" max="180" step="1" value={Math.round((Number(draft.yawRad) || 0) * 180 / Math.PI)} onChange={(event) => emit("sarina:placement-rotation", Number(event.target.value))} style={{ flex: 1, accentColor: "#39834f", minWidth: 0 }} /><span style={{ minWidth: 38, textAlign: "left" }}>{Math.round((Number(draft.yawRad) || 0) * 180 / Math.PI)}°</span></label>}
         <div style={{ display: "flex", gap: 7 }}>
           <button type="button" onClick={save} disabled={!locked && !editing} style={{ flex: 1, minHeight: 44, border: 0, borderRadius: 10, background: locked || editing ? "#238447" : "#aeb9ae", color: "#fff", fontSize: 14, fontWeight: 900, touchAction: "manipulation" }}>✓ ذخیره</button>
-          {editing && <button type="button" onClick={cancel} style={{ flex: 1, minHeight: 44, border: "1px solid #e0c8c2", borderRadius: 10, background: "#fff", color: "#8a4436", fontSize: 13, fontWeight: 850, touchAction: "manipulation" }}>انصراف</button>}
+          <button type="button" onClick={cancel} style={{ flex: 1, minHeight: 44, border: "1px solid #e0c8c2", borderRadius: 10, background: "#fff", color: "#8a4436", fontSize: 13, fontWeight: 850, touchAction: "manipulation" }}>انصراف</button>
         </div>
       </div>
     </div>
