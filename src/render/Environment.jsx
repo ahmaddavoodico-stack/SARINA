@@ -142,6 +142,11 @@ export default function Environment({ geometry, farmLocation, shadowMapSize }) {
   // lighting state rather than a dimmed version of either day or night.
   const night = solarElevation < -6;
   const twilight = !night && solarElevation < 8;
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('sarina:farm-night', { detail: { night } }));
+    }
+  }, [night]);
   const dawn = twilight && sun.solarTime < 12;
   const dusk = twilight && !dawn;
   const cloudy = weather ? weather.cloud >= 35 : false;
