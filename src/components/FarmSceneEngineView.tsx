@@ -22,7 +22,7 @@ const db = supabase as any;
 const EMPTY_STRUCTURES: any[] = [];
 const fallbackSpacing: Record<string, number> = { date_palm: 8, banana: 3.5, citrus: 5, olive: 6, grape: 3, annual: 1.2 };
 
-const SCENE_CACHE_ENGINE_VERSION = "farm-scene-v2";
+const SCENE_CACHE_ENGINE_VERSION = "farm-scene-v3";
 function sceneFingerprint(value: unknown): string {
   const input = JSON.stringify(value);
   let hash = 2166136261;
@@ -654,13 +654,22 @@ export default function FarmSceneEngineView({ farm, fields, crops, height = "cla
     let active = true;
     async function load() {
       setLoading(true); setError("");
-      if (loadedSceneCacheKey === sceneCacheKey && useFarmStore.getState().model && Date.now() - useFarmStore.getState().sceneCacheLoadedAt < 5 * 60 * 1000) {
+      try {
+      // Farm assets are canonical scene inputs. Read them before consulting either
+      // cache so a changed rotation, position, or scale cannot reuse an older scene.
+      const canonicalAssetsResult = await db.from("farm_assets")
+        .select("id,asset_type,asset_name,location,is_location_confirmed,status,metadata")
+        .eq("farm_id", farm.id).eq("is_location_confirmed", true).eq("status", "active").limit(1000);
+      if (canonicalAssetsResult.error) throw canonicalAssetsResult.error;
+      const canonicalAssets = canonicalAssetsResult.data || [];
+      const effectiveSourceFingerprint = sceneFingerprint({ sourceFingerprint, assets: canonicalAssets });
+      const effectiveSceneCacheKey = farm.id + ":" + effectiveSourceFingerprint;
+      if (loadedSceneCacheKey === effectiveSceneCacheKey && useFarmStore.getState().model && Date.now() - useFarmStore.getState().sceneCacheLoadedAt < 5 * 60 * 1000) {
         setGisStatus("نقشه از حافظه فعال بازیابی شد؛ پردازش مجدد لازم نبود.");
         setLoading(false);
         return;
       }
-      const memoryKey = "farm-scene:" + sceneCacheKey;
-      try {
+      const memoryKey = "farm-scene:" + effectiveSceneCacheKey;
         const sceneResult = await getMemoryCached(memoryKey, async () => {
           const snapshotResult = await db.from("farm_scene_snapshots")
             .select("source_fingerprint,engine_version,scene_document,gis_status,expires_at")
@@ -668,7 +677,7 @@ export default function FarmSceneEngineView({ farm, fields, crops, height = "cla
             .maybeSingle();
           const savedSnapshot = snapshotResult.error ? null : snapshotResult.data;
           if (
-            savedSnapshot?.source_fingerprint === sourceFingerprint
+            savedSnapshot?.source_fingerprint === effectiveSourceFingerprint
             && savedSnapshot?.engine_version === SCENE_CACHE_ENGINE_VERSION
             && savedSnapshot?.scene_document
             && new Date(savedSnapshot.expires_at).getTime() > Date.now()
@@ -687,16 +696,14 @@ export default function FarmSceneEngineView({ farm, fields, crops, height = "cla
             ? fetchFarmOpenStreetMapFeatures({ farmId: farm.id, boundary: primaryField.ring })
               .catch((error: unknown) => ({ roads: [], waterways: [], structures: [], counts: { roads: 0, waterways: 0, structures: 0 }, error }))
             : Promise.resolve({ roads: [], waterways: [], structures: [], counts: { roads: 0, waterways: 0, structures: 0 }, error: new Error("Farm boundary unavailable") });
-          const [treeResult, assetResult, featureResult, storedWaterwayResult, osmFeatures, registrationDraftResult] = await Promise.all([
+          const [treeResult, featureResult, storedWaterwayResult, osmFeatures, registrationDraftResult] = await Promise.all([
             db.from("farm_trees").select("id,crop_cycle_id,tree_code,location,age_years,lifecycle_status,metadata,is_location_confirmed").eq("farm_id", farm.id).eq("is_location_confirmed", true).eq("lifecycle_status", "alive").limit(5000),
-            db.from("farm_assets").select("id,asset_type,asset_name,location,is_location_confirmed,status,metadata").eq("farm_id", farm.id).eq("is_location_confirmed", true).eq("status", "active").limit(1000),
             db.from("farm_map_features").select("id,feature_type,geometry,is_geometry_confirmed,status,width_m,depth_m,attributes").eq("farm_id", farm.id).eq("is_geometry_confirmed", true).eq("status", "active").limit(1000),
             db.from("farm_map_features").select("id,feature_type,geometry,is_geometry_confirmed,geometry_confirmed_at,status,width_m,depth_m,attributes").eq("farm_id", farm.id).eq("geometry_source", "openstreetmap").in("feature_type", ["canal", "drain"]).eq("status", "active").limit(1000),
             osmRequest,
             db.from("sarina_farm_registration_drafts").select("draft").eq("farm_id", farm.id).eq("status", "ready_for_review").order("updated_at", { ascending: false }).limit(1).maybeSingle(),
           ]);
           if (treeResult.error) throw treeResult.error;
-          if (assetResult.error) throw assetResult.error;
           if (featureResult.error) throw featureResult.error;
           if (storedWaterwayResult.error) throw storedWaterwayResult.error;
           if (registrationDraftResult.error) throw registrationDraftResult.error;
@@ -713,7 +720,7 @@ export default function FarmSceneEngineView({ farm, fields, crops, height = "cla
             : null;
           if (confirmedFeaturesResult?.error) throw confirmedFeaturesResult.error;
           const confirmedFeatures = confirmedFeaturesResult?.data || featureResult.data || [];
-          const built = buildDocument(farm, fields, crops, treeResult.data || [], assetResult.data || [], confirmedFeatures, osmFeatures, registrationDraftResult.data);
+          const built = buildDocument(farm, fields, crops, treeResult.data || [], canonicalAssets, confirmedFeatures, osmFeatures, registrationDraftResult.data);
           // Preserve farmer-confirmed observations and regional forecasts when rebuilding a scene.
           const sceneDocument = built.document as Record<string, any>;
           sceneDocument.plantObservations = savedSnapshot?.scene_document?.plantObservations || {};
@@ -734,7 +741,7 @@ export default function FarmSceneEngineView({ farm, fields, crops, height = "cla
               : 30 * 24 * 60 * 60 * 1000;
             const { error: cacheWriteError } = await db.from("farm_scene_snapshots").upsert({
               farm_id: farm.id,
-              source_fingerprint: sourceFingerprint,
+              source_fingerprint: effectiveSourceFingerprint,
               engine_version: SCENE_CACHE_ENGINE_VERSION,
               scene_document: built.document,
               gis_status: nextGisStatus,
@@ -748,7 +755,7 @@ export default function FarmSceneEngineView({ farm, fields, crops, height = "cla
 
         if (!active) return;
         setGisStatus(sceneResult.gisStatus);
-        const result = loadFarm(sceneResult.document, sceneCacheKey);
+        const result = loadFarm(sceneResult.document, effectiveSceneCacheKey);
         if (!result?.ok) {
           invalidateMemoryCache(memoryKey);
           throw new Error(result?.errors?.map((e: any) => e.message).join("؛ ") || "موتور نقشه نتوانست پرونده مزرعه را آماده کند.");
