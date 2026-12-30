@@ -156,7 +156,7 @@ export default function ExportInquiryWorkspace({ mode, userId, farmId }: { mode:
         "target_quantity", "target_quantity_unit", "quality_readiness_status",
         "packaging_readiness_status", "packaging_notes", "certifications", "cold_chain_required",
       ];
-      const { data, error: inviteError } = await db.rpc("create_export_specialist_invitation", {
+      const { error: inviteError } = await db.rpc("create_export_specialist_invitation", {
         p_case_id: inquiry.export_case_id,
         p_expert_profile_id: profileId,
         p_share_fields: shareFields,
