@@ -10,6 +10,34 @@ function Surface({ color, roughness = 0.78, metalness = 0, transparent = false, 
   return <meshStandardMaterial color={color} roughness={roughness} metalness={metalness} transparent={transparent} opacity={opacity} depthWrite={opacity >= 0.98} />;
 }
 
+// Low, segmented natural-stone plinth at the foot of the farmhouse walls.
+function StoneBaseCourse({ x = 0, y = 0.31, z = 0, length, height = 0.58, thickness = 0.16, faded = false, rotation = [0, 0, 0] }) {
+  const opacity = faded ? 0.18 : 1;
+  const palette = ['#8b8172', '#a09583', '#786f63', '#b0a38e', '#918675'];
+  const count = Math.max(3, Math.min(16, Math.ceil(length / 0.82)));
+  const stones = [];
+  for (let row = 0; row < 2; row += 1) {
+    const rowHeight = height / 2;
+    const segmentCount = row === 0 ? count : count + 1;
+    const segmentWidth = length / segmentCount;
+    for (let i = 0; i < segmentCount; i += 1) {
+      const widthFactor = 0.88 + ((i * 7 + row * 3) % 4) * 0.035;
+      const stoneWidth = segmentWidth * widthFactor;
+      const offset = row === 0 ? 0 : -length / 2 + segmentWidth * (i + 0.5);
+      const px = row === 0
+        ? -length / 2 + segmentWidth * (i + 0.5)
+        : offset + (i % 2 ? segmentWidth * 0.04 : -segmentWidth * 0.04);
+      stones.push(
+        <mesh key={`stone-${row}-${i}`} position={[px, (row - 0.5) * rowHeight, 0]} castShadow receiveShadow>
+          <boxGeometry args={[stoneWidth, rowHeight * 0.91, thickness]} />
+          <Surface color={palette[(i * 3 + row * 2) % palette.length]} roughness={0.96} transparent={faded} opacity={opacity} />
+        </mesh>
+      );
+    }
+  }
+  return <group position={[x, y, z]} rotation={rotation}>{stones}</group>;
+}
+
 function Window({ x, y, z, width = 0.85, height = 0.65, faded = false, rotation = [0, 0, 0] }) {
   return (
     <group position={[x, y, z]} rotation={rotation}>
@@ -231,6 +259,12 @@ export function FarmBuildingModel({ structure, highlighted = false, faded = fals
           <boxGeometry args={[width + 0.22, 0.24, depth + 0.22]} />
           <Surface color="#a78c6c" transparent={faded} opacity={opacity} />
         </mesh>
+        {/* A modest two-course stone plinth protects the wall foot and visually anchors the house to the soil. */}
+        <StoneBaseCourse x={-(width + sideWidth) / 4} y={0.31} z={frontZ + wallDepth / 2 + 0.035} length={sideWidth} height={0.58} faded={faded} />
+        <StoneBaseCourse x={(width + sideWidth) / 4} y={0.31} z={frontZ + wallDepth / 2 + 0.035} length={sideWidth} height={0.58} faded={faded} />
+        <StoneBaseCourse x={0} y={0.31} z={-depth / 2 - wallDepth / 2 - 0.035} length={width} height={0.58} faded={faded} rotation={[0, Math.PI, 0]} />
+        <StoneBaseCourse x={-width / 2 - wallDepth / 2 - 0.035} y={0.31} z={0} length={depth} height={0.58} faded={faded} rotation={[0, -Math.PI / 2, 0]} />
+        <StoneBaseCourse x={width / 2 + wallDepth / 2 + 0.035} y={0.31} z={0} length={depth} height={0.58} faded={faded} rotation={[0, Math.PI / 2, 0]} />
         {/* Flat roof slab and raised parapet, characteristic of warm-climate homes. */}
         <mesh position={[0, height + 0.12, 0]} castShadow>
           <boxGeometry args={[width + 0.48, 0.24, depth + 0.48]} />
