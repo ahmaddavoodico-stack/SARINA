@@ -837,6 +837,7 @@ export default function FarmSceneEngineView({ farm, fields, crops, height = "cla
         </FarmSceneRenderBoundary>
       )}
       <FarmAssetPlacementPanel farmId={farm.id} fields={fields} placementEnabled={infrastructureStageActive} />
+      <FarmAssetEditToolbar />
       <button type="button" aria-label={farmAudioEnabled ? "خاموش کردن صدای مزرعه" : "روشن کردن صدای مزرعه"} title={farmAudioEnabled ? "خاموش کردن صدا" : "روشن کردن صدا"} aria-pressed={farmAudioEnabled} onClick={() => window.dispatchEvent(new Event('sarina:toggle-farm-audio'))} style={{ position: "absolute", top: 12, left: 12, zIndex: 10020, width: 44, height: 44, display: "grid", placeItems: "center", border: "1px solid #d5ead9", borderRadius: "50%", background: farmAudioEnabled ? "#1f7547" : "#183b2c", color: "#fff", boxShadow: "0 3px 12px #10201870", cursor: "pointer", padding: 0, pointerEvents: "auto", WebkitTapHighlightColor: "transparent" }}>
         <svg viewBox="0 0 24 24" width="27" height="27" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4Z" />{farmAudioEnabled ? <><path d="M16 9a5 5 0 0 1 0 6" /><path d="M18.5 6.5a8.5 8.5 0 0 1 0 11" /></> : <path d="m17 9 5 6m0-6-5 6" />}</svg>
       </button>
@@ -870,6 +871,43 @@ export default function FarmSceneEngineView({ farm, fields, crops, height = "cla
   );
 }
 
+
+
+function FarmAssetEditToolbar() {
+  const draft = useFarmStore((s: any) => s.placementDraft);
+  const locked = useFarmStore((s: any) => s.placementLocked);
+  const mode = useFarmStore((s: any) => s.placementTransformMode || "translate");
+  const setMode = useFarmStore((s: any) => s.setPlacementTransformMode);
+  if (!draft) return null;
+  const editing = Boolean(draft.editAssetId);
+  const emit = (name: string, detail?: any) => window.dispatchEvent(new CustomEvent(name, { detail }));
+  const button = (label: string, value: string, icon: string) => (
+    <button key={value} type="button" aria-pressed={mode === value} onClick={() => setMode(value)} style={{ minHeight: 42, flex: "1 1 0", border: "1px solid #c8d8c6", borderRadius: 10, padding: "7px 9px", background: mode === value ? "#236b3d" : "#fff", color: mode === value ? "#fff" : "#31543c", fontSize: 12, fontWeight: 850, display: "flex", alignItems: "center", justifyContent: "center", gap: 5, touchAction: "manipulation" }}><span aria-hidden="true">{icon}</span>{label}</button>
+  );
+  const save = () => emit("sarina:placement-confirm");
+  const cancel = () => emit("sarina:placement-cancel");
+  return (
+    <div dir="rtl" aria-label="ابزار ویرایش دارایی مزرعه" onPointerDown={(event) => event.stopPropagation()} onTouchStart={(event) => event.stopPropagation()} style={{ position: "absolute", left: 8, right: 8, bottom: "max(10px, env(safe-area-inset-bottom))", zIndex: 10010, display: "flex", justifyContent: "center", pointerEvents: "none" }}>
+      <div style={{ width: "min(460px, 100%)", display: "flex", flexDirection: "column", gap: 8, padding: 10, borderRadius: 15, background: "#fffffffa", border: "1px solid #b8d2bd", boxShadow: "0 6px 22px #203b2840", pointerEvents: "auto", boxSizing: "border-box" }}>
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, minWidth: 0 }}>
+          <span style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", color: "#31543c", fontSize: 13, fontWeight: 900 }}>{draft.name || "دارایی مزرعه"}</span>
+          <span style={{ flex: "0 0 auto", color: "#62806a", fontSize: 10, fontWeight: 700 }}>{editing ? "ویرایش دارایی" : "جانمایی دارایی"}</span>
+        </div>
+        <div style={{ display: "flex", gap: 6 }}>
+          {button("جابجایی", "translate", "↔")}
+          {button("اندازه", "scale", "⤢")}
+          {button("چرخش", "rotate", "⟳")}
+        </div>
+        {mode === "scale" && <label style={{ display: "flex", alignItems: "center", gap: 9, color: "#31543c", fontSize: 11, fontWeight: 800 }}>اندازه <input aria-label="اندازه دارایی" type="range" min="0.5" max="8" step="0.1" value={Number(draft.scale) || 1} onChange={(event) => emit("sarina:placement-scale", Number(event.target.value))} style={{ flex: 1, accentColor: "#39834f", minWidth: 0 }} /><span style={{ minWidth: 34, textAlign: "left" }}>{(Number(draft.scale) || 1).toFixed(1)}×</span></label>}
+        {mode === "rotate" && <label style={{ display: "flex", alignItems: "center", gap: 9, color: "#31543c", fontSize: 11, fontWeight: 800 }}>زاویه <input aria-label="زاویه دارایی" type="range" min="-180" max="180" step="1" value={Math.round((Number(draft.yawRad) || 0) * 180 / Math.PI)} onChange={(event) => emit("sarina:placement-rotation", Number(event.target.value))} style={{ flex: 1, accentColor: "#39834f", minWidth: 0 }} /><span style={{ minWidth: 38, textAlign: "left" }}>{Math.round((Number(draft.yawRad) || 0) * 180 / Math.PI)}°</span></label>}
+        <div style={{ display: "flex", gap: 7 }}>
+          <button type="button" onClick={save} disabled={!locked && !editing} style={{ flex: 1, minHeight: 44, border: 0, borderRadius: 10, background: locked || editing ? "#238447" : "#aeb9ae", color: "#fff", fontSize: 14, fontWeight: 900, touchAction: "manipulation" }}>✓ ذخیره</button>
+          {editing && <button type="button" onClick={cancel} style={{ flex: 1, minHeight: 44, border: "1px solid #e0c8c2", borderRadius: 10, background: "#fff", color: "#8a4436", fontSize: 13, fontWeight: 850, touchAction: "manipulation" }}>انصراف</button>}
+        </div>
+      </div>
+    </div>
+  );
+}
 
 function FarmerAssetInspector({ inspector, onClose, onConfirmPhenology, busy }: { inspector: any; onClose: () => void; onConfirmPhenology: (plantId: string, stage: string, observedAt: string) => void; busy: boolean }) {
   const currentStage = (inspector.fields || []).find((field: any) => field.label === "Growth stage")?.value;
