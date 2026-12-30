@@ -52,6 +52,7 @@ const useFarmStore = create((set, get) => ({
       placementPoint: null,
       placementStartPoint: null,
       placementDraft: null,
+      placementTransformMode: 'translate',
       placementDragging: false,
       placementLocked: false,
       gizmoDragging: false,
@@ -131,7 +132,7 @@ const useFarmStore = create((set, get) => ({
     set((s) => ({ cameraMode: mode, cameraSeq: s.cameraSeq + 1 }));
   },
   setHeading(h) { if (get().heading !== h) set({ heading: h }); },
-  beginPlacement(draft, initialPoint = [0, 0]) { set({ placementMode: true, placementPoint: initialPoint, placementStartPoint: null, placementDragOffset: [0, 0], placementDraft: draft, placementDragging: false, placementLocked: false, gizmoDragging: false, selectedId: null, inspector: null }); },
+  beginPlacement(draft, initialPoint = [0, 0]) { set({ placementMode: true, placementPoint: initialPoint, placementStartPoint: null, placementDragOffset: [0, 0], placementDraft: draft, placementTransformMode: 'translate', placementDragging: false, placementLocked: false, gizmoDragging: false, selectedId: null, inspector: null }); },
   setGizmoDragging(active) { set({ gizmoDragging: Boolean(active) }); },
   setPlacementTransformMode(mode) { if (['translate', 'scale', 'rotate'].includes(mode)) set({ placementTransformMode: mode }); },
   commitPlacementTransform(point, yawRad, scale) {
