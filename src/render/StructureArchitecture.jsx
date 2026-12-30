@@ -107,6 +107,94 @@ export function FarmBuildingModel({ structure, highlighted = false, faded = fals
 
   if (reusableBuilding) return <primitive object={reusableBuilding} />;
 
+  if (type === 'house') {
+    const frontZ = depth / 2 + 0.08;
+    const doorWidth = Math.min(1.45, width * 0.17);
+    const doorHeight = Math.min(2.35, height * 0.68);
+    const archRadius = doorWidth * 0.62;
+    const trim = faded ? 0.18 : 1;
+    const brickCount = Math.max(5, Math.min(18, Math.floor(width / 0.55)));
+    return (
+      <group>
+        <mesh position={[0, height / 2, 0]} castShadow receiveShadow>
+          <boxGeometry args={[width, height, depth]} />
+          <Surface color={wall} transparent={faded} opacity={opacity} />
+        </mesh>
+        <mesh position={[0, 0.12, 0]} receiveShadow>
+          <boxGeometry args={[width + 0.22, 0.24, depth + 0.22]} />
+          <Surface color="#a78c6c" transparent={faded} opacity={opacity} />
+        </mesh>
+        {/* Flat roof slab and raised parapet, suited to warm-climate homes. */}
+        <mesh position={[0, height + 0.12, 0]} castShadow>
+          <boxGeometry args={[width + 0.48, 0.24, depth + 0.48]} />
+          <Surface color="#e4d8c4" transparent={faded} opacity={opacity} />
+        </mesh>
+        <mesh position={[0, height + 0.43, -depth / 2 + 0.08]}>
+          <boxGeometry args={[width + 0.35, 0.42, 0.18]} />
+          <Surface color="#d5c3a7" transparent={faded} opacity={opacity} />
+        </mesh>
+        <mesh position={[-width / 2 + 0.08, height + 0.43, 0]}>
+          <boxGeometry args={[0.18, 0.42, depth]} />
+          <Surface color="#d5c3a7" transparent={faded} opacity={opacity} />
+        </mesh>
+        <mesh position={[width / 2 - 0.08, height + 0.43, 0]}>
+          <boxGeometry args={[0.18, 0.42, depth]} />
+          <Surface color="#d5c3a7" transparent={faded} opacity={opacity} />
+        </mesh>
+        {/* Warm brick belt under the roofline. */}
+        {Array.from({ length: brickCount }, (_, i) => (
+          <mesh key={`brick-${i}`} position={[-width / 2 + (i + 0.5) * width / brickCount, height - 0.22, frontZ]}>
+            <boxGeometry args={[width / brickCount - 0.035, 0.28, 0.075]} />
+            <Surface color={i % 2 ? "#9a6948" : "#b47d55"} transparent={faded} opacity={opacity} />
+          </mesh>
+        ))}
+        {/* Recessed wooden entrance with a rounded Arabic-style arch. */}
+        <Door x={0} y={0.08} z={frontZ + 0.02} width={doorWidth} height={doorHeight} color="#503a2b" faded={faded} />
+        <mesh position={[0, 0.08 + doorHeight + 0.03, frontZ + 0.095]}>
+          <torusGeometry args={[archRadius, 0.105, 10, 28, Math.PI]} />
+          <Surface color="#c6a77e" transparent={faded} opacity={opacity} />
+        </mesh>
+        <mesh position={[-archRadius, 0.08 + doorHeight / 2, frontZ + 0.09]}>
+          <boxGeometry args={[0.18, doorHeight, 0.16]} />
+          <Surface color="#c6a77e" transparent={faded} opacity={opacity} />
+        </mesh>
+        <mesh position={[archRadius, 0.08 + doorHeight / 2, frontZ + 0.09]}>
+          <boxGeometry args={[0.18, doorHeight, 0.16]} />
+          <Surface color="#c6a77e" transparent={faded} opacity={opacity} />
+        </mesh>
+        {/* Deep-set windows with dark timber frames and simple metal grilles. */}
+        <Window x={-width * 0.29} y={height * 0.63} z={frontZ + 0.02} width={Math.min(1.45, width * 0.2)} height={Math.min(1.05, height * 0.31)} faded={faded} />
+        <Window x={width * 0.29} y={height * 0.63} z={frontZ + 0.02} width={Math.min(1.45, width * 0.2)} height={Math.min(1.05, height * 0.31)} faded={faded} />
+        {[-1, 1].flatMap((side) => Array.from({ length: 3 }, (_, i) => (
+          <mesh key={`grille-${side}-${i}`} position={[side * width * 0.29 + (i - 1) * 0.36, height * 0.63, frontZ + 0.12]}>
+            <boxGeometry args={[0.035, Math.min(1.05, height * 0.31), 0.035]} />
+            <Surface color="#453b32" transparent={faded} opacity={opacity} />
+          </mesh>
+        )))}
+        {/* Compact side shade canopy. */}
+        <mesh position={[width * 0.39, height * 0.68, 0]}>
+          <boxGeometry args={[width * 0.34, 0.16, depth + 0.35]} />
+          <Surface color="#74614d" transparent={faded} opacity={opacity} />
+        </mesh>
+        {[-1, 1].map((side) => (
+          <mesh key={`canopy-post-${side}`} position={[width * 0.39 + side * width * 0.15, height * 0.34, depth / 2 - 0.05]}>
+            <boxGeometry args={[0.13, height * 0.68, 0.13]} />
+            <Surface color="#806447" transparent={faded} opacity={opacity} />
+          </mesh>
+        ))}
+        {/* Small rooftop water tank: a common practical detail in the region. */}
+        <mesh position={[width * 0.27, height + 0.85, -depth * 0.18]}>
+          <cylinderGeometry args={[0.58, 0.58, 0.9, 20]} />
+          <meshStandardMaterial color="#d9e0df" roughness={0.42} metalness={0.12} transparent={faded} opacity={trim} />
+        </mesh>
+        <mesh position={[width * 0.27, height + 1.32, -depth * 0.18]}>
+          <cylinderGeometry args={[0.12, 0.12, 0.08, 12]} />
+          <Surface color="#64747a" transparent={faded} opacity={opacity} />
+        </mesh>
+      </group>
+    );
+  }
+
   if (type === 'livestock_shed') {
     const post = Math.max(0.16, Math.min(0.28, width * 0.018));
     const postXs = [-width / 2 + post, width / 2 - post];
