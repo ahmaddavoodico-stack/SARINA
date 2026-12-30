@@ -33,6 +33,43 @@ function Window({ x, y, z, width = 0.85, height = 0.65, faded = false, rotation 
   );
 }
 
+// A slim exterior sill with small terracotta flower pots beneath each farmhouse window.
+function WindowPlanter({ x, y, z, width = 2.4, faded = false, rotation = [0, 0, 0] }) {
+  const opacity = faded ? 0.18 : 1;
+  const count = width > 2.5 ? 3 : 2;
+  return (
+    <group position={[x, y, z]} rotation={rotation}>
+      <mesh position={[0, 0.02, 0.12]} castShadow>
+        <boxGeometry args={[width + 0.22, 0.14, 0.42]} />
+        <Surface color="#c8b79d" transparent={faded} opacity={opacity} />
+      </mesh>
+      {Array.from({ length: count }, (_, i) => {
+        const px = (i - (count - 1) / 2) * (width / (count + 0.15));
+        return (
+          <group key={i} position={[px, 0.14, 0.14]}>
+            <mesh position={[0, 0.1, 0]} castShadow>
+              <cylinderGeometry args={[0.16, 0.12, 0.2, 8]} />
+              <Surface color="#a96845" transparent={faded} opacity={opacity} />
+            </mesh>
+            <mesh position={[0, 0.27, 0]}>
+              <sphereGeometry args={[0.17, 7, 5]} />
+              <Surface color="#477b43" transparent={faded} opacity={opacity} />
+            </mesh>
+            <mesh position={[-0.09, 0.3, 0.015]} rotation={[0, 0, -0.45]} scale={[0.65, 1.25, 0.55]}>
+              <sphereGeometry args={[0.12, 6, 5]} />
+              <Surface color="#5b914b" transparent={faded} opacity={opacity} />
+            </mesh>
+            <mesh position={[0.09, 0.31, -0.015]} rotation={[0, 0, 0.45]} scale={[0.65, 1.2, 0.55]}>
+              <sphereGeometry args={[0.12, 6, 5]} />
+              <Surface color="#6a9b50" transparent={faded} opacity={opacity} />
+            </mesh>
+          </group>
+        );
+      })}
+    </group>
+  );
+}
+
 function Door({ x = 0, y, z, width = 1.25, height = 2.25, color = '#66513d', faded = false }) {
   return (
     <group position={[x, y + height / 2, z]}>
@@ -186,11 +223,17 @@ export function FarmBuildingModel({ structure, highlighted = false, faded = fals
         {/* Recessed front windows with timber frames and subtle grilles. */}
         <Window x={-width * 0.34} y={height * 0.62} z={frontZ + 0.04} width={Math.min(4.3, width * 0.32)} height={Math.min(3.3, height * 0.62)} faded={faded} />
         <Window x={width * 0.34} y={height * 0.62} z={frontZ + 0.04} width={Math.min(4.3, width * 0.32)} height={Math.min(3.3, height * 0.62)} faded={faded} />
+        <WindowPlanter x={-width * 0.34} y={height * 0.62 - Math.min(3.3, height * 0.62) / 2 - 0.16} z={frontZ + 0.13} width={Math.min(4.0, width * 0.30)} faded={faded} />
+        <WindowPlanter x={width * 0.34} y={height * 0.62 - Math.min(3.3, height * 0.62) / 2 - 0.16} z={frontZ + 0.13} width={Math.min(4.0, width * 0.30)} faded={faded} />
         {/* Matching windows on both side elevations and the rear wall. */}
         <Window x={-width / 2 - 0.04} y={height * 0.62} z={0} width={Math.min(2.4, depth * 0.34)} height={Math.min(3.0, height * 0.58)} faded={faded} rotation={[0, -Math.PI / 2, 0]} />
         <Window x={width / 2 + 0.04} y={height * 0.62} z={0} width={Math.min(2.4, depth * 0.34)} height={Math.min(3.0, height * 0.58)} faded={faded} rotation={[0, Math.PI / 2, 0]} />
+        <WindowPlanter x={-width / 2 - 0.13} y={height * 0.62 - Math.min(3.0, height * 0.58) / 2 - 0.16} z={0} width={Math.min(2.1, depth * 0.30)} faded={faded} rotation={[0, -Math.PI / 2, 0]} />
+        <WindowPlanter x={width / 2 + 0.13} y={height * 0.62 - Math.min(3.0, height * 0.58) / 2 - 0.16} z={0} width={Math.min(2.1, depth * 0.30)} faded={faded} rotation={[0, Math.PI / 2, 0]} />
         <Window x={-width * 0.27} y={height * 0.62} z={-depth / 2 - 0.04} width={Math.min(2.4, width * 0.24)} height={Math.min(3.0, height * 0.58)} faded={faded} rotation={[0, Math.PI, 0]} />
         <Window x={width * 0.27} y={height * 0.62} z={-depth / 2 - 0.04} width={Math.min(2.4, width * 0.24)} height={Math.min(3.0, height * 0.58)} faded={faded} rotation={[0, Math.PI, 0]} />
+        <WindowPlanter x={-width * 0.27} y={height * 0.62 - Math.min(3.0, height * 0.58) / 2 - 0.16} z={-depth / 2 - 0.13} width={Math.min(2.1, width * 0.22)} faded={faded} rotation={[0, Math.PI, 0]} />
+        <WindowPlanter x={width * 0.27} y={height * 0.62 - Math.min(3.0, height * 0.58) / 2 - 0.16} z={-depth / 2 - 0.13} width={Math.min(2.1, width * 0.22)} faded={faded} rotation={[0, Math.PI, 0]} />
         {[-1, 1].flatMap((side) => Array.from({ length: 3 }, (_, i) => (
           <mesh key={`grille-${side}-${i}`} position={[side * width * 0.34 + (i - 1) * Math.min(0.62, width * 0.09), height * 0.62, frontZ + 0.13]}>
             <boxGeometry args={[0.035, Math.min(1.55, height * 0.5), 0.035]} />
