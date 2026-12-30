@@ -240,6 +240,8 @@ export function Waterways({ waterways }) {
 
 /** Persistent name label: structure identity stays visible on the map without opening a form. */
 function StructureNameTag({ s, y }) {
+  // The farmhouse already reads clearly as a home; keep its roofline free of a floating title tag.
+  if (s.type === 'house') return null;
   return <Html position={[0, y, 0]} center distanceFactor={24} zIndexRange={[30, 0]} style={{ pointerEvents: 'none' }}>
     <span dir="rtl" style={{ display: 'inline-block', maxWidth: 150, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', padding: '3px 8px', borderRadius: 12, border: '1px solid #ffffff', background: '#ffffffed', color: '#294a34', fontSize: 11, fontWeight: 800, boxShadow: '0 2px 8px #203b2830' }}>{s.name || 'بنای مزرعه'}</span>
   </Html>;
