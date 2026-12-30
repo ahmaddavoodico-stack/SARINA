@@ -150,7 +150,7 @@ export function prepareFarm(doc) {
     if (isPt(s.position) && !inside(s.position)) {
       err('E_OUTSIDE_BOUNDARY', `${path}.position`, `Structure ${s.id} lies outside the farm boundary.`);
     }
-    return { ...s, rotationDeg: isNum(s.rotationDeg) ? s.rotationDeg : (isNum(s.rotation?.[1]) ? s.rotation[1] : 0) };
+    return { ...s, rotationDeg: isNum(s.rotationDeg) ? s.rotationDeg : (isNum(s.yawRad) ? (s.yawRad * 180) / Math.PI : (isNum(s.rotation?.[1]) ? s.rotation[1] : 0)) };
   });
 
   for (const s of structures) {
