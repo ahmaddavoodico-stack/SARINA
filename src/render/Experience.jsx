@@ -68,13 +68,18 @@ function PlacementPreview({ geometry }) {
       if (!transformDraggingRef.current) return;
       finishTransformRef.current?.();
     };
+    const finalizeBeforeSave = () => {
+      if (transformDraggingRef.current) finishTransformRef.current?.();
+    };
     window.addEventListener('pointerup', releaseTransform);
     window.addEventListener('pointercancel', releaseTransform);
     window.addEventListener('blur', releaseTransform);
+    window.addEventListener('sarina:placement-before-confirm', finalizeBeforeSave);
     return () => {
       window.removeEventListener('pointerup', releaseTransform);
       window.removeEventListener('pointercancel', releaseTransform);
       window.removeEventListener('blur', releaseTransform);
+      window.removeEventListener('sarina:placement-before-confirm', finalizeBeforeSave);
     };
   }, []);
   const commitPlacementTransform = useFarmStore((s) => s.commitPlacementTransform);
