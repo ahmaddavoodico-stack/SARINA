@@ -3,7 +3,7 @@ import { useFrame, useThree } from '@react-three/fiber';
 import { OrbitControls } from '@react-three/drei';
 import * as THREE from 'three';
 import useFarmStore from '../state/farmStore.js';
-import { assetEditOrbitPosition } from '../engine/nav/assetEditOrbit.js';
+import { assetEditOrbitPosition, assetEditOrbitUp } from '../engine/nav/assetEditOrbit.js';
 
 /**
  * Management-view orbit camera. First-person walking is owned exclusively by FirstPersonRig.
@@ -226,6 +226,7 @@ export default function CameraRig({ model }) {
         orbit.azimuth,
         orbit.elevation,
       ));
+      camera.up.fromArray(assetEditOrbitUp(orbit.azimuth, orbit.elevation));
       camera.lookAt(orbit.center);
     };
     const onPointerUp = (event) => {
@@ -330,6 +331,7 @@ export default function CameraRig({ model }) {
           // 0° directly above, 90° at the horizon, 180° directly below.
           // The same fixed radius is retained for the complete 180° sweep.
           orbit.elevation = Math.acos(THREE.MathUtils.clamp(offset.y / orbit.distance, -1, 1));
+          camera.up.fromArray(assetEditOrbitUp(orbit.azimuth, orbit.elevation));
           orbit.active = true;
           orbit.pending = false;
           orbit.previousTouchAction = domElement.style.touchAction;
@@ -345,6 +347,8 @@ export default function CameraRig({ model }) {
       orbit.pending = false;
       orbit.pointerId = null;
       domElement.style.touchAction = orbit.previousTouchAction;
+      camera.up.set(0, 1, 0);
+      camera.lookAt(c.target);
       c.enabled = !placementDragging && !gizmoDragging;
     }
     if (++frame.current % 4 === 0) {
