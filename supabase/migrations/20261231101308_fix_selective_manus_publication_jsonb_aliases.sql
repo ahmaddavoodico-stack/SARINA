@@ -201,4 +201,4 @@ $function$
 
 
 revoke all on function public.admin_publish_sarina_market_research_selection(uuid,integer[],text,text,text[],date,numeric,text) from public, anon;
-grant execute on function public.admin_publish_sarina_market_research_selection(uuid,integer[],text,text[],date,numeric,text) to authenticated;
+grant execute on function public.admin_publish_sarina_market_research_selection(uuid,integer[],text,text,text[],date,numeric,text) to authenticated;
