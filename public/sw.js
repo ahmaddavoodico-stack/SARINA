@@ -100,3 +100,44 @@ self.addEventListener("fetch",event=>{
   event.respondWith(staleWhileRevalidate(request));
  }
 });
+
+function safeNotificationPath(value){
+ try{
+  const target=new URL(typeof value==="string"?value:"/",self.location.origin);
+  if(target.origin!==self.location.origin)return "/";
+  return target.pathname+target.search+target.hash;
+ }catch{return "/";}
+}
+
+self.addEventListener("push",event=>{
+ let payload={};
+ try{payload=event.data?.json()||{};}catch{payload={body:event.data?.text?.()||""};}
+ const title=typeof payload.title==="string"?payload.title.slice(0,80):"SARINA";
+ const body=typeof payload.body==="string"?payload.body.slice(0,180):"یک رویداد جدید در SARINA برای شما ثبت شده است.";
+ const options={
+  body,
+  icon:"/SARINA_Icon_192.png",
+  badge:"/SARINA_Icon_192.png",
+  tag:typeof payload.tag==="string"?payload.tag.slice(0,100):"sarina-update",
+  renotify:false,
+  data:{url:safeNotificationPath(payload.url)}
+ };
+ event.waitUntil(self.registration.showNotification(title,options));
+});
+
+self.addEventListener("notificationclick",event=>{
+ event.notification.close();
+ const target=safeNotificationPath(event.notification.data?.url);
+ event.waitUntil((async()=>{
+  const windows=await self.clients.matchAll({type:"window",includeUncontrolled:true});
+  for(const client of windows){
+   if(new URL(client.url).origin!==self.location.origin)continue;
+   try{
+    await client.navigate(target);
+    await client.focus();
+    return;
+   }catch{}
+  }
+  await self.clients.openWindow(target);
+ })());
+});
