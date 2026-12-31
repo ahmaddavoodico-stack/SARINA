@@ -192,6 +192,7 @@ function buildDocument(farm: Farm, fields: Field[], crops: Crop[], trees: any[],
   });
   const plantings: any[] = [];
   const representedCycles = new Set<string>();
+  const representedSpecies = new Set<string>();
   const confirmedByCycle = new Map<string, { species: string; plants: any[] }>();
   for (const tree of trees) {
     const point = geoPoint(tree.location);
@@ -201,6 +202,7 @@ function buildDocument(farm: Farm, fields: Field[], crops: Crop[], trees: any[],
     const cycle = String(tree.crop_cycle_id || ("unlinked-" + species));
     if (!confirmedByCycle.has(cycle)) confirmedByCycle.set(cycle, { species, plants: [] });
     confirmedByCycle.get(cycle)!.plants.push({ id: safeId(tree.tree_code, "TREE-" + tree.id), pos: toLocal(point), attributes: { variety: tree.metadata?.variety_label || tree.metadata?.variety || undefined, ageYears: Number.isFinite(Number(tree.age_years)) ? Number(tree.age_years) : undefined } });
+    representedSpecies.add(species);
     if (tree.crop_cycle_id) representedCycles.add(String(tree.crop_cycle_id));
   }
   let treeGroup = 0;
@@ -215,10 +217,10 @@ function buildDocument(farm: Farm, fields: Field[], crops: Crop[], trees: any[],
   if (cropInputs.some((crop) => Number(crop.tree_count) > 0 && Number(crop.plant_spacing_m) > 0)) notes.push("چیدمان درختان از پرونده ثبت مزرعه بازسازی شده است؛ موقعیت‌های تولیدشده تا تأیید مکانی کشاورز پیشنهادی محسوب می‌شوند.");
   for (const crop of cropInputs) {
     if (crop.status !== "active" && crop.status !== "planned") continue;
-    if (representedCycles.has(String(crop.id))) continue;
-    const count = Math.floor(Number(crop.tree_count) || 0);
     const species = speciesFor(crop);
-    if (!species || count < 1) continue;
+    if (!species || representedCycles.has(String(crop.id)) || representedSpecies.has(species)) continue;
+    const count = Math.floor(Number(crop.tree_count) || 0);
+    if (count < 1) continue;
     const spacingValue = Number(crop.plant_spacing_m);
     const spacing = spacingValue > 0 ? spacingValue : fallbackSpacing[species];
     if (!(spacingValue > 0)) notes.push("فاصله‌گذاری " + (crop.crop_label || species) + " تخمینی است؛ تعداد ثبت‌شده حفظ شده اما آرایش مکانی هنوز تأیید نشده است.");
