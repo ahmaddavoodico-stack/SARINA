@@ -26,14 +26,18 @@ npx web-push generate-vapid-keys --json
 
 ## اتصال Database Webhook
 در Supabase Database → Webhooks یک webhook بسازید:
-1. جدول: `public.expert_case_notifications`
-2. رویداد: فقط `INSERT`
-3. مقصد: Edge Function با نام `sarina-push-dispatch`
-4. روش: `POST`
-5. هدر Authorization: گزینه افزودن Auth header با service key
-6. Content-Type: `application/json`
+برای هر دو جدول زیر یک webhook مستقل با تنظیمات یکسان بسازید:
+- `public.expert_case_notifications`
+- `public.sarina_companion_notifications`
 
-تابع، فقط رویدادهای پشتیبانی‌شده را ارسال می‌کند و سایر INSERTها را نادیده می‌گیرد. هیچ متن کامل پیام، اطلاعات خریدار یا داده خصوصی پرونده در اعلان سیستم قرار نمی‌گیرد.
+برای هر webhook:
+1. رویداد: فقط `INSERT`
+2. مقصد: Edge Function با نام `sarina-push-dispatch`
+3. روش: `POST`
+4. هدر Authorization: گزینه افزودن Auth header با service key
+5. Content-Type: `application/json`
+
+تابع، رویدادهای پیام و پرونده متخصص، سفارش جدید، نتیجه بررسی بازار و نتیجه بررسی محصولات را پشتیبانی می‌کند و سایر INSERTها را نادیده می‌گیرد. هیچ متن کامل پیام، اطلاعات خریدار یا داده خصوصی پرونده در اعلان سیستم قرار نمی‌گیرد.
 
 ## رفتار کاربر
 - اجازه اعلان فقط پس از لمس دکمه فعال‌سازی توسط کاربر درخواست می‌شود.
