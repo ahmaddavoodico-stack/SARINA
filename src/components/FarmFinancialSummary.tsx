@@ -23,7 +23,7 @@ export default function FarmFinancialSummary({farmId}:{farmId:string}){
   setLoading(true);setError("");
   try{
    const [offerResult,activityResult,contractResult]=await Promise.all([
-    db.from("marketplace_produce_offers").select("id,seller_id,expected_quantity,reserved_quantity,unit_label,offer_status").eq("farm_id",farmId).limit(300),
+    db.from("marketplace_produce_offers").select("id,seller_id,product_id,expected_quantity,reserved_quantity,unit_label,offer_status").eq("farm_id",farmId).limit(300),
     db.from("crop_activities").select("activity_type,input_name,description,cost_amount,cost_currency").eq("farm_id",farmId).not("cost_amount","is",null).limit(1000),
     db.from("service_contracts").select("id").eq("farm_id",farmId).in("status",["accepted","active","completed"]).limit(300)
    ]);
@@ -32,7 +32,15 @@ export default function FarmFinancialSummary({farmId}:{farmId:string}){
    if(contractResult.error)throw contractResult.error;
    const offers=(offerResult.data||[]) as any[];
    const activeOffers=offers.filter(x=>x.offer_status==="published");
-   const inventory=groupQuantity(activeOffers.map(x=>({unit:x.unit_label,amount:x.expected_quantity===null?null:Math.max(0,Number(x.expected_quantity)-Number(x.reserved_quantity||0))})));
+   const productIds=[...new Set(activeOffers.map(x=>x.product_id).filter(Boolean))];
+   let stockByProduct=new Map<string,{stock:number|null;reserved:number;unit:string|null}>();
+   if(productIds.length){
+    const {data:products,error:productsError}=await db.from("marketplace_products").select("id,stock_qty,reserved_qty,unit_label").in("id",productIds).limit(500);
+    if(productsError)throw productsError;
+    for(const product of (products||[]) as any[])stockByProduct.set(product.id,{stock:product.stock_qty===null?null:Number(product.stock_qty),reserved:Number(product.reserved_qty||0),unit:product.unit_label||null});
+   }
+   const uniqueOffers=[...new Map(activeOffers.map(x=>[x.product_id||x.id,x])).values()];
+   const inventory=groupQuantity(uniqueOffers.map(x=>{const stock=stockByProduct.get(x.product_id);return {unit:stock?.unit||x.unit_label,amount:stock?.stock!==null&&stock?.stock!==undefined?Math.max(0,stock.stock-stock.reserved):x.expected_quantity===null?null:Math.max(0,Number(x.expected_quantity)-Number(x.reserved_quantity||0))};}));
    const offerIds=offers.map(x=>x.id);
    const sellerIds=[...new Set(offers.map(x=>x.seller_id).filter(Boolean))];
    let sold:QuantityRow[]=[],revenue:MoneyRow[]=[];
