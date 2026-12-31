@@ -4,7 +4,7 @@ import { McpServer, StreamableHttpTransport } from "mcp-lite";
 import { z } from "zod";
 
 const SERVER_NAME = "sarina-manus-mcp";
-const SERVER_VERSION = "0.4.0";
+const SERVER_VERSION = "0.5.0";
 const MAX_REQUEST_BYTES = 256 * 1024;
 
 function jsonResponse(status: number, body: Record<string, unknown>) {
@@ -271,9 +271,28 @@ const evidenceItemSchema = z.object({
   responsible_party: z.enum(["manus", "farmer", "specialist", "buyer", "sarina"]).default("manus"),
 }).passthrough();
 
+const findingEvidenceSchema = z.object({
+  finding_index: z.number().int().min(0).max(29),
+  claim: z.string().min(1).max(4000),
+  source_refs: z.array(z.number().int().min(0).max(29)).min(1).max(10),
+  evidence_status: z.enum(["supported", "indicative", "needs_review", "unknown"]),
+  risk_level: z.enum(["low", "medium", "high"]),
+  applicability: z.object({
+    crop: z.string().max(120).optional(),
+    variety: z.string().max(120).optional(),
+    region: z.string().max(160).optional(),
+    soil_conditions: z.string().max(500).optional(),
+    water_conditions: z.string().max(500).optional(),
+    climate_conditions: z.string().max(500).optional(),
+    study_design: z.string().max(1000).optional(),
+  }).passthrough().default({}),
+  limitations: z.array(z.string().min(1).max(1200)).max(12).default([]),
+}).strict();
+
 const structuredReportSchema = z.object({
   schema_version: z.literal("1.0"),
   market_overview: z.string().max(6000),
+  finding_evidence: z.array(findingEvidenceSchema).max(30).default([]),
   demand_signals: z.array(evidenceItemSchema).max(30).default([]),
   buyer_segments: z.array(evidenceItemSchema).max(20).default([]),
   price_benchmarks: z.array(evidenceItemSchema.extend({
