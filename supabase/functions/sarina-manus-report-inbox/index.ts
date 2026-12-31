@@ -17,24 +17,47 @@ function analyzeResearchDraft(draft: Record<string, any>) {
   const sources = Array.isArray(draft.sources) ? draft.sources : [];
   const findings = Array.isArray(draft.findings) ? draft.findings : [];
   const recommendations = Array.isArray(draft.recommendations) ? draft.recommendations : [];
-  const validHttpsSources = sources.filter((source: any) => {
-    try { return typeof source?.url === "string" && new URL(source.url).protocol === "https:"; }
-    catch { return false; }
-  }).length;
+  const structured = draft.structured_report && typeof draft.structured_report === "object" ? draft.structured_report : {};
+  const findingEvidence = Array.isArray(structured.finding_evidence) ? structured.finding_evidence : [];
+  const validHttpsSourceIndexes = new Set<number>();
+  sources.forEach((source: any, index: number) => {
+    try { if (typeof source?.url === "string" && new URL(source.url).protocol === "https:") validHttpsSourceIndexes.add(index); }
+    catch { /* invalid source remains uncounted */ }
+  });
+  const mappedIndexes = new Set<number>();
+  let validMappings = 0;
+  let invalidSourceRefs = 0;
+  for (const item of findingEvidence) {
+    const index = Number(item?.finding_index);
+    if (!Number.isInteger(index) || index < 0 || index >= findings.length || mappedIndexes.has(index)) continue;
+    mappedIndexes.add(index);
+    const refs = Array.isArray(item?.source_refs) ? item.source_refs : [];
+    const validRefs = refs.filter((ref: unknown) => Number.isInteger(ref) && validHttpsSourceIndexes.has(Number(ref)));
+    if (validRefs.length > 0) validMappings++;
+    invalidSourceRefs += refs.length - validRefs.length;
+  }
+  const coverage = findings.length ? Math.round((validMappings / findings.length) * 100) : 0;
+  const completeEvidenceMap = findings.length > 0 && validMappings === findings.length && mappedIndexes.size === findings.length && invalidSourceRefs === 0;
   const checks = [
-    { code: "SOURCE_COVERAGE", label: "پوشش منابع", state: validHttpsSources >= 3 ? "good" : validHttpsSources > 0 ? "limited" : "missing", detail: validHttpsSources === 0 ? "هیچ منبع HTTPS ثبت نشده است." : `${validHttpsSources} منبع دارای نشانی HTTPS از ${sources.length} منبع ثبت‌شده.` },
+    { code: "SOURCE_COVERAGE", label: "پوشش منابع", state: validHttpsSourceIndexes.size >= 3 ? "good" : validHttpsSourceIndexes.size > 0 ? "limited" : "missing", detail: `${validHttpsSourceIndexes.size} منبع HTTPS معتبر از ${sources.length} منبع ثبت‌شده.` },
     { code: "FINDINGS", label: "یافته‌های ساختاریافته", state: findings.length > 0 ? "present" : "missing", detail: `${findings.length} یافته ثبت شده است.` },
+    { code: "FINDING_SOURCE_MAP", label: "اتصال هر یافته به منبع", state: completeEvidenceMap ? "good" : validMappings > 0 ? "limited" : "missing", detail: `${validMappings} از ${findings.length} یافته دارای ارجاع منبع معتبر هستند؛ پوشش ${coverage}٪.` },
     { code: "RECOMMENDATIONS", label: "پیشنهادهای اجرایی", state: recommendations.length > 0 ? "present" : "missing", detail: `${recommendations.length} پیشنهاد ثبت شده است.` },
-    { code: "EVIDENCE_REVIEW", label: "راستی‌آزمایی شواهد", state: "human_review", detail: "اعتبار محتوای منابع، تاریخ، انطباق مقررات و صحت ادعاها هنوز به بررسی انسانی نیاز دارد." },
+    { code: "EVIDENCE_REVIEW", label: "راستی‌آزمایی شواهد", state: "human_review", detail: "این کنترل ساختاری است؛ اعتبار محتوای منبع، انطباق منطقه‌ای و صحت ادعاها همچنان باید جداگانه بررسی شود." },
   ];
   return {
     review_status: "needs_human_review",
+    auto_review_readiness: completeEvidenceMap ? "ready_for_finding_review" : "incomplete_finding_source_map",
     source_count: sources.length,
-    valid_https_source_count: validHttpsSources,
+    valid_https_source_count: validHttpsSourceIndexes.size,
     finding_count: findings.length,
     recommendation_count: recommendations.length,
+    finding_evidence_count: findingEvidence.length,
+    mapped_finding_count: validMappings,
+    finding_evidence_coverage_percent: coverage,
+    invalid_source_reference_count: invalidSourceRefs,
     checks,
-    note: "این تحلیل فقط ساختار و کفایت اولیه شواهد را بررسی می‌کند؛ صحت ادعاها یا اعتبار حقوقی گزارش را تأیید نمی‌کند.",
+    note: "این تحلیل فقط ساختار و اتصال یافته‌ها به منابع را بررسی می‌کند؛ امتیاز علمی، تأیید ادعا یا مجوز انتشار صادر نمی‌کند.",
   };
 }
 
@@ -74,7 +97,7 @@ Deno.serve(async (req: Request) => {
   let drafts: any[] = [];
   if (missionIds.length) {
     const { data, error } = await admin.from("sarina_manus_market_research_drafts")
-      .select("id,title,market_scope,summary,findings,sources,recommendations,status,created_at,external_mission_id,produce_offer_id")
+      .select("id,title,market_scope,summary,findings,sources,recommendations,structured_report,status,created_at,external_mission_id,produce_offer_id")
       .eq("submitted_by", "manus")
       .in("external_mission_id", missionIds)
       .order("created_at", { ascending: false })
