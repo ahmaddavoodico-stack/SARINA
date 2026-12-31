@@ -3,7 +3,7 @@ import {Bell,CheckCheck,MessageCircle,X,Smartphone,ShieldCheck} from "lucide-rea
 import {supabase} from "../lib/supabase";
 
 type Notice={id:string;event_type:string;preview:string|null;created_at:string;read_at:string|null;request_id:string|null;consultation_id:string|null};
-type Props={userId:string|null;open:boolean;onClose:()=>void;onOpenMessages:()=>void};
+type Props={userId:string|null;open:boolean;onClose:()=>void;onOpenMessages:()=>void;onReadChange?:()=>void};
 const db=supabase as any;
 const titleFor=(type:string)=>({new_message:"پیام جدید",recommendation_created:"توصیه تخصصی جدید",recommendation_updated:"به‌روزرسانی توصیه",case_update:"به‌روزرسانی پرونده"} as Record<string,string>)[type]||"اعلان SARINA";
 const dateLabel=(value:string)=>new Date(value).toLocaleString("fa-IR",{dateStyle:"medium",timeStyle:"short"});
@@ -11,7 +11,7 @@ const vapidPublicKey=(import.meta as any).env?.VITE_SARINA_VAPID_PUBLIC_KEY as s
 const decodeVapidKey=(value:string)=>{const padded=value+"=".repeat((4-value.length%4)%4);const raw=atob(padded.replace(/-/g,"+").replace(/_/g,"/"));return Uint8Array.from(raw,char=>char.charCodeAt(0));};
 type PushState="checking"|"unsupported"|"config-missing"|"permission-denied"|"not-subscribed"|"subscribed"|"error";
 
-export default function NotificationCenter({userId,open,onClose,onOpenMessages}:Props){
+export default function NotificationCenter({userId,open,onClose,onOpenMessages,onReadChange}:Props){
  const[rows,setRows]=useState<Notice[]>([]);
  const[loading,setLoading]=useState(false);
  const[busy,setBusy]=useState(false);
@@ -70,7 +70,7 @@ export default function NotificationCenter({userId,open,onClose,onOpenMessages}:
   const{error:updateError}=await db.from("expert_case_notifications").update({read_at:now})
    .eq("recipient_user_id",userId).is("read_at",null);
   if(updateError)setError("ثبت وضعیت خوانده‌شدن اعلان‌ها انجام نشد.");
-  else setRows(old=>old.map(row=>row.read_at?row:{...row,read_at:now}));
+  else{setRows(old=>old.map(row=>row.read_at?row:{...row,read_at:now}));onReadChange?.();}
   setBusy(false);
  };
  const enablePush=async()=>{
@@ -116,7 +116,7 @@ export default function NotificationCenter({userId,open,onClose,onOpenMessages}:
    const now=new Date().toISOString();
    const{error:updateError}=await db.from("expert_case_notifications").update({read_at:now})
     .eq("id",row.id).eq("recipient_user_id",userId).is("read_at",null);
-   if(!updateError)setRows(old=>old.map(item=>item.id===row.id?{...item,read_at:now}:item));
+   if(!updateError){setRows(old=>old.map(item=>item.id===row.id?{...item,read_at:now}:item));onReadChange?.();}
   }
   onOpenMessages();
  };
