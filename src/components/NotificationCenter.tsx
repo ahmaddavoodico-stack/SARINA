@@ -2,8 +2,9 @@ import {useEffect,useState} from "react";
 import {Bell,CheckCheck,MessageCircle,X,Smartphone,ShieldCheck} from "lucide-react";
 import {supabase} from "../lib/supabase";
 
-type Notice={id:string;source:"expert"|"companion";event_type:string;title:string|null;preview:string|null;created_at:string;read_at:string|null;request_id:string|null;consultation_id:string|null;source_order_id:string|null};
-type Props={userId:string|null;open:boolean;onClose:()=>void;onOpenMessages:()=>void;onReadChange?:()=>void};
+export type NotificationItem={id:string;source:"expert"|"companion";event_type:string;title:string|null;preview:string|null;created_at:string;read_at:string|null;request_id:string|null;consultation_id:string|null;source_order_id:string|null};
+type Notice=NotificationItem;
+type Props={userId:string|null;open:boolean;onClose:()=>void;onOpenMessages:()=>void;onOpenNotification?:(notice:NotificationItem)=>void;onReadChange?:()=>void};
 const db=supabase as any;
 const titleFor=(type:string)=>({new_message:"پیام جدید",recommendation_created:"توصیه تخصصی جدید",recommendation_updated:"به‌روزرسانی توصیه",case_update:"به‌روزرسانی پرونده"} as Record<string,string>)[type]||"اعلان SARINA";
 const dateLabel=(value:string)=>new Date(value).toLocaleString("fa-IR",{dateStyle:"medium",timeStyle:"short"});
@@ -11,7 +12,7 @@ const vapidPublicKey=(import.meta as any).env?.VITE_SARINA_VAPID_PUBLIC_KEY as s
 const decodeVapidKey=(value:string)=>{const padded=value+"=".repeat((4-value.length%4)%4);const raw=atob(padded.replace(/-/g,"+").replace(/_/g,"/"));return Uint8Array.from(raw,char=>char.charCodeAt(0));};
 type PushState="checking"|"unsupported"|"config-missing"|"permission-denied"|"not-subscribed"|"subscribed"|"error";
 
-export default function NotificationCenter({userId,open,onClose,onOpenMessages,onReadChange}:Props){
+export default function NotificationCenter({userId,open,onClose,onOpenMessages,onOpenNotification,onReadChange}:Props){
  const[rows,setRows]=useState<Notice[]>([]);
  const[loading,setLoading]=useState(false);
  const[busy,setBusy]=useState(false);
@@ -127,7 +128,7 @@ export default function NotificationCenter({userId,open,onClose,onOpenMessages,o
     .eq("id",row.id).eq("recipient_user_id",userId).is("read_at",null);
    if(!updateError){setRows(old=>old.map(item=>item.id===row.id?{...item,read_at:now}:item));onReadChange?.();}
   }
-  onOpenMessages();
+  if(onOpenNotification)onOpenNotification(row);else onOpenMessages();
  };
  return <div className="sarina-notification-backdrop" role="presentation" onMouseDown={event=>{if(event.target===event.currentTarget)onClose();}}>
   <section className="sarina-notification-panel" dir="rtl" role="dialog" aria-modal="true" aria-labelledby="sarina-notification-title">
