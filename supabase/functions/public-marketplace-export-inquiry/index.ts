@@ -102,7 +102,7 @@ const localeKey = (locale: string) => {
 };
 const messages: Record<string, Record<string, string>> = {
   fa: {
-    underReview: "درخواست خرید عمده شما دریافت شد. SARINA در حال بررسی موجودی و ظرفیت عرضه، الزامات کیفیت و استاندارد مقصد، بسته‌بندی، اسناد صادراتی و هزینه‌های حمل است. پس از تکمیل بررسی، پیشنهاد اولیه تفکیک‌شده برای شما ارسال می‌شود.",
+    underReview: "درخواست خرید شما دریافت شد. SARINA مقدار درخواستی را با ظرفیت تولیدکننده تطبیق می‌دهد و برای بسته‌بندی و حمل، بیمه و ترخیص کالا استعلام می‌گیرد. پس از آماده شدن قیمت تمام‌شده، جزئیات پیشنهاد برای شما ارسال می‌شود.",
     interest: "تمایل شما برای ادامه بررسی پیشنهاد ثبت شد. کشاورز و متخصص محصول اکنون درخواست را بررسی می‌کنند.",
     approved: "امکان‌سنجی سفارش شما با تأیید کشاورز و متخصص محصول تکمیل شد. برای ادامه مذاکره درباره مقدار، قیمت نهایی، تحویل و شرایط سفارش، وارد بخش «پیام به نماینده محصول» در SARINA شوید.",
     declined: "در شرایط فعلی امکان تأیید این سفارش فراهم نشد. می‌توانید مقدار یا شرایط درخواستی را اصلاح کنید تا دوباره بررسی شود.",
@@ -111,7 +111,7 @@ const messages: Record<string, Record<string, string>> = {
     pending: "در انتظار استعلام",
   },
   en: {
-    underReview: "Your wholesale request has been received. SARINA is reviewing available supply, destination quality and standards, packaging, export documents, and shipping costs. An itemized preliminary proposal will follow when the review is complete.",
+    underReview: "Your purchase request has been received. SARINA is matching the requested quantity with producer capacity and requesting bundled quotes for packaging and logistics, including freight, insurance, and customs clearance. We will send the landed-price proposal when ready.",
     interest: "Your interest in proceeding has been recorded. The farmer and product specialist are now reviewing the request.",
     approved: "Your order feasibility has been confirmed by both the farmer and the product specialist. To continue discussing final quantity, price, delivery, and order terms, open the SARINA 'Message product representative' conversation.",
     declined: "The order could not be approved under the current conditions. You may revise the quantity or requirements and request another review.",
@@ -207,8 +207,8 @@ const evidenceLabels: Record<string, Record<string,string>> = {
   ar:{farmer_declared:"مصرّح به من البائع",specialist_verified:"تم التحقق من المختص",documented:"موثق بالمستندات",estimated:"تقديري",needs_quote:"بانتظار عرض السعر",unknown:"غير متحقق منه"},
 };
 const costLabels: Record<string, Record<string,string>> = {
-  fa:{product_base:"قیمت پایه محصول",packaging:"آماده‌سازی و بسته‌بندی",export_documents:"اسناد و خدمات صادراتی",inland_transport:"حمل داخلی تا مبدأ خروج",international_freight:"حمل بین‌المللی",insurance:"بیمه حمل",customs_and_destination:"هزینه‌های گمرکی و مقصد",other:"هزینه دیگر"},
-  en:{product_base:"Base product price",packaging:"Preparation and packaging",export_documents:"Export documents and services",inland_transport:"Inland transport to exit point",international_freight:"International freight",insurance:"Cargo insurance",customs_and_destination:"Customs and destination charges",other:"Other costs"},
+  fa:{product_base:"قیمت پایه محصول",packaging:"جعبه و نیروی بسته‌بندی",logistics:"حمل، بیمه و ترخیص کالا",export_documents:"اسناد و خدمات صادراتی",inland_transport:"حمل داخلی تا مبدأ خروج",international_freight:"حمل بین‌المللی",insurance:"بیمه حمل",customs_and_destination:"هزینه‌های گمرکی و مقصد",other:"هزینه دیگر"},
+  en:{product_base:"Base product price",packaging:"Box and packing labor",logistics:"Freight, insurance and customs clearance",export_documents:"Export documents and services",inland_transport:"Inland transport to exit point",international_freight:"International freight",insurance:"Cargo insurance",customs_and_destination:"Customs and destination charges",other:"Other costs"},
   ru:{product_base:"Базовая цена товара",packaging:"Подготовка и упаковка",export_documents:"Экспортные документы и услуги",inland_transport:"Внутренняя доставка до пункта вывоза",international_freight:"Международная перевозка",insurance:"Страхование груза",customs_and_destination:"Таможенные расходы и расходы в стране назначения",other:"Прочие расходы"},
   zh:{product_base:"产品基础价格",packaging:"准备与包装",export_documents:"出口文件及服务",inland_transport:"至出口口岸的国内运输",international_freight:"国际运输",insurance:"货运保险",customs_and_destination:"目的地海关及相关费用",other:"其他费用"},
   ms:{product_base:"Harga asas produk",packaging:"Penyediaan dan pembungkusan",export_documents:"Dokumen dan perkhidmatan eksport",inland_transport:"Pengangkutan domestik ke pintu keluar",international_freight:"Pengangkutan antarabangsa",insurance:"Insurans kargo",customs_and_destination:"Caj kastam dan destinasi",other:"Kos lain"},
