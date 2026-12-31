@@ -49,11 +49,12 @@ export default function FarmFinancialSummary({farmId}:{farmId:string}){
     if(ordersError)throw ordersError;
     const orderRows=(orders||[]) as any[],orderIds=orderRows.map(x=>x.id);
     if(orderIds.length){
-     const {data:items,error:itemsError}=await db.from("marketplace_order_items").select("order_id,produce_offer_id,quantity,unit_label,line_total").in("order_id",orderIds).in("produce_offer_id",offerIds).limit(3000);
+     const {data:items,error:itemsError}=await db.from("marketplace_order_items").select("order_id,produce_offer_id,product_id,quantity,unit_label,line_total").in("order_id",orderIds).limit(3000);
      if(itemsError)throw itemsError;
      const orderById=new Map(orderRows.map(x=>[x.id,x]));
      const soldItems=(items||[]) as any[];
-     const retainedItems=soldItems.filter(x=>!["refunded","failed"].includes(orderById.get(x.order_id)?.payment_status));
+     const farmItems=soldItems.filter(x=>(x.produce_offer_id&&offerIds.includes(x.produce_offer_id))||(x.product_id&&productIds.includes(x.product_id)));
+     const retainedItems=farmItems.filter(x=>!["refunded","failed"].includes(orderById.get(x.order_id)?.payment_status));
      sold=groupQuantity(retainedItems.map(x=>({unit:x.unit_label,amount:x.quantity})));
      revenue=groupMoney(retainedItems.filter(x=>orderById.get(x.order_id)?.payment_status!=="partially_refunded").map(x=>({currency:orderById.get(x.order_id)?.currency||null,amount:x.line_total})));
     }
