@@ -6,7 +6,6 @@ import {supabase} from "../lib/supabase";
 import {parsePostgisGeometry} from "../engine/geo/postgis.js";
 import FarmMap,{type FarmLocationCapture,type FarmPoint} from "../FarmMap";
 import {FarmProductivityCompactLine} from "./FarmProductivitySummary";
-import FarmFinancialSummary from "./FarmFinancialSummary";
 const FarmSceneEngineView=lazy(()=>import("./FarmSceneEngineView"));
 
 type Farm={id:string;farm_name:string;total_area:number|null;area_unit:string;water_structures?:unknown[]|null;irrigation_systems?:unknown[]|null;registration_profile?:any;};
