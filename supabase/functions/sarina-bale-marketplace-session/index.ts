@@ -112,7 +112,7 @@ async function bootstrap(initData: string) {
   const [categoryResult, productResult] = await Promise.all([
     admin.from("marketplace_categories").select("id,code,name_fa,name_en,sort_order")
       .eq("market_section", "farmer_products").eq("is_active", true).order("sort_order", { ascending: true }),
-    admin.from("marketplace_products").select("id,seller_id,category_id,name,description,image_urls,price,currency,unit_label,minimum_order_qty,stock_qty,reserved_qty,quality_grade,pricing_model,market_section,published_at,supply_mode,production_capacity_qty,production_lead_time_days,production_minimum_qty,production_notes")
+    admin.from("marketplace_products").select("id,seller_id,category_id,name,description,image_urls,price,currency,unit_label,minimum_order_qty,minimum_export_qty,stock_qty,reserved_qty,quality_grade,pricing_model,market_section,published_at,supply_mode,production_capacity_qty,production_lead_time_days,production_minimum_qty,production_notes,origin_country")
       .eq("status", "published").eq("market_section", "farmer_products")
       .order("published_at", { ascending: false }).limit(120),
   ]);
@@ -122,7 +122,7 @@ async function bootstrap(initData: string) {
   const candidateProducts = (productResult.data ?? []).filter((p: any) => categoryIds.has(p.category_id));
   const sellerIds = [...new Set(candidateProducts.map((p: any) => p.seller_id).filter(Boolean))];
   const { data: sellers, error: sellerError } = sellerIds.length
-    ? await admin.from("marketplace_sellers").select("id,display_name,seller_type,verification_status").in("id", sellerIds).eq("verification_status", "verified").eq("seller_type", "farmer")
+    ? await admin.from("marketplace_sellers").select("id,display_name,seller_type,verification_status,country_code").in("id", sellerIds).eq("verification_status", "verified").eq("seller_type", "farmer")
     : { data: [], error: null };
   if (sellerError) throw new Error("BALE_CATALOG_SELLER_LOOKUP_FAILED");
   const sellerMap = new Map((sellers ?? []).map((s: any) => [s.id, s]));
