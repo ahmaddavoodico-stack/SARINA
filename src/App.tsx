@@ -199,7 +199,6 @@ function HomePage({session,go}:{session:Session;sarinaUserId:string|null;request
    <div className="farmer-welcome-tools"><AccountProfileControl userId={session.user.id} fullName={session.user.user_metadata?.full_name||"کشاورز عزیز"} roleLabel="کشاورز" onOpenProfile={()=>go("profile")}/></div>
    <div className="farmer-welcome-greeting"><span className="eyebrow">فضای کشاورز</span><h1>خوش آمدی، {first} عزیز 🌱</h1><p>وضعیت مزرعه و گام بعدی فعالیت‌هایت را از اینجا دنبال کن.</p></div>
   </header>
-  <button type="button" onClick={()=>go("financials")} style={{width:"100%",display:"flex",alignItems:"center",justifyContent:"space-between",gap:12,margin:"0 0 12px",padding:"12px 14px",border:"1px solid #dce9d9",borderRadius:14,background:"linear-gradient(110deg,#f6fbf4,#fff)",color:"#2d6340",font:"inherit",textAlign:"right",cursor:"pointer"}}><span style={{display:"flex",alignItems:"center",gap:9}}><span style={{width:34,height:34,display:"grid",placeItems:"center",borderRadius:10,background:"#e6f2e3"}}><Wallet size={18}/></span><span><strong style={{display:"block",fontSize:12}}>درآمد و عملکرد مالی</strong><small style={{display:"block",marginTop:3,fontSize:10,color:"#728374"}}>فروش، موجودی، هزینه‌ها و برآورد مالی مزارع</small></span></span><ArrowLeft size={17}/></button>
   <FarmerMapFirstHome session={session} onOpenFarms={()=>go("farms")} onNavigate={go}/>
   {/* The single global SARINA chat launcher is mounted by App below. */}
  </section>;
