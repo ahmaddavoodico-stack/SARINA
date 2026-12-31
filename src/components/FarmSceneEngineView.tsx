@@ -211,7 +211,7 @@ function buildDocument(farm: Farm, fields: Field[], crops: Crop[], trees: any[],
   const areaSqM = areaToSqM(farm.total_area, farm.area_unit) || areaToSqM(field.area, field.area_unit);
   const notes: string[] = [];
   if (usable.length > 1) notes.push("نمای سه‌بعدی فعلاً روی قطعه اصلی «" + field.field_name + "» ساخته شده است؛ قطعات دیگر در پرونده حفظ شده‌اند.");
-  if (trees.length) notes.push("فقط درختان دارای موقعیت تأییدشده و وضعیت زنده وارد نقشه شده‌اند.");
+  if (trees.length) notes.push("درختان دارای موقعیت تأییدشده و نامزدهای مکانی استخراج‌شده از تصویر ماهواره‌ای وارد نقشه شده‌اند؛ نامزدهای ماهواره‌ای هنوز تأیید میدانی نشده‌اند.");
   if (cropInputs.some((crop) => Number(crop.tree_count) > 0 && Number(crop.plant_spacing_m) > 0)) notes.push("چیدمان درختان از پرونده ثبت مزرعه بازسازی شده است؛ موقعیت‌های تولیدشده تا تأیید مکانی کشاورز پیشنهادی محسوب می‌شوند.");
   for (const crop of cropInputs) {
     if (crop.status !== "active" && crop.status !== "planned") continue;
@@ -669,7 +669,23 @@ export default function FarmSceneEngineView({ farm, fields, crops, height = "cla
         .eq("farm_id", farm.id).eq("status", "active").limit(1000);
       if (canonicalAssetsResult.error) throw canonicalAssetsResult.error;
       const canonicalAssets = canonicalAssetsResult.data || [];
-      const effectiveSourceFingerprint = sceneFingerprint({ sourceFingerprint, assets: canonicalAssets });
+      // Satellite-derived tree candidates are valid map positions even before field confirmation.
+      // Keep confirmed living trees as before, and include only explicitly tagged satellite candidates.
+      const treeResult = await db.from("farm_trees")
+        .select("id,crop_cycle_id,tree_code,location,location_source,age_years,lifecycle_status,metadata,is_location_confirmed")
+        .eq("farm_id", farm.id)
+        .or("is_location_confirmed.eq.true,location_source.eq.satellite_imagery")
+        .limit(5000);
+      if (treeResult.error) throw treeResult.error;
+      const treeRecords = (treeResult.data || []).filter((tree: any) =>
+        (tree.is_location_confirmed === true && tree.lifecycle_status === "alive")
+        || (tree.location_source === "satellite_imagery" && tree.metadata?.detection_status === "satellite_candidate_assigned")
+      );
+      const effectiveSourceFingerprint = sceneFingerprint({
+        sourceFingerprint,
+        assets: canonicalAssets,
+        trees: treeRecords.map((tree: any) => [tree.id, tree.location, tree.location_source, tree.metadata?.detection_status, tree.is_location_confirmed, tree.lifecycle_status]),
+      });
       const effectiveSceneCacheKey = farm.id + ":" + effectiveSourceFingerprint;
       if (loadedSceneCacheKey === effectiveSceneCacheKey && useFarmStore.getState().model && Date.now() - useFarmStore.getState().sceneCacheLoadedAt < 5 * 60 * 1000) {
         setGisStatus("نقشه از حافظه فعال بازیابی شد؛ پردازش مجدد لازم نبود.");
@@ -703,14 +719,12 @@ export default function FarmSceneEngineView({ farm, fields, crops, height = "cla
             ? fetchFarmOpenStreetMapFeatures({ farmId: farm.id, boundary: primaryField.ring })
               .catch((error: unknown) => ({ roads: [], waterways: [], structures: [], counts: { roads: 0, waterways: 0, structures: 0 }, error }))
             : Promise.resolve({ roads: [], waterways: [], structures: [], counts: { roads: 0, waterways: 0, structures: 0 }, error: new Error("Farm boundary unavailable") });
-          const [treeResult, featureResult, storedWaterwayResult, osmFeatures, registrationDraftResult] = await Promise.all([
-            db.from("farm_trees").select("id,crop_cycle_id,tree_code,location,age_years,lifecycle_status,metadata,is_location_confirmed").eq("farm_id", farm.id).eq("is_location_confirmed", true).eq("lifecycle_status", "alive").limit(5000),
+          const [featureResult, storedWaterwayResult, osmFeatures, registrationDraftResult] = await Promise.all([
             db.from("farm_map_features").select("id,feature_type,geometry,is_geometry_confirmed,status,width_m,depth_m,attributes").eq("farm_id", farm.id).eq("is_geometry_confirmed", true).eq("status", "active").limit(1000),
             db.from("farm_map_features").select("id,feature_type,geometry,is_geometry_confirmed,geometry_confirmed_at,status,width_m,depth_m,attributes").eq("farm_id", farm.id).eq("geometry_source", "openstreetmap").in("feature_type", ["canal", "drain"]).eq("status", "active").limit(1000),
             osmRequest,
             db.from("sarina_farm_registration_drafts").select("draft").eq("farm_id", farm.id).eq("status", "ready_for_review").order("updated_at", { ascending: false }).limit(1).maybeSingle(),
           ]);
-          if (treeResult.error) throw treeResult.error;
           if (featureResult.error) throw featureResult.error;
           if (storedWaterwayResult.error) throw storedWaterwayResult.error;
           if (registrationDraftResult.error) throw registrationDraftResult.error;
@@ -727,7 +741,7 @@ export default function FarmSceneEngineView({ farm, fields, crops, height = "cla
             : null;
           if (confirmedFeaturesResult?.error) throw confirmedFeaturesResult.error;
           const confirmedFeatures = confirmedFeaturesResult?.data || featureResult.data || [];
-          const built = buildDocument(farm, fields, crops, treeResult.data || [], canonicalAssets, confirmedFeatures, osmFeatures, registrationDraftResult.data);
+          const built = buildDocument(farm, fields, crops, treeRecords, canonicalAssets, confirmedFeatures, osmFeatures, registrationDraftResult.data);
           // Preserve farmer-confirmed observations and regional forecasts when rebuilding a scene.
           const sceneDocument = built.document as Record<string, any>;
           sceneDocument.plantObservations = savedSnapshot?.scene_document?.plantObservations || {};
