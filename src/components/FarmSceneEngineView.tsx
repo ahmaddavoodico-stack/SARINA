@@ -24,6 +24,23 @@ const db = supabase as any;
 const EMPTY_STRUCTURES: any[] = [];
 const fallbackSpacing: Record<string, number> = { date_palm: 8, banana: 3.5, citrus: 5, olive: 6, grape: 3, annual: 1.2 };
 
+function describeFarmSceneError(error: unknown): string {
+  if (error instanceof Error && error.message.trim()) return error.message.trim();
+  if (typeof error === "string" && error.trim()) return error.trim();
+  if (error && typeof error === "object") {
+    const value = error as Record<string, unknown>;
+    const parts = [value.message, value.details, value.hint, value.code]
+      .filter((part) => typeof part === "string" && part.trim())
+      .map((part) => String(part).trim());
+    if (parts.length) return parts.join(" · ").slice(0, 900);
+    try {
+      const serialized = JSON.stringify(error);
+      if (serialized && serialized !== "{}") return serialized.slice(0, 900);
+    } catch { /* Non-serializable error: use the safe fallback. */ }
+  }
+  return "خطای نامشخص هنگام آماده‌سازی نقشه مزرعه رخ داد.";
+}
+
 const SCENE_CACHE_ENGINE_VERSION = "farm-scene-v5";
 function sceneFingerprint(value: unknown): string {
   const input = JSON.stringify(value);
@@ -814,7 +831,9 @@ export default function FarmSceneEngineView({ farm, fields, crops, height = "cla
         }
         if (!sceneResult.cacheable) invalidateMemoryCache(memoryKey);
       } catch (e) {
-        if (active) setError(e instanceof Error ? e.message : "ساخت نقشه مزرعه انجام نشد.");
+        const diagnostic = describeFarmSceneError(e);
+        console.error("SARINA farm scene preparation failed", { farmId: farm.id, error: e, message: diagnostic });
+        if (active) setError("ساخت نقشه مزرعه انجام نشد: " + diagnostic);
       } finally {
         if (active) setLoading(false);
       }
