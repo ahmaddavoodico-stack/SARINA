@@ -1,5 +1,6 @@
 import {useEffect,useMemo,useState} from "react";
-import {Activity,Boxes,Coins,FlaskConical,Leaf,RefreshCw,ShoppingCart,UserRound} from "lucide-react";
+import {Boxes,Coins,FlaskConical,RefreshCw,ShoppingCart,UserRound} from "lucide-react";
+import type {ReactNode} from "react";
 import {supabase} from "../lib/supabase";
 
 type MoneyRow={currency:string;amount:number};
@@ -7,8 +8,9 @@ type QuantityRow={unit:string;amount:number};
 type Summary={inventory:QuantityRow[];sold:QuantityRow[];revenue:MoneyRow[];fertilizer:MoneyRow[];pesticide:MoneyRow[];specialist:MoneyRow[];partialInvoices:number};
 const db=supabase as any;
 const numberFa=(v:number)=>Number(v||0).toLocaleString("fa-IR",{maximumFractionDigits:2});
-const currencyName=(c:string)=>({IRR:"ریال",IRT:"تومان",USD:"دلار",EUR:"یورو",AED:"درهم"}[c]||c);
-function groupMoney(rows:{currency:string|null;amount:number|null}[]):MoneyRow[]{const map=new Map<string,number>();for(const row of rows){const currency=(row.currency||"").toUpperCase();if(!currency||row.amount===null||!Number.isFinite(Number(row.amount)))continue;map.set(currency,(map.get(currency)||0)+Number(row.amount));}return [...map].map(([currency,amount])=>({currency,amount}));}
+const currencyNames:Record<string,string>={IRR:"ریال",IRT:"تومان",USD:"دلار",EUR:"یورو",AED:"درهم"};
+const currencyName=(c:string)=>currencyNames[c]||c;
+function groupMoney(rows:{currency:string|null;amount:number|null}[]):MoneyRow[]{const map=new Map<string,number>();for(const row of rows){const currency=(row.currency||"نامشخص").toUpperCase();if(row.amount===null||!Number.isFinite(Number(row.amount)))continue;map.set(currency,(map.get(currency)||0)+Number(row.amount));}return [...map].map(([currency,amount])=>({currency,amount}));}
 function groupQuantity(rows:{unit:string|null;amount:number|null}[]):QuantityRow[]{const map=new Map<string,number>();for(const row of rows){const unit=(row.unit||"واحد نامشخص").trim();if(row.amount===null||!Number.isFinite(Number(row.amount)))continue;map.set(unit,(map.get(unit)||0)+Number(row.amount));}return [...map].map(([unit,amount])=>({unit,amount}));}
 function moneyText(rows:MoneyRow[]){return rows.length?rows.map(x=>numberFa(x.amount)+" "+currencyName(x.currency)).join("، "):"اطلاعاتی ثبت نشده";}
 function quantityText(rows:QuantityRow[]){return rows.length?rows.map(x=>numberFa(x.amount)+" "+x.unit).join("، "):"اطلاعاتی ثبت نشده";}
@@ -31,7 +33,7 @@ export default function FarmFinancialSummary({farmId}:{farmId:string}){
    const offers=(offerResult.data||[]) as any[];
    const activeOffers=offers.filter(x=>x.offer_status==="published");
    const inventory=groupQuantity(activeOffers.map(x=>({unit:x.unit_label,amount:x.expected_quantity===null?null:Math.max(0,Number(x.expected_quantity)-Number(x.reserved_quantity||0))})));
-   const offerIds=activeOffers.map(x=>x.id);
+   const offerIds=offers.map(x=>x.id);
    const sellerIds=[...new Set(offers.map(x=>x.seller_id).filter(Boolean))];
    let sold:QuantityRow[]=[],revenue:MoneyRow[]=[];
    if(sellerIds.length&&offerIds.length){
@@ -100,4 +102,4 @@ export default function FarmFinancialSummary({farmId}:{farmId:string}){
   </>}
  </section>;
 }
-function Metric({icon,label,value}:{icon:React.ReactNode;label:string;value:string}){return <div style={{padding:"10px 11px",borderRadius:12,background:"#fff",border:"1px solid #e7eee5",minWidth:0}}><div style={{display:"flex",alignItems:"center",gap:6,color:"#69816c",fontSize:10,marginBottom:6}}>{icon}<span>{label}</span></div><strong style={{display:"block",fontSize:12,color:"#2d4d36",lineHeight:1.7,overflowWrap:"anywhere"}}>{value}</strong></div>}
+function Metric({icon,label,value}:{icon:ReactNode;label:string;value:string}){return <div style={{padding:"10px 11px",borderRadius:12,background:"#fff",border:"1px solid #e7eee5",minWidth:0}}><div style={{display:"flex",alignItems:"center",gap:6,color:"#69816c",fontSize:10,marginBottom:6}}>{icon}<span>{label}</span></div><strong style={{display:"block",fontSize:12,color:"#2d4d36",lineHeight:1.7,overflowWrap:"anywhere"}}>{value}</strong></div>}
