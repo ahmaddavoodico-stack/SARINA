@@ -5,6 +5,8 @@ import { supabase } from "../lib/supabase";
 import { parsePostgisGeometry } from "../engine/geo/postgis.js";
 // @ts-ignore - plain JavaScript engine modules are independently tested.
 import { createProjection } from "../engine/geo/projection.js";
+// @ts-ignore - shared metric geometry reconciler is a tested JavaScript engine module.
+import { reconcileSpatialAssets } from "../engine/geo/spatialReconciliation.js";
 // @ts-ignore - plain JavaScript GIS importer is independently tested.
 import { fetchFarmOpenStreetMapFeatures, clipLineToPolygon, clipLineOutsidePolygon } from "../engine/geo/openStreetMap.js";
 // @ts-ignore - renderer is the JavaScript React Three Fiber layer from engine v2.
@@ -22,7 +24,7 @@ const db = supabase as any;
 const EMPTY_STRUCTURES: any[] = [];
 const fallbackSpacing: Record<string, number> = { date_palm: 8, banana: 3.5, citrus: 5, olive: 6, grape: 3, annual: 1.2 };
 
-const SCENE_CACHE_ENGINE_VERSION = "farm-scene-v3";
+const SCENE_CACHE_ENGINE_VERSION = "farm-scene-v4";
 function sceneFingerprint(value: unknown): string {
   const input = JSON.stringify(value);
   let hash = 2166136261;
@@ -193,8 +195,13 @@ function buildDocument(farm: Farm, fields: Field[], crops: Crop[], trees: any[],
   const plantings: any[] = [];
   const representedCycles = new Set<string>();
   const representedSpecies = new Set<string>();
+  const treeSpatial = reconcileSpatialAssets(trees, localBoundary, {
+    toleranceM: 0.75,
+    getPoint: (tree: any) => { const point = geoPoint(tree.location); return point ? toLocal(point) : null; },
+  });
+  const mapEligibleTrees = [...treeSpatial.inside, ...treeSpatial.boundaryReview].map((entry: any) => entry.record);
   const confirmedByCycle = new Map<string, { species: string; plants: any[] }>();
-  for (const tree of trees) {
+  for (const tree of mapEligibleTrees) {
     const point = geoPoint(tree.location);
     const linkedCrop = crops.find((item) => item.id === tree.crop_cycle_id);
     const species = speciesFor({ ...linkedCrop, ...tree.metadata, crop_id: linkedCrop?.crop_id || tree.metadata?.crop_id, crop_label: linkedCrop?.crop_label || tree.metadata?.crop_label });
@@ -228,7 +235,7 @@ function buildDocument(farm: Farm, fields: Field[], crops: Crop[], trees: any[],
   const areaSqM = areaToSqM(farm.total_area, farm.area_unit) || areaToSqM(field.area, field.area_unit);
   const notes: string[] = [];
   if (usable.length > 1) notes.push("نمای سه‌بعدی فعلاً روی قطعه اصلی «" + field.field_name + "» ساخته شده است؛ قطعات دیگر در پرونده حفظ شده‌اند.");
-  if (trees.length) notes.push("درختان دارای موقعیت تأییدشده و نامزدهای مکانی استخراج‌شده از تصویر ماهواره‌ای وارد نقشه شده‌اند؛ نامزدهای ماهواره‌ای هنوز تأیید میدانی نشده‌اند.");
+  if (trees.length) notes.push("موتور تطبیق مکانی " + treeSpatial.counts.inside + " درخت داخل مرز، " + treeSpatial.counts.boundaryReview + " مورد نزدیک مرز برای بازبینی و " + treeSpatial.counts.outside + " مورد خارج مرز را تشخیص داد؛ موارد خارج مرز در نقشه مزرعه نمایش داده نمی‌شوند و سوابقشان حذف نشده است.");
   if (cropInputs.some((crop) => Number(crop.tree_count) > 0 && Number(crop.plant_spacing_m) > 0)) notes.push("چیدمان درختان از پرونده ثبت مزرعه بازسازی شده است؛ موقعیت‌های تولیدشده تا تأیید مکانی کشاورز پیشنهادی محسوب می‌شوند.");
   for (const crop of cropInputs) {
     if (crop.status !== "active" && crop.status !== "planned") continue;
@@ -349,8 +356,14 @@ function buildDocument(farm: Farm, fields: Field[], crops: Crop[], trees: any[],
     });
   }
 
+  const assetSpatial = reconcileSpatialAssets(assets, localBoundary, {
+    toleranceM: 0.75,
+    getPoint: (asset: any) => { const point = geoPoint(asset.location); return point ? toLocal(point) : null; },
+  });
+  const mapEligibleAssets = [...assetSpatial.inside, ...assetSpatial.boundaryReview].map((entry: any) => entry.record);
+  if (assets.length) notes.push("موتور تطبیق مکانی " + assetSpatial.counts.inside + " دارایی تأسیساتی داخل مرز، " + assetSpatial.counts.boundaryReview + " مورد نزدیک مرز برای بازبینی و " + assetSpatial.counts.outside + " مورد خارج مرز را تشخیص داد؛ دارایی خارج مرز فقط از نمای این مزرعه کنار گذاشته شده است.");
   const structures: any[] = [];
-  for (const asset of assets) {
+  for (const asset of mapEligibleAssets) {
     const point = geoPoint(asset.location);
     if (!point) continue;
     const position = toLocal(point);
