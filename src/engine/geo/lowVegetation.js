@@ -11,7 +11,7 @@ export function detectLowVegetationClusters(image, options = {}) {
   const width = Number(image?.width), height = Number(image?.height);
   const data = image?.data;
   if (!Number.isInteger(width) || !Number.isInteger(height) || width < 1 || height < 1
-    || !data || data.length < width * height * 3) {
+    || !data || data.length < width * height * 4) {
     return { status: "invalid_input", candidates: [], counts: { candidates: 0, pixels: 0 } };
   }
 
