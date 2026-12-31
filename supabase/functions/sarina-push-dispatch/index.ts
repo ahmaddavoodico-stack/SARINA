@@ -14,9 +14,14 @@ Deno.serve(async(req)=>{
  if(req.headers.get("authorization")!=="Bearer "+serviceKey)return json({error:"unauthorized"},401);
  if(!publicKey||!privateKey)return json({error:"push_provider_not_configured"},503);
  let payload:any;try{payload=await req.json();}catch{return json({error:"invalid_json"},400);}
- const record=payload?.record;
- const table=String(payload?.table||"");
- if(payload?.type!=="INSERT"||!["expert_case_notifications","sarina_companion_notifications"].includes(table)||!record?.recipient_user_id||!record?.id)return json({ok:true,ignored:true});
+ const record=payload?.record,oldRecord=payload?.old_record,table=String(payload?.table||"");
+ if(!["expert_case_notifications","sarina_companion_notifications"].includes(table)||!record?.recipient_user_id||!record?.id)return json({ok:true,ignored:true});
+ if(table==="expert_case_notifications"&&payload?.type!=="INSERT")return json({ok:true,ignored:true});
+ if(table==="sarina_companion_notifications"){
+  if(!["INSERT","UPDATE"].includes(String(payload?.type)))return json({ok:true,ignored:true});
+  if(payload.type==="UPDATE"&&oldRecord&&record.read_at===oldRecord.read_at&&record.title===oldRecord.title&&record.message_text===oldRecord.message_text&&JSON.stringify(record.payload)===JSON.stringify(oldRecord.payload))return json({ok:true,ignored:true});
+  if(record.read_at)return json({ok:true,ignored:true});
+ }
  const eventType=String(table==="expert_case_notifications"?record.event_type:record.notification_type||"");
  if(!["new_message","recommendation_created","recommendation_updated","case_update","order_received","market_research_result","catalog_result"].includes(eventType))return json({ok:true,ignored:true});
  const admin=createClient(url,serviceKey,{auth:{persistSession:false,autoRefreshToken:false}});
