@@ -26,16 +26,17 @@ npx web-push generate-vapid-keys --json
 
 ## اتصال Database Webhook
 در Supabase Database → Webhooks یک webhook بسازید:
-برای هر دو جدول زیر یک webhook مستقل با تنظیمات یکسان بسازید:
-- `public.expert_case_notifications`
-- `public.sarina_companion_notifications`
+دو webhook مستقل بسازید:
+- `public.expert_case_notifications`: فقط رویداد `INSERT`
+- `public.sarina_companion_notifications`: رویدادهای `INSERT` و `UPDATE` تا تغییر وضعیت سفارش هم به کاربر برسد.
 
-برای هر webhook:
-1. رویداد: فقط `INSERT`
-2. مقصد: Edge Function با نام `sarina-push-dispatch`
-3. روش: `POST`
-4. هدر Authorization: گزینه افزودن Auth header با service key
-5. Content-Type: `application/json`
+تنظیمات هر دو:
+1. مقصد: Edge Function با نام `sarina-push-dispatch`
+2. روش: `POST`
+3. هدر Authorization: گزینه افزودن Auth header با service key
+4. Content-Type: `application/json`
+
+تابع تغییرات صرفاً مربوط به `read_at` را نادیده می‌گیرد تا خواندن اعلان باعث ارسال Push تکراری نشود.
 
 تابع، رویدادهای پیام و پرونده متخصص، سفارش جدید، نتیجه بررسی بازار و نتیجه بررسی محصولات را پشتیبانی می‌کند و سایر INSERTها را نادیده می‌گیرد. هیچ متن کامل پیام، اطلاعات خریدار یا داده خصوصی پرونده در اعلان سیستم قرار نمی‌گیرد.
 
