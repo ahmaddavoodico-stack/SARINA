@@ -9,7 +9,7 @@ import useFarmStore from "../state/farmStore.js";
 import { invalidateMemoryCache } from "../lib/memory-cache";
 
 type Field = { id: string; field_name: string; boundary: any; area?: number | null };
-type Kind = "house" | "field_shed" | "warehouse" | "livestock_shed" | "greenhouse" | "water_tank" | "water_reservoir" | "fish_pond" | "pump_house";
+type Kind = "house" | "field_shed" | "warehouse" | "livestock_shed" | "greenhouse" | "water_tank" | "water_reservoir" | "prefabricated_pool" | "fish_pond" | "mud_pond" | "pump_house";
 type AssetIntent = { name?: string; asset_type?: string; use?: string; status?: string; location_hint?: string; quantity?: number };
 const catalog: Record<Kind, { label: string; asset_type: string; width: number; depth: number; height: number }> = {
   house: { label: "خانه و ساختمان", asset_type: "other", width: 10, depth: 8, height: 3.5 },
@@ -19,6 +19,8 @@ const catalog: Record<Kind, { label: string; asset_type: string; width: number; 
   greenhouse: { label: "گلخانه", asset_type: "other", width: 20, depth: 8, height: 4 },
   water_tank: { label: "مخزن آب", asset_type: "water_tank", width: 3, depth: 3, height: 3 },
   water_reservoir: { label: "استخر بتنی / ذخیره آب", asset_type: "other", width: 12, depth: 10, height: 2.5 },
+  prefabricated_pool: { label: "استخر پیش‌ساخته", asset_type: "other", width: 4.5, depth: 4.5, height: 1.35 },
+  mud_pond: { label: "آبگیر خاکی", asset_type: "other", width: 20, depth: 14, height: 2 },
   fish_pond: { label: "استخر خاکی پرورش ماهی", asset_type: "other", width: 16, depth: 12, height: 2 },
   pump_house: { label: "ایستگاه پمپاژ", asset_type: "irrigation_pump", width: 3, depth: 3, height: 2.5 },
 };
@@ -77,7 +79,8 @@ function resolveKind(asset: AssetIntent): Kind {
   if (/livestock|livestock_shed|دامداری|آغل|طویله/.test(label)) return "livestock_shed";
   if (/water_tank|مخزن|تانکر/.test(label)) return "water_tank";
   if (/concrete_pool|concrete|cement|بتنی/.test(label)) return "water_reservoir";
-  if (/mud_pond|mud|earth|خاکی/.test(label)) return "fish_pond";
+  if (/prefabricated|پیش.?ساخته/.test(label)) return "prefabricated_pool";
+  if (/mud_pond|mud|earth|خاکی|آبگیر خاکی/.test(label)) return "mud_pond";
   if (/fish_pond|fish.?pond|پرورش ماهی|استخر ماهی/.test(label)) return "fish_pond";
   if (/water_reservoir|reservoir|\bpond\b|\bpool\b|استخر|حوضچه|حوض|آبگیر|آب انبار/.test(label)) return "water_reservoir";
   if (/pump|پمپ|ایستگاه پمپاژ/.test(label)) return "pump_house";
@@ -153,7 +156,7 @@ export default function FarmAssetPlacementPanel({ farmId, fields, placementEnabl
     const loadSavedAssets = async () => {
       try {
         const [assetsResult, draftResult] = await Promise.all([
-          db.from("farm_assets").select("asset_name,is_location_confirmed,status").eq("farm_id", farmId).eq("is_location_confirmed", true).eq("status", "active").limit(1000),
+          db.from("farm_assets").select("asset_name,is_location_confirmed,status").eq("farm_id", farmId).eq("status", "active").or("is_location_confirmed.eq.true,metadata->>placement_status.eq.sarina_estimated_pending_farmer_adjustment").limit(1000),
           db.from("sarina_farm_registration_drafts").select("draft").eq("farm_id", farmId).order("updated_at", { ascending: false }).limit(1).maybeSingle(),
         ]);
         if (!active) return;
@@ -293,6 +296,7 @@ export default function FarmAssetPlacementPanel({ farmId, fields, placementEnabl
       notes: intent.locationHint || null,
       metadata: {
         kind: intent.kind,
+        shape: intent.kind === "water_tank" || intent.kind === "prefabricated_pool" ? "cylinder" : "box",
         width_m: def.width * visualScale,
         depth_m: def.depth * visualScale,
         height_m: def.height * visualScale,
@@ -340,7 +344,7 @@ export default function FarmAssetPlacementPanel({ farmId, fields, placementEnabl
         assetId: String(savedId || ""),
         name: intent.name,
         type: intent.kind,
-        shape: intent.kind === "water_tank" ? "cylinder" : "box",
+        shape: intent.kind === "water_tank" || intent.kind === "prefabricated_pool" ? "cylinder" : "box",
         x: local[0],
         y: elevation.baseMeters + ((elevation.slopePercent?.x || 0) / 100) * local[0] + ((elevation.slopePercent?.z || 0) / 100) * local[1],
         z: local[1],
