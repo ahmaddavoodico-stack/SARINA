@@ -659,11 +659,14 @@ export default function FarmSceneEngineView({ farm, fields, crops, height = "cla
     async function load() {
       setLoading(true); setError("");
       try {
-      // Farm assets are canonical scene inputs. Read them before consulting either
-      // cache so a changed rotation, position, or scale cannot reuse an older scene.
+      // Active farm assets include both farmer-confirmed placements and SARINA
+      // provisional proposals. Provisional records remain visibly editable and retain
+      // their estimated provenance until the farmer confirms or adjusts them.
+      // Read them before consulting either cache so position/scale edits invalidate
+      // stale scene snapshots.
       const canonicalAssetsResult = await db.from("farm_assets")
         .select("id,asset_type,asset_name,location,is_location_confirmed,status,metadata")
-        .eq("farm_id", farm.id).eq("is_location_confirmed", true).eq("status", "active").limit(1000);
+        .eq("farm_id", farm.id).eq("status", "active").limit(1000);
       if (canonicalAssetsResult.error) throw canonicalAssetsResult.error;
       const canonicalAssets = canonicalAssetsResult.data || [];
       const effectiveSourceFingerprint = sceneFingerprint({ sourceFingerprint, assets: canonicalAssets });
