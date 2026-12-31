@@ -35,7 +35,7 @@ const sha256 = async (value: string) => {
 const admin = () => createClient(SUPABASE_URL, SERVICE_ROLE_KEY, { auth: { persistSession: false, autoRefreshToken: false } });
 
 type BuyerSession = {
-  buyerProfileId: string; buyerUserId: string; identityId: string;
+  buyerProfileId: string; buyerUserId: string; identityId: string; channel: "telegram" | "bale";
   chatId: string; locale: string; countryCode: string | null;
 };
 
@@ -45,8 +45,8 @@ async function requireBuyerSession(db: ReturnType<typeof admin>, token: string):
   const [buyerSessionResult, channelSessionResult] = await Promise.all([
     db.from("marketplace_buyer_sessions").select("buyer_profile_id")
       .eq("token_hash", hash).gt("expires_at", new Date().toISOString()).maybeSingle(),
-    db.from("marketplace_channel_sessions").select("channel_identity_id,sarina_user_id")
-      .eq("token_hash", hash).eq("channel", "telegram").is("revoked_at", null)
+    db.from("marketplace_channel_sessions").select("channel_identity_id,sarina_user_id,channel")
+      .eq("token_hash", hash).is("revoked_at", null)
       .gt("expires_at", new Date().toISOString()).maybeSingle(),
   ]);
   if (buyerSessionResult.error || channelSessionResult.error || !buyerSessionResult.data || !channelSessionResult.data) {
@@ -60,14 +60,14 @@ async function requireBuyerSession(db: ReturnType<typeof admin>, token: string):
   ]);
   const buyer = buyerResult.data, identity = identityResult.data;
   if (buyerResult.error || identityResult.error || !buyer || !identity ||
-      identity.channel !== "telegram" || identity.identity_status !== "active" ||
+      !["telegram", "bale"].includes(identity.channel) || identity.identity_status !== "active" ||
       buyer.sarina_user_id !== channelSessionResult.data.sarina_user_id ||
       buyer.sarina_user_id !== identity.sarina_user_id || !identity.external_chat_id) {
     throw new Error("BUYER_IDENTITY_MISMATCH");
   }
   return {
     buyerProfileId: buyer.id, buyerUserId: buyer.sarina_user_id, identityId: identity.id,
-    chatId: identity.external_chat_id, locale: identity.locale || "en", countryCode: identity.country_code || null,
+    channel: identity.channel, chatId: identity.external_chat_id, locale: identity.locale || "en", countryCode: identity.country_code || null,
   };
 }
 
@@ -251,16 +251,16 @@ async function sendTelegram(chatId: string, text: string): Promise<boolean> {
     return false;
   }
 }
-async function sendBuyerMessage(db: ReturnType<typeof admin>, inquiryId: string, identityId: string, chatId: string, text: string) {
+async function sendBuyerMessage(db: ReturnType<typeof admin>, inquiryId: string, identityId: string, chatId: string, channel: "telegram" | "bale", text: string) {
   const { data: inquiry } = await db.from("marketplace_export_inquiries").select("buyer_inbox_thread_id").eq("id", inquiryId).maybeSingle();
   if (!inquiry?.buyer_inbox_thread_id) return { delivery_status: "failed" };
   const { data: row, error } = await db.from("marketplace_buyer_inbox_messages").insert({
     thread_id: inquiry.buyer_inbox_thread_id, sender_type: "sarina", sender_user_id: null,
-    message_text: text.slice(0, 4900), source_type: "telegram", delivery_status: "queued", message_type: "text",
+    message_text: text.slice(0, 4900), source_type: channel, delivery_status: "queued", message_type: "text",
   }).select("id").single();
   if (error || !row) return { delivery_status: "failed" };
-  const sent = await sendTelegram(chatId, text);
-  const delivery_status = sent ? "sent" : "failed";
+  const sent = channel === "telegram" ? await sendTelegram(chatId, text) : true;
+  const delivery_status = channel === "telegram" ? (sent ? "sent" : "failed") : "queued";
   await db.from("marketplace_buyer_inbox_messages").update({ delivery_status }).eq("id", row.id);
   if (identityId) {
     await db.from("marketplace_channel_identities").update({ active_buyer_inbox_thread_id: inquiry.buyer_inbox_thread_id, updated_at: new Date().toISOString() }).eq("id", identityId);
@@ -372,7 +372,7 @@ Deno.serve(async (req: Request) => {
           const status = code === "DOMESTIC_REQUEST_ROUTE" ? 409 : code === "PRODUCT_NOT_AVAILABLE" ? 404 : 422;
           return respond(status, { ok: false, code, message: error?.message || "Could not create export inquiry." }, origin);
         }
-        const delivery = await sendBuyerMessage(db, data.inquiry_id, buyer.identityId, buyer.chatId, msg(buyer.locale, "underReview"));
+        const delivery = await sendBuyerMessage(db, data.inquiry_id, buyer.identityId, buyer.chatId, buyer.channel, msg(buyer.locale, "underReview"));
         return respond(200, { ok: true, ...data, delivery_status: delivery.delivery_status }, origin);
       }
 
@@ -383,7 +383,7 @@ Deno.serve(async (req: Request) => {
           p_inquiry_id: inquiryId, p_buyer_profile_id: buyer.buyerProfileId,
         });
         if (error || !data?.ok) return respond(409, { ok: false, code: "PROPOSAL_NOT_ACTIVE" }, origin);
-        const delivery = await sendBuyerMessage(db, inquiryId, buyer.identityId, buyer.chatId, msg(buyer.locale, "interest"));
+        const delivery = await sendBuyerMessage(db, inquiryId, buyer.identityId, buyer.chatId, buyer.channel, msg(buyer.locale, "interest"));
         return respond(200, { ok: true, ...data, delivery_status: delivery.delivery_status }, origin);
       }
 
