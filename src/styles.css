@@ -3132,3 +3132,45 @@ button.green-credit-ribbon:active{background:#eaf4e7}
 .farmer-trade-check-content input{width:100%;min-width:0;font-size:.84em}
 .farmer-trade-check select{flex:0 0 135px}
 @media(max-width:600px){.farmer-trade-check{align-items:stretch;flex-direction:column}.farmer-trade-check select{width:100%;max-width:none;flex-basis:auto}}
+
+/* SARINA notification center */
+.sarina-notification-trigger{position:relative;flex:none}
+.sarina-notification-trigger-count{position:absolute;top:-3px;right:-3px;min-width:17px;height:17px;padding:0 4px;display:grid;place-items:center;border:2px solid #fff;border-radius:999px;background:#d92f3a;color:#fff;font-size:8px;font-weight:800;line-height:1}
+.sarina-notification-backdrop{position:fixed;inset:0;z-index:1200;display:flex;justify-content:flex-start;align-items:stretch;background:#10271f55;backdrop-filter:blur(2px)}
+.sarina-notification-panel{display:flex;flex-direction:column;width:min(420px,100vw);height:100%;min-height:0;background:#fff;box-shadow:0 12px 50px #10271f30;animation:sarina-notification-in .2s ease-out both}
+.sarina-notification-header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:18px 18px 14px;border-bottom:1px solid #e8eee7}
+.sarina-notification-heading{display:flex;align-items:center;gap:11px;min-width:0}
+.sarina-notification-heading>span{width:40px;height:40px;display:grid;place-items:center;border-radius:13px;background:#edf6e9;color:#287344}
+.sarina-notification-heading>div{display:grid;gap:4px}
+.sarina-notification-heading strong{font-size:14px;color:#214b35}
+.sarina-notification-heading small{font-size:10px;color:#829188}
+.sarina-notification-header>button{width:35px;height:35px;display:grid;place-items:center;border:0;border-radius:50%;background:#f3f6f1;color:#6f7e72}
+.sarina-notification-actions{display:flex;justify-content:flex-start;padding:9px 16px 2px}
+.sarina-notification-actions button{display:inline-flex;align-items:center;gap:6px;border:0;border-radius:9px;background:#edf6e9;color:#36724a;padding:8px 11px;font:inherit;font-size:10px;font-weight:700}
+.sarina-notification-actions button:disabled{opacity:.55}
+.sarina-notification-list{flex:1;min-height:0;overflow:auto;padding:8px 12px 14px}
+.sarina-notification-row{display:flex;align-items:flex-start;gap:10px;width:100%;padding:13px 9px;text-align:right;border:0;border-bottom:1px solid #edf1eb;background:#fff;color:#304b39;font:inherit;cursor:pointer}
+.sarina-notification-row.is-unread{background:#f6faf3}
+.sarina-notification-icon{flex:none;width:35px;height:35px;display:grid;place-items:center;border-radius:11px;background:#edf5e9;color:#3e7950}
+.sarina-notification-copy{display:grid;gap:5px;flex:1;min-width:0}
+.sarina-notification-copy strong{font-size:11px;color:#315b3d}
+.sarina-notification-copy>span{font-size:11px;line-height:1.8;color:#637368;overflow-wrap:anywhere}
+.sarina-notification-copy small{font-size:9px;color:#99a49b}
+.sarina-notification-row>i{flex:none;width:8px;height:8px;margin-top:6px;border-radius:50%;background:#d43b43}
+.sarina-notification-empty{min-height:190px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center;color:#829188;font-size:11px;line-height:1.9}
+.sarina-notification-empty strong{font-size:12px;color:#47614e}
+.sarina-notification-empty span{max-width:260px}
+.sarina-notification-error{display:grid;justify-items:center;gap:10px;padding:28px 12px;color:#8a5d4b;font-size:11px}
+.sarina-notification-error button{border:1px solid #e4d4ca;border-radius:9px;background:#fff;padding:8px 12px;color:#8a5d4b;font:inherit}
+.sarina-notification-footer{padding:11px 15px;border-top:1px solid #edf1eb;background:#fbfcfa;color:#98a49a;font-size:9px;line-height:1.8}
+@keyframes sarina-notification-in{from{opacity:0;transform:translateX(12px)}to{opacity:1;transform:translateX(0)}}
+@media(max-width:760px){
+ .top-actions{display:flex!important;gap:7px!important}
+ .top-actions .connection-pill{display:none}
+ .topbar{gap:5px}
+ .sarina-notification-backdrop{align-items:flex-end;justify-content:center}
+ .sarina-notification-panel{width:100%;height:min(82svh,680px);border-radius:22px 22px 0 0;box-shadow:0 -12px 45px #10271f30;animation:sarina-notification-up .2s ease-out both}
+ .sarina-notification-header{padding:14px 15px 11px}
+}
+@keyframes sarina-notification-up{from{opacity:0;transform:translateY(20px)}to{opacity:1;transform:translateY(0)}}
+@media(prefers-reduced-motion:reduce){.sarina-notification-panel{animation:none}}
