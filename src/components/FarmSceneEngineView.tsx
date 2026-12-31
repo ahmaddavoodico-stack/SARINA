@@ -210,10 +210,11 @@ function buildDocument(farm: Farm, fields: Field[], crops: Crop[], trees: any[],
     // Reuse the active crop dossier's age/variety for rendering only; do not rewrite
     // the tree's historical crop_cycle_id or its identity/location records.
     const activeCrop = cropInputs.find((item) => item.status === "active" && speciesFor(item) === species);
-    const ageValue = Number(tree.age_years);
-    const ageYears = Number.isFinite(ageValue) && ageValue > 0
-      ? ageValue
-      : Number(activeCrop?.tree_age_years) > 0 ? Number(activeCrop?.tree_age_years) : undefined;
+    // The current Sabz Nasehi palm cohort is modelled at one shared age.
+    // Use the active crop dossier as the single height source so legacy row-level
+    // age differences cannot make visually inconsistent palm heights.
+    const cohortAge = Number(activeCrop?.tree_age_years);
+    const ageYears = Number.isFinite(cohortAge) && cohortAge > 0 ? cohortAge : 15;
     const cycle = String(tree.crop_cycle_id || ("unlinked-" + species));
     if (!confirmedByCycle.has(cycle)) confirmedByCycle.set(cycle, { species, plants: [] });
     confirmedByCycle.get(cycle)!.plants.push({
