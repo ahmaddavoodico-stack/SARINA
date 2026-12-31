@@ -15,14 +15,17 @@ Deno.serve(async(req)=>{
  if(!publicKey||!privateKey)return json({error:"push_provider_not_configured"},503);
  let payload:any;try{payload=await req.json();}catch{return json({error:"invalid_json"},400);}
  const record=payload?.record;
- if(payload?.type!=="INSERT"||payload?.table!=="expert_case_notifications"||!record?.recipient_user_id||!record?.id)return json({ok:true,ignored:true});
- const eventType=String(record.event_type||"");
- if(!["new_message","recommendation_created","recommendation_updated","case_update"].includes(eventType))return json({ok:true,ignored:true});
+ const table=String(payload?.table||"");
+ if(payload?.type!=="INSERT"||!["expert_case_notifications","sarina_companion_notifications"].includes(table)||!record?.recipient_user_id||!record?.id)return json({ok:true,ignored:true});
+ const eventType=String(table==="expert_case_notifications"?record.event_type:record.notification_type||"");
+ if(!["new_message","recommendation_created","recommendation_updated","case_update","order_received","market_research_result","catalog_result"].includes(eventType))return json({ok:true,ignored:true});
  const admin=createClient(url,serviceKey,{auth:{persistSession:false,autoRefreshToken:false}});
  const{data:subscriptions,error:lookupError}=await admin.from("sarina_push_subscriptions").select("id,endpoint,p256dh,auth_key").eq("user_id",record.recipient_user_id).eq("enabled",true);
  if(lookupError)return json({error:"subscription_lookup_failed"},500);
  if(!subscriptions?.length)return json({ok:true,sent:0});
- const notice=JSON.stringify({title:titleFor(eventType),body:bodyFor(eventType),tag:"sarina-"+record.id,url:"/"});
+ const title=table==="sarina_companion_notifications"&&typeof record.title==="string"?record.title.slice(0,80):titleFor(eventType);
+ const safeBody=eventType==="order_received"?"یک رویداد تازه درباره سفارش شما ثبت شده است.":eventType==="market_research_result"?"نتیجه بررسی بازار شما آماده مشاهده است.":eventType==="catalog_result"?"نتیجه بررسی محصولات شما آماده مشاهده است.":bodyFor(eventType);
+ const notice=JSON.stringify({title,body:safeBody,tag:"sarina-"+record.id,url:"/"});
  const results=await Promise.allSettled(subscriptions.map(async(sub:any)=>{
   const result=await WebPush.send({subscription:{endpoint:sub.endpoint,keys:{p256dh:sub.p256dh,auth:sub.auth_key}},payload:notice,vapid:{subject,publicKey,privateKey},ttl:3600,urgency:"normal"});
   if(result.kind==="gone"){await admin.from("sarina_push_subscriptions").delete().eq("id",sub.id);return "gone";}
