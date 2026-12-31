@@ -2,7 +2,7 @@ import {useEffect,useState} from "react";
 import {Bell,CheckCheck,MessageCircle,X,Smartphone,ShieldCheck} from "lucide-react";
 import {supabase} from "../lib/supabase";
 
-type Notice={id:string;event_type:string;preview:string|null;created_at:string;read_at:string|null;request_id:string|null;consultation_id:string|null};
+type Notice={id:string;source:"expert"|"companion";event_type:string;title:string|null;preview:string|null;created_at:string;read_at:string|null;request_id:string|null;consultation_id:string|null;source_order_id:string|null};
 type Props={userId:string|null;open:boolean;onClose:()=>void;onOpenMessages:()=>void;onReadChange?:()=>void};
 const db=supabase as any;
 const titleFor=(type:string)=>({new_message:"پیام جدید",recommendation_created:"توصیه تخصصی جدید",recommendation_updated:"به‌روزرسانی توصیه",case_update:"به‌روزرسانی پرونده"} as Record<string,string>)[type]||"اعلان SARINA";
@@ -22,11 +22,16 @@ export default function NotificationCenter({userId,open,onClose,onOpenMessages,o
  const load=async()=>{
   if(!supabase||!userId){setRows([]);return;}
   setLoading(true);setError("");
-  const{data,error:queryError}=await db.from("expert_case_notifications")
-   .select("id,event_type,preview,created_at,read_at,request_id,consultation_id")
-   .eq("recipient_user_id",userId).order("created_at",{ascending:false}).limit(50);
-  if(queryError)setError("دریافت اعلان‌ها انجام نشد. لطفاً دوباره تلاش کنید.");
-  else setRows((data||[]) as Notice[]);
+  const[expertResult,companionResult]=await Promise.all([
+   db.from("expert_case_notifications").select("id,event_type,preview,created_at,read_at,request_id,consultation_id").eq("recipient_user_id",userId).order("created_at",{ascending:false}).limit(50),
+   db.from("sarina_companion_notifications").select("id,notification_type,title,message_text,created_at,read_at,source_order_id").eq("recipient_user_id",userId).order("created_at",{ascending:false}).limit(50)
+  ]);
+  if(expertResult.error||companionResult.error)setError("دریافت اعلان‌ها انجام نشد. لطفاً دوباره تلاش کنید.");
+  else{
+   const expertRows=(expertResult.data||[]).map((row:any)=>({...row,source:"expert" as const,title:null,source_order_id:null,preview:row.preview||null}));
+   const companionRows=(companionResult.data||[]).map((row:any)=>({...row,source:"companion" as const,event_type:row.notification_type,preview:row.message_text,request_id:null,consultation_id:null}));
+   setRows([...expertRows,...companionRows].sort((a,b)=>new Date(b.created_at).getTime()-new Date(a.created_at).getTime()).slice(0,50) as Notice[]);
+  }
   setLoading(false);
  };
  useEffect(()=>{
@@ -35,6 +40,7 @@ export default function NotificationCenter({userId,open,onClose,onOpenMessages,o
   if(!supabase)return;
   const channel=supabase.channel("sarina-notification-center-"+userId)
    .on("postgres_changes",{event:"*",schema:"public",table:"expert_case_notifications",filter:"recipient_user_id=eq."+userId},()=>{void load();})
+   .on("postgres_changes",{event:"*",schema:"public",table:"sarina_companion_notifications",filter:"recipient_user_id=eq."+userId},()=>{void load();})
    .subscribe();
   return()=>{void supabase.removeChannel(channel);};
  },[open,userId]);
@@ -67,9 +73,11 @@ export default function NotificationCenter({userId,open,onClose,onOpenMessages,o
  const markAllRead=async()=>{
   if(!supabase||!userId||!unread||busy)return;
   setBusy(true);const now=new Date().toISOString();
-  const{error:updateError}=await db.from("expert_case_notifications").update({read_at:now})
-   .eq("recipient_user_id",userId).is("read_at",null);
-  if(updateError)setError("ثبت وضعیت خوانده‌شدن اعلان‌ها انجام نشد.");
+  const[expertUpdate,companionUpdate]=await Promise.all([
+   db.from("expert_case_notifications").update({read_at:now}).eq("recipient_user_id",userId).is("read_at",null),
+   db.from("sarina_companion_notifications").update({read_at:now}).eq("recipient_user_id",userId).is("read_at",null)
+  ]);
+  if(expertUpdate.error||companionUpdate.error)setError("ثبت وضعیت خوانده‌شدن همه اعلان‌ها کامل نشد.");
   else{setRows(old=>old.map(row=>row.read_at?row:{...row,read_at:now}));onReadChange?.();}
   setBusy(false);
  };
@@ -114,7 +122,8 @@ export default function NotificationCenter({userId,open,onClose,onOpenMessages,o
  const openNotice=async(row:Notice)=>{
   if(!row.read_at&&supabase&&userId){
    const now=new Date().toISOString();
-   const{error:updateError}=await db.from("expert_case_notifications").update({read_at:now})
+   const table=row.source==="expert"?"expert_case_notifications":"sarina_companion_notifications";
+   const{error:updateError}=await db.from(table).update({read_at:now})
     .eq("id",row.id).eq("recipient_user_id",userId).is("read_at",null);
    if(!updateError){setRows(old=>old.map(item=>item.id===row.id?{...item,read_at:now}:item));onReadChange?.();}
   }
@@ -138,7 +147,7 @@ export default function NotificationCenter({userId,open,onClose,onOpenMessages,o
     {!loading&&error&&<div className="sarina-notification-error">{error}<button type="button" onClick={()=>void load()}>تلاش دوباره</button></div>}
     {!loading&&!error&&!rows.length&&<div className="sarina-notification-empty"><Bell size={25}/><strong>هنوز اعلانی ندارید</strong><span>وقتی پیام یا رویداد تازه‌ای برای شما ثبت شود، اینجا نمایش داده می‌شود.</span></div>}
     {!loading&&!error&&rows.map(row=><button type="button" key={row.id} className={"sarina-notification-row"+(row.read_at?" is-read":" is-unread")} onClick={()=>void openNotice(row)}>
-     <span className="sarina-notification-icon"><MessageCircle size={18}/></span><span className="sarina-notification-copy"><strong>{titleFor(row.event_type)}</strong><span>{row.preview||"برای مشاهده جزئیات، وارد گفت‌وگوی مرتبط شوید."}</span><small>{dateLabel(row.created_at)}</small></span>{!row.read_at&&<i aria-label="خوانده‌نشده"/>}
+     <span className="sarina-notification-icon"><MessageCircle size={18}/></span><span className="sarina-notification-copy"><strong>{row.title||titleFor(row.event_type)}</strong><span>{row.preview||"برای مشاهده جزئیات، وارد بخش مرتبط شوید."}</span><small>{dateLabel(row.created_at)}</small></span>{!row.read_at&&<i aria-label="خوانده‌نشده"/>}
     </button>)}
    </div>
    <footer className="sarina-notification-footer">اعلان‌های این بخش از رویدادهای ثبت‌شده و مجاز حساب شما دریافت می‌شوند.</footer>
