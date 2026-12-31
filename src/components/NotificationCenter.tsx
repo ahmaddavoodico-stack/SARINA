@@ -38,12 +38,13 @@ export default function NotificationCenter({userId,open,onClose,onOpenMessages,o
  useEffect(()=>{
   if(!open||!userId)return;
   void load();
-  if(!supabase)return;
-  const channel=supabase.channel("sarina-notification-center-"+userId)
+  const client=supabase;
+  if(!client)return;
+  const channel=client.channel("sarina-notification-center-"+userId)
    .on("postgres_changes",{event:"*",schema:"public",table:"expert_case_notifications",filter:"recipient_user_id=eq."+userId},()=>{void load();})
    .on("postgres_changes",{event:"*",schema:"public",table:"sarina_companion_notifications",filter:"recipient_user_id=eq."+userId},()=>{void load();})
    .subscribe();
-  return()=>{void supabase.removeChannel(channel);};
+  return()=>{void client.removeChannel(channel);};
  },[open,userId]);
  useEffect(()=>{
   if(!open)return;
