@@ -25,7 +25,7 @@ export default function FarmFinancialSummary({farmId}:{farmId:string}){
    const [offerResult,activityResult,contractResult]=await Promise.all([
     db.from("marketplace_produce_offers").select("id,seller_id,product_id,expected_quantity,reserved_quantity,unit_label,offer_status").eq("farm_id",farmId).limit(300),
     db.from("crop_activities").select("activity_type,input_name,description,cost_amount,cost_currency").eq("farm_id",farmId).not("cost_amount","is",null).limit(1000),
-    db.from("service_contracts").select("id").eq("farm_id",farmId).in("status",["accepted","active","completed"]).limit(300)
+    db.from("service_contracts").select("id,service_type").eq("farm_id",farmId).in("service_type",["human_expert","hybrid","field_service"]).in("status",["accepted","active","completed"]).limit(300)
    ]);
    if(offerResult.error)throw offerResult.error;
    if(activityResult.error)throw activityResult.error;
@@ -53,8 +53,9 @@ export default function FarmFinancialSummary({farmId}:{farmId:string}){
      if(itemsError)throw itemsError;
      const orderById=new Map(orderRows.map(x=>[x.id,x]));
      const soldItems=(items||[]) as any[];
-     sold=groupQuantity(soldItems.map(x=>({unit:x.unit_label,amount:x.quantity})));
-     revenue=groupMoney(soldItems.filter(x=>!["refunded","failed","partially_refunded"].includes(orderById.get(x.order_id)?.payment_status)).map(x=>({currency:orderById.get(x.order_id)?.currency||null,amount:x.line_total})));
+     const retainedItems=soldItems.filter(x=>!["refunded","failed"].includes(orderById.get(x.order_id)?.payment_status));
+     sold=groupQuantity(retainedItems.map(x=>({unit:x.unit_label,amount:x.quantity})));
+     revenue=groupMoney(retainedItems.filter(x=>orderById.get(x.order_id)?.payment_status!=="partially_refunded").map(x=>({currency:orderById.get(x.order_id)?.currency||null,amount:x.line_total})));
     }
    }
    const activities=(activityResult.data||[]) as any[];
@@ -96,7 +97,7 @@ export default function FarmFinancialSummary({farmId}:{farmId:string}){
    <div style={{display:"grid",gridTemplateColumns:"repeat(2,minmax(0,1fr))",gap:8}}>
     <Metric icon={<Boxes size={16}/>} label="موجودی محصول" value={quantityText(summary.inventory)}/>
     <Metric icon={<ShoppingCart size={16}/>} label="مقدار فروش" value={quantityText(summary.sold)}/>
-    <Metric icon={<UserRound size={16}/>} label="بدهی فاکتورهای متخصص" value={moneyText(summary.specialist)}/>
+    <Metric icon={<UserRound size={16}/>} label="مانده فاکتورهای متخصص" value={moneyText(summary.specialist)}/>
     <Metric icon={<FlaskConical size={16}/>} label="هزینه کود و سم" value={moneyText([...summary.fertilizer,...summary.pesticide])}/>
    </div>
    <div style={{marginTop:10,padding:"11px 12px",borderRadius:12,background:"#fff",border:"1px solid #e4ece2"}}>
