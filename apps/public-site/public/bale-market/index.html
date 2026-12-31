@@ -394,8 +394,14 @@ function showOrder(p,requestMode="stock"){
  const minimum=requestMode==="production"?Math.max(Number(p.minimum_order_qty||1),Number(p.production_minimum_qty||0)):Number(p.minimum_order_qty||1);
  const qty=el("input");qty.type="number";qty.min=String(minimum);qty.step="any";qty.value=String(minimum);qty.max=requestMode==="production"&&p.production_capacity_qty?String(p.production_capacity_qty):requestMode==="stock"?String(p.available_quantity||""):"";qty.required=true;qty.style.width="100%";
  const note=el("textarea");note.placeholder="توضیحات تکمیلی (اختیاری)";note.style.width="100%";
- const fields=[["مقدار موردنیاز · "+(p.unit_label||"واحد"),qty],["توضیحات",note]];
- let delivery=null;if(requestMode==="production"){delivery=el("input");delivery.type="date";delivery.min=new Date().toISOString().slice(0,10);fields.splice(1,0,["زمان موردنظر تحویل (اختیاری)",delivery]);}
+ const destination=el("select");
+ const destinationOptions=[["IR","ایران"],["AZ","آذربایجان"],["AE","امارات"],["IN","هند"],["PK","پاکستان"],["AF","افغانستان"],["TJ","تاجیکستان"],["AM","ارمنستان"],["MY","مالزی"],["SG","سنگاپور"],["TH","تایلند"],["TR","ترکیه"],["RU","روسیه"],["IQ","عراق"],["SA","عربستان"],["GB","بریتانیا"],["DE","آلمان"],["FR","فرانسه"]];
+ destinationOptions.forEach(([code,label])=>{const option=el("option","",label+" · "+code);option.value=code;destination.append(option)});
+ const origin=String(p.origin_country||p.seller?.country_code||"").toUpperCase();
+ if(origin&&destinationOptions.some(x=>x[0]===origin))destination.value=origin;
+ destination.style.cssText="width:100%;min-height:42px;border:1px solid #e6ebe3;border-radius:10px;padding:8px;font:inherit;background:#fff;color:#203b30";
+ const fields=[["مقدار موردنیاز · "+(p.unit_label||"واحد"),qty],["کشور مقصد تحویل",destination],["توضیحات",note]];
+ let delivery=null;if(requestMode==="production"){delivery=el("input");delivery.type="date";delivery.min=new Date().toISOString().slice(0,10);fields.splice(2,0,["زمان موردنظر تحویل (اختیاری)",delivery]);}
  for(const [label,input] of fields){const field=el("div","field");field.append(el("label","",label),input);form.append(field)}
  const consent=el("input");consent.type="checkbox";consent.required=true;const consentLabel=el("label","field");consentLabel.style.cssText="display:flex;align-items:center;gap:8px";consentLabel.append(consent,el("span","","با پردازش اطلاعات برای ثبت و پیگیری درخواست خرید موافقم."));form.append(consentLabel);
  const submit=el("button","submit",requestMode==="production"?"ارسال درخواست تولید":requestMode==="quote"?"ارسال درخواست قیمت":"ثبت درخواست خرید");submit.type="submit";form.append(submit);sheet.append(form);overlay.append(sheet);document.body.append(overlay);document.body.style.overflow="hidden";overlay.addEventListener("click",event=>{if(event.target===overlay)closeSheet()});
@@ -403,6 +409,17 @@ function showOrder(p,requestMode="stock"){
   e.preventDefault();if(!sessionVerified||!sessionToken){message("برای ثبت درخواست ابتدا نشست امن بله باید تأیید شود.");return}if(!buyer?.contact_phone){message("شماره تماس در پرونده خریدار ثبت نشده است.");return}
   if(submit.disabled)return;submit.disabled=true;submit.textContent="در حال ثبت درخواست…";
   try{
+   const destinationCountry=String(destination.value||origin).toUpperCase();
+   if(requestMode==="stock"&&origin&&destinationCountry&&destinationCountry!==origin){
+    const minimumExport=Number(p.minimum_export_qty);
+    if(!p.produce_offer_id){throw new Error("اطلاعات عرضه تأییدشده این محصول برای صادرات کامل نیست.");}
+    if(!Number.isFinite(minimumExport)||minimumExport<=0){throw new Error("حداقل مقدار صادراتی این محصول هنوز توسط فروشنده تعیین نشده است.");}
+    if(Number(qty.value)<minimumExport){throw new Error("مقدار درخواست‌شده کمتر از حداقل صادراتی محصول است: "+minimumExport+" "+(p.unit_label||"واحد"));}
+    const result=await post("public-marketplace-export-inquiry",{action:"create",buyer_session_token:sessionToken,product_id:p.id,produce_offer_id:p.produce_offer_id,destination_country_code:destinationCountry,quantity:Number(qty.value),unit_label:p.unit_label||"unit",request_kind:"bulk",delivery_term:"undecided",buyer_message:note.value.trim(),idempotency_key:requestKey});
+    message("درخواست خرید صادراتی ثبت شد. سارینا پس از تطبیق عرضه و استعلام بسته‌بندی و حمل، قیمت تمام‌شده را برای شما آماده می‌کند. کد پیگیری: "+String(result.inquiry_id||"").slice(0,8).toUpperCase());
+    try{app.sendData?.(JSON.stringify({action:"export_inquiry_created",inquiry_id:result.inquiry_id,destination_country_code:destinationCountry}));}catch(e){}
+    closeSheet();return;
+   }
    if(requestMode!=="stock"){
     const result=await post("public-marketplace-production-request",{product_id:p.id,buyer_session_token:sessionToken,buyer_name:buyer.display_name,contact_phone:buyer.contact_phone,request_kind:requestMode==="production"?"custom_production":"price_quote",reply_channel:"bale",target_quantity:Number(qty.value),unit_label:p.unit_label||"واحد",message:note.value.trim()||(requestMode==="production"?"درخواست تولید سفارشی این محصول را دارم.":"لطفاً قیمت و شرایط عرضه این محصول را اعلام کنید."),requested_delivery_date:delivery?.value||null,consent:true,request_key:requestKey});
     message((requestMode==="production"?"درخواست تولید":"درخواست قیمت")+" ثبت شد. فروشنده پس از بررسی از طریق SARINA پاسخ می‌دهد. کد پیگیری: "+String(result.request_id||"").slice(0,8).toUpperCase());
