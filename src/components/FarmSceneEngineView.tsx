@@ -199,9 +199,24 @@ function buildDocument(farm: Farm, fields: Field[], crops: Crop[], trees: any[],
     const linkedCrop = crops.find((item) => item.id === tree.crop_cycle_id);
     const species = speciesFor({ ...linkedCrop, ...tree.metadata, crop_id: linkedCrop?.crop_id || tree.metadata?.crop_id, crop_label: linkedCrop?.crop_label || tree.metadata?.crop_label });
     if (!point || !species) continue;
+    // Legacy tree rows still point to a cancelled, metadata-empty crop cycle.
+    // Reuse the active crop dossier's age/variety for rendering only; do not rewrite
+    // the tree's historical crop_cycle_id or its identity/location records.
+    const activeCrop = cropInputs.find((item) => item.status === "active" && speciesFor(item) === species);
+    const ageValue = Number(tree.age_years);
+    const ageYears = Number.isFinite(ageValue) && ageValue > 0
+      ? ageValue
+      : Number(activeCrop?.tree_age_years) > 0 ? Number(activeCrop?.tree_age_years) : undefined;
     const cycle = String(tree.crop_cycle_id || ("unlinked-" + species));
     if (!confirmedByCycle.has(cycle)) confirmedByCycle.set(cycle, { species, plants: [] });
-    confirmedByCycle.get(cycle)!.plants.push({ id: safeId(tree.tree_code, "TREE-" + tree.id), pos: toLocal(point), attributes: { variety: tree.metadata?.variety_label || tree.metadata?.variety || undefined, ageYears: Number.isFinite(Number(tree.age_years)) ? Number(tree.age_years) : undefined } });
+    confirmedByCycle.get(cycle)!.plants.push({
+      id: safeId(tree.tree_code, "TREE-" + tree.id),
+      pos: toLocal(point),
+      attributes: {
+        variety: tree.metadata?.variety_label || tree.metadata?.variety || activeCrop?.variety_label || undefined,
+        ageYears,
+      },
+    });
     representedSpecies.add(species);
     if (tree.crop_cycle_id) representedCycles.add(String(tree.crop_cycle_id));
   }
