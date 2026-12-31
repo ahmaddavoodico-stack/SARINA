@@ -665,7 +665,7 @@ export default function FarmSceneEngineView({ farm, fields, crops, height = "cla
       // Read them before consulting either cache so position/scale edits invalidate
       // stale scene snapshots.
       const canonicalAssetsResult = await db.from("farm_assets")
-        .select("id,asset_type,asset_name,location,is_location_confirmed,status,metadata")
+        .select("id,asset_type,asset_name,location,position_accuracy_m,is_location_confirmed,status,metadata")
         .eq("farm_id", farm.id).eq("status", "active").limit(1000);
       if (canonicalAssetsResult.error) throw canonicalAssetsResult.error;
       const canonicalAssets = canonicalAssetsResult.data || [];
