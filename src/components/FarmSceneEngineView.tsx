@@ -24,7 +24,7 @@ const db = supabase as any;
 const EMPTY_STRUCTURES: any[] = [];
 const fallbackSpacing: Record<string, number> = { date_palm: 8, banana: 3.5, citrus: 5, olive: 6, grape: 3, annual: 1.2 };
 
-const SCENE_CACHE_ENGINE_VERSION = "farm-scene-v4";
+const SCENE_CACHE_ENGINE_VERSION = "farm-scene-v5";
 function sceneFingerprint(value: unknown): string {
   const input = JSON.stringify(value);
   let hash = 2166136261;
