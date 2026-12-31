@@ -6,6 +6,7 @@ import {supabase} from "../lib/supabase";
 import {parsePostgisGeometry} from "../engine/geo/postgis.js";
 import FarmMap,{type FarmLocationCapture,type FarmPoint} from "../FarmMap";
 import {FarmProductivityCompactLine} from "./FarmProductivitySummary";
+import FarmFinancialSummary from "./FarmFinancialSummary";
 const FarmSceneEngineView=lazy(()=>import("./FarmSceneEngineView"));
 
 type Farm={id:string;farm_name:string;total_area:number|null;area_unit:string;water_structures?:unknown[]|null;irrigation_systems?:unknown[]|null;registration_profile?:any;};
@@ -204,6 +205,7 @@ export default function FarmerMapFirstHome({session,onOpenFarms,onNavigate}:{ses
    <Suspense fallback={<div className="empty-state">در حال آماده‌سازی موتور نقشه سه‌بعدی…</div>}><FarmSceneEngineView farm={farm} crops={crops} fields={fields}/></Suspense>
   </div>
   <FarmProductivityCompactLine farmId={farm.id} onOpen={()=>onNavigate("productivity")}/>
+  <FarmFinancialSummary farmId={farm.id}/>
   </div>}
   {boundaryEditorOpen&&farm&&boundaryField&&<div role="dialog" aria-modal="true" aria-label="ویرایش مرز مزرعه" style={{position:"fixed",inset:0,zIndex:10000,overflowY:"auto",background:"rgba(12,25,18,.72)",padding:"max(12px,env(safe-area-inset-top)) 12px max(16px,env(safe-area-inset-bottom))"}}>
    <section style={{width:"100%",maxWidth:920,margin:"0 auto",padding:14,borderRadius:18,background:"#fff",boxShadow:"0 16px 50px rgba(0,0,0,.24)"}}>
