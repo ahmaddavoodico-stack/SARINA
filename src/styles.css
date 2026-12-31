@@ -3184,3 +3184,6 @@ button.green-credit-ribbon:active{background:#eaf4e7}
 .sarina-push-settings>button:disabled{opacity:.45;cursor:not-allowed}
 .sarina-push-feedback{display:flex;align-items:flex-start;gap:7px;margin:4px 15px 9px;color:#78877b;font-size:9px;line-height:1.8}
 .sarina-push-feedback svg{flex:none;margin-top:2px;color:#4b8b5e}
+
+.expert-notification-trigger{position:relative;display:grid;place-items:center;flex:none;width:36px;height:36px;border:1px solid var(--expert-border,#dce5dc);border-radius:11px;background:#fff;color:#42664a;cursor:pointer}
+.expert-notification-trigger>span{position:absolute;top:-5px;right:-5px;min-width:17px;height:17px;padding:0 4px;display:grid;place-items:center;border:2px solid #fff;border-radius:999px;background:#d92f3a;color:#fff;font-size:8px;font-weight:800;line-height:1}
