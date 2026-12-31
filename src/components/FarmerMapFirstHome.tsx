@@ -205,7 +205,7 @@ export default function FarmerMapFirstHome({session,onOpenFarms,onNavigate}:{ses
    <Suspense fallback={<div className="empty-state">در حال آماده‌سازی موتور نقشه سه‌بعدی…</div>}><FarmSceneEngineView farm={farm} crops={crops} fields={fields}/></Suspense>
   </div>
   <FarmProductivityCompactLine farmId={farm.id} onOpen={()=>onNavigate("productivity")}/>
-  <FarmFinancialSummary farmId={farm.id}/>
+
   </div>}
   {boundaryEditorOpen&&farm&&boundaryField&&<div role="dialog" aria-modal="true" aria-label="ویرایش مرز مزرعه" style={{position:"fixed",inset:0,zIndex:10000,overflowY:"auto",background:"rgba(12,25,18,.72)",padding:"max(12px,env(safe-area-inset-top)) 12px max(16px,env(safe-area-inset-bottom))"}}>
    <section style={{width:"100%",maxWidth:920,margin:"0 auto",padding:14,borderRadius:18,background:"#fff",boxShadow:"0 16px 50px rgba(0,0,0,.24)"}}>
