@@ -260,7 +260,7 @@ async function sendBuyerMessage(db: ReturnType<typeof admin>, inquiryId: string,
   }).select("id").single();
   if (error || !row) return { delivery_status: "failed" };
   const sent = channel === "telegram" ? await sendTelegram(chatId, text) : true;
-  const delivery_status = channel === "telegram" ? (sent ? "sent" : "failed") : "queued";
+  const delivery_status = channel === "telegram" ? (sent ? "sent" : "failed") : "site_only";
   await db.from("marketplace_buyer_inbox_messages").update({ delivery_status }).eq("id", row.id);
   if (identityId) {
     await db.from("marketplace_channel_identities").update({ active_buyer_inbox_thread_id: inquiry.buyer_inbox_thread_id, updated_at: new Date().toISOString() }).eq("id", identityId);
