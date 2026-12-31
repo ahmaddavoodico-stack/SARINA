@@ -481,8 +481,10 @@ function collectMappedWaterwayRecords({ boundary, osmFeatures, storedFeatures, f
       feature_type: ["drain", "ditch"].includes(waterwayClass) ? "drain" : "canal",
       geometry,
       geometry_source: "openstreetmap",
-      is_geometry_confirmed: true,
-      geometry_confirmed_at: old?.geometry_confirmed_at || new Date().toISOString(),
+      // OpenStreetMap geometry is a mapped candidate, not a farmer-confirmed feature.
+      // Keep it unconfirmed until the farmer explicitly reviews and approves it.
+      is_geometry_confirmed: false,
+      geometry_confirmed_at: null,
       status: "active",
       width_m: old?.width_m ?? null,
       depth_m: old?.depth_m ?? null,
@@ -496,9 +498,9 @@ function collectMappedWaterwayRecords({ boundary, osmFeatures, storedFeatures, f
         osm_id: group.osmId,
         source_feature_id: "osm:" + group.osmId,
         osm_tags: { ...(attrs.osm_tags || {}), waterway: waterwayClass },
-        review_status: "farm_owner_confirmed",
-        farmer_confirmed: true,
-        confirmation_basis: "farm_owner_approved_mapped_waterways",
+        review_status: "awaiting_farmer_review",
+        farmer_confirmed: false,
+        confirmation_basis: "openstreetmap_candidate_requires_farmer_review",
         width_m_estimated: Number(old?.width_m) > 0 ? null : widthEstimate,
         width_is_estimated: !(Number(old?.width_m) > 0),
         depth_m_estimated: Number(old?.depth_m) > 0 ? null : (Number(attrs.depth_m_estimated) || 0.25),
@@ -707,9 +709,9 @@ export default function FarmSceneEngineView({ farm, fields, crops, height = "cla
     async function load() {
       setLoading(true); setError("");
       try {
-      // Active farm assets include both farmer-confirmed placements and SARINA
-      // provisional proposals. Provisional records remain visibly editable and retain
-      // their estimated provenance until the farmer confirms or adjusts them.
+      // Active farm assets include farmer-confirmed placements and SARINA provisional proposals.
+      // OpenStreetMap waterways remain unconfirmed candidates until the farmer reviews them;
+      // never promote third-party geometry to farmer-confirmed during scene generation.
       // Read them before consulting either cache so position/scale edits invalidate
       // stale scene snapshots.
       const canonicalAssetsResult = await db.from("farm_assets")
