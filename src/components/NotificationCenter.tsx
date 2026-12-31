@@ -1,5 +1,5 @@
 import {useEffect,useState} from "react";
-import {Bell,CheckCheck,MessageCircle,X} from "lucide-react";
+import {Bell,CheckCheck,MessageCircle,X,Smartphone,ShieldCheck} from "lucide-react";
 import {supabase} from "../lib/supabase";
 
 type Notice={id:string;event_type:string;preview:string|null;created_at:string;read_at:string|null;request_id:string|null;consultation_id:string|null};
@@ -7,12 +7,18 @@ type Props={userId:string|null;open:boolean;onClose:()=>void;onOpenMessages:()=>
 const db=supabase as any;
 const titleFor=(type:string)=>({new_message:"پیام جدید",recommendation_created:"توصیه تخصصی جدید",recommendation_updated:"به‌روزرسانی توصیه",case_update:"به‌روزرسانی پرونده"} as Record<string,string>)[type]||"اعلان SARINA";
 const dateLabel=(value:string)=>new Date(value).toLocaleString("fa-IR",{dateStyle:"medium",timeStyle:"short"});
+const vapidPublicKey=(import.meta as any).env?.VITE_SARINA_VAPID_PUBLIC_KEY as string|undefined;
+const decodeVapidKey=(value:string)=>{const padded=value+"=".repeat((4-value.length%4)%4);const raw=atob(padded.replace(/-/g,"+").replace(/_/g,"/"));return Uint8Array.from(raw,char=>char.charCodeAt(0));};
+type PushState="checking"|"unsupported"|"config-missing"|"permission-denied"|"not-subscribed"|"subscribed"|"error";
 
 export default function NotificationCenter({userId,open,onClose,onOpenMessages}:Props){
  const[rows,setRows]=useState<Notice[]>([]);
  const[loading,setLoading]=useState(false);
  const[busy,setBusy]=useState(false);
  const[error,setError]=useState("");
+ const[pushState,setPushState]=useState<PushState>("checking");
+ const[pushBusy,setPushBusy]=useState(false);
+ const[pushMessage,setPushMessage]=useState("");
  const load=async()=>{
   if(!supabase||!userId){setRows([]);return;}
   setLoading(true);setError("");
@@ -32,6 +38,30 @@ export default function NotificationCenter({userId,open,onClose,onOpenMessages}:
    .subscribe();
   return()=>{void supabase.removeChannel(channel);};
  },[open,userId]);
+ useEffect(()=>{
+  if(!open)return;
+  let active=true;
+  const inspect=async()=>{
+   if(!("serviceWorker" in navigator)||!("PushManager" in window)||!("Notification" in window)){if(active)setPushState("unsupported");return;}
+   if(Notification.permission==="denied"){if(active)setPushState("permission-denied");return;}
+   try{
+    const registration=await navigator.serviceWorker.ready;
+    const subscription=await registration.pushManager.getSubscription();
+    if(!subscription){if(active)setPushState(vapidPublicKey?"not-subscribed":"config-missing");return;}
+    if(supabase&&userId){
+     const json=subscription.toJSON();
+     if(json.endpoint&&json.keys?.p256dh&&json.keys?.auth){
+      const ua=navigator.userAgent;
+      const platform=/iPhone|iPad|iPod/i.test(ua)?"ios-pwa":/Android/i.test(ua)?"android-pwa":/Mobile/i.test(ua)?"web":"desktop";
+      await db.from("sarina_push_subscriptions").upsert({user_id:userId,endpoint:json.endpoint,p256dh:json.keys.p256dh,auth_key:json.keys.auth,expiration_time:subscription.expirationTime?new Date(subscription.expirationTime).toISOString():null,platform,user_agent:ua.slice(0,500),enabled:true,updated_at:new Date().toISOString()},{onConflict:"user_id,endpoint"});
+     }
+    }
+    if(active)setPushState("subscribed");
+   }catch{if(active)setPushState("error");}
+  };
+  void inspect();
+  return()=>{active=false;};
+ },[open,userId]);
  if(!open)return null;
  const unread=rows.filter(row=>!row.read_at).length;
  const markAllRead=async()=>{
@@ -43,6 +73,44 @@ export default function NotificationCenter({userId,open,onClose,onOpenMessages}:
   else setRows(old=>old.map(row=>row.read_at?row:{...row,read_at:now}));
   setBusy(false);
  };
+ const enablePush=async()=>{
+  if(!supabase||!userId||pushBusy)return;
+  if(!vapidPublicKey){setPushState("config-missing");setPushMessage("کلید عمومی سرویس اعلان هنوز در تنظیمات انتشار ثبت نشده است.");return;}
+  if(!("serviceWorker" in navigator)||!("PushManager" in window)||!("Notification" in window)){setPushState("unsupported");return;}
+  setPushBusy(true);setPushMessage("");
+  try{
+   const permission=await Notification.requestPermission();
+   if(permission!=="granted"){setPushState(permission==="denied"?"permission-denied":"not-subscribed");setPushMessage(permission==="denied"?"اجازه اعلان در تنظیمات مرورگر مسدود شده است.":"برای فعال‌سازی باید اجازه اعلان را بدهید.");return;}
+   const registration=await navigator.serviceWorker.ready;
+   const subscription=await registration.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:decodeVapidKey(vapidPublicKey)});
+   const json=subscription.toJSON();
+   if(!json.endpoint||!json.keys?.p256dh||!json.keys?.auth)throw new Error("اطلاعات اشتراک مرورگر کامل نیست.");
+   const ua=navigator.userAgent;
+   const platform=/iPhone|iPad|iPod/i.test(ua)?"ios-pwa":/Android/i.test(ua)?"android-pwa":/Mobile/i.test(ua)?"web":"desktop";
+   const{error:saveError}=await db.from("sarina_push_subscriptions").upsert({user_id:userId,endpoint:json.endpoint,p256dh:json.keys.p256dh,auth_key:json.keys.auth,expiration_time:subscription.expirationTime?new Date(subscription.expirationTime).toISOString():null,platform,user_agent:ua.slice(0,500),enabled:true,updated_at:new Date().toISOString()},{onConflict:"user_id,endpoint"});
+   if(saveError)throw saveError;
+   setPushState("subscribed");
+   setPushMessage("این دستگاه با موفقیت ثبت شد. ارسال اعلان پس‌زمینه پس از اتصال نهایی سرویس ارسال فعال می‌شود.");
+  }catch(err){setPushState("error");setPushMessage(err instanceof Error?err.message:"ثبت این دستگاه انجام نشد.");}
+  finally{setPushBusy(false);}
+ };
+ const disablePush=async()=>{
+  if(!supabase||!userId||pushBusy)return;
+  setPushBusy(true);setPushMessage("");
+  try{
+   const registration=await navigator.serviceWorker.ready;
+   const subscription=await registration.pushManager.getSubscription();
+   if(subscription){
+    const{error:deleteError}=await db.from("sarina_push_subscriptions").delete().eq("user_id",userId).eq("endpoint",subscription.endpoint);
+    if(deleteError)throw deleteError;
+    await subscription.unsubscribe();
+   }
+   setPushState(vapidPublicKey?"not-subscribed":"config-missing");
+   setPushMessage("اعلان‌های این دستگاه غیرفعال شدند.");
+  }catch(err){setPushState("error");setPushMessage(err instanceof Error?err.message:"غیرفعال‌سازی انجام نشد.");}
+  finally{setPushBusy(false);}
+ };
+ const pushStatus=pushState==="subscribed"?"این دستگاه برای دریافت اعلان ثبت شده است":pushState==="permission-denied"?"اجازه اعلان در تنظیمات مرورگر مسدود است":pushState==="unsupported"?"مرورگر یا بستر فعلی از اعلان وب پشتیبانی نمی‌کند":pushState==="config-missing"?"اتصال ارسال اعلان هنوز در تنظیمات سرور تکمیل نشده است":pushState==="error"?"بررسی یا ثبت اعلان با خطا روبه‌رو شد":pushState==="checking"?"در حال بررسی این دستگاه…":"اعلان گوشی هنوز فعال نشده است";
  const openNotice=async(row:Notice)=>{
   if(!row.read_at&&supabase&&userId){
    const now=new Date().toISOString();
@@ -58,6 +126,12 @@ export default function NotificationCenter({userId,open,onClose,onOpenMessages}:
     <div className="sarina-notification-heading"><span><Bell size={19}/></span><div><strong id="sarina-notification-title">اعلان‌های SARINA</strong><small>{unread?unread.toLocaleString("fa-IR")+" اعلان خوانده‌نشده":"همه اعلان‌ها بررسی شده‌اند"}</small></div></div>
     <button type="button" onClick={onClose} aria-label="بستن اعلان‌ها"><X size={19}/></button>
    </header>
+   <div className="sarina-push-settings">
+    <span className="sarina-push-settings-icon"><Smartphone size={18}/></span>
+    <span className="sarina-push-settings-copy"><strong>اعلان روی گوشی</strong><small>{pushStatus}</small></span>
+    {pushState==="subscribed"?<button type="button" onClick={()=>void disablePush()} disabled={pushBusy}>{pushBusy?"...":"خاموش‌کردن"}</button>:<button type="button" onClick={()=>void enablePush()} disabled={pushBusy||pushState==="checking"||pushState==="unsupported"||pushState==="permission-denied"||pushState==="config-missing"}>{pushBusy?"در حال ثبت…":"فعال‌سازی"}</button>}
+   </div>
+   {pushMessage&&<div className="sarina-push-feedback" role="status"><ShieldCheck size={14}/>{pushMessage}</div>}
    {unread>0&&<div className="sarina-notification-actions"><button type="button" onClick={()=>void markAllRead()} disabled={busy}><CheckCheck size={15}/>{busy?"در حال ثبت...":"خواندن همه"}</button></div>}
    <div className="sarina-notification-list" aria-live="polite">
     {loading&&<div className="sarina-notification-empty">در حال دریافت اعلان‌ها…</div>}
