@@ -115,15 +115,19 @@ function buildBatch(sp, list, farmSeed) {
       const h = r.attributes.heightM;
       const trunkH = Math.max(0.5, h - 0.8);
       const rad = sp.trunkRadiusM * range(rng, 0.92, 1.08);
-      const lean = range(rng, -0.03, 0.03);
-      trunk.mats.push(compose([r.x, r.y, r.z], { yaw: range(rng, 0, TWO_PI), pitch: lean, roll: range(rng, -0.03, 0.03) }, [rad, trunkH, rad]));
+      // Keep the trunk's vertical axis exact across the cohort. Natural variation
+      // remains in yaw, radius and colour, but must not change the rendered height.
+      trunk.mats.push(compose([r.x, r.y, r.z], { yaw: range(rng, 0, TWO_PI) }, [rad, trunkH, rad]));
       trunk.cols.push(tint(rng, 0.92, 1.08));
       const hubY = r.y + trunkH - 0.1;
-      const frondScaleZ = (sp.crownSpreadM / 4.4) * range(rng, 0.9, 1.08);
+      // Crown dimensions and frond elevation are shared by every palm. Only
+      // azimuth varies, preserving a natural plan-view silhouette without
+      // introducing unintended differences in the trees' overall height.
+      const frondScaleZ = sp.crownSpreadM / 4.4;
       for (let k = 0; k < F; k++) {
         const yaw = (k / F) * TWO_PI + range(rng, -0.1, 0.1);
-        const pitch = -0.2 + (k % 2 === 0 ? -0.1 : 0.05) + range(rng, -0.1, 0.1);
-        const mat = compose([r.x, hubY, r.z], { yaw, pitch }, [range(rng, 0.9, 1.1), 1, frondScaleZ]);
+        const pitch = -0.2 + (k % 2 === 0 ? -0.1 : 0.05);
+        const mat = compose([r.x, hubY, r.z], { yaw, pitch }, [1, 1, frondScaleZ]);
         frond.mats.push(mat);
         frond.cols.push(tint(rng, 0.9, 1.1));
         if (k % 2 === 0) { lowFrond.mats.push(mat); lowFrond.cols.push(tint(rng, 0.9, 1.1)); }
