@@ -78,7 +78,7 @@ export default function FarmMap({onBoundaryChange,initialPoints=[],initialCaptur
     const canvas=document.createElement("canvas");canvas.width=previewWidth;canvas.height=previewHeight;
     const context=canvas.getContext("2d");if(!context)throw new Error("فشرده‌سازی تصویر در این مرورگر ممکن نیست.");
     context.drawImage(bitmap,0,0,previewWidth,previewHeight);
-    previewBlob=await new Promise<Blob|null>(resolve=>canvas.toBlob(resolve,"image/jpeg",maxSide===768?.52:maxSide===640?.48:.42));
+    previewBlob=await new Promise<Blob|null>(resolve=>canvas.toBlob(resolve,"image/jpeg",maxSide===768 ? 0.52 : maxSide===640 ? 0.48 : 0.42));
     if(previewBlob&&previewBlob.size<=90000)break;
    }
    bitmap.close();
