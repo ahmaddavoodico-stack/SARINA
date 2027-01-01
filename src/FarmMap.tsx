@@ -83,9 +83,17 @@ export default function FarmMap({onBoundaryChange,initialPoints=[],initialCaptur
    }
    bitmap.close();
    if(!previewBlob)throw new Error("ساخت پیش‌نمایش فشرده ناموفق بود.");
-   const dataUri=await new Promise<string>((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>typeof reader.result==="string"?resolve(reader.result):reject(new Error("خواندن تصویر فشرده ناموفق بود."));reader.onerror=()=>reject(new Error("خواندن تصویر فشرده ناموفق بود."));reader.readAsDataURL(previewBlob!);});
-   await navigator.clipboard.writeText(dataUri);
-   setAnalysisError("پیش‌نمایش فشرده کپی شد ("+previewWidth+"×"+previewHeight+"، "+Math.round(previewBlob.size/1024)+" کیلوبایت). متن کپی‌شده را مستقیماً در گفت‌وگو بفرست. مختصات با ضریب مقیاس به تصویر اصلی برگردانده می‌شوند.");
+   if(!supabase||!farmId||!fieldId||!authUserId)throw new Error("برای ساخت پیوند امن، اتصال مزرعه و ذخیره‌سازی لازم است.");
+   const objectPath=authUserId+"/"+farmId+"/satellite-analysis/preview-"+Date.now()+"-"+crypto.randomUUID()+".jpg";
+   const{error:uploadError}=await supabase.storage.from("farmer-documents").upload(objectPath,previewBlob,{contentType:"image/jpeg",upsert:false,cacheControl:"3600"});
+   if(uploadError)throw uploadError;
+   const expiresIn=24*60*60;
+   const{data:signedData,error:signedError}=await supabase.storage.from("farmer-documents").createSignedUrl(objectPath,expiresIn);
+   if(signedError||!signedData?.signedUrl)throw signedError??new Error("ساخت پیوند امن پیش‌نمایش ناموفق بود.");
+   const previewPackage={schema:"SARINA_SATELLITE_PREVIEW_V1",farm:{id:farmId,fieldId},image:{url:signedData.signedUrl,mimeType:"image/jpeg",width:previewWidth,height:previewHeight,sizeBytes:previewBlob.size,expiresInSeconds:expiresIn},sourceRaster:{width:mosaicGeoReference.width,height:mosaicGeoReference.height,crs:mosaicGeoReference.crs,zoom:mosaicGeoReference.zoom,tileSize:mosaicGeoReference.tileSize,minTileX:mosaicGeoReference.minTileX,minTileY:mosaicGeoReference.minTileY},georeference:mosaicGeoReference,scaleToSource:{x:mosaicGeoReference.width/previewWidth,y:mosaicGeoReference.height/previewHeight},farmBoundaryWgs84:pointsRef.current.map(point=>({latitude:point.lat,longitude:point.lng}))};
+   await navigator.clipboard.writeText(JSON.stringify(previewPackage,null,2));
+   setAnalysisLink(signedData.signedUrl);
+   setAnalysisError("پیش‌نمایش فشرده به‌صورت خصوصی ذخیره شد و پیوند امن ۲۴ ساعته همراه با مختصات کپی شد ("+previewWidth+"×"+previewHeight+"، "+Math.round(previewBlob.size/1024)+" کیلوبایت). متن کپی‌شده را در گفت‌وگو بفرست.");
   }catch(error){setAnalysisError(error instanceof Error?error.message:"ساخت پیش‌نمایش متنی ناموفق بود.");}
   finally{setAnalysisSaving(false);}
  }
