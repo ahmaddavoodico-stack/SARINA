@@ -220,3 +220,49 @@ export async function fetchWaybackDetectionTilesForBounds(
   }
   return results;
 }
+
+
+/** Pixel-to-geographic transform for a Web Mercator XYZ tile mosaic. */
+export type WaybackRasterGeoReference = {
+  crs: "EPSG:3857";
+  zoom: number;
+  tileSize: number;
+  minTileX: number;
+  minTileY: number;
+  width: number;
+  height: number;
+  releaseIdentifier: string;
+  releaseNum: number;
+};
+
+/** Convert mosaic-local raster pixels (origin at top-left) to WGS84. */
+export function rasterPixelToWgs84(
+  pixelX: number,
+  pixelY: number,
+  reference: WaybackRasterGeoReference,
+): { latitude: number; longitude: number } {
+  const n = 2 ** reference.zoom;
+  const globalX = reference.minTileX * reference.tileSize + pixelX;
+  const globalY = reference.minTileY * reference.tileSize + pixelY;
+  const longitude = (globalX / (n * reference.tileSize)) * 360 - 180;
+  const mercatorY = Math.PI * (1 - (2 * globalY) / (n * reference.tileSize));
+  const latitude = (180 / Math.PI) * Math.atan(Math.sinh(mercatorY));
+  return { latitude, longitude };
+}
+
+/** Convert WGS84 coordinates to mosaic-local raster pixels. */
+export function wgs84ToRasterPixel(
+  latitude: number,
+  longitude: number,
+  reference: WaybackRasterGeoReference,
+): { x: number; y: number } {
+  const n = 2 ** reference.zoom;
+  const clampedLatitude = Math.max(-85.05112878, Math.min(85.05112878, latitude));
+  const radians = (clampedLatitude * Math.PI) / 180;
+  const globalX = ((longitude + 180) / 360) * n * reference.tileSize;
+  const globalY = ((1 - Math.asinh(Math.tan(radians)) / Math.PI) / 2) * n * reference.tileSize;
+  return {
+    x: globalX - reference.minTileX * reference.tileSize,
+    y: globalY - reference.minTileY * reference.tileSize,
+  };
+}
