@@ -1,6 +1,6 @@
 import {useEffect,useRef,useState} from "react";
 import {Crosshair,Minus,Plus,Pencil,Trash2,X,Undo2,Check,Move} from "lucide-react";
-import {listWaybackReleases,waybackTileUrl,getWaybackImageMetadata,getWaybackReleaseByIdentifier,SARINA_DETECTION_WAYBACK_LAYER,SARINA_DETECTION_WAYBACK_RELEASE_DATE,type WaybackRelease,type WaybackImageMetadata} from "./lib/wayback";
+import {listWaybackReleases,waybackTileUrl,getWaybackImageMetadata,getWaybackReleaseByIdentifier,type WaybackRelease,type WaybackImageMetadata} from "./lib/wayback";
 
 export type FarmPoint={lat:number;lng:number};
 export type FarmLocationCapture={lat:number;lng:number;accuracy:number|null;source:"device_gps"|"map_pin"|"mixed"};
