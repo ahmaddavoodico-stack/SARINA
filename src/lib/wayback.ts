@@ -152,6 +152,71 @@ export async function fetchWaybackDetectionTile(
   const longitude = ((x + 0.5) / n) * 360 - 180;
   const mercatorY = Math.PI * (1 - (2 * (y + 0.5)) / n);
   const latitude = (180 / Math.PI) * Math.atan(Math.sinh(mercatorY));
-  const metadata = await getWaybackImageMetadata(latitude, longitude, z, release.releaseNum, signal);
+  let metadata: WaybackImageMetadata | null = null;
+  try {
+    metadata = await getWaybackImageMetadata(latitude, longitude, z, release.releaseNum, signal);
+  } catch {
+    // Keep the source tile usable; metadata absence is recorded as unknown, never fabricated.
+  }
   return { release, z, x, y, url, blob, metadata };
+}
+
+
+export type WaybackGeoBounds = { west: number; south: number; east: number; north: number };
+
+function longitudeToTileX(longitude: number, zoom: number): number {
+  const n = 2 ** zoom;
+  return Math.max(0, Math.min(n - 1, Math.floor(((longitude + 180) / 360) * n)));
+}
+
+function latitudeToTileY(latitude: number, zoom: number): number {
+  const n = 2 ** zoom;
+  const clamped = Math.max(-85.05112878, Math.min(85.05112878, latitude));
+  const radians = (clamped * Math.PI) / 180;
+  const value = (1 - Math.asinh(Math.tan(radians)) / Math.PI) / 2;
+  return Math.max(0, Math.min(n - 1, Math.floor(value * n)));
+}
+
+/**
+ * Acquire the exact pinned Esri imagery tiles covering a farm's geographic
+ * bounding box. The returned Blobs are the raster inputs for the detector;
+ * this function does not invent detections or farm-asset coordinates.
+ */
+export async function fetchWaybackDetectionTilesForBounds(
+  bounds: WaybackGeoBounds,
+  zoom = 18,
+  maxTiles = 128,
+  signal?: AbortSignal,
+): Promise<WaybackDetectionTile[]> {
+  if (![bounds.west, bounds.south, bounds.east, bounds.north].every(Number.isFinite) ||
+      bounds.west < -180 || bounds.east > 180 || bounds.south < -90 ||
+      bounds.north > 90 || bounds.west >= bounds.east || bounds.south >= bounds.north) {
+    throw new Error("محدوده جغرافیایی مزرعه برای دریافت تصویر معتبر نیست.");
+  }
+  if (!Number.isInteger(zoom) || zoom < 12 || zoom > 20) {
+    throw new Error("بزرگ‌نمایی تصویر برای تحلیل معتبر نیست.");
+  }
+  const releases = await listWaybackReleases();
+  const release = getWaybackReleaseByIdentifier(releases);
+  const minX = longitudeToTileX(bounds.west, zoom);
+  const maxX = longitudeToTileX(bounds.east, zoom);
+  const minY = latitudeToTileY(bounds.north, zoom);
+  const maxY = latitudeToTileY(bounds.south, zoom);
+  const coordinates: Array<{ x: number; y: number }> = [];
+  for (let y = minY; y <= maxY; y++) {
+    for (let x = minX; x <= maxX; x++) coordinates.push({ x, y });
+  }
+  if (coordinates.length > maxTiles) {
+    throw new Error(`محدوده برای تحلیل به ${coordinates.length} کاشی تصویر نیاز دارد؛ سقف این درخواست ${maxTiles} است.`);
+  }
+  const results: WaybackDetectionTile[] = [];
+  for (let index = 0; index < coordinates.length; index += 4) {
+    if (signal?.aborted) throw new DOMException("درخواست لغو شد.", "AbortError");
+    const batch = coordinates.slice(index, index + 4);
+    const fetched = await Promise.all(batch.map(({ x, y }) =>
+      fetchWaybackDetectionTile(release, zoom, x, y, signal)
+    ));
+    results.push(...fetched);
+  }
+  return results;
 }
