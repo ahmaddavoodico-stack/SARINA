@@ -97,6 +97,42 @@ export default function FarmMap({onBoundaryChange,initialPoints=[],initialCaptur
   }catch(error){setAnalysisError(error instanceof Error?error.message:"ساخت پیش‌نمایش متنی ناموفق بود.");}
   finally{setAnalysisSaving(false);}
  }
+ async function copyHighResolutionSatelliteCrops(){
+  if(!mosaicBlob||!mosaicGeoReference){setAnalysisError("ابتدا تصویر یکپارچه مزرعه را بساز.");return;}
+  if(!supabase||!farmId||!fieldId||!authUserId){setAnalysisError("برای ساخت برش‌های امن، اتصال مزرعه و ذخیره‌سازی لازم است.");return;}
+  setAnalysisSaving(true);setAnalysisError("");setAnalysisLink("");setAnalysisPackageText("");
+  let bitmap:ImageBitmap|undefined;
+  try{
+   bitmap=await createImageBitmap(mosaicBlob);
+   const cropSize=768,overlap=128,stride=cropSize-overlap;
+   const positions=(length:number)=>{if(length<=cropSize)return[0];const values:number[]=[];for(let start=0;start+cropSize<length;start+=stride)values.push(start);const last=Math.max(0,length-cropSize);if(values[values.length-1]!==last)values.push(last);return values;};
+   const xs=positions(bitmap.width),ys=positions(bitmap.height);
+   const crops:Array<{id:string;url:string;width:number;height:number;pixelOrigin:{x:number;y:number};pixelBounds:{left:number;top:number;right:number;bottom:number};}>=[];
+   const expiresIn=24*60*60;
+   let completed=0;
+   for(let row=0;row<ys.length;row++)for(let column=0;column<xs.length;column++){
+    const x=xs[column],y=ys[row],width=Math.min(cropSize,bitmap!.width-x),height=Math.min(cropSize,bitmap!.height-y);
+    const canvas=document.createElement("canvas");canvas.width=width;canvas.height=height;
+    const context=canvas.getContext("2d");if(!context)throw new Error("ساخت برش تصویر در این مرورگر ممکن نیست.");
+    context.drawImage(bitmap!,x,y,width,height,0,0,width,height);
+    const cropBlob=await new Promise<Blob|null>(resolve=>canvas.toBlob(resolve,"image/jpeg",0.84));
+    if(!cropBlob)throw new Error("تولید یکی از برش‌های تصویر ناموفق بود.");
+    const objectPath=authUserId+"/"+farmId+"/satellite-analysis/crops-"+Date.now()+"-"+crypto.randomUUID()+".jpg";
+    const{error:uploadError}=await supabase.storage.from("farmer-documents").upload(objectPath,cropBlob,{contentType:"image/jpeg",upsert:false,cacheControl:"3600"});
+    if(uploadError)throw uploadError;
+    const{data:signedData,error:signedError}=await supabase.storage.from("farmer-documents").createSignedUrl(objectPath,expiresIn);
+    if(signedError||!signedData?.signedUrl)throw signedError??new Error("ساخت پیوند امن یکی از برش‌ها ناموفق بود.");
+    crops.push({id:"R"+(row+1)+"C"+(column+1),url:signedData.signedUrl,width,height,pixelOrigin:{x,y},pixelBounds:{left:x,top:y,right:x+width,bottom:y+height}});
+    completed++;setMosaicStatus("ذخیره برش‌های وضوح‌بالا: "+completed.toLocaleString("fa-IR")+" از "+(xs.length*ys.length).toLocaleString("fa-IR"));
+   }
+   const cropPackage={schema:"SARINA_SATELLITE_HIRES_CROPS_V1",farm:{id:farmId,fieldId},createdAt:new Date().toISOString(),source:{provider:"Esri Wayback",layer:mosaicGeoReference.releaseIdentifier,releaseNum:mosaicGeoReference.releaseNum},sourceRaster:{width:bitmap.width,height:bitmap.height,crs:mosaicGeoReference.crs,zoom:mosaicGeoReference.zoom,tileSize:mosaicGeoReference.tileSize,minTileX:mosaicGeoReference.minTileX,minTileY:mosaicGeoReference.minTileY},georeference:mosaicGeoReference,cropLayout:{cropSizePx:cropSize,overlapPx:overlap,columns:xs.length,rows:ys.length,pixelOrigin:"top-left",coordinatesReferTo:"sourceRaster"},crops:crops.map(crop=>({...crop,mimeType:"image/jpeg",expiresInSeconds:expiresIn})),farmBoundaryWgs84:pointsRef.current.map(point=>({latitude:point.lat,longitude:point.lng})),coordinateConvention:"Convert crop-local pixel (x,y) to source pixel (pixelOrigin.x+x,pixelOrigin.y+y), then use the supplied EPSG:3857 XYZ georeference to obtain WGS84. Crop overlap is intentional; deduplicate detections across overlapping crops."};
+   const packageText=JSON.stringify(cropPackage,null,2);
+   await navigator.clipboard.writeText(packageText);
+   setAnalysisPackageText(packageText);setAnalysisLink(crops[0]?.url??"");
+   setAnalysisError("برش‌های وضوح‌بالا با موفقیت ذخیره و بسته مختصات کپی شد: "+crops.length.toLocaleString("fa-IR")+" برش، هرکدام حداکثر ۷۶۸×۷۶۸ پیکسل. بسته را در گفت‌وگوی SARINA بفرست.");
+  }catch(error){setAnalysisError(error instanceof Error?error.message:"ساخت برش‌های وضوح‌بالا ناموفق بود.");}
+  finally{bitmap?.close();setAnalysisSaving(false);}
+ }
  async function copySatelliteAnalysisPackage(){
   if(!analysisPackageText)return;
   try{await navigator.clipboard.writeText(analysisPackageText);setAnalysisError("بسته تحلیل کپی شد؛ آن را در گفت‌وگوی SARINA بفرست.");}
@@ -123,7 +159,7 @@ export default function FarmMap({onBoundaryChange,initialPoints=[],initialCaptur
    <p style={{margin:"5px 0 9px",fontSize:11,lineHeight:1.8,color:"#52665b"}}>تصویر برش‌خورده همراه با مرز جغرافیایی و اطلاعات تبدیل پیکسل به مختصات، در فضای خصوصی همین مزرعه ذخیره می‌شود. پیوند دسترسی موقت است و فقط برای بررسی در اختیار شما قرار می‌گیرد.</p>
    <button type="button" className="farm-map-action" onClick={()=>void prepareSatelliteAnalysisPackage()} disabled={analysisSaving}>{analysisSaving?"در حال ذخیره امن تصویر...":"ذخیره و آماده‌سازی بسته تحلیل"}</button>
    {analysisLink&&<div style={{marginTop:8,display:"flex",gap:8,alignItems:"center",flexWrap:"wrap"}}><span className="farm-gps-meta">تصویر خصوصی ذخیره شد · پیوند ۲۴ ساعته</span><button type="button" className="farm-map-action" onClick={()=>void copySatelliteAnalysisPackage()}>کپی بسته برای بررسی</button></div>}
-   {mosaicBlob&&<div style={{marginTop:8,display:"flex",gap:8,alignItems:"center",flexWrap:"wrap"}}><button type="button" className="farm-map-action" onClick={()=>void copyCompactSatellitePreview()} disabled={analysisSaving}>{analysisSaving?"در حال فشرده‌سازی تصویر...":"کپی پیش‌نمایش فشرده برای چت"}</button><span className="farm-gps-meta">نسخه کم‌حجم متنی · بدون بارگذاری دوباره</span></div>}
+   {mosaicBlob&&<div style={{marginTop:8,display:"flex",gap:8,alignItems:"center",flexWrap:"wrap"}}><button type="button" className="farm-map-action" onClick={()=>void copyHighResolutionSatelliteCrops()} disabled={analysisSaving}>{analysisSaving?"در حال آماده‌سازی برش‌ها...":"ساخت و کپی برش‌های وضوح‌بالا"}</button><span className="farm-gps-meta">برش‌های ۷۶۸ پیکسلی با هم‌پوشانی و مختصات مستقل</span><button type="button" className="farm-map-action" onClick={()=>void copyCompactSatellitePreview()} disabled={analysisSaving}>پیش‌نمایش کم‌حجم</button></div>}
    {analysisError&&<p role="status" style={{margin:"7px 0 0",fontSize:11,color:analysisLink?"#28643b":"#9c3e2d"}}>{analysisError}</p>}
   </section>}
   <div style={{display:"flex",gap:8,flexWrap:"wrap",marginTop:10}}><button type="button" className="farm-map-action" onClick={buildFarmMosaic} disabled={!mapReady||points.length<3||mosaicLoading||waybackLoading||drawMode||editMode}>{mosaicLoading?"در حال ساخت تصویر...":"ساخت تصویر یکپارچه مزرعه"}</button>{mosaicStatus&&<span className="farm-gps-meta" role="status">{mosaicStatus}</span>}{mosaicGeoReference&&<span className="farm-gps-meta">پیکسل‌به‌مختصات آماده · {mosaicGeoReference.width.toLocaleString("fa-IR")}×{mosaicGeoReference.height.toLocaleString("fa-IR")} px</span>}{editMode?<><span className="farm-gps-meta" style={{fontWeight:700,color:"#23734e"}}><Move size={15}/> نقطه‌های سبز را بکش تا جای رأس مرز تغییر کند.</span><button type="button" className="farm-map-action" onClick={finishEditing}><Check size={14}/>پایان ویرایش</button></>:drawMode?<><span className="farm-gps-meta" style={{fontWeight:700,color:"#23734e"}}><Pencil size={15}/> برای هر گوشه، یک بار روی نقشه بزن؛ می‌توانی نقشه را جابه‌جا و بزرگ‌نمایی کنی.</span><button type="button" className="farm-map-action" onClick={undoDraftPoint} disabled={!draftCount}><Undo2 size={14}/>بازگشت نقطه</button><button type="button" className="farm-map-action" onClick={cancelDrawing}><X size={14}/>لغو</button><button type="button" className="farm-map-action" onClick={finishDrawing} disabled={draftCount<3}><Check size={14}/>تأیید مرز</button><span className="farm-gps-meta">{draftCount.toLocaleString("fa-IR")} رأس</span></>:<><button type="button" className="farm-gps-button" onClick={startDrawing} disabled={!mapReady}><Pencil size={15}/>{points.length>=3?"ترسیم دوباره مرز":"شروع ترسیم مرز"}</button>{points.length>=3&&<button type="button" className="farm-map-action" onClick={startEditing}><Move size={14}/>ویرایش نقاط مرزی</button>}</>}</div>
