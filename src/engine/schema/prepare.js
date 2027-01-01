@@ -79,6 +79,13 @@ export function prepareFarm(doc) {
   const inside = outline
     ? (p) => containsPoint(outline, p) || distanceToBoundary(outline, p) < 1e-6 // edges count as inside
     : () => true;
+  // Satellite-derived plant candidates can be slightly displaced at parcel edges.
+  // Allow a fixed 0.5 m tolerance for plant points only; never expand the farm
+  // boundary or relax containment for structures, sensors, roads or waterways.
+  const PLANT_BOUNDARY_TOLERANCE_M = 0.5;
+  const insidePlant = outline
+    ? (p) => inside(p) || distanceToBoundary(outline, p) <= PLANT_BOUNDARY_TOLERANCE_M
+    : () => true;
   const setbackOf = outline ? (p) => distanceToBoundary(outline, p) : () => Infinity;
 
   if (outline && isNum(doc.declaredAreaSqM)) {
@@ -200,7 +207,7 @@ export function prepareFarm(doc) {
       else {
         for (const p of L.plants) {
           if (!isPt(p.pos)) err('E_POSITION', `${path}.layout.plants`, `Plant ${p.id} needs pos [x, z].`);
-          else if (!inside(p.pos)) err('E_OUTSIDE_BOUNDARY', `${path}.layout.plants`, `Plant ${p.id} lies outside the farm boundary.`);
+          else if (!insidePlant(p.pos)) err('E_OUTSIDE_BOUNDARY', `${path}.layout.plants`, `Plant ${p.id} lies more than 0.5 m outside the farm boundary.`);
         }
       }
     }
