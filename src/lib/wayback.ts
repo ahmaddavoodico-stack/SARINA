@@ -147,18 +147,10 @@ export async function fetchWaybackDetectionTile(
   const blob = await response.blob();
   if (!blob.size) throw new Error("کاشی تصویری Esri خالی است.");
 
-  // Tile center in Web Mercator -> WGS84, used for tile-level source metadata.
-  const n = 2 ** z;
-  const longitude = ((x + 0.5) / n) * 360 - 180;
-  const mercatorY = Math.PI * (1 - (2 * (y + 0.5)) / n);
-  const latitude = (180 / Math.PI) * Math.atan(Math.sinh(mercatorY));
-  let metadata: WaybackImageMetadata | null = null;
-  try {
-    metadata = await getWaybackImageMetadata(latitude, longitude, z, release.releaseNum, signal);
-  } catch {
-    // Keep the source tile usable; metadata absence is recorded as unknown, never fabricated.
-  }
-  return { release, z, x, y, url, blob, metadata };
+  // Image acquisition must not wait for optional Wayback metadata.
+  // Metadata is requested separately by the map UI and may be unavailable
+  // without blocking or slowing the imagery mosaic.
+  return { release, z, x, y, url, blob, metadata: null };
 }
 
 
@@ -187,6 +179,7 @@ export async function fetchWaybackDetectionTilesForBounds(
   zoom = 18,
   maxTiles = 128,
   signal?: AbortSignal,
+  onProgress?: (completed: number, total: number) => void,
 ): Promise<WaybackDetectionTile[]> {
   if (![bounds.west, bounds.south, bounds.east, bounds.north].every(Number.isFinite) ||
       bounds.west < -180 || bounds.east > 180 || bounds.south < -90 ||
@@ -210,13 +203,15 @@ export async function fetchWaybackDetectionTilesForBounds(
     throw new Error(`محدوده برای تحلیل به ${coordinates.length} کاشی تصویر نیاز دارد؛ سقف این درخواست ${maxTiles} است.`);
   }
   const results: WaybackDetectionTile[] = [];
-  for (let index = 0; index < coordinates.length; index += 4) {
+  const batchSize = 8;
+  for (let index = 0; index < coordinates.length; index += batchSize) {
     if (signal?.aborted) throw new DOMException("درخواست لغو شد.", "AbortError");
-    const batch = coordinates.slice(index, index + 4);
+    const batch = coordinates.slice(index, index + batchSize);
     const fetched = await Promise.all(batch.map(({ x, y }) =>
       fetchWaybackDetectionTile(release, zoom, x, y, signal)
     ));
     results.push(...fetched);
+    onProgress?.(results.length, coordinates.length);
   }
   return results;
 }
