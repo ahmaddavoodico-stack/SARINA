@@ -249,6 +249,27 @@ test('WGS84 boundary is projected to metres: a 100 m square has ~10,000 m² area
   assert.ok(Math.abs(r.farm.geometry.areaSqM - 10000) / 10000 < 0.005, `area ${r.farm.geometry.areaSqM}`);
 });
 
+test('individual plants allow up to 0.5m boundary tolerance but reject points farther outside', () => {
+  const withinTolerance = clone(irregularEastBlock);
+  withinTolerance.plantings.push({
+    id: 'edge-candidates-within-tolerance',
+    species: 'date_palm',
+    layout: { kind: 'individual', plants: [{ id: 'EDGE-PLANT-050', pos: [32.5, 0] }] },
+  });
+  const accepted = prepareFarm(withinTolerance);
+  assert.equal(accepted.ok, true, JSON.stringify(accepted.errors));
+
+  const beyondTolerance = clone(irregularEastBlock);
+  beyondTolerance.plantings.push({
+    id: 'edge-candidates-beyond-tolerance',
+    species: 'date_palm',
+    layout: { kind: 'individual', plants: [{ id: 'EDGE-PLANT-051', pos: [32.51, 0] }] },
+  });
+  const rejected = prepareFarm(beyondTolerance);
+  assert.equal(rejected.ok, false);
+  assert.ok(rejected.errors.some((error) => error.code === 'E_OUTSIDE_BOUNDARY' && error.message.includes('0.5 m')));
+});
+
 test('structure yawRad is preserved through schema normalization and scene rendering', () => {
   const doc = clone(irregularEastBlock);
   const structure = doc.structures[0];
