@@ -89,3 +89,69 @@ export async function getWaybackImageMetadata(
   const metadata = await request;
   return signal?.aborted ? null : metadata;
 }
+
+/** Fixed source imagery used by the first SARINA detection-validation run. */
+export const SARINA_DETECTION_WAYBACK_LAYER = "WB_2026_R12";
+export const SARINA_DETECTION_WAYBACK_RELEASE_DATE = "2026-12-17";
+
+/**
+ * Resolve the exact imagery release selected for detection.
+ * Never silently substitute a newer/older release: that would make
+ * map review and extracted coordinates refer to different imagery.
+ */
+export function getWaybackReleaseByIdentifier(
+  releases: WaybackRelease[],
+  layerIdentifier = SARINA_DETECTION_WAYBACK_LAYER,
+): WaybackRelease {
+  const release = releases.find((item) => item.layerIdentifier === layerIdentifier);
+  if (!release) {
+    throw new Error(`نسخه تصویری مرجع ${layerIdentifier} در فهرست Esri موجود نیست؛ نسخه دیگری جایگزین نشد.`);
+  }
+  return release;
+}
+
+export type WaybackDetectionTile = {
+  release: WaybackRelease;
+  z: number;
+  x: number;
+  y: number;
+  url: string;
+  blob: Blob;
+  metadata: WaybackImageMetadata | null;
+};
+
+/** Fetch one exact Esri Wayback raster tile for a downstream detection model. */
+export async function fetchWaybackDetectionTile(
+  release: WaybackRelease,
+  z: number,
+  x: number,
+  y: number,
+  signal?: AbortSignal,
+): Promise<WaybackDetectionTile> {
+  if (!Number.isInteger(z) || z < 0 || z > 22 ||
+      !Number.isInteger(x) || !Number.isInteger(y) ||
+      x < 0 || y < 0 || x >= 2 ** z || y >= 2 ** z) {
+    throw new Error("مختصات کاشی تصویر ماهواره‌ای معتبر نیست.");
+  }
+  if (signal?.aborted) throw new DOMException("درخواست لغو شد.", "AbortError");
+  const url = release.itemURL
+    .replace("{level}", String(z))
+    .replace("{row}", String(y))
+    .replace("{col}", String(x));
+  const response = await fetch(url, { signal, mode: "cors" });
+  if (!response.ok) throw new Error(`دریافت تصویر Esri ناموفق بود (HTTP ${response.status}).`);
+  const contentType = response.headers.get("content-type") || "";
+  if (!contentType.toLowerCase().startsWith("image/")) {
+    throw new Error("پاسخ Esri تصویر قابل تحلیل نیست.");
+  }
+  const blob = await response.blob();
+  if (!blob.size) throw new Error("کاشی تصویری Esri خالی است.");
+
+  // Tile center in Web Mercator -> WGS84, used for tile-level source metadata.
+  const n = 2 ** z;
+  const longitude = ((x + 0.5) / n) * 360 - 180;
+  const mercatorY = Math.PI * (1 - (2 * (y + 0.5)) / n);
+  const latitude = (180 / Math.PI) * Math.atan(Math.sinh(mercatorY));
+  const metadata = await getWaybackImageMetadata(latitude, longitude, z, release.releaseNum, signal);
+  return { release, z, x, y, url, blob, metadata };
+}
